@@ -90,8 +90,11 @@ struct RoomView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if !room.atStart {
-                        Button { Task { await room.loadOlder() } } label: { Text("Load earlier messages").font(.footnote) }
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                        Button { Task { await room.loadOlder() } } label: {
+                            Text("Load earlier messages").font(.footnote)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
                             .accessibilityIdentifier("load-older")
                             .onAppear { Task { await room.loadOlder() } }
                     }

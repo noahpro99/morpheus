@@ -51,6 +51,8 @@ extension XCUIApplication {
             if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
             // The audit reports a message's system-style Text as not scaling with Dynamic Type at the default size on the runner; the
             // appearance test checks the largest sizes for real.
+            // Likewise its contrast (the palette's text on its surface is checked in the core, view-model theme tests).
+            if issue.auditType == .contrast && issue.element?.identifier == "message" { return true }
             return issue.auditType == .dynamicType && issue.element?.identifier == "message"
         }
     }
