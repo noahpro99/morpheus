@@ -196,23 +196,33 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             Timeline(
                 model, rows, Modifier.weight(1f),
                 onActions = { message, held ->
+                    // What the sheet is about: the message as it is now (a sent one still pending is replaced when the server has it).
+                    var current = message
                     app.openSheet(
                         message.senderName, longPress = held, startFull = false, quickReactions = quickReactions,
                         onOutcome = { outcome ->
                             when (outcome) {
-                                is uniffi.morpheus_ffi.MenuOutcome.Reply -> model.replyTo(message)
-                                is uniffi.morpheus_ffi.MenuOutcome.Edit -> model.edit(message)
-                                is uniffi.morpheus_ffi.MenuOutcome.Thread -> thread = message.eventId
-                                is uniffi.morpheus_ffi.MenuOutcome.React -> message.eventId?.let { model.react(it, outcome.key) }
-                                is uniffi.morpheus_ffi.MenuOutcome.Delete -> message.eventId?.let { model.deleteUndoable(it) }
-                                is uniffi.morpheus_ffi.MenuOutcome.ViewReactions -> app.openPage(dev.morpheus.app.PageRequest("reactions", room.id, message = message))
-                                is uniffi.morpheus_ffi.MenuOutcome.Report -> message.eventId?.let { app.openPage(dev.morpheus.app.PageRequest("report", room.id, it)) }
+                                is uniffi.morpheus_ffi.MenuOutcome.Reply -> model.replyTo(current)
+                                is uniffi.morpheus_ffi.MenuOutcome.Edit -> model.edit(current)
+                                is uniffi.morpheus_ffi.MenuOutcome.Thread -> thread = current.eventId
+                                is uniffi.morpheus_ffi.MenuOutcome.React -> current.eventId?.let { model.react(it, outcome.key) }
+                                is uniffi.morpheus_ffi.MenuOutcome.Delete -> current.eventId?.let { model.deleteUndoable(it) }
+                                is uniffi.morpheus_ffi.MenuOutcome.ViewReactions -> app.openPage(dev.morpheus.app.PageRequest("reactions", room.id, message = current))
+                                is uniffi.morpheus_ffi.MenuOutcome.Report -> current.eventId?.let { app.openPage(dev.morpheus.app.PageRequest("report", room.id, it)) }
                                 is uniffi.morpheus_ffi.MenuOutcome.OpenRoom -> {}
-                                is uniffi.morpheus_ffi.MenuOutcome.Page -> if (outcome.kind == "select-messages") selection.start(message.key)
+                                is uniffi.morpheus_ffi.MenuOutcome.Page -> if (outcome.kind == "select-messages") selection.start(current.key)
                                 else -> {}
                             }
                         },
-                    ) { app.morpheus.messageMenuRows(room.id, message) + uniffi.morpheus_ffi.MenuRow("select-messages", "Select messages", t("Select messages"), "check", false, false, false, null, emptyList()) }
+                        refreshWhen = if (message.eventId != null) null else ({
+                            // A message that was still sending has no Reply, thread or reactions in its menu: when the server has it, the sheet is built again.
+                            val confirmed = model.rows.first { rows -> rows.any { it is TimelineRow.Message && it.message.key == message.key && it.message.eventId != null } }
+                                .filterIsInstance<TimelineRow.Message>().first { it.message.key == message.key }.message
+                            current = confirmed
+                            val rebuilt: suspend () -> List<uniffi.morpheus_ffi.MenuRow> = { app.morpheus.messageMenuRows(room.id, confirmed) + uniffi.morpheus_ffi.MenuRow("select-messages", "Select messages", t("Select messages"), "check", false, false, false, null, emptyList()) }
+                            rebuilt
+                        }),
+                    ) { app.morpheus.messageMenuRows(room.id, current) + uniffi.morpheus_ffi.MenuRow("select-messages", "Select messages", t("Select messages"), "check", false, false, false, null, emptyList()) }
                 },
                 onThread = { thread = it },
                 onImage = { viewing = it },

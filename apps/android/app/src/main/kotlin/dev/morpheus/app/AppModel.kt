@@ -210,6 +210,8 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         startFull: Boolean = false,
         quickReactions: List<String> = emptyList(),
         onOutcome: (uniffi.morpheus_ffi.MenuOutcome) -> Unit = {},
+        /** Suspends until the menu should be built again (a pending message the server has now), then gives how; null never does. */
+        refreshWhen: (suspend () -> (suspend () -> List<uniffi.morpheus_ffi.MenuRow>))? = null,
         load: suspend () -> List<uniffi.morpheus_ffi.MenuRow>,
     ) {
         viewModelScope.launch {
@@ -219,6 +221,10 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
                 request.rows = load()
                 AppState.sheetRowsAt = android.os.SystemClock.uptimeMillis()
                 request.loading = false
+                if (refreshWhen != null) {
+                    val reload = kotlinx.coroutines.withTimeoutOrNull(120_000) { refreshWhen() }
+                    if (reload != null && _sheet.value === request) request.rows = reload()
+                }
             } catch (e: Exception) {
                 if (_sheet.value === request) _sheet.value = null
                 _error.value = e.sentence()
