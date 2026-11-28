@@ -83,6 +83,7 @@ final class RoomTests: MorpheusTestCase {
         app.buttons["Edit"].tap()
         let composer = app.textFields["composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        composer.tap()
         composer.typeText(" edited")
         app.buttons["send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'edited)'")).firstMatch.waitForExistence(timeout: 30), "marked as edited")
