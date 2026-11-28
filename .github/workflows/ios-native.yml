@@ -74,6 +74,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ios-sim
+          save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-workspace-crates: true
           cache-on-failure: true
       - name: XCFramework (simulator) and Swift bindings
@@ -98,7 +99,7 @@ jobs:
           cd apps/ios
           set -o pipefail
           # A hung app is sampled every 45 s (its main thread, in the log): the tests hang after sign-in on the runner.
-          ( set +e; while sleep 15; do { date; pid=$(ps -axo pid,command | grep "[M]orpheus.app/Morpheus" | head -1 | awk "{print \$1}"); echo "pid=$pid"; [ -n "$pid" ] && sample $pid 3 -mayDie 2>&1 | sed -n "/Call graph/,/Total number/p" | head -45; } >> "$RUNNER_TEMP/samples.txt" 2>&1; done ) &
+          ( set +e; while sleep 15; do { date; pid=$(ps -axo pid,command | grep "[M]orpheus.app/Morpheus" | head -1 | awk "{print \$1}"); echo "pid=$pid"; [ -n "$pid" ] && ps -o pid,stat,etime,%cpu -p $pid; perl -e 'alarm 12; exec @ARGV' sample $pid 3 -mayDie 2>&1 | sed -n "/Call graph/,/Total number/p" | head -45; } >> "$RUNNER_TEMP/samples.txt" 2>&1; done ) &
           trap 'kill $! 2>/dev/null' EXIT
           xcodebuild test -project Morpheus.xcodeproj -scheme Morpheus -destination "id=$SIM" \
             -clonedSourcePackagesDirPath ~/spm -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
@@ -107,7 +108,7 @@ jobs:
 
       # The repository's cache quota is 10 GB, shared with Android, desktop and Windows. Every Cargo.lock change makes
       # rust-cache save another ~1.7 GB entry and the old ones then push the iOS entry out (a miss costs a 28 min build, a hit 5-8).
-      # Keep the newest entry of this job's key and delete the older ones.
+      # Keep the newest entry of the simulator job; the device job has no cache any more, so drop its old entries.
       - name: Prune older rust caches of this job
         if: always() && github.ref == 'refs/heads/main'
         env:
@@ -129,6 +130,7 @@ jobs:
         run: |
           tail -40 "$RUNNER_TEMP/xcodebuild.log" || true
           tail -n 400 "$RUNNER_TEMP/samples.txt" || true
+          xcrun simctl spawn "$SIM" log show --last 3h --style compact --predicate 'process == "Morpheus" AND (eventMessage CONTAINS[c] "fatal" OR eventMessage CONTAINS[c] "crash" OR eventMessage CONTAINS[c] "exception" OR eventMessage CONTAINS[c] "trap" OR eventMessage CONTAINS[c] "terminat")' 2>&1 | tail -60 || true
           xcrun simctl spawn "$SIM" log show --last 40m --style compact --predicate 'process == "Morpheus"' 2>&1 | tail -80 || true
           grep -B3 -A30 -iE "failed to install|Underlying Error" "$RUNNER_TEMP/xcodebuild.log" | head -80 || true
           grep -A60 "accessibility tree" "$RUNNER_TEMP/xcodebuild.log" | head -150 || true
@@ -149,11 +151,8 @@ jobs:
             sleep 10
           done
           echo "RUSTUP_TOOLCHAIN=$v" >> "$GITHUB_ENV"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          key: ios-device
-          cache-workspace-crates: true
-          cache-on-failure: true
+      # No rust cache for the device build: it is not on the critical path (the simulator tests take longer) and its 1.6 GB entry
+      # pushed the simulator one out of the repository's shared 10 GB quota (desktop, Windows, Android and macOS take the rest).
       - name: XCFramework (device) and Swift bindings
         run: scripts/ios-ffi.sh aarch64-apple-ios
       - name: Unsigned .ipa
@@ -167,14 +166,14 @@ jobs:
           (cd build/ipa && zip -qry ../Morpheus-unsigned.ipa Payload)
       # The repository's cache quota is 10 GB, shared with Android, desktop and Windows. Every Cargo.lock change makes
       # rust-cache save another ~1.7 GB entry and the old ones then push the iOS entry out (a miss costs a 28 min build, a hit 5-8).
-      # Keep the newest entry of this job's key and delete the older ones.
+      # Keep the newest entry of the simulator job; the device job has no cache any more, so drop its old entries.
       - name: Prune older rust caches of this job
         if: always() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           PREFIX: v0-rust-ios-device-
         run: |
-          gh cache list --limit 100 --json id,key,createdAt -q "[.[] | select(.key | startswith(\"$PREFIX\"))] | sort_by(.createdAt) | reverse | .[1:] | .[].id" \
+          gh cache list --limit 100 --json id,key,createdAt -q "[.[] | select(.key | startswith(\"$PREFIX\"))] | sort_by(.createdAt) | reverse | .[].id" \
             | while read -r id; do gh cache delete "$id" || true; done
 
       - uses: actions/upload-artifact@v4
