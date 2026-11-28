@@ -99,7 +99,11 @@ fun NewScreen(app: AppModel) {
                 Tab.Join -> OneField(
                     "A room's alias, its room ID, or a matrix.to or matrix: link.",
                     "#room:server", "Join", busy,
-                ) { typed -> go { app.morpheus.joinAddress(typed) } }
+                ) { typed ->
+                    // The room is looked at first, as the desktop's Join by address shows it: its preview, with Join (or Ask to join) on it.
+                    app.closeNew()
+                    app.openMatrixLink(if (app.morpheus.isMatrixLink(typed)) typed else "https://matrix.to/#/$typed")
+                }
                 Tab.Create -> OneField("Make a new room.", "Room name", "Create", busy) { typed ->
                     go { app.morpheus.createRoom(typed, "") }
                 }

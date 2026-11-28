@@ -906,11 +906,27 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** A newer release than this one, when the release feed names one (#447). */
     val update: StateFlow<uniffi.morpheus_ffi.UpdateOffer?> = _update.asStateFlow()
 
+    private val _whatsNew = MutableStateFlow<uniffi.morpheus_ffi.WhatsNew?>(null)
+
+    /** The patch notes of the version just updated to, shown once (#578). */
+    val whatsNew: StateFlow<uniffi.morpheus_ffi.WhatsNew?> = _whatsNew.asStateFlow()
+
+    /** Ask whether the popup is due (a debug build may name the version it pretends to be: `adb shell setprop` is not readable, so the bridge sets it). */
+    fun checkWhatsNew(running: String? = null) {
+        viewModelScope.launch { try { _whatsNew.value = morpheus.whatsNew(running) } catch (_: Exception) {} }
+    }
+
+    fun whatsNewSeen(running: String? = null) {
+        _whatsNew.value = null
+        morpheus.whatsNewSeen(running)
+    }
+
     private var updateChecks: kotlinx.coroutines.Job? = null
 
     /** Ask the release feed now and then (every six hours while the app is signed in). */
     private fun startUpdateChecks() {
         AppState.recheckUpdate = { viewModelScope.launch { checkForUpdate() } }
+        checkWhatsNew()
         updateChecks?.cancel()
         updateChecks = viewModelScope.launch {
             while (true) {

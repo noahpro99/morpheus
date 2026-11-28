@@ -101,6 +101,16 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
             if (tab != Tab.Profile) SecurityBanner(model)
         }
         if (tab != Tab.Profile) SwipeHint(model, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp, start = Space.lg, end = Space.lg))
+        // After an update: the new version's patch notes, once (#578).
+        val whatsNew by model.whatsNew.collectAsState()
+        whatsNew?.let { notes ->
+            val context = androidx.compose.ui.platform.LocalContext.current
+            ConfirmDialog(
+                notes.title, confirm = t("Release page"), confirmTag = "whats-new-page", onConfirm = { context.openLink(notes.link); model.whatsNewSeen() },
+                onDismiss = { model.whatsNewSeen() }, dismiss = t("Close"),
+                content = { Text(notes.text, Modifier.testTag("whats-new-text").verticalScroll(rememberScrollState()).heightIn(max = 320.dp), style = MaterialTheme.typography.bodyMedium) },
+            )
+        }
     }
 }
 

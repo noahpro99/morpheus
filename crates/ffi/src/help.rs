@@ -75,3 +75,43 @@ impl Morpheus {
         })
     }
 }
+
+/// The "What's new" popup of an update (#578): the notes of the version now running, once after an update (a first install only records it).
+#[derive(Clone, uniffi::Record)]
+pub struct WhatsNew {
+    /// "What's new in 0.2.9".
+    pub title: String,
+    /// The release's notes as plain text (the desktop draws them as rich blocks).
+    pub text: String,
+    /// The release page.
+    pub link: String,
+}
+
+#[uniffi::export]
+impl Morpheus {
+    /// Whether the popup is due, and if so its notes (fetched now). `None` when nothing is due or the notes could not be fetched (then it
+    /// asks again next time). Marks the version seen only through [`Self::whats_new_seen`].
+    pub async fn whats_new(&self, running: Option<String>) -> Result<Option<WhatsNew>, FfiError> {
+        let version = running.unwrap_or_else(|| about::VERSION.to_owned());
+        let seen = release_notes::seen(&self.dir);
+        if seen.is_none() {
+            let _ = release_notes::mark_seen(&self.dir, &version);
+        }
+        if !release_notes::popup_due(seen.as_deref(), &version) {
+            return Ok(None);
+        }
+        let notes = self.session()?.release_notes(&version).await.map_err(|err| crate::FfiError::Failed { reason: err.to_string() })?;
+        let blocks = release_notes::blocks(&notes.body);
+        Ok(Some(WhatsNew {
+            title: release_notes::popup_title(&version),
+            text: morpheus_view_model::rich::text_of(&blocks),
+            link: notes.url.unwrap_or_else(|| release_notes::release_page(&version)),
+        }))
+    }
+
+    /// The popup was shown: this version's notes are not offered again.
+    pub fn whats_new_seen(&self, running: Option<String>) {
+        let version = running.unwrap_or_else(|| about::VERSION.to_owned());
+        let _ = release_notes::mark_seen(&self.dir, &version);
+    }
+}

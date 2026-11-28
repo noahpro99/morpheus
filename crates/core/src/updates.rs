@@ -252,7 +252,14 @@ async fn install(http: matrix_sdk::reqwest::Client, download: String) -> Result<
 
 /// A client that gives up after `secs`; the browser's fetch has no timeout to set.
 fn client_with_timeout(secs: u64) -> Option<matrix_sdk::reqwest::Client> {
-    #[cfg(not(target_arch = "wasm32"))]
+    // A phone: a client of our own has no certificate verifier (rustls-platform-verifier is never initialised there and its first request
+    // panics), so the Matrix client's own is used (callers fall back to it): the update check and the patch notes worked on no phone before.
+    #[cfg(target_os = "android")]
+    {
+        let _ = secs;
+        return None;
+    }
+    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
     return matrix_sdk::reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(secs))
         .build()
