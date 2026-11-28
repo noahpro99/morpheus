@@ -313,3 +313,7 @@ android-rules:
 # The benchmark APK for the real phone (arm64): the release code (R8, not debuggable) with the test bridge, under the dev app's ID, signed with the debug key; copied to target/phone-apk-bench
 android-native-build-phone-bench:
     nix develop .#android-emulator -c bash -c "cd apps/android && gradle assembleBenchmark -PrustAbis=arm64-v8a" && mkdir -p target/phone-apk-bench && cp apps/android/app/build/outputs/apk/benchmark/app-benchmark.apk target/phone-apk-bench/app-debug.apk && cp apps/android/app/build/outputs/apk/benchmark/output-metadata.json target/phone-apk-bench/
+
+# The non-minified benchmark APK for the real phone (arm64), the one a baseline profile is recorded from: copied to target/phone-apk-gen
+android-native-build-phone-gen:
+    nix develop .#android-emulator -c bash -c "cd apps/android && gradle assembleProfileGen -PrustAbis=arm64-v8a" && mkdir -p target/phone-apk-gen && cp apps/android/app/build/outputs/apk/profileGen/app-profileGen.apk target/phone-apk-gen/app-debug.apk && cp apps/android/app/build/outputs/apk/profileGen/output-metadata.json target/phone-apk-gen/

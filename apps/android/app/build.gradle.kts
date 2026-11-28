@@ -102,6 +102,16 @@ android {
         }
         // The release code with the test bridge in it, for timing on a real phone (debug numbers mislead: no R8, Compose tooling on): minified and not
         // debuggable, under the dev app's ID and signed with the debug key. Only for `just android-native-build-phone-bench`.
+        // The benchmark build without R8: its names are the source's, which is what a baseline profile is written in (`just android-baseline-profile`).
+        create("profileGen") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Morpheus Dev"
+            buildConfigField("String", "DEFAULT_HOMESERVER", "\"http://10.0.2.2:8008\"")
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
         create("benchmark") {
             initWith(getByName("release"))
             applicationIdSuffix = ".debug"
@@ -122,6 +132,10 @@ android {
     }
 
     sourceSets["benchmark"].apply {
+        kotlin.srcDir("src/debug/kotlin")
+        manifest.srcFile("src/debug/AndroidManifest.xml")
+    }
+    sourceSets["profileGen"].apply {
         kotlin.srcDir("src/debug/kotlin")
         manifest.srcFile("src/debug/AndroidManifest.xml")
     }
