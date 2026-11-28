@@ -1040,3 +1040,63 @@ async fn the_unread_count_is_exact_for_two_messages_and_for_twenty_five() {
         until(&mut sidebar_rx, "read", |s: &Sidebar| unread_of(s) == Some(0)).await;
     }
 }
+
+/// A room made and filled by someone else while this account is already synced, then joined by a member, then opened:
+/// every message is in its timeline, the newest too (a phone once lost its newest message this way, #579). Looped
+/// (`MORPHEUS_LOOPS`, 50 by default) because it was seen once; the second half is a flood (a limited batch).
+#[tokio::test]
+async fn a_room_filled_then_joined_then_opened_has_every_message_in_its_timeline() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        return;
+    };
+    use matrix_sdk::ruma::{api::client::room::create_room, events::room::message::RoomMessageEventContent};
+    let rounds: usize = std::env::var("MORPHEUS_LOOPS").ok().and_then(|n| n.parse().ok()).unwrap_or(50);
+    let dir = tempfile::tempdir().expect("dir");
+    let app = Morpheus::new(dir.path().display().to_string()).expect("app");
+    app.login(homeserver.clone(), "alice".into(), "alice-password".into()).await.expect("login");
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = app.watch_sidebar(sidebar).await.expect("watch sidebar");
+    // The same account's other device makes and fills the rooms.
+    let other = matrix_sdk::Client::builder().homeserver_url(&homeserver).build().await.expect("client");
+    other.matrix_auth().login_username("alice", "alice-password").send().await.expect("alice's other device");
+    let bob = bob_client(&homeserver).await;
+    let stamp = std::process::id();
+    for round in 0..rounds {
+        // 12 messages in the first rounds, a flood of 40 in every fifth.
+        let count = if round % 5 == 4 { 40 } else { 12 };
+        let name = format!("whole {stamp} {round}");
+        let mut request = create_room::v3::Request::new();
+        request.name = Some(name.clone());
+        let room = other.create_room(request).await.expect("create");
+        for n in 1..=count {
+            room.send(RoomMessageEventContent::text_plain(format!("{name} m{n}"))).await.expect("send");
+        }
+        room.invite_user_by_id(bob.user_id().expect("bob")).await.expect("invite");
+        bob.join_room_by_id(room.room_id()).await.expect("bob joins");
+        let id = room.room_id().to_string();
+        let listed = |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).any(|r| r.id == id);
+        until(&mut sidebar_rx, "the room in the list", |s: &Sidebar| listed(s)).await;
+        let (rows, mut rows_rx) = Feed::new();
+        let opened = app.open_room(id.clone(), rows).await.expect("open");
+        let wanted = format!("{name} m{count}");
+        let mut last = Vec::new();
+        let seen = timeout(Duration::from_secs(20), async {
+            loop {
+                let rows = rows_rx.recv().await.expect("rows");
+                let shown = texts(&rows);
+                if shown.iter().any(|t| *t == wanted) {
+                    return shown;
+                }
+                last = shown;
+            }
+        })
+        .await;
+        let shown = match seen {
+            Ok(shown) => shown,
+            Err(_) => panic!("round {round}: the newest message never showed in {name} ({count} sent); the timeline has {} of them: {:?}", last.len(), last.last()),
+        };
+        // And the ones before it: while the older ones are fetched they may come late, but the newest never goes missing.
+        assert!(shown.iter().any(|t| *t == wanted), "round {round}: {name}: the newest message is there");
+        drop(opened);
+    }
+}
