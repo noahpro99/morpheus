@@ -256,7 +256,11 @@ class RoomModel(
     }
 
     // Waits for the room to be open: a room shown from the cache (a notification started the app) has its newest message before it has a timeline (#553).
-    fun markRead() = launchSafely { opened.await()?.markRead() }
+    // Kept so a room closed at once (open, back) still sends its receipt: the close waits for it (#595).
+    private var reading: kotlinx.coroutines.Job? = null
+    fun markRead() {
+        reading = scope.launch { try { opened.await()?.markRead() } catch (e: Exception) { _error.value = e.sentence() } }
+    }
 
     suspend fun search(query: String): List<uniffi.morpheus_ffi.HitItem> = try { timeline?.search(query).orEmpty() } catch (_: Exception) { emptyList() }
 
@@ -331,6 +335,7 @@ class RoomModel(
         outbox.close()
         detached.launch {
             consumer.join()
+            reading?.let { kotlinx.coroutines.withTimeoutOrNull(10_000) { it.join() } }
             scope.cancel()
             typingHandle?.cancel()
             timeline?.close()
