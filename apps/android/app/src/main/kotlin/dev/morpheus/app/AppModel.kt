@@ -1151,6 +1151,15 @@ object AppState {
     @Volatile
     var lastDismissMs: Long = -1
 
+    /** #599 (the debug bridge sets it): the kind (bluetooth, headphones) of a made-up headset the system plays to, or null. */
+    @Volatile var fakeOutput: String? = null
+
+    /** #597 (the debug bridge reports them): when a swipe down was let go, how long after it the floating call window was composed (-1: not yet); when hang-up was asked, and whether the window was composed after that. */
+    @Volatile var releasedAt: Long = 0
+    @Volatile var floatShownMs: Long = -1
+    @Volatile var hangupAt: Long = 0
+    @Volatile var floatAfterHangup = false
+
     /** The last theme code handed to the share sheet (the debug bridge reports it). */
     @Volatile
     var lastShare: String = ""

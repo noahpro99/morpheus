@@ -336,6 +336,11 @@ class TestBridge(private val app: Application) {
             JSONObject().put("heard", heard != null).put("level", heard?.level?.toDouble() ?: 0.0).put("volume", heard?.volume?.toDouble() ?: 0.0)
         }
         // The microphone test on the Voice & Video page: `tone` true makes it hear a tone (the emulator's microphone is silent); `running` and `level` say how it is.
+        // #599: a made-up headset is the system's current output (`kind` bluetooth or headphones; omit it to clear).
+        "fake_output" -> {
+            dev.morpheus.app.AppState.fakeOutput = if (request.has("kind")) request.getString("kind") else null
+            JSONObject().put("kind", dev.morpheus.app.AppState.fakeOutput ?: JSONObject.NULL)
+        }
         "mic_test" -> {
             if (request.has("tone")) { dev.morpheus.app.MicTest.tone = request.getBoolean("tone"); dev.morpheus.app.MicPump.tone = request.getBoolean("tone") }
             val test = dev.morpheus.app.ui.MicTestState.current
@@ -388,6 +393,8 @@ class TestBridge(private val app: Application) {
                 .put("last_copy", AppState.lastCopy)
                 .put("last_share", AppState.lastShare)
                 .put("last_dismiss_ms", AppState.lastDismissMs)
+                .put("call_output", dev.morpheus.app.CallModel.current?.routes()?.firstOrNull { it.on }?.key ?: JSONObject.NULL)
+                .put("float_shown_ms", AppState.floatShownMs).put("float_after_hangup", AppState.floatAfterHangup)
                 .put("behind_composed", AppState.behindComposed).put("chat_composed", AppState.chatComposed)
                 .put("call_scrim_trail", org.json.JSONArray(AppState.scrimTrail.map { it.toDouble() }))
                 .put("last_pane_ms", AppState.lastPaneMs)

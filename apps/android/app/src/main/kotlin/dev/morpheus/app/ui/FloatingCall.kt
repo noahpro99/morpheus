@@ -112,6 +112,11 @@ private val TopBarClearance = 64.dp
  */
 @Composable
 fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Modifier = Modifier) {
+    androidx.compose.runtime.SideEffect {
+        val app = dev.morpheus.app.AppState
+        if (app.releasedAt > 0 && app.floatShownMs < 0) app.floatShownMs = android.os.SystemClock.elapsedRealtime() - app.releasedAt
+        if (app.hangupAt > 0) app.floatAfterHangup = true
+    }
     val density = LocalDensity.current
     val hidden by calls.hiddenVideo.collectAsState()
     val spot by calls.floatSpot.collectAsState()

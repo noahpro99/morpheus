@@ -150,6 +150,8 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         scope.launch {
             if (goes && snapshot.phase != CallPhase.FAILED) {
                 val began = android.os.SystemClock.elapsedRealtime()
+                dev.morpheus.app.AppState.floatShownMs = -1
+                dev.morpheus.app.AppState.releasedAt = began
                 drop.animateTo(height, Motion.release())
                 dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began
                 calls.show(false)

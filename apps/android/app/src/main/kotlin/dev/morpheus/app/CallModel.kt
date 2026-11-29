@@ -75,11 +75,22 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     private var lastRingback: Long? = null
     private var routed = false
 
+    /** Hang-up was asked and the call is leaving in the background (#597): nothing it says brings the screen back. */
+    @Volatile private var hangingUp = false
+
+    private val _releasing = MutableStateFlow(false)
+
+    /** The call screen is sliding away after a swipe down was let go: the floating window is already there beneath it (#597). */
+    val releasing: StateFlow<Boolean> = _releasing.asStateFlow()
+    fun releasing(on: Boolean) { _releasing.value = on }
+
     /** The room of the call going, or null. */
     val roomId: String? get() = _snapshot.value?.roomId
 
     fun join(roomId: String, roomName: String) {
     LeftCalls.clear(roomId)
+        AppState.hangupAt = 0
+        hangingUp = false
         if (_snapshot.value?.roomId == roomId && _snapshot.value?.phase != CallPhase.ENDED && _snapshot.value?.phase != CallPhase.FAILED) {
             _open.value = true
             return
@@ -288,6 +299,8 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     }
 
     fun hangUp() {
+        AppState.floatAfterHangup = false
+        AppState.hangupAt = android.os.SystemClock.elapsedRealtime()
         val call = handle
         _snapshot.value?.roomId?.let { LeftCalls.mark(it) }
         if (call == null) {
@@ -356,7 +369,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         // What was picked from here is what is chosen at once (the system switches later); with nothing picked the system's device says.
         val now = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audio.communicationDevice else null
         val ids = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) audio.availableCommunicationDevices.map { "device-${it.id}" }.toSet() else emptySet()
-        if (picked?.startsWith("device-") == true && picked !in ids) picked = null
+        if (picked?.startsWith("device-") == true && picked != FAKE_DEVICE && picked !in ids) picked = null
         val chosen = picked ?: when {
             now == null -> if (_speaker.value) "speaker" else "earpiece"
             now.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "speaker"
@@ -382,6 +395,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
                 })
             }
         }
+        AppState.fakeOutput?.let { kind -> out += Route(FAKE_DEVICE, t("Headset"), chosen == FAKE_DEVICE, kind) }
         return out
     }
 
@@ -391,6 +405,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         when (key) {
             "speaker" -> { _speaker.value = true; route(true) }
             "earpiece" -> { _speaker.value = false; route(false) }
+            FAKE_DEVICE -> {}
             else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                 audio.availableCommunicationDevices.firstOrNull { "device-${it.id}" == key }?.let { audio.setCommunicationDevice(it) }
@@ -401,6 +416,24 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     fun toggleSpeaker() {
         picked = null
         _speaker.value = !_speaker.value
+        route(_speaker.value)
+    }
+
+    /**
+     * The call starts on the device the system already plays to (#599): a headset, Bluetooth or wired, as the person picked in Android;
+     * with none connected, the loudspeaker. The picker in the call changes it for this call.
+     */
+    private fun seedOutput() {
+        if (AppState.fakeOutput != null) { picked = FAKE_DEVICE; return }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val external = (listOfNotNull(audio.communicationDevice) + audio.availableCommunicationDevices).firstOrNull { isExternal(it.type) }
+            if (external != null) {
+                picked = "device-${external.id}"
+                audio.setCommunicationDevice(external)
+                return
+            }
+        }
         route(_speaker.value)
     }
 
@@ -417,6 +450,15 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     }
 
     companion object {
+        const val FAKE_DEVICE = "device-fake"
+
+        /** Whether an audio device type is a headset the person plugged in or paired (not the phone's own loudspeaker or earpiece). */
+        fun isExternal(type: Int) = when (type) {
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_DEVICE -> true
+            else -> false
+        }
+
         /** The call going, for the notification's Hang up. */
         @Volatile
         var current: CallModel? = null
