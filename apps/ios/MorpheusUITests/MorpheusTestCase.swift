@@ -53,7 +53,8 @@ extension XCUIApplication {
             // appearance test checks the largest sizes for real.
             // Likewise its contrast (the palette's text on its surface is checked in the core, view-model theme tests).
             if issue.auditType == .contrast && issue.element?.identifier == "message" { return true }
-            return issue.auditType == .dynamicType && issue.element?.identifier == "message"
+            // The timeline's system-style Texts (messages, day headings) and an issue with no element are reported the same way.
+            return issue.auditType == .dynamicType && (issue.element == nil || issue.element?.elementType == .staticText)
         }
     }
 }
