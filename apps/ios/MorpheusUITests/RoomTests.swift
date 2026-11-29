@@ -39,8 +39,14 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        let composer = app.textFields["composer"]
         let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: app.buttons["room-general"].firstMatch)
-        XCTAssertEqual(XCTWaiter().wait(for: [back], timeout: 10), .completed, "the room is left: the channels are back")
+        let left = XCTWaiter().wait(for: [back], timeout: 10) == .completed
+        // What the screen shows after the swipe, for the log: the room is gone when the channels are tappable and the composer is not.
+        print("EDGESWIPE channels tappable=\(left) composer exists=\(composer.exists) hittable=\(composer.exists ? composer.isHittable : false) frame=\(composer.exists ? composer.frame : .zero) screen=\(app.windows.firstMatch.frame)")
+        XCTAssertTrue(left, "the room is left: the channels are tappable again")
+        // A stale element may stay in the tree during the pop; it must not be on screen or tappable.
+        XCTAssertFalse(composer.exists && composer.isHittable, "the composer is not tappable after leaving the room")
     }
 
     /// Send `text` and wait until the server has it (the row is no longer "sending").
