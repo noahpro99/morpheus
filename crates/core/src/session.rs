@@ -945,7 +945,7 @@ impl Session {
         use matrix_sdk_ui::sync_service::State;
         let (sync, syncing) = (self.sync.clone(), self.syncing.clone());
         self.core.run(async move {
-            if syncing.load(Ordering::Relaxed) && !matches!(sync.state().get(), State::Running) {
+            if syncing.load(Ordering::Relaxed) && matches!(sync.state().get(), State::Offline | State::Error(_) | State::Terminated) {
                 // A sync that failed while the app was away is waiting out its retry (offline mode polls every few seconds, a restart's back-off
                 // grows to 30): stopped and started it asks the server now.
                 sync.stop().await;
