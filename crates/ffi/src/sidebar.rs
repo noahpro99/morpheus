@@ -192,7 +192,10 @@ impl Morpheus {
             if let Ok(map) = session.nicknames().await {
                 nicks.replace(map);
             }
-            let mut ticks = tokio::time::interval(std::time::Duration::from_secs(4));
+            // What changes without the room list changing (the layout on another device, a nickname, a timed mute running out) is looked at when
+            // the account's data says it changed or a mute is due, with a slow check behind that (5 minutes): no timer every few seconds.
+            let mut data = session.account_data_changes().await.ok();
+            let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + std::time::Duration::from_secs(300), std::time::Duration::from_secs(300));
             let mut told = false;
             loop {
                 tokio::select! {
@@ -211,7 +214,18 @@ impl Morpheus {
                     }
                     // A nickname was set or changed: the DMs go by it.
                     _ = nick_changes.changed() => {}
-                    _ = ticks.tick() => {
+                    _ = async {
+                        let mute_wait = match layout.marks.next_mute_end(now_ms()) {
+                            Some(at) => std::time::Duration::from_millis((at - now_ms()).max(0) as u64 + 50),
+                            None => std::time::Duration::from_secs(3600),
+                        };
+                        tokio::select! {
+                            _ = ticks.tick() => {}
+                            _ = async { match data.as_mut() { Some(d) => d.next().await, None => std::future::pending().await } } => {}
+                            _ = tokio::time::sleep(mute_wait) => {}
+                        }
+                    } => {
+                        let _timer = TickTimer::start();
                         // A timed mute that ran out ends (on every device), as on the desktop.
                         for id in layout.marks.ended_mutes(now_ms()) {
                             if let Ok(room) = OwnedRoomId::try_from(id.as_str()) {
@@ -378,4 +392,30 @@ impl Morpheus {
         self.layout_changed.notify_one();
         Ok(())
     }
+}
+
+static TICKS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+static TICK_NANOS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Counts a sidebar timer tick and the time it took (dropped at the end of the tick, however it ends).
+struct TickTimer(std::time::Instant);
+
+impl TickTimer {
+    fn start() -> Self {
+        Self(std::time::Instant::now())
+    }
+}
+
+impl Drop for TickTimer {
+    fn drop(&mut self) {
+        TICKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        TICK_NANOS.fetch_add(self.0.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// How many times the sidebar's timer has run since the app started, and the nanoseconds it took in all (the debug bridge reports them: an
+/// idle app should not wake the core on a timer).
+#[uniffi::export]
+pub fn sidebar_tick_stats() -> Vec<u64> {
+    vec![TICKS.load(std::sync::atomic::Ordering::Relaxed), TICK_NANOS.load(std::sync::atomic::Ordering::Relaxed)]
 }

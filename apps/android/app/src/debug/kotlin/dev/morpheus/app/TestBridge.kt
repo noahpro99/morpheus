@@ -420,6 +420,8 @@ class TestBridge(private val app: Application) {
                 .put("avatars_drawn", AppState.avatarsDrawn)
                 .put("security_polls", AppState.securityPolls)
                 .put("lock_ticks", AppState.lockTicks)
+                .put("sidebar_ticks", uniffi.morpheus_ffi.sidebarTickStats()[0].toLong())
+                .put("sidebar_tick_ms", uniffi.morpheus_ffi.sidebarTickStats()[1].toLong() / 1_000_000)
                 .put("offline_samples", AppState.offlineSamples)
                 .put("max_frame_gap_ms", FrameWatch.max)
                 .put("frame_count", FrameWatch.frames)

@@ -107,6 +107,11 @@ impl Marks {
             .collect()
     }
 
+    /// When the next timed mute that has not run out at `now` ends (ms), if any: the one thing about the layout that changes with time alone.
+    pub fn next_mute_end(&self, now: i64) -> Option<i64> {
+        self.muted_until.values().copied().filter(|until| *until > now).min()
+    }
+
     /// Rooms whose timed mute has run out at `now`.
     pub fn ended_mutes(&self, now: i64) -> Vec<String> {
         self.muted_until
@@ -185,5 +190,9 @@ mod tests {
         assert_eq!(marks.ended_mutes(1_000), ["!a:x"]);
         marks.set(marks::MUTED_UNTIL, "!b:x", Some(0));
         assert_eq!(marks.ended_mutes(9_999_999), ["!a:x"], "0 is for good");
+        marks.set(marks::MUTED_UNTIL, "!c:x", Some(5_000));
+        assert_eq!(marks.next_mute_end(500), Some(1_000), "the soonest that has not ended");
+        assert_eq!(marks.next_mute_end(1_000), Some(5_000));
+        assert_eq!(marks.next_mute_end(5_000), None);
     }
 }

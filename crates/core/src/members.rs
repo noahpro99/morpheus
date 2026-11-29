@@ -667,3 +667,37 @@ impl Session {
         })
     }
 }
+
+/// Account data as it syncs in (the layout, the nicknames, the marks...): a tick for each event, whatever it is.
+pub struct AccountDataUpdates {
+    rx: tokio::sync::mpsc::UnboundedReceiver<()>,
+    _handle: matrix_sdk::event_handler::EventHandlerDropGuard,
+}
+
+impl AccountDataUpdates {
+    pub async fn next(&mut self) -> Option<()> {
+        self.rx.recv().await
+    }
+}
+
+impl Session {
+    /// Hear when any of this account's data changes (on this device or another), so what is read from it is read again then and not on a timer.
+    pub fn account_data_changes(&self) -> CoreFuture<AccountDataUpdates> {
+        let client = self.client.clone();
+        self.core.run(async move {
+            let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+            let handle = client.add_event_handler(
+                move |_event: matrix_sdk::ruma::serde::Raw<matrix_sdk::ruma::events::AnyGlobalAccountDataEvent>| {
+                    let tx = tx.clone();
+                    async move {
+                        let _ = tx.send(());
+                    }
+                },
+            );
+            Ok(AccountDataUpdates {
+                rx,
+                _handle: client.event_handler_drop_guard(handle),
+            })
+        })
+    }
+}
