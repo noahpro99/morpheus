@@ -98,8 +98,11 @@ struct RoomView: View {
                             .accessibilityIdentifier("load-older")
                             .onAppear { Task { await room.loadOlder() } }
                     }
-                    ForEach(Array(room.rows.enumerated()), id: \.offset) { _, row in
+                    ForEach(room.rows, id: \.key) { row in
                         rowView(row)
+                            // The first row to come on screen asks for the page before it: a row has its own identity, so each
+                            // new first row (after a page is prepended) appears, and asks, again.
+                            .onAppear { if row.key == room.rows.first?.key { Task { await room.loadOlder() } } }
                     }
                 }
                 .padding(.horizontal)
@@ -336,6 +339,19 @@ struct MessageView: View {
             if message.canDelete {
                 Button(role: .destructive) { actions.delete(id) } label: { Label("Delete", systemImage: "trash") }
             }
+        }
+    }
+}
+
+extension TimelineRow {
+    /// What a row is, kept when rows come before it or after it (the same keys as Android's rowKey): a message's own key, a day by
+    /// its time, the start and the unread divider once each.
+    var key: String {
+        switch self {
+        case let .message(message): message.key
+        case let .date(_, timestampMs): "date-\(timestampMs)"
+        case .start: "start"
+        case .new: "new"
         }
     }
 }
