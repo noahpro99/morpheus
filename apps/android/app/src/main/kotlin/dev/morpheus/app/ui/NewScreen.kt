@@ -224,6 +224,17 @@ private fun Friends(app: AppModel, onMessage: (String) -> Unit) {
             }
         }, Modifier.testTag("friend-add"), enabled = typed.isNotBlank()) { Text(t("Add")) }
     }
+    // Your own link, for someone to add you (the desktop's "Copy link to your profile"): the phone's share sheet.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    TextButton({
+        val link = "https://matrix.to/#/${dev.morpheus.app.LeftCalls.me}"
+        dev.morpheus.app.AppState.lastShare = link
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, link)
+        context.startActivity(android.content.Intent.createChooser(send, t("Share my profile link")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }, Modifier.testTag("share-profile-link")) {
+        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forward, size = 20.dp)
+        Text(t("Share my profile link"), Modifier.padding(start = 8.dp))
+    }
     LaunchedEffect(failure) { failure?.let { Toasts.say(it, "friend-error", long = true) } }
     val list = friends
     if (list != null && list.isEmpty()) Text(t("No friends yet"), Modifier.testTag("no-friends"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
