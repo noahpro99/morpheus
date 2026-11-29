@@ -130,7 +130,7 @@ async fn sign_in_lists_servers_and_rooms_opens_a_timeline_sends_replies_and_rest
     }
     let image = seen.iter().find_map(|row| match row {
         TimelineRow::Message { message } => match &message.body {
-            MessageBody::Image { media, .. } => Some(media.clone()),
+            MessageBody::Image { image, .. } => Some(image.media.clone()),
             _ => None,
         },
         _ => None,
@@ -1099,4 +1099,81 @@ async fn a_room_filled_then_joined_then_opened_has_every_message_in_its_timeline
         assert!(shown.iter().any(|t| *t == wanted), "round {round}: {name}: the newest message is there");
         drop(opened);
     }
+}
+
+/// A room made just before a fresh sign-in is in the list once the first sync is through (#575: the phone's first
+/// test of a run signed in fresh and never listed the rooms the harness had made a moment earlier).
+#[tokio::test]
+async fn a_room_made_just_before_a_fresh_sign_in_is_in_the_list() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        return;
+    };
+    use matrix_sdk::ruma::api::client::room::create_room;
+    let rounds: usize = std::env::var("MORPHEUS_LOOPS").ok().and_then(|n| n.parse().ok()).unwrap_or(10);
+    let other = matrix_sdk::Client::builder().homeserver_url(&homeserver).build().await.expect("client");
+    other.matrix_auth().login_username("alice", "alice-password").send().await.expect("alice's other device");
+    for round in 0..rounds {
+        let name = format!("just before {} {round}", std::process::id());
+        let mut request = create_room::v3::Request::new();
+        request.name = Some(name.clone());
+        let room = other.create_room(request).await.expect("create");
+        let id = room.room_id().to_string();
+        let dir = tempfile::tempdir().expect("dir");
+        let app = Morpheus::new(dir.path().display().to_string()).expect("app");
+        app.login(homeserver.clone(), "alice".into(), "alice-password".into()).await.expect("login");
+        let (sidebar, mut sidebar_rx) = Feed::new();
+        let _sidebar = app.watch_sidebar(sidebar).await.expect("watch sidebar");
+        let listed = |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).any(|r| r.id == id);
+        timeout(Duration::from_secs(30), async {
+            loop {
+                let s = sidebar_rx.recv().await.expect("sidebar");
+                if listed(&s) {
+                    return;
+                }
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("round {round}: {name} never came to the list after a fresh sign-in"));
+    }
+}
+
+/// Opening a room and going back reads it (#595): the list's row has no unread count afterwards and the other person's
+/// message says it was read (the receipt reached the server), the way the phone does it (open, mark read at the newest row, close).
+#[tokio::test]
+async fn opening_a_room_and_closing_it_reads_it_in_the_list_and_on_the_server() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        return;
+    };
+    let (_d1, alice) = signed_in(&homeserver, "alice").await;
+    let (_d2, bob) = signed_in(&homeserver, "bob").await;
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = alice.watch_sidebar(sidebar).await.expect("sidebar");
+    let id = alice.create_room(format!("ffi close {}", std::process::id()), String::new()).await.expect("create");
+    let unread_of = |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).find(|r| r.id == id).map(|r| r.unread);
+    until(&mut sidebar_rx, "the room", |s: &Sidebar| unread_of(s).is_some()).await;
+    let bob_client = bob_client(&homeserver).await;
+    let room_id: matrix_sdk::ruma::OwnedRoomId = id.as_str().try_into().expect("id");
+    bob_client.join_room_by_id(&room_id).await.expect("bob joins");
+    // Bob posts through his own app, in his open room, so his timeline can show who read it.
+    let (bob_sidebar, mut bob_sidebar_rx) = Feed::new();
+    let _bob_sidebar = bob.watch_sidebar(bob_sidebar).await.expect("bob's sidebar");
+    until(&mut bob_sidebar_rx, "bob's room", |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).any(|r| r.id == id)).await;
+    let (rows, mut bob_rows) = Feed::new();
+    let bobs = bob.open_room(id.clone(), rows).await.expect("bob opens");
+    let stamp = format!("close me {}", std::process::id());
+    bobs.send_text(stamp.clone()).await.expect("send");
+    until(&mut sidebar_rx, "unread", |s: &Sidebar| unread_of(s).unwrap_or(0) >= 1).await;
+
+    // The phone: open, wait for the newest row, mark it read, go back.
+    let (rows, mut alice_rows) = Feed::new();
+    let alices = alice.open_room(id.clone(), rows).await.expect("alice opens");
+    until(&mut alice_rows, "the message", |rows: &Vec<TimelineRow>| texts(rows).iter().any(|t| *t == stamp)).await;
+    alices.mark_read().await.expect("mark read");
+    drop(alices);
+    until(&mut sidebar_rx, "the row is read", |s: &Sidebar| unread_of(s) == Some(0)).await;
+    let rows = until(&mut bob_rows, "alice's receipt", |rows: &Vec<TimelineRow>| {
+        rows.iter().any(|row| matches!(row, TimelineRow::Message { message } if matches!(&message.body, MessageBody::Text { text, .. } if *text == stamp) && !message.read_by.is_empty()))
+    })
+    .await;
+    assert!(!rows.is_empty());
 }
