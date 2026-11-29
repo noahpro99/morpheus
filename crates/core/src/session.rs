@@ -901,6 +901,10 @@ fn with_store(
     passphrase: Option<&str>,
 ) -> matrix_sdk::ClientBuilder {
     builder
+        // One process owns the folder. The SDK default is a lock shared with other processes (for a notification extension), which
+        // renews its lease in the crypto store every 50 ms, a commit and an fsync each: 20 a second, forever (a frozen app on a slow
+        // disk, battery on a phone). Nothing here shares the store, so no lock.
+        .cross_process_store_config(matrix_sdk::cross_process_lock::CrossProcessLockConfig::SingleProcess)
         .sqlite_store(store, passphrase)
         // Local message search, decrypted messages included: encrypted on disk
         // with the store's passphrase, next to the store.

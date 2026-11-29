@@ -1238,3 +1238,53 @@ async fn a_members_menu_does_not_wait_for_the_network() {
     assert!(!rows.is_empty(), "the menu has rows");
     assert!(took < Duration::from_millis(150), "the rows came without waiting on a slow network: {took:?}");
 }
+
+/// How many times the crypto store's write-ahead log changed (a commit each, an fsync each) over `over`, polled every 10 ms from its
+/// modification time and size.
+async fn crypto_commits(store: &std::path::Path, over: Duration) -> usize {
+    let wal = store.join("matrix-sdk-crypto.sqlite3-wal");
+    let stamp = || std::fs::metadata(&wal).ok().map(|m| (m.modified().ok(), m.len()));
+    let mut last = stamp();
+    let mut changes = 0;
+    let end = std::time::Instant::now() + over;
+    while std::time::Instant::now() < end {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        let now = stamp();
+        if now != last {
+            changes += 1;
+            last = now;
+        }
+    }
+    changes
+}
+
+/// A signed-in, idle account must not keep writing the crypto store: every commit is an fsync, which on a phone is battery and on a slow
+/// disk a frozen app (the iOS runner stalled with about 18 commits a second after sign-in). After the first 10 s of sync the rate is
+/// under one commit a second. `NO_SIDEBAR=1` leaves the channel list unwatched, to tell what causes the writes.
+#[tokio::test]
+async fn an_idle_signed_in_account_does_not_keep_writing_the_crypto_store() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("dir");
+    let app = Morpheus::new(dir.path().display().to_string()).expect("app");
+    app.login(homeserver, "alice".into(), "alice-password".into()).await.expect("login");
+    let (sync, mut sync_rx) = Feed::new();
+    let _sync = app.watch_sync(sync).expect("watch sync");
+    until(&mut sync_rx, "sync running", |s| s == "running").await;
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = if std::env::var("NO_SIDEBAR").is_ok() {
+        None
+    } else {
+        let handle = app.watch_sidebar(sidebar).await.expect("watch sidebar");
+        until(&mut sidebar_rx, "the channel list", |s: &Sidebar| !s.scopes.is_empty()).await;
+        Some(handle)
+    };
+
+    let store = dir.path().join("store");
+    let settle = crypto_commits(&store, Duration::from_secs(10)).await;
+    let idle = crypto_commits(&store, Duration::from_secs(20)).await;
+    eprintln!("crypto store commits: {settle} in the first 10 s, {idle} in the next 20 s");
+    assert!(idle <= 20, "{idle} crypto store commits in 20 s of idle sync (more than one a second)");
+}
