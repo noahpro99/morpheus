@@ -395,6 +395,7 @@ class TestBridge(private val app: Application) {
                 .put("last_share", AppState.lastShare)
                 .put("last_dismiss_ms", AppState.lastDismissMs)
                 .put("call_output", dev.morpheus.app.CallModel.current?.routes()?.firstOrNull { it.on }?.key ?: JSONObject.NULL)
+                .put("settings_under_seen", AppState.settingsUnderSeen)
                 .put("float_shown_ms", AppState.floatShownMs).put("float_after_hangup", AppState.floatAfterHangup)
                 .put("behind_composed", AppState.behindComposed).put("chat_composed", AppState.chatComposed)
                 .put("call_scrim_trail", org.json.JSONArray(AppState.scrimTrail.map { it.toDouble() }))

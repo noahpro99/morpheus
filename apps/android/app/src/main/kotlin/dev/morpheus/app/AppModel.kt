@@ -323,12 +323,18 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     private val _settingsAnchor = MutableStateFlow<String?>(null)
     val settingsAnchor: StateFlow<String?> = _settingsAnchor.asStateFlow()
 
+    /** The group last opened, for the session: the list marks it and a swipe left on the list brings it back (#613). */
+    private val _lastSettingsPage = MutableStateFlow<String?>(null)
+    val lastSettingsPage: StateFlow<String?> = _lastSettingsPage.asStateFlow()
+
     fun openSettingsPage(group: String?, anchor: String? = null) {
         _settingsPage.value = group
+        if (group != null) _lastSettingsPage.value = group
         _settingsAnchor.value = anchor
     }
 
     fun openSettings() {
+        AppState.settingsUnderSeen = false
         _settingsPage.value = null
         _settingsOpen.value = true
         AppState.screen = "settings"
@@ -1172,6 +1178,9 @@ object AppState {
     /** How long the call screen took to go after a swipe down was let go (ms; the debug bridge reports it, #552). */
     @Volatile
     var lastDismissMs: Long = -1
+
+    /** #613 (the debug bridge reports it): Settings home was drawn under a page as it went. */
+    @Volatile var settingsUnderSeen = false
 
     /** #599 (the debug bridge sets it): the kind (bluetooth, headphones) of a made-up headset the system plays to, or null. */
     @Volatile var fakeOutput: String? = null

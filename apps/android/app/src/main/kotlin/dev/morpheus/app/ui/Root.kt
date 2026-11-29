@@ -130,7 +130,7 @@ private fun RootContent(model: AppModel) {
                             if (listsDrawn) {
                                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onGloballyPositioned { dev.morpheus.app.AppState.slide(0, it.positionInWindow().x) }) {
                                     // A pushed screen goes back with a swipe either way (#507).
-                                    if (settingsOpen) SwipeBack(Modifier.fillMaxSize()) { if (bridgesOpen) BridgesScreen(model) else SettingsScreen(model) }
+                                    if (settingsOpen) { if (bridgesOpen) SwipeBack(Modifier.fillMaxSize()) { BridgesScreen(model) } else SettingsScreen(model) }
                                     else if (reorderOpen) SwipeBack(Modifier.fillMaxSize()) { ReorderScreen(model) }
                                     else if (newOpen) SwipeBack(Modifier.fillMaxSize()) { NewScreen(model) }
                                     else if (inboxOpen) SwipeBack(Modifier.fillMaxSize()) { InboxScreen(model) }

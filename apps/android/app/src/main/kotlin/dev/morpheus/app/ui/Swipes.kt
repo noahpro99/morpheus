@@ -1,5 +1,8 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -59,9 +62,28 @@ class FlickTracker(private val view: android.view.View? = null) {
  * A slider, a horizontal list or a text selection that takes the drag first keeps it: this only sees a drag nothing inside consumed.
  */
 @Composable
-fun SwipeBack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SwipeBack(
+    modifier: Modifier = Modifier,
+    enter: Boolean = false,
+    /** What is drawn under the screen while it moves away (the page before it), not at rest. */
+    under: (@Composable () -> Unit)? = null,
+    /** What a swipe left brings in from the right (the page last opened); with it the swipe left does not go back but on, to [onNext]. */
+    next: (@Composable () -> Unit)? = null,
+    onNext: () -> Unit = {},
+    /** Whether a swipe left goes back too (when there is no [next]). */
+    leftGoes: Boolean = true,
+    content: @Composable () -> Unit,
+) {
     val offset = remember { androidx.compose.animation.core.Animatable(0f) }
     var width by remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    // A page that slides in (#611) comes from the right on the same spec the swipes finish on.
+    var entered by remember { androidx.compose.runtime.mutableStateOf(!enter) }
+    if (enter) androidx.compose.runtime.LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        offset.snapTo(width)
+        entered = true
+        offset.animateTo(0f, Motion.release())
+    }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val haptic = androidx.compose.ui.platform.LocalView.current
     val flick = remember { FlickTracker(haptic) }
@@ -70,8 +92,7 @@ fun SwipeBack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
         modifier
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
-            .offset { androidx.compose.ui.unit.IntOffset(offset.value.toInt(), 0) }
-            .pointerInput(Unit) {
+            .pointerInput(next != null, leftGoes) {
                 detectHorizontalDragGestures(
                     onDragStart = { flick.reset(); lock = 0f },
                     onDragEnd = {
@@ -79,7 +100,7 @@ fun SwipeBack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
                         scope.launch {
                             if (goes) {
                                 offset.animateTo(if (offset.value < 0f) -width else width, Motion.release())
-                                dispatcher?.onBackPressed()
+                                if (offset.value < 0f && next != null) onNext() else dispatcher?.onBackPressed()
                                 offset.snapTo(0f)
                             } else offset.animateTo(0f, Motion.release())
                         }
@@ -88,10 +109,17 @@ fun SwipeBack(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
                 ) { change, amount ->
                     // Reversing only undoes the drag; it never crosses into the other way (#525).
                     lock = uniffi.morpheus_ffi.swipeDragLock(lock, amount)
-                    val next = uniffi.morpheus_ffi.swipeDragTotal(offset.value, amount, lock)
-                    flick.add(change, next - offset.value)
-                    scope.launch { offset.snapTo(next) }
+                    var to = uniffi.morpheus_ffi.swipeDragTotal(offset.value, amount, lock)
+                    if (!leftGoes && next == null) to = to.coerceAtLeast(0f)
+                    flick.add(change, to - offset.value)
+                    scope.launch { offset.snapTo(to) }
                 }
             },
-    ) { content() }
+    ) {
+        // What is under the screen as it goes (the page before it), drawn from the first pixel it moves; nothing of it is read out.
+        if (under != null && offset.value > 0f) Box(Modifier.fillMaxSize().clearAndSetSemantics { }) { under() }
+        val bringing = next != null && offset.value < 0f
+        Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(if (bringing) 0 else offset.value.toInt(), 0) }.graphicsLayer { alpha = if (entered) 1f else 0f }) { content() }
+        if (bringing && next != null) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((width + offset.value).toInt(), 0) }) { next() }
+    }
 }

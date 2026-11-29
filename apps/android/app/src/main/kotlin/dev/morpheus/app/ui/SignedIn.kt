@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
@@ -94,7 +95,7 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
     // While the session is restored there is nothing live for You to show: the bar opens on Servers then.
     val tab = if (restoring && saved == Tab.Profile) Tab.Servers else saved
     // Back from Direct messages or Profile goes to Servers, the home; only from there does it leave the app.
-    androidx.activity.compose.BackHandler(enabled = tab != Tab.Servers) { model.selectTab(Tab.Servers) }
+    androidx.activity.compose.BackHandler(enabled = tab != Tab.Servers) { model.selectTab(if (tab == Tab.Profile) Tab.Dms else Tab.Servers) }
     // Whether the lists are composed (under the call screen too, #572): the debug bridge reports it, as the semantics tree hides them there.
     androidx.compose.runtime.DisposableEffect(Unit) {
         dev.morpheus.app.AppState.behindComposed = true
@@ -103,7 +104,7 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
     Box(Modifier.fillMaxSize().testTag("signed-in")) {
         Column(Modifier.fillMaxSize()) {
             ListsPane(model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth())
-            if (tab != Tab.Profile) SecurityBanner(model)
+            SecurityBanner(model)
         }
         if (tab != Tab.Profile) SwipeHint(model, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp, start = Space.lg, end = Space.lg))
         // After an update: the new version's patch notes, once (#578).
@@ -154,7 +155,13 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         before = tab
     }
     if (tab == Tab.Profile) {
-        Box(modifier) { ProfilePane(model, state) }
+        // You is a page over the DMs (#611): it slides in and is swiped away like the other pages, the bar under it stays put.
+        Column(modifier) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                SwipeBack(Modifier.fillMaxSize(), enter = true, under = { DmsPane(model, onOpenRoom, withBar = false) }) { ProfilePane(model, state) }
+            }
+            SharedListBar(model, 0f)
+        }
         return
     }
     val haptic = androidx.compose.ui.platform.LocalView.current
@@ -549,7 +556,11 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
     val sync by remember { model.morpheus.syncStates() }.collectAsState(initial = "")
     val online = sync == "running" || sync.isEmpty()
     val profileScroll = rememberScrollState()
-    Column(Modifier.stretch(profileScroll).fillMaxSize().background(Palette.Surface).verticalScroll(profileScroll).testTag("profile-pane")) {
+    // Bottom-first like the lists (#611): the rows rest just above the bar, the most used lowest; a taller page starts at its end.
+    BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Surface)) {
+    val page = maxHeight
+    Column(Modifier.stretch(profileScroll).fillMaxSize().verticalScroll(profileScroll, reverseScrolling = true).testTag("profile-pane")) {
+    Column(Modifier.fillMaxWidth().heightIn(min = page), verticalArrangement = Arrangement.Bottom) {
         Column(Modifier.fillMaxWidth().background(Palette.Background).padding(Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
             Avatar(own?.avatar, name, Size.avatarXl, key = ownKey)
             Text(name, Modifier.padding(top = Space.md).testTag("profile-name"), style = MaterialTheme.typography.titleLarge)
@@ -573,10 +584,12 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
             val context = androidx.compose.ui.platform.LocalContext.current
             ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openLink(found.link) }
         }
+        Box(Modifier.padding(bottom = Space.lg)) { ProfileRow(dev.morpheus.app.R.drawable.ic_ms_logout, t("Sign out"), "sign-out", danger = true) { model.signOut() } }
+        ProfileRow(dev.morpheus.app.R.drawable.ic_ms_lock, t("Security"), "security-button") { model.openSecurity() }
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_mood, t("Set status"), "status-button") { model.openPage(dev.morpheus.app.PageRequest("status", "")) }
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_settings, t("Settings"), "settings-button") { model.openSettings() }
-        ProfileRow(dev.morpheus.app.R.drawable.ic_ms_lock, t("Security"), "security-button") { model.openSecurity() }
-        Box(Modifier.padding(top = Space.lg)) { ProfileRow(dev.morpheus.app.R.drawable.ic_ms_logout, t("Sign out"), "sign-out", danger = true) { model.signOut() } }
+    }
+    }
     }
 }
 

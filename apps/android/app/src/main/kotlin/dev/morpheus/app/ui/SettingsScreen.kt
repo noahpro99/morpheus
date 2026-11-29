@@ -1,5 +1,7 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.items
@@ -50,11 +52,34 @@ import dev.morpheus.app.sentence
 import kotlinx.coroutines.launch
 import uniffi.morpheus_ffi.NotifyDefaults
 
-/** Settings: the look, the language, what notifies by default, and the account. */
+/**
+ * Settings, swiped like the lists and a chat (#613): on a page the finger takes the page away with Settings home drawn under it; on the home a swipe
+ * left brings the page last opened in, which the list marks. The same shared swipe (SwipeBack) as You and the other pushed screens.
+ */
 @Composable
 fun SettingsScreen(app: AppModel) {
     BackHandler { app.closeSettings() }
     val page by app.settingsPage.collectAsState()
+    val last by app.lastSettingsPage.collectAsState()
+    if (page == null) {
+        val remembered = last
+        SwipeBack(
+            Modifier.fillMaxSize(),
+            next = remembered?.let { l -> { SettingsLayer(app, l, remembered, "settings-next") } },
+            onNext = { remembered?.let { app.openSettingsPage(it) } },
+        ) { SettingsLayer(app, null, remembered, "settings-screen") }
+    } else {
+        SwipeBack(
+            Modifier.fillMaxSize(),
+            under = { androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.settingsUnderSeen = true }; SettingsLayer(app, null, page, "settings-under") },
+            leftGoes = false,
+        ) { SettingsLayer(app, page, last, "settings-screen") }
+    }
+}
+
+/** One whole Settings screen: its bar and the list of groups (`page` null) or one group. `last` is the group the list marks. */
+@Composable
+private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: String) {
     val language by app.language.collectAsState()
     val look by app.appearance.collectAsState()
     val t: (String) -> String = remember(language) { { app.t(it) } }
@@ -74,10 +99,15 @@ fun SettingsScreen(app: AppModel) {
     // A page rests at its end; one opened by a search hit shows its start, where the setting is (the page scrolls from the bottom, so the start is the far end).
     val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
     val anchor by app.settingsAnchor.collectAsState()
-    LaunchedEffect(page, anchor, pageScroll.maxValue) { if (anchor != null && pageScroll.maxValue > 0) pageScroll.scrollTo(pageScroll.maxValue) }
-    ScreenScaffold("settings-screen", { TopBar(t("Settings"), titleTag = "settings-title") }) { inner ->
-        if (page == null) SettingsGroups(app, t, Modifier.padding(inner)) else Column(
-            Modifier.stretch(pageScroll).fillMaxSize().padding(inner).verticalScroll(pageScroll, reverseScrolling = true).padding(vertical = Space.lg),
+    // Room above the first item (#612): the page scrolls down until its top item is at the foot, near the thumb; a search hit shows the start without that room.
+    var reachPx by remember(page) { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(page, anchor, pageScroll.maxValue, reachPx) { if (anchor != null && pageScroll.maxValue > reachPx) pageScroll.scrollTo(pageScroll.maxValue - reachPx) }
+    ScreenScaffold(tag, { TopBar(t("Settings"), titleTag = if (tag == "settings-screen") "settings-title" else "$tag-title") }) { inner ->
+        if (page == null) SettingsGroups(app, t, Modifier.padding(inner), last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
+        val reach = maxHeight - Size.target
+        reachPx = with(androidx.compose.ui.platform.LocalDensity.current) { reach.roundToPx() }
+        Column(
+            Modifier.stretch(pageScroll).fillMaxSize().verticalScroll(pageScroll, reverseScrolling = true).padding(top = reach + Space.lg, bottom = Space.lg),
             // A page rests at the bottom, near the thumb (#482): a short one sits low with room above, a long one starts scrolled to its end.
             verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.Bottom),
         ) {
@@ -175,6 +205,7 @@ fun SettingsScreen(app: AppModel) {
             if (page == "Help") HelpPage(app, t)
             if (page == "StreamerMode") StreamerPage(app, t)
         }
+        }
     }
 }
 
@@ -190,14 +221,16 @@ private val supported = listOf("Account", "Security", "Help", "Notifications", "
 
 /** The groups, each opening its page, with the search bar at the bottom (the desktop's index, through the core). */
 @Composable
-private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modifier) {
+private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modifier, last: String? = null) {
     var query by remember { mutableStateOf("") }
     val hits = remember(query) { if (query.isBlank()) emptyList() else uniffi.morpheus_ffi.searchSettings(query).filter { it.group in supported } }
     val groups = remember { uniffi.morpheus_ffi.settingsGroups().filter { it.key in supported } }
     Column(modifier.fillMaxWidth().testTag("settings-groups")) {
         val groupList = androidx.compose.foundation.lazy.rememberLazyListState()
         // Bottom-up (#482): the first group is the lowest, just above the search bar, and the rest stack upward; the list rests at the bottom.
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(groupList).weight(1f).fillMaxWidth(), state = groupList, reverseLayout = true) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        // Room above the first group (#612): scrolled down, the top group comes to the foot, near the thumb.
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(groupList).fillMaxSize(), state = groupList, reverseLayout = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight - Size.target)) {
             if (query.isNotBlank()) {
                 if (hits.isEmpty()) item { Text(t("No settings match."), Modifier.padding(Space.lg).testTag("settings-no-hits"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
                 items(hits, key = { it.group + "/" + it.anchor + "/" + it.label }) { hit ->
@@ -208,11 +241,14 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
                     val icon = glyphDrawable(group.glyph)
                     ListRow(
                         t(group.label), "settings-group-${group.key.lowercase()}",
+                        modifier = Modifier.semantics { if (group.key == last) stateDescription = t("Last opened") },
+                        selected = group.key == last,
                         leading = icon?.let { { GlyphIcon(it) } },
                         trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
                     ) { app.openSettingsPage(group.key) }
                 }
             }
+        }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Divider))
         SearchField(query, { query = it }, t("Search settings"), "settings-search", Modifier.padding(Space.md))
