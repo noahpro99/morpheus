@@ -109,6 +109,18 @@ impl Morpheus {
         }))
     }
 
+    /// The running version's notes as plain text for the Help page (#585): fetched each time it is asked, whatever was seen; an error when they cannot be.
+    pub async fn patch_notes(&self, running: Option<String>) -> Result<WhatsNew, FfiError> {
+        let version = running.unwrap_or_else(|| about::VERSION.to_owned());
+        let notes = self.session()?.release_notes(&version).await.map_err(|err| crate::FfiError::Failed { reason: err.to_string() })?;
+        let blocks = release_notes::blocks(&notes.body);
+        Ok(WhatsNew {
+            title: release_notes::popup_title(&version),
+            text: morpheus_view_model::rich::text_of(&blocks),
+            link: notes.url.unwrap_or_else(|| release_notes::release_page(&version)),
+        })
+    }
+
     /// The popup was shown: this version's notes are not offered again.
     pub fn whats_new_seen(&self, running: Option<String>) {
         let version = running.unwrap_or_else(|| about::VERSION.to_owned());

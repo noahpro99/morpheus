@@ -43,7 +43,18 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     update?.let { offer ->
         ListRow(offer.headline, "update-notice", supporting = offer.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { open(offer.link) }
     }
-    ListRow(t("What's new"), "help-whats-new", supporting = t("The patch notes of this version"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_link) }) { open(info.releasePage) }
+    // The patch notes of this version, inline: loading, loaded or failed, with the link to the release (#585).
+    SmallHeading(t("Patch notes"), Modifier.padding(horizontal = Space.lg))
+    var notes by remember { mutableStateOf<Notes>(Notes.Loading) }
+    LaunchedEffect(Unit) { notes = try { Notes.Ready(app.morpheus.patchNotes(null)) } catch (_: Exception) { Notes.Failed } }
+    Column(Modifier.padding(horizontal = Space.lg).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        when (val shown = notes) {
+            Notes.Loading -> Text(t("Loading the patch notes…"), Modifier.testTag("help-notes-loading"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            Notes.Failed -> Text(t("Couldn't load the patch notes."), Modifier.testTag("help-notes-failed"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            is Notes.Ready -> Text(shown.notes.text, Modifier.testTag("help-notes"), style = MaterialTheme.typography.bodyMedium)
+        }
+        OutlinedButton({ open((notes as? Notes.Ready)?.notes?.link ?: info.releasePage) }, Modifier.testTag("help-whats-new")) { Text(t("View release on GitHub")) }
+    }
     ListRow(t("Report a bug"), "help-report-bug", supporting = t("Opens a report with the diagnostics below filled in"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_bug_report) }) {
         app.reportBug(osName, deviceName) { open(it) }
     }
@@ -52,4 +63,11 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
         Text(diagnostics, Modifier.testTag("help-diagnostics"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton({ clipboard.setText(AnnotatedString(diagnostics)) }, Modifier.testTag("help-diag-copy")) { Text(t("Copy all")) }
     }
+}
+
+/** The patch notes on the Help page: being fetched, here, or not to be had. */
+private sealed interface Notes {
+    data object Loading : Notes
+    data object Failed : Notes
+    data class Ready(val notes: uniffi.morpheus_ffi.WhatsNew) : Notes
 }

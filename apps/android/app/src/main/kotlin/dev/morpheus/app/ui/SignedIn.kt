@@ -113,7 +113,7 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
             ConfirmDialog(
                 notes.title, confirm = t("Release page"), confirmTag = "whats-new-page", onConfirm = { context.openLink(notes.link); model.whatsNewSeen() },
                 onDismiss = { model.whatsNewSeen() }, dismiss = t("Close"),
-                content = { Text(notes.text, Modifier.testTag("whats-new-text").verticalScroll(rememberScrollState()).heightIn(max = 320.dp), style = MaterialTheme.typography.bodyMedium) },
+                content = { val notesScroll = rememberScrollState(); Text(notes.text, Modifier.stretch(notesScroll).testTag("whats-new-text").verticalScroll(notesScroll).heightIn(max = 320.dp), style = MaterialTheme.typography.bodyMedium) },
             )
         }
     }

@@ -112,12 +112,17 @@ fun SettingsScreen(app: AppModel) {
             Heading(t("Notifications"))
             // What notifications do on this device (#449).
             var device by remember { mutableStateOf(app.morpheus.notifyDevice()) }
-            ToggleRow(t("Show notifications on this device"), device.enabled, "notify-device") { _ ->
+            ToggleRow(t("Notifications on this device"), device.enabled, "notify-device") { _ ->
                 attempt { app.morpheus.setNotifyEnabled(!device.enabled); device = app.morpheus.notifyDevice() }
             }
-            ToggleRow(t("Sound for new messages"), device.sounds, "notify-sounds") { _ ->
+            ToggleRow(t("Message sounds"), device.sounds, "notify-sounds") { _ ->
                 attempt { app.morpheus.setNotifySounds(!device.sounds); device = app.morpheus.notifyDevice() }
             }
+            // The system's own page for this app's notification channels (their sound, importance and lock-screen look).
+            val context = androidx.compose.ui.platform.LocalContext.current
+            ListRow(t("System notification settings"), "notify-system", onClick = {
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            })
             Text(t("What a notification shows"), Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             for (choice in remember { app.morpheus.notifyContentChoices() }) {
                 ChoiceRow(choice.label, device.content == choice.key, "notify-content-${choice.key}") {
