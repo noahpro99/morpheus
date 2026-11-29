@@ -63,7 +63,7 @@ fun PeopleSheet(tag: String, title: String, rowTag: String, groups: List<PeopleG
             val list = rememberLazyListState()
             // The list starts at its first person, whichever tab it was left on (#568).
             LaunchedEffect(selected) { list.scrollToItem(0) }
-            LazyColumn(Modifier.fillMaxWidth().testTag("$tag-list"), state = list) {
+            LazyColumn(Modifier.stretch(list).fillMaxWidth().testTag("$tag-list"), state = list) {
                 items(people, key = { it }) { id ->
                     val name = People.nameOf(id, names)
                     // Material 3 list item: 56 dp at least, 16 dp from the edges, the picture then the name.
