@@ -17,8 +17,11 @@ final class RoomTests: MorpheusTestCase {
         try audit(dynamicType: false)
         // Pull the history down until the first message is there.
         let first = app.staticTexts["history 1"]
+        // A user pulls down, and taps "Load earlier messages" while it is on screen; the page before is asked for as it comes into view.
         for _ in 0..<60 where !first.exists {
             app.scrollViews["timeline"].swipeDown()
+            let more = app.buttons["load-older"]
+            if more.exists && more.isHittable { more.tap() }
         }
         let found = first.waitForExistence(timeout: 60)
         let labels = app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(3).map(\.label)
