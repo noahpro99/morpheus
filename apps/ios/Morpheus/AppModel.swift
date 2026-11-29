@@ -14,7 +14,9 @@ final class AppModel {
     var sidebar: Sidebar?
     var theme = Theme()
 
-    let morpheus: Morpheus
+    /// Created off the main thread in `start()` (it touches the disk); every screen that uses it is behind the launching phase.
+    private(set) var morpheus: Morpheus!
+    private var dark = false
     let defaultHomeserver: String
     private var sidebarTask: TaskHandle?
     private var syncTask: TaskHandle?
@@ -24,6 +26,10 @@ final class AppModel {
     init() {
         let env = ProcessInfo.processInfo.environment
         defaultHomeserver = env["MORPHEUS_HOMESERVER"] ?? "matrix.org"
+    }
+
+    /// The core and its folder, made away from the main thread: file work there stalled the first screen on slow disks.
+    nonisolated private static func makeCore() -> Morpheus {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("morpheus", isDirectory: true)
         // Tests start from nothing (`-reset`).
@@ -34,12 +40,14 @@ final class AppModel {
         guard let core = try? Morpheus(dataDir: base.path) else {
             fatalError("the core did not start")
         }
-        morpheus = core
+        return core
     }
 
     func start() async {
         guard !started else { return }
         started = true
+        morpheus = await Task.detached(priority: .userInitiated) { Self.makeCore() }.value
+        applyTheme()
         if CommandLine.arguments.contains("-reset") {
             phase = .signedOut
             return
@@ -71,6 +79,12 @@ final class AppModel {
 
     /// Light or dark follows the system; the palette is the core's.
     func follow(dark: Bool) {
+        self.dark = dark
+        applyTheme()
+    }
+
+    private func applyTheme() {
+        guard let morpheus else { return }
         if let look = try? morpheus.setTheme(key: dark ? "dark" : "light") {
             theme = Theme(look.palette)
         }
