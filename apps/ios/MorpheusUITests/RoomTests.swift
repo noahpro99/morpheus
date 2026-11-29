@@ -20,7 +20,10 @@ final class RoomTests: MorpheusTestCase {
         for _ in 0..<60 where !first.exists {
             app.scrollViews["timeline"].swipeDown()
         }
-        XCTAssertTrue(first.waitForExistence(timeout: 60), "older history loaded")
+        let found = first.waitForExistence(timeout: 60)
+        let labels = app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(3).map(\.label)
+        print("HISTORY found=\(found) rows=\(app.staticTexts.matching(identifier: "message").count) first rows=\(labels) load-older exists=\(app.buttons["load-older"].exists)")
+        XCTAssertTrue(found, "older history loaded")
     }
 
     func testSendShowsAGreyedLocalEchoAtOnce() throws {

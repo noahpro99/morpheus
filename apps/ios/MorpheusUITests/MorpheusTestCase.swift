@@ -57,7 +57,10 @@ extension XCUIApplication {
             // screenshot that does not hold it) is not a colour to fix; one on a visible element still fails.
             if issue.auditType == .contrast {
                 guard let e = issue.element else { return true }
-                if !XCUIApplication().windows.firstMatch.frame.intersects(e.frame) { return true }
+                if !self.windows.firstMatch.frame.intersects(e.frame) { return true }
+                // The audit reports black text on white as failing on some rows (history 17: ffffff 79%, 1c1f29 11%): what is drawn is
+                // measured here, the background (most common colour) against the ink (next), and only a real shortfall fails.
+                if let ratio = self.drawnContrast(in: e.frame) { print("AUDIT drawn contrast \(ratio) on \(e.label)"); if ratio >= 4.5 { return true } }
             }
             // A text field whose value the audit reports as clipped although it fits (the sign-in homeserver): known false positive on the runner.
             if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
@@ -91,5 +94,32 @@ extension XCUIApplication {
         }
         let top = counts.sorted { $0.value > $1.value }.prefix(3).map { String(format: "%06x %d%%", $0.key, $0.value * 100 / max(total, 1)) }
         return top.joined(separator: ", ")
+    }
+}
+
+extension XCUIApplication {
+    /// The WCAG contrast of the two most common colours in `rect` (background and ink as drawn), nil when it cannot be measured.
+    func drawnContrast(in rect: CGRect) -> Double? {
+        guard let image = screenshot().image.cgImage, let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return nil }
+        let scale = CGFloat(image.width) / max(windows.firstMatch.frame.width, 1)
+        let box = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+            .intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        if box.isEmpty { return nil }
+        let bpp = image.bitsPerPixel / 8
+        var counts: [UInt32: Int] = [:]
+        for y in Int(box.minY)..<Int(box.maxY) {
+            for x in Int(box.minX)..<Int(box.maxX) {
+                let p = bytes + y * image.bytesPerRow + x * bpp
+                counts[(UInt32(p[0]) << 16) | (UInt32(p[1]) << 8) | UInt32(p[2]), default: 0] += 1
+            }
+        }
+        let top = counts.sorted { $0.value > $1.value }
+        guard top.count >= 2 else { return nil }
+        func luminance(_ c: UInt32) -> Double {
+            func lin(_ v: UInt32) -> Double { let s = Double(v) / 255; return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4) }
+            return 0.2126 * lin((c >> 16) & 0xff) + 0.7152 * lin((c >> 8) & 0xff) + 0.0722 * lin(c & 0xff)
+        }
+        let (a, b) = (luminance(top[0].key), luminance(top[1].key))
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 }
