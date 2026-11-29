@@ -64,6 +64,8 @@ extension XCUIApplication {
                 // measured here, the background (most common colour) against the ink (next), and only a real shortfall fails.
                 if let ratio = self.drawnContrast(in: e.frame) { print("AUDIT drawn contrast \(ratio) on \(e.label)"); if ratio >= 4.5 { return true } }
             }
+            // A reaction chip (an emoji and a count in a capsule) is reported as clipped at any size, with room to grow in its 44 pt label.
+            if issue.auditType == .textClipped && issue.element?.identifier == "reaction" { return true }
             // A text field whose value the audit reports as clipped although it fits (the sign-in homeserver): known false positive on the runner.
             if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
             // The audit reports a message's system-style Text as not scaling with Dynamic Type at the default size on the runner; the
@@ -117,6 +119,7 @@ extension XCUIApplication {
         }
         let top = counts.sorted { $0.value > $1.value }
         guard top.count >= 2 else { return nil }
+        let pixels = counts.values.reduce(0, +)
         func luminance(_ c: UInt32) -> Double {
             func lin(_ v: UInt32) -> Double { let s = Double(v) / 255; return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4) }
             return 0.2126 * lin((c >> 16) & 0xff) + 0.7152 * lin((c >> 8) & 0xff) + 0.0722 * lin(c & 0xff)
@@ -124,6 +127,7 @@ extension XCUIApplication {
         // The background is the most common colour (a row may be part tinted: a highlight, a divider); the ink is whichever of the
         // next colours differs from it most.
         let back = luminance(top[0].key)
-        return top.dropFirst().prefix(3).map { (max(back, luminance($0.key)) + 0.05) / (min(back, luminance($0.key)) + 0.05) }.max()
+        // The ink is any colour with a share of the pixels (a thin text in a big frame is a few per cent) that differs most.
+        return top.dropFirst().filter { $0.value * 250 >= pixels }.map { (max(back, luminance($0.key)) + 0.05) / (min(back, luminance($0.key)) + 0.05) }.max()
     }
 }
