@@ -58,6 +58,8 @@ extension XCUIApplication {
             if issue.auditType == .contrast {
                 guard let e = issue.element else { return true }
                 if !self.windows.firstMatch.frame.intersects(e.frame) { return true }
+                // Text scrolled under the translucent navigation bar is drawn on its blur, which is not a colour of ours.
+                if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY { return true }
                 // The audit reports black text on white as failing on some rows (history 17: ffffff 79%, 1c1f29 11%): what is drawn is
                 // measured here, the background (most common colour) against the ink (next), and only a real shortfall fails.
                 if let ratio = self.drawnContrast(in: e.frame) { print("AUDIT drawn contrast \(ratio) on \(e.label)"); if ratio >= 4.5 { return true } }

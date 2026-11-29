@@ -81,6 +81,9 @@ struct RoomView: View {
     @State private var draft = ""
     @State private var mode = ComposerMode.message
     @State private var sentCount = 0
+    /// Set once the person has scrolled: older messages are loaded by scrolling up to them, never as the room opens (a page asked for
+    /// while it opens holds up the send of the first message behind it).
+    @State private var scrolled = false
     @FocusState private var composing: Bool
     let roomId: String
     let title: String
@@ -96,17 +99,20 @@ struct RoomView: View {
                                 .contentShape(Rectangle())
                         }
                             .accessibilityIdentifier("load-older")
-                            .onAppear { Task { await room.loadOlder() } }
+                            .onAppear { if scrolled { Task { await room.loadOlder() } } }
                     }
                     ForEach(room.rows, id: \.key) { row in
                         rowView(row)
                             // The first row to come on screen asks for the page before it: a row has its own identity, so each
                             // new first row (after a page is prepended) appears, and asks, again.
-                            .onAppear { if row.key == room.rows.first?.key { Task { await room.loadOlder() } } }
+                            .onAppear { if scrolled, row.key == room.rows.first?.key { Task { await room.loadOlder() } } }
                     }
                 }
                 .padding(.horizontal)
             }
+            .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in
+                if !scrolled { scrolled = true; Task { await room.loadOlder() } }
+            })
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("timeline")
