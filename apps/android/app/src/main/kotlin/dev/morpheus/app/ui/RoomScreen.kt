@@ -121,6 +121,11 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("room_screen") }
     var thread by remember(room.id) { mutableStateOf<String?>(null) }
     DisposableEffect(model) { onDispose { model.close() } }
+    // Whether a room is composed (under the call screen too, #572): the debug bridge reports it.
+    DisposableEffect(Unit) {
+        dev.morpheus.app.AppState.chatComposed = true
+        onDispose { dev.morpheus.app.AppState.chatComposed = false }
+    }
     val allRows by model.rows.collectAsState()
     val hidden by model.hidden.collectAsState()
     val rows = remember(allRows, hidden) { if (hidden.isEmpty()) allRows else allRows.filterNot { it is TimelineRow.Message && it.message.eventId in hidden } }

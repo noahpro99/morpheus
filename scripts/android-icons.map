@@ -27,7 +27,7 @@ folder folder
 forward forward
 gavel gavel
 hash tag
-headphone_off headset_off
+headphone_off headphones_off  # hand-made: headphones + the mic_off slash (ic_ms_headphones_off)
 headphones headphones
 heart favorite
 image image

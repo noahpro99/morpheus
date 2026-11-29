@@ -95,6 +95,11 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
     val tab = if (restoring && saved == Tab.Profile) Tab.Servers else saved
     // Back from Direct messages or Profile goes to Servers, the home; only from there does it leave the app.
     androidx.activity.compose.BackHandler(enabled = tab != Tab.Servers) { model.selectTab(Tab.Servers) }
+    // Whether the lists are composed (under the call screen too, #572): the debug bridge reports it, as the semantics tree hides them there.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        dev.morpheus.app.AppState.behindComposed = true
+        onDispose { dev.morpheus.app.AppState.behindComposed = false }
+    }
     Box(Modifier.fillMaxSize().testTag("signed-in")) {
         Column(Modifier.fillMaxSize()) {
             ListsPane(model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth())
@@ -135,6 +140,13 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         // Coming from You, or from under a chat that is moving off the screen, there is nothing to slide from.
         if (before == Tab.Profile || slide.f.value > 0f) place.snapTo(goal)
         else if (!dragging) {
+            // The list coming in is composed only once the place leaves its end: a hair's width brings it in and its first, long frame passes before the
+            // slide starts, or that frame is spent from the slide's 300 ms and the pane takes longer than the call screen's swipe (the chat slide does the same).
+            if (place.value == 0f || place.value == 1f) {
+                place.snapTo(place.value + (goal - place.value) * 0.001f)
+                androidx.compose.runtime.withFrameNanos { }
+                androidx.compose.runtime.withFrameNanos { }
+            }
             val began = android.os.SystemClock.elapsedRealtime()
             place.animateTo(goal, Motion.release())
             dev.morpheus.app.AppState.lastPaneMs = android.os.SystemClock.elapsedRealtime() - began
@@ -440,6 +452,12 @@ private fun ChannelList(
     }
 }
 
+/** Where the left icons of a row are centred, from the panel's edge: the line of the search bar's search icon (#566). */
+private val RowIconLine = 40.dp
+private val RowGlyph = 24.dp
+/** A channel row is a Material 3 one-line list item: 56 dp tall (#570). */
+private val RowHeight = 56.dp
+
 /**
  * A channel or a DM on a list: as wide as the list (M3 ListItem: its press, its selection and its tap target span the row; a count sits in the trailing
  * slot, so a name never runs under it), at least 48 dp tall (a DM 60). `callName` names someone in the room's call.
@@ -470,22 +488,24 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
             ListRow(
                 if (room.isDm) dev.morpheus.app.Streamer.name(room.name) else room.name, "room-${room.name}",
                 // 60 dp for a person, 48 (the touch target) for a channel.
-                modifier = Modifier.height(if (room.isDm) 60.dp else Size.target).semantics { if (selected) stateDescription = t("Last opened") },
+                modifier = Modifier.height(if (room.isDm) 60.dp else RowHeight).semantics { if (selected) stateDescription = t("Last opened") },
                 strong = unread, quiet = !unread,
                 leading = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                    // The left icon stands on the line of the search bar's search icon (#566): 40 dp from the panel's edge to its centre.
+                    Row(Modifier.padding(start = RowIconLine - Space.lg - (if (room.isDm) Size.avatar else RowGlyph) / 2), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                         if (room.isDm) {
                             Avatar(room.avatar, room.name, Size.avatar, Modifier.testTag("dm-avatar-${room.name}"), key = room.avatarKey, userId = room.dmUser)
                         } else {
-                            GlyphIcon(if (room.isVoice) (if (selected) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_volume_up) else (if (selected) dev.morpheus.app.R.drawable.ic_ms_tag_fill else dev.morpheus.app.R.drawable.ic_ms_tag), Modifier.testTag(if (room.isVoice) "voice-icon-${room.name}" else "text-icon-${room.name}"), size = 20.dp, tint = if (room.isVoice && inCall.isNotEmpty()) Palette.Green else if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                            GlyphIcon(if (room.isVoice) (if (selected) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_volume_up) else (if (selected) dev.morpheus.app.R.drawable.ic_ms_tag_fill else dev.morpheus.app.R.drawable.ic_ms_tag), Modifier.testTag(if (room.isVoice) "voice-icon-${room.name}" else "text-icon-${room.name}"), size = RowGlyph, tint = if (room.isVoice && inCall.isNotEmpty()) Palette.Green else if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (room.pinned) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_keep_fill, Modifier.semantics { contentDescription = t("Pinned") }.testTag("pin-${room.name}"), size = 16.dp)
                         if (room.muted) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_notifications_off_fill, Modifier.semantics { contentDescription = t("Muted") }.testTag("muted-room-${room.name}"), size = 16.dp)
                     }
                 },
                 trailing = if (room.isVoice || room.highlights > 0UL || room.unread > 0UL) ({
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                        if (room.isVoice) IconAction(dev.morpheus.app.R.drawable.ic_ms_chat_bubble, t("Open chat"), "voice-chat-${room.name}", onChat)
+                    // The chat glyph (24 dp in its 48 dp button) ends 28 dp from the panel's right edge, as the left icon (24 dp, centred 40 dp in) starts 28 dp from its left edge (#566).
+                    Row(Modifier, horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        if (room.isVoice) IconAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "voice-chat-${room.name}", onChat)
                         if (room.highlights > 0UL) MentionPill(room.highlights, "mention-${room.name}")
                         if (room.unread > 0UL) UnreadBadge(room.unread, "badge-${room.name}", muted = room.muted)
                     }
@@ -504,7 +524,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                             Avatar(avatars[member.userId], name, 24.dp, Modifier.testTag("in-call-avatar-${room.name}-$name"), userId = member.userId)
                             Text(name, Modifier.testTag("in-call-${room.name}-$name"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
                             if (member.muted || member.deafened) GlyphIcon(
-                                if (member.deafened) dev.morpheus.app.R.drawable.ic_ms_hearing_disabled else dev.morpheus.app.R.drawable.ic_ms_mic_off,
+                                if (member.deafened) dev.morpheus.app.R.drawable.ic_ms_headphones_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
                                 Modifier.testTag("in-call-muted-${room.name}-$name"), size = 16.dp, tint = Palette.Muted,
                             )
                             CallMemberMarks(room.id, room.name, name, member.userId, member)

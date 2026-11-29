@@ -95,9 +95,24 @@ private fun timerText(snapshot: CallSnapshot): String? {
 
 internal val speakingGreen = Color(0xFF3BA55D)
 
-/** The call, full screen: a card for each person (and each shared screen), and the controls. */
+/**
+ * The call, full screen, over the screen it covers (which stays composed under it, so it is there the moment the call goes, #572); a
+ * dark scrim between them fades out as the call is pulled down.
+ */
 @Composable
 fun CallScreen(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit = {}) {
+    var progress by remember { mutableFloatStateOf(0f) }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().testTag("call-scrim").pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }.graphicsLayer { alpha = ScrimAlpha * (1f - progress) }.background(Color.Black))
+        CallPanel(calls, snapshot, onChat) { progress = it }
+    }
+}
+
+private const val ScrimAlpha = 0.32f
+
+/** The call: a card for each person (and each shared screen), and the controls. */
+@Composable
+private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit, onProgress: (Float) -> Unit) {
     BackHandler { if (snapshot.phase == CallPhase.FAILED) calls.dismiss() else calls.show(false) }
     val speaker by calls.speaker.collectAsState()
     var panel by remember { mutableStateOf<String?>(null) }
@@ -121,6 +136,12 @@ fun CallScreen(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit = {}
     var speed by remember { mutableFloatStateOf(0f) }
     // How far the finger has pulled, kept here at once (the animatable follows through a coroutine, so it lags at the moment the finger lifts).
     val pulled = remember { floatArrayOf(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { (drop.value / height).coerceIn(0f, 1f) }.collect {
+            onProgress(it)
+            dev.morpheus.app.AppState.noteScrim(ScrimAlpha * (1f - it), it == 0f)
+        }
+    }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // The cards' grid takes vertical drags first: what it cannot scroll (a pull down at its top) comes back here as leftover and pulls the screen.
     val release: (Float) -> Unit = { fling ->
@@ -287,7 +308,7 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                 color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
-                if (person?.deafened == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_hearing_disabled, Modifier.testTag("deafened-${card.name}"), size = 16.dp, tint = Color.White)
+                if (person?.deafened == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_headphones_off, Modifier.testTag("deafened-${card.name}"), size = 16.dp, tint = Color.White)
                 else if (person?.muted == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off, Modifier.testTag("muted-${card.name}"), size = 16.dp, tint = Color.White)
             }
         }
@@ -330,7 +351,7 @@ private fun Controls(calls: CallModel, snapshot: CallSnapshot, speaker: Boolean,
             return@Row
         }
         Control(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted) { calls.toggleMute() }
-        Control(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_ms_hearing_disabled_fill else dev.morpheus.app.R.drawable.ic_ms_hearing, t("Deafen"), "call-deafen", snapshot.deafened) { calls.toggleDeafen() }
+        Control(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_ms_headphones_off else dev.morpheus.app.R.drawable.ic_ms_headphones, t("Deafen"), "call-deafen", snapshot.deafened) { calls.toggleDeafen() }
         if (snapshot.canShareScreen) Control(if (snapshot.people.any { it.me && it.screen }) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", snapshot.people.any { it.me && it.screen }) { calls.toggleScreenShare() }
         if (snapshot.canSendVideo) Control(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera) { calls.toggleCamera() }
         if (snapshot.camera && calls.canFlipCamera) Control(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", false) { calls.flipCamera() }

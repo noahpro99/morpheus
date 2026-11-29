@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -98,8 +99,14 @@ private fun RootContent(model: AppModel) {
                     if (going != null && inPip) PipCall(model.calls, going)
                     else Box(Modifier.fillMaxSize()) {
                     // The call screen is drawn over the lists, which stay composed under it: minimising or hanging up shows them at once, not after composing them again.
+                    // While it covers them they take no focus, no touch and no accessibility: the keyboard goes down when it opens (#572).
                     val covered = going != null && callOpen
-                    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics { } else Modifier)) {
+                    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+                    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                    androidx.compose.runtime.LaunchedEffect(covered) { if (covered) { focus.clearFocus(true); keyboard?.hide() } }
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.fillMaxSize().then(if (covered) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier),
+                    ) {
                         Box(Modifier.weight(1f)) {
                             // The room covers the lists and the lists under it stay exactly where they are (they are only drawn while the room is
                             // moving or not open; #394). It comes from its own edge (a DM from the left, a channel from the right: the way the finger

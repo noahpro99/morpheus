@@ -83,18 +83,18 @@ val LocalProfileRoom = staticCompositionLocalOf<String?> { null }
 
 /** A server's icon: always a squircle (a rounded square, the rail's and the desktop's shape), wherever it is drawn (#510). */
 @Composable
-fun ServerIcon(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Modifier, key: String? = null) = Avatar(media, name, size, modifier, square = true, key = key)
+fun ServerIcon(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Modifier, key: String? = null, corner: Dp? = null) = Avatar(media, name, size, modifier, square = true, key = key, corner = corner)
 
 /** A round picture, or the first letter of the name on a colour made from it while there is none. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Modifier, square: Boolean = false, key: String? = null, userId: String? = null) {
+fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Modifier, square: Boolean = false, key: String? = null, userId: String? = null, corner: Dp? = null) {
     // Every person's picture opens their profile sheet when it knows whose it is (#488): the one click path.
     val openProfile = LocalOpenProfile.current
     val profileRoom = LocalProfileRoom.current
     val memberMenu = LocalOpenMemberMenu.current
     val tap = if (userId != null && openProfile != null) Modifier.combinedClickable(onClickLabel = t("Show profile"), onLongClick = if (memberMenu != null && profileRoom != null) ({ memberMenu(userId, name, profileRoom) }) else null, onLongClickLabel = t("Member menu"), onClick = { openProfile(userId, name, media, profileRoom) }) else Modifier
-    val shape = if (square) RoundedCornerShape(size * 0.3f) else CircleShape
+    val shape = if (square) RoundedCornerShape(corner ?: (size * 0.3f)) else CircleShape
     val px = with(LocalDensity.current) { size.roundToPx() }
     // The picture of this key if it was seen before (the list of the last run has keys, no pictures), else fetched.
     val bitmap by produceState<ImageBitmap?>(null, media?.key() ?: key, px) {

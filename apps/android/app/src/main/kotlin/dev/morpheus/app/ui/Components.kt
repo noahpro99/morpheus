@@ -192,5 +192,14 @@ fun SkeletonRows(count: Int = 6, avatars: Boolean = true, modifier: Modifier = M
 /** One of the desktop's icons (Lucide, generated into res/drawable by scripts/android-icons.sh), tinted. */
 @Composable
 fun GlyphIcon(@androidx.annotation.DrawableRes id: Int, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 24.dp, tint: Color = Color.Unspecified) {
-    Icon(androidx.compose.ui.res.painterResource(id), null, modifier.size(size), tint = if (tint == Color.Unspecified) LocalContentColor.current else tint)
+    val name = androidx.compose.ui.platform.LocalContext.current.resources.getResourceEntryName(id)
+    Icon(androidx.compose.ui.res.painterResource(id), null, modifier.size(size).semantics { iconName = name }, tint = if (tint == Color.Unspecified) LocalContentColor.current else tint)
 }
+
+/** The drawable an icon shows (its resource name, `ic_ms_headphones`): the debug bridge reads it, so a test says which glyph a control has. */
+val IconName = androidx.compose.ui.semantics.SemanticsPropertyKey<String>("IconName")
+var androidx.compose.ui.semantics.SemanticsPropertyReceiver.iconName by IconName
+
+/** The corner radius, in dp, of a rounded icon (the bridge reads it for the concentric check). */
+val CornerDp = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>("CornerDp")
+var androidx.compose.ui.semantics.SemanticsPropertyReceiver.cornerDp by CornerDp

@@ -130,7 +130,7 @@ class TestBridge(private val app: Application) {
                     val tag = node.config.getOrNull(SemanticsProperties.TestTag)
                     if (tag != null && tag.startsWith(prefix)) {
                         val box = node.boundsInWindow.translate(win.dx.toFloat(), win.dy.toFloat())
-                        out.put(JSONObject().put("tag", tag).put("x", box.left).put("y", box.top).put("width", box.width).put("height", box.height))
+                        out.put(JSONObject().put("tag", tag).put("x", box.left).put("y", box.top).put("width", box.width).put("height", box.height).put("icon", node.config.getOrNull(dev.morpheus.app.ui.IconName)).put("corner_dp", node.config.getOrNull(dev.morpheus.app.ui.CornerDp)?.toDouble()))
                     }
                     node.children.forEach { walk(it) }
                 }
@@ -378,6 +378,8 @@ class TestBridge(private val app: Application) {
                 .put("last_copy", AppState.lastCopy)
                 .put("last_share", AppState.lastShare)
                 .put("last_dismiss_ms", AppState.lastDismissMs)
+                .put("behind_composed", AppState.behindComposed).put("chat_composed", AppState.chatComposed)
+                .put("call_scrim_trail", org.json.JSONArray(AppState.scrimTrail.map { it.toDouble() }))
                 .put("last_pane_ms", AppState.lastPaneMs)
                 .put("colour_source", AppState.colourSource)
                 .put("sdk", android.os.Build.VERSION.SDK_INT)
@@ -486,6 +488,7 @@ class TestBridge(private val app: Application) {
             .put("editable", config.contains(SemanticsActions.SetText))
             .put("scrollable", config.contains(SemanticsActions.ScrollBy))
             .put("focused", config.getOrNull(SemanticsProperties.Focused) == true)
+            .put("icon", config.getOrNull(dev.morpheus.app.ui.IconName))
             .put("enabled", !config.contains(SemanticsProperties.Disabled))
             .put("password", config.contains(SemanticsProperties.Password))
             .put("spans", spansOf(node))

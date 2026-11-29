@@ -1108,6 +1108,24 @@ object AppState {
     @Volatile
     var lastPaneMs: Long = -1
 
+    /** The alpha the dark scrim under the call screen had at each frame of its last pull down (the debug bridge reports it, #572). */
+    val scrimTrail = java.util.concurrent.CopyOnWriteArrayList<Float>()
+
+    fun noteScrim(alpha: Float, rest: Boolean) {
+        if (rest) return
+        // A new pull starts the trail again: the scrim only ever falls during a pull, so a rise is the next one.
+        if (scrimTrail.lastOrNull()?.let { alpha > it + 0.02f } == true) scrimTrail.clear()
+        scrimTrail.add(alpha)
+    }
+
+    /** Whether the signed-in lists are composed (the debug bridge reports it, #572). */
+    @Volatile
+    var behindComposed = false
+
+    /** Whether a room (a chat) is composed (the debug bridge reports it, #572). */
+    @Volatile
+    var chatComposed = false
+
     /** How long the call screen took to go after a swipe down was let go (ms; the debug bridge reports it, #552). */
     @Volatile
     var lastDismissMs: Long = -1

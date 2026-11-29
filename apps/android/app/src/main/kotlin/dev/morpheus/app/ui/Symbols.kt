@@ -37,7 +37,7 @@ private val SYMBOLS: Map<String, String> = mapOf(
     "forward" to "forward",
     "gavel" to "gavel",
     "hash" to "tag",
-    "headphone-off" to "headset_off",
+    "headphone-off" to "headphones_off",
     "headphones" to "headphones",
     "heart" to "favorite",
     "image" to "image",

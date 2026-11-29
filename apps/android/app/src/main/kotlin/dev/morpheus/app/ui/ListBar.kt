@@ -62,7 +62,7 @@ fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The glyph is centred on the pill's end cap: inset = R - size / 2.
-        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, Modifier.padding(start = SearchBarHeight / 2 - 12.dp), tint = muted)
+        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, Modifier.padding(start = SearchBarHeight / 2 - 12.dp).testTag("search-icon"), tint = muted)
         // A different hint (the other list, another server) crossfades.
         androidx.compose.animation.Crossfade(hint, Modifier.weight(1f).padding(start = Space.md), label = "bar-hint") { shown ->
             Text(shown, color = muted, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -76,6 +76,7 @@ fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, 
 }
 
 private val SearchBarHeight = 56.dp
+private val ServerIconSize = 40.dp
 
 /** The inbox button: a bell with the number of mentions and invitations waiting. */
 @Composable
@@ -90,8 +91,11 @@ private fun Bell(model: AppModel) {
 /** On Servers: the server's own picture; a tap opens the menu the desktop's right-click on the server has. */
 @Composable
 fun ServerButton(scope: ScopeItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    IconButton(onClick, modifier.size(Size.target).semantics { contentDescription = scope.title }.testTag("server-button")) {
-        if (scope.kind == ScopeKind.SERVER) ServerIcon(scope.avatar, scope.title, 32.dp, key = scope.avatarKey)
+    // Concentric with the bar (#566, #504): the same inset on every side (the bar is 56 dp, the icon 40 inside a 48 dp button, 4 dp from the bar's end), its radius the bar's less that inset.
+    val inset = (SearchBarHeight - ServerIconSize) / 2
+    val corner = uniffi.morpheus_ffi.concentricInnerRadius((SearchBarHeight / 2).value, inset.value).dp
+    IconButton(onClick, modifier.padding(end = (Size.target - ServerIconSize) / 2).size(Size.target).semantics { contentDescription = scope.title }.testTag("server-button")) {
+        if (scope.kind == ScopeKind.SERVER) ServerIcon(scope.avatar, scope.title, ServerIconSize, Modifier.testTag("server-bar-icon").semantics { cornerDp = corner.value }, key = scope.avatarKey, corner = corner)
         else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_tag, tint = ComposerColours.hint(MaterialTheme.colorScheme))
     }
 }
