@@ -43,7 +43,7 @@ use crate::{
     view_model::nicknames::NickMap,
     view_model::rows::{
         MessageRow, Row, anchor_row, changed_ranges, first_unread_after_marker, first_unread_since,
-        group_rows,
+        group_rows, read_receipts,
     },
 };
 
@@ -122,6 +122,8 @@ pub struct TimelineView {
     encrypted: bool,
     entries: Vector<TimelineEntry>,
     rows: Vec<Row>,
+    /// Who has read up to each message, by unique ID (`rows::read_receipts`), for the "Seen by" line (#609).
+    seen: std::collections::HashMap<String, Vec<morpheus_core::OwnedUserId>>,
     list: ListState,
     reached_start: bool,
     paginating: bool,
@@ -284,6 +286,7 @@ impl TimelineView {
             encrypted: false,
             entries: Vector::new(),
             rows: vec![Row::Skeleton { older: false }],
+            seen: Default::default(),
             list,
             reached_start: false,
             paginating: false,
@@ -786,6 +789,7 @@ impl TimelineView {
             &visible
         };
         let mut rows = group_rows(entries, self.new_marker.as_deref(), &known);
+        self.seen = read_receipts(entries);
         if self.entries.is_empty() {
             if self.load_error.is_none() {
                 rows = vec![Row::Skeleton { older: false }];
@@ -1287,14 +1291,39 @@ impl TimelineView {
             }
             _ => {}
         }
-        message::message_el(
+        let el = message::message_el(
             &row,
             show_header,
             &pictures,
             self.downloads.get(&row.message.unique_id),
             &self.links,
             Some(&self.actions),
-        )
+        );
+        // Who has read up to this message (#609), under it.
+        match self.seen.get(&row.message.unique_id).filter(|readers| !readers.is_empty()) {
+            Some(readers) => {
+                let names: Vec<String> = readers.iter().map(|user| crate::streamer::name(user.localpart())).collect();
+                let line = crate::view_model::i18n::tf("Seen by %{names}", &[("names", &names.join(", "))]);
+                gpui::div()
+                    .flex()
+                    .flex_col()
+                    .child(el)
+                    .child(
+                        gpui::div()
+                            .w_full()
+                            .flex()
+                            .justify_end()
+                            .px(gpui::px(16.0))
+                            .text_size(gpui::px(0.75 * theme::REM))
+                            .text_color(gpui::rgb(theme::text_faint()))
+                            .child(line.clone())
+                            .e2e("div", "read-by")
+                            .text(line),
+                    )
+                    .into_any_element()
+            }
+            None => el,
+        }
     }
 
     /// The room's pictures in timeline order, with their messages' unique IDs.
