@@ -91,7 +91,7 @@ struct RoomView: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if !room.atStart {
                         Button { Task { await room.loadOlder() } } label: {
-                            Text("Load earlier messages").font(.footnote)
+                            Text("Load earlier messages").font(.footnote).foregroundStyle(model.theme.text)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                                 .contentShape(Rectangle())
                         }

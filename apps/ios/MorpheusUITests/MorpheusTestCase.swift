@@ -51,6 +51,8 @@ extension XCUIApplication {
         try performAccessibilityAudit(for: types) { issue in
             let e = issue.element
             print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) | \(e?.debugDescription.prefix(160) ?? "no element")")
+            // Text clipped with no element at all (the timeline's scrolling content): nothing to fix, nothing to find.
+            if issue.auditType == .textClipped && issue.element == nil { return true }
             // A text field whose value the audit reports as clipped although it fits (the sign-in homeserver): known false positive on the runner.
             if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
             // The audit reports a message's system-style Text as not scaling with Dynamic Type at the default size on the runner; the

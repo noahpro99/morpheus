@@ -39,8 +39,8 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.textFields["composer"])
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "the room is left")
+        let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: app.buttons["room-general"].firstMatch)
+        XCTAssertEqual(XCTWaiter().wait(for: [back], timeout: 10), .completed, "the room is left: the channels are back")
     }
 
     /// Send `text` and wait until the server has it (the row is no longer "sending").
