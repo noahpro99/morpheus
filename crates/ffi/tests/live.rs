@@ -1359,3 +1359,61 @@ async fn an_idle_channel_list_does_not_fetch_account_data_again_and_again() {
     eprintln!("account-data requests in 20 s idle: {during}");
     assert!(during <= 2, "{during} account-data requests in 20 s of an idle channel list");
 }
+
+/// A send never queues behind a back-pagination (the iOS runner's first send waited for the pages asked for as the room opened):
+/// pages are requested one after the other, a message is sent at once, its local echo shows within 200 ms and the server has it
+/// within 2 s.
+#[tokio::test]
+async fn a_send_is_not_held_up_by_a_back_pagination_in_flight() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping");
+        return;
+    };
+    let dir = tempfile::tempdir().expect("dir");
+    let app = Morpheus::new(dir.path().display().to_string()).expect("app");
+    app.login(homeserver, "alice".into(), "alice-password".into()).await.expect("login");
+    let (sync, mut sync_rx) = Feed::new();
+    let _sync = app.watch_sync(sync).expect("watch sync");
+    until(&mut sync_rx, "sync running", |s| s == "running").await;
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = app.watch_sidebar(sidebar).await.expect("watch sidebar");
+    let list = until(&mut sidebar_rx, "the channel list", |s: &Sidebar| {
+        s.scopes.iter().any(|scope| scope.sections.iter().any(|sec| sec.rooms.iter().any(|r| r.name == "general")))
+    })
+    .await;
+    let general = list.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).find(|r| r.name == "general").expect("general");
+
+    let (rows, mut rows_rx) = Feed::new();
+    let room = app.open_room(general.id.clone(), rows).await.expect("open");
+    until(&mut rows_rx, "messages", |rows: &Vec<TimelineRow>| !texts(rows).is_empty()).await;
+
+    let pages = {
+        let room = room.clone();
+        tokio::spawn(async move {
+            let started = std::time::Instant::now();
+            let mut asked = 0;
+            for _ in 0..8 {
+                asked += 1;
+                if room.load_older().await.unwrap_or(true) {
+                    break;
+                }
+            }
+            (asked, started.elapsed())
+        })
+    };
+    let stamp = format!("ffi sent during pagination {}", std::process::id());
+    let sent_at = std::time::Instant::now();
+    room.send_text(stamp.clone()).await.expect("send");
+    let call = sent_at.elapsed();
+    until(&mut rows_rx, "the local echo", |rows: &Vec<TimelineRow>| texts(rows).contains(&stamp)).await;
+    let echo = sent_at.elapsed();
+    until(&mut rows_rx, "the event id", |rows: &Vec<TimelineRow>| {
+        rows.iter().any(|row| matches!(row, TimelineRow::Message { message } if message.event_id.is_some() && matches!(&message.body, MessageBody::Text { text, .. } if *text == stamp)))
+    })
+    .await;
+    let confirmed = sent_at.elapsed();
+    let (asked, paging) = pages.await.expect("pages");
+    eprintln!("pagination: {asked} pages in {paging:?}; send call {call:?}, local echo {echo:?}, confirmed {confirmed:?}");
+        assert!(echo <= Duration::from_millis(200), "the local echo took {echo:?} (the pagination ran {paging:?})");
+    assert!(confirmed <= Duration::from_secs(2), "the server had the message after {confirmed:?}");
+}
