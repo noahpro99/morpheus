@@ -511,6 +511,7 @@ private fun MessageRow(
 ) {
     // The gesture lives as long as the message's key: it must see the message as it is now (a reaction that came since), not as it was.
     val latest by androidx.compose.runtime.rememberUpdatedState(message)
+    val view = androidx.compose.ui.platform.LocalView.current
     val selection = LocalSelection.current
     val selecting = selection?.active == true
     val picked = selecting && message.key in selection!!.keys
@@ -525,11 +526,18 @@ private fun MessageRow(
             .alpha(if (message.sending) 0.6f else 1f)
             .background(if (highlighted || picked) Palette.Accent.copy(alpha = 0.25f) else if (message.mentionsMe) MentionGold.copy(alpha = 0.10f) else Color.Transparent)
             .then(if (message.mentionsMe) Modifier.drawBehind { drawRect(MentionGold, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }.testTag("mention-bar") else Modifier)
+            // The tap that waits for a second one is silent: only the double tap buzzes (#603). In selection mode a tap toggles, with the usual haptic.
+            .pointerInput(selecting) {
+                androidx.compose.foundation.gestures.awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    dev.morpheus.app.ui.Haptics.ownTap = !selecting
+                }
+            }
             .pointerInput(message.key, selecting) {
                 // A tap does nothing; a double tap starts a reply and a long press opens the sheet (a tap with no handler
                 // waits for nothing: neither a long press nor a scroll is delayed).
                 detectTapGestures(
-                    onDoubleTap = { if (latest.eventId != null && !selecting) model.replyTo(latest) },
+                    onDoubleTap = { if (latest.eventId != null && !selecting) { dev.morpheus.app.ui.Haptics.tap(view); model.replyTo(latest) } },
                     onLongPress = { if (selecting) selection?.toggle(latest.key) else onActions(latest, true) },
                     onTap = if (selecting) fun(_: androidx.compose.ui.geometry.Offset) { selection?.toggle(latest.key) } else null,
                 )

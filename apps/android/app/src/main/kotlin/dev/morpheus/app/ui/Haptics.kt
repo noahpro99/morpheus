@@ -18,6 +18,9 @@ import dev.morpheus.app.AppState
  * view's own haptics, so the system's touch-feedback setting is respected. Each one is counted for the debug bridge.
  */
 object Haptics {
+    /** Set by a row that fires its own tap haptic (a double-tap target): the global tap haptic skips this gesture (#603). */
+    @Volatile var ownTap = false
+
     /** A tap on something that handled it. */
     fun tap(view: View) = fire(view, "tap", HapticFeedbackConstants.VIRTUAL_KEY)
 
@@ -55,13 +58,14 @@ fun Modifier.tapHaptics(): Modifier {
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            Haptics.ownTap = false
             var moved = false
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Final)
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 if (event.changes.size > 1 || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                 if (change.previousPressed && !change.pressed) {
-                    if (!moved && change.isConsumed && change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) Haptics.tap(view.value)
+                    if (!moved && !Haptics.ownTap && change.isConsumed && change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) Haptics.tap(view.value)
                     break
                 }
                 if (!change.pressed) break
