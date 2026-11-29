@@ -1176,6 +1176,8 @@ async fn opening_a_room_and_closing_it_reads_it_in_the_list_and_on_the_server() 
     })
     .await;
     assert!(!rows.is_empty());
+}
+
 /// A TCP proxy in front of the homeserver that holds every request back by `delay_ms` while it is non-zero (a slow network, deterministically).
 fn slow_proxy(listener: tokio::net::TcpListener, target: String, delay_ms: Arc<std::sync::atomic::AtomicU64>) {
     use std::sync::atomic::Ordering;
