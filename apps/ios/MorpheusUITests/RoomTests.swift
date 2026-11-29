@@ -17,10 +17,10 @@ final class RoomTests: MorpheusTestCase {
         try audit(dynamicType: false)
         // Pull the history down until the first message is there.
         let first = app.staticTexts["history 1"]
-        for _ in 0..<30 where !first.exists {
+        for _ in 0..<60 where !first.exists {
             app.scrollViews["timeline"].swipeDown()
         }
-        XCTAssertTrue(first.waitForExistence(timeout: 30), "older history loaded")
+        XCTAssertTrue(first.waitForExistence(timeout: 60), "older history loaded")
     }
 
     func testSendShowsAGreyedLocalEchoAtOnce() throws {

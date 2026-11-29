@@ -50,7 +50,7 @@ extension XCUIApplication {
         let types: XCUIAccessibilityAuditType = dynamicType ? .all : .all.subtracting(.dynamicType)
         try performAccessibilityAudit(for: types) { issue in
             let e = issue.element
-            print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) | \(e?.debugDescription.prefix(160) ?? "no element")")
+            print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) [\(issue.detailedDescription)] | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) | \(e?.debugDescription.prefix(160) ?? "no element")")
             // Text clipped with no element at all (the timeline's scrolling content): nothing to fix, nothing to find.
             if issue.auditType == .textClipped && issue.element == nil { return true }
             // A contrast issue the audit cannot place on screen (no element, or one scrolled out of the window: it measures against a
