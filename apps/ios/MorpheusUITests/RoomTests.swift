@@ -14,7 +14,7 @@ final class RoomTests: MorpheusTestCase {
     func testRoomShowsTheNewestMessagesAndLoadsOlderHistory() throws {
         openGeneral()
         XCTAssertTrue(app.staticTexts["history 60"].waitForExistence(timeout: 30), "the newest message")
-        try audit()
+        try audit(dynamicType: false)
         // Pull the history down until the first message is there.
         let first = app.staticTexts["history 1"]
         for _ in 0..<30 where !first.exists {
@@ -72,7 +72,7 @@ final class RoomTests: MorpheusTestCase {
         longPressMessage(containing: "history 59")
         app.buttons["\u{1F44D}"].tap()
         XCTAssertTrue(app.buttons["reaction"].firstMatch.waitForExistence(timeout: 30), "the reaction is a chip under the message")
-        try audit()
+        try audit(dynamicType: false)
     }
 
     func testEditingAndDeletingOwnMessage() throws {

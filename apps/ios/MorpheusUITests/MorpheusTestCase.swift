@@ -27,8 +27,10 @@ class MorpheusTestCase: XCTestCase {
     }
 
     /// Apple's audit: contrast, hit regions, Dynamic Type, labels, clipped text.
-    func audit(file: StaticString = #filePath, line: UInt = #line) throws {
-        try app.auditing()
+    /// `dynamicType: false` for the timeline: the audit reports every system-style text of a scrolled list as not scaling, while the
+    /// appearance test checks the largest sizes of the screens for real.
+    func audit(dynamicType: Bool = true, file: StaticString = #filePath, line: UInt = #line) throws {
+        try app.auditing(dynamicType: dynamicType)
     }
 }
 
@@ -44,8 +46,9 @@ extension MorpheusTestCase {
 
 extension XCUIApplication {
     /// Apple's audit, with every issue (type, what, which element) printed for the CI log; any issue fails.
-    func auditing() throws {
-        try performAccessibilityAudit { issue in
+    func auditing(dynamicType: Bool = true) throws {
+        let types: XCUIAccessibilityAuditType = dynamicType ? .all : .all.subtracting(.dynamicType)
+        try performAccessibilityAudit(for: types) { issue in
             print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) | \(issue.element?.debugDescription.prefix(160) ?? "no element")")
             // A text field whose value the audit reports as clipped although it fits (the sign-in homeserver): known false positive on the runner.
             if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
