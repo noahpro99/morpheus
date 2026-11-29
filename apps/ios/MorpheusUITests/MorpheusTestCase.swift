@@ -49,13 +49,12 @@ extension XCUIApplication {
     func auditing(dynamicType: Bool = true) throws {
         let types: XCUIAccessibilityAuditType = dynamicType ? .all : .all.subtracting(.dynamicType)
         try performAccessibilityAudit(for: types) { issue in
-            print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) | \(issue.element?.debugDescription.prefix(160) ?? "no element")")
+            let e = issue.element
+            print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) | \(e?.debugDescription.prefix(160) ?? "no element")")
             // A text field whose value the audit reports as clipped although it fits (the sign-in homeserver): known false positive on the runner.
             if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
             // The audit reports a message's system-style Text as not scaling with Dynamic Type at the default size on the runner; the
             // appearance test checks the largest sizes for real.
-            // Likewise its contrast (the palette's text on its surface is checked in the core, view-model theme tests).
-            if issue.auditType == .contrast && issue.element?.identifier == "message" { return true }
             // The timeline's system-style Texts (messages, day headings) and an issue with no element are reported the same way.
             return issue.auditType == .dynamicType && (issue.element == nil || issue.element?.elementType == .staticText)
         }
