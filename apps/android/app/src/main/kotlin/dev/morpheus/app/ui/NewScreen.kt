@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,9 +106,7 @@ fun NewScreen(app: AppModel) {
                     app.closeNew()
                     app.openMatrixLink(if (app.morpheus.isMatrixLink(typed)) typed else "https://matrix.to/#/$typed")
                 }
-                Tab.Create -> OneField("Make a new room.", "Room name", "Create", busy) { typed ->
-                    go { app.morpheus.createRoom(typed, "") }
-                }
+                Tab.Create -> CreateRoom(app, busy, Modifier.weight(1f)) { name, topic, space, voice -> go { app.morpheus.createChannel(name, topic, space, voice) } }
                 Tab.Browse -> Browse(app, busy) { id, via -> go { app.morpheus.joinPublic(id, via); id } }
                 Tab.Friends -> Friends(app) { user -> go { app.morpheus.startDm(user) } }
             }
@@ -262,5 +262,40 @@ private fun Friends(app: AppModel, onMessage: (String) -> Unit) {
                 }, Modifier.testTag("unfriend-${friend.name}")) { Text(t("Remove")) }
             }
         }
+    }
+}
+
+/**
+ * Create room, as the desktop's dialog has it (#584): the channel type (Text or Voice, each with its words), the name, an optional topic, and the
+ * server the room goes in (the open one to start with, or none), with the line that says where it will be.
+ */
+@Composable
+private fun CreateRoom(app: AppModel, busy: Boolean, modifier: Modifier, onCreate: (String, String, String?, Boolean) -> Unit) {
+    var voice by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var topic by remember { mutableStateOf("") }
+    val bar by app.sidebar.collectAsState()
+    val servers = bar?.scopes?.filter { it.kind == uniffi.morpheus_ffi.ScopeKind.SERVER }.orEmpty()
+    val open = app.scopeKey.collectAsState().value
+    var chosen by remember { mutableStateOf<String?>(servers.firstOrNull { it.key == open }?.key) }
+    val server = servers.firstOrNull { it.key == chosen }
+    val formScroll = androidx.compose.foundation.rememberScrollState()
+    Column(modifier.stretch(formScroll).verticalScroll(formScroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Text(t("CHANNEL TYPE"), color = Palette.Muted, style = MaterialTheme.typography.labelMedium)
+    ChoiceRow(t("Text"), !voice, "create-type-text", supporting = t("Send messages, pictures and files")) { voice = false }
+    ChoiceRow(t("Voice"), voice, "create-type-voice", supporting = t("Hang out with voice, video and screen share")) { voice = true }
+    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("new-input"), label = { Text(t("Name")) }, singleLine = true)
+    OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth().testTag("new-topic"), label = { Text(t("Topic (optional)")) }, singleLine = true)
+    Text(
+        if (server != null) t("In the %{space} space.", "space" to server.title) else t("Not in any space."),
+        Modifier.testTag("create-scope"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium,
+    )
+    if (servers.isNotEmpty()) {
+        ChoiceRow(t("Not in any space."), server == null, "create-in-none") { chosen = null }
+        for (s in servers) ChoiceRow(s.title, chosen == s.key, "create-in-${s.title}") { chosen = s.key }
+    }
+    Button({ onCreate(name.trim(), topic.trim(), server?.key?.removePrefix("space:"), voice) }, Modifier.testTag("new-submit"), enabled = name.isNotBlank() && !busy) {
+        Text(if (busy) "…" else t("Create"))
+    }
     }
 }

@@ -106,6 +106,7 @@ android {
         create("profileGen") {
             initWith(getByName("release"))
             applicationIdSuffix = ".debug"
+            versionNameSuffix = "+$buildId"
             manifestPlaceholders["appLabel"] = "Morpheus Dev"
             buildConfigField("String", "DEFAULT_HOMESERVER", "\"http://10.0.2.2:8008\"")
             isMinifyEnabled = false

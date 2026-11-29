@@ -8,7 +8,7 @@ out=${1:-apps/android/app/src/main/baseline-prof.txt}
 pid=$(adb shell pidof "$pkg" | tr -d '\r' | awk '{print $1}')
 [ -n "$pid" ] || { echo "the app is not running: run the flows first" >&2; exit 1; }
 # ART saves the profile of a running app on SIGUSR1.
-adb shell "kill -SIGUSR1 $pid"
+adb shell "kill -SIGUSR1 $pid" 2>/dev/null || true  # (not permitted for a build that is not debuggable: ART saves the profile on its own every little while)
 sleep 5
 adb shell cmd package dump-profiles "$pkg" >/dev/null || true
 sleep 2

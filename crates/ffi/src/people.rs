@@ -124,6 +124,15 @@ impl Morpheus {
         Ok(self.session()?.create_room(name, topic, None).await?.to_string())
     }
 
+    /// Make a room or a voice channel, in a server (a space) or in none; its room id (#584).
+    pub async fn create_channel(&self, name: String, topic: String, space_id: Option<String>, voice: bool) -> Result<String, FfiError> {
+        if !morpheus_view_model::room_dialogs::can_create(&name) {
+            return Err(failed("A room needs a name."));
+        }
+        let space = space_id.filter(|s| !s.is_empty()).map(|s| morpheus_core::OwnedRoomId::try_from(s.as_str()).map_err(|_| failed(format!("{s} is not a server id")))).transpose()?;
+        Ok(self.session()?.create_channel(name, topic, space, voice).await?.to_string())
+    }
+
     /// A person's picture (none when they have none): the small faces of a message's read receipts (#483).
     pub async fn person_avatar(&self, user_id: String) -> Option<Arc<MediaHandle>> {
         let session = self.session().ok()?;
