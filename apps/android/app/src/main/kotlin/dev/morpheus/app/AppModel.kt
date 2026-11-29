@@ -143,7 +143,8 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     val warmRoom: StateFlow<RoomItem?> = _warm.asStateFlow()
 
     fun warm(room: RoomItem) {
-        if (_room.value == null && AppState.warmEnabled) _warm.value = room
+        // Never a locked room: composing it would load and expose its messages (to TalkBack, to a screenshot) before the password (#610).
+        if (_room.value == null && AppState.warmEnabled && !morpheus.lockState(room.id).locked) _warm.value = room
     }
 
     fun cool() {
