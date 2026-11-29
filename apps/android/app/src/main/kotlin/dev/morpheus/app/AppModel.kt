@@ -1042,6 +1042,10 @@ object People {
 
 /** What the e2e bridge reports as the app's state (debug builds read it; nothing else does). */
 object AppState {
+    /** The sync state the offline bar last saw ("running", "offline", ...), for the bridge. */
+    @Volatile
+    var sync = ""
+
     /** Opens a Matrix link in the app (set by the model; `Context.openLink` asks it first). */
     @Volatile
     var matrixLinks: ((String) -> Boolean)? = null

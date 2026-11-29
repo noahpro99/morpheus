@@ -107,6 +107,7 @@ private fun RootContent(model: AppModel) {
                     androidx.compose.foundation.layout.Column(
                         Modifier.fillMaxSize().then(if (covered) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier),
                     ) {
+                        if (!restoring) OfflineBanner(model)
                         Box(Modifier.weight(1f)) {
                             // The room covers the lists and the lists under it stay exactly where they are (they are only drawn while the room is
                             // moving or not open; #394). It comes from its own edge (a DM from the left, a channel from the right: the way the finger

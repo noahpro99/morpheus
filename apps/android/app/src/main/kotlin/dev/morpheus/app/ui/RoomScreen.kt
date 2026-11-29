@@ -691,9 +691,12 @@ private fun Composer(
 ) {
     // What is typed is kept with its cursor or selected range for this chat or thread (#460), and comes back when it is opened again.
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("composer_composed") }
+    Drafts.attach(androidx.compose.ui.platform.LocalContext.current)
     var field by remember(draftKey) { mutableStateOf(Drafts.get(draftKey)) }
     val current by androidx.compose.runtime.rememberUpdatedState(field)
     DisposableEffect(draftKey) { onDispose { Drafts.put(draftKey, current) } }
+    // Every change is kept on the disk as it is typed: the process may be killed in the background without a goodbye.
+    LaunchedEffect(draftKey, field.text) { Drafts.put(draftKey, field) }
     val text = field.text
     fun setText(value: String) { field = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length)) }
     var panel by remember { mutableStateOf(false) }
@@ -909,8 +912,19 @@ private fun RoomPages(app: AppModel, room: RoomItem, panes: Boolean, isDm: Boole
 /** The unsent text of each chat and thread, with the cursor or selection it was left with (kept while the app runs). */
 private object Drafts {
     private val kept = HashMap<String, androidx.compose.ui.text.input.TextFieldValue>()
-    fun get(key: String) = kept[key] ?: androidx.compose.ui.text.input.TextFieldValue("")
-    fun put(key: String, value: androidx.compose.ui.text.input.TextFieldValue) { if (value.text.isEmpty()) kept.remove(key) else kept[key] = value }
+    private var prefs: android.content.SharedPreferences? = null
+
+    /** The drafts are kept on the disk too, so a process the system killed in the background comes back with what was typed (#581). */
+    fun attach(context: android.content.Context) {
+        if (prefs == null) prefs = context.applicationContext.getSharedPreferences("drafts", android.content.Context.MODE_PRIVATE)
+    }
+
+    fun get(key: String) = kept[key] ?: prefs?.getString(key, null)?.let { androidx.compose.ui.text.input.TextFieldValue(it, androidx.compose.ui.text.TextRange(it.length)) } ?: androidx.compose.ui.text.input.TextFieldValue("")
+
+    fun put(key: String, value: androidx.compose.ui.text.input.TextFieldValue) {
+        if (value.text.isEmpty()) kept.remove(key) else kept[key] = value
+        prefs?.edit()?.apply { if (value.text.isEmpty()) remove(key) else putString(key, value.text) }?.apply()
+    }
 }
 
 /** The bar over the message box that says what it is for (a reply, an edit): the screen's width, an icon, one line, a close button. */
