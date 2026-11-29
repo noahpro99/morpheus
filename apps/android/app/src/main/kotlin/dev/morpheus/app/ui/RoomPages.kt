@@ -138,7 +138,9 @@ private fun InvitePage(app: AppModel, page: PageRequest) {
                 OutlinedButton({ clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); dev.morpheus.app.AppState.lastCopy = link; copied = true }, Modifier.testTag("copy-invite-link")) { Text(t(if (copied) "Copied" else "Copy link")) }
             }
         }
-        val pick = friends
+        // The box is also a filter over the friends (the desktop's picker); with none, it says so.
+        val pick = friends?.filter { typed.isBlank() || it.name.contains(typed.trim(), ignoreCase = true) || it.userId.contains(typed.trim(), ignoreCase = true) }
+        if (friends != null && friends.isNullOrEmpty()) Text(t("No friends yet. Type a full Matrix ID like :server."), Modifier.testTag("invite-no-friends"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
         if (!pick.isNullOrEmpty()) SectionHeader(t("Friends"))
         for (friend in pick.orEmpty()) {
             Row(Modifier.fillMaxWidth().testTag("invite-friend-${friend.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
