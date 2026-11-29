@@ -32,10 +32,9 @@ namespace livekit_ffi {
 
 #if defined(WEBRTC_WIN) || defined(_WIN32)
 // Windows ducks every other app ("reduce other sounds by 80%") while a process plays or records in the communications
-// role (#622). WebRTC lists the default device first (the console role, eConsole) and the default communications device
-// second (eCommunications), then the real devices. A call must use the first: index 0 and 1 both mean the console default
-// here, a device picked by id skips the communications entry (see AudioDeviceController).
-constexpr uint16_t kWindowsCommunicationsIndex = 1;
+// role (#622). This is the legacy AudioDeviceWindowsCore (kPlatformDefaultAudio), which opens the default communications
+// device (eCommunications) until told otherwise, its device indices counting the real devices only. So the call selects
+// the console role through WindowsDeviceType, the module's own API: playout and recording, when the module is made.
 constexpr webrtc::AudioDeviceModule::WindowsDeviceType kWindowsConsoleRole =
     webrtc::AudioDeviceModule::kDefaultDevice;
 #endif
@@ -431,13 +430,6 @@ int32_t AdmProxy::RecordingDeviceName(uint16_t index,
 }
 
 int32_t AdmProxy::SetPlayoutDevice(uint16_t index) {
-#if defined(WEBRTC_WIN) || defined(_WIN32)
-  if (index <= kWindowsCommunicationsIndex) {
-    // The default entries: both mean the console role (never communications, which ducks other apps).
-    RTC_LOG(LS_INFO) << "AdmProxy: SetPlayoutDevice(" << index << ") uses the console role";
-    return SetPlayoutDevice(kWindowsConsoleRole);
-  }
-#endif
   return RunOnWorker([this, index] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     selected_playout_device_ = DeviceSelection(index);
@@ -460,13 +452,6 @@ int32_t AdmProxy::SetPlayoutDevice(WindowsDeviceType device) {
 }
 
 int32_t AdmProxy::SetRecordingDevice(uint16_t index) {
-#if defined(WEBRTC_WIN) || defined(_WIN32)
-  if (index <= kWindowsCommunicationsIndex) {
-    // The default entries: both mean the console role (never communications, which ducks other apps).
-    RTC_LOG(LS_INFO) << "AdmProxy: SetRecordingDevice(" << index << ") uses the console role";
-    return SetRecordingDevice(kWindowsConsoleRole);
-  }
-#endif
   return RunOnWorker([this, index] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     selected_recording_device_ = DeviceSelection(index);

@@ -2,12 +2,19 @@
 //!
 //! Windows lowers every other app ("When Windows detects communications
 //! activity: reduce other sounds by 80%") while a process plays or records
-//! in the communications role, as WebRTC's device module does, until that
-//! stream closes. Like Discord, the call opts out: each of this process's
-//! audio sessions, on every active speaker and microphone, gets
-//! `IAudioSessionControl2::SetDuckingPreference(TRUE)`. That includes the
-//! process's default session on each device, which the call's streams join
-//! when they open later.
+//! in the communications role, until that stream closes. The fix for that is
+//! in the device module (`vendor/webrtc-sys`, `adm_proxy.cpp`): the call opens
+//! playout and recording on the console role (`WindowsDeviceType`
+//! `kDefaultDevice`), not the communications one the legacy module defaults to (#622).
+//!
+//! What is here is only a backstop, and it is not that fix:
+//! `IAudioSessionControl2::SetDuckingPreference(TRUE)` stops *other* streams
+//! from ducking *this* session (what a media player calls); it does not stop this
+//! process's communications stream from ducking everyone else (3198c3c4 relied on
+//! it and changed nothing). It is harmless, so each of this process's audio
+//! sessions, on every active speaker and microphone, still gets it, the
+//! process's default session on each device included (the call's streams
+//! join it when they open later).
 //!
 //! COM through raw calls: this module alone may use `unsafe`.
 #![allow(unsafe_code)]
@@ -50,7 +57,7 @@ pub(crate) fn opt_out(why: &'static str) {
 
 /// Opt out again as the call's streams come up: a stream's session exists only once its audio client has started, so the
 /// pass at the call's start can miss it. Passes at once and after 0.5, 2 and 5 s (the process's sessions on each device,
-/// whichever the stream joined). The role the call plays in is the console one (#622; `webrtc-sys`' device module).
+/// whichever the stream joined). The call plays in the console role (#622).
 pub(crate) fn opt_out_after_start(why: &'static str) {
     let _ = std::thread::Builder::new()
         .name("ducking-opt-out-late".into())
