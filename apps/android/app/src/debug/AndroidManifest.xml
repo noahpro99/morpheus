@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The dev homeserver is plain http on the host (10.0.2.2). Debug builds only. -->
     <application android:usesCleartextTraffic="true">
+        <!-- The shell may profile the build (flush its profile: `cmd package dump-profiles`), for recording the baseline profile from the profileGen build. -->
+        <profileable android:shell="true" />
         <provider android:name=".DebugShareProvider" android:authorities="${applicationId}.debugshare" android:exported="true" />
     </application>
 </manifest>
