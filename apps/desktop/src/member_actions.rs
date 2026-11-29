@@ -76,7 +76,7 @@ impl Shell {
         let mutual_spaces = self
             .session
             .as_ref()
-            .map(|session| session.mutual_spaces(member.user_id.clone()));
+            .map(|session| session.mutual_spaces_known(member.user_id.clone()));
         let member = member.clone();
         cx.spawn(async move |this, cx| {
             let mutual = match mutual_spaces {
@@ -175,17 +175,16 @@ impl Shell {
         let Some(session) = self.session.clone() else {
             return;
         };
-        let members = session.members(room.clone());
-        let permissions = session.my_permissions(room.clone());
-        let mutual = session.mutual_spaces(user.clone());
+        // Nothing here waits on the network (#604): the person, your powers and the shared servers come from this device's stores.
+        let known = session.member_known(room.clone(), user.clone());
+        let permissions = session.my_permissions_known(room.clone());
+        let mutual = session.mutual_spaces_known(user.clone());
         cx.spawn(async move |this, cx| {
-            let members = members.await.unwrap_or_default();
+            let known = known.await.ok().flatten();
             let permissions = permissions.await.unwrap_or_default();
             let mutual = mutual.await.unwrap_or_default();
-            // Someone who has left still gets a menu (profile, message, block).
-            let member = members
-                .into_iter()
-                .find(|member| member.user_id == user)
+            // Someone who has left (or whom this device does not hold) still gets a menu (profile, message, block).
+            let member = known
                 .unwrap_or(Member {
                     user_id: user,
                     name,

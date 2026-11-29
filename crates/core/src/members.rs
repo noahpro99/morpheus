@@ -638,3 +638,32 @@ impl Session {
         })
     }
 }
+
+impl Session {
+    /// One member of a room from this device's store alone (the sender of a message on screen is always there): `None` when it does not hold
+    /// them, and then [`Session::members`] is the way. Nothing waits on the network.
+    pub fn member_known(&self, room_id: OwnedRoomId, user_id: OwnedUserId) -> CoreFuture<Option<Member>> {
+        let client = self.client.clone();
+        self.core.run(async move {
+            let room = client.get_room(&room_id).ok_or_else(|| Error::UnknownRoom(room_id.clone()))?;
+            Ok(room.get_member_no_sync(&user_id).await?.map(|m| sorted(vec![m]).remove(0)))
+        })
+    }
+
+    /// [`Session::my_permissions`] from this device's store (your own member event and the room's power levels are always held).
+    pub fn my_permissions_known(&self, room_id: OwnedRoomId) -> CoreFuture<MemberPermissions> {
+        let client = self.client.clone();
+        self.core.run(async move {
+            let room = client.get_room(&room_id).ok_or_else(|| Error::UnknownRoom(room_id.clone()))?;
+            let me = client.user_id().ok_or(Error::NoSession)?;
+            let Some(member) = room.get_member_no_sync(me).await? else { return Ok(MemberPermissions::default()) };
+            Ok(MemberPermissions {
+                power_level: power_level_of(&member),
+                can_kick: member.can_kick(),
+                can_ban: member.can_ban(),
+                can_invite: member.can_invite(),
+                can_change_roles: member.can_send_state(StateEventType::RoomPowerLevels),
+            })
+        })
+    }
+}

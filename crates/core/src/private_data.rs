@@ -137,13 +137,21 @@ async fn write_raw(client: &matrix_sdk::Client, kind: &str, content: &Value) -> 
 }
 
 async fn read_value(client: &matrix_sdk::Client, kind: &str) -> Result<Option<Value>> {
-    Ok(read_account_data(client, kind)
+    read_value_with(client, kind, false).await
+}
+
+async fn read_value_with(client: &matrix_sdk::Client, kind: &str, local: bool) -> Result<Option<Value>> {
+    Ok(crate::people::read_account_data_with(client, kind, local)
         .await?
         .and_then(|raw| raw.deserialize_as::<Value>().ok()))
 }
 
 async fn plaintext_removed(client: &matrix_sdk::Client) -> bool {
-    read_value(client, STATE_TYPE)
+    plaintext_removed_with(client, false).await
+}
+
+async fn plaintext_removed_with(client: &matrix_sdk::Client, local: bool) -> bool {
+    read_value_with(client, STATE_TYPE, local)
         .await
         .ok()
         .flatten()
@@ -157,19 +165,29 @@ pub(crate) async fn read_private(
     dir: &std::path::Path,
     kind: &str,
 ) -> Result<Option<Value>> {
-    let sealed = read_value(client, &sealed_type(kind))
+    read_private_with(client, dir, kind, false).await
+}
+
+/// [`read_private`] from the local store alone when `local`.
+pub(crate) async fn read_private_with(
+    client: &matrix_sdk::Client,
+    dir: &std::path::Path,
+    kind: &str,
+    local: bool,
+) -> Result<Option<Value>> {
+    let sealed = read_value_with(client, &sealed_type(kind), local)
         .await?
         .filter(is_sealed);
     match (sealed, load_key(dir)) {
         (Some(blob), Some(key)) => open(&key, kind, &blob).map(Some),
         (Some(_), None) => {
-            if plaintext_removed(client).await {
+            if plaintext_removed_with(client, local).await {
                 Err(Error::PrivateDataLocked)
             } else {
-                read_value(client, kind).await
+                read_value_with(client, kind, local).await
             }
         }
-        (None, _) => read_value(client, kind).await,
+        (None, _) => read_value_with(client, kind, local).await,
     }
 }
 

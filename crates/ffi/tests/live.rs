@@ -1176,4 +1176,63 @@ async fn opening_a_room_and_closing_it_reads_it_in_the_list_and_on_the_server() 
     })
     .await;
     assert!(!rows.is_empty());
+/// A TCP proxy in front of the homeserver that holds every request back by `delay_ms` while it is non-zero (a slow network, deterministically).
+fn slow_proxy(listener: tokio::net::TcpListener, target: String, delay_ms: Arc<std::sync::atomic::AtomicU64>) {
+    use std::sync::atomic::Ordering;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    tokio::spawn(async move {
+        loop {
+            let Ok((client, _)) = listener.accept().await else { return };
+            let (target, delay_ms) = (target.clone(), delay_ms.clone());
+            tokio::spawn(async move {
+                let Ok(server) = tokio::net::TcpStream::connect(&target).await else { return };
+                let (mut cr, mut cw) = client.into_split();
+                let (mut sr, mut sw) = server.into_split();
+                let up = async move {
+                    let mut buf = [0u8; 16384];
+                    loop {
+                        let n = cr.read(&mut buf).await.unwrap_or(0);
+                        if n == 0 {
+                            break;
+                        }
+                        let wait = delay_ms.load(Ordering::Relaxed);
+                        if wait > 0 {
+                            tokio::time::sleep(Duration::from_millis(wait)).await;
+                        }
+                        if sw.write_all(&buf[..n]).await.is_err() {
+                            break;
+                        }
+                    }
+                };
+                let down = async move {
+                    let _ = tokio::io::copy(&mut sr, &mut cw).await;
+                };
+                tokio::select! { () = up => {}, () = down => {} }
+            });
+        }
+    });
+}
+
+/// #604: a person's menu (a long press on their picture) shows its rows at once: it asks the network for nothing (their member entry, your
+/// powers, the servers you share and your friends are read from this device), so a slow homeserver does not hold the sheet back.
+#[tokio::test]
+async fn a_members_menu_does_not_wait_for_the_network() {
+    let Some(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER").ok() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("proxy port");
+    let via = format!("http://127.0.0.1:{}", listener.local_addr().expect("addr").port());
+    let delay = Arc::new(std::sync::atomic::AtomicU64::new(0));
+    slow_proxy(listener, homeserver.trim_start_matches("http://").trim_end_matches('/').to_owned(), delay.clone());
+    let (_dir, app) = signed_in(&via, "alice").await;
+    let room = hangout(&app).await;
+    // Let the first sync settle, then make the network slow: 250 ms for every request.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    delay.store(250, std::sync::atomic::Ordering::Relaxed);
+    let started = std::time::Instant::now();
+    let rows = app.member_menu_rows(room, "@bob:localhost".into()).await.expect("bob's menu");
+    let took = started.elapsed();
+    assert!(!rows.is_empty(), "the menu has rows");
+    assert!(took < Duration::from_millis(150), "the rows came without waiting on a slow network: {took:?}");
 }

@@ -227,11 +227,33 @@ impl Morpheus {
     pub async fn member_menu_rows(&self, room_id: String, user_id: String) -> Result<Vec<MenuRow>, FfiError> {
         let session = self.session()?;
         let room = OwnedRoomId::try_from(room_id.as_str()).map_err(|_| failed(format!("{room_id} is not a room id")))?;
-        let members = session.members(room.clone()).await?;
-        let member = members.iter().find(|m| m.user_id.as_str() == user_id).ok_or_else(|| failed("that person is not in the room"))?;
-        let permissions = session.my_permissions(room.clone()).await?;
-        let mutual = session.mutual_spaces(member.user_id.clone()).await.unwrap_or_default();
-        let friend = session.friends().await.map(|f| f.contains(&member.user_id)).unwrap_or(false);
+        // Nothing here waits on the network: the person, your powers, the shared servers and your friends all come from this device's stores
+        // (the sender of a message on screen is always there), read at once and together. Only a person this device does not hold has to be
+        // asked for, with the whole member list as the last resort.
+        let user = morpheus_core::OwnedUserId::try_from(user_id.as_str()).map_err(|_| failed(format!("{user_id} is not a user id")))?;
+        let (known, permissions, mutual, friends) = futures_util::join!(
+            session.member_known(room.clone(), user.clone()),
+            session.my_permissions_known(room.clone()),
+            session.mutual_spaces_known(user.clone()),
+            session.friends_known(),
+        );
+        // (A person this device does not hold yet is drawn from what the id says, so the sheet is not held back for them either; whatever the
+        // server then refuses, it says.)
+        let member = match known? {
+            Some(member) => member,
+            None => morpheus_core::Member {
+                user_id: user.clone(),
+                name: user.localpart().to_owned(),
+                avatar: None,
+                role: morpheus_core::MemberRole::Member,
+                power_level: 0,
+                is_ignored: false,
+            },
+        };
+        let member = &member;
+        let permissions = permissions?;
+        let mutual = mutual.unwrap_or_default();
+        let friend = friends.map(|f| f.contains(&member.user_id)).unwrap_or(false);
         let rooms = self.rooms_now.lock().map(|r| r.clone()).unwrap_or_default();
         let items = morpheus_view_model::members::member_menu(&morpheus_view_model::members::MemberMenuInput {
             room: &room,

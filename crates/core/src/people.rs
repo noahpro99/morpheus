@@ -155,7 +155,19 @@ pub(crate) async fn read_account_data(
     client: &matrix_sdk::Client,
     kind: &str,
 ) -> crate::Result<Option<Raw<AnyGlobalAccountDataEventContent>>> {
+    read_account_data_with(client, kind, false).await
+}
+
+/// [`read_account_data`], from the local store alone when `local` (nothing waits on the network: what a menu reads while it opens).
+pub(crate) async fn read_account_data_with(
+    client: &matrix_sdk::Client,
+    kind: &str,
+    local: bool,
+) -> crate::Result<Option<Raw<AnyGlobalAccountDataEventContent>>> {
     let kind = GlobalAccountDataEventType::from(kind);
+    if local {
+        return Ok(client.account().account_data_raw(kind).await?);
+    }
     match client.account().fetch_account_data(kind.clone()).await {
         Ok(raw) => Ok(raw),
         Err(err) => {
@@ -371,4 +383,44 @@ async fn report_user_stable(
     let status = response.status();
     let body = response.text().await.unwrap_or_default();
     Err(Error::Other(format!("{status}: {body}")))
+}
+
+impl Session {
+    /// [`Session::friends`] from what this device already holds: nothing waits on the network (a menu that opens now needs it).
+    pub fn friends_known(&self) -> CoreFuture<Vec<OwnedUserId>> {
+        let (client, dir) = (self.client.clone(), self.dir.clone());
+        self.core.run(async move {
+            let value = crate::private_data::read_private_with(&client, &dir, FRIENDS_TYPE, true).await?;
+            Ok(value
+                .and_then(|value| value.get("users")?.as_array().cloned())
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|id| id.as_str()?.parse().ok())
+                .collect())
+        })
+    }
+
+    /// [`Session::mutual_spaces`] from this device's stores alone: a space whose member list lacks them here is left out (the full answer is
+    /// [`Session::mutual_spaces`]).
+    pub fn mutual_spaces_known(&self, user_id: OwnedUserId) -> CoreFuture<Vec<OwnedRoomId>> {
+        let client = self.client.clone();
+        self.core.run(async move {
+            let mut out = Vec::new();
+            for room in client.joined_rooms() {
+                if !room.is_space() {
+                    continue;
+                }
+                if let Ok(Some(member)) = room.get_member_no_sync(&user_id).await
+                    && matches!(
+                        member.membership(),
+                        matrix_sdk::ruma::events::room::member::MembershipState::Join
+                            | matrix_sdk::ruma::events::room::member::MembershipState::Invite
+                    )
+                {
+                    out.push(room.room_id().to_owned());
+                }
+            }
+            Ok(out)
+        })
+    }
 }
