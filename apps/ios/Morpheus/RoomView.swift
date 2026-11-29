@@ -323,11 +323,14 @@ struct MessageView: View {
             if let id = message.eventId { actions.react(id, reaction.key) }
         } label: {
             Text(label).font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(fill, in: Capsule())
                 .foregroundStyle(model.theme.text)
+                // The 44 pt touch target is in the label, so the text has room to grow with Dynamic Type inside it.
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .frame(minHeight: 44)
         .accessibilityIdentifier("reaction")
     }
 
