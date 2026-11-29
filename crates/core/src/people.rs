@@ -199,6 +199,20 @@ async fn read_private_map(
 }
 
 impl Session {
+    /// [`Self::nicknames`] from the local store alone, no request.
+    pub fn nicknames_cached(&self) -> CoreFuture<std::collections::HashMap<String, String>> {
+        let (client, dir) = (self.client.clone(), self.dir.clone());
+        self.core.run(async move {
+            let value = crate::private_data::read_private_with(&client, &dir, NICKNAMES_TYPE, true).await?;
+            Ok(value
+                .and_then(|v| v.as_object().cloned())
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(user, name)| Some((user, name.as_str()?.to_owned())))
+                .collect())
+        })
+    }
+
     /// Your nicknames for people, by user id (account data, synced across
     /// your devices, seen by nobody else).
     pub fn nicknames(&self) -> CoreFuture<std::collections::HashMap<String, String>> {
@@ -333,6 +347,20 @@ impl Session {
         self.core.run(async move {
             Ok(read_private_map(&client, &dir, kind)
                 .await?
+                .into_iter()
+                .filter_map(|(key, at)| Some((key, at.as_i64()?)))
+                .collect())
+        })
+    }
+
+    /// [`Self::marks`] from what sync keeps in the local store: no request (the channel list reads it on every update).
+    pub fn marks_cached(&self, kind: &'static str) -> CoreFuture<std::collections::HashMap<String, i64>> {
+        let (client, dir) = (self.client.clone(), self.dir.clone());
+        self.core.run(async move {
+            let value = crate::private_data::read_private_with(&client, &dir, kind, true).await?;
+            Ok(value
+                .and_then(|v| v.as_object().cloned())
+                .unwrap_or_default()
                 .into_iter()
                 .filter_map(|(key, at)| Some((key, at.as_i64()?)))
                 .collect())

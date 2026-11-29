@@ -1288,3 +1288,74 @@ async fn an_idle_signed_in_account_does_not_keep_writing_the_crypto_store() {
     eprintln!("crypto store commits: {settle} in the first 10 s, {idle} in the next 20 s");
     assert!(idle <= 20, "{idle} crypto store commits in 20 s of idle sync (more than one a second)");
 }
+
+/// Counts the SDK's HTTP request spans whose uri holds `needle` (the `send` span of matrix-sdk's http client carries the uri).
+struct CountUris {
+    needle: &'static str,
+    count: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for CountUris {
+    fn on_new_span(&self, attrs: &tracing::span::Attributes<'_>, _: &tracing::span::Id, _: tracing_subscriber::layer::Context<'_, S>) {
+        struct Find<'a>(&'a str, bool);
+        impl tracing::field::Visit for Find<'_> {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "uri" && format!("{value:?}").contains(self.0) {
+                    self.1 = true;
+                }
+            }
+        }
+        let mut find = Find(self.needle, false);
+        attrs.record(&mut find);
+        if find.1 {
+            self.count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    fn on_record(&self, _: &tracing::span::Id, values: &tracing::span::Record<'_>, _: tracing_subscriber::layer::Context<'_, S>) {
+        struct Find<'a>(&'a str, bool);
+        impl tracing::field::Visit for Find<'_> {
+            fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "uri" && format!("{value:?}").contains(self.0) {
+                    self.1 = true;
+                }
+            }
+        }
+        let mut find = Find(self.needle, false);
+        values.record(&mut find);
+        if find.1 {
+            self.count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+}
+
+/// The layout (pinned, closed, ignored, muted, the rail) is read from the account data sync keeps in the store, not fetched again on
+/// every tick of the channel list: an idle phone made about 60 account-data requests every 4 s.
+#[tokio::test]
+async fn an_idle_channel_list_does_not_fetch_account_data_again_and_again() {
+    use tracing_subscriber::{EnvFilter, Layer as _, layer::SubscriberExt as _, util::SubscriberInitExt as _};
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping");
+        return;
+    };
+    let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    tracing_subscriber::registry()
+        .with(CountUris { needle: "/account_data/", count: count.clone() }.with_filter(EnvFilter::new("matrix_sdk=debug")))
+        .try_init()
+        .expect("subscriber");
+    let dir = tempfile::tempdir().expect("dir");
+    let app = Morpheus::new(dir.path().display().to_string()).expect("app");
+    app.login(homeserver, "alice".into(), "alice-password".into()).await.expect("login");
+    let (sync, mut sync_rx) = Feed::new();
+    let _sync = app.watch_sync(sync).expect("watch sync");
+    until(&mut sync_rx, "sync running", |s| s == "running").await;
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = app.watch_sidebar(sidebar).await.expect("watch sidebar");
+    until(&mut sidebar_rx, "the channel list", |s: &Sidebar| !s.scopes.is_empty()).await;
+    tokio::time::sleep(Duration::from_secs(10)).await;
+    let before = count.load(std::sync::atomic::Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_secs(20)).await;
+    let during = count.load(std::sync::atomic::Ordering::SeqCst) - before;
+    eprintln!("account-data requests in 20 s idle: {during}");
+    assert!(during <= 2, "{during} account-data requests in 20 s of an idle channel list");
+}

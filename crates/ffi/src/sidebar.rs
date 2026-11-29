@@ -187,6 +187,7 @@ impl Morpheus {
         let task = runtime().spawn(async move {
             let mut rooms: Vec<RoomSummary> = Vec::new();
             let load = || async { Layout::load(&session).await.with_mutes(&overrides) };
+            let load_cached = || async { Layout::load_cached(&session).await.with_mutes(&overrides) };
             let mut layout = load().await;
             if let Ok(map) = session.nicknames().await {
                 nicks.replace(map);
@@ -203,7 +204,7 @@ impl Morpheus {
                         if let Ok(mut now) = rooms_now.lock() {
                             now.clone_from(&rooms);
                         }
-                        layout = load().await;
+                        layout = load_cached().await;
                     }
                     _ = changed.notified() => {
                         layout = load().await;
@@ -220,11 +221,11 @@ impl Morpheus {
                             let _ = session.set_mark(morpheus_core::marks::MUTED_UNTIL, id, None).await;
                         }
                         // So do the nicknames.
-                        if let Ok(map) = session.nicknames().await {
+                        if let Ok(map) = session.nicknames_cached().await {
                             nicks.replace(map);
                         }
                         // The layout changes on another device without the room list changing.
-                        let now = load().await;
+                        let now = load_cached().await;
                         if !told || now.signature() == layout.signature() {
                             continue;
                         }
@@ -263,6 +264,16 @@ impl Layout {
     }
 
     pub(crate) async fn load(session: &morpheus_core::Session) -> Self {
+        Self::load_with(session, false).await
+    }
+
+    /// From what sync keeps in the local store: no request, for the list's every update and tick (a phone made about 60 account-data
+    /// requests every 4 s). What this device changes is read with [`Self::load`] once, as it is written.
+    pub(crate) async fn load_cached(session: &morpheus_core::Session) -> Self {
+        Self::load_with(session, true).await
+    }
+
+    async fn load_with(session: &morpheus_core::Session, cached: bool) -> Self {
         let mut marks = Marks::default();
         for kind in [
             morpheus_core::marks::PINNED,
@@ -270,11 +281,12 @@ impl Layout {
             morpheus_core::marks::IGNORED,
             morpheus_core::marks::MUTED_UNTIL,
         ] {
-            if let Ok(map) = session.marks(kind).await {
+            let map = if cached { session.marks_cached(kind).await } else { session.marks(kind).await };
+            if let Ok(map) = map {
                 *marks.map_mut(kind) = map;
             }
         }
-        let prefs = session.ui_prefs().await.ok();
+        let prefs = if cached { session.ui_prefs_cached().await } else { session.ui_prefs().await }.ok();
         let hide_muted = prefs.as_ref().and_then(|p| p.get("hide_muted")).and_then(|v| v.as_bool()).unwrap_or(false);
         let rail = prefs
             .and_then(|prefs| prefs.get("rail").and_then(|r| r.as_array().cloned()))

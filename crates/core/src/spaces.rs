@@ -283,6 +283,16 @@ impl Session {
         })
     }
 
+    /// [`Self::ui_prefs`] from the local store alone, no request.
+    pub fn ui_prefs_cached(&self) -> CoreFuture<Value> {
+        let (client, dir) = (self.client.clone(), self.dir.clone());
+        self.core.run(async move {
+            Ok(crate::private_data::read_private_with(&client, &dir, UI_PREFS_TYPE, true)
+                .await?
+                .unwrap_or_else(|| Value::Object(Default::default())))
+        })
+    }
+
     /// Sealed like the friends (see `private_data`): the homeserver does
     /// not read the layout and theme.
     pub fn set_ui_prefs(&self, prefs: Value) -> CoreFuture<()> {
