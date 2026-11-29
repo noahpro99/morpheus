@@ -555,7 +555,7 @@ impl Call {
         // Again, now the call's audio has started.
         #[cfg(target_os = "windows")]
         if mode == AudioMode::Platform {
-            ducking::opt_out("call audio started");
+            ducking::opt_out_after_start("call audio started");
         }
 
         let deafened = Arc::new(Mutex::new(false));

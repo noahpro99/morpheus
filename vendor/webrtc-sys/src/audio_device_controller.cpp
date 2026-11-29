@@ -75,6 +75,9 @@ bool AudioDeviceController::set_playout_device_by_guid(rust::String guid) const 
 
   // Try to find a device matching the GUID
   for (int16_t i = 0; i < count; i++) {
+#if defined(WEBRTC_WIN) || defined(_WIN32)
+    if (i == 1) continue;  // the default communications entry: it ducks other apps (#622)
+#endif
     char name[webrtc::kAdmMaxDeviceNameSize] = {0};
     char device_guid[webrtc::kAdmMaxGuidSize] = {0};
     if (adm_proxy_->PlayoutDeviceName(i, name, device_guid) == 0) {
@@ -99,6 +102,9 @@ bool AudioDeviceController::set_recording_device_by_guid(rust::String guid) cons
 
   // Try to find a device matching the GUID
   for (int16_t i = 0; i < count; i++) {
+#if defined(WEBRTC_WIN) || defined(_WIN32)
+    if (i == 1) continue;  // the default communications entry: it ducks other apps (#622)
+#endif
     char name[webrtc::kAdmMaxDeviceNameSize] = {0};
     char device_guid[webrtc::kAdmMaxGuidSize] = {0};
     if (adm_proxy_->RecordingDeviceName(i, name, device_guid) == 0) {
