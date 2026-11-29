@@ -73,6 +73,7 @@ impl ThreadPanel {
             cx.new(|cx| TimelineView::new_thread(session.clone(), room_id.clone(), root_id, cx));
         let composer = cx.new(|cx| {
             Composer::new(session.clone(), room_id.clone(), String::new(), false, cx)
+                .without_drafts(cx)
                 .with_placeholder(ts("Reply in thread"), cx)
         });
         {

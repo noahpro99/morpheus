@@ -83,6 +83,8 @@ pub struct Composer {
     /// The width the box has for its row, when the host knows it (the voice chat panel),
     /// else the row's own layout decides (#363).
     row_width: Option<f32>,
+    /// The text is kept as a draft in `drafts.json` (not for a thread's composer).
+    keep_draft: bool,
 }
 
 /// The power levels of the room whose composer read them last (the room
@@ -164,9 +166,24 @@ impl Composer {
             placeholder: None,
             may_send: true,
             row_width: None,
+            keep_draft: true,
         };
+        if let Some(text) = this.stored_draft() {
+            this.set_draft(&text, cx);
+        }
         this.watch_powers(cx);
         this.refresh_placeholder(cx);
+        // The box is looked at every second, and when the room is closed: what changed (by typing, or by a paste, a pick, a script) is the draft.
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+                if this.update(cx, |this, cx| this.keep_draft(cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.on_release(|this, cx| this.keep_draft(cx)).detach();
         #[cfg(feature = "e2e")]
         crate::e2e::on_attach(cx.weak_entity());
         this
@@ -349,6 +366,35 @@ impl Composer {
         self.draft(cx).is_empty()
     }
 
+    fn draft_key(&self) -> Option<(String, String)> {
+        let user = self.session.as_ref()?.user_id()?;
+        Some((user.to_string(), self.room_id.to_string()))
+    }
+
+    /// What was typed here and not sent, from the drafts file.
+    fn stored_draft(&self) -> Option<String> {
+        let (user, room) = self.draft_key()?;
+        crate::view_model::drafts::get(&crate::data_dir(), &user, &room)
+    }
+
+    /// Keep the box's text as the room's draft (empty forgets it).
+    fn keep_draft(&self, cx: &gpui::App) {
+        if !self.keep_draft {
+            return;
+        }
+        if let Some((user, room)) = self.draft_key() {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            crate::view_model::drafts::put(&crate::data_dir(), &user, &room, &self.draft(cx), now);
+        }
+    }
+
+    /// A thread's box: its text is not the room's draft.
+    pub fn without_drafts(mut self, cx: &mut Context<Self>) -> Self {
+        self.keep_draft = false;
+        self.set_draft("", cx);
+        self
+    }
+
     fn draft(&self, cx: &gpui::App) -> String {
         self.input.read(cx).value().to_owned()
     }
@@ -360,6 +406,7 @@ impl Composer {
     /// The text changed by the user: suggestions, and the typing notice.
     fn edited(&mut self, cx: &mut Context<Self>) {
         let draft = self.draft(cx);
+        self.keep_draft(cx);
         self.recompute(cx);
         if !draft.is_empty()
             && let Some(handle) = &self.handle
@@ -510,6 +557,7 @@ impl Composer {
         self.tiles
             .retain(|tile| self.state.attachments.iter().any(|a| a.id == tile.id));
         self.set_draft("", cx);
+        self.keep_draft(cx);
         self.suggestions.clear();
         self.sync_capture(cx);
         let emotes: Vec<(String, String)> = self
