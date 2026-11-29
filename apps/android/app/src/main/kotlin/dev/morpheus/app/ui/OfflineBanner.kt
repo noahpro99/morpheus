@@ -29,12 +29,12 @@ import dev.morpheus.app.syncStates
 fun OfflineBanner(model: AppModel) {
     val sync by remember { model.morpheus.syncStates().catch { emit("") } }.collectAsState(initial = "")
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.sync = sync }
-    if (sync != "offline" && sync != "error") return
+    if (!uniffi.morpheus_ffi.syncIsOffline(sync)) return
     Row(
         Modifier.fillMaxWidth().background(Palette.Raised).padding(horizontal = Space.lg, vertical = Space.xs).semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Text(t("Offline: messages will send when you're back"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+        Text(remember { uniffi.morpheus_ffi.offlineBarText() }, color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
     }
 }

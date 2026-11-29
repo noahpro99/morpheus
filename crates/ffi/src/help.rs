@@ -135,3 +135,15 @@ impl Morpheus {
         self.session()?.https_probe(url).await.map_err(|err| FfiError::Failed { reason: err.to_string() })
     }
 }
+
+/// The offline bar's words (translated): one source for the phone's bar and the desktop's.
+#[uniffi::export]
+pub fn offline_bar_text() -> String {
+    morpheus_view_model::i18n::t(morpheus_view_model::offline::BAR).to_string()
+}
+
+/// Whether a sync state ("running", "offline", "error", ...) puts the offline bar up.
+#[uniffi::export]
+pub fn sync_is_offline(state: String) -> bool {
+    morpheus_view_model::offline::is_offline(&state)
+}
