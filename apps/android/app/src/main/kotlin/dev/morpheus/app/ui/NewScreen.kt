@@ -106,7 +106,7 @@ fun NewScreen(app: AppModel) {
                     app.closeNew()
                     app.openMatrixLink(if (app.morpheus.isMatrixLink(typed)) typed else "https://matrix.to/#/$typed")
                 }
-                Tab.Create -> CreateRoom(app, busy, Modifier.weight(1f)) { name, topic, space, voice -> go { app.morpheus.createChannel(name, topic, space, voice) } }
+                Tab.Create -> CreateRoom(app, busy, { name, topic, space, voice -> go { app.morpheus.createChannel(name, topic, space, voice) } }, Modifier.weight(1f))
                 Tab.Browse -> Browse(app, busy) { id, via -> go { app.morpheus.joinPublic(id, via); id } }
                 Tab.Friends -> Friends(app) { user -> go { app.morpheus.startDm(user) } }
             }
@@ -270,7 +270,7 @@ private fun Friends(app: AppModel, onMessage: (String) -> Unit) {
  * server the room goes in (the open one to start with, or none), with the line that says where it will be.
  */
 @Composable
-private fun CreateRoom(app: AppModel, busy: Boolean, modifier: Modifier, onCreate: (String, String, String?, Boolean) -> Unit) {
+private fun CreateRoom(app: AppModel, busy: Boolean, onCreate: (String, String, String?, Boolean) -> Unit, modifier: Modifier = Modifier) {
     var voice by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }

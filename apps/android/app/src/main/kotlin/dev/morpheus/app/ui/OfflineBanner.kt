@@ -37,7 +37,7 @@ import dev.morpheus.app.syncStates
  * restarts the sync at once. A live region, so TalkBack reads it when it appears.
  */
 @Composable
-fun OfflineBanner(model: AppModel) {
+fun OfflineBanner(model: AppModel, modifier: Modifier = Modifier) {
     val sync by remember { model.morpheus.syncStates().catch { emit("") } }.collectAsState(initial = "")
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.sync = sync }
     val watch = remember { uniffi.morpheus_ffi.OfflineWatch() }
@@ -64,7 +64,7 @@ fun OfflineBanner(model: AppModel) {
     }
     if (!up) return
     Row(
-        Modifier.fillMaxWidth().background(Palette.Raised).padding(horizontal = Space.lg, vertical = Space.xs).semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
+        modifier.fillMaxWidth().background(Palette.Raised).padding(horizontal = Space.lg, vertical = Space.xs).semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

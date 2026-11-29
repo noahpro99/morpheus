@@ -136,9 +136,10 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     var speed by remember { mutableFloatStateOf(0f) }
     // How far the finger has pulled, kept here at once (the animatable follows through a coroutine, so it lags at the moment the finger lifts).
     val pulled = remember { floatArrayOf(0f) }
+    val progress by androidx.compose.runtime.rememberUpdatedState(onProgress)
     androidx.compose.runtime.LaunchedEffect(Unit) {
         androidx.compose.runtime.snapshotFlow { (drop.value / height).coerceIn(0f, 1f) }.collect {
-            onProgress(it)
+            progress(it)
             dev.morpheus.app.AppState.noteScrim(ScrimAlpha * (1f - it), it == 0f)
         }
     }
