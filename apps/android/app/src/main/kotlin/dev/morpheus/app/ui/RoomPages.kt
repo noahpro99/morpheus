@@ -653,6 +653,7 @@ private fun UnlockPage(app: AppModel, page: PageRequest) {
             scope.launch {
                 try {
                     if (app.morpheus.unlockRoom(page.roomId, password)) {
+                        app.locksChanged()
                         val room = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == page.roomId }
                         app.closePage()
                         room?.let { app.openUnlocked(it) }

@@ -292,6 +292,11 @@ impl Locks {
         self.away.remove(room);
     }
 
+    /// Whether any lock is open (unlocked), i.e. whether time passing can close one: nothing needs ticking while none is.
+    pub fn has_open(&self) -> bool {
+        !self.unlocked.is_empty()
+    }
+
     /// Time passes. `watching` is the room being looked at (its window in
     /// front), if any. Returns the rooms that locked now.
     pub fn tick(&mut self, now: Instant, watching: Option<&str>) -> Vec<String> {

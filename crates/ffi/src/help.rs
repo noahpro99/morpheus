@@ -180,3 +180,9 @@ impl Morpheus {
         self.session()?.resume_sync().await.map_err(|err| FfiError::Failed { reason: err.to_string() })
     }
 }
+
+/// Whether a sync state is a failing one (the offline bar's clock only runs then).
+#[uniffi::export]
+pub fn sync_state_is_offline(state: String) -> bool {
+    morpheus_view_model::offline::is_offline(&state)
+}

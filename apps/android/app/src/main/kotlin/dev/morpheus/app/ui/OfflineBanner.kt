@@ -56,9 +56,13 @@ fun OfflineBanner(model: AppModel, modifier: Modifier = Modifier) {
     // Looked at while the app is in front (this composition only runs then: the loop stops with the lifecycle).
     LaunchedEffect(sync) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            while (true) {
-                up = watch.sample(sync, System.currentTimeMillis().toULong())
+            // One look at each state and each return to the app; the clock runs (looks every half second) only while the sync is failing.
+            dev.morpheus.app.AppState.offlineSamples++
+            up = watch.sample(sync, System.currentTimeMillis().toULong())
+            while (uniffi.morpheus_ffi.syncStateIsOffline(sync)) {
                 delay(500)
+                dev.morpheus.app.AppState.offlineSamples++
+                up = watch.sample(sync, System.currentTimeMillis().toULong())
             }
         }
     }

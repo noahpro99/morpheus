@@ -91,6 +91,12 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
 
     fun wantName(userId: String) = People.want(userId)
 
+    /** Wakes the lock timer: a lock was just opened (the timer sleeps while none is open). */
+    private val lockWake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    fun locksChanged() {
+        lockWake.trySend(Unit)
+    }
+
     /** Join the call in a room: after the microphone is allowed (asked first when it is not). */
     fun startCall(roomId: String, roomName: String) {
         val app = morpheusApp ?: return
@@ -782,10 +788,16 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
             }
         }.launchIn(viewModelScope)
         // Time passes for the password locks: an open one closes after the time away from it.
+        // (Only while one is open: with none, nothing to count and the loop sleeps until an unlock wakes it.)
         viewModelScope.launch {
             while (true) {
-                kotlinx.coroutines.delay(500)
-                morpheus.lockTick(_room.value?.id)
+                if (morpheus.lockHasOpen()) {
+                    kotlinx.coroutines.delay(500)
+                    AppState.lockTicks++
+                    morpheus.lockTick(_room.value?.id)
+                } else {
+                    lockWake.receive()
+                }
             }
         }
         // A session and a list from the last run: draw them now, restore the session behind them.
@@ -1216,6 +1228,13 @@ object AppState {
     /** The app is on screen (set by the activity's start and stop): background work waits for it. */
     @Volatile
     var foreground: Boolean = true
+
+    /** Times the password locks were ticked and the offline bar sampled since the app started (the debug bridge reads them: an idle app must not poll). */
+    @Volatile
+    var lockTicks: Int = 0
+
+    @Volatile
+    var offlineSamples: Int = 0
 
     /** Times the security status was asked of the server since the app started (the debug bridge reads it: an idle app must not poll, #battery). */
     @Volatile

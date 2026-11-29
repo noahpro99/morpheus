@@ -419,6 +419,8 @@ class TestBridge(private val app: Application) {
                 .put("slide_log", JSONArray(AppState.slideLog.map { JSONArray().put(it.first).put(it.second.toDouble()) }))
                 .put("avatars_drawn", AppState.avatarsDrawn)
                 .put("security_polls", AppState.securityPolls)
+                .put("lock_ticks", AppState.lockTicks)
+                .put("offline_samples", AppState.offlineSamples)
                 .put("max_frame_gap_ms", FrameWatch.max)
                 .put("frame_count", FrameWatch.frames)
                 .put("frame_janks", FrameWatch.janks)

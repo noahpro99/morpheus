@@ -98,6 +98,11 @@ impl Morpheus {
         self.with_locks(|locks| locks.lock(&room_id));
     }
 
+    /// Whether any lock is open: only then does time passing matter (the app ticks only while this is true).
+    pub fn lock_has_open(&self) -> bool {
+        self.with_locks(|locks| locks.has_open())
+    }
+
     /// Time passes: the locks whose room has been left for long enough close. `watching` is the room on screen.
     /// Gives the rooms that closed now.
     pub fn lock_tick(&self, watching: Option<String>) -> Vec<String> {
