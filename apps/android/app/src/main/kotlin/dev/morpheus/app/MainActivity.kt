@@ -108,12 +108,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        AppState.foreground = false
         // The camera is for a call on screen: it stops when the app is left, unless picture-in-picture keeps the call in view.
         if (modelMade && !isInPictureInPictureMode) model.calls.appLeft()
     }
 
     override fun onStart() {
         super.onStart()
+        AppState.foreground = true
         // (The first start has nothing to bring back: the model is not made yet.)
         if (modelMade) {
             model.calls.appBack()

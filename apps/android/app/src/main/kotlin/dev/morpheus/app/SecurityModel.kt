@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import uniffi.morpheus_ffi.Morpheus
 import uniffi.morpheus_ffi.RecoveryKind
@@ -41,13 +42,20 @@ class SecurityModel(private val morpheus: Morpheus, private val scope: Coroutine
     val needsAttention: Boolean get() = _status.value?.let { !it.deviceVerified || it.recovery == RecoveryKind.NEEDS_KEY } ?: false
 
     init {
+        // Event-driven: the status is read once, then again whenever the core says it may have changed (this device verified, recovery or backup
+        // state, a device of this account added or removed). A slow fallback (5 minutes) only while the app is on screen: nothing polls in the
+        // background, and nothing every few seconds.
         scope.launch {
+            try {
+                morpheus.securityChanges().conflate().collect { runCatching { refresh() } }
+            } catch (_: Exception) {
+            }
+        }
+        scope.launch {
+            runCatching { refresh() }
             while (true) {
-                try {
-                    _status.value = morpheus.securityStatus()
-                } catch (_: Exception) {
-                }
-                delay(if (needsAttention) 3_000 else 30_000)
+                delay(5 * 60_000L)
+                if (AppState.foreground) runCatching { refresh() }
             }
         }
         scope.launch {
@@ -59,6 +67,7 @@ class SecurityModel(private val morpheus: Morpheus, private val scope: Coroutine
     }
 
     private suspend fun refresh() {
+        AppState.securityPolls++
         _status.value = morpheus.securityStatus()
     }
 

@@ -418,6 +418,7 @@ class TestBridge(private val app: Application) {
                 .put("ime_visible", root()?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) } ?: false)
                 .put("slide_log", JSONArray(AppState.slideLog.map { JSONArray().put(it.first).put(it.second.toDouble()) }))
                 .put("avatars_drawn", AppState.avatarsDrawn)
+                .put("security_polls", AppState.securityPolls)
                 .put("max_frame_gap_ms", FrameWatch.max)
                 .put("frame_count", FrameWatch.frames)
                 .put("frame_janks", FrameWatch.janks)

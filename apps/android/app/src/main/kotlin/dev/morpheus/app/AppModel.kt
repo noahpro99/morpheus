@@ -1213,6 +1213,14 @@ object AppState {
     @Volatile
     var avatarsDrawn: Int = 0
 
+    /** The app is on screen (set by the activity's start and stop): background work waits for it. */
+    @Volatile
+    var foreground: Boolean = true
+
+    /** Times the security status was asked of the server since the app started (the debug bridge reads it: an idle app must not poll, #battery). */
+    @Volatile
+    var securityPolls: Int = 0
+
     /** Long-press haptics fired (the debug bridge reports it; #325). */
     @Volatile
     var haptics: Int = 0

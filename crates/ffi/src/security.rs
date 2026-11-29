@@ -96,6 +96,12 @@ pub trait VerificationListener: Send + Sync {
     fn on_panel(&self, panel: VerificationPanel);
 }
 
+/// The security status may have changed.
+#[uniffi::export(with_foreign)]
+pub trait SecurityListener: Send + Sync {
+    fn on_change(&self);
+}
+
 /// Another device of this account asks to verify this one.
 #[uniffi::export(with_foreign)]
 pub trait IncomingVerificationListener: Send + Sync {
@@ -256,6 +262,17 @@ impl Morpheus {
     pub async fn request_verification(&self) -> Result<Arc<VerificationFlow>, FfiError> {
         let handle = self.session()?.request_self_verification().await?;
         Ok(VerificationFlow::start(handle))
+    }
+
+    /// Be told whenever the security status may have changed (verification, recovery, backup, this account's devices): read it again then.
+    pub async fn watch_security_changes(&self, listener: Arc<dyn SecurityListener>) -> Result<Arc<TaskHandle>, FfiError> {
+        let mut changes = self.session()?.security_changes().await?;
+        let task = runtime().spawn(async move {
+            while futures_util::StreamExt::next(&mut changes).await.is_some() {
+                listener.on_change();
+            }
+        });
+        Ok(TaskHandle::new(task))
     }
 
     /// Be told when another device of this account asks to verify this one.

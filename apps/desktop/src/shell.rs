@@ -45,8 +45,8 @@ use crate::{
     view_model::{marks::Marks, nicknames::NickMap, toast::ToastList},
 };
 
-/// How often the lock state is re-read.
-const KEYS_RECHECK: std::time::Duration = std::time::Duration::from_secs(30);
+/// How often the lock state is re-read, behind the core's own word that it changed.
+const KEYS_RECHECK: std::time::Duration = std::time::Duration::from_secs(300);
 /// What is kept of rooms just left: the last 14 (the neighbours of the open room are kept warm too, #312), and at most 3000 entries (plus
 /// pictures) between them. A timeline costs about 2-4 KB an entry (message,
 /// rows, measured heights) and its pictures, so the budget is some 12 MB at
@@ -495,7 +495,22 @@ impl Shell {
         shell.settings = Some(settings);
         shell.refresh_keys(cx);
         shell.load_marks(cx);
-        // Keys can arrive from elsewhere: look again now and then.
+        // Keys can arrive from elsewhere: the core says when the status may have changed (verified, recovery, backup, devices), and a slow
+        // recheck stands behind it.
+        cx.spawn(async move |this, cx| {
+            let Some(session) = this.update(cx, |this, _| this.session.clone()).ok().flatten() else {
+                return;
+            };
+            let Ok(mut changes) = session.security_changes().await else {
+                return;
+            };
+            while futures::StreamExt::next(&mut changes).await.is_some() {
+                if this.update(cx, |this, cx| this.refresh_keys(cx)).is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(KEYS_RECHECK).await;

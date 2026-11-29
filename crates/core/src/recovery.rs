@@ -63,6 +63,25 @@ impl Session {
         })
     }
 
+    /// Yields whenever the encryption status may have changed (this device verified or not, the recovery or backup state, a device of this
+    /// account added or removed), so a screen reads the status again then instead of asking the server on a timer.
+    pub fn security_changes(&self) -> CoreFuture<futures_util::stream::BoxStream<'static, ()>> {
+        let client = self.client.clone();
+        self.core.run(async move {
+            use futures_util::StreamExt;
+            let encryption = client.encryption();
+            let mut streams: Vec<futures_util::stream::BoxStream<'static, ()>> = vec![
+                encryption.verification_state().map(|_| ()).boxed(),
+                encryption.recovery().state_stream().map(|_| ()).boxed(),
+                encryption.backups().state_stream().map(|_| ()).boxed(),
+            ];
+            if let Ok(devices) = encryption.devices_stream().await {
+                streams.push(devices.map(|_| ()).boxed());
+            }
+            Ok(futures_util::stream::select_all(streams).boxed())
+        })
+    }
+
     /// Turn on key backup and recovery for an account that has none, and
     /// return the new recovery key for the user to keep. Sets up
     /// cross-signing first if the account has none, so the key also restores

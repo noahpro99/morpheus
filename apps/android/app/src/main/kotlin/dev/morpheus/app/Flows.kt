@@ -68,3 +68,13 @@ fun Morpheus.mentions(): Flow<List<uniffi.morpheus_ffi.MentionItem>> = callbackF
     })
     awaitClose { handle.cancel() }
 }
+
+/** A tick whenever the encryption status may have changed (verified, recovery, backup, devices): read it again then. */
+fun Morpheus.securityChanges(): Flow<Unit> = callbackFlow {
+    val handle = watchSecurityChanges(object : uniffi.morpheus_ffi.SecurityListener {
+        override fun onChange() {
+            trySend(Unit)
+        }
+    })
+    awaitClose { handle.cancel() }
+}
