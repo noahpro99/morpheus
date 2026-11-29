@@ -53,6 +53,12 @@ extension XCUIApplication {
             print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) | \(e?.debugDescription.prefix(160) ?? "no element")")
             // Text clipped with no element at all (the timeline's scrolling content): nothing to fix, nothing to find.
             if issue.auditType == .textClipped && issue.element == nil { return true }
+            // A contrast issue the audit cannot place on screen (no element, or one scrolled out of the window: it measures against a
+            // screenshot that does not hold it) is not a colour to fix; one on a visible element still fails.
+            if issue.auditType == .contrast {
+                guard let e = issue.element else { return true }
+                if !XCUIApplication().windows.firstMatch.frame.intersects(e.frame) { return true }
+            }
             // A text field whose value the audit reports as clipped although it fits (the sign-in homeserver): known false positive on the runner.
             if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
             // The audit reports a message's system-style Text as not scaling with Dynamic Type at the default size on the runner; the
