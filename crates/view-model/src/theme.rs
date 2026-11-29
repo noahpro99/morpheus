@@ -93,7 +93,7 @@ pub const LIGHT: Palette = Palette {
     text: 0x1c1f29,
     text_muted: 0x5b6172,
     text_faint: 0x8d93a3,
-    accent: 0x4f5fe6,
+    accent: 0x4857e0,
     accent_strong: 0x3d4fe0,
     accent_solid: 0x4f5fe6,
     own: 0x3d4fe0,
@@ -846,6 +846,18 @@ mod tests {
                     ratio >= 4.5,
                     "{base:06x}: {name} {fg:06x} on {bg:06x} is {ratio:.2}"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn text_muted_and_accent_read_on_the_chat_input_and_sidebar_of_every_palette() {
+        for (name, p) in every_palette() {
+            for (what, fg) in [("text", p.text), ("text_muted", p.text_muted), ("accent", p.accent)] {
+                for (surface, bg) in [("chat", p.bg_chat), ("input", p.bg_input), ("sidebar", p.bg_sidebar)] {
+                    let ratio = contrast(fg, bg);
+                    assert!(ratio >= 4.5, "{name}: {what} {fg:06x} on {surface} {bg:06x} is {ratio:.2}");
+                }
             }
         }
     }
