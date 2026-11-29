@@ -16,4 +16,16 @@ fi
 "$repo/scripts/e2e-link.sh"
 export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$repo/target}
 export MORPHEUS_REPO=$repo
-exec cargo test --manifest-path "$dir/Cargo.toml" "$@"
+# A run that runs no test fails: a test name that matches nothing (a typo, or the test in another checkout's
+# e2e repo) otherwise reads "ok. 0 passed" and is taken for a pass.
+log=$(mktemp)
+trap 'rm -f "$log"' EXIT
+set +e
+cargo test --manifest-path "$dir/Cargo.toml" "$@" 2>&1 | tee "$log"
+rc=${PIPESTATUS[0]}
+set -e
+[ "$rc" -ne 0 ] && exit "$rc"
+if ! grep -qE '^running [1-9][0-9]* tests?$' "$log"; then
+    echo "e2e-cargo: no test ran (the name or file matched nothing in $dir): failing" >&2
+    exit 1
+fi
