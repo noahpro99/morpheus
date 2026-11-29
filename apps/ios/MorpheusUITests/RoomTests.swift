@@ -42,7 +42,7 @@ final class RoomTests: MorpheusTestCase {
         openGeneral()
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
-        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
         let composer = app.textFields["composer"]
         let back = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: app.buttons["room-general"].firstMatch)
         let left = XCTWaiter().wait(for: [back], timeout: 10) == .completed
@@ -83,6 +83,27 @@ final class RoomTests: MorpheusTestCase {
         app.buttons["\u{1F44D}"].tap()
         XCTAssertTrue(app.buttons["reaction"].firstMatch.waitForExistence(timeout: 30), "the reaction is a chip under the message")
         try audit(dynamicType: false)
+    }
+
+    /// The reaction chip at the largest Dynamic Type size, checked for real (the audit reports it as clipped at every size, so that issue
+    /// is passed in `auditing`): it is at least 44 pt tall, and its text lies inside it, none cut off.
+    func testReactionChipGrowsWithTheLargestTextSize() throws {
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        openGeneral()
+        XCTAssertTrue(app.staticTexts["history 60"].waitForExistence(timeout: 60))
+        longPressMessage(containing: "history 60")
+        app.buttons["\u{1F44D}"].tap()
+        let chip = app.buttons["reaction"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 30), "the reaction is a chip")
+        let text = chip.staticTexts.firstMatch
+        print("CHIP xxxl chip=\(chip.frame) text=\(text.exists ? text.frame : .zero)")
+        XCTAssertGreaterThanOrEqual(chip.frame.height, 44, "a touch target")
+        if text.exists {
+            XCTAssertTrue(chip.frame.insetBy(dx: -1, dy: -1).contains(text.frame), "the text is inside the chip, not cut off")
+            XCTAssertGreaterThan(text.frame.height, 30, "the text is large (the largest size)")
+        }
     }
 
     func testEditingAndDeletingOwnMessage() throws {
