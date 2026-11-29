@@ -19,7 +19,7 @@ use smallvec::SmallVec;
 use windows::{
     Win32::{
         Foundation::*,
-        Graphics::Gdi::*,
+        Graphics::{Dwm::*, Gdi::*},
         System::{Com::*, LibraryLoader::*, Ole::*, SystemServices::*},
         UI::{Controls::*, HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
     },
@@ -746,23 +746,7 @@ impl PlatformWindow for WindowsWindow {
     }
 
     fn set_background_appearance(&self, background_appearance: WindowBackgroundAppearance) {
-        let hwnd = self.0.hwnd;
-
-        match background_appearance {
-            WindowBackgroundAppearance::Opaque => {
-                // ACCENT_DISABLED
-                set_window_composition_attribute(hwnd, None, 0);
-            }
-            WindowBackgroundAppearance::Transparent => {
-                // Use ACCENT_ENABLE_TRANSPARENTGRADIENT for transparent background
-                set_window_composition_attribute(hwnd, None, 2);
-            }
-            WindowBackgroundAppearance::Blurred => {
-                // Enable acrylic blur
-                // ACCENT_ENABLE_ACRYLICBLURBEHIND
-                set_window_composition_attribute(hwnd, Some((0, 0, 0, 0)), 4);
-            }
-        }
+        apply_backdrop(self.0.hwnd, background_appearance);
     }
 
     fn minimize(&self) {
@@ -1304,6 +1288,35 @@ fn retrieve_window_placement(
     let bounds = bounds.to_device_pixels(scale_factor);
     placement.rcNormalPosition = calculate_window_rect(bounds, border_offset);
     Ok(placement)
+}
+
+/// Make the window see through as `appearance` says, by the build of Windows it runs on (see `backdrop`).
+fn apply_backdrop(hwnd: HWND, appearance: WindowBackgroundAppearance) {
+    use super::backdrop::*;
+    let mut version = unsafe { std::mem::zeroed() };
+    let status = unsafe { windows::Wdk::System::SystemServices::RtlGetVersion(&mut version) };
+    if !status.is_ok() {
+        return;
+    }
+    let blurred = appearance == WindowBackgroundAppearance::Blurred;
+    let clear = appearance == WindowBackgroundAppearance::Transparent;
+    let (system, accent, colour): (i32, u32, Option<Color>) = match backdrop_for(version.dwBuildNumber, blurred, clear) {
+        Backdrop::Unsupported => return,
+        Backdrop::Opaque => (DWMSBT_NONE, ACCENT_DISABLED, None),
+        Backdrop::Clear => (DWMSBT_NONE, ACCENT_ENABLE_TRANSPARENTGRADIENT, None),
+        Backdrop::System => (DWMSBT_TRANSIENTWINDOW, ACCENT_DISABLED, None),
+        Backdrop::BlurBehind => (DWMSBT_NONE, ACCENT_ENABLE_BLURBEHIND, Some((0, 0, 0, 0))),
+    };
+    if version.dwBuildNumber >= SYSTEM_BACKDROP_BUILD {
+        // The backdrop shows through where the frame is extended: all of the window, or (opaque) none of it.
+        let edge = if system == DWMSBT_NONE { 0 } else { -1 };
+        let margins = MARGINS { cxLeftWidth: edge, cxRightWidth: edge, cyTopHeight: edge, cyBottomHeight: edge };
+        unsafe {
+            DwmExtendFrameIntoClientArea(hwnd, &margins).log_err();
+            DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &system as *const _ as _, std::mem::size_of::<i32>() as u32).log_err();
+        }
+    }
+    set_window_composition_attribute(hwnd, colour, accent);
 }
 
 fn set_window_composition_attribute(hwnd: HWND, color: Option<Color>, state: u32) {

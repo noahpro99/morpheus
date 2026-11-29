@@ -7,6 +7,10 @@
 
 use std::{borrow::Cow, path::PathBuf};
 
+// GPUI's Windows backdrop choice (vendor/gpui) is plain logic: its tests run here, on every host.
+#[cfg(test)]
+#[path = "../../../vendor/gpui/src/platform/windows/backdrop.rs"]
+mod windows_backdrop;
 mod about;
 mod ui_zoom;
 mod switch_timing;
