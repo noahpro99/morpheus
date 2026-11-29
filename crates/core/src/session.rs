@@ -455,7 +455,7 @@ const SYNC_RETRY_MAX: std::time::Duration = std::time::Duration::from_secs(30);
 /// before it existed, on any lost connection: a phone then showed no new
 /// messages until the app was restarted). Start it again, backing off,
 /// for as long as the session wants it.
-async fn keep_syncing(sync: std::sync::Weak<SyncService>, syncing: Arc<AtomicBool>) {
+async fn keep_syncing(client: Client, sync: std::sync::Weak<SyncService>, syncing: Arc<AtomicBool>) {
     use matrix_sdk_ui::sync_service::State;
     let Some(mut states) = sync.upgrade().map(|sync| sync.state()) else {
         return;
@@ -463,7 +463,12 @@ async fn keep_syncing(sync: std::sync::Weak<SyncService>, syncing: Arc<AtomicBoo
     let mut wait = std::time::Duration::from_secs(1);
     while let Some(state) = states.next().await {
         match state {
-            State::Running => wait = std::time::Duration::from_secs(1),
+            State::Running => {
+                wait = std::time::Duration::from_secs(1);
+                // A send that failed for want of a network switched its room's queue off after a few tries, and only the app can switch
+                // it on again: the server answers, so what waits goes (and what was left unsent by a run that ended is reloaded).
+                client.send_queue().set_enabled(true).await;
+            }
             State::Error(_) | State::Terminated if syncing.load(Ordering::Relaxed) => {
                 warn!(?state, ?wait, "sync stopped; starting it again");
                 crate::rt::sleep(wait).await;
@@ -496,7 +501,7 @@ impl Session {
             core.spawn(async move { crate::private_data::settle_logged(&client, &dir).await });
         }
         let syncing = Arc::new(AtomicBool::new(true));
-        core.spawn(keep_syncing(Arc::downgrade(&sync), syncing.clone()));
+        core.spawn(keep_syncing(client.clone(), Arc::downgrade(&sync), syncing.clone()));
         let can_scan_qr = Arc::<std::sync::atomic::AtomicBool>::default();
         core.keep_live(
             dir.clone(),
