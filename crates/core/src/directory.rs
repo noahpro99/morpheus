@@ -112,7 +112,7 @@ async fn test_directory_page(
         "filter": { "generic_search_term": term.trim() },
     });
     let base = url.trim_end_matches('/');
-    let http = matrix_sdk::reqwest::Client::new();
+    let http = crate::session::http_client();
     // The POST (search) needs a login; a guest will do.
     let guest = http
         .post(format!("{base}/_matrix/client/v3/register?kind=guest"))

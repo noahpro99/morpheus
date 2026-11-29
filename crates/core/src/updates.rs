@@ -252,15 +252,9 @@ async fn install(http: matrix_sdk::reqwest::Client, download: String) -> Result<
 
 /// A client that gives up after `secs`; the browser's fetch has no timeout to set.
 fn client_with_timeout(secs: u64) -> Option<matrix_sdk::reqwest::Client> {
-    // A phone: a client of our own has no certificate verifier (rustls-platform-verifier is never initialised there and its first request
-    // panics), so the Matrix client's own is used (callers fall back to it): the update check and the patch notes worked on no phone before.
-    #[cfg(target_os = "android")]
-    {
-        let _ = secs;
-        return None;
-    }
-    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
-    return matrix_sdk::reqwest::Client::builder()
+    // (On a phone this is built with the Mozilla roots: the default verifier panics there, see `session::http_builder`.)
+    #[cfg(not(target_arch = "wasm32"))]
+    return crate::session::http_builder()
         .timeout(std::time::Duration::from_secs(secs))
         .build()
         .ok();
@@ -291,11 +285,11 @@ impl Session {
 /// runs them with no account and no window).
 impl Core {
     pub fn check_for_update(&self, current: &'static str) -> CoreFuture<UpdateStatus> {
-        self.run(check(matrix_sdk::reqwest::Client::new(), current))
+        self.run(check(crate::session::http_client(), current))
     }
 
     pub fn install_update(&self, download: String) -> CoreFuture<()> {
-        self.run(install(matrix_sdk::reqwest::Client::new(), download))
+        self.run(install(crate::session::http_client(), download))
     }
 }
 
@@ -792,5 +786,22 @@ impl Session {
     pub fn release_notes(&self, version: &str) -> CoreFuture<ReleaseNotes> {
         let http = client_with_timeout(10).unwrap_or_else(|| self.client.http_client().clone());
         self.core.run(fetch_notes(http, version.to_owned()))
+    }
+}
+
+impl Session {
+    /// The status of a GET to `url` through the client every request of ours is built from (`session::http_builder`): a test that those clients
+    /// work on a phone (HTTPS used to panic there).
+    pub fn https_probe(&self, url: String) -> CoreFuture<u16> {
+        self.core.run(async move {
+            let response = crate::session::http_client()
+                .get(url)
+                .header("User-Agent", "morpheus-probe")
+                .timeout(std::time::Duration::from_secs(20))
+                .send()
+                .await
+                .map_err(|err| Error::Other(format!("https probe: {err}")))?;
+            Ok(response.status().as_u16())
+        })
     }
 }

@@ -115,3 +115,11 @@ impl Morpheus {
         let _ = release_notes::mark_seen(&self.dir, &version);
     }
 }
+
+#[uniffi::export]
+impl Morpheus {
+    /// The status of a GET through the client the app's own requests use (a test that HTTPS works on this platform).
+    pub async fn https_probe(&self, url: String) -> Result<u16, FfiError> {
+        self.session()?.https_probe(url).await.map_err(|err| FfiError::Failed { reason: err.to_string() })
+    }
+}

@@ -589,6 +589,28 @@ impl PartialEq for Session {
     }
 }
 
+/// A `reqwest` client builder for the requests the app makes itself (the update check, the patch notes, the public room directories, file
+/// downloads): on Android it checks against the Mozilla roots like the Matrix client does ([`tls_roots`]), because the default verifier panics
+/// there on the first HTTPS request ("Expect rustls-platform-verifier to be initialized"). Every client of ours is built from this.
+pub(crate) fn http_builder() -> matrix_sdk::reqwest::ClientBuilder {
+    let builder = matrix_sdk::reqwest::Client::builder();
+    #[cfg(target_os = "android")]
+    {
+        let roots: Vec<_> = webpki_root_certs::TLS_SERVER_ROOT_CERTS
+            .iter()
+            .filter_map(|der| matrix_sdk::reqwest::Certificate::from_der(der).ok())
+            .collect();
+        return builder.tls_certs_only(roots);
+    }
+    #[cfg(not(target_os = "android"))]
+    builder
+}
+
+/// A client with no particular timeouts (see [`http_builder`]).
+pub(crate) fn http_client() -> matrix_sdk::reqwest::Client {
+    http_builder().build().unwrap_or_default()
+}
+
 /// How server certificates are checked. The default is the platform's own
 /// verifier, which on Android needs a JNI and Kotlin setup the app does not
 /// ship: every HTTPS request panicked ("expect rustls-platform-verifier to be

@@ -120,6 +120,13 @@ class TestBridge(private val app: Application) {
 
     private fun handle(request: JSONObject): Any? = when (val op = request.getString("op")) {
         "ping" -> "pong"
+        // Every HTTPS client of the app's own (update check, patch notes, directories, downloads) is built one way: GET through it, and the real update check.
+        "https_paths" -> {
+            val m = (app as MorpheusApp).morpheus
+            val probe = try { kotlinx.coroutines.runBlocking { m.httpsProbe("https://api.github.com/") }.toString() } catch (e: Exception) { "failed: " + e }
+            val check = try { kotlinx.coroutines.runBlocking { m.checkForUpdate() }; "ok" } catch (e: Exception) { "failed: " + e }
+            JSONObject().put("probe", probe).put("update_check", check)
+        }
         "tree" -> onMain { JSONArray(nodes().map { describe(it) }) }
         // Tagged nodes of the unmerged tree (a clickable row merges its icon into itself): [{tag, x, y, width, height}] for tags with this prefix.
         "unmerged" -> onMain {

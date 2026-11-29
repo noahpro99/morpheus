@@ -133,7 +133,7 @@ pub(crate) async fn fetch_verified(
 }
 
 fn client() -> matrix_sdk::reqwest::Client {
-    matrix_sdk::reqwest::Client::builder()
+    crate::session::http_builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(600))
         .build()
