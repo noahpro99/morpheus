@@ -47,6 +47,25 @@ pub fn show_for(
     sound: Option<&'static str>,
     launch: Option<String>,
 ) {
+    raise(title, body, icon, image, sound, launch, None);
+}
+
+/// What a message notification carries beyond its text (#594): the id that the room's next notification replaces it by, and what Mark as read does.
+pub struct Stacked {
+    pub id: u32,
+    pub room: OwnedRoomId,
+    pub session: Session,
+}
+
+fn raise(
+    title: String,
+    body: String,
+    icon: Option<PathBuf>,
+    image: Option<PathBuf>,
+    sound: Option<&'static str>,
+    launch: Option<String>,
+    stack: Option<Stacked>,
+) {
     eprintln!("morpheus-desktop: notification: {title}");
     if std::env::var_os("MORPHEUS_E2E_PORT").is_some() {
         let line = serde_json::json!({
@@ -56,6 +75,8 @@ pub fn show_for(
             "image": image,
             "sound": sound,
             "launch": launch,
+            "id": stack.as_ref().map(|s| s.id),
+            "actions": if stack.is_some() { vec![crate::view_model::notice_stack::MARK_READ] } else { Vec::new() },
         });
         let written = std::fs::OpenOptions::new()
             .create(true)
@@ -100,8 +121,29 @@ pub fn show_for(
         if let Some(image) = &image {
             notification.image_path(&image.to_string_lossy());
         }
-        if let Err(err) = notification.show() {
-            eprintln!("morpheus-desktop: desktop notification failed: {err}");
+        // A message's notification: the room's own (its next message replaces it), with Mark as read where the platform has actions.
+        #[cfg(all(unix, not(target_os = "macos")))]
+        if let Some(stack) = &stack {
+            notification.id(stack.id);
+            notification.action("mark-read", &ts(crate::view_model::notice_stack::MARK_READ));
+        }
+        match notification.show() {
+            Err(err) => eprintln!("morpheus-desktop: desktop notification failed: {err}"),
+            #[cfg(all(unix, not(target_os = "macos")))]
+            Ok(handle) => {
+                if let Some(stack) = stack {
+                    handle.wait_for_action(|action| {
+                        if action == "mark-read" {
+                            let _ = block_on(stack.session.mark_room_read(stack.room.clone()));
+                            if let Ok(mut stacks) = STACKS.lock() {
+                                stacks.clear(stack.room.as_str());
+                            }
+                        }
+                    });
+                }
+            }
+            #[cfg(not(all(unix, not(target_os = "macos"))))]
+            Ok(_) => {}
         }
     });
 }
@@ -132,6 +174,8 @@ fn block_on<F: std::future::Future>(future: F) -> Option<F::Output> {
 // can be closed to the tray, and messages must go on being announced then.
 
 static LOG: Mutex<Vec<Notification>> = Mutex::new(Vec::new());
+/// Each room's recent messages, for its stacked notification (#594).
+static STACKS: std::sync::LazyLock<Mutex<crate::view_model::notice_stack::Stacks>> = std::sync::LazyLock::new(Mutex::default);
 /// Whether the window is shown and focused, and the room it has open.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static OPEN_ROOM: Mutex<Option<OwnedRoomId>> = Mutex::new(None);
@@ -174,6 +218,10 @@ pub fn log() -> Vec<Notification> {
 /// The window's focus, and which room it shows, as the notifier needs them.
 pub fn set_looking(active: bool, room: Option<OwnedRoomId>) {
     ACTIVE.store(active, Ordering::Relaxed);
+    // A room looked at is read: its stacked notification starts again.
+    if active && let Some(room) = &room && let Ok(mut stacks) = STACKS.lock() {
+        stacks.clear(room.as_str());
+    }
     if let Ok(mut open) = OPEN_ROOM.lock() {
         *open = room;
     }
@@ -251,14 +299,32 @@ pub fn spawn_notifier(session: Session, redraw: impl Fn() + Send + 'static) {
                         continue;
                     }
                     let launch = launch_for(&notice.room_id, Some(&notice.event_id));
+                    let room = notice.room_id.clone();
                     let ready = notices::ready(&session, notice, &dir).await;
-                    show_for(
+                    // The room's notification: this message joins its recent ones (one notification per room, replaced as more come) and
+                    // Mark as read is offered on it (#594).
+                    // (Only a full notification stacks its messages: "Sent a message" three times says nothing.)
+                    let full = settings::notification_content(&dir) == settings::NotificationContent::Full;
+                    let line = format!("{}: {}", ready.text.title, ready.text.body);
+                    let (id, stacked) = STACKS
+                        .lock()
+                        .map(|mut stacks| {
+                            if full {
+                                stacks.push(room.as_str(), &line)
+                            } else {
+                                (stacks.id_for(room.as_str()), String::new())
+                            }
+                        })
+                        .unwrap_or((0, String::new()));
+                    let body = if stacked.lines().count() > 1 { stacked } else { ready.text.body };
+                    raise(
                         ready.text.title,
-                        ready.text.body,
+                        body,
                         ready.icon,
                         ready.image,
                         None,
                         Some(launch),
+                        Some(Stacked { id, room, session: session.clone() }),
                     );
                 }
             });

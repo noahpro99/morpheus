@@ -18,6 +18,7 @@ pub mod presence;
 pub mod release_notes;
 pub mod offline;
 pub mod drafts;
+pub mod notice_stack;
 pub mod avatar_color;
 pub mod calls;
 pub mod connection_quality;
