@@ -30,6 +30,16 @@
 
 namespace livekit_ffi {
 
+#if defined(WEBRTC_WIN) || defined(_WIN32)
+// Windows ducks every other app ("reduce other sounds by 80%") while a process plays or records in the communications
+// role (#622). WebRTC lists the default device first (the console role, eConsole) and the default communications device
+// second (eCommunications), then the real devices. A call must use the first: index 0 and 1 both mean the console default
+// here, a device picked by id skips the communications entry (see AudioDeviceController).
+constexpr uint16_t kWindowsCommunicationsIndex = 1;
+constexpr webrtc::AudioDeviceModule::WindowsDeviceType kWindowsConsoleRole =
+    webrtc::AudioDeviceModule::kDefaultDevice;
+#endif
+
 AdmProxy::AdmProxy(const webrtc::Environment& env, webrtc::Thread* worker_thread)
     : env_(env),
       worker_thread_(worker_thread) {
@@ -140,6 +150,16 @@ bool AdmProxy::EnsurePlatformAdmCreated() {
     platform_adm_->RegisterAudioCallback(audio_transport_);
   }
 
+#if defined(WEBRTC_WIN) || defined(_WIN32)
+  // Nothing chosen: the console default, not the communications one the module would otherwise open.
+  if (!selected_playout_device_.has_value()) {
+    selected_playout_device_ = DeviceSelection(kWindowsConsoleRole);
+  }
+  if (!selected_recording_device_.has_value()) {
+    selected_recording_device_ = DeviceSelection(kWindowsConsoleRole);
+  }
+  RTC_LOG(LS_INFO) << "AdmProxy: Windows audio role: console (eConsole), not communications";
+#endif
   // Re-apply any device selection made before the ADM existed
   if (selected_playout_device_.has_value()) {
     if (auto* index = std::get_if<uint16_t>(&*selected_playout_device_)) {
@@ -411,6 +431,13 @@ int32_t AdmProxy::RecordingDeviceName(uint16_t index,
 }
 
 int32_t AdmProxy::SetPlayoutDevice(uint16_t index) {
+#if defined(WEBRTC_WIN) || defined(_WIN32)
+  if (index <= kWindowsCommunicationsIndex) {
+    // The default entries: both mean the console role (never communications, which ducks other apps).
+    RTC_LOG(LS_INFO) << "AdmProxy: SetPlayoutDevice(" << index << ") uses the console role";
+    return SetPlayoutDevice(kWindowsConsoleRole);
+  }
+#endif
   return RunOnWorker([this, index] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     selected_playout_device_ = DeviceSelection(index);
@@ -433,6 +460,13 @@ int32_t AdmProxy::SetPlayoutDevice(WindowsDeviceType device) {
 }
 
 int32_t AdmProxy::SetRecordingDevice(uint16_t index) {
+#if defined(WEBRTC_WIN) || defined(_WIN32)
+  if (index <= kWindowsCommunicationsIndex) {
+    // The default entries: both mean the console role (never communications, which ducks other apps).
+    RTC_LOG(LS_INFO) << "AdmProxy: SetRecordingDevice(" << index << ") uses the console role";
+    return SetRecordingDevice(kWindowsConsoleRole);
+  }
+#endif
   return RunOnWorker([this, index] {
     RTC_DCHECK_RUN_ON(worker_thread_);
     selected_recording_device_ = DeviceSelection(index);

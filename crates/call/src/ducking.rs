@@ -48,6 +48,31 @@ pub(crate) fn opt_out(why: &'static str) {
         });
 }
 
+/// Opt out again as the call's streams come up: a stream's session exists only once its audio client has started, so the
+/// pass at the call's start can miss it. Passes at once and after 0.5, 2 and 5 s (the process's sessions on each device,
+/// whichever the stream joined). The role the call plays in is the console one (#622; `webrtc-sys`' device module).
+pub(crate) fn opt_out_after_start(why: &'static str) {
+    let _ = std::thread::Builder::new()
+        .name("ducking-opt-out-late".into())
+        .spawn(move || {
+            // SAFETY: COM for this thread, undone below.
+            if unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_err() {
+                warn!(why, "ducking opt-out: no COM");
+                return;
+            }
+            info!(why, role = "console", "call audio role");
+            for wait_ms in [0u64, 500, 1500, 3000] {
+                std::thread::sleep(std::time::Duration::from_millis(wait_ms));
+                match opt_out_all() {
+                    Ok((sessions, devices)) => info!(why, devices, "ducking opt-out (late): {sessions} sessions"),
+                    Err(err) => warn!(why, %err, "ducking opt-out failed"),
+                }
+            }
+            // SAFETY: matches the CoInitializeEx above.
+            unsafe { CoUninitialize() };
+        });
+}
+
 /// Sessions opted out, and the active devices looked at.
 fn opt_out_all() -> windows::core::Result<(u32, u32)> {
     let pid = std::process::id();
