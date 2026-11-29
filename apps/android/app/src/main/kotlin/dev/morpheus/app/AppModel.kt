@@ -1029,13 +1029,30 @@ object People {
 
     fun nameOf(userId: String, known: Map<String, String>): String = known[userId] ?: userId.trimStart('@').substringBefore(':')
 
-    /** Ask for someone's name, once. */
-    fun want(userId: String) {
+    /** Ask for someone's name and picture, once (a lookup that fails is asked again a few times). The picture is the room member's when a room is named, as the senders' are. */
+    fun want(userId: String, room: String? = null) {
         val app = morpheus ?: return
         if (!asked.add(userId)) return
+        // The name and the picture are asked apart: one failing must not take the other with it.
         scope.launch {
-            names.value = names.value + (userId to app.displayName(userId))
-            app.personAvatar(userId)?.let { avatars.value = avatars.value + (userId to it) }
+            runCatching { names.value = names.value + (userId to app.displayName(userId)) }
+        }
+        scope.launch {
+            var tries = 0
+            while (true) {
+                try {
+                    app.personAvatarIn(room ?: "", userId)?.let { avatars.value = avatars.value + (userId to it) }
+                    return@launch
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (++tries >= 4) {
+                        asked.remove(userId)
+                        return@launch
+                    }
+                    kotlinx.coroutines.delay(2000L * tries)
+                }
+            }
         }
     }
 }

@@ -634,7 +634,15 @@ private fun MessageRow(
             if (url != null && eventId != null && model.previewsAllowed && eventId !in dismissed) {
                 PreviewCardView(model, url, eventId)
             }
+            var reactionSheet by remember(message.key) { mutableStateOf<String?>(null) }
             if (message.reactions.isNotEmpty()) {
+                reactionSheet?.let { first ->
+                    PeopleSheet(
+                        "reactions-sheet", t("Reactions"), "reaction-by",
+                        message.reactions.map { PeopleGroup(it.key, if (it.emoji != null) "${it.count}" else "${it.key} ${it.count}", it.senders) },
+                        first = message.reactions.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
+                    ) { reactionSheet = null }
+                }
                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (reaction in message.reactions) {
                         Row(
@@ -642,7 +650,7 @@ private fun MessageRow(
                                 .border(1.dp, if (reaction.mine) Palette.Accent else Palette.Raised, RoundedCornerShape(12.dp))
                                 .background(if (reaction.mine) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, RoundedCornerShape(12.dp))
                                 .pointerInput(reaction.key, message.key) {
-                                    detectTapGestures { message.eventId?.let { model.react(it, reaction.key) } }
+                                    detectTapGestures(onLongPress = { reactionSheet = reaction.key }) { message.eventId?.let { model.react(it, reaction.key) } }
                                 }
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                                 .testTag("reaction-${reaction.key}"),
@@ -960,7 +968,8 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, text: St
 private fun ReadReceipts(readers: List<String>) {
     val names by People.names.collectAsState()
     val avatars by People.avatars.collectAsState()
-    readers.forEach { People.want(it) }
+    val room = LocalProfileRoom.current
+    readers.forEach { People.want(it, room) }
     var open by remember { mutableStateOf(false) }
     val seen = t("Seen by %{names}", "names" to readers.joinToString(", ") { People.nameOf(it, names) })
     val face = Size.avatarSm
@@ -973,20 +982,11 @@ private fun ReadReceipts(readers: List<String>) {
         ) {
             // Overlapping by 4 dp; a ring in the page's colour parts them.
             shown.forEach { id ->
-                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp, MaterialTheme.colorScheme.background, CircleShape), key = null)
+                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
             }
             if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs), color = Palette.Muted, style = MaterialTheme.typography.labelSmall)
         }
-        if (open) {
-            Column(Modifier.testTag("read-by-list"), horizontalAlignment = Alignment.End) {
-                readers.forEach { id ->
-                    Row(Modifier.padding(top = Space.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        Text(People.nameOf(id, names), Modifier.testTag("read-by-$id"), color = Palette.Muted, style = MaterialTheme.typography.labelMedium)
-                        Avatar(avatars[id], People.nameOf(id, names), face, key = null, userId = id)
-                    }
-                }
-            }
-        }
+        if (open) PeopleSheet("read-by-sheet", t("Seen by"), "read-by", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
     }
 }
 

@@ -79,6 +79,15 @@ impl Session {
         })
     }
 
+    /// A member's picture and name as the room has them (what the message senders show), if they are a member (#600).
+    pub fn member_profile(&self, room_id: OwnedRoomId, user_id: OwnedUserId) -> CoreFuture<Option<(String, Option<crate::MediaRef>)>> {
+        let room = self.room(&room_id);
+        self.core.run(async move {
+            let member = room?.get_member(&user_id).await?;
+            Ok(member.map(|m| (m.name().to_owned(), m.avatar_url().map(|u| crate::MediaRef::from_mxc(u.to_owned())))))
+        })
+    }
+
     /// Your private note about a user (account data, synced across devices).
     pub fn note(&self, user_id: OwnedUserId) -> CoreFuture<String> {
         let client = self.client.clone();

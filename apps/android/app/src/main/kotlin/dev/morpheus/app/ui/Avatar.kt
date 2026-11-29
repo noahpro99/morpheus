@@ -1,5 +1,7 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -105,7 +107,7 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
         androidx.compose.runtime.LaunchedEffect(shown) { AppState.avatarsDrawn++ }
         Image(
             shown, name,
-            modifier.size(size).clip(shape).then(tap),
+            modifier.size(size).clip(shape).then(tap).semantics { stateDescription = "avatar-loaded" },
             contentScale = ContentScale.Crop,
         )
     } else {

@@ -133,6 +133,20 @@ impl Morpheus {
         Ok(self.session()?.create_channel(name, topic, space, voice).await?.to_string())
     }
 
+    /// A person's picture as a room has it (what the senders' pictures use), else their own profile's; none when there is none (#600). An error is a failed lookup, to be asked again.
+    pub async fn person_avatar_in(&self, room_id: String, user_id: String) -> Result<Option<Arc<MediaHandle>>, FfiError> {
+        let session = self.session()?;
+        let user = OwnedUserId::try_from(user_id.as_str()).map_err(|_| failed("not a user id"))?;
+        if let Ok(room) = morpheus_core::OwnedRoomId::try_from(room_id.as_str())
+            && let Ok(Some((_, avatar))) = session.member_profile(room, user.clone()).await
+            && let Some(m) = avatar
+        {
+            return Ok(Some(MediaHandle::new(m, &session)));
+        }
+        let profile = session.profile(user).await?;
+        Ok(profile.avatar.map(|m| MediaHandle::new(m, &session)))
+    }
+
     /// A person's picture (none when they have none): the small faces of a message's read receipts (#483).
     pub async fn person_avatar(&self, user_id: String) -> Option<Arc<MediaHandle>> {
         let session = self.session().ok()?;
