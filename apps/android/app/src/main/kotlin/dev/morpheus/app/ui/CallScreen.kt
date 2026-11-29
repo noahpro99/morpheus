@@ -308,7 +308,7 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                 color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
-                if (person?.deafened == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_headphones_off, Modifier.testTag("deafened-${card.name}"), size = 16.dp, tint = Color.White)
+                if (person?.deafened == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_lucide_headphone_off, Modifier.testTag("deafened-${card.name}"), size = 16.dp, tint = Color.White)
                 else if (person?.muted == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off, Modifier.testTag("muted-${card.name}"), size = 16.dp, tint = Color.White)
             }
         }
@@ -351,7 +351,7 @@ private fun Controls(calls: CallModel, snapshot: CallSnapshot, speaker: Boolean,
             return@Row
         }
         Control(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted) { calls.toggleMute() }
-        Control(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_ms_headphones_off else dev.morpheus.app.R.drawable.ic_ms_headphones, t("Deafen"), "call-deafen", snapshot.deafened) { calls.toggleDeafen() }
+        Control(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened) { calls.toggleDeafen() }
         if (snapshot.canShareScreen) Control(if (snapshot.people.any { it.me && it.screen }) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", snapshot.people.any { it.me && it.screen }) { calls.toggleScreenShare() }
         if (snapshot.canSendVideo) Control(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera) { calls.toggleCamera() }
         if (snapshot.camera && calls.canFlipCamera) Control(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", false) { calls.flipCamera() }

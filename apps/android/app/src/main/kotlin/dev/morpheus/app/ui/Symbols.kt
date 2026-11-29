@@ -37,8 +37,6 @@ private val SYMBOLS: Map<String, String> = mapOf(
     "forward" to "forward",
     "gavel" to "gavel",
     "hash" to "tag",
-    "headphone-off" to "headphones_off",
-    "headphones" to "headphones",
     "heart" to "favorite",
     "image" to "image",
     "inbox" to "inbox",
@@ -98,6 +96,10 @@ private val SYMBOLS: Map<String, String> = mapOf(
 /** The drawable for a desktop icon name (`user`, `bell`), or null when there is none. `filled` picks the selected or active look. */
 @android.annotation.SuppressLint("DiscouragedApi")
 fun symbolDrawable(context: Context, name: String, filled: Boolean = false): Int? {
+    // The deafen icons are the desktop's own Lucide strokes, not a Material Symbol (#598).
+    if (name == "headphones" || name == "headphone-off") {
+        return context.resources.getIdentifier(if (name == "headphones") "ic_lucide_headphones" else "ic_lucide_headphone_off", "drawable", context.packageName).takeIf { it != 0 }
+    }
     val symbol = SYMBOLS[name] ?: return null
     val id = context.resources.getIdentifier("ic_ms_" + symbol + if (filled) "_fill" else "", "drawable", context.packageName)
     return id.takeIf { it != 0 }

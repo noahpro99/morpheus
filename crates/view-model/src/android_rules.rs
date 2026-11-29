@@ -369,9 +369,11 @@ fn violations() -> (Vec<String>, Used) {
             }
         }
 
-        // 4b. Icons are Material Symbols Rounded (ic_ms_*, #538): no Lucide drawable is referenced any more.
+        // 4b. Icons are Material Symbols Rounded (ic_ms_*, #538): no Lucide drawable is referenced any more, except the desktop's two deafen icons
+        // (headphones, headphone-off: #598), which are the same strokes as the desktop draws.
         for (n, line) in text.lines().enumerate() {
-            if line.contains(concat!("ic_", "lucide_")) {
+            let rest = line.replace(concat!("ic_", "lucide_headphones"), "").replace(concat!("ic_", "lucide_headphone_off"), "");
+            if rest.contains(concat!("ic_", "lucide_")) {
                 out.push(format!("{file}:{}: Lucide icon: use the Material Symbols ic_ms_<symbol> drawable (scripts/android-icons.map): {}", n + 1, line.trim()));
             }
         }

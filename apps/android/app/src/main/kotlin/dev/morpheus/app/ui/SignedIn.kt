@@ -524,7 +524,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                             Avatar(avatars[member.userId], name, 24.dp, Modifier.testTag("in-call-avatar-${room.name}-$name"), userId = member.userId)
                             Text(name, Modifier.testTag("in-call-${room.name}-$name"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
                             if (member.muted || member.deafened) GlyphIcon(
-                                if (member.deafened) dev.morpheus.app.R.drawable.ic_ms_headphones_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
+                                if (member.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
                                 Modifier.testTag("in-call-muted-${room.name}-$name"), size = 16.dp, tint = Palette.Muted,
                             )
                             CallMemberMarks(room.id, room.name, name, member.userId, member)
