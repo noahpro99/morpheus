@@ -42,9 +42,12 @@ set_avatar() {
 # ensure_room <alias-localpart> <name> <topic> -> prints room id
 ensure_room() {
   local alias="$1" name="$2" topic="$3" room_id
-  if room_id=$(curl -fsS "$HS_URL/_matrix/client/v3/directory/room/%23$alias:localhost" 2>/dev/null | jq -r .room_id); then
+  if room_id=$(curl -fsS "$HS_URL/_matrix/client/v3/directory/room/%23$alias:localhost" 2>/dev/null | jq -r .room_id) \
+    && api "$ALICE" POST "/_matrix/client/v3/join/$room_id?server_name=localhost" '{}' >/dev/null 2>&1; then
     echo "  = #$alias ($room_id)" >&2
   else
+    # (Missing, or a room everyone left, which nobody can join again and alice cannot set the children of: its alias goes and it is made anew.)
+    api "$ALICE" DELETE "/_matrix/client/v3/directory/room/%23$alias:localhost" >/dev/null 2>&1 || true
     room_id=$(api "$ALICE" POST /_matrix/client/v3/createRoom "$(jq -nc \
       --arg a "$alias" --arg n "$name" --arg t "$topic" \
       '{room_alias_name:$a, name:$n, topic:$t, preset:"public_chat", invite:["@bob:localhost","@carol:localhost"]}')" | jq -r .room_id)
@@ -58,9 +61,12 @@ ensure_room() {
 # ensure_space <alias-localpart> <name> <topic> -> prints room id
 ensure_space() {
   local alias="$1" name="$2" topic="$3" room_id
-  if room_id=$(curl -fsS "$HS_URL/_matrix/client/v3/directory/room/%23$alias:localhost" 2>/dev/null | jq -r .room_id); then
+  if room_id=$(curl -fsS "$HS_URL/_matrix/client/v3/directory/room/%23$alias:localhost" 2>/dev/null | jq -r .room_id) \
+    && api "$ALICE" POST "/_matrix/client/v3/join/$room_id?server_name=localhost" '{}' >/dev/null 2>&1; then
     echo "  = #$alias ($room_id)" >&2
   else
+    # (Missing, or a room everyone left, which nobody can join again and alice cannot set the children of: its alias goes and it is made anew.)
+    api "$ALICE" DELETE "/_matrix/client/v3/directory/room/%23$alias:localhost" >/dev/null 2>&1 || true
     room_id=$(api "$ALICE" POST /_matrix/client/v3/createRoom "$(jq -nc \
       --arg a "$alias" --arg n "$name" --arg t "$topic" \
       '{room_alias_name:$a, name:$n, topic:$t, preset:"public_chat", creation_content:{type:"m.space"}, invite:["@bob:localhost","@carol:localhost"]}')" | jq -r .room_id)
@@ -174,6 +180,7 @@ DEV=$(ensure_room dev "dev" "Building Morpheus")
 # is org.matrix.msc3417.call), for alice, bob and carol.
 if LOUNGE=$(curl -fsS "$HS_URL/_matrix/client/v3/directory/room/%23lounge:localhost" 2>/dev/null | jq -r .room_id); then
   echo "  = #lounge ($LOUNGE)"
+  api "$ALICE" POST "/_matrix/client/v3/join/$LOUNGE?server_name=localhost" '{}' >/dev/null 2>&1 || true # (a test may have left it)
 else
   LOUNGE=$(api "$ALICE" POST /_matrix/client/v3/createRoom "$(jq -nc \
     '{room_alias_name:"lounge", name:"lounge", topic:"Drop in and talk", preset:"public_chat",
@@ -190,6 +197,7 @@ ensure_voice() {
   local id
   if id=$(curl -fsS "$HS_URL/_matrix/client/v3/directory/room/%23$1:localhost" 2>/dev/null | jq -r .room_id); then
     echo "  = #$1 ($id)" >&2
+    api "$ALICE" POST "/_matrix/client/v3/join/$id?server_name=localhost" '{}' >/dev/null 2>&1 || true
   else
     id=$(api "$ALICE" POST /_matrix/client/v3/createRoom "$(jq -nc --arg a "$1" --argjson enc "$2" \
       '{room_alias_name:$a, name:$a, preset:"public_chat",
