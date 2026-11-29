@@ -50,7 +50,7 @@ extension XCUIApplication {
         let types: XCUIAccessibilityAuditType = dynamicType ? .all : .all.subtracting(.dynamicType)
         try performAccessibilityAudit(for: types) { issue in
             let e = issue.element
-            print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) [\(issue.detailedDescription)] | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) | \(e?.debugDescription.prefix(160) ?? "no element")")
+            print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) [\(issue.detailedDescription)] | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) colours=\(issue.auditType == .contrast ? (e.map { dominantColours(in: $0.frame) } ?? "-") : "-") | \(e?.debugDescription.prefix(160) ?? "no element")")
             // Text clipped with no element at all (the timeline's scrolling content): nothing to fix, nothing to find.
             if issue.auditType == .textClipped && issue.element == nil { return true }
             // A contrast issue the audit cannot place on screen (no element, or one scrolled out of the window: it measures against a
@@ -66,5 +66,30 @@ extension XCUIApplication {
             // The timeline's system-style Texts (messages, day headings) and an issue with no element are reported the same way.
             return issue.auditType == .dynamicType && (issue.element == nil || issue.element?.elementType == .staticText)
         }
+    }
+}
+
+extension XCUIApplication {
+    /// The two most common colours inside `rect` (points) of a screenshot of the screen, as hex with their share of the pixels:
+    /// for a text, its background and its ink as they are drawn (what the contrast audit measured).
+    func dominantColours(in rect: CGRect) -> String {
+        guard let image = screenshot().image.cgImage, let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return "no screenshot" }
+        let scale = CGFloat(image.width) / max(windows.firstMatch.frame.width, 1)
+        let box = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+            .intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        if box.isEmpty { return "off screen" }
+        let bpp = image.bitsPerPixel / 8
+        var counts: [UInt32: Int] = [:]
+        var total = 0
+        for y in Int(box.minY)..<Int(box.maxY) {
+            for x in Int(box.minX)..<Int(box.maxX) {
+                let p = bytes + y * image.bytesPerRow + x * bpp
+                let key = (UInt32(p[0]) << 16) | (UInt32(p[1]) << 8) | UInt32(p[2])
+                counts[key, default: 0] += 1
+                total += 1
+            }
+        }
+        let top = counts.sorted { $0.value > $1.value }.prefix(3).map { String(format: "%06x %d%%", $0.key, $0.value * 100 / max(total, 1)) }
+        return top.joined(separator: ", ")
     }
 }
