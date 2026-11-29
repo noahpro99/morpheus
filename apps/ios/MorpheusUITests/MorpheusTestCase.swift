@@ -119,7 +119,9 @@ extension XCUIApplication {
             func lin(_ v: UInt32) -> Double { let s = Double(v) / 255; return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4) }
             return 0.2126 * lin((c >> 16) & 0xff) + 0.7152 * lin((c >> 8) & 0xff) + 0.0722 * lin(c & 0xff)
         }
-        let (a, b) = (luminance(top[0].key), luminance(top[1].key))
-        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+        // The background is the most common colour (a row may be part tinted: a highlight, a divider); the ink is whichever of the
+        // next colours differs from it most.
+        let back = luminance(top[0].key)
+        return top.dropFirst().prefix(3).map { (max(back, luminance($0.key)) + 0.05) / (min(back, luminance($0.key)) + 0.05) }.max()
     }
 }

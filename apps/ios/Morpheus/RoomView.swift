@@ -96,7 +96,7 @@ struct RoomView: View {
                                 .contentShape(Rectangle())
                         }
                             .accessibilityIdentifier("load-older")
-                            .onAppear { Task { await room.loadOlder() } }
+                            .task(id: room.rows.count) { await room.loadOlder() }
                     }
                     ForEach(Array(room.rows.enumerated()), id: \.offset) { _, row in
                         rowView(row)
