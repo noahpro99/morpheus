@@ -215,7 +215,7 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         if (at < 1f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-at * width).toInt(), 0) }.testTag("dms-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(2, it.positionInWindow().x) }) { DmsPane(model, onOpenRoom, withBar = false) }
         if (at > 0f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(((1f - at) * width).toInt(), 0) }.testTag("servers-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(3, it.positionInWindow().x) }) { ServersPane(model, onOpenRoom, withBar = false) }
         }
-        SharedListBar(model, dms = at < 0.5f)
+        SharedListBar(model, at)
         }
     }
 }
@@ -638,16 +638,23 @@ fun rememberServerMenu(model: AppModel): ServerMenu = remember(model) {
  * (your picture) and the server the Servers page is on (its icon).
  */
 @Composable
-private fun SharedListBar(model: AppModel, dms: Boolean) {
+private fun SharedListBar(model: AppModel, at: Float) {
+    val dms = at < 0.5f
     val sidebar by model.sidebar.collectAsState()
     val key by model.scopeKey.collectAsState()
     val scopes = sidebar?.scopes?.filter { it.kind != ScopeKind.DMS }.orEmpty()
     val scope = scopes.firstOrNull { it.key == key } ?: scopes.firstOrNull()
     val menu = rememberServerMenu(model)
     val hint = if (dms) t("Search DMs") else if (scope == null) t("Search") else t("Search %{name}", "name" to scope.title)
+    // The picture and the server's icon are the same size in the same place (one box), and fade into each other as the lists slide: the picture
+    // by 1 - progress, the icon by progress (#596).
     ListSearchBar(model, hint) {
-        androidx.compose.animation.Crossfade(dms, label = "bar-button") { forDms ->
-            if (forDms) MeButton(model) else if (scope != null) ServerButton(scope, { menu.open(scope) })
+        androidx.compose.foundation.layout.Box(Modifier.padding(end = (Size.target - BarButtonSize) / 2).size(Size.target)) {
+            val meAlpha = (1f - at).coerceIn(0f, 1f)
+            val serverAlpha = at.coerceIn(0f, 1f)
+            androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.barFade(at, meAlpha, serverAlpha) }
+            if (meAlpha > 0f) Box(Modifier.graphicsLayer { alpha = meAlpha }) { MeButton(model) }
+            if (serverAlpha > 0f && scope != null) Box(Modifier.graphicsLayer { alpha = serverAlpha }) { ServerButton(scope, { menu.open(scope) }, padded = false) }
         }
     }
 }

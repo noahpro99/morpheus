@@ -78,6 +78,9 @@ fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, 
 private val SearchBarHeight = 56.dp
 private val ServerIconSize = 40.dp
 
+/** The picture and the server icon in the bar: one size, one place (#596). */
+internal val BarButtonSize = ServerIconSize
+
 /** The inbox button: a bell with the number of mentions and invitations waiting. */
 @Composable
 private fun Bell(model: AppModel) {
@@ -90,11 +93,11 @@ private fun Bell(model: AppModel) {
 
 /** On Servers: the server's own picture; a tap opens the menu the desktop's right-click on the server has. */
 @Composable
-fun ServerButton(scope: ScopeItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ServerButton(scope: ScopeItem, onClick: () -> Unit, modifier: Modifier = Modifier, padded: Boolean = true) {
     // Concentric with the bar (#566, #504): the same inset on every side (the bar is 56 dp, the icon 40 inside a 48 dp button, 4 dp from the bar's end), its radius the bar's less that inset.
     val inset = (SearchBarHeight - ServerIconSize) / 2
     val corner = uniffi.morpheus_ffi.concentricInnerRadius((SearchBarHeight / 2).value, inset.value).dp
-    IconButton(onClick, modifier.padding(end = (Size.target - ServerIconSize) / 2).size(Size.target).semantics { contentDescription = scope.title }.testTag("server-button")) {
+    IconButton(onClick, modifier.then(if (padded) Modifier.padding(end = (Size.target - ServerIconSize) / 2) else Modifier).size(Size.target).semantics { contentDescription = scope.title }.testTag("server-button")) {
         if (scope.kind == ScopeKind.SERVER) ServerIcon(scope.avatar, scope.title, ServerIconSize, Modifier.testTag("server-bar-icon").semantics { cornerDp = corner.value }, key = scope.avatarKey, corner = corner)
         else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_tag, tint = ComposerColours.hint(MaterialTheme.colorScheme))
     }
@@ -124,7 +127,7 @@ fun MeButton(model: AppModel, modifier: Modifier = Modifier) {
             .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = name; onClick { model.selectTab(Tab.Profile); true } }
             .testTag("me-button"),
         contentAlignment = Alignment.Center,
-    ) { Avatar(own?.avatar, name, 32.dp, Modifier.testTag("me-avatar"), key = ownKey) }
+    ) { Avatar(own?.avatar, name, BarButtonSize, Modifier.testTag("me-avatar"), key = ownKey) }
 }
 
 /** Said once, the first time the lists show: the lists and the last chats are a swipe away. It goes after a few seconds, a swipe or a tap. */

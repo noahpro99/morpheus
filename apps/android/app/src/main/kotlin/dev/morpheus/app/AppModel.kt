@@ -1167,6 +1167,15 @@ object AppState {
         while (slideLog.size > 300) slideLog.poll()
     }
 
+    /** The bottom bar's two buttons at each frame of a swipe between the lists: how far the swipe is (0 DMs, 1 Servers), your picture's alpha and the server icon's (the debug bridge reports it; #596). */
+    val barFadeLog = java.util.concurrent.ConcurrentLinkedQueue<Triple<Float, Float, Float>>()
+
+    fun barFade(at: Float, me: Float, server: Float) {
+        if (barFadeLog.lastOrNull() == Triple(at, me, server)) return
+        barFadeLog.add(Triple(at, me, server))
+        while (barFadeLog.size > 300) barFadeLog.poll()
+    }
+
     /** Pictures fetched over the network (not found on the disk), and avatars drawn (the debug bridge reports both; #334). */
     @Volatile
     var imageFetches: Int = 0
