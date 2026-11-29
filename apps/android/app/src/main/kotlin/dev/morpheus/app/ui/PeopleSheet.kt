@@ -40,7 +40,7 @@ class PeopleGroup(val key: String, val label: String, val people: List<String>)
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PeopleSheet(tag: String, title: String, rowTag: String, groups: List<PeopleGroup>, first: Int = 0, room: String?, onClose: () -> Unit) {
+fun PeopleSheet(tag: String, title: String, rowTag: String, groups: List<PeopleGroup>, room: String?, first: Int = 0, onClose: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val names by People.names.collectAsState()
     val avatars by People.avatars.collectAsState()

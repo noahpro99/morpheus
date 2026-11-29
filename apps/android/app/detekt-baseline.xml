@@ -79,6 +79,7 @@
     <ID>UnstableCollections:ComposerExtras.kt$List&lt;SuggestionItem&gt;</ID>
     <ID>UnstableCollections:Links.kt$List&lt;uniffi.morpheus_ffi.RichLine&gt;</ID>
     <ID>UnstableCollections:PictureViewer.kt$List&lt;MediaHandle&gt;</ID>
+    <ID>UnstableCollections:PeopleSheet.kt$List&lt;PeopleGroup&gt;</ID>
     <ID>UnstableCollections:ReorderScreen.kt$List&lt;RailRowItem&gt;</ID>
     <ID>UnstableCollections:RoomScreen.kt$List&lt;Staged&gt;</ID>
     <ID>UnstableCollections:RoomScreen.kt$List&lt;String&gt;</ID>
