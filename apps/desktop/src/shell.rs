@@ -96,6 +96,8 @@ pub(crate) fn open_external(url: &str, cx: &mut gpui::App) {
 pub struct Shell {
     /// Absent only in widget tests, which feed `rooms` themselves.
     pub session: Option<Session>,
+    /// The sync cannot reach the server: the offline bar is up (`offline.rs`).
+    pub offline: bool,
     pub rooms: Vec<RoomSummary>,
     pub scope: Scope,
     /// The last scope other than the DMs, for Ctrl+Alt+Right to go back to.
@@ -294,6 +296,7 @@ impl Shell {
         shell.wait_for_last_place(cx);
         shell.start_update_checks(cx);
         shell.start_patch_notes(&session, cx);
+        shell.start_offline_watch(&session, cx);
         shell.start_calls(&session, cx);
         shell.start_profile_sync(&session, cx);
         shell.start_activity_status(&session, cx);
@@ -524,6 +527,7 @@ impl Shell {
     pub fn bare(session: Option<Session>) -> Self {
         Self {
             session,
+            offline: false,
             rooms: Vec::new(),
             scope: Scope::default(),
             last_server: Scope::Rooms,
@@ -1929,6 +1933,7 @@ impl Render for Shell {
                     .e2e("ul", "notification-log"),
             )
             .child(crate::titlebar::render(self, window, cx))
+            .when(self.offline, |d| d.child(crate::offline::bar()))
             .child(
                 div()
                     .flex()

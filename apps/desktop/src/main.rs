@@ -56,6 +56,7 @@ mod mod_view;
 mod model;
 mod capture_watch;
 mod noise;
+mod offline;
 mod scrollbar;
 mod selection;
 mod noise_model;
