@@ -110,6 +110,7 @@ android {
             manifestPlaceholders["appLabel"] = "Morpheus Dev"
             buildConfigField("String", "DEFAULT_HOMESERVER", "\"http://10.0.2.2:8008\"")
             isMinifyEnabled = false
+            isDebuggable = true // ART saves a debuggable app's profile when told (SIGUSR1) and answers dump-profiles; a release-like one does neither
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
         }
