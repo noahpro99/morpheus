@@ -9,4 +9,6 @@
 /dist
 /dev/homeserver/data-desk
 /dev/homeserver/state-desk
+/dev/homeserver/data-phone
+/dev/homeserver/state-phone
 /.e2e

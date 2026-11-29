@@ -8,10 +8,10 @@ MORPHEUS_UID=$(id -u)
 MORPHEUS_GID=$(id -g)
 mkdir -p "$HS_DATA"
 
-# The desktop-lane server starts from a copy of the main one's config (same server name, listeners, room
+# A second server (desk, phone) starts from a copy of the main one's config (same server name, listeners, room
 # directory rules), signing key and certificate, with an empty database: the main server must have been
 # started once.
-if [[ "${MORPHEUS_HS_INSTANCE:-}" == desk && ! -f "$HS_DATA/homeserver.yaml" ]]; then
+if [[ -n "$HS_EXTRA" && ! -f "$HS_DATA/homeserver.yaml" ]]; then
   [[ -f "$HS_HOME/data/homeserver.yaml" ]] || { echo "start the main server first (just hs-up)" >&2; exit 1; }
   for f in homeserver.yaml localhost.log.config localhost.signing.key tls.crt tls.key; do
     cp "$HS_HOME/data/$f" "$HS_DATA/$f"
@@ -46,7 +46,7 @@ rc_invites:
 YAML
 fi
 
-if [[ "${MORPHEUS_HS_INSTANCE:-}" != desk ]]; then
+if [[ -z "$HS_EXTRA" ]]; then
   "$HS_DIR/calls-setup.sh"
   "$HS_DIR/directory-setup.sh"
 fi

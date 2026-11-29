@@ -200,6 +200,14 @@ hs-up-desk:
 hs-seed-desk:
     MORPHEUS_HS_INSTANCE=desk dev/homeserver/seed.sh
 
+# The third Synapse, for the phone2 lane (:8010, its own users and rooms; the Pixel 6 Pro reaches it through adb reverse)
+hs-up-phone:
+    MORPHEUS_HS_INSTANCE=phone dev/homeserver/up.sh
+
+# Seed the phone-lane Synapse
+hs-seed-phone:
+    MORPHEUS_HS_INSTANCE=phone dev/homeserver/seed.sh
+
 # The second person in the phone's call tests: morpheus-ffi's call_peer example, built on the host. In the Android shell and
 # its own target tree (target/android-host), the same as the e2e run builds it (see scripts/android-e2e-run.sh)
 call-peer-build:

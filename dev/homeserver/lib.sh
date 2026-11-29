@@ -7,14 +7,21 @@ HS_HOME="$HS_DIR"
 if _common=$(git -C "$HS_DIR" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -d "${_common%/.git}/dev/homeserver" ]]; then
   HS_HOME="${_common%/.git}/dev/homeserver"
 fi
-# MORPHEUS_HS_INSTANCE=desk selects the second, desktop-lane homeserver (its own Synapse on :8009 with its
-# own data dir and seed markers, so a desktop e2e run and an Android one never share users or rooms).
-# Unset: the main one on :8008 (the only one with calls, and the one the emulator reaches).
-if [[ "${MORPHEUS_HS_INSTANCE:-}" == desk ]]; then
-  HS_URL="${MORPHEUS_HS_DESK_URL:-http://localhost:8009}"  # not MORPHEUS_HOMESERVER: the dev shell exports it as :8008
-  COMPOSE_FILE="$HS_HOME/docker-compose.desk.yml"
-  HS_DATA="$HS_HOME/data-desk"
-  HS_STATE="$HS_HOME/state-desk"
+HS_HOME="${MORPHEUS_HS_HOME:-$HS_HOME}"  # tests of this script from a worktree that has not reached the main checkout yet
+# MORPHEUS_HS_INSTANCE selects a second homeserver, each its own Synapse with its own data dir and seed markers,
+# so lanes never share users or rooms: desk = the desktop and android2 lanes (:8009), phone = the phone2 lane
+# (:8010). Unset: the main one on :8008 (the only one with calls, and the one the emulator reaches).
+HS_EXTRA=""   # the instance's name when it is not the main one
+case "${MORPHEUS_HS_INSTANCE:-}" in
+  desk)  HS_EXTRA=desk;  HS_URL="${MORPHEUS_HS_DESK_URL:-http://localhost:8009}" ;;  # not MORPHEUS_HOMESERVER: the dev shell exports it as :8008
+  phone) HS_EXTRA=phone; HS_URL="${MORPHEUS_HS_PHONE_URL:-http://localhost:8010}" ;;
+  "") ;;
+  *) echo "unknown MORPHEUS_HS_INSTANCE '${MORPHEUS_HS_INSTANCE}' (desk or phone)" >&2; exit 2 ;;
+esac
+if [[ -n "$HS_EXTRA" ]]; then
+  COMPOSE_FILE="$HS_HOME/docker-compose.$HS_EXTRA.yml"
+  HS_DATA="$HS_HOME/data-$HS_EXTRA"
+  HS_STATE="$HS_HOME/state-$HS_EXTRA"
   mkdir -p "$HS_STATE"
 else
   HS_URL="${MORPHEUS_HOMESERVER:-http://localhost:8008}"

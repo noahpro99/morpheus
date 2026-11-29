@@ -1,0 +1,22 @@
+# The third dev Synapse, for the phone2 lane (MORPHEUS_HS_INSTANCE=phone, :8010): the Pixel 6 Pro runs use it so they do not
+# queue behind the desktop and android2 lanes on :8009. No calls here either. `just hs-up-phone` starts it.
+name: morpheus-phone
+services:
+  synapse:
+    image: matrixdotorg/synapse:latest
+    container_name: morpheus-synapse-phone
+    restart: unless-stopped
+    ports:
+      - "8010:8008"
+    volumes:
+      - ./data-phone:/data
+    environment:
+      SYNAPSE_SERVER_NAME: localhost
+      SYNAPSE_REPORT_STATS: "no"
+      UID: ${MORPHEUS_UID:-1000}
+      GID: ${MORPHEUS_GID:-100}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8008/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
