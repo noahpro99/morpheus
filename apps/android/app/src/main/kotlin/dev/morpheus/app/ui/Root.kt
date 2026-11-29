@@ -94,6 +94,7 @@ private fun RootContent(model: AppModel) {
                     val reorderOpen by model.reorderOpen.collectAsState()
                     val call by model.calls.snapshot.collectAsState()
                     val callOpen by model.calls.open.collectAsState()
+                    val releasing by model.calls.releasing.collectAsState()
                     val going = call
                     val inPip by model.calls.pip.collectAsState()
                     if (going != null && inPip) PipCall(model.calls, going)
@@ -149,7 +150,7 @@ private fun RootContent(model: AppModel) {
                                 ) { RoomScreen(model, shownRoom) }
                             }
                             RoomPageHost(model)
-                            if (going != null && !callOpen) FloatingCall(model.calls, going)
+                            if (going != null && (!callOpen || releasing) && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) FloatingCall(model.calls, going)
                             if (switcherOpen) SwipeBack(Modifier.fillMaxSize()) { QuickFind(model) }
                         }
                     }

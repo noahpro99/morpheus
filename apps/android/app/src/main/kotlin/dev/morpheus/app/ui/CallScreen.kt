@@ -152,9 +152,11 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 val began = android.os.SystemClock.elapsedRealtime()
                 dev.morpheus.app.AppState.floatShownMs = -1
                 dev.morpheus.app.AppState.releasedAt = began
+                calls.releasing(true)
                 drop.animateTo(height, Motion.release())
                 dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began
                 calls.show(false)
+                calls.releasing(false)
                 drop.snapTo(0f)
             } else drop.animateTo(0f, Motion.release())
         }

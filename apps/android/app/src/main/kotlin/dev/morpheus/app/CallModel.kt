@@ -125,6 +125,8 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     )
 
     private fun changed(snapshot: CallSnapshot) {
+        // Hung up from here: the call is already gone from the screen, whatever the call says on its way out.
+        if (hangingUp) return
         val before = _snapshot.value
         _snapshot.value = snapshot
         CallSounds.changed(before, snapshot)
@@ -140,7 +142,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         }
         if (snapshot.phase == CallPhase.CONNECTED && !routed) {
             routed = true
-            route(_speaker.value)
+            seedOutput()
         }
         if (snapshot.phase == CallPhase.ENDED) {
             ended()
@@ -309,14 +311,14 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
             _open.value = false
             return
         }
-        scope.launch {
-            call.leave()
-            if (_snapshot.value?.phase != CallPhase.ENDED) {
-                if (_snapshot.value?.phase == CallPhase.CONNECTED) CallSounds.play("leave")
-                ended()
-            }
-            _snapshot.value = null
-        }
+        // The screen does not wait for the call to leave over the network (#597): the call is gone from it now, and leaves in the background.
+        hangingUp = true
+        if (_snapshot.value?.phase == CallPhase.CONNECTED) CallSounds.play("leave")
+        micPump.stop()
+        if (Streamer.sharing) { Streamer.sharing = false; Streamer.update(morpheus) }
+        ended()
+        _snapshot.value = null
+        scope.launch { call.leave() }
     }
 
     /** Dismiss a call screen that says the call failed. */
