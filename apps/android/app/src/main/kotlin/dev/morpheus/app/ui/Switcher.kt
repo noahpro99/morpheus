@@ -67,6 +67,9 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier) {
             Modifier.stretch(list).weight(1f).fillMaxWidth().onSizeChanged { half = it.height / 2f }.testTag("switcher-results"), state = list, reverseLayout = true,
             contentPadding = PaddingValues(top = with(androidx.compose.ui.platform.LocalDensity.current) { half.toDp() }),
         ) {
+            if (hits.isEmpty() && query.isNotBlank()) item(key = "nothing") {
+                Text(t("Nothing matches"), Modifier.fillMaxWidth().padding(Space.lg).testTag("switcher-empty"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+            }
             itemsIndexed(hits, key = { _, it -> it.kind.name + it.id + it.label }) { index, hit ->
                 ListRow(
                     hit.label, "switcher-hit-${hit.label}",
