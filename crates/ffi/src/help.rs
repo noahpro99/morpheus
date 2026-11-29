@@ -147,3 +147,36 @@ pub fn offline_bar_text() -> String {
 pub fn sync_is_offline(state: String) -> bool {
     morpheus_view_model::offline::is_offline(&state)
 }
+
+/// The offline bar's rule (#605), one per app window: fed the sync state while the app is in front, it says whether the bar is up (only after
+/// the sync has failed for a few seconds in a row; coming back to the app starts that wait again).
+#[derive(uniffi::Object)]
+pub struct OfflineWatch(std::sync::Mutex<morpheus_view_model::offline::Watch>);
+
+#[uniffi::export]
+impl OfflineWatch {
+    #[uniffi::constructor]
+    pub fn new() -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self(std::sync::Mutex::default()))
+    }
+
+    /// Whether the bar is up at `now_ms` (any clock) for this sync state.
+    pub fn sample(&self, state: String, now_ms: u64) -> bool {
+        self.0.lock().map(|mut watch| watch.sample(&state, now_ms)).unwrap_or(false)
+    }
+
+    /// The app came to the front.
+    pub fn resumed(&self, now_ms: u64) {
+        if let Ok(mut watch) = self.0.lock() {
+            watch.resumed(now_ms);
+        }
+    }
+}
+
+#[uniffi::export]
+impl Morpheus {
+    /// The app came to the front: start the sync at once if it stopped meanwhile.
+    pub async fn resume_sync(&self) -> Result<(), FfiError> {
+        self.session()?.resume_sync().await.map_err(|err| FfiError::Failed { reason: err.to_string() })
+    }
+}

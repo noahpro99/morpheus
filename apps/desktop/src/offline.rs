@@ -1,5 +1,6 @@
 //! The offline bar: a slim bar under the title bar while the sync cannot reach the server, saying what happens to what is sent. The state
-//! is polled (`Session::sync_state`); the wording and the rule are `view_model::offline`, shared with the phone's bar.
+//! is polled (`Session::sync_state`); the wording and the rule (the sync has to keep failing for a few seconds, #605) are
+//! `view_model::offline`, shared with the phone's bar.
 
 use std::time::Duration;
 
@@ -14,16 +15,18 @@ use crate::{
 };
 
 /// How often the sync state is looked at.
-const LOOK: Duration = Duration::from_secs(2);
+const LOOK: Duration = Duration::from_secs(1);
 
 impl Shell {
-    /// Look at the sync state now and then; the bar follows it.
+    /// Look at the sync state now and then; the bar follows it through the shared rule.
     pub fn start_offline_watch(&mut self, session: &Session, cx: &mut Context<Self>) {
         let session = session.clone();
         cx.spawn(async move |this, cx| {
+            let started = std::time::Instant::now();
+            let mut watch = offline::Watch::new();
             loop {
                 cx.background_executor().timer(LOOK).await;
-                let off = offline::is_offline(&session.sync_state());
+                let off = watch.sample(&session.sync_state(), started.elapsed().as_millis() as u64);
                 let alive = this
                     .update(cx, |this, cx| {
                         if this.offline != off {
