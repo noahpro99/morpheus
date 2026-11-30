@@ -1243,6 +1243,10 @@ object AppState {
     @Volatile var floatBottom = 0f
     @Volatile var floatOnTop = false
     @Volatile var floatNote = ""
+    @Volatile var floatDrawnTop = 0f
+    @Volatile var floatDrawnBottom = 0f
+    @Volatile var floatRestTop = 0f
+    @Volatile var floatTaps = 0
 
     /** The last theme code handed to the share sheet (the debug bridge reports it). */
     @Volatile

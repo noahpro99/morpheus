@@ -116,6 +116,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     // under the call screen that is still sliding away: its top edge has to be below the window, or the window has to be drawn above it).
     androidx.compose.runtime.DisposableEffect(Unit) {
         dev.morpheus.app.AppState.floatCreated++
+        dev.morpheus.app.AppState.floatDrawnBottom = 0f
         onDispose { dev.morpheus.app.AppState.floatDisposed++ }
     }
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.floatOnTop = onTop }
@@ -125,8 +126,9 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         val deadline = android.os.SystemClock.elapsedRealtime() + 3000
         while (letGo > 0 && app.floatVisibleMs < 0 && android.os.SystemClock.elapsedRealtime() < deadline) {
             androidx.compose.runtime.withFrameNanos { }
-            if (app.floatBottom > 0f && (!app.callPanelOpen || app.floatOnTop || app.callPanelTop >= app.floatBottom)) app.floatVisibleMs = android.os.SystemClock.elapsedRealtime() - letGo
-                app.floatNote = "panelOpen=${app.callPanelOpen} onTop=${app.floatOnTop} panelTop=${app.callPanelTop} floatBottom=${app.floatBottom}"
+            // Seen: drawn where it rests (not still springing in from elsewhere) and not under the call screen.
+            if (app.floatDrawnBottom > 0f && kotlin.math.abs(app.floatDrawnTop - app.floatRestTop) <= 4f && (!app.callPanelOpen || app.floatOnTop || app.callPanelTop >= app.floatDrawnBottom)) app.floatVisibleMs = android.os.SystemClock.elapsedRealtime() - letGo
+                app.floatNote = "panelOpen=${app.callPanelOpen} onTop=${app.floatOnTop} panelTop=${app.callPanelTop} drawn=${app.floatDrawnTop}..${app.floatDrawnBottom} rest=${app.floatRestTop}"
         }
     }
     androidx.compose.runtime.SideEffect {
@@ -150,7 +152,12 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     val bottom = if (avoid != null) avoid - origin.y else area.height - navBottom
     val target = spotPosition(spot, width, area.height.toFloat(), top, bottom, size, margin).let { Offset(it.first, it.second) }
     // Where the window comes to rest (not where it is while it springs there), for the measure of when it can be seen (#632).
-    androidx.compose.runtime.SideEffect { if (area.width > 0) dev.morpheus.app.AppState.floatBottom = origin.y + target.y + size }
+    androidx.compose.runtime.SideEffect {
+        if (area.width > 0) {
+            dev.morpheus.app.AppState.floatBottom = origin.y + target.y + size
+            dev.morpheus.app.AppState.floatRestTop = origin.y + target.y
+        }
+    }
     val position = remember { Animatable(target, Offset.VectorConverter) }
     var dragging by remember { mutableStateOf(false) }
     // A window just made is put where it rests at once; it springs only when it moves from there (it used to spring in from the corner, so it was not
@@ -171,11 +178,12 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         Box(
             Modifier
                 .offset { (if (placed) position.value else target).let { IntOffset(it.x.toInt(), it.y.toInt()) } }
+                .onGloballyPositioned { val p = it.positionInWindow(); dev.morpheus.app.AppState.floatDrawnTop = p.y; dev.morpheus.app.AppState.floatDrawnBottom = p.y + it.size.height }
                 .size(SquareSize)
                 .background(Color.Black, RoundedCornerShape(Radius.lg))
                 .border(if (card?.speaking == true) 4.dp else 0.dp, if (card?.speaking == true) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.lg))
                 .clip(RoundedCornerShape(Radius.lg))
-                .pointerInput(Unit) { detectTapGestures(onTap = { calls.reopen() }) }
+                .pointerInput(Unit) { detectTapGestures(onTap = { dev.morpheus.app.AppState.floatTaps++; calls.reopen() }) }
                 .pointerInput(area, origin, avoid) {
                     detectDragGestures(
                         onDragStart = { dragging = true },
