@@ -166,11 +166,9 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
     }
     val haptic = androidx.compose.ui.platform.LocalView.current
     BoxWithConstraints(modifier.clipToBounds().pointerInput(model, tab) {
-        var total = 0f
-        var lock = 0f
+        val drag = SwipeDrag(haptic)
         var startPlace = 0f
         var peeking = false
-        val flick = FlickTracker(haptic)
         val list = if (tab == Tab.Dms) uniffi.morpheus_ffi.SwipeList.DMS else uniffi.morpheus_ffi.SwipeList.SERVERS
         fun endPeek() {
             if (!peeking) return
@@ -179,39 +177,36 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
             scope.launch { slide.f.snapTo(0f) }
         }
         detectHorizontalDragGestures(
-            onDragStart = { total = 0f; lock = 0f; startPlace = place.value; flick.reset(); dragging = true; peeking = false },
+            onDragStart = { drag.start(); startPlace = place.value; dragging = true; peeking = false },
             onDragEnd = {
                 dragging = false
-                val commits = flick.commits(total, size.width.toFloat())
+                val commits = drag.commits(size.width.toFloat())
                 if (peeking) {
                     // The chat came in under the finger: past a tenth it stays and comes the rest of the way, else it goes back out.
                     peeking = false
                     if (!commits) model.closeRoom()
                 } else if (commits) {
-                    (model.swipeStep(list, fingerLeft = total < 0f) as? uniffi.morpheus_ffi.SwipeStep.Show)?.let {
+                    (model.swipeStep(list, fingerLeft = drag.total < 0f) as? uniffi.morpheus_ffi.SwipeStep.Show)?.let {
                         model.selectTab(if (it.list == uniffi.morpheus_ffi.SwipeList.DMS) Tab.Dms else Tab.Servers)
                     }
                 }
                 slide.dragging = false
                 settle++
             },
-            onDragCancel = { dragging = false; endPeek(); slide.dragging = false; total = 0f; settle++ },
+            onDragCancel = { dragging = false; endPeek(); slide.dragging = false; drag.cancel(); settle++ },
         ) { change, amount ->
             // A drag that reverses only comes back to its start; it never goes over into the opposite swipe (#525).
-            lock = uniffi.morpheus_ffi.swipeDragLock(lock, amount)
-            val before = total
-            total = uniffi.morpheus_ffi.swipeDragTotal(total, amount, lock)
-            val moved = total - before
-            flick.add(change, moved)
+            drag.move(change, amount)
+            val total = drag.total
             // What the finger is bringing in, a chat (it opens at once and follows the finger) or the other list.
             val step = if (total == 0f) null else model.swipeStep(list, fingerLeft = total < 0f)
             if (step is uniffi.morpheus_ffi.SwipeStep.Open) {
                 if (!peeking && model.peekChat(step.room)) { peeking = true; slide.dragging = true }
-                if (peeking) scope.launch { slide.f.snapTo((kotlin.math.abs(total) / size.width).coerceIn(0f, 1f)) }
+                if (peeking) scope.launch { slide.f.snapTo((kotlin.math.abs(drag.total) / size.width).coerceIn(0f, 1f)) }
             } else endPeek()
             // The finger moves the lists (past the far edge of either there is nothing to show, so they stay).
             // (From where the drag began and the clamped distance, not step by step: at an edge with nothing to show, coming back must not start the other pane.)
-            scope.launch { place.snapTo((startPlace - total / size.width).coerceIn(0f, 1f)) }
+            scope.launch { place.snapTo((startPlace - drag.total / size.width).coerceIn(0f, 1f)) }
         }
     }) {
         val width = constraints.maxWidth

@@ -162,6 +162,7 @@ class TestBridge(private val app: Application) {
             )
             true
         }
+        "burst" -> burst(request)
         "quick_tap" -> {
             // A finger down and up at once (30 ms), as a person taps a row.
             tapAt(request.getDouble("x").toFloat(), request.getDouble("y").toFloat())
@@ -573,13 +574,52 @@ class TestBridge(private val app: Application) {
     /** The window a gesture's DOWN went to: the rest of the finger's events go there too, as on a phone, even when a sheet opens over it mid-press. */
     private var gestureWindow: View? = null
 
-    private fun touch(action: Int, down: Long, x: Float, y: Float) = onMain {
+    private fun touch(action: Int, down: Long, x: Float, y: Float) = onMain { dispatchTouch(action, down, x, y) }
+
+    /** One touch event, on the main thread (several in one block reach the app inside one frame, as a 120 Hz screen's do). */
+    private fun dispatchTouch(action: Int, down: Long, x: Float, y: Float) {
         val view = if (action == MotionEvent.ACTION_DOWN || gestureWindow?.isAttachedToWindow != true) windowAt(x, y).also { gestureWindow = it } else gestureWindow!!
         val at = IntArray(2).also { view.getLocationOnScreen(it) }
         val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x - at[0], y - at[1], 0)
         event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
         view.dispatchTouchEvent(event)
         event.recycle()
+    }
+
+    /**
+     * A drag whose moves come in bursts: `per_frame` moves of `dx` pixels dispatched back to back inside one frame, then a frame, for `frames`
+     * frames, after a first move of `lead` pixels (the touch slop). Returns, after each frame, how far the finger is and where the left edge of
+     * the node tagged `tag` is: a page that follows the finger moves by what the finger moved, however many moves came in the frame. The finger
+     * lifts after `rest` ms when `lift` is set, otherwise the gesture is left for [burstEnd].
+     */
+    private fun burst(request: JSONObject): org.json.JSONArray {
+        val (x0, y0) = request.getDouble("x").toFloat() to request.getDouble("y").toFloat()
+        val dx = request.getDouble("dx").toFloat()
+        val lead = request.optDouble("lead", 0.0).toFloat()
+        val per = request.optInt("per_frame", 4)
+        val frames = request.optInt("frames", 5)
+        val tag = request.getString("tag")
+        val down = SystemClock.uptimeMillis()
+        var finger = x0
+        val out = org.json.JSONArray()
+        touch(MotionEvent.ACTION_DOWN, down, x0, y0)
+        afterFrames(1)
+        finger += lead
+        touch(MotionEvent.ACTION_MOVE, down, finger, y0)
+        afterFrames(2)
+        val left = { onMain { nodes().firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }?.boundsInWindow?.left } }
+        var last = left()
+        for (frame in 1..frames) {
+            val from = finger
+            onMain { repeat(per) { finger += dx; dispatchTouch(MotionEvent.ACTION_MOVE, down, finger, y0) } }
+            afterFrames(2)
+            val at = left()
+            out.put(JSONObject().put("frame", frame).put("finger", (finger - from).toDouble()).put("moved", if (at != null && last != null) (at - last).toDouble() else JSONObject.NULL))
+            last = at
+        }
+        Thread.sleep(request.optLong("rest", 150))
+        if (request.optBoolean("lift", true)) touch(MotionEvent.ACTION_UP, down, finger, y0)
+        return out
     }
 
     /** Something with this tag (or, for `text:`, with this text in it) is on the screen. */

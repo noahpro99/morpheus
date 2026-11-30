@@ -54,6 +54,45 @@ class FlickTracker(private val view: android.view.View? = null) {
     }
 }
 
+
+/**
+ * One horizontal drag, kept the same way by every swipe (the pages that swipe back, the lists, a chat leaving): its distance and its side are kept
+ * here at once, move by move, not read back from whatever is drawn (that lags: moves that come several to a frame all start from the same stale
+ * position and all but the last are lost, #630). What is drawn is set from [total] (latest wins); what the drag does when the finger lifts is
+ * decided from it, by the one rule (view-model list_swipes: the touch slop, the side lock, the commit distance and speed).
+ */
+class SwipeDrag(view: android.view.View? = null) {
+    val flick = FlickTracker(view)
+
+    /** How far the finger has taken the pane, signed (the side it went), as the one rule counts it. */
+    var total = 0f
+        private set
+    private var lock = 0f
+
+    /** A drag begins, from where the pane is (`from`: a pane still settling from the last one is taken up where it is). */
+    fun start(from: Float = 0f) {
+        total = from
+        lock = 0f
+        flick.reset()
+    }
+
+    fun cancel() {
+        total = 0f
+    }
+
+    /** One move of `amount` px: the distance now, never going over into the opposite swipe (#525), and not below `least` when a side has nothing to show. */
+    fun move(change: PointerInputChange, amount: Float, least: Float = Float.NEGATIVE_INFINITY): Float {
+        lock = uniffi.morpheus_ffi.swipeDragLock(lock, amount)
+        val before = total
+        total = uniffi.morpheus_ffi.swipeDragTotal(total, amount, lock).coerceAtLeast(least)
+        flick.add(change, total - before)
+        return total
+    }
+
+    /** Whether the drag goes through, by its length or the speed the finger left at (the distance signed: a flick counts only the way it was dragged). */
+    fun commits(width: Float): Boolean = flick.commits(total, width)
+}
+
 /**
  * A pushed screen (settings and its pages, room details, security, bridges, new, reorder, the inbox, the message search, a room's pages): a
  * horizontal swipe either way goes back (#507), by the same rule as the chat swipes: the screen follows the finger, and a short drag
@@ -86,33 +125,31 @@ fun SwipeBack(
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val haptic = androidx.compose.ui.platform.LocalView.current
-    val flick = remember { FlickTracker(haptic) }
-    var lock by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val drag = remember { SwipeDrag(haptic) }
     val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Box(
         modifier
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
             .pointerInput(next != null, leftGoes) {
                 detectHorizontalDragGestures(
-                    onDragStart = { flick.reset(); lock = 0f },
+                    onDragStart = { drag.start(offset.value) },
                     onDragEnd = {
-                        val goes = flick.commits(kotlin.math.abs(offset.value), width)
+                        // Decided from the drag's own distance, not from the drawn position (that lags the finger by a frame).
+                        val goes = drag.commits(width)
+                        val side = drag.total
                         scope.launch {
                             if (goes) {
-                                offset.animateTo(if (offset.value < 0f) -width else width, Motion.release())
-                                if (offset.value < 0f && next != null) onNext() else dispatcher?.onBackPressed()
+                                offset.animateTo(if (side < 0f) -width else width, Motion.release())
+                                if (side < 0f && next != null) onNext() else dispatcher?.onBackPressed()
                                 offset.snapTo(0f)
                             } else offset.animateTo(0f, Motion.release())
                         }
                     },
-                    onDragCancel = { scope.launch { offset.animateTo(0f, Motion.release()) } },
+                    onDragCancel = { drag.cancel(); scope.launch { offset.animateTo(0f, Motion.release()) } },
                 ) { change, amount ->
-                    // Reversing only undoes the drag; it never crosses into the other way (#525).
-                    lock = uniffi.morpheus_ffi.swipeDragLock(lock, amount)
-                    var to = uniffi.morpheus_ffi.swipeDragTotal(offset.value, amount, lock)
-                    if (!leftGoes && next == null) to = to.coerceAtLeast(0f)
-                    flick.add(change, to - offset.value)
-                    scope.launch { offset.snapTo(to) }
+                    // The distance is kept here at once (moves that come several to a frame all count); what is drawn follows it, latest wins.
+                    drag.move(change, amount, least = if (!leftGoes && next == null) 0f else Float.NEGATIVE_INFINITY)
+                    scope.launch { offset.snapTo(drag.total) }
                 }
             },
     ) {

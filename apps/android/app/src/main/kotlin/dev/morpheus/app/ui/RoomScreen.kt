@@ -883,18 +883,16 @@ private fun RoomPages(app: AppModel, room: RoomItem, panes: Boolean, isDm: Boole
         chat()
         return
     }
-    var leaveDrag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    var leaveLock by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val haptic = androidx.compose.ui.platform.LocalView.current
-    val flick = remember { FlickTracker(haptic) }
+    val drag = remember { SwipeDrag(haptic) }
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     Box(Modifier.fillMaxSize().testTag("room-pager").pointerInput(Unit) {
         detectHorizontalDragGestures(
-            onDragStart = { leaveDrag = 0f; leaveLock = 0f; flick.reset(); app.slide.dragging = true },
+            onDragStart = { drag.start(); app.slide.dragging = true },
             onDragEnd = {
-                if (flick.commits(leaveDrag, size.width.toFloat())) {
+                if (drag.commits(size.width.toFloat())) {
                     // Put the keyboard away as the chat goes.
                     focusManager.clearFocus()
                     keyboard?.hide()
@@ -904,16 +902,12 @@ private fun RoomPages(app: AppModel, room: RoomItem, panes: Boolean, isDm: Boole
                 } else app.slide.leaveSign = 0
                 app.slide.dragging = false
             },
-            onDragCancel = { leaveDrag = 0f; app.slide.leaveSign = 0; app.slide.dragging = false },
+            onDragCancel = { drag.cancel(); app.slide.leaveSign = 0; app.slide.dragging = false },
         ) { change, amount ->
-            // Reversing only undoes the drag; it never crosses into the other way (#525).
-            leaveLock = uniffi.morpheus_ffi.swipeDragLock(leaveLock, amount)
-            val was = leaveDrag
-            leaveDrag = uniffi.morpheus_ffi.swipeDragTotal(leaveDrag, amount, leaveLock)
-            flick.add(change, leaveDrag - was)
+            drag.move(change, amount)
             // The chat goes the way the finger goes, whichever that is.
-            if (leaveDrag != 0f) app.slide.leaveSign = if (leaveDrag < 0f) -1 else 1
-            dragScope.launch { app.slide.f.snapTo((1f - kotlin.math.abs(leaveDrag) / size.width).coerceIn(0f, 1f)) }
+            if (drag.total != 0f) app.slide.leaveSign = if (drag.total < 0f) -1 else 1
+            dragScope.launch { app.slide.f.snapTo((1f - kotlin.math.abs(drag.total) / size.width).coerceIn(0f, 1f)) }
         }
     }.pointerInput(Unit) {
         // The finger leaving the chat: what the keyboard's lags are measured from (the debug bridge reports them, #379).
