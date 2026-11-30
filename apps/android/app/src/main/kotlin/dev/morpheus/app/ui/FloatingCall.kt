@@ -149,6 +149,8 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     val top = maxOf(0f, statusTop - origin.y) + with(density) { TopBarClearance.toPx() }
     val bottom = if (avoid != null) avoid - origin.y else area.height - navBottom
     val target = spotPosition(spot, width, area.height.toFloat(), top, bottom, size, margin).let { Offset(it.first, it.second) }
+    // Where the window comes to rest (not where it is while it springs there), for the measure of when it can be seen (#632).
+    androidx.compose.runtime.SideEffect { if (area.width > 0) dev.morpheus.app.AppState.floatBottom = origin.y + target.y + size }
     val position = remember { Animatable(target, Offset.VectorConverter) }
     var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(target, dragging, area) {
@@ -164,7 +166,6 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
             Modifier
                 .offset { IntOffset(position.value.x.toInt(), position.value.y.toInt()) }
                 .size(SquareSize)
-                .onGloballyPositioned { dev.morpheus.app.AppState.floatBottom = it.positionInWindow().y + it.size.height }
                 .background(Color.Black, RoundedCornerShape(Radius.lg))
                 .border(if (card?.speaking == true) 4.dp else 0.dp, if (card?.speaking == true) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.lg))
                 .clip(RoundedCornerShape(Radius.lg))
