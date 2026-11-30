@@ -30,6 +30,10 @@ pub struct SwitcherHit {
     pub detail: String,
     /// The desktop's icon name for a command or setting; empty for a place.
     pub icon: String,
+    /// For a setting or a settings-page command: the settings group it lives on (`settings_groups` keys, e.g. `Appearance`); empty otherwise.
+    pub page: String,
+    /// For a setting: its anchor on that page (`search_settings`); empty otherwise.
+    pub anchor: String,
     pub avatar: Option<Arc<MediaHandle>>,
     pub avatar_key: Option<String>,
 }
@@ -79,6 +83,8 @@ impl Morpheus {
                         label: item.name.clone(),
                         detail: item.kind.clone(),
                         icon: String::new(),
+                        page: String::new(),
+                        anchor: String::new(),
                         avatar: room.avatar.clone().map(|m| MediaHandle::new(m, &session)),
                         avatar_key: room.avatar.as_ref().map(|m| m.key().to_owned()),
                     }
@@ -92,6 +98,8 @@ impl Morpheus {
                     label: a.label,
                     detail: String::new(),
                     icon: a.icon.to_owned(),
+                    page: match a.action { PaletteAction::SettingsPage(p) => format!("{p:?}"), _ => String::new() },
+                    anchor: String::new(),
                     avatar: None,
                     avatar_key: None,
                 },
@@ -101,10 +109,33 @@ impl Morpheus {
                     label: s.label.to_owned(),
                     detail: morpheus_view_model::i18n::tf("Settings · %{page}", &[("page", &morpheus_view_model::i18n::t(s.page.label()))]),
                     icon: s.page.glyph().to_owned(),
+                    page: format!("{:?}", s.page),
+                    anchor: s.anchor.to_owned(),
                     avatar: None,
                     avatar_key: None,
                 },
             })
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use morpheus_view_model::settings::{SettingsPage, SETTINGS_INDEX};
+
+    /// #626: a setting hit names its page by the key `settings_groups` uses and an anchor, so the app can open the page, not the Settings home.
+    #[test]
+    fn every_setting_and_settings_page_names_an_existing_page() {
+        let keys: Vec<String> = SettingsPage::ALL.iter().map(|p| format!("{p:?}")).collect();
+        let listed: Vec<String> = crate::settings::settings_groups().into_iter().map(|g| g.key).collect();
+        for entry in SETTINGS_INDEX {
+            let page = format!("{:?}", entry.page);
+            assert!(keys.contains(&page), "{} names a page that does not exist: {page}", entry.label);
+            assert!(!entry.anchor.is_empty(), "{} has no anchor", entry.label);
+        }
+        // What the phone's switcher offers (no window: no Startup) are all groups the app lists.
+        for entry in SETTINGS_INDEX.iter().filter(|e| e.page != SettingsPage::Startup) {
+            assert!(listed.contains(&format!("{:?}", entry.page)), "{} is on a page the phone does not list: {:?}", entry.label, entry.page);
+        }
     }
 }

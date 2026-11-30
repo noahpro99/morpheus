@@ -466,13 +466,19 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         when (hit.kind) {
             uniffi.morpheus_ffi.SwitcherKind.SERVER -> { selectScope("space:" + hit.id); selectTab(Tab.Servers) }
             uniffi.morpheus_ffi.SwitcherKind.CHANNEL, uniffi.morpheus_ffi.SwitcherKind.DM -> openRoomWhenKnown(hit.id)
-            uniffi.morpheus_ffi.SwitcherKind.SETTING -> openSettings()
+            uniffi.morpheus_ffi.SwitcherKind.SETTING -> openSettingsHit(hit)
             uniffi.morpheus_ffi.SwitcherKind.ACTION -> when {
                 hit.id == "Inbox" -> openInbox()
-                hit.id.startsWith("Settings") -> openSettings()
+                hit.id.startsWith("Settings") -> openSettingsHit(hit)
                 else -> openNew()
             }
         }
+    }
+
+    /** A setting (or a settings page) picked in the switcher: that page, scrolled to the setting, as the search inside Settings does (#626); the home when it names none. */
+    private fun openSettingsHit(hit: uniffi.morpheus_ffi.SwitcherHit) {
+        openSettings()
+        if (hit.page.isNotEmpty()) openSettingsPage(hit.page, hit.anchor.ifEmpty { null })
     }
 
     /** The inbox the bell opens: invites, and the rooms with news. */
