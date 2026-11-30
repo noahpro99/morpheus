@@ -17,6 +17,20 @@ final class RoomTests: MorpheusTestCase {
         openGeneral()
         XCTAssertTrue(app.staticTexts["history 60"].waitForExistence(timeout: 30), "the newest message")
         try audit(dynamicType: false)
+        loadHistoryByScrolling()
+    }
+
+    /// The same with the position of the timeline read by a preference, which is what iOS 17 uses (the simulator is newer: a flag forces it).
+    func testOlderHistoryLoadsWithTheIOS17ScrollTracking() throws {
+        app.terminate()
+        app.launchEnvironment["MORPHEUS_FORCE_PREFERENCE_SCROLL"] = "1"
+        app.launch()
+        openGeneral()
+        XCTAssertTrue(app.staticTexts["history 60"].waitForExistence(timeout: 30), "the newest message")
+        loadHistoryByScrolling()
+    }
+
+    private func loadHistoryByScrolling() {
         // Pull the history down until the first message is there.
         let first = app.staticTexts["history 1"]
         // Only scrolling, no taps: the page before is loaded by itself as the top comes into view (what a user sees).
