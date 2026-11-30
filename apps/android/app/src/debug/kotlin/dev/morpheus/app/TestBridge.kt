@@ -250,6 +250,11 @@ class TestBridge(private val app: Application) {
             hook(request.getString("name"), request.getString("mime"), request.getString("text").toByteArray())
             true
         }
+        // The Help page's patch notes come from this feed instead of GitHub's (which turns anonymous callers away after 60 an hour).
+        "release_notes_feed" -> {
+            android.system.Os.setenv("MORPHEUS_RELEASE_NOTES_URL", request.getString("url"), true)
+            true
+        }
         "update_feed" -> {
             android.system.Os.setenv("MORPHEUS_UPDATE_FEED", request.getString("url"), true)
             (AppState.recheckUpdate ?: error("not signed in"))()
