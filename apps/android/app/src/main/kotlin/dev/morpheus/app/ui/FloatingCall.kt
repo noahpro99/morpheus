@@ -117,6 +117,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     androidx.compose.runtime.DisposableEffect(Unit) {
         dev.morpheus.app.AppState.floatCreated++
         dev.morpheus.app.AppState.floatDrawnBottom = 0f
+        dev.morpheus.app.AppState.floatTrace = ""
         onDispose { dev.morpheus.app.AppState.floatDisposed++ }
     }
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.floatOnTop = onTop }
@@ -126,6 +127,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         val deadline = android.os.SystemClock.elapsedRealtime() + 3000
         while (letGo > 0 && app.floatVisibleMs < 0 && android.os.SystemClock.elapsedRealtime() < deadline) {
             androidx.compose.runtime.withFrameNanos { }
+            if (app.floatTrace.length < 900) app.floatTrace += "${android.os.SystemClock.elapsedRealtime() - letGo}ms drawn=${app.floatDrawnTop} rest=${app.floatRestTop} areaH=${app.floatAreaH} originY=${app.floatOriginY} avoid=${app.floatAvoid}; "
             // Seen: drawn where it belongs (over half of it on its resting place, not still on its way in from a corner) and not under the call screen.
             if (app.floatDrawnBottom > 0f && (minOf(app.floatDrawnBottom, app.floatBottom) - maxOf(app.floatDrawnTop, app.floatRestTop)) >= (app.floatBottom - app.floatRestTop) * 0.5f && (!app.callPanelOpen || app.floatOnTop || app.callPanelTop >= app.floatDrawnBottom)) app.floatVisibleMs = android.os.SystemClock.elapsedRealtime() - letGo
                 app.floatNote = "panelOpen=${app.callPanelOpen} onTop=${app.floatOnTop} panelTop=${app.callPanelTop} drawn=${app.floatDrawnTop}..${app.floatDrawnBottom} rest=${app.floatRestTop}"
@@ -156,6 +158,9 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         if (area.width > 0) {
             dev.morpheus.app.AppState.floatBottom = origin.y + target.y + size
             dev.morpheus.app.AppState.floatRestTop = origin.y + target.y
+            dev.morpheus.app.AppState.floatAreaH = area.height
+            dev.morpheus.app.AppState.floatOriginY = origin.y
+            dev.morpheus.app.AppState.floatAvoid = avoid ?: -1f
         }
     }
     val position = remember { Animatable(target, Offset.VectorConverter) }
