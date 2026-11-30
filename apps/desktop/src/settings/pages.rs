@@ -1960,8 +1960,9 @@ impl SettingsView {
     fn zoom_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::view_model::ui_zoom as zoom;
         let now = crate::ui_zoom::percent();
-        let step = |id: &'static str, label: &'static str, kind: Kind, to: fn(u16) -> u16, cx: &mut Context<Self>| {
+        let step = |id: &'static str, label: &'static str, glyph: &'static str, kind: Kind, to: fn(u16) -> u16, cx: &mut Context<Self>| {
             button(id, label, kind, id)
+                .child(crate::icons::icon_inherit(glyph, 16.0))
                 .child(t(label))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     crate::ui_zoom::set(to(crate::ui_zoom::percent()), &this.data_dir, window, cx);
@@ -1988,10 +1989,10 @@ impl SettingsView {
                     .flex()
                     .items_center()
                     .gap(px(12.0))
-                    .child(step("zoom-out", ts("Zoom out"), Kind::Secondary, zoom::zoom_out, cx))
+                    .child(step("zoom-out", ts("Zoom out"), "minus", Kind::Secondary, zoom::zoom_out, cx))
                     .child(level)
-                    .child(step("zoom-in", ts("Zoom in"), Kind::Secondary, zoom::zoom_in, cx))
-                    .child(step("zoom-reset", ts("Reset"), Kind::Secondary, |_| zoom::DEFAULT, cx))
+                    .child(step("zoom-in", ts("Zoom in"), "plus", Kind::Secondary, zoom::zoom_in, cx))
+                    .child(step("zoom-reset", ts("Reset"), "refresh-cw", Kind::Secondary, |_| zoom::DEFAULT, cx))
                     .into_any_element(),
             ],
             self.hl("zoom"),
