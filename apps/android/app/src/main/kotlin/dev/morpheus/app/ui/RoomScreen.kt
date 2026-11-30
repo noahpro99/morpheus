@@ -697,6 +697,8 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
             .padding(top = 4.dp)
             .widthIn(max = 280.dp)
             .aspectRatio(ratio.coerceIn(0.4f, 3f))
+            // The same 8 dp corners as the placeholder it replaces (#635).
+            .clip(shape)
             .pointerInput(body.media.key()) { detectTapGestures(onLongPress = { onLongPress() }) { onImage(body.media) } }
             .semantics { onClick("Open picture") { onImage(body.media); true } }
             .testTag("msg-image")
