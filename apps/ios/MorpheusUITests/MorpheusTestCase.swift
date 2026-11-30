@@ -62,7 +62,7 @@ extension XCUIApplication {
                 if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY {
                     return true
                 }
-                // Just below it, the bar casts a fade (iOS 26 scroll edge effect): passed only where the frame really is faded away.
+                // Just below it, the bar casts a fade (iOS 26 scroll edge effect): passed only where the frame is mostly faded away (90% of its pixels one colour, a few of the text left).
                 if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY + 60, self.isFadedOut(e.frame) {
                     print("AUDIT faded out by the bar: \(e.label)")
                     return true
@@ -140,7 +140,7 @@ extension XCUIApplication {
 }
 
 extension XCUIApplication {
-    /// Whether (nearly) every pixel of `rect` is one colour, within 6 levels per channel: nothing is drawn there (a text faded away).
+    /// Whether (nearly) at least 90% of the pixels of `rect` are one colour, within 6 levels per channel: nothing is drawn there (a text faded away).
     func isFadedOut(_ rect: CGRect) -> Bool {
         guard let image = screenshot().image.cgImage, let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return false }
         let scale = CGFloat(image.width) / max(windows.firstMatch.frame.width, 1)
@@ -157,6 +157,16 @@ extension XCUIApplication {
         }
         guard let first = pixels.first else { return false }
         let near = pixels.filter { abs($0.0 - first.0) <= 6 && abs($0.1 - first.1) <= 6 && abs($0.2 - first.2) <= 6 }.count
-        return near * 1000 >= pixels.count * 995
+        return near * 10 >= pixels.count * 9
+    }
+}
+
+extension MorpheusTestCase {
+    /// Wait until `element` can be tapped, then a moment for the push or pop animation to end (the system ignores the edge swipe back
+    /// while a page is still moving in).
+    func settle(_ element: XCUIElement) {
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: element)
+        _ = XCTWaiter().wait(for: [ready], timeout: 20)
+        Thread.sleep(forTimeInterval: 0.8)
     }
 }

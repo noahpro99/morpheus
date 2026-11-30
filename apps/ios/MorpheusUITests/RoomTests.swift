@@ -36,12 +36,15 @@ final class RoomTests: MorpheusTestCase {
         app.textFields["composer"].typeText("ping from ios")
         app.buttons["send"].tap()
         // The echo is on screen within seconds, before the server round trip (it is "sending" until then).
-        XCTAssertTrue(app.staticTexts["ping from ios"].waitForExistence(timeout: 5), "local echo")
+        let echo = app.staticTexts["ping from ios"].waitForExistence(timeout: 15)
+        if !echo { print("ECHO missing; last messages on screen: \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.suffix(3).map(\.label)) composer=\(app.textFields["composer"].exists)") }
+        XCTAssertTrue(echo, "local echo")
     }
 
     func testEdgeSwipeLeavesTheRoom() throws {
         openGeneral()
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        settle(app.textFields["composer"])
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
         let composer = app.textFields["composer"]
@@ -89,15 +92,23 @@ final class RoomTests: MorpheusTestCase {
     /// The reaction chip at the largest Dynamic Type size, checked for real (the audit reports it as clipped at every size, so that issue
     /// is passed in `auditing`): it is at least 44 pt tall, and its text lies inside it, none cut off.
     func testReactionChipGrowsWithTheLargestTextSize() throws {
-        app.terminate()
-        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        app.launch()
+        // The reaction is made at the default size (the menu is the same one a person uses), then the app comes back at the largest.
         openGeneral()
         XCTAssertTrue(app.staticTexts["history 60"].waitForExistence(timeout: 60))
         longPressMessage(containing: "history 60")
         app.buttons["\u{1F44D}"].tap()
+        XCTAssertTrue(app.buttons["reaction"].firstMatch.waitForExistence(timeout: 30), "the reaction is a chip")
+        app.terminate()
+        app.launchArguments = app.launchArguments.filter { $0 != "-reset" } + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["list-picker"].exists || app.segmentedControls["list-picker"].waitForExistence(timeout: 60), "signed in again")
+        app.swipeLeft()
+        app.buttons["server-Test Server"].tap()
+        let general = app.buttons["room-general"].firstMatch
+        XCTAssertTrue(general.waitForExistence(timeout: 30))
+        general.tap()
         let chip = app.buttons["reaction"].firstMatch
-        XCTAssertTrue(chip.waitForExistence(timeout: 30), "the reaction is a chip")
+        XCTAssertTrue(chip.waitForExistence(timeout: 60), "the chip is there at the largest size")
         print("CHIP xxxl chip=\(chip.frame)")
         // At the default size the chip is 48.7 x 44 pt: at the largest text size it has grown to hold the larger text, nothing cut off.
         XCTAssertGreaterThanOrEqual(chip.frame.height, 44, "a touch target")

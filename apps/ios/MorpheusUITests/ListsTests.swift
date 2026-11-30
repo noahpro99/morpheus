@@ -27,6 +27,8 @@ final class ListsTests: MorpheusTestCase {
         app.swipeLeft()
         app.buttons["server-Test Server"].tap()
         XCTAssertTrue(app.buttons["room-general"].waitForExistence(timeout: 10) || app.staticTexts["general"].waitForExistence(timeout: 10))
+        // The system ignores the back swipe while the page is still being pushed: a person waits for the page, so does the test.
+        settle(app.buttons["room-general"])
         // The system's edge swipe.
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
