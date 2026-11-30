@@ -96,3 +96,15 @@ jobs:
         run: gradle verifyRoborazziDebug --tests "*ScreenShots*" -PrustPrebuilt=$GITHUB_WORKSPACE/target/android-checks
         env:
           ANDROID_CHECK_PROFILE: release
+
+      # What CI drew, beside the committed pictures (<name>_actual.png) and the three-panel comparisons
+      # (<name>_compare.png), to see what differs when the check fails.
+      - name: Screenshots CI drew
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roborazzi-output
+          path: |
+            apps/android/app/src/test/screenshots/*_actual.png
+            apps/android/app/src/test/screenshots/*_compare.png
+          retention-days: 7
