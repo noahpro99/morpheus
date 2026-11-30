@@ -78,6 +78,8 @@ final class RoomTests: MorpheusTestCase {
     private func longPressMessage(containing text: String) {
         let row = app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30), text)
+        // A timeline still settling (anchoring to the bottom as the room opens) is a candidate for the press not opening the menu.
+        settle(row)
         row.press(forDuration: 1.0)
         // A long press that does not open the menu fails for a person too: it is counted, explained from the app's marks (a main thread
         // that was blocked, a timeline still moving) and the run fails if it happens more than once.

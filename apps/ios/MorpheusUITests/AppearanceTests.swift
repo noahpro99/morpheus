@@ -16,6 +16,14 @@ final class AppearanceTests: XCTestCase {
     func testSignInAndListsInDark() throws { try check(configurations[1]) }
     func testSignInAndListsInTheLargestTextSize() throws { try check(configurations[2]) }
 
+    /// When a test fails, the app's marks say whether its main thread was blocked (the UI query timeouts on the runner).
+    override func tearDown() {
+        if (testRun?.failureCount ?? 0) > 0 {
+            print("APPEARANCE marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")")
+        }
+        super.tearDown()
+    }
+
     private func check(_ configuration: (name: String, args: [String])) throws {
         continueAfterFailure = false
         do {
@@ -23,6 +31,8 @@ final class AppearanceTests: XCTestCase {
             app.launchArguments += ["-reset"] + configuration.args
             app.launchEnvironment["MORPHEUS_HOMESERVER"] = "http://localhost:8008"
             app.launchEnvironment["MORPHEUS_FILE_SESSION_STORE"] = "1"
+            app.launchEnvironment["MORPHEUS_TIMING_MARKS"] = MorpheusTestCase.marksFile
+            try? FileManager.default.removeItem(atPath: MorpheusTestCase.marksFile)
             app.launch()
             let user = app.textFields["sign-in-username"]
             XCTAssertTrue(user.waitForExistence(timeout: 20), configuration.name)
