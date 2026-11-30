@@ -317,6 +317,10 @@ object Motion {
     /** The shared axis (X) transition: a pane slides in or out over medium2 on the emphasized curve (the lists, the chat). */
     fun <T> slide() = androidx.compose.animation.core.tween<T>(Medium2, easing = Emphasized)
 
-    /** What a swipe let go of does: the pane swipes and the swipe down that closes a call finish (or come back) on this one spec (#552). */
-    fun <T> release() = slide<T>()
+    /**
+     * What a swipe let go of does: the pane swipes and the swipe down that closes a call finish (or come back) on this one spec (#552). Given how far
+     * is left and how fast the finger was going (px/s), the slide goes on at the finger's speed, no slower than the shared 300 ms and no faster than 200 ms (#632).
+     */
+    fun <T> release(remaining: Float = 0f, velocity: Float = 0f) =
+        if (velocity > 0f && remaining > 0f) androidx.compose.animation.core.tween<T>((remaining / velocity * 1000f).toInt().coerceIn(Short4, Medium2), easing = Emphasized) else slide<T>()
 }

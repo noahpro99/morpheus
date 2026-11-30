@@ -88,6 +88,16 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         _gesture.value = now
     }
 
+    private val _reopened = MutableStateFlow(0)
+    val reopened: StateFlow<Int> = _reopened.asStateFlow()
+
+    /** The floating window was tapped: the call opens again, and a slide that was taking its screen away stops (#632). */
+    fun reopen() {
+        _releasing.value = false
+        show(true)
+        _reopened.value++
+    }
+
     private val _releasing = MutableStateFlow(false)
 
     /** The call screen is sliding away after a swipe down was let go: the floating window is already there beneath it (#597). */

@@ -96,6 +96,13 @@ private fun RootContent(model: AppModel) {
                     val callOpen by model.calls.open.collectAsState()
                     val releasing by model.calls.releasing.collectAsState()
                     val going = call
+                    // ONE floating window (#632), moved between where it is drawn (movable content keeps it: it is not thrown away and made again, so its
+                    // video does not restart): in the lists' layer once the call is closed, and over the call screen from the moment it is let go.
+                    val floatContent = remember(model.calls) {
+                        androidx.compose.runtime.movableContentOf<androidx.compose.foundation.layout.BoxScope, uniffi.morpheus_ffi.CallSnapshot, Boolean> { scope, snap, top ->
+                            with(scope) { FloatingCall(model.calls, snap, onTop = top) }
+                        }
+                    }
                     val inPip by model.calls.pip.collectAsState()
                     if (going != null && inPip) PipCall(model.calls, going)
                     else Box(Modifier.fillMaxSize()) {
@@ -150,12 +157,17 @@ private fun RootContent(model: AppModel) {
                                 ) { RoomScreen(model, shownRoom) }
                             }
                             RoomPageHost(model)
-                            if (going != null && (!callOpen || releasing) && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) FloatingCall(model.calls, going)
+                            if (going != null && !callOpen && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) floatContent(this, going, false)
                             if (switcherOpen) SwipeBack(Modifier.fillMaxSize()) { QuickFind(model) }
                         }
                     }
                     if (covered && going != null) Box(Modifier.fillMaxSize()) {
                         CallScreen(model.calls, going) { model.openRoomWhenKnown(going.roomId); model.calls.show(false) }
+                    }
+                    // Let go by a swipe down, the call screen takes its time to slide away: the one floating window is drawn over it from the release, not
+                    // under it where it cannot be seen until the slide ends (back has no slide).
+                    if (releasing && callOpen && going != null && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) Box(Modifier.fillMaxSize()) {
+                        floatContent(this, going, true)
                     }
                     }
                 }

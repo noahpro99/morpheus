@@ -150,9 +150,19 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // The cards' grid takes vertical drags first: what it cannot scroll (a pull down at its top) comes back here as leftover and pulls the screen.
+    // The slide that takes the screen away runs as a job of its own: tapping the floating window while it goes cancels it and brings the screen back (#632).
+    var slide by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val reopened by calls.reopened.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(reopened) {
+        if (slide?.isActive == true) {
+            slide?.cancel()
+            pulled[0] = 0f
+            drop.animateTo(0f, Motion.release())
+        }
+    }
     val release: (Float) -> Unit = { fling ->
         val goes = pulled[0] > height * 0.2f || fling > 1200f
-        scope.launch {
+        slide = scope.launch {
             if (goes && focused != null) {
                 // With someone focused a swipe down leaves the focus, back to the grid (the screen follows the finger and settles back into
                 // place); only with nothing focused does it minimise the call (#618, #597).
@@ -165,7 +175,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 dev.morpheus.app.AppState.releasedAt = began
                 calls.letGo()
                 calls.releasing(true)
-                drop.animateTo(height, Motion.release())
+                drop.animateTo(height, Motion.release(height - drop.value, fling))
                 dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began
                 calls.show(false)
                 calls.releasing(false)

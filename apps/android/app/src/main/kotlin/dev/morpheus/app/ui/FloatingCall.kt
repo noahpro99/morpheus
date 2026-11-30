@@ -169,7 +169,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
                 .background(Color.Black, RoundedCornerShape(Radius.lg))
                 .border(if (card?.speaking == true) 4.dp else 0.dp, if (card?.speaking == true) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.lg))
                 .clip(RoundedCornerShape(Radius.lg))
-                .pointerInput(Unit) { detectTapGestures(onTap = { calls.show(true) }) }
+                .pointerInput(Unit) { detectTapGestures(onTap = { calls.reopen() }) }
                 .pointerInput(area, origin, avoid) {
                     detectDragGestures(
                         onDragStart = { dragging = true },
@@ -181,7 +181,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
                         onDragCancel = { dragging = false },
                     )
                 }
-                .semantics { role = Role.Button; contentDescription = t("Call: %{name}", "name" to snapshot.roomName); onClick { calls.show(true); true } }
+                .semantics { role = Role.Button; contentDescription = t("Call: %{name}", "name" to snapshot.roomName); onClick { calls.reopen(); true } }
                 .testTag("call-float"),
             contentAlignment = Alignment.Center,
         ) {
