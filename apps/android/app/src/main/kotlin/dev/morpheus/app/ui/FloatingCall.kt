@@ -153,9 +153,15 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     androidx.compose.runtime.SideEffect { if (area.width > 0) dev.morpheus.app.AppState.floatBottom = origin.y + target.y + size }
     val position = remember { Animatable(target, Offset.VectorConverter) }
     var dragging by remember { mutableStateOf(false) }
+    // A window just made is put where it rests at once; it springs only when it moves from there (it used to spring in from the corner, so it was not
+    // under the finger that tapped where it rests, #632).
+    var placed by remember { mutableStateOf(false) }
     LaunchedEffect(target, dragging, area) {
         if (dragging || area.width == 0) return@LaunchedEffect
-        if (position.value == Offset.Zero) position.snapTo(target) else position.animateTo(target, spring(stiffness = 600f))
+        if (!placed) {
+            position.snapTo(target)
+            placed = true
+        } else position.animateTo(target, spring(stiffness = 600f))
     }
     Box(modifier.fillMaxSize().onGloballyPositioned { area = it.size; origin = it.positionInWindow() }) {
         if (area.width == 0) return@Box
@@ -164,7 +170,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         val me = snapshot.people.firstOrNull { it.me }
         Box(
             Modifier
-                .offset { IntOffset(position.value.x.toInt(), position.value.y.toInt()) }
+                .offset { (if (placed) position.value else target).let { IntOffset(it.x.toInt(), it.y.toInt()) } }
                 .size(SquareSize)
                 .background(Color.Black, RoundedCornerShape(Radius.lg))
                 .border(if (card?.speaking == true) 4.dp else 0.dp, if (card?.speaking == true) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.lg))
