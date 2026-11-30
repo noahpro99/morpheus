@@ -862,6 +862,28 @@ mod tests {
         }
     }
 
+
+    /// Icons (3:1) on the fills they sit on: the rail's Rooms button (normal, hover, selected) and the noise menu's surface,
+    /// its hovered row and its chosen one (#616).
+    #[test]
+    fn icons_read_on_the_rail_button_and_the_noise_menu_of_every_palette() {
+        for (name, p) in every_palette() {
+            let menu = p.bg_rail;
+            let cases = [
+                ("rooms button", p.text_muted, p.bg_elevated),
+                ("rooms button hovered", p.on_accent_strong(), p.accent_strong),
+                ("rooms button selected", p.on_accent_strong(), p.accent_strong),
+                ("noise menu", p.text_muted, menu),
+                ("noise menu hovered row", p.text, over(p.bg_selected, menu)),
+                ("noise menu chosen row", p.on_accent_solid(), p.accent_solid),
+                ("noise button open (accent)", p.accent, over(p.bg_hover, menu)),
+            ];
+            for (what, fg, bg) in cases {
+                let ratio = contrast(fg, bg);
+                assert!(ratio >= 3.0, "{name}: {what}: icon {fg:06x} on {bg:06x} is {ratio:.2}");
+            }
+        }
+    }
     #[test]
     fn coloured_text_keeps_its_hue_and_translucent_washes_are_flattened() {
         let p = derive(0x2a4d8f);
