@@ -24,7 +24,9 @@ final class RoomTests: MorpheusTestCase {
         }
         let found = first.waitForExistence(timeout: 60)
         let labels = app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(3).map(\.label)
+        let historyMarks = found ? "" : ((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")
         print("HISTORY found=\(found) rows=\(app.staticTexts.matching(identifier: "message").count) first rows=\(labels) load-older exists=\(app.buttons["load-older"].exists)")
+        if !found { print("HISTORY marks:\n\(historyMarks)") }
         XCTAssertTrue(found, "older history loaded")
     }
 

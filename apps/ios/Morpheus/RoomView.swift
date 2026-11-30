@@ -45,10 +45,15 @@ final class RoomModel {
     }
 
     func loadOlder() async {
-        guard let timeline, !loadingOlder, !atStart else { return }
+        guard let timeline, !loadingOlder, !atStart else {
+            Marks.mark("loadOlder asked, not run (\(self.timeline == nil ? "no timeline" : loadingOlder ? "one is running" : "at the start"))")
+            return
+        }
         loadingOlder = true
+        Marks.mark("loadOlder started with \(rows.count) rows")
         if let reached = try? await timeline.loadOlder() { atStart = reached }
         loadingOlder = false
+        Marks.mark("loadOlder done: at the start \(atStart), \(rows.count) rows now")
     }
 
     func send(_ text: String) async {
@@ -116,7 +121,10 @@ struct RoomView: View {
                         rowView(row)
                             // The first row to come on screen asks for the page before it: a row has its own identity, so each
                             // new first row (after a page is prepended) appears, and asks, again.
-                            .onAppear { if scrolled, row.key == room.rows.first?.key { Task { await room.loadOlder() } } }
+                            .onAppear {
+                                if row.key == room.rows.first?.key { Marks.mark("the first row came on screen (scrolled \(scrolled))") }
+                                if scrolled, row.key == room.rows.first?.key { Task { await room.loadOlder() } }
+                            }
                     }
                 }
                 .padding(.horizontal)

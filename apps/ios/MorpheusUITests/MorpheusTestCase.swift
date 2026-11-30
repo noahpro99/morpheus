@@ -70,7 +70,7 @@ extension XCUIApplication {
                 // Just below the bar there may be a fade (iOS 26 scroll edge effect). Such an issue is not passed here: it is measured again
                 // after the audit, with the element scrolled clear of the bar (see `checkClearOfTheBar`).
                 if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY + 60 {
-                    nearTheBar.append(e.identifier.isEmpty ? e.label : e.identifier)
+                    nearTheBar.append(e.label.isEmpty ? e.identifier : e.label)
                     return true
                 }
                 // The audit reports black text on white as failing on some rows (history 17: ffffff 79%, 1c1f29 11%): what is drawn is
