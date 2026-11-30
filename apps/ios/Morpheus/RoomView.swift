@@ -27,7 +27,14 @@ final class RoomModel {
 
     private func openNow(_ morpheus: Morpheus, roomId: String) async {
         let bridge = TimelineBridge { [weak self] rows in
-            self?.latest.push(rows) { self?.rows = $0 }
+            if Marks.on, let text = Marks.pending {
+                let echoed = rows.contains { if case let .message(m) = $0 { m.plainText == text } else { false } }
+                Marks.mark("rows arrived: \(rows.count) rows, echo of the sent message \(echoed ? "in them" : "not in them")")
+            }
+            self?.latest.push(rows) {
+                self?.rows = $0
+                if Marks.on, Marks.pending != nil { Marks.mark("rows applied to the screen: \($0.count)") }
+            }
         }
         do {
             timeline = try await morpheus.openRoom(roomId: roomId, listener: bridge)
@@ -46,8 +53,12 @@ final class RoomModel {
 
     func send(_ text: String) async {
         // A message sent while the room is still opening waits for it, never dropped.
+        Marks.pending = text
+        Marks.mark("send called (the room is \(timeline == nil ? "still opening" : "open"))")
         await opening?.value
+        Marks.mark("the room is open, sending")
         try? await timeline?.sendText(body: text)
+        Marks.mark("sendText returned")
     }
 
     func reply(_ text: String, to eventId: String) async {

@@ -36,9 +36,13 @@ final class RoomTests: MorpheusTestCase {
         app.textFields["composer"].typeText("ping from ios")
         app.buttons["send"].tap()
         // The echo is on screen within seconds, before the server round trip (it is "sending" until then).
-        let echo = app.staticTexts["ping from ios"].waitForExistence(timeout: 15)
-        if !echo { print("ECHO missing; last messages on screen: \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.suffix(3).map(\.label)) composer=\(app.textFields["composer"].exists)") }
-        XCTAssertTrue(echo, "local echo")
+        let echo = app.staticTexts["ping from ios"].waitForExistence(timeout: 5)
+        if !echo {
+            // The core echoes in 1 ms (ffi live test), so a miss is the SwiftUI layer or a blocked main thread: the app's timing marks say which.
+            let marks = (try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file"
+            print("ECHO missing after 5 s; last messages on screen: \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.suffix(3).map(\.label))\nECHO marks:\n\(marks)")
+        }
+        XCTAssertTrue(echo, "local echo within 5 s (known issue if it fails: the marks above say where the time went)")
     }
 
     func testEdgeSwipeLeavesTheRoom() throws {
