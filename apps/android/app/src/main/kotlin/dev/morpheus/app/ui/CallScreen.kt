@@ -113,7 +113,11 @@ private const val ScrimAlpha = 0.32f
 /** The call: a card for each person (and each shared screen), and the controls. */
 @Composable
 private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit, onProgress: (Float) -> Unit) {
-    BackHandler { if (snapshot.phase == CallPhase.FAILED) calls.dismiss() else calls.show(false) }
+    BackHandler { if (snapshot.phase == CallPhase.FAILED) calls.dismiss() else { calls.letGo(); calls.show(false) } }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        dev.morpheus.app.AppState.callPanelOpen = true
+        onDispose { dev.morpheus.app.AppState.callPanelOpen = false }
+    }
     val speaker by calls.speaker.collectAsState()
     var panel by remember { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf<String?>(null) }
@@ -140,6 +144,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     androidx.compose.runtime.LaunchedEffect(Unit) {
         androidx.compose.runtime.snapshotFlow { (drop.value / height).coerceIn(0f, 1f) }.collect {
             progress(it)
+            dev.morpheus.app.AppState.callPanelTop = drop.value
             dev.morpheus.app.AppState.noteScrim(ScrimAlpha * (1f - it), it == 0f)
         }
     }
@@ -158,6 +163,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 val began = android.os.SystemClock.elapsedRealtime()
                 dev.morpheus.app.AppState.floatShownMs = -1
                 dev.morpheus.app.AppState.releasedAt = began
+                calls.letGo()
                 calls.releasing(true)
                 drop.animateTo(height, Motion.release())
                 dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began

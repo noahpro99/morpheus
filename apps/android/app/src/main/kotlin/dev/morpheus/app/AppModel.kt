@@ -1233,6 +1233,16 @@ object AppState {
     @Volatile var hangupAt: Long = 0
     @Volatile var floatAfterHangup = false
 
+    /** #632 (the debug bridge reports them): when the call was let go (a swipe down released or back), how long until the floating window could be SEEN (not under the sliding call screen; -1 until then), and how many times the window was made and thrown away (one made at the release must live on through the slide's end). */
+    @Volatile var gestureAt: Long = 0
+    @Volatile var floatVisibleMs: Long = -1
+    @Volatile var floatCreated = 0
+    @Volatile var floatDisposed = 0
+    @Volatile var callPanelOpen = false
+    @Volatile var callPanelTop = 0f
+    @Volatile var floatBottom = 0f
+    @Volatile var floatOnTop = false
+
     /** The last theme code handed to the share sheet (the debug bridge reports it). */
     @Volatile
     var lastShare: String = ""

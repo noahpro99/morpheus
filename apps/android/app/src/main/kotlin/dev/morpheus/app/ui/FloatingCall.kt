@@ -111,7 +111,23 @@ private val TopBarClearance = 64.dp
  * It stays above the search bar and the composer (see [KeepClear]).
  */
 @Composable
-fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Modifier = Modifier) {
+fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Modifier = Modifier, onTop: Boolean = false) {
+    // #632: made and thrown away are counted, and the time until the window can be SEEN after the call was let go is measured per frame (it is not seen
+    // under the call screen that is still sliding away: its top edge has to be below the window, or the window has to be drawn above it).
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        dev.morpheus.app.AppState.floatCreated++
+        onDispose { dev.morpheus.app.AppState.floatDisposed++ }
+    }
+    androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.floatOnTop = onTop }
+    val letGo by calls.gesture.collectAsState()
+    LaunchedEffect(letGo) {
+        val app = dev.morpheus.app.AppState
+        val deadline = android.os.SystemClock.elapsedRealtime() + 3000
+        while (letGo > 0 && app.floatVisibleMs < 0 && android.os.SystemClock.elapsedRealtime() < deadline) {
+            androidx.compose.runtime.withFrameNanos { }
+            if (app.floatBottom > 0f && (!app.callPanelOpen || app.floatOnTop || app.callPanelTop >= app.floatBottom)) app.floatVisibleMs = android.os.SystemClock.elapsedRealtime() - letGo
+        }
+    }
     androidx.compose.runtime.SideEffect {
         val app = dev.morpheus.app.AppState
         if (app.releasedAt > 0 && app.floatShownMs < 0) app.floatShownMs = android.os.SystemClock.elapsedRealtime() - app.releasedAt
@@ -147,6 +163,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
             Modifier
                 .offset { IntOffset(position.value.x.toInt(), position.value.y.toInt()) }
                 .size(SquareSize)
+                .onGloballyPositioned { dev.morpheus.app.AppState.floatBottom = it.positionInWindow().y + it.size.height }
                 .background(Color.Black, RoundedCornerShape(Radius.lg))
                 .border(if (card?.speaking == true) 4.dp else 0.dp, if (card?.speaking == true) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.lg))
                 .clip(RoundedCornerShape(Radius.lg))

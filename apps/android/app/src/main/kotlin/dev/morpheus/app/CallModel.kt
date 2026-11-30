@@ -78,6 +78,16 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     /** Hang-up was asked and the call is leaving in the background (#597): nothing it says brings the screen back. */
     @Volatile private var hangingUp = false
 
+    /** A tick when the call is let go (a swipe down released, or back): the floating window measures how long until it is seen (#632). */
+    private val _gesture = MutableStateFlow(0L)
+    val gesture: StateFlow<Long> = _gesture.asStateFlow()
+    fun letGo() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        AppState.gestureAt = now
+        AppState.floatVisibleMs = -1
+        _gesture.value = now
+    }
+
     private val _releasing = MutableStateFlow(false)
 
     /** The call screen is sliding away after a swipe down was let go: the floating window is already there beneath it (#597). */
