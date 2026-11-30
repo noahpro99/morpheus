@@ -63,11 +63,16 @@ fun SettingsScreen(app: AppModel) {
     val last by app.lastSettingsPage.collectAsState()
     if (page == null) {
         val remembered = last
-        SwipeBack(
-            Modifier.fillMaxSize(),
-            next = remembered?.let { l -> { SettingsLayer(app, l, remembered, "settings-next") } },
-            onNext = { remembered?.let { app.openSettingsPage(it) } },
-        ) { SettingsLayer(app, null, remembered, "settings-screen") }
+        val searching by app.settingsSearchOpen.collectAsState()
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            SwipeBack(
+                Modifier.fillMaxSize(),
+                next = remembered?.let { l -> { SettingsLayer(app, l, remembered, "settings-next") } },
+                onNext = { remembered?.let { app.openSettingsPage(it) } },
+            ) { SettingsLayer(app, null, remembered, "settings-screen") }
+            // The Settings search is the quick switcher limited to settings (#631): over the list, swiped away like it, Back closes it.
+            if (searching) SwipeBack(Modifier.fillMaxSize()) { QuickFind(app, settings = true) }
+        }
     } else {
         SwipeBack(
             Modifier.fillMaxSize(),
@@ -219,11 +224,9 @@ private fun Heading(text: String) {
 /** What the phone has under each of the desktop's groups. */
 private val supported = listOf("Account", "Security", "Help", "Notifications", "Appearance", "Bridges", "VoiceVideo", "StreamerMode")
 
-/** The groups, each opening its page, with the search bar at the bottom (the desktop's index, through the core). */
+/** The groups, each opening its page, with the search bar at the bottom: the quick switcher limited to settings (#631), as a list's bar opens it. */
 @Composable
 private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modifier, last: String? = null) {
-    var query by remember { mutableStateOf("") }
-    val hits = remember(query) { if (query.isBlank()) emptyList() else uniffi.morpheus_ffi.searchSettings(query).filter { it.group in supported } }
     val groups = remember { uniffi.morpheus_ffi.settingsGroups().filter { it.key in supported } }
     Column(modifier.fillMaxWidth().testTag("settings-groups")) {
         val groupList = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -231,27 +234,19 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         // Room above the first group (#612): scrolled down, the top group comes to the foot, near the thumb.
         androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(groupList).fillMaxSize(), state = groupList, reverseLayout = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight - Size.target)) {
-            if (query.isNotBlank()) {
-                if (hits.isEmpty()) item { Text(t("No settings match."), Modifier.padding(Space.lg).testTag("settings-no-hits"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
-                items(hits, key = { it.group + "/" + it.anchor + "/" + it.label }) { hit ->
-                    ListRow(t(hit.label), "settings-hit-${hit.anchor}", trailing = { Text(t(groups.firstOrNull { it.key == hit.group }?.label ?: hit.group), style = MaterialTheme.typography.bodyMedium) }) { app.openSettingsPage(hit.group, hit.anchor) }
-                }
-            } else {
-                items(groups, key = { it.key }) { group ->
-                    val icon = glyphDrawable(group.glyph)
-                    ListRow(
-                        t(group.label), "settings-group-${group.key.lowercase()}",
-                        modifier = Modifier.semantics { if (group.key == last) stateDescription = t("Last opened") },
-                        selected = group.key == last,
-                        leading = icon?.let { { GlyphIcon(it) } },
-                        trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
-                    ) { app.openSettingsPage(group.key) }
-                }
+            items(groups, key = { it.key }) { group ->
+                val icon = glyphDrawable(group.glyph)
+                ListRow(
+                    t(group.label), "settings-group-${group.key.lowercase()}",
+                    modifier = Modifier.semantics { if (group.key == last) stateDescription = t("Last opened") },
+                    selected = group.key == last,
+                    leading = icon?.let { { GlyphIcon(it) } },
+                    trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
+                ) { app.openSettingsPage(group.key) }
             }
         }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Divider))
-        SearchField(query, { query = it }, t("Search settings"), "settings-search", Modifier.padding(Space.md))
+        ListSearchBar(app, t("Search settings"), onOpen = { app.openSettingsSearch() })
     }
 }
 

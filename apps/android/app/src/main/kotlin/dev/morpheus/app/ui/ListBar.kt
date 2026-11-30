@@ -44,7 +44,7 @@ import uniffi.morpheus_ffi.ScopeKind
  * (the inbox) and `extra`: your picture on the DMs, the server's icon on Servers.
  */
 @Composable
-fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, extra: (@Composable () -> Unit)? = null) {
+fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, onOpen: () -> Unit = { model.openSwitcher() }, extra: (@Composable () -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val muted = ComposerColours.hint(scheme)
     // A pill that is not a text field: a text field takes the focus when a window over it closes (a sheet, a page) and would open the
@@ -56,8 +56,8 @@ fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, 
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.sm).height(SearchBarHeight).clip(CircleShape)
             .background(ComposerColours.fill(scheme))
-            .pointerInput(Unit) { detectTapGestures(onTap = { model.openSwitcher() }) }
-            .semantics { role = Role.Button; contentDescription = hint; onClick { model.openSwitcher(); true } }
+            .pointerInput(Unit) { detectTapGestures(onTap = { onOpen() }) }
+            .semantics { role = Role.Button; contentDescription = hint; onClick { onOpen(); true } }
             .testTag("list-search"),
         verticalAlignment = Alignment.CenterVertically,
     ) {

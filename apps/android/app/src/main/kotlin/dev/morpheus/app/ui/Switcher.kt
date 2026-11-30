@@ -42,11 +42,11 @@ import uniffi.morpheus_ffi.SwitcherKind
  * matching and the order are the core's (`switcher_search`, view-model `switcher`).
  */
 @Composable
-fun QuickFind(model: AppModel, modifier: Modifier = Modifier) {
+fun QuickFind(model: AppModel, modifier: Modifier = Modifier, settings: Boolean = false) {
     var query by remember { mutableStateOf("") }
     val sidebar by model.sidebar.collectAsState()
     var hits by remember { mutableStateOf(emptyList<uniffi.morpheus_ffi.SwitcherHit>()) }
-    LaunchedEffect(query, sidebar) { hits = withContext(Dispatchers.Default) { model.switcherSearch(query) } }
+    LaunchedEffect(query, sidebar) { hits = withContext(Dispatchers.Default) { if (settings) model.settingsSearch(query) else model.switcherSearch(query) } }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
@@ -54,7 +54,7 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier) {
         runCatching { focus.requestFocus() }
         keyboard?.show()
     }
-    BackHandler { model.closeSwitcher() }
+    BackHandler { if (settings) model.closeSettingsSearch() else model.closeSwitcher() }
     // Whatever it opened, the keyboard goes with the switcher (opening a chat never raises it, #480).
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
     // The best result stays at the bottom, in view, as the query changes.
@@ -78,10 +78,10 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier) {
                     modifier = Modifier.semantics { if (index == 0) stateDescription = t("Best match") },
                     supporting = hit.detail.takeIf { it.isNotEmpty() },
                     leading = { Leading(hit) },
-                ) { model.pickSwitcherHit(hit) }
+                ) { if (settings) model.pickSettingsHit(hit) else model.pickSwitcherHit(hit) }
             }
         }
-        SearchField(query, { query = it }, t("Search everything"), "switcher-input", Modifier.padding(horizontal = Space.md, vertical = Space.sm), focus = focus, onSearch = { hits.firstOrNull()?.let { model.pickSwitcherHit(it) } })
+        SearchField(query, { query = it }, t(if (settings) "Search settings" else "Search everything"), "switcher-input", Modifier.padding(horizontal = Space.md, vertical = Space.sm), focus = focus, onSearch = { hits.firstOrNull()?.let { if (settings) model.pickSettingsHit(it) else model.pickSwitcherHit(it) } })
     }
 }
 

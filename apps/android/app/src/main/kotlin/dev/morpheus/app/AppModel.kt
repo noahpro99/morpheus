@@ -333,7 +333,21 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         _settingsAnchor.value = anchor
     }
 
+    /** The Settings search (#631) is open over the Settings list: the quick switcher limited to settings. */
+    private val _settingsSearch = MutableStateFlow(false)
+    val settingsSearchOpen: StateFlow<Boolean> = _settingsSearch.asStateFlow()
+    fun openSettingsSearch() { _settingsSearch.value = true }
+    fun closeSettingsSearch() { _settingsSearch.value = false }
+    fun settingsSearch(query: String): List<uniffi.morpheus_ffi.SwitcherHit> = uniffi.morpheus_ffi.switcherSearchSettings(query)
+
+    /** A hit of the Settings search: its page, scrolled to the setting (#626); the search closes, Back is Settings. */
+    fun pickSettingsHit(hit: uniffi.morpheus_ffi.SwitcherHit) {
+        closeSettingsSearch()
+        if (hit.page.isNotEmpty()) openSettingsPage(hit.page, hit.anchor.ifEmpty { null })
+    }
+
     fun openSettings() {
+        _settingsSearch.value = false
         AppState.settingsUnderSeen = false
         _settingsPage.value = null
         _settingsOpen.value = true
@@ -354,6 +368,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     }
 
     fun closeSettings() {
+        _settingsSearch.value = false
         // Back from a group is the list of groups.
         if (_settingsPage.value != null && !_bridgesOpen.value) {
             _settingsPage.value = null

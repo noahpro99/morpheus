@@ -52,6 +52,16 @@ pub fn search(rooms: &[SwitchRoom], needle: &str, recent: &[String], current: Op
     list
 }
 
+/// The Settings search (#631): the quick switcher limited to settings, so the same rows and the same order, with no rooms, people, servers or actions.
+/// What is found: the settings pages (the palette's `Settings: <page>` entries) and the settings themselves. With nothing typed, the pages.
+pub fn search_settings(needle: &str, state: PaletteState) -> Vec<Hit> {
+    let needle = needle.trim().to_lowercase();
+    let pages = crate::palette::actions(state).into_iter().filter(|a| matches!(a.action, PaletteAction::SettingsPage(_))).collect();
+    let mut list: Vec<Hit> = crate::palette::search(pages, &needle).into_iter().map(Hit::Action).collect();
+    list.extend(crate::settings::find_settings(&needle, !state.no_window).into_iter().map(Hit::Setting));
+    list
+}
+
 /// The actions a phone does: the ones that open a screen it has.
 pub fn phone_offers(action: PaletteAction) -> bool {
     matches!(
@@ -95,6 +105,20 @@ mod tests {
         let actions: Vec<PaletteAction> = hits.iter().filter_map(|h| if let Hit::Action(a) = h { Some(a.action) } else { None }).collect();
         assert!(actions.contains(&PaletteAction::Settings) && actions.contains(&PaletteAction::Inbox) && actions.contains(&PaletteAction::StartDm));
         assert!(!actions.contains(&PaletteAction::Quit) && !actions.contains(&PaletteAction::ToggleMute), "a phone has no Quit or call hotkeys: {actions:?}");
+    }
+
+    #[test]
+    fn the_settings_search_finds_only_settings_and_pages_never_rooms_or_actions() {
+        let state = PaletteState { no_window: true, ..Default::default() };
+        // Nothing typed: the pages, and nothing else.
+        let none = search_settings("", state);
+        assert!(!none.is_empty() && none.iter().all(|h| matches!(h, Hit::Action(a) if matches!(a.action, PaletteAction::SettingsPage(_)))), "{none:?}");
+        // A name that a room, an action and a setting could share: only the setting.
+        let hits = search_settings("language", state);
+        assert!(hits.iter().any(|h| matches!(h, Hit::Setting(_))), "the setting is found");
+        assert!(hits.iter().all(|h| matches!(h, Hit::Setting(_) | Hit::Action(_))));
+        assert!(hits.iter().all(|h| !matches!(h, Hit::Action(a) if !matches!(a.action, PaletteAction::SettingsPage(_)))), "no commands: {hits:?}");
+        assert!(search_settings("zzzzqq", state).is_empty());
     }
 
     #[test]

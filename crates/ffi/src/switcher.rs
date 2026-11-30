@@ -89,34 +89,63 @@ impl Morpheus {
                         avatar_key: room.avatar.as_ref().map(|m| m.key().to_owned()),
                     }
                 }
-                Hit::Action(a) => SwitcherHit {
-                    kind: SwitcherKind::Action,
-                    id: match a.action {
-                        PaletteAction::SettingsPage(_) => "SettingsPage".to_owned(),
-                        other => format!("{other:?}"),
-                    },
-                    label: a.label,
-                    detail: String::new(),
-                    icon: a.icon.to_owned(),
-                    page: match a.action { PaletteAction::SettingsPage(p) => format!("{p:?}"), _ => String::new() },
-                    anchor: String::new(),
-                    avatar: None,
-                    avatar_key: None,
-                },
-                Hit::Setting(s) => SwitcherHit {
-                    kind: SwitcherKind::Setting,
-                    id: s.label.to_owned(),
-                    label: s.label.to_owned(),
-                    detail: morpheus_view_model::i18n::tf("Settings · %{page}", &[("page", &morpheus_view_model::i18n::t(s.page.label()))]),
-                    icon: s.page.glyph().to_owned(),
-                    page: format!("{:?}", s.page),
-                    anchor: s.anchor.to_owned(),
-                    avatar: None,
-                    avatar_key: None,
-                },
+                Hit::Action(a) => action_hit(a, false),
+                Hit::Setting(s) => setting_hit(s),
             })
             .collect()
     }
+}
+
+/// A command as a row. `plain` (the Settings search) names a settings page by the page alone, not "Settings: Appearance".
+fn action_hit(a: morpheus_view_model::palette::PaletteEntry, plain: bool) -> SwitcherHit {
+    let label = match a.action {
+        PaletteAction::SettingsPage(p) if plain => morpheus_view_model::i18n::t(p.label()),
+        _ => a.label,
+    };
+    SwitcherHit {
+        kind: SwitcherKind::Action,
+        id: match a.action {
+            PaletteAction::SettingsPage(_) => "SettingsPage".to_owned(),
+            other => format!("{other:?}"),
+        },
+        label,
+        detail: String::new(),
+        icon: a.icon.to_owned(),
+        page: match a.action { PaletteAction::SettingsPage(p) => format!("{p:?}"), _ => String::new() },
+        anchor: String::new(),
+        avatar: None,
+        avatar_key: None,
+    }
+}
+
+/// A setting as a row.
+fn setting_hit(s: &'static morpheus_view_model::settings::SettingEntry) -> SwitcherHit {
+    SwitcherHit {
+        kind: SwitcherKind::Setting,
+        id: s.label.to_owned(),
+        label: s.label.to_owned(),
+        detail: morpheus_view_model::i18n::tf("Settings · %{page}", &[("page", &morpheus_view_model::i18n::t(s.page.label()))]),
+        icon: s.page.glyph().to_owned(),
+        page: format!("{:?}", s.page),
+        anchor: s.anchor.to_owned(),
+        avatar: None,
+        avatar_key: None,
+    }
+}
+
+/// The Settings search (#631): the quick switcher limited to settings (view-model `switcher::search_settings`): the settings pages and the settings,
+/// never a room, a person, a server or a command.
+#[uniffi::export]
+pub fn switcher_search_settings(query: String) -> Vec<SwitcherHit> {
+    let state = PaletteState { no_window: true, ..Default::default() };
+    morpheus_view_model::switcher::search_settings(&query, state)
+        .into_iter()
+        .filter_map(|hit| match hit {
+            Hit::Action(a) => Some(action_hit(a, true)),
+            Hit::Setting(s) => Some(setting_hit(s)),
+            Hit::Room(_) => None,
+        })
+        .collect()
 }
 
 #[cfg(test)]
