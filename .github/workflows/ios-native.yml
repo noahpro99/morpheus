@@ -105,7 +105,7 @@ jobs:
           xcodebuild test -project Morpheus.xcodeproj -scheme Morpheus -destination "id=$SIM" \
             -clonedSourcePackagesDirPath ~/spm -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
             -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 480 \
-                        ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep --line-buffered -E "Test Case|error:|SAMPLE|\*\* TEST|Executed|AUDIT|EDGESWIPE|HISTORY|CHIP|ECHO|NEARBAR|LONGPRESS|APPEARANCE|^[@%#*+=:. -]{60}$|^[0-9]+ ms "
+                        ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep --line-buffered -E "Test Case|error:|SAMPLE|\*\* TEST|Executed|AUDIT|EDGESWIPE|HISTORY|CHIP|ECHO|NEARBAR|LONGPRESS|APPEARANCE|REPLY|^[@%#*+=:. -]{60}$|^[0-9]+ ms "
 
       # The repository's cache quota is 10 GB, shared with Android, desktop and Windows. Every Cargo.lock change makes
       # rust-cache save another ~1.7 GB entry and the old ones then push the iOS entry out (a miss costs a 28 min build, a hit 5-8).

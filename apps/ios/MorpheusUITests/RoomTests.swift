@@ -104,7 +104,9 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(app.staticTexts["composer-mode"].waitForExistence(timeout: 5), "the composer says it is a reply")
         app.textFields["composer"].typeText("answering")
         app.buttons["send"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "reply-quote").firstMatch.waitForExistence(timeout: 30), "the reply quotes its message")
+        let quoted = app.descendants(matching: .any).matching(identifier: "reply-quote").firstMatch.waitForExistence(timeout: 30)
+        if !quoted { print("REPLY quote missing; marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")") }
+        XCTAssertTrue(quoted, "the reply quotes its message")
 
         longPressMessage(containing: "history 59")
         app.buttons["\u{1F44D}"].tap()

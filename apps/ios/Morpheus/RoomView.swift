@@ -129,7 +129,7 @@ struct RoomView: View {
                 }
                 .padding(.horizontal)
             }
-            .modifier(LoadsWhenNearTheTop(scrolled: $scrolled, rowCount: room.rows.count) { Task { await room.loadOlder() } })
+            .modifier(LoadsWhenNearTheTop(scrolled: $scrolled, typing: composing, rowCount: room.rows.count) { Task { await room.loadOlder() } })
             .coordinateSpace(name: "timeline")
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
@@ -224,7 +224,7 @@ struct RoomView: View {
 
     private func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        Marks.mark("send tapped: the draft has \(text.count) characters")
+        Marks.mark("send tapped: the draft has \(text.count) characters, mode \(mode)")
         guard !text.isEmpty else { return }
         draft = ""
         sentCount += 1
@@ -400,6 +400,8 @@ private struct ContentMetrics: Equatable {
 /// need, reported nothing on the CI runner).
 private struct LoadsWhenNearTheTop: ViewModifier {
     @Binding var scrolled: Bool
+    /// The composer has the keyboard: a page prepended under the scroll view dismisses it (scrollDismissesKeyboard), so nothing is asked then.
+    let typing: Bool
     let rowCount: Int
     let load: () -> Void
     @State private var metrics = ContentMetrics()
@@ -409,7 +411,7 @@ private struct LoadsWhenNearTheTop: ViewModifier {
 
     private var near: Bool { metrics.top > -300 }
     private var fits: Bool { metrics.height > 0 && metrics.viewport > 0 && metrics.height <= metrics.viewport }
-    private var wantsMore: Bool { near && (scrolled || (settled && fits)) }
+    private var wantsMore: Bool { near && !typing && (scrolled || (settled && fits)) }
 
     private func apply(_ now: ContentMetrics) {
         let wasNear = near
@@ -438,6 +440,7 @@ private struct LoadsWhenNearTheTop: ViewModifier {
                 if wantsMore { load() }
             }
             .onChange(of: scrolled) { _, _ in if wantsMore { load() } }
+            .onChange(of: typing) { _, _ in if wantsMore { load() } }
             .onChange(of: rowCount) { _, _ in if wantsMore { load() } }
     }
 }

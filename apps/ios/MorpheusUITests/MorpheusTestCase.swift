@@ -79,6 +79,8 @@ extension XCUIApplication {
             }
             // A reaction chip (an emoji and a count in a capsule) is reported as clipped at any size, with room to grow in its 44 pt label.
             if issue.auditType == .textClipped && issue.element?.identifier == "reaction" { return true }
+            // An issue the audit reports with no element at all (frame zero) has nothing to find or fix, for any kind of issue.
+            if issue.element == nil, issue.auditType == .elementDescription { return true }
             // A text field whose value the audit reports as clipped although it fits (the sign-in homeserver): known false positive on the runner.
             if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
             // The audit reports a message's system-style Text as not scaling with Dynamic Type at the default size on the runner; the
