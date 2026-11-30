@@ -148,7 +148,13 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     val release: (Float) -> Unit = { fling ->
         val goes = pulled[0] > height * 0.2f || fling > 1200f
         scope.launch {
-            if (goes && snapshot.phase != CallPhase.FAILED) {
+            if (goes && focused != null) {
+                // With someone focused a swipe down leaves the focus, back to the grid (the screen follows the finger and settles back into
+                // place); only with nothing focused does it minimise the call (#618, #597).
+                focused = null
+                pulled[0] = 0f
+                drop.animateTo(0f, Motion.release())
+            } else if (goes && snapshot.phase != CallPhase.FAILED) {
                 val began = android.os.SystemClock.elapsedRealtime()
                 dev.morpheus.app.AppState.floatShownMs = -1
                 dev.morpheus.app.AppState.releasedAt = began
