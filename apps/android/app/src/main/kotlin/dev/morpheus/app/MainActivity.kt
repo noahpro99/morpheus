@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
     private fun pipParams() {
         val b = pipBuilder()
         if (android.os.Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(videoCall)
-        try { setPictureInPictureParams(b.build()) } catch (_: Exception) {}
+        try { setPictureInPictureParams(b.build()) } catch (e: Exception) { android.util.Log.w("Morpheus", "picture-in-picture params: $e") }
     }
 
     private fun enterPip() {
@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         if (modelMade) model.calls.setPip(isInPictureInPictureMode)
+        // Leaving the small window: the parameters (auto-enter above all) are set again, the system may have dropped them with the session (#638).
+        if (!isInPictureInPictureMode) pipParams()
     }
 
     private val camera = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { model.calls.cameraAnswered(it) }
@@ -120,6 +122,7 @@ class MainActivity : ComponentActivity() {
         if (modelMade) {
             model.calls.appBack()
             model.ringModel.onScreen()
+            pipParams()
         }
     }
 
