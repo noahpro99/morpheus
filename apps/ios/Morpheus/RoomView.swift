@@ -97,6 +97,8 @@ struct RoomView: View {
     @State private var draft = ""
     @State private var mode = ComposerMode.message
     @State private var sentCount = 0
+    @State private var nearBottom = true
+    @State private var followLast = false
     /// Set once the person has scrolled: older messages are loaded by scrolling up to them, never as the room opens (a page asked for
     /// while it opens holds up the send of the first message behind it).
     @State private var scrolled = false
@@ -106,6 +108,7 @@ struct RoomView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if !room.atStart {
@@ -134,6 +137,20 @@ struct RoomView: View {
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("timeline")
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentSize.height - geometry.contentOffset.y - geometry.containerSize.height < 200
+            } action: { _, now in
+                nearBottom = now
+            }
+            // A new message shows when the person is near the bottom, and always after they sent one: pages added above (and the scroll
+            // position they leave) must not hide their own message (the echo and the reply quote were out of sight).
+            .onChange(of: room.rows.last?.key) { _, key in
+                guard let key, nearBottom || followLast else { return }
+                followLast = false
+                Marks.mark("scrolled to the newest message (near the bottom: \(nearBottom))")
+                proxy.scrollTo(key, anchor: .bottom)
+            }
+            }
             composer
         }
         .background(model.theme.surface)
@@ -228,6 +245,7 @@ struct RoomView: View {
         guard !text.isEmpty else { return }
         draft = ""
         sentCount += 1
+        followLast = true
         let current = mode
         mode = .message
         Task {
