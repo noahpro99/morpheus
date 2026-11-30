@@ -21,6 +21,7 @@ import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker
 import com.github.takahirom.roborazzi.checkRoboAccessibility
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.morpheus.app.R
 import dev.morpheus.app.ui.CheckRow
@@ -80,7 +81,9 @@ class ScreenShots(private val light: Boolean) {
     private fun shoot(name: String, content: @Composable () -> Unit) {
         Palette.useScheme(if (light) lightColorScheme() else darkColorScheme(), light)
         compose.setContent { MorpheusTheme { content() } }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name-$mode.png")
+        // CI draws a pixel or two differently from the machine that recorded the pictures (anti-aliasing: 0 to 2 pixels of 1.5 million);
+        // PictureTolerance.CHANGE allows about 30 of them, a 1 dp shift of an icon or a changed colour is hundreds (PictureToleranceTest).
+        compose.onRoot().captureRoboImage("src/test/screenshots/$name-$mode.png", roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = PictureTolerance.CHANGE)))
         assertTouchTargets()
         // The Accessibility Test Framework over the same screen: touch targets of 48 dp, text and image contrast,
         // content descriptions and the rest of its latest preset. Any error fails the test.
