@@ -178,6 +178,7 @@ pub struct SettingsView {
     scroll: ScrollHandle,
     /// The search results' list, when it has more rows than fit.
     results_scroll: ScrollHandle,
+    pages_scroll: ScrollHandle,
     /// Take the keyboard (and the recovery key field, when asked) at the
     /// next frame, once the elements exist.
     take_focus: bool,
@@ -469,6 +470,7 @@ impl SettingsView {
             focus: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             results_scroll: ScrollHandle::new(),
+            pages_scroll: ScrollHandle::new(),
             take_focus: false,
             focus_key: false,
             set_up_when_ready: false,
@@ -1747,7 +1749,17 @@ impl Render for SettingsView {
                     ))),
             )
             })
-            .children(
+            .child(
+                div()
+                    .id("settings-pages")
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.0))
+                    .overflow_y_scroll()
+                    .track_scroll(&self.pages_scroll)
+                    .children(
                 SettingsPage::listed(true)
                     .into_iter()
                     .filter(|item| !searching && *item != SettingsPage::Account)
@@ -1795,7 +1807,9 @@ impl Render for SettingsView {
                                 },
                             )
                             .text(t(item.label()))
-                    }),
+                    }))
+                    .e2e("div", "settings-pages")
+                    .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(self.pages_scroll.clone()))),
             )
             .e2e("nav", "settings-nav");
 
