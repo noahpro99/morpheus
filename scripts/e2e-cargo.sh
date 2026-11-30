@@ -25,6 +25,7 @@ cargo test --manifest-path "$dir/Cargo.toml" "$@" 2>&1 | tee "$log"
 rc=${PIPESTATUS[0]}
 set -e
 [ "$rc" -ne 0 ] && exit "$rc"
+case " $* " in *" --no-run "*) exit 0 ;; esac # a build of the tests only
 if ! grep -qE '^running [1-9][0-9]* tests?$' "$log"; then
     echo "e2e-cargo: no test ran (the name or file matched nothing in $dir): failing" >&2
     exit 1
