@@ -129,6 +129,7 @@ struct RoomView: View {
                 }
                 .padding(.horizontal)
             }
+            .modifier(LoadsWhenNearTheTop(enabled: scrolled, rowCount: room.rows.count) { Task { await room.loadOlder() } })
             .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in
                 if !scrolled { scrolled = true; Task { await room.loadOlder() } }
             })
@@ -380,6 +381,33 @@ extension TimelineRow {
         case let .date(_, timestampMs): "date-\(timestampMs)"
         case .start: "start"
         case .new: "new"
+        }
+    }
+}
+
+/// Asks for the page before the first message whenever the person is within a screen of the top of the timeline, and again when a page has
+/// arrived and the top is still near (the row onAppear fires only once per row and was lost after the first page on the CI runner).
+private struct LoadsWhenNearTheTop: ViewModifier {
+    let enabled: Bool
+    let rowCount: Int
+    let load: () -> Void
+    @State private var near = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, *) {
+            content
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top < 300
+                } action: { _, now in
+                    near = now
+                    Marks.mark("near the top of the timeline: \(now) (scrolled \(enabled))")
+                    if now, enabled { load() }
+                }
+                .onChange(of: rowCount) { _, _ in
+                    if near, enabled { load() }
+                }
+        } else {
+            content
         }
     }
 }

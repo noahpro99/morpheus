@@ -77,6 +77,11 @@ final class RoomTests: MorpheusTestCase {
         let row = app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30), text)
         row.press(forDuration: 1.0)
+        // The long press sometimes does not open the menu on the runner: a person presses again.
+        if !app.buttons["Reply"].waitForExistence(timeout: 3) {
+            print("LONGPRESS menu did not open on \(text): pressing again")
+            row.press(forDuration: 1.0)
+        }
     }
 
     func testReplyShowsTheQuoteAndReactionAppearsAsAChip() throws {
