@@ -24,7 +24,7 @@ use crate::{
     theme,
     view_model::{
         calls::{
-            CARD_RATIO, CallState, Card, VideoFeed, card_avatar_size, card_picture_bucket, card_width, default_stage_height, grid_card_size, focus_layout, focused_card,
+            CARD_RATIO, CallState, Card, VideoFeed, card_avatar_size, card_picture_bucket, card_width, default_stage_height, grid_card_size, grid_layout, focus_layout, focused_card,
             Mark, is_unwatched, listed, marks, media_of, tiles, toggled_focus,
         },
         nicknames::shown_name,
@@ -1805,32 +1805,31 @@ fn stage_body(
     });
     let direct = shell.rooms.iter().any(|r| r.id == call.room_id && r.is_dm);
     let invite = alone.then_some((&call.room_id, direct));
-    // The stage's inner size as last painted: cards are as big as lets all fit.
-    let measured = shell.calls.stage_measure.get();
-    let card_w = card_width(count + usize::from(alone), measured.0, measured.1);
-    let (children, focused) = cards(
-        shell,
-        cx,
-        &call.room_id,
-        all,
-        &call.speaking,
-        card_w,
-        measured,
-        invite,
-    );
-    let view = cx.entity();
+    // The cards are made and placed in the stage's own prepaint, from the size THIS frame gives it (#623): the size of
+    // the last frame, read by the render, left cards sized for a stage that was gone (and wrapped, and cropped) when the
+    // second paint never came. The columns are the grid's (`grid_layout`'s `across`), not a flex wrap's.
+    let focused = focused_card(&shell.calls.focus, &all).is_some();
+    let room = call.room_id.clone();
+    let speaking = call.speaking.clone();
+    let invite_owned = invite.map(|(room, direct)| (room.clone(), direct));
+    let in_grid = count + usize::from(alone);
+    let entity = cx.entity();
     let measure = shell.calls.stage_measure.clone();
     let probe = canvas(
-        move |bounds, _, cx| {
-            let now = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-            let before = measure.get();
-            if (now.0 - before.0).abs() > 0.5 || (now.1 - before.1).abs() > 0.5 {
-                measure.set(now);
-                let view = view.clone();
-                cx.defer(move |cx| view.update(cx, |_, cx| cx.notify()));
+        move |bounds, window, cx| {
+            let size = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+            measure.note(size);
+            let card_w = card_width(in_grid, size.0, size.1);
+            let (children, focused) = entity.update(cx, |shell, cx| {
+                cards(shell, cx, &room, all, &speaking, card_w, size, invite_owned.as_ref().map(|(room, direct)| (room, *direct)))
+            });
+            place_cards(children, focused, in_grid, bounds, window, cx)
+        },
+        |_, mut placed, window, cx| {
+            for card in &mut placed {
+                card.paint(window, cx);
             }
         },
-        |_, _, _, _| {},
     )
     .absolute()
     .size_full();
@@ -1859,15 +1858,8 @@ fn stage_body(
         .relative()
         .flex_1()
         .min_h_0()
-        .flex()
-        .flex_wrap()
-        .justify_center()
-        .content_center()
-        .gap(px(8.0))
         .overflow_hidden()
-        .when(focused, |d| d.flex_col().flex_nowrap().justify_start())
         .child(probe)
-        .children(children)
         .e2e(
             "div",
             if focused {
@@ -1888,6 +1880,8 @@ fn stage_body(
             },
         )
         .attr("data-cards", count.to_string())
+        // How many times the stage's size has changed (a settled resize stops it): for the tests.
+        .attr("data-stage-resizes", shell.calls.stage_measure.changes.get().to_string())
         // Video tracks being received (a hidden camera is not): for the tests.
         .attr(
             "data-receiving",
@@ -2765,8 +2759,66 @@ impl gpui::Render for VideoFrame {
 /// Used by the shell: a type to name the entity of a feed.
 pub type Frames = std::collections::HashMap<String, Entity<VideoFrame>>;
 
-/// The measured stage size, shared with the canvas that measures it.
-pub type StageMeasure = Rc<std::cell::Cell<(f32, f32)>>;
+/// The stage's size as of its last prepaint and how many times it has changed (for tests: it stops changing once a
+/// resize has settled), shared with the canvas that lays the cards out.
+#[derive(Default)]
+pub struct StageSize {
+    size: std::cell::Cell<(f32, f32)>,
+    pub changes: std::cell::Cell<u32>,
+}
+
+impl StageSize {
+    fn note(&self, size: (f32, f32)) {
+        let before = self.size.get();
+        if (size.0 - before.0).abs() > 0.5 || (size.1 - before.1).abs() > 0.5 {
+            self.size.set(size);
+            self.changes.set(self.changes.get() + 1);
+        }
+    }
+}
+
+pub type StageMeasure = Rc<StageSize>;
+
+/// Place a stage's cards inside `bounds` (prepaint, with the real size): a focused call is one group the size of the
+/// stage; the others are rows of the `across` that `grid_layout` picks, each row centred, the rows centred in the height.
+fn place_cards(
+    children: Vec<AnyElement>,
+    focused: bool,
+    in_grid: usize,
+    bounds: gpui::Bounds<gpui::Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Vec<AnyElement> {
+    let space = gpui::Size {
+        width: gpui::AvailableSpace::Definite(bounds.size.width),
+        height: gpui::AvailableSpace::Definite(bounds.size.height),
+    };
+    if focused {
+        let mut group = div().w(bounds.size.width).h(bounds.size.height).flex().flex_col().justify_start().children(children).into_any_element();
+        group.prepaint_as_root(bounds.origin, space, window, cx);
+        return vec![group];
+    }
+    let mut children = children;
+    let sizes: Vec<gpui::Size<gpui::Pixels>> = children.iter_mut().map(|c| c.layout_as_root(space, window, cx)).collect();
+    let across = grid_layout(in_grid.max(1), f32::from(bounds.size.width), f32::from(bounds.size.height)).across.max(1);
+    let gap = px(8.0);
+    let rows: Vec<&[gpui::Size<gpui::Pixels>]> = sizes.chunks(across).collect();
+    let row_h: Vec<gpui::Pixels> = rows.iter().map(|r| r.iter().map(|s| s.height).fold(px(0.0), |a, b| a.max(b))).collect();
+    let total_h = row_h.iter().fold(px(0.0), |a, h| a + *h) + gap * (rows.len().saturating_sub(1) as f32);
+    let mut y = bounds.origin.y + ((bounds.size.height - total_h) / 2.0).max(px(0.0));
+    let mut index = 0;
+    for (row, h) in rows.iter().zip(&row_h) {
+        let row_w = row.iter().fold(px(0.0), |a, s| a + s.width) + gap * (row.len().saturating_sub(1) as f32);
+        let mut x = bounds.origin.x + ((bounds.size.width - row_w) / 2.0).max(px(0.0));
+        for size in row.iter() {
+            children[index].prepaint_at(gpui::point(x, y), window, cx);
+            x += size.width + gap;
+            index += 1;
+        }
+        y += *h + gap;
+    }
+    children
+}
 
 /// Widget tests: the shell drawn on gpui's test platform with a call fed in
 /// by hand (no session, so nothing reaches LiveKit or the server).

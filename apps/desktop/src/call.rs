@@ -82,7 +82,7 @@ pub struct Calls {
     pub stage_height: Option<f32>,
     /// A voice channel's text chat is open beside its call.
     pub voice_chat: bool,
-    /// The call stage's inner size as last painted (to size its cards).
+    /// The call stage's size as of its last prepaint (the cards are laid out from the size of the frame itself, #623).
     pub stage_measure: crate::call_ui::StageMeasure,
     /// The stage's edge being dragged: where the pointer was, the height then.
     pub stage_drag: Option<(f32, f32)>,
