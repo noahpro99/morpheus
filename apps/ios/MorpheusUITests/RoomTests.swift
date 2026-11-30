@@ -1,6 +1,8 @@
 import XCTest
 
 final class RoomTests: MorpheusTestCase {
+    /// Long presses that did not open the menu and were pressed again, in this run.
+    nonisolated(unsafe) static var longPressRetries = 0
     private func openGeneral() {
         signIn()
         _ = app.buttons["room-bob"].waitForExistence(timeout: 60)
@@ -77,10 +79,14 @@ final class RoomTests: MorpheusTestCase {
         let row = app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 30), text)
         row.press(forDuration: 1.0)
-        // The long press sometimes does not open the menu on the runner: a person presses again.
+        // A long press that does not open the menu fails for a person too: it is counted, explained from the app's marks (a main thread
+        // that was blocked, a timeline still moving) and the run fails if it happens more than once.
         if !app.buttons["Reply"].waitForExistence(timeout: 3) {
-            print("LONGPRESS menu did not open on \(text): pressing again")
+            RoomTests.longPressRetries += 1
+            let marks = ((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file").split(separator: "\n").suffix(6).joined(separator: " | ")
+            print("LONGPRESS menu did not open on \(text) (retry \(RoomTests.longPressRetries)): row hittable=\(row.isHittable) frame=\(row.frame); last marks: \(marks)")
             row.press(forDuration: 1.0)
+            XCTAssertLessThanOrEqual(RoomTests.longPressRetries, 1, "the long press failed to open the menu more than once in this run")
         }
     }
 

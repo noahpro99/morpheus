@@ -128,11 +128,12 @@ struct RoomView: View {
                     }
                 }
                 .padding(.horizontal)
+                .modifier(LoadsWhenNearTheTop(enabled: scrolled, rowCount: room.rows.count) { Task { await room.loadOlder() } })
             }
-            .modifier(LoadsWhenNearTheTop(enabled: scrolled, rowCount: room.rows.count) { Task { await room.loadOlder() } })
             .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in
                 if !scrolled { scrolled = true; Task { await room.loadOlder() } }
             })
+            .coordinateSpace(name: "timeline")
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("timeline")
@@ -385,8 +386,15 @@ extension TimelineRow {
     }
 }
 
-/// Asks for the page before the first message whenever the person is within a screen of the top of the timeline, and again when a page has
-/// arrived and the top is still near (the row onAppear fires only once per row and was lost after the first page on the CI runner).
+/// Where the top of the timeline's content is, in the scroll view's coordinates (0 at the top; negative as it is scrolled away).
+private struct ContentTopKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Asks for the page before the first message whenever the person is within 300 pt of the top of the timeline, and again when a page has
+/// arrived and the top is still near (the row onAppear fires once per row and was lost after the first page on the CI runner). Reads
+/// the content's offset with a preference, which works on every iOS version the app supports (17 and later).
 private struct LoadsWhenNearTheTop: ViewModifier {
     let enabled: Bool
     let rowCount: Int
@@ -394,20 +402,19 @@ private struct LoadsWhenNearTheTop: ViewModifier {
     @State private var near = false
 
     func body(content: Content) -> some View {
-        if #available(iOS 18, *) {
-            content
-                .onScrollGeometryChange(for: Bool.self) { geometry in
-                    geometry.contentOffset.y + geometry.contentInsets.top < 300
-                } action: { _, now in
-                    near = now
-                    Marks.mark("near the top of the timeline: \(now) (scrolled \(enabled))")
-                    if now, enabled { load() }
-                }
-                .onChange(of: rowCount) { _, _ in
-                    if near, enabled { load() }
-                }
-        } else {
-            content
-        }
+        content
+            .background(GeometryReader { proxy in
+                Color.clear.preference(key: ContentTopKey.self, value: proxy.frame(in: .named("timeline")).minY)
+            })
+            .onPreferenceChange(ContentTopKey.self) { top in
+                let now = top > -300
+                guard now != near else { return }
+                near = now
+                Marks.mark("near the top of the timeline: \(now) (scrolled \(enabled))")
+                if now, enabled { load() }
+            }
+            .onChange(of: rowCount) { _, _ in
+                if near, enabled { load() }
+            }
     }
 }
