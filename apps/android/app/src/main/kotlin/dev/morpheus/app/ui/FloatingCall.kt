@@ -169,9 +169,12 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     // A window just made is put where it rests at once; it springs only when it moves from there (it used to spring in from the corner, so it was not
     // under the finger that tapped where it rests, #632).
     var placed by remember { mutableStateOf(false) }
-    LaunchedEffect(target, dragging, area) {
+    // (The size as composed with this target: the effect runs a moment later, when the state may already say more, and a target worked out from an area
+    // of 0 was snapped to as if it were the real one, then the real target was sprung to: the glide.)
+    val measured = area
+    LaunchedEffect(target, dragging, measured) {
         dev.morpheus.app.AppState.floatEffectLog += "eff area=" + area.width + "x" + area.height + " target=" + target.x.toInt() + "," + target.y.toInt() + " placed=" + placed + " dragging=" + dragging + " pos=" + position.value.y.toInt() + "; "
-        if (dragging || area.width == 0 || area.height == 0) return@LaunchedEffect
+        if (dragging || measured.width == 0 || measured.height == 0) return@LaunchedEffect
         if (!placed) {
             position.snapTo(target)
             placed = true
