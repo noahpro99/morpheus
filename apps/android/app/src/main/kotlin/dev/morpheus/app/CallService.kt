@@ -22,6 +22,12 @@ import android.os.IBinder
 class CallService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onDestroy() {
+        // With no call going, the route it set goes back to the system.
+        if (CallModel.current == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).clearCommunicationDevice()
+        super.onDestroy()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             STOP -> {

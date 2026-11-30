@@ -116,6 +116,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
                 CallService.update(context, "", "")
                 _open.value = false
                 _snapshot.value = failure(roomId, roomName, e.sentence())
+                releaseRoute()
             }
         }
     }
@@ -146,6 +147,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         }
         if (snapshot.phase == CallPhase.ENDED) {
             ended()
+            if (before?.roomId == null || before.roomId == snapshot.roomId) releaseRoute() // not when another call has taken over
         }
     }
 
@@ -167,6 +169,11 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
                 if (elapsed > 31_000) break
             }
         }
+    }
+
+    /** The audio route the call set goes back to the system, once no call has audio (#599: a device set for the call, speaker, earpiece or headset, would stay chosen after it). */
+    fun releaseRoute() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).clearCommunicationDevice()
     }
 
     private fun ended() {
@@ -318,7 +325,11 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         if (Streamer.sharing) { Streamer.sharing = false; Streamer.update(morpheus) }
         ended()
         _snapshot.value = null
-        scope.launch { call.leave() }
+        scope.launch {
+            call.leave()
+            // Its audio is released now; a call joined in the meantime (a quick re-join) keeps its own device.
+            if (_snapshot.value == null && handle == null) releaseRoute()
+        }
     }
 
     /** Dismiss a call screen that says the call failed. */
