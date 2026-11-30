@@ -176,8 +176,15 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 dev.morpheus.app.AppState.floatShownMs = -1
                 dev.morpheus.app.AppState.releasedAt = began
                 calls.letGo()
+                val reopenedBefore = calls.reopened.value
                 calls.releasing(true)
                 drop.animateTo(height, Motion.release(height - drop.value, fling))
+                // (A tap on the floating window that came in as the slide ended reopened the call before this job could be cancelled: it stays open.)
+                if (calls.reopened.value != reopenedBefore) {
+                    pulled[0] = 0f
+                    drop.animateTo(0f, Motion.release())
+                    return@launch
+                }
                 dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began
                 calls.show(false)
                 calls.releasing(false)
