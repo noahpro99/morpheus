@@ -54,41 +54,55 @@ extension XCUIApplication {
         let types: XCUIAccessibilityAuditType = dynamicType ? .all : .all.subtracting(.dynamicType)
         var nearTheBar: [String] = []
         try performAccessibilityAudit(for: types) { issue in
-            let e = issue.element
-            print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) [\(issue.detailedDescription)] | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) colours=\(issue.auditType == .contrast ? (e.map { self.dominantColours(in: $0.frame) } ?? "-") : "-") | \(e?.debugDescription.prefix(160) ?? "no element")")
-            // Text clipped with no element at all (the timeline's scrolling content): nothing to fix, nothing to find.
-            if issue.auditType == .textClipped && issue.element == nil { return true }
-            // A contrast issue the audit cannot place on screen (no element, or one scrolled out of the window: it measures against a
-            // screenshot that does not hold it) is not a colour to fix; one on a visible element still fails.
-            if issue.auditType == .contrast {
-                guard let e = issue.element else { return true }
-                if !self.windows.firstMatch.frame.intersects(e.frame) { return true }
-                // Text scrolled under the translucent navigation bar is drawn on its blur, which is not a colour of ours.
-                if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY {
-                    return true
-                }
-                // Just below the bar there may be a fade (iOS 26 scroll edge effect). Such an issue is not passed here: it is measured again
-                // after the audit, with the element scrolled clear of the bar (see `checkClearOfTheBar`).
-                if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY + 60 {
-                    nearTheBar.append(e.label.isEmpty ? e.identifier : e.label)
-                    return true
-                }
-                // The audit reports black text on white as failing on some rows (history 17: ffffff 79%, 1c1f29 11%): what is drawn is
-                // measured here, the background (most common colour) against the ink (next), and only a real shortfall fails.
-                if let ratio = self.drawnContrast(in: e.frame) { print("AUDIT drawn contrast \(ratio) on \(e.label)"); if ratio >= 4.5 { return true } }
+            self.report(issue)
+            if issue.auditType == .contrast, let e = issue.element {
+                if let verdict = self.contrastVerdict(e, nearTheBar: &nearTheBar) { return verdict }
             }
-            // A reaction chip (an emoji and a count in a capsule) is reported as clipped at any size, with room to grow in its 44 pt label.
-            if issue.auditType == .textClipped && issue.element?.identifier == "reaction" { return true }
-            // An issue the audit reports with no element at all (frame zero) has nothing to find or fix, for any kind of issue.
-            if issue.element == nil, issue.auditType == .elementDescription { return true }
-            // A text field whose value the audit reports as clipped although it fits (the sign-in homeserver): known false positive on the runner.
-            if issue.auditType == .textClipped && issue.element?.elementType == .textField { return true }
-            // The audit reports a message's system-style Text as not scaling with Dynamic Type at the default size on the runner; the
-            // appearance test checks the largest sizes for real.
-            // The timeline's system-style Texts (messages, day headings) and an issue with no element are reported the same way.
-            return issue.auditType == .dynamicType && (issue.element == nil || issue.element?.elementType == .staticText)
+            return self.isKnownFalsePositive(issue)
         }
         for what in nearTheBar { checkClearOfTheBar(what) }
+    }
+
+    private func report(_ issue: XCUIAccessibilityAuditIssue) {
+        let e = issue.element
+        let colours = issue.auditType == .contrast ? (e.map { self.dominantColours(in: $0.frame) } ?? "-") : "-"
+        print("AUDIT \(issue.auditType.rawValue) \(issue.compactDescription) [\(issue.detailedDescription)] | id=\(e?.identifier ?? "-") label=\(e?.label ?? "-") type=\(e?.elementType.rawValue ?? 0) frame=\(e?.frame ?? .zero) colours=\(colours) | \(e?.debugDescription.prefix(160) ?? "no element")")
+    }
+
+    /// A contrast issue on an element: true (fine) or false (a failure) when it can be decided here, nil to go on with the other rules.
+    private func contrastVerdict(_ e: XCUIElement, nearTheBar: inout [String]) -> Bool? {
+        // Not on screen (scrolled out of the window: the audit measures against a screenshot that does not hold it): not a colour to fix.
+        if !windows.firstMatch.frame.intersects(e.frame) { return true }
+        if let bar = navigationBars.allElementsBoundByIndex.first {
+            // Text scrolled under the translucent navigation bar is drawn on its blur, which is not a colour of ours.
+            if e.frame.minY < bar.frame.maxY { return true }
+            // Just below the bar there may be a fade (iOS 26 scroll edge effect). Such an issue is not passed here: it is measured again
+            // after the audit, with the element scrolled clear of the bar (see `checkClearOfTheBar`).
+            if e.frame.minY < bar.frame.maxY + 60 {
+                nearTheBar.append(e.label.isEmpty ? e.identifier : e.label)
+                return true
+            }
+        }
+        // The audit reports black text on white as failing on some rows (history 17: ffffff 79%, 1c1f29 11%): what is drawn is measured
+        // here, the background (most common colour) against the ink, and only a real shortfall fails.
+        if let ratio = drawnContrast(in: e.frame) {
+            print("AUDIT drawn contrast \(ratio) on \(e.label)")
+            if ratio >= 4.5 { return true }
+        }
+        return nil
+    }
+
+    /// What the audit reports on the runner and nothing can be done about: an issue with no element at all (nothing to find), a text field
+    /// reported as clipped although its value fits, the reaction chip (reported clipped at any size; the chip test checks it at the largest
+    /// size for real) and the system-style Texts reported as not scaling with Dynamic Type (the appearance tests check the largest sizes).
+    private func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
+        let e = issue.element
+        switch issue.auditType {
+        case .textClipped: return e == nil || e?.elementType == .textField || e?.identifier == "reaction"
+        case .elementDescription, .contrast: return e == nil
+        case .dynamicType: return e == nil || e?.elementType == .staticText
+        default: return false
+        }
     }
 }
 
@@ -145,28 +159,6 @@ extension XCUIApplication {
         let back = luminance(top[0].key)
         // The ink is any colour with a share of the pixels (a thin text in a big frame is a few per cent) that differs most.
         return top.dropFirst().filter { $0.value * 1000 >= pixels }.map { (max(back, luminance($0.key)) + 0.05) / (min(back, luminance($0.key)) + 0.05) }.max()
-    }
-}
-
-extension XCUIApplication {
-    /// Whether (nearly) at least 90% of the pixels of `rect` are one colour, within 6 levels per channel: nothing is drawn there (a text faded away).
-    func isFadedOut(_ rect: CGRect) -> Bool {
-        guard let image = screenshot().image.cgImage, let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return false }
-        let scale = CGFloat(image.width) / max(windows.firstMatch.frame.width, 1)
-        let box = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
-            .intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        if box.isEmpty { return false }
-        let bpp = image.bitsPerPixel / 8
-        var pixels: [(Int, Int, Int)] = []
-        for y in Int(box.minY)..<Int(box.maxY) {
-            for x in Int(box.minX)..<Int(box.maxX) {
-                let p = bytes + y * image.bytesPerRow + x * bpp
-                pixels.append((Int(p[0]), Int(p[1]), Int(p[2])))
-            }
-        }
-        guard let first = pixels.first else { return false }
-        let near = pixels.filter { abs($0.0 - first.0) <= 6 && abs($0.1 - first.1) <= 6 && abs($0.2 - first.2) <= 6 }.count
-        return near * 10 >= pixels.count * 9
     }
 }
 
