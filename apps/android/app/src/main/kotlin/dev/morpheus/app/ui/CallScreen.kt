@@ -154,7 +154,6 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     var slide by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val reopened by calls.reopened.collectAsState()
     androidx.compose.runtime.LaunchedEffect(reopened) {
-        dev.morpheus.app.AppState.callSlideLog += "reopen " + reopened + " slide=" + slide?.isActive + "; "
         if (slide?.isActive == true) {
             slide?.cancel()
             pulled[0] = 0f
@@ -165,7 +164,6 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         // (One slide at a time: the drag ending and the fling after it both let go; the second must not be a second job nothing can cancel.)
         if (slide?.isActive == true) return@release
         val goes = pulled[0] > height * 0.2f || fling > 1200f
-        dev.morpheus.app.AppState.callSlideLog += "release goes=" + goes + " focused=" + (focused != null) + "; "
         slide = scope.launch {
             if (goes && focused != null) {
                 // With someone focused a swipe down leaves the focus, back to the grid (the screen follows the finger and settles back into
