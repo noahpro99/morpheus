@@ -165,7 +165,7 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         return
     }
     val haptic = androidx.compose.ui.platform.LocalView.current
-    BoxWithConstraints(modifier.clipToBounds().pointerInput(model, tab) {
+    BoxWithConstraints(modifier.clipToBounds().tracksSidewaysTouches().pointerInput(model, tab) {
         val drag = SwipeDrag(haptic)
         var startPlace = 0f
         var peeking = false
@@ -507,13 +507,13 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                 trailing = if (room.isVoice || room.highlights > 0UL || room.unread > 0UL) ({
                     // The chat glyph (24 dp in its 48 dp button) ends 28 dp from the panel's right edge, as the left icon (24 dp, centred 40 dp in) starts 28 dp from its left edge (#566).
                     Row(Modifier, horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
-                        if (room.isVoice) IconAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "voice-chat-${room.name}", onChat)
+                        if (room.isVoice) IconAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "voice-chat-${room.name}", { if (!SwipeTouch.isSwipeTail()) onChat() })
                         if (room.highlights > 0UL) MentionPill(room.highlights, "mention-${room.name}")
                         if (room.unread > 0UL) UnreadBadge(room.unread, "badge-${room.name}", muted = room.muted)
                     }
                 }) else null,
                 onLongClick = onMenu,
-                onClick = onOpen,
+                onClick = { if (!SwipeTouch.isSwipeTail()) onOpen() },
             )
             if (inCall.isNotEmpty()) {
                 Column(Modifier.padding(start = 44.dp, bottom = Space.sm)) {

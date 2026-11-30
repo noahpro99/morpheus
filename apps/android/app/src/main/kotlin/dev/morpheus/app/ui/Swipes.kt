@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
@@ -158,5 +160,59 @@ fun SwipeBack(
         val bringing = next != null && offset.value < 0f
         Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(if (bringing) 0 else offset.value.toInt(), 0) }.graphicsLayer { alpha = if (entered) 1f else 0f }) { content() }
         if (bringing && next != null) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((width + offset.value).toInt(), 0) }) { next() }
+    }
+}
+
+/**
+ * Which touch a click belongs to, and whether that touch was a swipe (#633): the lists' own drag can be cancelled while a peeked chat comes and
+ * goes, and the finger's lift over the row it began on was then taken for a click and opened the chat. A row's click does not see the pointer, so
+ * the container records, for the event being dispatched (a click comes between the initial and the final pass of the lift's event), the touch
+ * it is of (its id and when it went down), and the touch that last went sideways past the touch slop. A click is a swipe's tail when they are
+ * the same touch. Keyed by the touch, not a flag or a time: a later tap is another touch, whatever became of this one.
+ */
+object SwipeTouch {
+    @Volatile private var current: Long = 0L
+    @Volatile private var swipe: Long = 0L
+
+    private fun key(id: Long, downAt: Long) = id * 1_000_003L + downAt
+
+    fun dispatching(id: Long, downAt: Long) {
+        current = key(id, downAt)
+    }
+
+    fun sideways(id: Long, downAt: Long) {
+        swipe = key(id, downAt)
+    }
+
+    fun done() {
+        current = 0L
+    }
+
+    /** The click being handled is of a touch that went sideways. */
+    fun isSwipeTail(): Boolean = current != 0L && current == swipe
+}
+
+/** Tells [SwipeTouch] which touch each event is of and when one has gone sideways. Above the rows whose clicks look at it. */
+fun Modifier.tracksSidewaysTouches(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+        val id = down.id.value
+        val at = down.uptimeMillis
+        try {
+            while (true) {
+                val seen = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val now = seen.changes.firstOrNull { it.id == down.id } ?: break
+                SwipeTouch.dispatching(id, at)
+                if (kotlin.math.abs(now.position.x - down.position.x) > viewConfiguration.touchSlop && !SwipeTouch.isSwipeTail()) {
+                    SwipeTouch.sideways(id, at)
+                }
+                val last = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                if (last.changes.none { it.pressed }) {
+                    break
+                }
+            }
+        } finally {
+            SwipeTouch.done()
+        }
     }
 }
