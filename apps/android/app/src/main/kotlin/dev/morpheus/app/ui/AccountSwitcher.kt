@@ -77,7 +77,7 @@ private fun Color.toArgbCompat(): Int = this.toArgb()
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AccountSwitcherSheet(model: AppModel, onClose: () -> Unit) {
+fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
     val context = LocalContext.current
     val accounts by produceState(emptyList<AccountItem>()) { value = model.morpheus.savedAccounts() }
     val own by model.ownProfile.collectAsState()
@@ -87,7 +87,8 @@ fun AccountSwitcherSheet(model: AppModel, onClose: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().testTag("account-sheet")) {
             Text(t("Accounts"), Modifier.padding(horizontal = Space.lg, vertical = Space.sm), style = MaterialTheme.typography.titleMedium)
-            LazyColumn(Modifier.fillMaxWidth().testTag("account-list")) {
+            val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyColumn(Modifier.stretch(list).fillMaxWidth().testTag("account-list"), state = list) {
                 items(accounts, key = { it.key }) { account ->
                     val look = AccountLooks.read(context, account.userId)
                     // The saved name until it is known: the ID's local part.
@@ -122,7 +123,7 @@ fun AccountSwitcherSheet(model: AppModel, onClose: () -> Unit) {
 
 /** The switcher and what it asks first: with a call going, switching ends it, said plainly (#628). */
 @Composable
-fun AccountSwitcherHost(model: AppModel) {
+fun AccountChooserHost(model: AppModel) {
     val open by model.accountSheetOpen.collectAsState()
     val ask by model.switchCallAsk.collectAsState()
     if (ask) {
@@ -131,5 +132,5 @@ fun AccountSwitcherHost(model: AppModel) {
             confirm = t("End the call and switch"), confirmTag = "switch-call-confirm", onConfirm = { model.confirmSwitchWithCall() }, onDismiss = { model.cancelSwitchCall() }, danger = true,
         )
     }
-    if (open) AccountSwitcherSheet(model) { model.closeAccountSheet() }
+    if (open) AccountChooserSheet(model) { model.closeAccountSheet() }
 }

@@ -25,7 +25,7 @@ import uniffi.morpheus_ffi.RecoveryKind
  * right first. Cancel, Back and a tap outside keep the session. The words are the view-model's (`sign_out_confirm`), the desktop's too.
  */
 @Composable
-fun SignOutDialog(model: AppModel) {
+fun SignOutDialog(model: AppModel, modifier: Modifier = Modifier) {
     val asking by model.signOutAsk.collectAsState()
     if (!asking) return
     val screen by model.screen.collectAsState()
@@ -42,7 +42,7 @@ fun SignOutDialog(model: AppModel) {
     ConfirmDialog(
         ask.title, confirm = ask.confirm, confirmTag = "signout-confirm", onConfirm = { model.confirmSignOut() }, onDismiss = { model.cancelSignOut() }, danger = true,
         content = {
-            Column(Modifier.padding(top = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+            Column(modifier.padding(top = Space.md), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(own?.avatar, name, Size.avatar, key = ownKey)
                     Column {
