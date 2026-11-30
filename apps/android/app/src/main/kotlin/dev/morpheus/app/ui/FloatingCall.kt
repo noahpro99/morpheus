@@ -168,9 +168,12 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     // A window just made is put where it rests at once; it springs only when it moves from there (it used to spring in from the corner, so it was not
     // under the finger that tapped where it rests, #632).
     var placed by remember { mutableStateOf(false) }
+    // (The first moments are placing, not moving: while the area and what it avoids settle, the target may shift, and the window goes with it at once
+    // instead of gliding there. Only a move after that, as a drag is let go, springs.)
+    val bornAt = remember { android.os.SystemClock.elapsedRealtime() }
     LaunchedEffect(target, dragging, area) {
         if (dragging || area.width == 0) return@LaunchedEffect
-        if (!placed) {
+        if (!placed || android.os.SystemClock.elapsedRealtime() - bornAt < 500) {
             position.snapTo(target)
             placed = true
         } else position.animateTo(target, spring(stiffness = 600f))
