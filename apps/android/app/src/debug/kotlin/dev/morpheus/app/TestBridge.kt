@@ -374,6 +374,7 @@ class TestBridge(private val app: Application) {
             JSONObject()
                 .put("screen", AppState.screen)
                 .put("communication_device", if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) (app.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).communicationDevice?.id?.toLong() ?: JSONObject.NULL else JSONObject.NULL)
+                .put("communication_set_by_app", dev.morpheus.app.CallModel.communicationSet?.toLong() ?: JSONObject.NULL)
                 .put("build", app.packageManager.getPackageInfo(app.packageName, 0).versionName)
                 .put("sync", AppState.sync)
                 .put("pip", AppState.pip)

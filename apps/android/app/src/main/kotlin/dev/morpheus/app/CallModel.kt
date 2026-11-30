@@ -193,7 +193,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
 
     /** The audio route the call set goes back to the system, once no call has audio (#599: a device set for the call, speaker, earpiece or headset, would stay chosen after it). */
     fun releaseRoute() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).clearCommunicationDevice()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).clearCommunicationDevice(); communicationSet = null }
     }
 
     private fun ended() {
@@ -441,7 +441,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
             FAKE_DEVICE -> {}
             else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                audio.availableCommunicationDevices.firstOrNull { "device-${it.id}" == key }?.let { audio.setCommunicationDevice(it) }
+                audio.availableCommunicationDevices.firstOrNull { "device-${it.id}" == key }?.let { audio.setCommunicationDevice(it); communicationSet = it.id }
             }
         }
     }
@@ -464,6 +464,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
             if (external != null) {
                 picked = "device-${external.id}"
                 audio.setCommunicationDevice(external)
+                communicationSet = external.id
                 return
             }
         }
@@ -475,7 +476,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val wanted = if (loud) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER else AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-            audio.availableCommunicationDevices.firstOrNull { it.type == wanted }?.let { audio.setCommunicationDevice(it) }
+            audio.availableCommunicationDevices.firstOrNull { it.type == wanted }?.let { audio.setCommunicationDevice(it); communicationSet = it.id }
         } else {
             @Suppress("DEPRECATION")
             audio.isSpeakerphoneOn = loud
@@ -484,6 +485,9 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
 
     companion object {
         const val FAKE_DEVICE = "device-fake"
+
+        /** The communication device this app asked the system for, until it gives it back (the platform reports its own default device when none is asked for, so this says whether the route is ours). */
+        @Volatile var communicationSet: Int? = null
 
         /** Whether an audio device type is a headset the person plugged in or paired (not the phone's own loudspeaker or earpiece). */
         fun isExternal(type: Int) = when (type) {

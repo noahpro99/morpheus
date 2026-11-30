@@ -24,7 +24,7 @@ class CallService : Service() {
 
     override fun onDestroy() {
         // With no call going, the route it set goes back to the system.
-        if (CallModel.current == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).clearCommunicationDevice()
+        if (CallModel.current == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).clearCommunicationDevice(); CallModel.communicationSet = null }
         super.onDestroy()
     }
 

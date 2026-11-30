@@ -31,6 +31,7 @@ class PictureToleranceTest {
         val noisy = copy()
         noisy.setPixel(10, 10, 0xff123456.toInt())
         noisy.setPixel(11, 10, 0xff123456.toInt())
+        println("PIXELS noise=${differing(noisy)} limit=${limit()}")
         assertTrue(differing(noisy) <= limit())
     }
 
@@ -39,6 +40,7 @@ class PictureToleranceTest {
         // The first channel row's # and name (at 2.75 px per dp the shift is three pixels).
         val moved = copy()
         for (y in 220..300) for (x in 40..300) moved.setPixel(x + 3, y, picture.getPixel(x, y))
+        println("PIXELS shift=${differing(moved)} limit=${limit()}")
         assertTrue("${differing(moved)} pixels differ, over ${limit()}", differing(moved) > limit())
     }
 
@@ -48,6 +50,7 @@ class PictureToleranceTest {
         val tinted = copy()
         val background = picture.getPixel(2, 2)
         for (y in 240..300) for (x in 700..790) if (picture.getPixel(x, y) != background) tinted.setPixel(x, y, picture.getPixel(x, y) xor 0x00101010)
+        println("PIXELS colour=${differing(tinted)} limit=${limit()}")
         assertTrue("${differing(tinted)} pixels differ, over ${limit()}", differing(tinted) > limit())
     }
 }
