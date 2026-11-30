@@ -126,6 +126,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         while (letGo > 0 && app.floatVisibleMs < 0 && android.os.SystemClock.elapsedRealtime() < deadline) {
             androidx.compose.runtime.withFrameNanos { }
             if (app.floatBottom > 0f && (!app.callPanelOpen || app.floatOnTop || app.callPanelTop >= app.floatBottom)) app.floatVisibleMs = android.os.SystemClock.elapsedRealtime() - letGo
+                app.floatNote = "panelOpen=${app.callPanelOpen} onTop=${app.floatOnTop} panelTop=${app.callPanelTop} floatBottom=${app.floatBottom}"
         }
     }
     androidx.compose.runtime.SideEffect {

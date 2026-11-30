@@ -1242,6 +1242,7 @@ object AppState {
     @Volatile var callPanelTop = 0f
     @Volatile var floatBottom = 0f
     @Volatile var floatOnTop = false
+    @Volatile var floatNote = ""
 
     /** The last theme code handed to the share sheet (the debug bridge reports it). */
     @Volatile

@@ -423,6 +423,7 @@ class TestBridge(private val app: Application) {
                 .put("avatars_drawn", AppState.avatarsDrawn)
                 .put("security_polls", AppState.securityPolls)
                 .put("float_visible_ms", AppState.floatVisibleMs)
+                .put("float_note", AppState.floatNote)
                 .put("float_created", AppState.floatCreated)
                 .put("float_disposed", AppState.floatDisposed)
                 .put("lock_ticks", AppState.lockTicks)
