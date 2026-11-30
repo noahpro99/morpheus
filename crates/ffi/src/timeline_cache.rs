@@ -149,6 +149,7 @@ fn back(row: Row) -> TimelineRow {
                 read_by: m.read_by,
                 mentions_me: false,
                 collapsed_lines: None,
+                text_style: crate::timeline::TextStyle::Normal,
                 is_event: false,
                 lines: Vec::new(),
                 state: None,
@@ -204,7 +205,7 @@ mod tests {
                 key: format!("k{n}"), event_id: Some(format!("$e{n}")), sender_id: "@a:s".into(), sender_name: "alice".into(), sender_avatar: None, sender_avatar_key: Some("mxc://s/b".into()),
                 time: "12:00".into(), timestamp_ms: n as u64, show_header: n == 0, is_own: false, sending: false, send_state: String::new(), edited: true, can_edit: false,
                 can_delete: false, body, reply_to: Some(ReplyItem { event_id: "$r".into(), sender_name: Some("bob".into()), summary: Some("hi".into()) }),
-                reactions: vec![ReactionItem { key: "+1".into(), count: 2, mine: true, senders: Vec::new(), emoji: None }], thread: None, preview_url: None, read_by: vec!["@b:s".into()], mentions_me: false, collapsed_lines: None, is_event: false, lines: Vec::new(), state: None, shield: None,
+                reactions: vec![ReactionItem { key: "+1".into(), count: 2, mine: true, senders: Vec::new(), emoji: None }], thread: None, preview_url: None, read_by: vec!["@b:s".into()], mentions_me: false, collapsed_lines: None, text_style: crate::timeline::TextStyle::Normal, is_event: false, lines: Vec::new(), state: None, shield: None,
             },
         }
     }

@@ -541,6 +541,7 @@ mod tests {
             read_by: Vec::new(),
             mentions_me: false,
             collapsed_lines: None,
+            text_style: crate::timeline::TextStyle::Normal,
             is_event: false,
             lines: Vec::new(),
             state: None,

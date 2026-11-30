@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -47,11 +48,11 @@ private const val LINK = LINK_TAG
 
 /** A message's text with its links drawn as links: a tap on one opens it, a tap elsewhere offers the message's actions. */
 @Composable
-fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false, sendState: String = "", maxLines: Int = Int.MAX_VALUE, lines: List<uniffi.morpheus_ffi.RichLine> = emptyList()) {
+fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false, sendState: String = "", maxLines: Int = Int.MAX_VALUE, lines: List<uniffi.morpheus_ffi.RichLine> = emptyList(), style: uniffi.morpheus_ffi.TextStyle = uniffi.morpheus_ffi.TextStyle.NORMAL) {
     val context = LocalContext.current
     val scheme = Palette.scheme
     val rich = remember(lines, scheme) { if (lines.isEmpty()) null else richOf(lines, Palette.Muted, Palette.Raised, Palette.Accent, Palette.Muted) }
-    val text = rich?.text ?: remember(body, edited) {
+    val base = rich?.text ?: remember(body, edited) {
         buildAnnotatedString {
             for (segment in body.segments) {
                 if (segment.url != null) {
@@ -63,6 +64,14 @@ fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false
                 }
             }
             if (edited) append("  (edited)")
+        }
+    }
+    // A notice is quieter and an emote italic (#634): the whole text carries the style, so a link or a mark inside keeps its own.
+    val text = remember(base, style) {
+        when (style) {
+            uniffi.morpheus_ffi.TextStyle.NORMAL -> base
+            uniffi.morpheus_ffi.TextStyle.NOTICE -> buildAnnotatedString { append(base); addStyle(SpanStyle(color = Palette.Muted), 0, base.length) }
+            uniffi.morpheus_ffi.TextStyle.EMOTE -> buildAnnotatedString { append(base); addStyle(SpanStyle(fontStyle = FontStyle.Italic), 0, base.length) }
         }
     }
     val linked = if (rich != null) text.getStringAnnotations(LINK, 0, text.length).isNotEmpty() else body.segments.any { it.url != null }

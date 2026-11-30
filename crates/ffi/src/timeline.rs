@@ -196,6 +196,16 @@ pub struct TextSegment {
     pub url: Option<String>,
 }
 
+/// How a text message is drawn (#634).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum TextStyle {
+    Normal,
+    /// A bot's line: quieter, in the muted colour (as the desktop draws it).
+    Notice,
+    /// A /me line: in italics.
+    Emote,
+}
+
 /// A message row.
 #[derive(uniffi::Record)]
 pub struct MessageItem {
@@ -237,6 +247,8 @@ pub struct MessageItem {
     pub mentions_me: bool,
     /// A very long message: how many of its lines stay in view while it is collapsed behind "Show more" (#408).
     pub collapsed_lines: Option<u32>,
+    /// How a text message is drawn (#634): a notice quietly, an emote in italics.
+    pub text_style: TextStyle,
     /// A room event (someone joined, the topic changed), not something a person wrote.
     pub is_event: bool,
     /// A text message as formatted lines (bold, quotes, lists, custom emoji); empty for anything else.
@@ -386,6 +398,11 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             latest: morpheus_view_model::threads::chip_latest(t),
         }),
         mentions_me: message.mentions_me && !message.is_own,
+        text_style: match message.kind {
+            MessageKind::Notice { .. } => TextStyle::Notice,
+            MessageKind::Emote { .. } => TextStyle::Emote,
+            _ => TextStyle::Normal,
+        },
         collapsed_lines: if matches!(message.kind, MessageKind::Text { .. }) {
             morpheus_view_model::long_message::collapse(&row.blocks).map(|c| c.shown as u32)
         } else {

@@ -556,6 +556,8 @@ class TestBridge(private val app: Application) {
             if (style.fontWeight == androidx.compose.ui.text.font.FontWeight.Bold) out.put("bold:$range")
             if (style.fontStyle == androidx.compose.ui.text.font.FontStyle.Italic) out.put("italic:$range")
             if (style.fontFamily == androidx.compose.ui.text.font.FontFamily.Monospace) out.put("code:$range")
+            // The text colour a span sets, and the muted palette colour (a quieter line, #634), by name.
+            if (style.color != androidx.compose.ui.graphics.Color.Unspecified && style.color == dev.morpheus.app.ui.Palette.Muted) out.put("muted:$range")
             style.textDecoration?.let {
                 if (it.contains(androidx.compose.ui.text.style.TextDecoration.LineThrough)) out.put("strike:$range")
                 if (it.contains(androidx.compose.ui.text.style.TextDecoration.Underline)) out.put("underline:$range")
