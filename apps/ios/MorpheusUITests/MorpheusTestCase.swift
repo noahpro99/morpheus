@@ -99,7 +99,7 @@ extension XCUIApplication {
         let e = issue.element
         switch issue.auditType {
         case .textClipped: return e == nil || e?.elementType == .textField || e?.identifier == "reaction"
-        case .elementDescription, .contrast: return e == nil
+        case .sufficientElementDescription, .contrast: return e == nil
         case .dynamicType: return e == nil || e?.elementType == .staticText
         default: return false
         }
