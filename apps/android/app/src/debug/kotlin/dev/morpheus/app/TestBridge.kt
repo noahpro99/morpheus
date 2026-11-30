@@ -427,6 +427,8 @@ class TestBridge(private val app: Application) {
                 .put("float_created", AppState.floatCreated)
                 .put("float_taps", AppState.floatTaps)
                 .put("float_trace", AppState.floatTrace)
+                .put("float_effects", AppState.floatEffectLog)
+                .put("call_slide_log", AppState.callSlideLog)
                 .put("float_disposed", AppState.floatDisposed)
                 .put("lock_ticks", AppState.lockTicks)
                 .put("sidebar_ticks", uniffi.morpheus_ffi.sidebarTickStats()[0].toLong())

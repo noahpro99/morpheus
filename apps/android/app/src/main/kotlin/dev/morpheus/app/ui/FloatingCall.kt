@@ -118,6 +118,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         dev.morpheus.app.AppState.floatCreated++
         dev.morpheus.app.AppState.floatDrawnBottom = 0f
         dev.morpheus.app.AppState.floatTrace = ""
+        dev.morpheus.app.AppState.floatEffectLog = ""
         onDispose { dev.morpheus.app.AppState.floatDisposed++ }
     }
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.floatOnTop = onTop }
@@ -169,6 +170,7 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     // under the finger that tapped where it rests, #632).
     var placed by remember { mutableStateOf(false) }
     LaunchedEffect(target, dragging, area) {
+        dev.morpheus.app.AppState.floatEffectLog += "eff area=" + area.width + "x" + area.height + " target=" + target.x.toInt() + "," + target.y.toInt() + " placed=" + placed + " dragging=" + dragging + " pos=" + position.value.y.toInt() + "; "
         if (dragging || area.width == 0 || area.height == 0) return@LaunchedEffect
         if (!placed) {
             position.snapTo(target)
