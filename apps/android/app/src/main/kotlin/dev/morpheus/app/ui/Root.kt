@@ -167,6 +167,7 @@ private fun RootContent(model: AppModel) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { SignInScreen(model) }
             }
             if (screen is Screen.SignedIn) ActionSheetHost(model)
+            if (screen is Screen.SignedIn) SignOutDialog(model)
             if (screen is Screen.SignedIn) {
                 val profile by model.profile.collectAsState()
                 profile?.let { ProfileSheet(model, it) { model.closeProfile() } }

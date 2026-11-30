@@ -289,3 +289,37 @@ impl Morpheus {
         Ok(TaskHandle::new(task))
     }
 }
+
+/// The sign-out question (#627): what it says, what signing out costs in encrypted history by the core's own status, and the button that fixes that
+/// first. The wording is `morpheus_view_model::menu::sign_out_confirm`, the desktop's too.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SignOutAsk {
+    pub title: String,
+    pub body: String,
+    pub confirm: String,
+    pub warning: Option<String>,
+    /// The button that sets recovery right before signing out ("Set up recovery", "Enter recovery key").
+    pub fix: Option<String>,
+    /// Said when other accounts are signed in: the next one opens.
+    pub next: Option<String>,
+}
+
+#[uniffi::export]
+pub fn sign_out_ask(recovery: RecoveryKind, other_devices: u32, other_accounts: u32) -> SignOutAsk {
+    use morpheus_view_model::{i18n, menu::{SignOutRecovery, sign_out_confirm}};
+    let recovery = match recovery {
+        RecoveryKind::Unknown => SignOutRecovery::Unknown,
+        RecoveryKind::Enabled => SignOutRecovery::Enabled,
+        RecoveryKind::NeedsKey => SignOutRecovery::NeedsKey,
+        RecoveryKind::Disabled => SignOutRecovery::Disabled,
+    };
+    let ask = sign_out_confirm(recovery, other_devices, other_accounts);
+    SignOutAsk {
+        title: i18n::t(&ask.confirm.title),
+        body: i18n::t(&ask.confirm.body),
+        confirm: i18n::t(&ask.confirm.confirm),
+        warning: ask.warning.as_deref().map(i18n::t),
+        fix: ask.fix.as_deref().map(i18n::t),
+        next: ask.next.as_deref().map(i18n::t),
+    }
+}

@@ -608,6 +608,56 @@ pub fn confirm_sign_out() -> Confirm {
     }
 }
 
+/// Where the encrypted history stands, as the core's encryption status says it (`RecoveryAvailability`): whether signing out loses messages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignOutRecovery {
+    /// The first sync has not settled: the core cannot say yet.
+    Unknown,
+    /// Backup and secret storage are set up and this device has the keys.
+    Enabled,
+    /// A backup exists, but this device cannot read it until the recovery key is entered.
+    NeedsKey,
+    /// The account has no recovery at all.
+    Disabled,
+}
+
+/// The sign-out question, with what it costs said plainly: `warning` when encrypted history may be lost (and `fix`, the button that sets that right
+/// first), `next` when other accounts are signed in and the app goes on to one of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SignOutConfirm {
+    pub confirm: Confirm,
+    pub warning: Option<String>,
+    pub fix: Option<String>,
+    pub next: Option<String>,
+}
+
+/// The sign-out question for an account, from what the core says about its recovery, its other devices, and how many other accounts are signed in.
+/// Nothing is said that the status does not say: an unknown status warns of nothing, and a set-up backup warns of nothing.
+pub fn sign_out_confirm(recovery: SignOutRecovery, other_devices: u32, other_accounts: u32) -> SignOutConfirm {
+    let (warning, fix) = match recovery {
+        SignOutRecovery::Disabled if other_devices == 0 => (
+            Some("This is the only device on this account and no recovery is set up: encrypted messages that are not backed up cannot be read again after you sign out."),
+            Some("Set up recovery"),
+        ),
+        SignOutRecovery::Disabled => (
+            Some("No recovery is set up: encrypted messages that only this device has cannot be read again after you sign out, unless another of your devices still has them."),
+            Some("Set up recovery"),
+        ),
+        SignOutRecovery::NeedsKey => (
+            Some("A backup exists, but this device cannot read it yet: encrypted messages that only this device has are lost unless you enter your recovery key first."),
+            Some("Enter recovery key"),
+        ),
+        SignOutRecovery::Enabled | SignOutRecovery::Unknown => (None, None),
+    };
+    SignOutConfirm {
+        confirm: confirm_sign_out(),
+        warning: warning.map(str::to_owned),
+        fix: fix.map(str::to_owned),
+        next: (other_accounts > 0).then(|| "You are signed in to another account: it opens next.".to_owned()),
+    }
+}
+
+
 /// A box in window pixels: where it is and how big.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
@@ -668,6 +718,39 @@ fn clamp_into(pos: f32, len: f32, limit: f32, margin: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn signing_out_warns_only_when_the_status_says_history_may_be_lost() {
+        use SignOutRecovery::*;
+        for (recovery, devices, warns, fix) in [
+            (Enabled, 0, false, None),
+            (Enabled, 3, false, None),
+            (Unknown, 0, false, None),
+            (Disabled, 0, true, Some("Set up recovery")),
+            (Disabled, 2, true, Some("Set up recovery")),
+            (NeedsKey, 1, true, Some("Enter recovery key")),
+        ] {
+            let ask = sign_out_confirm(recovery, devices, 0);
+            assert_eq!(ask.warning.is_some(), warns, "{recovery:?}, {devices} other devices");
+            assert_eq!(ask.fix.as_deref(), fix, "{recovery:?}");
+            assert_eq!(ask.confirm, confirm_sign_out());
+        }
+    }
+
+    #[test]
+    fn the_only_device_without_recovery_says_so_and_other_devices_soften_it() {
+        let alone = sign_out_confirm(SignOutRecovery::Disabled, 0, 0).warning.expect("warns");
+        let with_others = sign_out_confirm(SignOutRecovery::Disabled, 2, 0).warning.expect("warns");
+        assert!(alone.contains("only device") && alone.contains("not backed up"), "{alone}");
+        assert!(with_others.contains("unless another of your devices"), "{with_others}");
+        assert!(sign_out_confirm(SignOutRecovery::NeedsKey, 0, 0).warning.expect("warns").contains("recovery key"));
+    }
+
+    #[test]
+    fn another_signed_in_account_is_said_to_open_next() {
+        assert!(sign_out_confirm(SignOutRecovery::Enabled, 0, 0).next.is_none());
+        assert!(sign_out_confirm(SignOutRecovery::Enabled, 0, 1).next.is_some());
+    }
     use morpheus_core::{MessageKind, OwnedEventId, OwnedUserId, Reaction};
 
     fn message(own: bool) -> Message {

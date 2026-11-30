@@ -584,7 +584,7 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
             val context = androidx.compose.ui.platform.LocalContext.current
             ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openLink(found.link) }
         }
-        Box(Modifier.padding(bottom = Space.lg)) { ProfileRow(dev.morpheus.app.R.drawable.ic_ms_logout, t("Sign out"), "sign-out", danger = true) { model.signOut() } }
+        Box(Modifier.padding(bottom = Space.lg)) { ProfileRow(dev.morpheus.app.R.drawable.ic_ms_logout, t("Sign out"), "sign-out", danger = true) { model.askSignOut() } }
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_lock, t("Security"), "security-button") { model.openSecurity() }
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_mood, t("Set status"), "status-button") { model.openPage(dev.morpheus.app.PageRequest("status", "")) }
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_settings, t("Settings"), "settings-button") { model.openSettings() }

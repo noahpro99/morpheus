@@ -295,7 +295,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
                     is uniffi.morpheus_ffi.MenuOutcome.Leave -> leaveRoomUndoable(outcome.roomId, outcome.name)
                     is uniffi.morpheus_ffi.MenuOutcome.Switched -> accountChanged()
                     is uniffi.morpheus_ffi.MenuOutcome.AddAccount -> beginAddAccount()
-                    is uniffi.morpheus_ffi.MenuOutcome.SignOut -> signOut()
+                    is uniffi.morpheus_ffi.MenuOutcome.SignOut -> askSignOut()
                     is uniffi.morpheus_ffi.MenuOutcome.Page -> if (outcome.kind == "edit-profile") { openSettings(); openSettingsPage("Account", null) } else _page.value = PageRequest(outcome.kind, outcome.roomId, outcome.extra)
                     is uniffi.morpheus_ffi.MenuOutcome.NotYet -> _error.value = t("%{name} is not on the phone yet.", "name" to outcome.label)
                     else -> request.onOutcome(outcome)
@@ -1024,7 +1024,14 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         }
     }
 
-    fun signOut() {
+    /** Signing out asks first (#627): every way of it comes here, and the question is [SignOutDialog]. */
+    private val _signOutAsk = MutableStateFlow(false)
+    val signOutAsk: StateFlow<Boolean> = _signOutAsk.asStateFlow()
+    fun askSignOut() { _signOutAsk.value = true }
+    fun cancelSignOut() { _signOutAsk.value = false }
+    fun confirmSignOut() { _signOutAsk.value = false; signOutNow() }
+
+    private fun signOutNow() {
         // The screen goes first: its listeners stop with it, and the sign-in
         // screen is there while the server is told.
         _newOpen.value = false
