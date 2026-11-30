@@ -293,6 +293,7 @@ private fun Rail(scopes: List<ScopeItem>, rows: List<uniffi.morpheus_ffi.RailRow
     var opened by remember { mutableStateOf(false) }
     Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background).testTag("rail")) {
     val railList = androidx.compose.foundation.lazy.rememberLazyListState()
+    KeepAtFoot(railList, entries.firstOrNull()?.key)
     LazyColumn(
         Modifier.stretch(railList).fillMaxSize(), state = railList, reverseLayout = true,
         // The first server is at the bottom, near the thumb (#503); the same 16 dp under it as under the channel list, so its bottom item is level with the list's.
@@ -419,6 +420,7 @@ private fun ChannelList(
         // Each rail entry has its own scroll position.
         key(scope.key) {
             val listState = rememberLazyListState()
+            KeepAtFoot(listState, scope.sections.firstOrNull { it.rooms.isNotEmpty() }?.rooms?.first()?.id)
             // A new invitation goes above the rooms (the far end of the list): the list stays on the room it was showing, so go and look.
             LaunchedEffect(invites.size) { if (invites.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) }
             // Every list is anchored at the bottom, near the thumb: the first room is the lowest, later ones go up, and a short list rests at the
@@ -674,5 +676,25 @@ private fun SharedListBar(model: AppModel, at: Float) {
             if (meAlpha > 0f) Box(Modifier.graphicsLayer { alpha = meAlpha }) { MeButton(model) }
             if (serverAlpha > 0f && scope != null) Box(Modifier.graphicsLayer { alpha = serverAlpha }) { ServerButton(scope, { menu.open(scope) }, padded = false) }
         }
+    }
+}
+
+/**
+ * A bottom-anchored list (reverse layout: its first item is the lowest) that rests at its foot stays there when its first item changes (a room
+ * arrives, or one moves up to be the newest). Otherwise the list keeps its scroll anchor on the row it was showing and the new first row sits under the
+ * edge until the person scrolls (#644). A list the person has scrolled away from, or is dragging, does not move. Whether it was at rest at its foot
+ * is noted as the list settles, not read while composing (a read here would recompose the screen at every frame of a scroll).
+ */
+@Composable
+private fun KeepAtFoot(state: androidx.compose.foundation.lazy.LazyListState, firstKey: Any?) {
+    val atFoot = remember { BooleanArray(1) }
+    LaunchedEffect(state) {
+        androidx.compose.runtime.snapshotFlow { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 && !state.isScrollInProgress }
+            .collect { atFoot[0] = it }
+    }
+    val last = remember { arrayOf(firstKey) }
+    if (last[0] != firstKey) {
+        if (atFoot[0]) state.requestScrollToItem(0)
+        last[0] = firstKey
     }
 }
