@@ -1039,6 +1039,26 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         }
     }
 
+    /** The account switcher (#628): its sheet, and the question asked first when a call is going (switching ends it). */
+    private val _accountSheet = MutableStateFlow(false)
+    val accountSheetOpen: StateFlow<Boolean> = _accountSheet.asStateFlow()
+    private val _switchCallAsk = MutableStateFlow(false)
+    val switchCallAsk: StateFlow<Boolean> = _switchCallAsk.asStateFlow()
+    fun openAccountSwitcher() { if (calls.snapshot.value != null) _switchCallAsk.value = true else _accountSheet.value = true }
+    fun closeAccountSheet() { _accountSheet.value = false }
+    fun cancelSwitchCall() { _switchCallAsk.value = false }
+    fun confirmSwitchWithCall() { _switchCallAsk.value = false; calls.hangUp(); _accountSheet.value = true }
+    fun switchAccountTo(key: String) {
+        viewModelScope.launch {
+            try {
+                morpheus.switchAccount(key)
+                accountChanged()
+            } catch (e: Exception) {
+                _error.value = e.sentence()
+            }
+        }
+    }
+
     /** Signing out asks first (#627): every way of it comes here, and the question is [SignOutDialog]. */
     private val _signOutAsk = MutableStateFlow(false)
     val signOutAsk: StateFlow<Boolean> = _signOutAsk.asStateFlow()

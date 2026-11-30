@@ -561,7 +561,15 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
     val page = maxHeight
     Column(Modifier.stretch(profileScroll).fillMaxSize().verticalScroll(profileScroll, reverseScrolling = true).testTag("profile-pane")) {
     Column(Modifier.fillMaxWidth().heightIn(min = page), verticalArrangement = Arrangement.Bottom) {
-        Column(Modifier.fillMaxWidth().background(Palette.Background).padding(Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The account card (#628): a tap opens the accounts on this phone (taps by pointerInput: a clickable would merge the card's texts into one node).
+        Column(
+            Modifier.fillMaxWidth().background(Palette.Background)
+                .pointerInput(Unit) { detectTapGestures(onTap = { model.openAccountSwitcher() }) }
+                .semantics { onClick(t("Switch account")) { model.openAccountSwitcher(); true } }
+                .testTag("account-card")
+                .padding(Space.xl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Avatar(own?.avatar, name, Size.avatarXl, key = ownKey)
             Text(name, Modifier.padding(top = Space.md).testTag("profile-name"), style = MaterialTheme.typography.titleLarge)
             Text(
@@ -578,6 +586,8 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
             }
             if (status.isNotBlank()) Text(status, Modifier.padding(top = Space.sm).testTag("profile-status-message"), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
         }
+        // The way to the accounts for TalkBack and a keyboard: a real row (one stop, a button), the card above taps through to the same sheet.
+        ListRow(t("Switch account"), "account-switch", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more) }) { model.openAccountSwitcher() }
         SectionHeader(t("Account"))
         val offer by model.update.collectAsState()
         offer?.let { found ->

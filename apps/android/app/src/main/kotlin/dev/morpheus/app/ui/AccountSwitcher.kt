@@ -1,0 +1,135 @@
+package dev.morpheus.app.ui
+
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.background
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import dev.morpheus.app.AppModel
+import dev.morpheus.app.Screen
+import uniffi.morpheus_ffi.AccountItem
+
+/**
+ * What each account on this phone looks like when it is not the one running (#628, as the desktop's #275): its name, the key of its picture in the
+ * disk cache and the colour of its theme, kept as each account is used, so the others show at once in the switcher.
+ */
+object AccountLooks {
+    data class Look(val name: String, val avatarKey: String?, val accent: Int?)
+
+    private fun prefs(context: Context) = context.getSharedPreferences("account-looks", Context.MODE_PRIVATE)
+
+    fun read(context: Context, userId: String): Look? {
+        val parts = prefs(context).getString(userId, null)?.split('\u0000') ?: return null
+        if (parts.size < 3) return null
+        return Look(parts[0], parts[1].ifEmpty { null }, parts[2].toIntOrNull())
+    }
+
+    fun remember(context: Context, userId: String, name: String, avatarKey: String?, accent: Int) {
+        if (userId.isEmpty()) return
+        prefs(context).edit().putString(userId, listOf(name, avatarKey.orEmpty(), accent.toString()).joinToString("\u0000")).apply()
+    }
+}
+
+/** Keeps the signed-in account's look (name, picture key, theme colour) for the switcher, as it changes. */
+@Composable
+fun AccountLooksKeeper(model: AppModel) {
+    val screen by model.screen.collectAsState()
+    val account = (screen as? Screen.SignedIn)?.account?.userId ?: return
+    val own by model.ownProfile.collectAsState()
+    val key by model.ownAvatarKey.collectAsState()
+    val context = LocalContext.current
+    val accent = Palette.Accent
+    LaunchedEffect(account, own?.name, key, accent) {
+        own?.name?.let { AccountLooks.remember(context, account, it, key, accent.toArgbCompat()) }
+    }
+}
+
+private fun Color.toArgbCompat(): Int = this.toArgb()
+
+/**
+ * The accounts on this phone, from the You page's account card or Settings > Account (#628): each an M3 two-line list item (72 dp) with its picture, its
+ * name over its ID, on its own theme colour, the current one marked; then Add an account and Sign out (which asks first, #627).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AccountSwitcherSheet(model: AppModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val accounts by produceState(emptyList<AccountItem>()) { value = model.morpheus.savedAccounts() }
+    val own by model.ownProfile.collectAsState()
+    val ownKey by model.ownAvatarKey.collectAsState()
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val pick: (AccountItem) -> Unit = { account -> if (account.active) onClose() else { onClose(); model.switchAccountTo(account.key) } }
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.fillMaxWidth().testTag("account-sheet")) {
+            Text(t("Accounts"), Modifier.padding(horizontal = Space.lg, vertical = Space.sm), style = MaterialTheme.typography.titleMedium)
+            LazyColumn(Modifier.fillMaxWidth().testTag("account-list")) {
+                items(accounts, key = { it.key }) { account ->
+                    val look = AccountLooks.read(context, account.userId)
+                    // The saved name until it is known: the ID's local part.
+                    val name = (if (account.active) own?.name else null) ?: look?.name ?: account.userId.removePrefix("@").substringBefore(':')
+                    val picture = (if (account.active) ownKey else null) ?: look?.avatarKey
+                    val fill = (if (account.active) Palette.Accent else look?.accent?.let { Color(it) })
+                    val ink = fill?.let { onColour(it) } ?: MaterialTheme.colorScheme.onSurface
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                            .then(if (fill != null) Modifier.background(fill) else Modifier)
+                            // One stop for TalkBack ("alice, @alice:localhost, selected"): a selectable row, the current account selected.
+                            .selectable(selected = account.active, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(account) })
+                            .padding(horizontal = Space.lg, vertical = Space.sm)
+                            .testTag("account-row-${account.userId}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.lg),
+                    ) {
+                        Avatar(if (account.active) own?.avatar else null, name, Size.avatar, key = picture, userId = account.userId)
+                        Column(Modifier.weight(1f)) {
+                            Text(name, color = ink, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(account.userId, color = ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        if (account.active) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, tint = ink)
+                    }
+                }
+            }
+            ListRow(t("Add an account"), "account-add", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_add) }) { onClose(); model.beginAddAccount() }
+            ListRow(t("Sign out"), "account-sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }) { onClose(); model.askSignOut() }
+        }
+    }
+}
+
+/** The switcher and what it asks first: with a call going, switching ends it, said plainly (#628). */
+@Composable
+fun AccountSwitcherHost(model: AppModel) {
+    val open by model.accountSheetOpen.collectAsState()
+    val ask by model.switchCallAsk.collectAsState()
+    if (ask) {
+        ConfirmDialog(
+            t("Switch account"), text = t("A call is going. Switching accounts ends the call."), textTag = "switch-call-text",
+            confirm = t("End the call and switch"), confirmTag = "switch-call-confirm", onConfirm = { model.confirmSwitchWithCall() }, onDismiss = { model.cancelSwitchCall() }, danger = true,
+        )
+    }
+    if (open) AccountSwitcherSheet(model) { model.closeAccountSheet() }
+}

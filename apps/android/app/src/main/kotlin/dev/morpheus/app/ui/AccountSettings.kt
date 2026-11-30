@@ -78,5 +78,6 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
     manage?.let { url ->
         OutlinedButton({ context.openLink(url)?.let { say(it, "settings-error") } }, Modifier.padding(horizontal = Space.lg).testTag("manage-account")) { Text(t("Manage account")) }
     }
+    OutlinedButton({ app.openAccountSwitcher() }, Modifier.padding(horizontal = Space.lg).testTag("settings-switch-account")) { Text(t("Switch account")) }
     Button({ app.askSignOut() }, Modifier.padding(horizontal = Space.lg).testTag("settings-sign-out")) { Text(t("Sign out")) }
 }
