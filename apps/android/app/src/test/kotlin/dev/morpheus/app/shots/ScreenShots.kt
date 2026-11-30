@@ -81,8 +81,8 @@ class ScreenShots(private val light: Boolean) {
     private fun shoot(name: String, content: @Composable () -> Unit) {
         Palette.useScheme(if (light) lightColorScheme() else darkColorScheme(), light)
         compose.setContent { MorpheusTheme { content() } }
-        // CI draws a pixel or two differently from the machine that recorded the pictures (anti-aliasing: 0 to 2 pixels of 1.5 million);
-        // PictureTolerance.CHANGE allows about 30 of them, a 1 dp shift of an icon or a changed colour is hundreds (PictureToleranceTest).
+        // CI draws a pixel or two differently from the machine that recorded the pictures (anti-aliasing: up to 50 pixels of 1.5 million, room_list);
+        // PictureTolerance.CHANGE allows about 146, a 1 dp shift of an icon or a changed colour is many hundreds (PictureToleranceTest).
         compose.onRoot().captureRoboImage("src/test/screenshots/$name-$mode.png", roborazziOptions = RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = PictureTolerance.CHANGE)))
         assertTouchTargets()
         // The Accessibility Test Framework over the same screen: touch targets of 48 dp, text and image contrast,
