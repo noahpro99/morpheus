@@ -12,3 +12,4 @@
 /dev/homeserver/data-phone
 /dev/homeserver/state-phone
 /.e2e
+/apps/android/.kotlin/
