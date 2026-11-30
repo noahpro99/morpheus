@@ -100,6 +100,7 @@ struct RoomView: View {
     /// Set once the person has scrolled: older messages are loaded by scrolling up to them, never as the room opens (a page asked for
     /// while it opens holds up the send of the first message behind it).
     @State private var scrolled = false
+    @State private var viewport: CGFloat = 0
     @FocusState private var composing: Bool
     let roomId: String
     let title: String
@@ -128,9 +129,11 @@ struct RoomView: View {
                     }
                 }
                 .padding(.horizontal)
-                .modifier(LoadsWhenNearTheTop(scrolled: $scrolled, rowCount: room.rows.count) { Task { await room.loadOlder() } })
+                .modifier(LoadsWhenNearTheTop(scrolled: $scrolled, rowCount: room.rows.count, viewport: viewport) { Task { await room.loadOlder() } })
             }
             .coordinateSpace(name: "timeline")
+            .background(GeometryReader { proxy in Color.clear.preference(key: ViewportKey.self, value: proxy.size.height) })
+            .onPreferenceChange(ViewportKey.self) { viewport = $0 }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("timeline")
@@ -383,46 +386,66 @@ extension TimelineRow {
     }
 }
 
-/// Where the top of the timeline's content is, in the scroll view's coordinates (0 at the top; negative as it is scrolled away).
-private struct ContentTopKey: PreferenceKey {
+/// Where the timeline's content is, in the scroll view's coordinates: its top (0 at the top; negative as it is scrolled away) and its height.
+private struct ContentMetrics: Equatable {
+    var top: CGFloat = 0
+    var height: CGFloat = 0
+}
+
+private struct ContentMetricsKey: PreferenceKey {
+    static let defaultValue = ContentMetrics()
+    static func reduce(value: inout ContentMetrics, nextValue: () -> ContentMetrics) { value = nextValue() }
+}
+
+/// The height of the timeline's scroll view.
+private struct ViewportKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
-/// Asks for the page before the first message whenever the person is within 300 pt of the top of the timeline, and again when a page has
-/// arrived and the top is still near (the row onAppear fires once per row and was lost after the first page on the CI runner). Reads
-/// the content's offset with a preference, which works on every iOS version the app supports (17 and later).
+/// Asks for the page before the first message when the person is within 300 pt of the top of the timeline and has scrolled, and again when
+/// a page has arrived and the top is still near. When the messages do not even fill the screen there is nothing to scroll: once the room has
+/// settled (it is not asked at once, a send during the opening must not queue behind it) the page is asked for by itself. The content's
+/// offset is read with a preference, which works on every iOS version the app supports (17 and later).
 private struct LoadsWhenNearTheTop: ViewModifier {
     @Binding var scrolled: Bool
     let rowCount: Int
+    let viewport: CGFloat
     let load: () -> Void
-    @State private var near = false
+    @State private var metrics = ContentMetrics()
     @State private var shownAt = Date()
     @State private var firstTop: CGFloat?
+    @State private var settled = false
+
+    private var near: Bool { metrics.top > -300 }
+    private var fits: Bool { metrics.height > 0 && viewport > 0 && metrics.height <= viewport }
+    private var wantsMore: Bool { near && (scrolled || (settled && fits)) }
 
     func body(content: Content) -> some View {
         content
             .background(GeometryReader { proxy in
-                Color.clear.preference(key: ContentTopKey.self, value: proxy.frame(in: .named("timeline")).minY)
+                let frame = proxy.frame(in: .named("timeline"))
+                Color.clear.preference(key: ContentMetricsKey.self, value: ContentMetrics(top: frame.minY, height: frame.height))
             })
-            .onPreferenceChange(ContentTopKey.self) { top in
+            .onPreferenceChange(ContentMetricsKey.self) { now in
+                let wasNear = near
+                metrics = now
                 // The person has scrolled when the content moved after the room settled (it lays out and anchors to the bottom while
                 // it opens): no gesture is added on top of the timeline, which would compete with the system's edge swipe back.
                 if Date().timeIntervalSince(shownAt) > 1.5 {
-                    if let firstTop, abs(top - firstTop) > 40, !scrolled { scrolled = true }
-                    if firstTop == nil { firstTop = top }
+                    if let firstTop, abs(now.top - firstTop) > 40, !scrolled { scrolled = true }
+                    if firstTop == nil { firstTop = now.top }
                 }
-                let now = top > -300
-                guard now != near else { return }
-                near = now
-                Marks.mark("near the top of the timeline: \(now) (scrolled \(scrolled))")
-                if now, scrolled { load() }
+                if near != wasNear { Marks.mark("near the top of the timeline: \(near) (scrolled \(scrolled), fits \(fits))") }
+                if near, !wasNear, wantsMore { load() }
             }
-            .onChange(of: scrolled) { _, now in
-                if now, near { load() }
+            .task {
+                try? await Task.sleep(for: .seconds(2))
+                settled = true
+                Marks.mark("the room has settled: content \(Int(metrics.height)) pt in a view of \(Int(viewport)) pt")
+                if wantsMore { load() }
             }
-            .onChange(of: rowCount) { _, _ in
-                if near, scrolled { load() }
-            }
+            .onChange(of: scrolled) { _, _ in if wantsMore { load() } }
+            .onChange(of: rowCount) { _, _ in if wantsMore { load() } }
     }
 }
