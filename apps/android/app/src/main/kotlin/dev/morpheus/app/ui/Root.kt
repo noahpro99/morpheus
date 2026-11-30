@@ -3,6 +3,8 @@ package dev.morpheus.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.CircularProgressIndicator
@@ -96,13 +98,7 @@ private fun RootContent(model: AppModel) {
                     val callOpen by model.calls.open.collectAsState()
                     val releasing by model.calls.releasing.collectAsState()
                     val going = call
-                    // ONE floating window (#632), moved between where it is drawn (movable content keeps it: it is not thrown away and made again, so its
-                    // video does not restart): in the lists' layer once the call is closed, and over the call screen from the moment it is let go.
-                    val floatContent = remember(model.calls) {
-                        androidx.compose.runtime.movableContentOf<androidx.compose.foundation.layout.BoxScope, uniffi.morpheus_ffi.CallSnapshot, Boolean> { scope, snap, top ->
-                            with(scope) { FloatingCall(model.calls, snap, onTop = top) }
-                        }
-                    }
+                    var bannerH by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
                     val inPip by model.calls.pip.collectAsState()
                     if (going != null && inPip) PipCall(model.calls, going)
                     else Box(Modifier.fillMaxSize()) {
@@ -115,7 +111,7 @@ private fun RootContent(model: AppModel) {
                     androidx.compose.foundation.layout.Column(
                         Modifier.fillMaxSize().then(if (covered) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier),
                     ) {
-                        if (!restoring) OfflineBanner(model)
+                        if (!restoring) Box(Modifier.onSizeChanged { bannerH = it.height }) { OfflineBanner(model) }
                         Box(Modifier.weight(1f)) {
                             // The room covers the lists and the lists under it stay exactly where they are (they are only drawn while the room is
                             // moving or not open; #394). It comes from its own edge (a DM from the left, a channel from the right: the way the finger
@@ -157,17 +153,20 @@ private fun RootContent(model: AppModel) {
                                 ) { RoomScreen(model, shownRoom) }
                             }
                             RoomPageHost(model)
-                            if (going != null && !callOpen && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) floatContent(this, going, false)
                             if (switcherOpen) SwipeBack(Modifier.fillMaxSize()) { QuickFind(model) }
                         }
                     }
                     if (covered && going != null) Box(Modifier.fillMaxSize()) {
                         CallScreen(model.calls, going) { model.openRoomWhenKnown(going.roomId); model.calls.show(false) }
                     }
-                    // Let go by a swipe down, the call screen takes its time to slide away: the one floating window is drawn over it from the release, not
-                    // under it where it cannot be seen until the slide ends (back has no slide).
-                    if (releasing && callOpen && going != null && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) Box(Modifier.fillMaxSize()) {
-                        floatContent(this, going, true)
+                    // The ONE floating window (#632): drawn over the call screen, so it is there from the moment the call is let go (the slide of the call screen
+                    // under it cannot hide it, and it is not made again when the slide ends: its video does not restart), and over the lists once the call is closed.
+                    // Laid out as the lists' area is (below the offline bar), so it rests where it always did.
+                    if (going != null && (!callOpen || releasing) && !switcherOpen && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) {
+                        Column(Modifier.fillMaxSize()) {
+                            androidx.compose.foundation.layout.Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { bannerH.toDp() }))
+                            Box(Modifier.weight(1f)) { FloatingCall(model.calls, going, onTop = true) }
+                        }
                     }
                     }
                 }
