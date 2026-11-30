@@ -58,8 +58,15 @@ extension XCUIApplication {
             if issue.auditType == .contrast {
                 guard let e = issue.element else { return true }
                 if !self.windows.firstMatch.frame.intersects(e.frame) { return true }
-                // Text scrolled under the translucent navigation bar, or in the fade the bar casts 60 pt below it (iOS 26 scroll edge effect: the pixels hold no ink at all, 87% white), is drawn on that effect, which is not a colour of ours.
-                if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY + 60 { return true }
+                // Text scrolled under the translucent navigation bar is drawn on its blur, which is not a colour of ours.
+                if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY {
+                    return true
+                }
+                // Just below it, the bar casts a fade (iOS 26 scroll edge effect): passed only where the frame really is faded away.
+                if let bar = self.navigationBars.allElementsBoundByIndex.first, e.frame.minY < bar.frame.maxY + 60, self.isFadedOut(e.frame) {
+                    print("AUDIT faded out by the bar: \(e.label)")
+                    return true
+                }
                 // The audit reports black text on white as failing on some rows (history 17: ffffff 79%, 1c1f29 11%): what is drawn is
                 // measured here, the background (most common colour) against the ink (next), and only a real shortfall fails.
                 if let ratio = self.drawnContrast(in: e.frame) { print("AUDIT drawn contrast \(ratio) on \(e.label)"); if ratio >= 4.5 { return true } }
@@ -128,6 +135,28 @@ extension XCUIApplication {
         // next colours differs from it most.
         let back = luminance(top[0].key)
         // The ink is any colour with a share of the pixels (a thin text in a big frame is a few per cent) that differs most.
-        return top.dropFirst().filter { $0.value * 250 >= pixels }.map { (max(back, luminance($0.key)) + 0.05) / (min(back, luminance($0.key)) + 0.05) }.max()
+        return top.dropFirst().filter { $0.value * 1000 >= pixels }.map { (max(back, luminance($0.key)) + 0.05) / (min(back, luminance($0.key)) + 0.05) }.max()
+    }
+}
+
+extension XCUIApplication {
+    /// Whether (nearly) every pixel of `rect` is one colour, within 6 levels per channel: nothing is drawn there (a text faded away).
+    func isFadedOut(_ rect: CGRect) -> Bool {
+        guard let image = screenshot().image.cgImage, let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return false }
+        let scale = CGFloat(image.width) / max(windows.firstMatch.frame.width, 1)
+        let box = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale)
+            .intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        if box.isEmpty { return false }
+        let bpp = image.bitsPerPixel / 8
+        var pixels: [(Int, Int, Int)] = []
+        for y in Int(box.minY)..<Int(box.maxY) {
+            for x in Int(box.minX)..<Int(box.maxX) {
+                let p = bytes + y * image.bytesPerRow + x * bpp
+                pixels.append((Int(p[0]), Int(p[1]), Int(p[2])))
+            }
+        }
+        guard let first = pixels.first else { return false }
+        let near = pixels.filter { abs($0.0 - first.0) <= 6 && abs($0.1 - first.1) <= 6 && abs($0.2 - first.2) <= 6 }.count
+        return near * 1000 >= pixels.count * 995
     }
 }

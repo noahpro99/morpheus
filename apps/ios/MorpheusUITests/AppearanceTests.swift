@@ -10,9 +10,15 @@ final class AppearanceTests: XCTestCase {
         ("accessibility-xxxl", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]),
     ]
 
-    func testSignInAndListsInEveryAppearance() throws {
+    // One test per appearance: each signs in twice and audits two screens, which is more than a minute on the runner, and all three in one
+    // test went past the 4 minute allowance of a test.
+    func testSignInAndListsInLight() throws { try check(configurations[0]) }
+    func testSignInAndListsInDark() throws { try check(configurations[1]) }
+    func testSignInAndListsInTheLargestTextSize() throws { try check(configurations[2]) }
+
+    private func check(_ configuration: (name: String, args: [String])) throws {
         continueAfterFailure = false
-        for configuration in configurations {
+        do {
             let app = XCUIApplication()
             app.launchArguments += ["-reset"] + configuration.args
             app.launchEnvironment["MORPHEUS_HOMESERVER"] = "http://localhost:8008"

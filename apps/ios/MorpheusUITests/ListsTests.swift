@@ -29,7 +29,7 @@ final class ListsTests: MorpheusTestCase {
         XCTAssertTrue(app.buttons["room-general"].waitForExistence(timeout: 10) || app.staticTexts["general"].waitForExistence(timeout: 10))
         // The system's edge swipe.
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
+        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
         let back = app.buttons["server-Test Server"].waitForExistence(timeout: 10)
         print("EDGESWIPE servers back=\(back) channel exists=\(app.buttons["room-general"].exists) hittable=\(app.buttons["room-general"].exists ? app.buttons["room-general"].isHittable : false)")
         XCTAssertTrue(back, "back on the servers list")
