@@ -166,8 +166,9 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         keep("room", room.id)
         rememberRecent(room.id)
         // Opening a room reads it (#595): at once, as far as the list knows, from here (not from the screen: a quick back must not lose it).
-        // The room's own receipt follows as its rows arrive.
-        viewModelScope.launch { try { morpheus.readOpened(room.id) } catch (_: Exception) {} }
+        // The room's own receipt follows as its rows arrive. A chat that is only being peeked at (a swipe still under the finger, which may
+        // turn back) is not read: [commitPeek] reads it if the finger lets go and it stays.
+        if (!peekingNow) viewModelScope.launch { try { morpheus.readOpened(room.id) } catch (_: Exception) {} }
         val record = uniffi.morpheus_ffi.lastChatsOpened(_lastChats.value, room.id, room.isDm, if (room.isDm) null else serverOf(room.id))
         keep("last-chats", record)
         _lastChats.value = record
@@ -636,11 +637,29 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     fun peekChat(roomId: String): Boolean {
         val bar = sidebar.value ?: return false
         val room = bar.scopes.flatMap { it.sections }.flatMap { it.rooms }.firstOrNull { it.id == roomId } ?: return false
-        open(room)
-        return _room.value?.id == roomId
+        peekingNow = true
+        try { open(room) } finally { peekingNow = false }
+        val opened = _room.value?.id == roomId
+        _peeking.value = opened
+        return opened
+    }
+
+    private var peekingNow = false
+    private val _peeking = MutableStateFlow(false)
+
+    /** A chat is being peeked at: its swipe is still under the finger, so nothing of it is read (not by the list, not by the screen's own receipt). */
+    val peeking: StateFlow<Boolean> = _peeking.asStateFlow()
+
+    /** The finger let go and the peeked chat stays: it is opened now, and read (#595, #633). */
+    fun commitPeek() {
+        val room = _room.value ?: return
+        if (!_peeking.value) return
+        _peeking.value = false
+        viewModelScope.launch { try { morpheus.readOpened(room.id) } catch (_: Exception) {} }
     }
 
     fun closeRoom() {
+        _peeking.value = false
         _room.value = null
         _warm.value = null
         keep("room", null)

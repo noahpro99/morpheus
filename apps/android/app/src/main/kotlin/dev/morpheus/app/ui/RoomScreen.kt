@@ -186,7 +186,9 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     val newest = (rows.lastOrNull { it is TimelineRow.Message } as? TimelineRow.Message)?.message?.key
     // Only while this room is the one open: one that is sliding out (it stays drawn a moment) reads nothing more.
     val openNow by app.openRoom.collectAsState()
-    LaunchedEffect(newest, openNow?.id == room.id) { if (newest != null && threadRoot == null && openNow?.id == room.id) model.markRead() }
+    // (Not while the chat is only peeked at, a swipe under the finger that may turn back: it is read once the finger lets go and it stays, #633.)
+    val peeking by app.peeking.collectAsState()
+    LaunchedEffect(newest, openNow?.id == room.id, peeking) { if (newest != null && threadRoot == null && openNow?.id == room.id && !peeking) model.markRead() }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { dev.morpheus.app.AppState.stage("room_laid_out") }.drawWithContent { dev.morpheus.app.AppState.stage("room_draw"); drawContent(); dev.morpheus.app.AppState.stage("room_drawn") }) {
         if (searching) SwipeBack(Modifier.fillMaxSize()) { SearchPanel(model) { id ->
