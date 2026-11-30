@@ -1248,6 +1248,7 @@ object AppState {
     @Volatile var floatRestTop = 0f
     @Volatile var floatTaps = 0
     @Volatile var floatTrace = ""
+    @Volatile var callSlideLog = ""
     @Volatile var floatAreaH = 0
     @Volatile var floatOriginY = 0f
     @Volatile var floatAvoid = -1f
