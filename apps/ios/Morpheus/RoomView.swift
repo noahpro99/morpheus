@@ -128,11 +128,8 @@ struct RoomView: View {
                     }
                 }
                 .padding(.horizontal)
-                .modifier(LoadsWhenNearTheTop(enabled: scrolled, rowCount: room.rows.count) { Task { await room.loadOlder() } })
+                .modifier(LoadsWhenNearTheTop(scrolled: $scrolled, rowCount: room.rows.count) { Task { await room.loadOlder() } })
             }
-            .simultaneousGesture(DragGesture(minimumDistance: 10).onChanged { _ in
-                if !scrolled { scrolled = true; Task { await room.loadOlder() } }
-            })
             .coordinateSpace(name: "timeline")
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
@@ -396,10 +393,12 @@ private struct ContentTopKey: PreferenceKey {
 /// arrived and the top is still near (the row onAppear fires once per row and was lost after the first page on the CI runner). Reads
 /// the content's offset with a preference, which works on every iOS version the app supports (17 and later).
 private struct LoadsWhenNearTheTop: ViewModifier {
-    let enabled: Bool
+    @Binding var scrolled: Bool
     let rowCount: Int
     let load: () -> Void
     @State private var near = false
+    @State private var shownAt = Date()
+    @State private var firstTop: CGFloat?
 
     func body(content: Content) -> some View {
         content
@@ -407,14 +406,23 @@ private struct LoadsWhenNearTheTop: ViewModifier {
                 Color.clear.preference(key: ContentTopKey.self, value: proxy.frame(in: .named("timeline")).minY)
             })
             .onPreferenceChange(ContentTopKey.self) { top in
+                // The person has scrolled when the content moved after the room settled (it lays out and anchors to the bottom while
+                // it opens): no gesture is added on top of the timeline, which would compete with the system's edge swipe back.
+                if Date().timeIntervalSince(shownAt) > 1.5 {
+                    if let firstTop, abs(top - firstTop) > 40, !scrolled { scrolled = true }
+                    if firstTop == nil { firstTop = top }
+                }
                 let now = top > -300
                 guard now != near else { return }
                 near = now
-                Marks.mark("near the top of the timeline: \(now) (scrolled \(enabled))")
-                if now, enabled { load() }
+                Marks.mark("near the top of the timeline: \(now) (scrolled \(scrolled))")
+                if now, scrolled { load() }
+            }
+            .onChange(of: scrolled) { _, now in
+                if now, near { load() }
             }
             .onChange(of: rowCount) { _, _ in
-                if near, enabled { load() }
+                if near, scrolled { load() }
             }
     }
 }
