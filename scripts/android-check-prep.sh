@@ -23,15 +23,5 @@ cargo run -q "${flags[@]}" -p morpheus-ffi --features bindgen --bin uniffi-bindg
 # The tests load the library itself (the colour helpers) through JNA.
 mkdir -p "$out/lib" && cp "target/$profile/libmorpheus_ffi.so" "$out/lib/"
 
-stub=$out/stub
-rm -rf "$stub" && mkdir -p "$stub/src/livekit/org/webrtc" "$stub/classes"
-cat > "$stub/src/livekit/org/webrtc/ContextUtils.java" <<'J'
-package livekit.org.webrtc;
-public class ContextUtils {
-    public static void initialize(Object applicationContext) {}
-}
-J
-javac -d "$stub/classes" "$stub/src/livekit/org/webrtc/ContextUtils.java"
-(cd "$stub/classes" && jar cf "$out/libs/libwebrtc.jar" .)
-rm -rf "$stub"
+scripts/android-check-stub.sh "$out"
 echo "android checks prepared in $out"

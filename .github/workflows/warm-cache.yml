@@ -114,6 +114,9 @@ jobs:
   macos:
     runs-on: macos-latest
     timeout-minutes: 120
+    # Warming a cache is best effort: a macOS runner that GitHub cannot give ("The job was not acquired by Runner of type hosted", capacity,
+    # run 46435288510) must not fail the run; the next push warms it.
+    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:

@@ -68,24 +68,39 @@ jobs:
           path: target/android-checks
           key: android-bindings-${{ hashFiles('crates/ffi/**', 'crates/core/**', 'crates/view-model/**', 'crates/call/**', 'vendor/**', 'Cargo.lock', 'scripts/android-check-prep.sh') }}
 
+      # A restored entry that is not whole (a half-saved or emptied one) is built again, not trusted: Gradle failed twice on a cached,
+      # empty libwebrtc.jar. The stub jar itself is never cached: it is written fresh below, every run.
+      - name: Cached bindings whole?
+        id: whole
+        run: |
+          build=true
+          if [ "${{ steps.bindings.outputs.cache-hit }}" = true ] && scripts/android-check-verify.sh; then build=false; fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
       - name: Libraries
-        if: steps.bindings.outputs.cache-hit != 'true'
+        if: steps.whole.outputs.build == 'true'
         run: scripts/ci-linux-deps.sh
 
       - name: Rust
-        if: steps.bindings.outputs.cache-hit != 'true'
+        if: steps.whole.outputs.build == 'true'
         run: rustup show active-toolchain || rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
-        if: steps.bindings.outputs.cache-hit != 'true'
+        if: steps.whole.outputs.build == 'true'
         with:
           shared-key: android-ffi
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cache-workspace-crates: true
 
       - name: Kotlin bindings
-        if: steps.bindings.outputs.cache-hit != 'true'
+        if: steps.whole.outputs.build == 'true'
         run: scripts/android-check-prep.sh
+
+      # The WebRTC stub is written fresh every run (never trusted from a cache), then the whole set is checked: a run that fails here saves no cache.
+      - name: WebRTC stub, and the prepared files checked
+        run: |
+          scripts/android-check-stub.sh
+          scripts/android-check-verify.sh
 
       - name: Lint, compose-rules, our rules
         working-directory: apps/android
