@@ -251,6 +251,23 @@ pub fn dynamic_keys() -> Vec<&'static str> {
     keys.push(crate::release_notes::UNAVAILABLE);
     keys.extend(crate::diagnostics::translatable_labels());
     keys.extend(crate::toast::WHATS);
+    // Given to `t` from a constant, a conditional or a menu item built elsewhere, which the literal scan cannot see.
+    keys.extend([
+        crate::offline::BAR,
+        crate::locks::CUSTOM_RANGE,
+        "Type a number, like 30.",
+        "Choose a picture (PNG, JPEG, GIF or WebP) and give it a name.",
+        "Copy invite link",
+        "Hide video",
+        "Mute stream",
+        "Unmute stream",
+        "Mute for me",
+        "Unmute for me",
+        "Search everything",
+        "seconds",
+        "minutes",
+        "hours",
+    ]);
     // The transcript (transcript.rs) gives these to `tf_in` with a language code.
     keys.extend(["replying to %{name}", "[image: %{name}]", "[file: %{name}]", "[video: %{name}]", "[audio: %{name}]"]);
     keys
@@ -546,6 +563,16 @@ mod tests {
         for l in LANGUAGES.iter().filter(|l| l.code != SOURCE) {
             let stale: Vec<String> = locale(l.code).into_keys().filter(|k| !used.contains(k)).collect();
             assert!(stale.is_empty(), "{}.json has keys nothing uses:\n{}", l.code, stale.join("\n"));
+        }
+    }
+
+    /// `@name:server` once lost its `@name` in a Kotlin literal ("... like :server."), and the phone showed a broken example.
+    #[test]
+    fn a_matrix_id_example_in_a_key_keeps_its_local_part() {
+        for (key, file) in keys_used() {
+            if key.contains(":server") {
+                assert!(key.contains("@name:server"), "{key:?} ({file}) lost its @name");
+            }
         }
     }
 
