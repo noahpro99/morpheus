@@ -126,8 +126,8 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         val deadline = android.os.SystemClock.elapsedRealtime() + 3000
         while (letGo > 0 && app.floatVisibleMs < 0 && android.os.SystemClock.elapsedRealtime() < deadline) {
             androidx.compose.runtime.withFrameNanos { }
-            // Seen: drawn where it rests (not still springing in from elsewhere) and not under the call screen.
-            if (app.floatDrawnBottom > 0f && kotlin.math.abs(app.floatDrawnTop - app.floatRestTop) <= 4f && (!app.callPanelOpen || app.floatOnTop || app.callPanelTop >= app.floatDrawnBottom)) app.floatVisibleMs = android.os.SystemClock.elapsedRealtime() - letGo
+            // Seen: drawn where it belongs (over half of it on its resting place, not still on its way in from a corner) and not under the call screen.
+            if (app.floatDrawnBottom > 0f && (minOf(app.floatDrawnBottom, app.floatBottom) - maxOf(app.floatDrawnTop, app.floatRestTop)) >= (app.floatBottom - app.floatRestTop) * 0.5f && (!app.callPanelOpen || app.floatOnTop || app.callPanelTop >= app.floatDrawnBottom)) app.floatVisibleMs = android.os.SystemClock.elapsedRealtime() - letGo
                 app.floatNote = "panelOpen=${app.callPanelOpen} onTop=${app.floatOnTop} panelTop=${app.callPanelTop} drawn=${app.floatDrawnTop}..${app.floatDrawnBottom} rest=${app.floatRestTop}"
         }
     }
