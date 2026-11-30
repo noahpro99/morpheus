@@ -160,7 +160,9 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
             drop.animateTo(0f, Motion.release())
         }
     }
-    val release: (Float) -> Unit = { fling ->
+    val release: (Float) -> Unit = release@{ fling ->
+        // (One slide at a time: the drag ending and the fling after it both let go; the second must not be a second job nothing can cancel.)
+        if (slide?.isActive == true) return@release
         val goes = pulled[0] > height * 0.2f || fling > 1200f
         slide = scope.launch {
             if (goes && focused != null) {
