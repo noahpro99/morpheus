@@ -202,6 +202,14 @@ impl RoomTimeline {
 
 #[uniffi::export]
 impl Morpheus {
+    /// A room was opened (#595): read it at once, as far as the room list knows (the timeline's own receipt follows as its rows come).
+    /// True when a receipt went.
+    pub async fn read_opened(&self, room_id: String) -> Result<bool, FfiError> {
+        let session = self.session()?;
+        let id = morpheus_core::OwnedRoomId::try_from(room_id.as_str()).map_err(|_| failed(format!("{room_id} is not a room id")))?;
+        Ok(session.read_known(id).await?)
+    }
+
     /// Mark these rooms read (a list's "mark all read").
     pub async fn mark_rooms_read(&self, room_ids: Vec<String>) -> Result<(), FfiError> {
         let session = self.session()?;

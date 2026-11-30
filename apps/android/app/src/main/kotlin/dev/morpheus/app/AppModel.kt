@@ -165,6 +165,9 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         _room.value = room
         keep("room", room.id)
         rememberRecent(room.id)
+        // Opening a room reads it (#595): at once, as far as the list knows, from here (not from the screen: a quick back must not lose it).
+        // The room's own receipt follows as its rows arrive.
+        viewModelScope.launch { try { morpheus.readOpened(room.id) } catch (_: Exception) {} }
         val record = uniffi.morpheus_ffi.lastChatsOpened(_lastChats.value, room.id, room.isDm, if (room.isDm) null else serverOf(room.id))
         keep("last-chats", record)
         _lastChats.value = record

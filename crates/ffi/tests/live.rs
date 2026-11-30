@@ -1417,3 +1417,126 @@ async fn a_send_is_not_held_up_by_a_back_pagination_in_flight() {
         assert!(echo <= Duration::from_millis(200), "the local echo took {echo:?} (the pagination ran {paging:?})");
     assert!(confirmed <= Duration::from_secs(2), "the server had the message after {confirmed:?}");
 }
+
+/// Opening a room reads it at once, before its timeline has come (#595): `read_opened` sends the receipt for the newest event the list
+/// knows; a room with nothing unread gets none; a room marked unread by hand is read by it, as an open always did.
+#[tokio::test]
+async fn opening_a_room_reads_what_the_list_knows_without_its_timeline() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        return;
+    };
+    use matrix_sdk::ruma::events::room::message::RoomMessageEventContent;
+    let (_d1, alice) = signed_in(&homeserver, "alice").await;
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = alice.watch_sidebar(sidebar).await.expect("sidebar");
+    let id = alice.create_room(format!("ffi opened {}", std::process::id()), String::new()).await.expect("create");
+    let unread_of = |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).find(|r| r.id == id).map(|r| r.unread);
+    until(&mut sidebar_rx, "the room", |s: &Sidebar| unread_of(s).is_some()).await;
+    // Nothing unread: no receipt.
+    assert!(!alice.read_opened(id.clone()).await.expect("read"), "nothing unread: nothing sent");
+
+    let bob = bob_client(&homeserver).await;
+    let room_id: matrix_sdk::ruma::OwnedRoomId = id.as_str().try_into().expect("id");
+    bob.join_room_by_id(&room_id).await.expect("bob joins");
+    let syncing = bob.clone();
+    tokio::spawn(async move { let _ = syncing.sync(matrix_sdk::config::SyncSettings::default()).await; });
+    let theirs = bob.get_room(&room_id).expect("room");
+    theirs.send(RoomMessageEventContent::text_plain("read on open")).await.expect("send");
+    until(&mut sidebar_rx, "unread", |s: &Sidebar| unread_of(s).unwrap_or(0) >= 1).await;
+    // The timeline is never opened: the list alone knows the event.
+    assert!(alice.read_opened(id.clone()).await.expect("read"), "a receipt went");
+    until(&mut sidebar_rx, "read", |s: &Sidebar| unread_of(s) == Some(0)).await;
+    // And the other person sees it.
+    let (rows, mut bob_rows) = Feed::new();
+    let (_d2, bob_app) = signed_in(&homeserver, "bob").await;
+    let (bob_sidebar, mut bob_sidebar_rx) = Feed::new();
+    let _bs = bob_app.watch_sidebar(bob_sidebar).await.expect("bob's sidebar");
+    until(&mut bob_sidebar_rx, "bob's room", |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).any(|r| r.id == id)).await;
+    let _bobs = bob_app.open_room(id.clone(), rows).await.expect("bob opens");
+    until(&mut bob_rows, "alice's receipt", |rows: &Vec<TimelineRow>| {
+        rows.iter().any(|row| matches!(row, TimelineRow::Message { message } if matches!(&message.body, MessageBody::Text { text, .. } if text == "read on open") && !message.read_by.is_empty()))
+    })
+    .await;
+}
+
+/// A room marked unread by hand is read by an open, as it always was (the SDK clears the flag with the receipt); an open of a room with
+/// nothing unread and no flag sends nothing (#595).
+#[tokio::test]
+async fn opening_a_room_marked_unread_clears_the_flag_and_an_unflagged_one_sends_nothing() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        return;
+    };
+    use matrix_sdk::ruma::{api::client::room::create_room, events::room::message::RoomMessageEventContent};
+    let (_d, alice) = signed_in(&homeserver, "alice").await;
+    let other = matrix_sdk::Client::builder().homeserver_url(&homeserver).build().await.expect("client");
+    other.matrix_auth().login_username("alice", "alice-password").send().await.expect("alice's other device");
+    let mut request = create_room::v3::Request::new();
+    request.name = Some(format!("ffi flagged {}", std::process::id()));
+    let room = other.create_room(request).await.expect("create");
+    room.send(RoomMessageEventContent::text_plain("something to have read")).await.expect("send");
+    let id = room.room_id().to_string();
+    // Her own message is no unread, and no flag is set: nothing is sent (waiting for the room to come to the app).
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        match alice.read_opened(id.clone()).await {
+            Ok(sent) => {
+                assert!(!sent, "no unread and no flag: nothing sent");
+                break;
+            }
+            Err(_) if std::time::Instant::now() < deadline => tokio::time::sleep(Duration::from_millis(500)).await,
+            Err(e) => panic!("the room never came to the app: {e}"),
+        }
+    }
+    // Marked unread on her other device: the app is told, and the open reads it.
+    room.set_unread_flag(true).await.expect("flag");
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        if alice.read_opened(id.clone()).await.expect("read") {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "the flag never reached the app");
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    other.sync_once(matrix_sdk::config::SyncSettings::default().timeout(Duration::from_secs(5))).await.expect("sync");
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while room.is_marked_unread() {
+        assert!(std::time::Instant::now() < deadline, "the open cleared the flag");
+        other.sync_once(matrix_sdk::config::SyncSettings::default().timeout(Duration::from_secs(3))).await.expect("sync");
+    }
+}
+
+/// A message that comes in while an open is being read is not read unseen (#595): the open starts, another person posts at once, and the
+/// late message stays unread whichever came first.
+#[tokio::test]
+async fn a_message_that_comes_in_while_an_open_is_read_stays_unread() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        return;
+    };
+    use matrix_sdk::ruma::events::room::message::RoomMessageEventContent;
+    let (_d1, alice) = signed_in(&homeserver, "alice").await;
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = alice.watch_sidebar(sidebar).await.expect("sidebar");
+    let id = alice.create_room(format!("ffi late {}", std::process::id()), String::new()).await.expect("create");
+    let unread_of = |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).find(|r| r.id == id).map(|r| r.unread);
+    until(&mut sidebar_rx, "the room", |s: &Sidebar| unread_of(s).is_some()).await;
+    let bob = bob_client(&homeserver).await;
+    let room_id: matrix_sdk::ruma::OwnedRoomId = id.as_str().try_into().expect("id");
+    bob.join_room_by_id(&room_id).await.expect("bob joins");
+    let syncing = bob.clone();
+    tokio::spawn(async move { let _ = syncing.sync(matrix_sdk::config::SyncSettings::default()).await; });
+    let theirs = bob.get_room(&room_id).expect("room");
+    theirs.send(RoomMessageEventContent::text_plain("seen at the open")).await.expect("send");
+    until(&mut sidebar_rx, "unread", |s: &Sidebar| unread_of(s).unwrap_or(0) >= 1).await;
+    // The open is read while the next message is posted.
+    let (_, late) = tokio::join!(alice.read_opened(id.clone()), theirs.send(RoomMessageEventContent::text_plain("late, never seen")));
+    late.expect("late message");
+    // Settle: the late message is unread in the list, however the two interleaved.
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    let mut seen = 0;
+    while let Ok(s) = sidebar_rx.try_recv() {
+        seen = unread_of(&s).unwrap_or(seen);
+    }
+    if seen < 1 {
+        until(&mut sidebar_rx, "the late message is unread", |s: &Sidebar| unread_of(s).unwrap_or(0) >= 1).await;
+    }
+}

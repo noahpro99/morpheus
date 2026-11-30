@@ -141,6 +141,62 @@ impl Session {
         })
     }
 
+    /// Opening a room reads it (#595), whether or not its timeline has come: send the read and fully-read receipts for the newest event the
+    /// room list already knows, as it is now (never a later one: what comes in after is read as it is seen). Does nothing for a room whose newest
+    /// known event is already read (a receipt must not go back past a newer one) or with no known event. The flag a person set (marked unread) goes as it
+    /// does for any receipt: the SDK clears it.
+    pub fn read_known(&self, room_id: OwnedRoomId) -> CoreFuture<bool> {
+        let room = self.room(&room_id);
+        self.core.run(async move {
+            use matrix_sdk::ruma::{api::client::receipt::create_receipt::v3::ReceiptType, events::receipt::ReceiptThread};
+            let room = room?;
+            let started = crate::rt::Instant::now();
+            let latest = room.latest_event();
+            let Some(event_id) = latest.event_id() else {
+                // The SDK has not worked out a latest event for this room (it does so only for rooms it listens to): what it does know is that
+                // something is unread. A timeline of its own, never shown, finds the newest event and marks it.
+                if room.num_unread_messages() == 0 && room.num_unread_mentions() == 0 && !room.is_marked_unread() {
+                    return Ok(false);
+                }
+                // What was unread when the room was opened: a message that comes in while the timeline is made was not seen by anyone, so if the
+                // count moved, nothing is marked (left unread, not read unseen); the screen's own receipt reads what it shows.
+                use matrix_sdk_ui::timeline::RoomExt as _;
+                let (messages, mentions) = (room.num_unread_messages(), room.num_unread_mentions());
+                let timeline = room.timeline().await?;
+                if room.num_unread_messages() != messages || room.num_unread_mentions() != mentions {
+                    return Ok(false);
+                }
+                let sent = timeline.mark_as_read(ReceiptType::Read).await?;
+                timeline.mark_as_read(ReceiptType::FullyRead).await.ok();
+                let flagged = room.is_marked_unread();
+                if flagged {
+                    room.set_unread_flag(false).await?;
+                }
+                keep_marked_unread(&room, started).await;
+                return Ok(sent || flagged);
+            };
+            // My own message is read by me.
+            if let matrix_sdk::latest_events::LatestEventValue::Remote(event) = &latest
+                && let Ok(Some(sender)) = event.raw().get_field::<matrix_sdk::ruma::OwnedUserId>("sender")
+                && room.client().user_id() == Some(&sender)
+            {
+                return Ok(false);
+            }
+            // A receipt must not go back: nothing is sent when mine is already on that event, or newer than it (and nothing is flagged).
+            if !room.is_marked_unread()
+                && let Some(me) = room.client().user_id()
+                && let Ok(Some((seen, receipt))) = room.load_user_receipt(matrix_sdk::ruma::events::receipt::ReceiptType::Read, &ReceiptThread::Unthreaded, me).await
+                && (seen == event_id || receipt.ts.zip(latest.timestamp()).is_some_and(|(read_at, sent_at)| read_at >= sent_at))
+            {
+                return Ok(false);
+            }
+            room.send_single_receipt(ReceiptType::Read, ReceiptThread::Unthreaded, event_id.clone()).await?;
+            room.send_single_receipt(ReceiptType::FullyRead, ReceiptThread::Unthreaded, event_id).await?;
+            keep_marked_unread(&room, started).await;
+            Ok(true)
+        })
+    }
+
     /// Send a copy of a message to another room: the same content, minus any
     /// reply or thread relation.
     pub fn forward(
