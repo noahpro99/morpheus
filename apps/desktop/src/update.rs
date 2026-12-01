@@ -17,7 +17,7 @@ use crate::{
     theme,
     view_model::{
         about::VERSION,
-        updates::{Action, CHECK_EVERY_SECS, Offer},
+        updates::{Action, CHECK_EVERY_SECS, Offer, UpdateDecision},
     },
 };
 
@@ -28,7 +28,10 @@ impl Shell {
             return;
         };
         cx.spawn(async move |this, cx| {
+            let mut startup = true;
             loop {
+                let is_startup = startup;
+                startup = false;
                 match session.check_for_update(VERSION).await {
                     Ok(UpdateStatus::Available {
                         version,
@@ -42,11 +45,7 @@ impl Shell {
                         };
                         let alive = this
                             .update(cx, |this, cx| {
-                                if this.update.as_ref() != Some(&offer) {
-                                    this.update = Some(offer);
-                                    this.update_later = false;
-                                    cx.notify();
-                                }
+                                this.handle_update_offer(offer, is_startup, false, cx);
                             })
                             .is_ok();
                         if !alive {
@@ -64,6 +63,86 @@ impl Shell {
         .detach();
     }
 
+    /// Handle an available update offer according to whether this is startup,
+    /// whether the user asked, and platform/safety guards.
+    pub fn handle_update_offer(
+        &mut self,
+        offer: Offer,
+        is_startup: bool,
+        asked: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let has_override = std::env::var_os("MORPHEUS_UPDATE_FEED").is_some()
+            || std::env::var_os("MORPHEUS_UPDATE_URL").is_some();
+        let suppress_auto = !has_override
+            && (std::env::var_os("MORPHEUS_E2E_PORT").is_some()
+                || cfg!(debug_assertions)
+                || cfg!(feature = "e2e"));
+        let installs = morpheus_core::installs_updates();
+        let decision = offer.decide(
+            installs,
+            is_startup,
+            asked,
+            self.update_attempted || self.update_busy,
+            suppress_auto,
+        );
+        if self.update.as_ref() != Some(&offer) {
+            self.update = Some(offer.clone());
+            self.update_later = false;
+            cx.notify();
+        }
+        match decision {
+            UpdateDecision::AutoInstall(download) => {
+                self.toast(
+                    crate::view_model::i18n::tf(
+                        "Updating to Morpheus %{version}…",
+                        &[("version", &offer.version)],
+                    ),
+                    cx,
+                );
+                self.install_update(download, cx);
+            }
+            UpdateDecision::Install(download) => {
+                self.toast(
+                    crate::view_model::i18n::tf(
+                        "Updating to Morpheus %{version}…",
+                        &[("version", &offer.version)],
+                    ),
+                    cx,
+                );
+                self.install_update(download, cx);
+            }
+            UpdateDecision::Download(target) => {
+                self.toast(
+                    crate::view_model::i18n::tf(
+                        "Morpheus %{version} is available",
+                        &[("version", &offer.version)],
+                    ),
+                    cx,
+                );
+                self.link_clicked(&target, cx);
+            }
+            UpdateDecision::ShowOffer(_) => {
+                if asked {
+                    self.toast(
+                        match &offer.url {
+                            Some(url) => crate::view_model::i18n::tf(
+                                "Morpheus %{version} is available: %{url}",
+                                &[("version", &offer.version), ("url", url)],
+                            ),
+                            None => crate::view_model::i18n::tf(
+                                "Morpheus %{version} is available",
+                                &[("version", &offer.version)],
+                            ),
+                        },
+                        cx,
+                    );
+                }
+            }
+            UpdateDecision::None => {}
+        }
+    }
+
     /// Update: install the download, then leave to the new version (it waits
     /// for this one to let go of the data).
     pub fn install_update(&mut self, download: String, cx: &mut Context<Self>) {
@@ -74,6 +153,7 @@ impl Shell {
             return;
         }
         self.update_busy = true;
+        self.update_attempted = true;
         self.toast(t("Downloading update…"), cx);
         cx.notify();
         let installing = session.install_update(download);

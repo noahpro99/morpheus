@@ -25,6 +25,21 @@ pub enum Action {
     None,
 }
 
+/// What to do with an available [`Offer`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UpdateDecision {
+    /// Automatically install this download on startup.
+    AutoInstall(String),
+    /// Install this download because the user explicitly asked.
+    Install(String),
+    /// Open the release/download link because the user explicitly asked on an install that doesn't replace itself.
+    Download(String),
+    /// Keep the offer visible in the UI (e.g. title bar button) without automatically applying it.
+    ShowOffer(Action),
+    /// No action.
+    None,
+}
+
 impl Offer {
     /// `installs`: the app's folder takes new files.
     pub fn action(&self, installs: bool) -> Action {
@@ -41,6 +56,43 @@ impl Offer {
         match link.filter(|link| !link.is_empty()) {
             Some(link) => Action::Download(link),
             None => Action::None,
+        }
+    }
+
+    /// Decide what action to take when an update offer is available.
+    ///
+    /// - `installs`: whether this install replaces itself with downloaded updates (writable install).
+    /// - `is_startup`: whether this check is on application startup.
+    /// - `asked`: whether the user manually asked to check for updates.
+    /// - `already_attempted`: whether an update attempt has already been made (or is in progress) during this session.
+    /// - `is_e2e`: whether running inside an e2e test environment without update testing enabled.
+    pub fn decide(
+        &self,
+        installs: bool,
+        is_startup: bool,
+        asked: bool,
+        already_attempted: bool,
+        is_e2e: bool,
+    ) -> UpdateDecision {
+        let action = self.action(installs);
+        match action {
+            Action::Install(download) => {
+                if asked {
+                    UpdateDecision::Install(download)
+                } else if is_startup && !is_e2e && !already_attempted {
+                    UpdateDecision::AutoInstall(download)
+                } else {
+                    UpdateDecision::ShowOffer(Action::Install(download))
+                }
+            }
+            Action::Download(target) => {
+                if asked {
+                    UpdateDecision::Download(target)
+                } else {
+                    UpdateDecision::ShowOffer(Action::Download(target))
+                }
+            }
+            Action::None => UpdateDecision::None,
         }
     }
 
@@ -93,5 +145,64 @@ mod tests {
         let o = offer(None, None);
         assert_eq!(o.headline(), "Morpheus 99.0.0 is available");
         assert!(o.detail(true).contains("restarts"));
+    }
+
+    #[test]
+    fn writable_install_auto_updates_on_startup() {
+        let o = offer(Some("https://r/release"), Some("https://r/app.zip"));
+        assert_eq!(
+            o.decide(true, true, false, false, false),
+            UpdateDecision::AutoInstall("https://r/app.zip".into())
+        );
+    }
+
+    #[test]
+    fn read_only_install_offers_page_link_on_startup() {
+        let o = offer(Some("https://r/release"), Some("https://r/app.zip"));
+        assert_eq!(
+            o.decide(false, true, false, false, false),
+            UpdateDecision::ShowOffer(Action::Download("https://r/release".into()))
+        );
+        // And when asked manually, it gives the download link directly:
+        assert_eq!(
+            o.decide(false, false, true, false, false),
+            UpdateDecision::Download("https://r/release".into())
+        );
+    }
+
+    #[test]
+    fn already_attempted_update_does_not_loop() {
+        let o = offer(Some("https://r/release"), Some("https://r/app.zip"));
+        assert_eq!(
+            o.decide(true, true, false, true, false),
+            UpdateDecision::ShowOffer(Action::Install("https://r/app.zip".into()))
+        );
+    }
+
+    #[test]
+    fn manual_check_asked_true_installs_even_if_already_attempted_or_not_startup() {
+        let o = offer(Some("https://r/release"), Some("https://r/app.zip"));
+        assert_eq!(
+            o.decide(true, false, true, true, false),
+            UpdateDecision::Install("https://r/app.zip".into())
+        );
+    }
+
+    #[test]
+    fn e2e_test_disables_auto_update_on_startup() {
+        let o = offer(Some("https://r/release"), Some("https://r/app.zip"));
+        assert_eq!(
+            o.decide(true, true, false, false, true),
+            UpdateDecision::ShowOffer(Action::Install("https://r/app.zip".into()))
+        );
+    }
+
+    #[test]
+    fn periodic_check_does_not_auto_install() {
+        let o = offer(Some("https://r/release"), Some("https://r/app.zip"));
+        assert_eq!(
+            o.decide(true, false, false, false, false),
+            UpdateDecision::ShowOffer(Action::Install("https://r/app.zip".into()))
+        );
     }
 }

@@ -13,7 +13,7 @@ use crate::{
     model::scope_for,
     room_preview::{Joined, RoomPreview},
     shell::Shell,
-    view_model::updates::{Action, Offer},
+    view_model::updates::Offer,
 };
 
 impl Shell {
@@ -140,33 +140,11 @@ impl Shell {
                     download,
                 }) => {
                     let offer = Offer {
-                        version: version.clone(),
-                        url: url.clone(),
-                        download: download.clone(),
+                        version,
+                        url,
+                        download,
                     };
-                    this.update = Some(offer.clone());
-                    this.update_later = false;
-                    cx.notify();
-                    let action = offer.action(morpheus_core::installs_updates());
-                    match action {
-                        Action::Install(download) if asked => {
-                            this.toast(crate::view_model::i18n::tf("Updating to Morpheus %{version}…", &[("version", &version.to_string())]), cx);
-                            this.install_update(download, cx);
-                        }
-                        Action::Download(target) if asked => {
-                            this.toast(crate::view_model::i18n::tf("Morpheus %{version} is available", &[("version", &version.to_string())]), cx);
-                            this.link_clicked(&target, cx);
-                        }
-                        _ => {
-                            this.toast(
-                                match &url {
-                                    Some(url) => crate::view_model::i18n::tf("Morpheus %{version} is available: %{url}", &[("version", &version.to_string()), ("url", &url.to_string())]),
-                                    None => crate::view_model::i18n::tf("Morpheus %{version} is available", &[("version", &version.to_string())]),
-                                },
-                                cx,
-                            );
-                        }
-                    }
+                    this.handle_update_offer(offer, false, asked, cx);
                 }
                 Err(err) => this.fail("update check", &err.to_string(), cx),
             })

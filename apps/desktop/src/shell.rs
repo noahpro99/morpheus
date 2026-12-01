@@ -282,6 +282,7 @@ pub struct Shell {
     /// The "What's new" popup is showing.
     pub whats_new: bool,
     pub update_busy: bool,
+    pub update_attempted: bool,
     /// A locked room that is open: its password box, the last refusal, whether
     /// a check runs, and whether the box should take the focus.
     pub lock_input: Option<(OwnedRoomId, Entity<TextInput>)>,
@@ -646,6 +647,7 @@ impl Shell {
             update_later: false,
             whats_new: false,
             update_busy: false,
+            update_attempted: false,
             lock_input: None,
             lock_error: None,
             lock_busy: false,
