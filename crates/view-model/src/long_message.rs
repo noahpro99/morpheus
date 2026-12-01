@@ -24,29 +24,36 @@ pub struct Collapse {
 }
 
 /// Lines `text` takes: each line break starts one, a long line wraps.
-fn text_lines(text: &str) -> usize {
+fn text_lines(text: &str, cols: usize) -> usize {
     text.split('\n')
-        .map(|line| line.chars().count().div_ceil(WRAP_COLS).max(1))
+        .map(|line| line.chars().count().div_ceil(cols).max(1))
         .sum()
 }
 
 /// The lines the blocks take, as estimated.
-pub fn estimated_lines(blocks: &[Block]) -> usize {
+pub fn estimated_lines(blocks: &[Block], cols: usize) -> usize {
     blocks
         .iter()
         .map(|block| match block {
-            Block::Para(para) => text_lines(&para.text),
-            Block::Pre(code) => text_lines(code.trim_end_matches('\n')),
-            Block::Quote(inner) => estimated_lines(inner),
-            Block::List { items, .. } => items.iter().map(|item| estimated_lines(item)).sum(),
+            Block::Para(para) => text_lines(&para.text, cols),
+            Block::Pre(code) => text_lines(code.trim_end_matches('\n'), cols),
+            Block::Quote(inner) => estimated_lines(inner, cols),
+            Block::List { items, .. } => items.iter().map(|item| estimated_lines(item, cols)).sum(),
             Block::Rule => 1,
         })
         .sum()
 }
 
+/// Columns a phone's message text wraps at.
+pub const PHONE_COLS: usize = 40;
 /// `Some` when a message made of `blocks` is drawn collapsed.
 pub fn collapse(blocks: &[Block]) -> Option<Collapse> {
-    let lines = estimated_lines(blocks);
+    collapse_at(blocks, WRAP_COLS)
+}
+
+/// `collapse` for text that wraps at `cols` columns (a phone: `PHONE_COLS`).
+pub fn collapse_at(blocks: &[Block], cols: usize) -> Option<Collapse> {
+    let lines = estimated_lines(blocks, cols);
     (lines > COLLAPSE_LINES).then_some(Collapse {
         lines,
         shown: SHOWN_LINES,
@@ -80,21 +87,28 @@ mod tests {
         let wall = "x".repeat(WRAP_COLS * (COLLAPSE_LINES + 1));
         assert!(collapse(&rich::plain(&wall)).is_some());
         let one = "x".repeat(WRAP_COLS);
-        assert_eq!(estimated_lines(&rich::plain(&one)), 1);
+        assert_eq!(estimated_lines(&rich::plain(&one), WRAP_COLS), 1);
     }
 
     #[test]
     fn code_blocks_and_lists_count_their_lines() {
         let code = vec![Block::Pre(lines(30))];
-        assert_eq!(estimated_lines(&code), 30);
+        assert_eq!(estimated_lines(&code, WRAP_COLS), 30);
         assert!(collapse(&code).is_some());
         let list = vec![Block::List {
             ordered: false,
             start: 1,
             items: (0..25).map(|_| rich::plain("item")).collect(),
         }];
-        assert_eq!(estimated_lines(&list), 25);
+        assert_eq!(estimated_lines(&list, WRAP_COLS), 25);
         assert!(collapse(&list).is_some());
+    }
+
+    #[test]
+    fn a_phone_wraps_sooner_so_a_shorter_text_collapses() {
+        let blocks = rich::plain(&"x".repeat(PHONE_COLS * (COLLAPSE_LINES + 1)));
+        assert_eq!(collapse(&blocks), None);
+        assert!(collapse_at(&blocks, PHONE_COLS).is_some());
     }
 
     #[test]

@@ -404,7 +404,7 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             _ => TextStyle::Normal,
         },
         collapsed_lines: if matches!(message.kind, MessageKind::Text { .. }) {
-            morpheus_view_model::long_message::collapse(&row.blocks).map(|c| c.shown as u32)
+            morpheus_view_model::long_message::collapse_at(&row.blocks, morpheus_view_model::long_message::PHONE_COLS).map(|c| c.shown as u32)
         } else {
             None
         },
