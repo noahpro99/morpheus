@@ -36,6 +36,7 @@ use crate::{
     media::{self, Avatars},
     message::{self, ActionHandler, LinkHandler, Pictures, RowAction},
     theme,
+    tooltip::TipExt as _,
     view_model::keys::{
         BANNER_RECOVERY, BANNER_TEXT, BANNER_TITLE, BANNER_VERIFY, KeyAccess, SettingsFocus,
         show_banner, undecryptable,
@@ -352,6 +353,10 @@ impl TimelineView {
                 // every row drawn is matched.
                 let index = async |members: Vec<morpheus_core::Member>,
                                    cx: &mut gpui::AsyncApp| {
+                    let mut profiles = HashMap::new();
+                    for m in &members {
+                        profiles.insert(m.user_id.to_string(), (Some(m.name.clone()), m.avatar.clone()));
+                    }
                     let people = cx
                         .background_executor()
                         .spawn(async move {
@@ -367,6 +372,7 @@ impl TimelineView {
                         })
                         .await;
                     this.update(cx, |this, cx| {
+                        this.profiles.extend(profiles);
                         this.people = people;
                         cx.notify();
                     })
@@ -1300,10 +1306,59 @@ impl TimelineView {
             Some(&self.actions),
         );
         // Who has read up to this message (#609), under it.
-        match self.seen.get(&row.message.unique_id).filter(|readers| !readers.is_empty()) {
+        let seen_readers = self.seen.get(&row.message.unique_id).filter(|readers| !readers.is_empty()).cloned();
+        match seen_readers {
             Some(readers) => {
-                let names: Vec<String> = readers.iter().map(|user| crate::streamer::name(user.localpart())).collect();
-                let line = crate::view_model::i18n::tf("Seen by %{names}", &[("names", &names.join(", "))]);
+                let max_visible = 5;
+                let visible_readers: Vec<_> = readers.iter().take(max_visible).cloned().collect();
+                let overflow = readers.len() > max_visible;
+                let overflow_count = readers.len() - max_visible;
+
+                let mut avatars_el = gpui::div()
+                    .flex()
+                    .items_center();
+
+                for (i, user) in visible_readers.into_iter().enumerate() {
+                    let user_str = user.as_str();
+                    let (name, avatar_ref) = self.profiles.get(user_str).cloned().unwrap_or_default();
+                    let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
+                    let streamer_name = crate::streamer::name(&name_str);
+
+                    let picture = avatar_ref.and_then(|m| self.picture_of(Some((user.clone(), None)), &m, (32, 32), cx));
+                    let av = div()
+                        .size(gpui::px(14.0))
+                        .rounded_full()
+                        .overflow_hidden()
+                        .border_1()
+                        .border_color(rgb(theme::bg_chat()))
+                        .child(crate::media::avatar(picture, &streamer_name, 14.0, None));
+
+                    let av_div = if i > 0 {
+                        av.ml(gpui::px(-4.0))
+                    } else {
+                        av
+                    };
+
+                    avatars_el = avatars_el.child(av_div);
+                }
+
+                if overflow {
+                    avatars_el = avatars_el.child(
+                        gpui::div()
+                            .ml(gpui::px(4.0))
+                            .text_size(gpui::px(0.75 * theme::REM))
+                            .text_color(gpui::rgb(theme::text_faint()))
+                            .child(format!("+{}", overflow_count))
+                    );
+                }
+
+                let all_names: Vec<String> = readers.iter().map(|user| {
+                    let (name, _) = self.profiles.get(user.as_str()).cloned().unwrap_or_default();
+                    let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
+                    crate::streamer::name(&name_str)
+                }).collect();
+                let line = crate::view_model::i18n::tf("Seen by %{names}", &[("names", &all_names.join(", "))]);
+
                 gpui::div()
                     .w_full()
                     .flex()
@@ -1315,11 +1370,17 @@ impl TimelineView {
                             .flex()
                             .justify_end()
                             .px(gpui::px(16.0))
-                            .text_size(gpui::px(0.75 * theme::REM))
-                            .text_color(gpui::rgb(theme::text_faint()))
-                            .child(line.clone())
-                            .e2e("div", "read-by")
-                            .text(line),
+                            .mt(gpui::px(2.0))
+                            .child(
+                                gpui::div()
+                                    .id(gpui::SharedString::from(format!("read-by-{}", row.message.unique_id)))
+                                    .flex()
+                                    .items_center()
+                                    .child(avatars_el)
+                                    .tip(line.clone())
+                                    .e2e("div", "read-by")
+                                    .attr("data-seen-by", line.clone())
+                            )
                     )
                     .into_any_element()
             }
