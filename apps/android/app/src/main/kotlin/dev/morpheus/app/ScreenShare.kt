@@ -35,6 +35,9 @@ class ScreenShare(private val context: Context) : ScreenDriver {
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
     private var thread: HandlerThread? = null
+    private val frameLock = Any()
+
+    private class Shot(val bytes: ByteArray, val stride: UInt, val width: UInt, val height: UInt)
 
     /** The projection to capture from, taken once the service is in the foreground. */
     @Synchronized
@@ -65,25 +68,28 @@ class ScreenShare(private val context: Context) : ScreenDriver {
         val worker = HandlerThread("morpheus-screen").also { it.start() }
         val images = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         images.setOnImageAvailableListener({ source ->
-            // (Under the lock the share's end takes: a reader closed while a picture is being copied frees the buffer the copy reads, a SIGSEGV in memcpy.)
-            synchronized(this@ScreenShare) {
-            // (A share ending closes the reader while a picture is being read: that picture is let go, not a crash.)
-            val image = try { source.acquireLatestImage() } catch (_: IllegalStateException) { null } ?: return@setOnImageAvailableListener
-            val now = android.os.SystemClock.elapsedRealtime()
-            if (now - last < gap) { image.close(); return@setOnImageAvailableListener }
-            last = now
-            try {
-                val plane = image.planes[0]
-                val buffer = plane.buffer
-                val bytes = ByteArray(buffer.remaining())
-                buffer.get(bytes)
-                callScreenFrame(bytes, plane.rowStride.toUInt(), image.width.toUInt(), image.height.toUInt())
-                AppState.screenFrames++
-            } catch (_: IllegalStateException) {
-            } finally {
-                image.close()
-            }
-            }
+            // The picture is copied under frameLock, which the end of a share takes to close the reader: a reader closed while a picture is
+            // being copied frees the buffer the copy reads (SIGSEGV in memcpy). Only the copy is under it (a few ms), not the call into the core
+            // and not the share's own monitor, so the UI thread (take) and the end of a share never wait behind the core.
+            val shot = synchronized(frameLock) {
+                val image = try { source.acquireLatestImage() } catch (_: IllegalStateException) { null } ?: return@synchronized null
+                try {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - last < gap) return@synchronized null
+                    last = now
+                    val plane = image.planes[0]
+                    val buffer = plane.buffer
+                    val bytes = ByteArray(buffer.remaining())
+                    buffer.get(bytes)
+                    Shot(bytes, plane.rowStride.toUInt(), image.width.toUInt(), image.height.toUInt())
+                } catch (_: IllegalStateException) {
+                    null
+                } finally {
+                    image.close()
+                }
+            } ?: return@setOnImageAvailableListener
+            callScreenFrame(shot.bytes, shot.stride, shot.width, shot.height)
+            AppState.screenFrames++
         }, Handler(worker.looper))
         display = try {
             taken.createVirtualDisplay("morpheus-share", width, height, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, images.surface, null, null)
@@ -105,7 +111,7 @@ class ScreenShare(private val context: Context) : ScreenDriver {
         display?.release()
         display = null
         reader?.setOnImageAvailableListener(null, null)
-        reader?.close()
+        synchronized(frameLock) { reader?.close() }
         reader = null
         thread?.quitSafely()
         thread = null

@@ -75,17 +75,24 @@ class CameraFeed(private val context: Context) : CameraDriver {
         val handler = Handler(worker.looper)
         val images = ImageReader.newInstance(WIDTH, HEIGHT, ImageFormat.YUV_420_888, 2)
         images.setOnImageAvailableListener({ source ->
-            val image = source.acquireLatestImage() ?: return@setOnImageAvailableListener
-            try {
-                val planes = image.planes
-                callCameraFrame(
-                    bytes(planes[0].buffer), bytes(planes[1].buffer), bytes(planes[2].buffer),
-                    planes[0].rowStride.toUInt(), planes[1].rowStride.toUInt(), planes[1].pixelStride.toUInt(),
-                    image.width.toUInt(), image.height.toUInt(), sensor.toUInt(),
-                )
-            } finally {
-                image.close()
-            }
+            // The picture is copied under frameLock, which stop() takes to close the reader: a reader closed under a copy in flight frees the
+            // buffer being read (SIGSEGV in memcpy, seen with the screen share). Only the copy is under it, not the call into the core.
+            val shot = synchronized(frameLock) {
+                val image = try { source.acquireLatestImage() } catch (_: IllegalStateException) { null } ?: return@synchronized null
+                try {
+                    val planes = image.planes
+                    CameraShot(
+                        bytes(planes[0].buffer), bytes(planes[1].buffer), bytes(planes[2].buffer),
+                        planes[0].rowStride.toUInt(), planes[1].rowStride.toUInt(), planes[1].pixelStride.toUInt(),
+                        image.width.toUInt(), image.height.toUInt(),
+                    )
+                } catch (_: IllegalStateException) {
+                    null
+                } finally {
+                    image.close()
+                }
+            } ?: return@setOnImageAvailableListener
+            callCameraFrame(shot.y, shot.u, shot.v, shot.yStride, shot.uvStride, shot.uvPixel, shot.width, shot.height, sensor.toUInt())
         }, handler)
 
         val opened = CountDownLatch(1)
@@ -145,13 +152,21 @@ class CameraFeed(private val context: Context) : CameraDriver {
     override fun stop() {
         try { session?.close() } catch (_: Exception) {}
         try { device?.close() } catch (_: Exception) {}
-        try { reader?.close() } catch (_: Exception) {}
+        reader?.setOnImageAvailableListener(null, null)
+        try { synchronized(frameLock) { reader?.close() } } catch (_: Exception) {}
         thread?.quitSafely()
         session = null
         device = null
         reader = null
         thread = null
     }
+
+    private val frameLock = Any()
+
+    private class CameraShot(
+        val y: ByteArray, val u: ByteArray, val v: ByteArray,
+        val yStride: UInt, val uvStride: UInt, val uvPixel: UInt, val width: UInt, val height: UInt,
+    )
 
     private fun bytes(buffer: java.nio.ByteBuffer): ByteArray {
         val out = ByteArray(buffer.remaining())
