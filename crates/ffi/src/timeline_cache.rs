@@ -5,7 +5,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::timeline::{MessageBody, MessageItem, ReactionItem, ReplyItem, TextSegment, ThreadChip, TimelineRow};
+use crate::timeline::{
+    MessageBody, MessageItem, ReactionItem, ReplyItem, StateLook, StateTone, TextSegment,
+    ThreadChip, TimelineRow,
+};
 
 const FILE: &str = "timeline-cache.json";
 /// How many of the newest rows are kept: a screenful and some.
@@ -44,6 +47,40 @@ enum Body {
 }
 
 #[derive(Serialize, Deserialize)]
+enum Tone {
+    Good,
+    Bad,
+    Quiet,
+}
+
+impl From<StateTone> for Tone {
+    fn from(tone: StateTone) -> Self {
+        match tone {
+            StateTone::Good => Tone::Good,
+            StateTone::Bad => Tone::Bad,
+            StateTone::Quiet => Tone::Quiet,
+        }
+    }
+}
+
+impl From<Tone> for StateTone {
+    fn from(tone: Tone) -> Self {
+        match tone {
+            Tone::Good => StateTone::Good,
+            Tone::Bad => StateTone::Bad,
+            Tone::Quiet => StateTone::Quiet,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct State {
+    glyph: String,
+    tone: Tone,
+    kind: String,
+}
+
+#[derive(Serialize, Deserialize)]
 struct Message {
     key: String,
     event_id: Option<String>,
@@ -64,6 +101,10 @@ struct Message {
     thread: Option<Chip>,
     preview_url: Option<String>,
     read_by: Vec<String>,
+    #[serde(default)]
+    is_event: bool,
+    #[serde(default)]
+    state: Option<State>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -109,6 +150,12 @@ fn row_of(row: &TimelineRow) -> Row {
             thread: m.thread.as_ref().map(|t| Chip { count: t.count.clone(), latest: t.latest.clone() }),
             preview_url: m.preview_url.clone(),
             read_by: m.read_by.clone(),
+            is_event: m.is_event,
+            state: m.state.as_ref().map(|s| State {
+                glyph: s.glyph.clone(),
+                tone: s.tone.into(),
+                kind: s.kind.clone(),
+            }),
         }),
         TimelineRow::Date { label, timestamp_ms } => Row::Date { label: label.clone(), timestamp_ms: *timestamp_ms },
         TimelineRow::Start => Row::Start,
@@ -149,9 +196,13 @@ fn back(row: Row) -> TimelineRow {
                 read_by: m.read_by,
                 mentions_me: false,
                 collapsed_lines: None,
-                is_event: false,
+                is_event: m.is_event || m.state.is_some(),
                 lines: Vec::new(),
-                state: None,
+                state: m.state.map(|s| StateLook {
+                    glyph: s.glyph,
+                    tone: s.tone.into(),
+                    kind: s.kind,
+                }),
                 shield: None,
             },
         },
@@ -224,6 +275,55 @@ mod tests {
         assert!(matches!(&message.body, MessageBody::Text { text, .. } if text == "hello"));
         assert!(decode("!other:s", &encode("!a:s", &rows)).is_none(), "another room's rows are not this room's");
         assert!(decode("!a:s", "not json").is_none());
+    }
+
+    #[test]
+    fn state_events_keep_their_state_icon_and_tone_across_the_cache() {
+        let state_event = TimelineRow::Message {
+            message: MessageItem {
+                key: "k_join".into(),
+                event_id: Some("$e_join".into()),
+                sender_id: "@alice:server".into(),
+                sender_name: "alice".into(),
+                sender_avatar: None,
+                sender_avatar_key: Some("mxc://s/alice".into()),
+                time: "12:00".into(),
+                timestamp_ms: 42,
+                show_header: true,
+                is_own: false,
+                sending: false,
+                send_state: String::new(),
+                edited: false,
+                can_edit: false,
+                can_delete: false,
+                body: MessageBody::Other { summary: "alice joined the room".into() },
+                reply_to: None,
+                reactions: Vec::new(),
+                thread: None,
+                preview_url: None,
+                read_by: Vec::new(),
+                mentions_me: false,
+                collapsed_lines: None,
+                is_event: true,
+                lines: Vec::new(),
+                state: Some(StateLook {
+                    glyph: "log-in".into(),
+                    tone: StateTone::Good,
+                    kind: "join".into(),
+                }),
+                shield: None,
+            },
+        };
+        let encoded = encode("!room:server", &[state_event]);
+        let decoded = decode("!room:server", &encoded).expect("decodes");
+        assert_eq!(decoded.len(), 1);
+        let TimelineRow::Message { message } = &decoded[0] else { panic!("expected message") };
+        assert!(message.is_event, "state event is marked as an event");
+        assert!(matches!(&message.body, MessageBody::Other { summary } if summary == "alice joined the room"));
+        let state = message.state.as_ref().expect("state look is preserved across cache");
+        assert_eq!(state.glyph, "log-in");
+        assert_eq!(state.tone, StateTone::Good);
+        assert_eq!(state.kind, "join");
     }
 
     #[test]
