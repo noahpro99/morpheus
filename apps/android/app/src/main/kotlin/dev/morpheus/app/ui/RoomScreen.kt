@@ -978,9 +978,9 @@ private fun ReadReceipts(readers: List<String>) {
     val seen = t("Seen by %{names}", "names" to readers.joinToString(", ") { People.nameOf(it, names) })
     val face = Size.avatarSm
     val shown = readers.take(MAX_FACES)
-    Column(Modifier.fillMaxWidth().padding(top = Space.xs), horizontalAlignment = Alignment.End) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalAlignment = Alignment.End) {
         Row(
-            Modifier.heightIn(min = Size.target).clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
+            Modifier.clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(-Space.xs),
         ) {
