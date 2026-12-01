@@ -20,7 +20,7 @@ fmt:
     cargo fmt --all
 
 # Keep target/ to the builds in use (see scripts/prune-target.sh). The build
-# recipes run this first; the dev shell runs it once a day.
+# recipes run this first; the dev shell runs it every few hours.
 sweep:
     ./scripts/prune-target.sh
 
@@ -178,11 +178,16 @@ android-avd:
 android-emulator:
     nix develop .#android-emulator -c env LD_LIBRARY_PATH=/run/opengl-driver/lib emulator -avd morpheus -gpu host -netdelay none -netspeed full
 
-# A release build for a plugged-in phone (arm64): built, signed with the release key,
-# installed over the old one. `ANDROID_SERIAL=<id>` names the phone when several are attached;
-# the emulator is never chosen.
+# A release build for a plugged-in phone (arm64): built with the release Rust
+# profile, signed with the release key, verified free of test hooks, and
+# installed over the old one. `ANDROID_SERIAL=<id>` names the phone when
+# several are attached; the emulator is never chosen.
 android-native-phone:
-    nix develop .#android -c bash -c 'set -euo pipefail; (cd apps/android && gradle assembleRelease -PrustAbis=arm64-v8a); serial="${ANDROID_SERIAL:-$(adb devices | awk '"'"'$2=="device" && $1 !~ /^emulator/ {print $1; exit}'"'"')}"; [ -n "$serial" ] || { echo "no phone attached (adb devices)"; exit 1; }; apk=apps/android/app/build/outputs/apk/release/app-release.apk; [ -f "$apk" ] || { echo "$apk is missing: no release key at ~/.config/morpheus/release.keystore?"; exit 1; }; adb -s "$serial" install -r "$apk"'
+    nix develop .#android -c bash -c 'set -euo pipefail; (cd apps/android && gradle assembleRelease -PrustAbis=arm64-v8a -PrustProfile=release); serial="${ANDROID_SERIAL:-$(adb devices | awk '"'"'$2=="device" && $1 !~ /^emulator/ {print $1; exit}'"'"')}"; [ -n "$serial" ] || { echo "no phone attached (adb devices)"; exit 1; }; apk=apps/android/app/build/outputs/apk/release/app-release.apk; [ -f "$apk" ] || { echo "$apk is missing: no release key at ~/.config/morpheus/release.keystore?"; exit 1; }; scripts/check-no-test-hooks.sh "$apk"; adb -s "$serial" install -r "$apk"'
+
+# Build, sign and verify the release APK into target/dist/morpheus-<version>-android-arm64.apk
+release-android:
+    nix develop .#android -c bash scripts/release-android.sh
 
 # The virtual phone without a window or sound, from a quick-boot snapshot; a no-op when running. Flags: --cold, --window, --stop (scripts/android-emulator.sh)
 android-emulator-headless *flags:
@@ -326,3 +331,7 @@ android-native-build-phone-bench:
 # The non-minified benchmark APK for the real phone (arm64), the one a baseline profile is recorded from: copied to target/phone-apk-gen
 android-native-build-phone-gen:
     nix develop .#android-emulator -c bash -c "cd apps/android && gradle assembleProfileGen -PrustAbis=arm64-v8a" && mkdir -p target/phone-apk-gen && cp apps/android/app/build/outputs/apk/profileGen/app-profileGen.apk target/phone-apk-gen/app-debug.apk && cp apps/android/app/build/outputs/apk/profileGen/output-metadata.json target/phone-apk-gen/
+
+# Record the ART baseline profile from a plugged-in phone (after android-native-build-phone-gen + flows)
+android-baseline-profile:
+    scripts/android-baseline-profile.sh
