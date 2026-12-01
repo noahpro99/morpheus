@@ -21,6 +21,14 @@ pub struct PushNotice {
     pub icon: Option<Vec<u8>>,
     /// A photo sent, when allowed.
     pub image: Option<Vec<u8>>,
+    /// Channel or room name.
+    pub channel: Option<String>,
+    /// Server (space) name if in a server.
+    pub server: Option<String>,
+    /// Server icon bytes if available and allowed.
+    pub server_icon: Option<Vec<u8>>,
+    /// Whether this is a group chat or server channel (not a 1:1 DM).
+    pub is_group: bool,
 }
 
 #[uniffi::export]
@@ -52,6 +60,11 @@ pub async fn preview_push(data_dir: String, room_id: String, event_id: String) -
         None if preview.is_call => morpheus_view_model::notices::notice_text(NotificationContent::Full, &preview.sender, &preview.room, &preview.body, preview.is_dm, preview.is_mention),
         None => return None,
     };
+    let is_group = !preview.is_dm;
+    let channel = if is_group { Some(preview.room.clone()) } else { None };
+    let server = preview.server.filter(|_| text.sender_picture); // or respect privacy settings
+    let server_icon = preview.server_icon.filter(|_| text.sender_picture).map(|m| m.bytes);
+
     Some(PushNotice {
         title: text.title,
         body: text.body,
@@ -59,6 +72,10 @@ pub async fn preview_push(data_dir: String, room_id: String, event_id: String) -
         call: preview.is_call,
         icon: preview.sender_avatar.filter(|_| text.sender_picture).map(|m| m.bytes),
         image: preview.image.filter(|_| text.photo).map(|m| m.bytes),
+        channel,
+        server,
+        server_icon,
+        is_group,
     })
 }
 
@@ -169,5 +186,24 @@ mod stack_tests {
         push_stack_clear(dir.clone(), room.clone());
         assert_eq!(push_stack_newest(dir.clone(), room.clone()), "");
         assert_eq!(push_stack_add(dir, room, line(11)).len(), 1);
+    }
+
+    #[test]
+    fn push_notice_metadata_fields() {
+        let notice = PushNotice {
+            title: "alice in general".into(),
+            body: "hello".into(),
+            sender: "alice".into(),
+            call: false,
+            icon: None,
+            image: None,
+            channel: Some("general".into()),
+            server: Some("Engineering".into()),
+            server_icon: None,
+            is_group: true,
+        };
+        assert_eq!(notice.channel.as_deref(), Some("general"));
+        assert_eq!(notice.server.as_deref(), Some("Engineering"));
+        assert!(notice.is_group);
     }
 }

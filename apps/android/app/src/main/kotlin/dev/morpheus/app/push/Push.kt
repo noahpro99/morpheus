@@ -110,6 +110,7 @@ object Push {
         val sender = if (notice == null || notice.title == "Morpheus") "" else notice.sender
         val text = notice?.body ?: if (payload.unread > 1) dev.morpheus.app.ui.t("%{count} unread messages", "count" to payload.unread.toString()) else dev.morpheus.app.ui.t("New message")
         val picture = notice?.icon?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        val serverPicture = notice?.serverIcon?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
         val history = uniffi.morpheus_ffi.pushStackAdd(dir, payload.roomId, uniffi.morpheus_ffi.PushLine(sender, text, System.currentTimeMillis(), payload.eventId))
         val builder = Notification.Builder(context, channel)
             .setSmallIcon(dev.morpheus.app.R.drawable.ic_notification)
@@ -117,15 +118,38 @@ object Push {
             .setContentText(text)
             .setAutoCancel(true)
             .setContentIntent(tap)
+
+        if (notice != null && notice.server != null && notice.channel != null) {
+            builder.setContentTitle("${notice.server} · #${notice.channel}")
+            builder.setSubText(notice.server)
+        }
+
         if (Build.VERSION.SDK_INT >= 28) {
             // The last messages of the room stacked, each with its sender (and picture): the style the system groups chats by.
             val me = android.app.Person.Builder().setName(dev.morpheus.app.ui.t("You")).build()
             val style = Notification.MessagingStyle(me)
-            style.setGroupConversation(notice != null && notice.title.contains(" in "))
+            val isGroup = notice?.isGroup == true || (notice != null && notice.server != null)
+            style.setGroupConversation(isGroup)
+            if (notice?.channel != null) {
+                if (notice.server != null) {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        style.setConversationTitle("#${notice.channel}")
+                    } else {
+                        style.setConversationTitle("#${notice.channel} — ${notice.server}")
+                    }
+                } else {
+                    style.setConversationTitle(notice.channel)
+                }
+            } else if (notice?.isGroup == true) {
+                style.setConversationTitle(notice.room)
+            }
+
             history.forEachIndexed { i, line ->
-                val who = android.app.Person.Builder().setName(line.sender.ifEmpty { dev.morpheus.app.ui.t("Someone") })
-                if (i == history.lastIndex) picture?.let { who.setIcon(android.graphics.drawable.Icon.createWithBitmap(it)) }
-                style.addMessage(line.text, line.atMs, who.build())
+                val whoBuilder = android.app.Person.Builder().setName(line.sender.ifEmpty { dev.morpheus.app.ui.t("Someone") })
+                if (i == history.lastIndex && picture != null) {
+                    whoBuilder.setIcon(android.graphics.drawable.Icon.createWithBitmap(picture))
+                }
+                style.addMessage(line.text, line.atMs, whoBuilder.build())
             }
             builder.setStyle(style).setCategory(Notification.CATEGORY_MESSAGE)
             if (notice != null && notice.title != "Morpheus") {
@@ -137,7 +161,31 @@ object Push {
         } else {
             notice?.image?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.let { builder.setStyle(Notification.BigPictureStyle().bigPicture(it)) }
         }
-        picture?.let { builder.setLargeIcon(it) }
+
+        // Two-tiered icon: Server picture (or fallback to sender picture) as main large icon
+        val mainIcon = serverPicture ?: picture
+        mainIcon?.let { builder.setLargeIcon(it) }
+
+        // Android 11+ Conversation Shortcut integration for multi-tiered notification/badge rendering
+        if (Build.VERSION.SDK_INT >= 30 && notice != null && notice.title != "Morpheus") {
+            try {
+                val shortcutId = "room_${payload.roomId}"
+                val shortLabel = notice.channel ?: notice.room.ifEmpty { notice.title }
+                val shortcutIconBmp = serverPicture ?: picture
+                val shortcutBuilder = android.content.pm.ShortcutInfo.Builder(context, shortcutId)
+                    .setLongLived(true)
+                    .setShortLabel(shortLabel)
+                    .setIntent(open)
+                if (shortcutIconBmp != null) {
+                    shortcutBuilder.setIcon(android.graphics.drawable.Icon.createWithBitmap(shortcutIconBmp))
+                }
+                val shortcutInfo = shortcutBuilder.build()
+                val shortcutManager = context.getSystemService(android.content.pm.ShortcutManager::class.java)
+                shortcutManager?.pushDynamicShortcut(shortcutInfo)
+                builder.setShortcutId(shortcutId)
+            } catch (_: Throwable) {}
+        }
+
         manager.notify(payload.roomId.hashCode(), builder.build())
     }
 

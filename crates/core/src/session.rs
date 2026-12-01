@@ -656,6 +656,10 @@ pub struct NotificationPreview {
     pub sender_avatar: Option<crate::Media>,
     /// The photo, when the message is one.
     pub image: Option<crate::Media>,
+    /// Server (space) name if this room belongs to one.
+    pub server: Option<String>,
+    /// Server (space) icon media if available.
+    pub server_icon: Option<crate::Media>,
 }
 
 impl Core {
@@ -790,6 +794,83 @@ impl Core {
                 Some(media) => crate::media::fetch_thumbnail(&client, media, 512, 512).await,
                 None => None,
             };
+
+            // Resolve server (parent space) info and server icon if available
+            let mut server_name = None;
+            let mut server_icon_media = None;
+            if let Some(room) = client.get_room(&room_id) {
+                // Check parent spaces via room.parent_spaces()
+                if let Ok(stream) = room.parent_spaces().await {
+                    use futures_util::StreamExt;
+                    let parents: Vec<_> = stream
+                        .filter_map(|result| async move {
+                            match result {
+                                Ok(matrix_sdk::room::ParentSpace::Reciprocal(parent) | matrix_sdk::room::ParentSpace::WithPowerlevel(parent)) => {
+                                    Some(parent.room_id().to_owned())
+                                }
+                                Ok(matrix_sdk::room::ParentSpace::Unverifiable(id)) => Some(id),
+                                _ => None,
+                            }
+                        })
+                        .collect()
+                        .await;
+                    if let Some(parent_id) = parents.first() {
+                        if let Some(parent_room) = client.get_room(parent_id) {
+                            server_name = Some(
+                                parent_room
+                                    .cached_display_name()
+                                    .map(|n| n.to_string())
+                                    .filter(|n| !n.is_empty())
+                                    .unwrap_or_else(|| parent_room.room_id().to_string()),
+                            );
+                            if let Some(url) = parent_room.avatar_url() {
+                                server_icon_media = Some(crate::MediaRef::from_mxc(url));
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Fallback: if server_name is none, check sidebar-cache.json on disk!
+            if server_name.is_none() {
+                if let Ok(cached_text) = std::fs::read_to_string(dir.join("sidebar-cache.json")) {
+                    #[derive(serde::Deserialize)]
+                    struct CachedRoom { id: String }
+                    #[derive(serde::Deserialize)]
+                    struct CachedSection { rooms: Vec<CachedRoom> }
+                    #[derive(serde::Deserialize)]
+                    struct CachedScope {
+                        kind: String,
+                        title: String,
+                        #[serde(default)]
+                        avatar_key: Option<String>,
+                        sections: Vec<CachedSection>,
+                    }
+                    if let Ok(scopes) = serde_json::from_str::<Vec<CachedScope>>(&cached_text) {
+                        'outer: for scope in scopes {
+                            for section in scope.sections {
+                                for r in section.rooms {
+                                    if r.id == room_id.to_string() {
+                                        if scope.kind == "server" {
+                                            server_name = Some(scope.title);
+                                            if let Some(key) = scope.avatar_key {
+                                                server_icon_media = Some(crate::MediaRef::from_mxc_uri(&key));
+                                            }
+                                        }
+                                        break 'outer;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            let server_icon = match server_icon_media {
+                Some(media) => crate::media::fetch_thumbnail(&client, media, 96, 96).await,
+                None => None,
+            };
+
             Ok(Some(NotificationPreview {
                 sender: item.sender_display_name.clone().unwrap_or_default(),
                 room: item.room_computed_display_name.clone(),
@@ -799,6 +880,8 @@ impl Core {
                 is_call,
                 sender_avatar,
                 image,
+                server: server_name,
+                server_icon,
             }))
         })
     }
