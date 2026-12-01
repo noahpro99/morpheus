@@ -220,6 +220,8 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
                             scope.launch {
                                 try {
                                     app.openNewRoom(app.morpheus.startDm(card.userId))
+                                    // The card that offered Message goes with it (it stayed over the DM, and the first Back only closed it).
+                                    onClose()
                                 } catch (e: Exception) {
                                     problem = e.sentence()
                                 }
