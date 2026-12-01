@@ -97,6 +97,7 @@ class ScreenShare(private val context: Context) : ScreenDriver {
             android.util.Log.w("MorpheusCalls", "screen capture did not start: $e")
             worker.quitSafely()
             images.close()
+            stop()
             return emptyList()
         }
         reader = images
@@ -128,11 +129,18 @@ class ScreenShare(private val context: Context) : ScreenDriver {
 class ScreenShareService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onDestroy() {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java)?.cancel(ID)
+        super.onDestroy()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             STOP -> {
-                CallModel.current?.stopScreenShare()
                 stopForeground(STOP_FOREGROUND_REMOVE)
+                getSystemService(NotificationManager::class.java)?.cancel(ID)
+                CallModel.current?.stopScreenShare()
                 stopSelf()
             }
             else -> {
@@ -161,7 +169,7 @@ class ScreenShareService : Service() {
 
     companion object {
         private const val CHANNEL = "screen-share"
-        private const val ID = 4242
+        const val ID = 4243
         private const val STOP = "dev.morpheus.app.SCREEN_SHARE_STOP"
 
         fun start(context: Context) {
@@ -169,6 +177,7 @@ class ScreenShareService : Service() {
         }
 
         fun stop(context: Context) {
+            context.getSystemService(NotificationManager::class.java)?.cancel(ID)
             context.stopService(Intent(context, ScreenShareService::class.java))
         }
     }

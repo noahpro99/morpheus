@@ -155,7 +155,12 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         speakers.value = snapshot.roomId to snapshot.people.filter { it.speaking }.map { it.userId }.toSet()
         ringbackStep(snapshot)
         val sharingNow = snapshot.people.any { it.me && it.screen }
+        val wasSharing = Streamer.sharing
         if (Streamer.sharing != sharingNow) { Streamer.sharing = sharingNow; Streamer.update(morpheus) }
+        if (wasSharing && !sharingNow) {
+            screenShare.stop()
+            refreshCallNotification()
+        }
         if (snapshot.phase == CallPhase.CONNECTED) micPump.start() else if (snapshot.phase == CallPhase.ENDED || snapshot.phase == CallPhase.FAILED) micPump.stop()
         // The notification's Mute and Deafen say what the call is now.
         if (before != null && (before.muted != snapshot.muted || before.deafened != snapshot.deafened) && snapshot.phase != CallPhase.ENDED) {
@@ -201,6 +206,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         speakers.value = "" to emptySet()
         _hidden.value = emptySet()
         handle = null
+        screenShare.stop()
         CallService.update(context, "", "")
         _open.value = false
         if (AppState.screen == "call") AppState.screen = "signed-in"
@@ -267,17 +273,30 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
             handle?.setScreenShare(true)
         } catch (e: Exception) {
             android.util.Log.w("MorpheusCalls", "screen share did not start: $e")
+            screenShare.stop()
             ScreenShareService.stop(context)
         }
     }
 
     fun stopScreenShare() {
         handle?.setScreenShare(false)
+        screenShare.stop()
+        refreshCallNotification()
     }
 
     /** The system ended the capture (its chip, another app taking the screen): the call stops sending it. */
     fun screenEnded() {
         handle?.setScreenShare(false)
+        screenShare.stop()
+        refreshCallNotification()
+    }
+
+    fun refreshCallNotification() {
+        _snapshot.value?.let { snapshot ->
+            if (snapshot.phase != CallPhase.ENDED && snapshot.roomId.isNotEmpty()) {
+                CallService.update(context, snapshot.roomId, snapshot.roomName, snapshot.muted, snapshot.deafened)
+            }
+        }
     }
 
     private fun cameraAllowed() = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED

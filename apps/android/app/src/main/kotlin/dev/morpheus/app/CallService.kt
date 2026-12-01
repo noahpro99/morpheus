@@ -25,6 +25,8 @@ class CallService : Service() {
     override fun onDestroy() {
         // With no call going, the route it set goes back to the system.
         if (CallModel.current == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).clearCommunicationDevice(); CallModel.communicationSet = null }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java)?.cancel(ID)
         super.onDestroy()
     }
 
@@ -100,6 +102,7 @@ class CallService : Service() {
             val intent = Intent(context, CallService::class.java)
             try {
                 if (roomId.isEmpty()) {
+                    context.getSystemService(NotificationManager::class.java)?.cancel(ID)
                     context.startService(intent.setAction(STOP))
                 } else {
                     context.startForegroundService(intent.putExtra("room_id", roomId).putExtra("room", room).putExtra("muted", muted).putExtra("deafened", deafened))
