@@ -1305,6 +1305,7 @@ impl TimelineView {
                 let names: Vec<String> = readers.iter().map(|user| crate::streamer::name(user.localpart())).collect();
                 let line = crate::view_model::i18n::tf("Seen by %{names}", &[("names", &names.join(", "))]);
                 gpui::div()
+                    .w_full()
                     .flex()
                     .flex_col()
                     .child(el)
