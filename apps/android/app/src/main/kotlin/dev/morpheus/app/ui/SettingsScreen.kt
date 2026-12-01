@@ -104,12 +104,12 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
     // A page rests at its end; one opened by a search hit shows its start, where the setting is (the page scrolls from the bottom, so the start is the far end).
     val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
     val anchor by app.settingsAnchor.collectAsState()
-    // Room above the first item (#612): the page scrolls down until its top item is at the foot, near the thumb; a search hit shows the start without that room.
+    // Room above the first item (#612, #658): the page scrolls down until its top item is around halfway down the page; a search hit shows the start without that room.
     var reachPx by remember(page) { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(page, anchor, pageScroll.maxValue, reachPx) { if (anchor != null && pageScroll.maxValue > reachPx) pageScroll.scrollTo(pageScroll.maxValue - reachPx) }
     ScreenScaffold(tag, { TopBar(t("Settings"), titleTag = if (tag == "settings-screen") "settings-title" else "$tag-title") }) { inner ->
         if (page == null) SettingsGroups(app, t, Modifier.padding(inner), last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
-        val reach = maxHeight - Size.target
+        val reach = maxHeight / 2
         reachPx = with(androidx.compose.ui.platform.LocalDensity.current) { reach.roundToPx() }
         Column(
             Modifier.stretch(pageScroll).fillMaxSize().verticalScroll(pageScroll, reverseScrolling = true).padding(top = reach + Space.lg, bottom = Space.lg),
@@ -238,8 +238,8 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
         val groupList = androidx.compose.foundation.lazy.rememberLazyListState()
         // Bottom-up (#482): the first group is the lowest, just above the search bar, and the rest stack upward; the list rests at the bottom.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-        // Room above the first group (#612): scrolled down, the top group comes to the foot, near the thumb.
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(groupList).fillMaxSize(), state = groupList, reverseLayout = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight - Size.target)) {
+        // Room above the first group (#612, #658): scrolled down, the top group comes to around halfway down the page.
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(groupList).fillMaxSize(), state = groupList, reverseLayout = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2)) {
             items(groups, key = { it.key }) { group ->
                 val icon = glyphDrawable(group.glyph)
                 ListRow(
