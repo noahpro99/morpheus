@@ -132,13 +132,23 @@ private fun RootContent(model: AppModel) {
                             val listsDrawn = open == null || at < 0.999f
                             if (listsDrawn) {
                                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onGloballyPositioned { dev.morpheus.app.AppState.slide(0, it.positionInWindow().x) }) {
+                                    val pushed = settingsOpen || reorderOpen || newOpen || inboxOpen || (securityOpen && shown != null)
+                                    // The pushed screens stay over the signed-in screen, which stays composed under them (#657): swiping back or Back
+                                    // reveals it already sitting still, without re-animating You or resetting list scroll.
+                                    Box(Modifier.fillMaxSize().then(if (pushed) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier)) {
+                                        SignedInScreen(model, signedIn, restoring = restoring) { model.open(it) }
+                                    }
                                     // A pushed screen goes back with a swipe either way (#507).
-                                    if (settingsOpen) { if (bridgesOpen) SwipeBack(Modifier.fillMaxSize()) { BridgesScreen(model) } else SettingsScreen(model) }
+                                    if (settingsOpen) {
+                                        Box(Modifier.fillMaxSize().then(if (bridgesOpen) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier)) {
+                                            SettingsScreen(model)
+                                        }
+                                        if (bridgesOpen) SwipeBack(Modifier.fillMaxSize()) { BridgesScreen(model) }
+                                    }
                                     else if (reorderOpen) SwipeBack(Modifier.fillMaxSize()) { ReorderScreen(model) }
                                     else if (newOpen) SwipeBack(Modifier.fillMaxSize()) { NewScreen(model) }
                                     else if (inboxOpen) SwipeBack(Modifier.fillMaxSize()) { InboxScreen(model) }
                                     else if (securityOpen && shown != null) SwipeBack(Modifier.fillMaxSize()) { SecurityScreen(model, shown) }
-                                    else SignedInScreen(model, signedIn, restoring = restoring) { model.open(it) }
                                 }
                             }
                             val shownRoom = lastRoom
