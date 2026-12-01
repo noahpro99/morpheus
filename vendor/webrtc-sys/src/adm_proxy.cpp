@@ -28,13 +28,18 @@
 #include "sdk/android/native_api/base/init.h"
 #endif
 
+#if defined(WEBRTC_WIN) || defined(_WIN32)
+#include "livekit/windows_audio_device.h"
+#endif
+
 namespace livekit_ffi {
 
 #if defined(WEBRTC_WIN) || defined(_WIN32)
 // Windows ducks every other app ("reduce other sounds by 80%") while a process plays or records in the communications
-// role (#622). This is the legacy AudioDeviceWindowsCore (kPlatformDefaultAudio), which opens the default communications
-// device (eCommunications) until told otherwise, its device indices counting the real devices only. So the call selects
-// the console role through WindowsDeviceType, the module's own API: playout and recording, when the module is made.
+// role or sets AudioCategory_Communications (#622, #667). WebRTC's prebuilt AudioDeviceWindowsCore sets
+// AudioCategory_Communications in WASAPI unconditionally, even when selecting the console default endpoint.
+// WindowsAudioDevice replaces it on Windows: it opens WASAPI on the console role (eConsole) and avoids
+// AudioCategory_Communications entirely, so Windows never turns other apps down (#667).
 constexpr webrtc::AudioDeviceModule::WindowsDeviceType kWindowsConsoleRole =
     webrtc::AudioDeviceModule::kDefaultDevice;
 #endif
@@ -124,6 +129,13 @@ bool AdmProxy::EnsurePlatformAdmCreated() {
   if (!platform_adm_) {
     RTC_LOG(LS_ERROR) << "AdmProxy: CreateAndroidAudioDeviceModule returned nullptr. "
                       << "Ensure ContextUtils.initialize() was called.";
+    return false;
+  }
+#elif defined(WEBRTC_WIN) || defined(_WIN32)
+  platform_adm_ = webrtc::make_ref_counted<WindowsAudioDevice>(env_);
+
+  if (!platform_adm_) {
+    RTC_LOG(LS_ERROR) << "AdmProxy: WindowsAudioDevice returned nullptr";
     return false;
   }
 #else

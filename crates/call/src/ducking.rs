@@ -1,11 +1,16 @@
 //! Windows: keep other apps at their volume during a call.
 //!
 //! Windows lowers every other app ("When Windows detects communications
-//! activity: reduce other sounds by 80%") while a process plays or records
-//! in the communications role, until that stream closes. The fix for that is
-//! in the device module (`vendor/webrtc-sys`, `adm_proxy.cpp`): the call opens
-//! playout and recording on the console role (`WindowsDeviceType`
-//! `kDefaultDevice`), not the communications one the legacy module defaults to (#622).
+//! activity: reduce other sounds by 80%") whenever any process opens an audio
+//! stream that either uses the `eCommunications` role or sets
+//! `AudioCategory_Communications` in WASAPI (`IAudioClient2::SetClientProperties`).
+//! WebRTC's prebuilt `AudioDeviceWindowsCore` in `libwebrtc.lib` unconditionally
+//! set `AudioCategory_Communications`, so selecting `kDefaultDevice` (#622) still
+//! caused Windows to duck other apps (#667).
+//! The true fix for that is in the device module (`vendor/webrtc-sys`,
+//! `windows_audio_device.cpp`): the Windows platform ADM is `WindowsAudioDevice`,
+//! which opens playout directly on the console role (`eConsole`) using standard
+//! shared-mode WASAPI, completely avoiding `AudioCategory_Communications`.
 //!
 //! What is here is only a backstop, and it is not that fix:
 //! `IAudioSessionControl2::SetDuckingPreference(TRUE)` stops *other* streams

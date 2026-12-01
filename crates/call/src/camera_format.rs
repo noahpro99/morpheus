@@ -204,6 +204,9 @@ pub(crate) fn nv12_planes_to_i420(
         rows == 0 || (stride >= row && plane.len() >= stride * (rows - 1) + row)
     };
     if !fits(luma, luma_stride, height, width) || !fits(chroma, chroma_stride, half_h, half_w * 2) {
+        y.fill(0);
+        u.fill(0);
+        v.fill(0);
         return out;
     }
     for row in 0..height {

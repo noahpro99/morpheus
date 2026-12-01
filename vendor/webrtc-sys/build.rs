@@ -156,6 +156,7 @@ fn main() {
             println!("cargo:rustc-link-lib=dylib=dxgi");
             println!("cargo:rustc-link-lib=dylib=dwmapi");
             println!("cargo:rustc-link-lib=dylib=shcore");
+            println!("cargo:rustc-link-lib=dylib=avrt");
 
             //let path = env::current_dir().unwrap();
             //println!("cargo:rustc-link-search=native={}/vaapi-windows/x64/lib", path.display());
@@ -174,6 +175,8 @@ fn main() {
                 .file("src/mf/mf_common.cpp")
                 .file("src/mf/mf_h264_encoder.cpp")
                 .file("src/mf/mf_h264_decoder.cpp")
+                // Morpheus patch: custom WASAPI ADM without communications ducking (#667).
+                .file("src/windows_audio_device.cpp")
                 .flag("-DUSE_MEDIA_FOUNDATION_VIDEO_CODEC=1")
                 .flag("/std:c++20")
                 //.flag("/wd4819")
