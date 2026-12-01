@@ -293,6 +293,8 @@
   "Theme code copied": "Código del tema copiado",
   "Or paste a theme code, or open a theme file.": "O pega un código de tema, o abre un archivo de tema.",
   "Theme": "Tema",
+  "Layout": "Diseño",
+  "Left rail and top-down lists": "Barra izquierda y listas de arriba a abajo",
   "Seen by %{names}": "Visto por %{names}",
   "Servers": "Servidores",
   "Add": "Añadir",

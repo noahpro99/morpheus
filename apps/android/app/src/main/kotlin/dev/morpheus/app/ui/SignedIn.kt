@@ -227,12 +227,18 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
 fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modifier = Modifier, selectedRoom: String? = null, withBar: Boolean = true) {
     val sidebar by model.sidebar.collectAsState()
     val key by model.scopeKey.collectAsState()
+    val leftRail by model.leftRail.collectAsState()
     val bar = sidebar
     if (bar == null) {
         Column(modifier.fillMaxSize().background(Palette.Background)) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface).padding(top = Space.xl)) { SkeletonRows(8, avatars = false) }
-                Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background))
+                if (leftRail) {
+                    Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background))
+                    Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface).padding(top = Space.xl)) { SkeletonRows(8, avatars = false) }
+                } else {
+                    Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface).padding(top = Space.xl)) { SkeletonRows(8, avatars = false) }
+                    Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background))
+                }
             }
             if (withBar) ListSearchBar(model, t("Search"))
         }
@@ -248,13 +254,24 @@ fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modif
     val manage = serverMenu.open
     Column(modifier.fillMaxSize().background(Palette.Background)) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            if (scope == null) {
-                EmptyState(dev.morpheus.app.R.drawable.ic_ms_tag, t("Nothing here yet"), t("Join a server or start a conversation from the search bar."), Modifier.weight(1f).background(Palette.Surface))
-            } else {
-                val record by model.lastChats.collectAsState()
-                ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), rounded = true)
+            val rail = @Composable {
+                Rail(scopes, railRows, scope?.key, { f -> model.openSheet(f.name) { model.morpheus.folderMenuRows(f.id, f.name) } }, onReorder = { model.setRailOrder(it) }, onManage = manage, closeSheet = { model.closeSheet() }, onPress = { shown -> model.prefetchMenu("scope:${shown.key}") { serverRows(shown) } }, topDown = leftRail, onLeft = leftRail) { model.selectScope(it.key) }
             }
-            Rail(scopes, railRows, scope?.key, { f -> model.openSheet(f.name) { model.morpheus.folderMenuRows(f.id, f.name) } }, onReorder = { model.setRailOrder(it) }, onManage = manage, closeSheet = { model.closeSheet() }, onPress = { shown -> model.prefetchMenu("scope:${shown.key}") { serverRows(shown) } }) { model.selectScope(it.key) }
+            val channels = @Composable {
+                if (scope == null) {
+                    EmptyState(dev.morpheus.app.R.drawable.ic_ms_tag, t("Nothing here yet"), t("Join a server or start a conversation from the search bar."), Modifier.weight(1f).then(if (leftRail) Modifier.clip(channelPanelShape(true)) else Modifier).background(Palette.Surface))
+                } else {
+                    val record by model.lastChats.collectAsState()
+                    ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), rounded = true, topDown = leftRail, railOnLeft = leftRail)
+                }
+            }
+            if (leftRail) {
+                rail()
+                channels()
+            } else {
+                channels()
+                rail()
+            }
         }
         if (withBar) {
             if (scope == null) ListSearchBar(model, t("Search"))
@@ -282,7 +299,13 @@ fun DmsPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, withBar: Boolean = 
 }
 
 @Composable
-private fun Rail(scopes: List<ScopeItem>, rows: List<uniffi.morpheus_ffi.RailRowItem>, selected: String?, onFolder: (RailEntry.Folder) -> Unit, onReorder: (List<String>) -> Unit, onManage: (ScopeItem) -> Unit, closeSheet: () -> Unit, onPress: (ScopeItem) -> Unit, onSelect: (ScopeItem) -> Unit) {
+private fun Rail(
+    scopes: List<ScopeItem>, rows: List<uniffi.morpheus_ffi.RailRowItem>, selected: String?,
+    onFolder: (RailEntry.Folder) -> Unit, onReorder: (List<String>) -> Unit, onManage: (ScopeItem) -> Unit,
+    closeSheet: () -> Unit, onPress: (ScopeItem) -> Unit,
+    topDown: Boolean = false, onLeft: Boolean = false,
+    onSelect: (ScopeItem) -> Unit,
+) {
     // A long press on a server picks it up: drag it to where it goes. Let go without moving and the servers screen
     // (folders, order) opens. The order is the account's, so every device has it.
     val step = with(androidx.compose.ui.platform.LocalDensity.current) { (Size.railItem + Space.lg).toPx() }
@@ -293,17 +316,19 @@ private fun Rail(scopes: List<ScopeItem>, rows: List<uniffi.morpheus_ffi.RailRow
     var opened by remember { mutableStateOf(false) }
     Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background).testTag("rail")) {
     val railList = androidx.compose.foundation.lazy.rememberLazyListState()
-    KeepAtFoot(railList, entries.firstOrNull()?.key)
+    if (!topDown) {
+        KeepAtFoot(railList, entries.firstOrNull()?.key)
+    }
     LazyColumn(
-        Modifier.stretch(railList).fillMaxSize(), state = railList, reverseLayout = true,
+        Modifier.stretch(railList).fillMaxSize(), state = railList, reverseLayout = !topDown,
         // The first server is at the bottom, near the thumb (#503); the same 16 dp under it as under the channel list, so its bottom item is level with the list's.
-        contentPadding = PaddingValues(top = Space.lg),
-        verticalArrangement = Arrangement.spacedBy(Space.lg, Alignment.Bottom),
+        contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = Space.lg),
+        verticalArrangement = Arrangement.spacedBy(Space.lg, if (topDown) Alignment.Top else Alignment.Bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         items(entries, key = { it.key }) { entry ->
             if (entry is RailEntry.Folder) {
-                RailFolderBadge(entry, { onFolder(entry) }) { openFolders = if (entry.id in openFolders) openFolders - entry.id else openFolders + entry.id }
+                RailFolderBadge(entry, { onFolder(entry) }, onLeft = onLeft) { openFolders = if (entry.id in openFolders) openFolders - entry.id else openFolders + entry.id }
                 return@items
             }
             val scope = (entry as RailEntry.Scope).item
@@ -342,7 +367,7 @@ private fun Rail(scopes: List<ScopeItem>, rows: List<uniffi.morpheus_ffi.RailRow
                                 },
                                 onDragEnd = {
                                     // The list is drawn from the bottom: a drag up moves the server later in the order.
-                                    val by = -Math.round(shift / step)
+                                    val by = if (topDown) Math.round(shift / step) else -Math.round(shift / step)
                                     dragging = null; shift = 0f
                                     if (by != 0 && !inFolder) {
                                         val order = currentScopes.toMutableList()
@@ -386,9 +411,9 @@ private fun Rail(scopes: List<ScopeItem>, rows: List<uniffi.morpheus_ffi.RailRow
                     }
                 }
                 Box(
-                    Modifier.align(Alignment.CenterEnd).width(4.dp)
+                    Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(4.dp)
                         .height(if (on) 40.dp else if (scope.hasUnread) 8.dp else 0.dp)
-                        .clip(RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(Color.White) // fixed, as the desktop's mark: white on the rail
+                        .clip(if (onLeft) RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp) else RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(Color.White) // fixed, as the desktop's mark: white on the rail
                         .then(if (on) Modifier.testTag("rail-pill-selected") else if (scope.hasUnread && scope.highlights == 0UL) Modifier.testTag("dot-${scope.title}") else Modifier),
                 )
                 if (scope.highlights > 0UL) {
@@ -404,10 +429,11 @@ private fun Rail(scopes: List<ScopeItem>, rows: List<uniffi.morpheus_ffi.RailRow
 private fun ChannelList(
     scope: ScopeItem, invites: List<InviteItem>, model: AppModel, onOpenRoom: (RoomItem) -> Unit,
     modifier: Modifier, selectedRoom: String?, rounded: Boolean = false,
+    topDown: Boolean = false, railOnLeft: Boolean = false,
 ) {
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.listDrawn() }
     Column(
-        modifier.then(if (rounded) Modifier.clip(channelPanelShape) else Modifier).background(Palette.Surface).testTag("channel-panel"),
+        modifier.then(if (rounded) Modifier.clip(channelPanelShape(railOnLeft)) else Modifier).background(Palette.Surface).testTag("channel-panel"),
     ) {
         if (scope.sections.all { it.rooms.isEmpty() } && invites.isEmpty()) {
             EmptyState(
@@ -420,35 +446,72 @@ private fun ChannelList(
         // Each rail entry has its own scroll position.
         key(scope.key) {
             val listState = rememberLazyListState()
-            KeepAtFoot(listState, scope.sections.firstOrNull { it.rooms.isNotEmpty() }?.rooms?.first()?.id)
+            if (!topDown) {
+                KeepAtFoot(listState, scope.sections.firstOrNull { it.rooms.isNotEmpty() }?.rooms?.first()?.id)
+            }
             // A new invitation goes above the rooms (the far end of the list): the list stays on the room it was showing, so go and look.
-            LaunchedEffect(invites.size) { if (invites.isNotEmpty()) listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) }
+            LaunchedEffect(invites.size) {
+                if (invites.isNotEmpty()) {
+                    if (topDown) listState.animateScrollToItem(0)
+                    else listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1)
+                }
+            }
             // Every list is anchored at the bottom, near the thumb: the first room is the lowest, later ones go up, and a short list rests at the
             // bottom (#471, #503). The list is laid out from the bottom, so a section's rooms come before its heading (drawn above them), and the
             // invitations come last (they are at the top).
             Box(Modifier.fillMaxSize().testTag("rooms-list")) {
-            LazyColumn(Modifier.stretch(listState).fillMaxSize(), state = listState, reverseLayout = true, contentPadding = PaddingValues(top = Space.lg)) {
-                for ((index, section) in scope.sections.withIndex()) {
-                    items(section.rooms, key = { it.id }) { room ->
-                        RoomRow(
-                            room, room.id == selectedRoom,
-                            onOpen = { if (room.isVoice) model.startCall(room.id, room.name) else onOpenRoom(room) },
-                            onChat = { onOpenRoom(room) },
-                            onMenu = { model.openSheet(room.name) { model.menu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } } },
-                            onPress = { model.prefetchMenu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } },
-                            onHold = { if (!room.isVoice) model.warm(room) },
-                            callName = { id ->
-                                val names by model.callNames.collectAsState()
-                                LaunchedEffect(id) { model.wantName(id) }
-                                model.nameOf(id, names)
-                            },
-                        )
+            LazyColumn(
+                Modifier.stretch(listState).fillMaxSize(),
+                state = listState,
+                reverseLayout = !topDown,
+                contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = Space.lg),
+            ) {
+                if (topDown) {
+                    if (invites.isNotEmpty()) {
+                        item(key = "invites-heading") { SectionHeader(t("Invites")) }
+                        items(invites, key = { "invite-${it.id}" }) { invite -> InviteCard(invite, model) }
                     }
-                    section.title?.let { item(key = "section-$index-$it") { SectionHeader(it) } }
-                }
-                if (invites.isNotEmpty()) {
-                    items(invites, key = { "invite-${it.id}" }) { invite -> InviteCard(invite, model) }
-                    item(key = "invites-heading") { SectionHeader(t("Invites")) }
+                    for ((index, section) in scope.sections.withIndex()) {
+                        section.title?.let { item(key = "section-$index-$it") { SectionHeader(it) } }
+                        items(section.rooms, key = { it.id }) { room ->
+                            RoomRow(
+                                room, room.id == selectedRoom,
+                                onOpen = { if (room.isVoice) model.startCall(room.id, room.name) else onOpenRoom(room) },
+                                onChat = { onOpenRoom(room) },
+                                onMenu = { model.openSheet(room.name) { model.menu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } } },
+                                onPress = { model.prefetchMenu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } },
+                                onHold = { if (!room.isVoice) model.warm(room) },
+                                callName = { id ->
+                                    val names by model.callNames.collectAsState()
+                                    LaunchedEffect(id) { model.wantName(id) }
+                                    model.nameOf(id, names)
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    for ((index, section) in scope.sections.withIndex()) {
+                        items(section.rooms, key = { it.id }) { room ->
+                            RoomRow(
+                                room, room.id == selectedRoom,
+                                onOpen = { if (room.isVoice) model.startCall(room.id, room.name) else onOpenRoom(room) },
+                                onChat = { onOpenRoom(room) },
+                                onMenu = { model.openSheet(room.name) { model.menu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } } },
+                                onPress = { model.prefetchMenu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } },
+                                onHold = { if (!room.isVoice) model.warm(room) },
+                                callName = { id ->
+                                    val names by model.callNames.collectAsState()
+                                    LaunchedEffect(id) { model.wantName(id) }
+                                    model.nameOf(id, names)
+                                },
+                            )
+                        }
+                        section.title?.let { item(key = "section-$index-$it") { SectionHeader(it) } }
+                    }
+                    if (invites.isNotEmpty()) {
+                        items(invites, key = { "invite-${it.id}" }) { invite -> InviteCard(invite, model) }
+                        item(key = "invites-heading") { SectionHeader(t("Invites")) }
+                    }
                 }
             }
             }
@@ -641,6 +704,9 @@ fun InviteCard(invite: InviteItem, model: AppModel, modifier: Modifier = Modifie
 
 /** The channel list's panel: rounded at its two corners on the rail side (the bottom left is square, #551), concentric with what is inside it (#504). */
 internal val channelPanelShape = RoundedCornerShape(topEnd = Radius.lg, bottomEnd = Radius.lg)
+internal fun channelPanelShape(railOnLeft: Boolean): RoundedCornerShape =
+    if (railOnLeft) RoundedCornerShape(topStart = Radius.lg, bottomStart = Radius.lg)
+    else channelPanelShape
 
 /** The menu of a server on the rail and on the bar: what the sheet holds, and opening it (the servers screen is at its end). */
 class ServerMenu(val rows: suspend (ScopeItem) -> List<uniffi.morpheus_ffi.MenuRow>, val open: (ScopeItem) -> Unit)

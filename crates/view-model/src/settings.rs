@@ -161,6 +161,12 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
         "theme",
     ),
     entry(
+        "Left rail and top-down lists",
+        "appearance layout rail left servers channels top down reverse",
+        SettingsPage::Appearance,
+        "left-rail",
+    ),
+    entry(
         "Transparent",
         "appearance transparent transparency opacity glass blur translucent frosted see-through acrylic mica vibrancy",
         SettingsPage::Appearance,
@@ -1040,6 +1046,8 @@ mod tests {
             ("recent themes", "theme"),
             ("custom", "theme"),
             ("share theme", "theme-share"),
+            ("left rail", "left-rail"),
+            ("top down", "left-rail"),
         ] {
             assert!(
                 find_settings(query, true).iter().any(|e| e.anchor == anchor),

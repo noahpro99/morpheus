@@ -120,6 +120,12 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             Heading(t("Appearance"))
             ThemeSettings(app, t, look, ::attempt)
 
+            Heading(t("Layout"))
+            val leftRail by app.leftRail.collectAsState()
+            ToggleRow(t("Left rail and top-down lists"), leftRail, "left-rail") { _ ->
+                attempt { app.setLeftRail(!leftRail) }
+            }
+
             Heading(t("Zoom"))
             val zoom by app.uiZoom.collectAsState()
             Row(Modifier.padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {

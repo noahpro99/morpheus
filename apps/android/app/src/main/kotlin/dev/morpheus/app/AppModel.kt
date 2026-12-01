@@ -384,6 +384,17 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     private val _appearance = MutableStateFlow(morpheus.appearance().also { dev.morpheus.app.ui.Palette.use(it.palette) })
     val appearance: StateFlow<uniffi.morpheus_ffi.Appearance> = _appearance.asStateFlow()
 
+    /** Left server rail and top-down lists layout (#655), kept on this device. */
+    private val _leftRail = MutableStateFlow(
+        kept?.getBoolean("left_rail", false) ?: false
+    )
+    val leftRail: StateFlow<Boolean> = _leftRail.asStateFlow()
+
+    fun setLeftRail(on: Boolean) {
+        kept?.edit()?.putBoolean("left_rail", on)?.apply()
+        _leftRail.value = on
+    }
+
     private val _uiZoom = MutableStateFlow(morpheus.uiZoom())
 
     /** The zoom of the app's sizes and text (#542), kept on this device. */

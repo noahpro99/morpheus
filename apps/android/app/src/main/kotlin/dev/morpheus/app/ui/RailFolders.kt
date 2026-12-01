@@ -54,7 +54,7 @@ fun railEntries(scopes: List<ScopeItem>, rows: List<RailRowItem>, open: Set<Stri
 /** A folder on the rail (a long press opens its menu: rename, ungroup): a rounded square with a folder glyph, the accent when the scope shown is in it, a dot when it holds news; a tap opens or closes it. */
 @androidx.compose.runtime.Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal fun RailFolderBadge(folder: RailEntry.Folder, manage: () -> Unit, toggle: () -> Unit) {
+internal fun RailFolderBadge(folder: RailEntry.Folder, manage: () -> Unit, onLeft: Boolean = false, toggle: () -> Unit) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
     androidx.compose.foundation.layout.Box(Modifier.size(Size.rail, Size.railItem), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.layout.Box(
@@ -71,8 +71,8 @@ internal fun RailFolderBadge(folder: RailEntry.Folder, manage: () -> Unit, toggl
         }
         if (folder.unread) {
             androidx.compose.foundation.layout.Box(
-                Modifier.align(Alignment.CenterEnd).width(4.dp).height(8.dp)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(androidx.compose.ui.graphics.Color.White)
+                Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(4.dp).height(8.dp)
+                    .clip(if (onLeft) androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp) else androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(androidx.compose.ui.graphics.Color.White)
                     .testTag("dot-folder-${folder.name}"),
             )
         }
