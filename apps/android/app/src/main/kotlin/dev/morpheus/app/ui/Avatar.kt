@@ -17,8 +17,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +51,9 @@ object Images {
     private fun file(id: String): java.io.File? = dir?.let { java.io.File(it, java.security.MessageDigest.getInstance("SHA-1").digest(id.toByteArray()).joinToString("") { b -> "%02x".format(b) }) }
 
     private fun decode(bytes: ByteArray): ImageBitmap? = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+
+    /** A picture seen before, in memory; null if not in cache yet. */
+    fun memory(key: String, width: Int, height: Int): ImageBitmap? = cache.get("$key@${width}x$height")
 
     /** A picture seen before, by its key: from memory or the disk; nothing is fetched. */
     suspend fun kept(key: String, width: Int, height: Int): ImageBitmap? {
@@ -98,9 +104,14 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
     val tap = if (userId != null && openProfile != null) Modifier.combinedClickable(onClickLabel = t("Show profile"), onLongClick = if (memberMenu != null && profileRoom != null) ({ memberMenu(userId, name, profileRoom) }) else null, onLongClickLabel = t("Member menu"), onClick = { openProfile(userId, name, media, profileRoom) }) else Modifier
     val shape = if (square) RoundedCornerShape(corner ?: (size * 0.3f)) else CircleShape
     val px = with(LocalDensity.current) { size.roundToPx() }
+    val cacheKey = media?.key() ?: key
     // The picture of this key if it was seen before (the list of the last run has keys, no pictures), else fetched.
-    val bitmap by produceState<ImageBitmap?>(null, media?.key() ?: key, px) {
-        value = media?.let { Images.load(it, px * 2, px * 2) } ?: key?.let { Images.kept(it, px * 2, px * 2) }
+    var bitmap by remember(cacheKey, px) {
+        mutableStateOf(cacheKey?.let { Images.memory(it, px * 2, px * 2) })
+    }
+    LaunchedEffect(cacheKey, px) {
+        val loaded = media?.let { Images.load(it, px * 2, px * 2) } ?: key?.let { Images.kept(it, px * 2, px * 2) }
+        if (loaded != null) bitmap = loaded
     }
     val shown = bitmap
     if (shown != null) {

@@ -136,7 +136,11 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
     var before by remember { mutableStateOf(tab) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(tab, settle) {
-        if (tab == Tab.Profile) { before = tab; return@LaunchedEffect }
+        if (tab == Tab.Profile) {
+            place.snapTo(0f)
+            before = tab
+            return@LaunchedEffect
+        }
         val goal = if (tab == Tab.Dms) 0f else 1f
         // Coming from You, or from under a chat that is moving off the screen, there is nothing to slide from.
         if (before == Tab.Profile || slide.f.value > 0f) place.snapTo(goal)
@@ -154,18 +158,9 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         }
         before = tab
     }
-    if (tab == Tab.Profile) {
-        // You is a page over the DMs (#611): it slides in and is swiped away like the other pages, the bar under it stays put.
-        Column(modifier) {
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                SwipeBack(Modifier.fillMaxSize(), enter = true, under = { DmsPane(model, onOpenRoom, withBar = false) }) { ProfilePane(model, state) }
-            }
-            SharedListBar(model, 0f)
-        }
-        return
-    }
     val haptic = androidx.compose.ui.platform.LocalView.current
     BoxWithConstraints(modifier.clipToBounds().tracksSidewaysTouches().pointerInput(model, tab) {
+        if (tab == Tab.Profile) return@pointerInput
         val drag = SwipeDrag(haptic)
         var startPlace = 0f
         var peeking = false
@@ -210,14 +205,18 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         }
     }) {
         val width = constraints.maxWidth
-        val at = place.value
+        val at = if (tab == Tab.Profile) 0f else place.value
         // Only what is above the search bar moves with the finger; the bar stays where it is (#565).
         Column(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-        if (at < 1f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-at * width).toInt(), 0) }.testTag("dms-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(2, it.positionInWindow().x) }) { DmsPane(model, onOpenRoom, withBar = false) }
-        if (at > 0f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(((1f - at) * width).toInt(), 0) }.testTag("servers-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(3, it.positionInWindow().x) }) { ServersPane(model, onOpenRoom, withBar = false) }
-        }
-        SharedListBar(model, at)
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+                if (at < 1f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-at * width).toInt(), 0) }.testTag("dms-pane").then(if (tab == Tab.Profile) Modifier.clearAndSetSemantics { } else Modifier).onGloballyPositioned { dev.morpheus.app.AppState.slide(2, it.positionInWindow().x) }) { DmsPane(model, onOpenRoom, withBar = false) }
+                if (at > 0f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(((1f - at) * width).toInt(), 0) }.testTag("servers-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(3, it.positionInWindow().x) }) { ServersPane(model, onOpenRoom, withBar = false) }
+                if (tab == Tab.Profile) {
+                    // You is a page over the DMs (#611): it slides in and is swiped away like the other pages, the bar under it stays put.
+                    SwipeBack(Modifier.fillMaxSize(), enter = true) { ProfilePane(model, state) }
+                }
+            }
+            SharedListBar(model, at)
         }
     }
 }
