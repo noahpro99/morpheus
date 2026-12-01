@@ -93,6 +93,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -653,6 +654,13 @@ private fun MessageRow(
                                 .background(if (reaction.mine) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, RoundedCornerShape(12.dp))
                                 .pointerInput(reaction.key, message.key) {
                                     detectTapGestures(onLongPress = { reactionSheet = reaction.key }) { message.eventId?.let { model.react(it, reaction.key) } }
+                                }
+                                // One stop for TalkBack ("👍 1, you reacted", a button that adds or takes back the reaction, a long press for who reacted).
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    if (reaction.mine) stateDescription = t("You reacted")
+                                    onClick { message.eventId?.let { model.react(it, reaction.key) }; true }
+                                    onLongClick { reactionSheet = reaction.key; true }
                                 }
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                                 .testTag("reaction-${reaction.key}"),
