@@ -880,6 +880,7 @@ impl TimelineView {
         let loading = handle.paginate_backwards(PAGE_SIZE);
         cx.spawn(async move |this, cx| {
             let result = loading.await;
+            tracing::info!("diag: paginate_backwards -> {:?}", result.as_ref().map_err(|e| e.to_string()));
             // Test builds can hold a page back, to look at the placeholders.
             if std::env::var_os("MORPHEUS_E2E_PORT").is_some()
                 && let Some(ms) = std::env::var("MORPHEUS_E2E_HISTORY_DELAY_MS")
