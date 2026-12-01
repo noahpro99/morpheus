@@ -27,6 +27,7 @@ apk=apps/android/app/build/outputs/apk/release/app-release.apk
 [ -f "$apk" ] || { echo "$apk is missing (the build did not sign it)" >&2; exit 1; }
 mkdir -p target/dist
 out="target/dist/morpheus-$version-android-arm64.apk"
+scripts/check-no-test-hooks.sh "$apk"
 cp "$apk" "$out"
 
 tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)

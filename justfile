@@ -288,7 +288,8 @@ hs-user name password *flags:
 
 # The native app's release build (R8 on) on the virtual phone: built for x86_64 and signed with the debug key (`just e2e-android-native-release release` signs it with the release key, as shipped; the emulator's copy is replaced), installed, and a smoke test run against it (`just android-emulator-headless` first)
 e2e-android-native-release signing="debug": _android-emulator-up
-    nix develop .#android-emulator -c bash -c 'set -euo pipefail; (cd apps/android && gradle assembleRelease -PrustAbis=x86_64 -PreleaseSigning={{signing}}); s="${ANDROID_SERIAL:-emulator-5554}"; apk=apps/android/app/build/outputs/apk/release/app-release.apk; adb -s "$s" install -r "$apk" || { adb -s "$s" uninstall dev.morpheus.mobile; adb -s "$s" install "$apk"; }'
+    nix develop .#android-emulator -c bash -c 'set -euo pipefail; (cd apps/android && gradle assembleRelease -PrustAbis=x86_64 -PrustProfile=release -PreleaseSigning={{signing}}); s="${ANDROID_SERIAL:-emulator-5554}"; apk=apps/android/app/build/outputs/apk/release/app-release.apk; adb -s "$s" install -r "$apk" || { adb -s "$s" uninstall dev.morpheus.mobile; adb -s "$s" install "$apk"; }'
+    nix develop .#android-emulator -c scripts/check-no-test-hooks.sh apps/android/app/build/outputs/apk/release/app-release.apk
     nix develop .#android-emulator -c env MORPHEUS_E2E_ANDROID_RELEASE=1 ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}" scripts/e2e-cargo.sh --test android_release -- --nocapture
 
 # Android spec checks that never run the app (#468): Android Lint (with the Compose and Material 3
