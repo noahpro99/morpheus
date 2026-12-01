@@ -1,19 +1,38 @@
 package dev.morpheus.app.ui
 
+import android.app.Dialog
+import android.content.ContextWrapper
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.Window
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetDefaults
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -22,14 +41,31 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -37,10 +73,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 // The Material 3 pieces every screen is built from (#404): list rows, the three selection controls, the toast, the confirm dialog.
 // Their colours are the MaterialTheme's, which is the app's own theme (or Material You) with every on-colour picked by contrast.
@@ -289,6 +328,323 @@ fun SearchField(
         colors = colours,
         tonalElevation = 0.dp, shadowElevation = 0.dp,
     ) {}
+}
+
+/**
+ * A bottom sheet: a Material 3 ModalBottomSheet that follows the finger when dragged down starting on the scrim
+ * above the sheet (#656), snapping back if let go early or finishing the dismissal with the commit haptic.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ModalBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberModalBottomSheetState(),
+    sheetMaxWidth: Dp = BottomSheetDefaults.SheetMaxWidth,
+    shape: Shape = BottomSheetDefaults.ExpandedShape,
+    containerColor: Color = BottomSheetDefaults.ContainerColor,
+    contentColor: Color = contentColorFor(containerColor),
+    tonalElevation: Dp = BottomSheetDefaults.Elevation,
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
+    dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
+    contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
+    properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
+    dismissHaptic: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val dragOffset = remember { Animatable(0f) }
+    var initialSheetTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
+    var sheetHeight by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
+    val context = LocalContext.current
+    val touchSlop = remember(density) { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
+
+    val currentDrag = dragOffset.value
+    val effectiveScrimColor = if (currentDrag > 0f && sheetHeight > 0f) {
+        val fraction = (1f - (currentDrag / sheetHeight)).coerceIn(0f, 1f)
+        scrimColor.copy(alpha = scrimColor.alpha * fraction)
+    } else {
+        scrimColor
+    }
+
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier
+            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+            .onGloballyPositioned { coordinates ->
+                initialSheetTop = coordinates.positionInWindow().y - dragOffset.value
+                sheetHeight = coordinates.size.height.toFloat()
+            },
+        sheetState = sheetState,
+        sheetMaxWidth = sheetMaxWidth,
+        shape = shape,
+        containerColor = containerColor,
+        contentColor = contentColor,
+        tonalElevation = tonalElevation,
+        scrimColor = effectiveScrimColor,
+        dragHandle = dragHandle,
+        contentWindowInsets = contentWindowInsets,
+        properties = properties,
+    ) {
+        ScrimDragInterceptor(
+            dragOffset = dragOffset,
+            getInitialSheetTop = { initialSheetTop },
+            getSheetHeight = { sheetHeight },
+            touchSlop = touchSlop,
+            dismissHaptic = dismissHaptic,
+            onDismissRequest = onDismissRequest,
+            scope = scope,
+        )
+        content()
+    }
+}
+
+@Composable
+private fun ScrimDragInterceptor(
+    dragOffset: Animatable<Float, AnimationVector1D>,
+    getInitialSheetTop: () -> Float,
+    getSheetHeight: () -> Float,
+    touchSlop: Float,
+    dismissHaptic: Boolean,
+    onDismissRequest: () -> Unit,
+    scope: CoroutineScope,
+) {
+    val latestOnDismiss = rememberUpdatedState(onDismissRequest)
+    val currentGetInitialSheetTop = rememberUpdatedState(getInitialSheetTop)
+    val currentGetSheetHeight = rememberUpdatedState(getSheetHeight)
+    var viewRef by remember { mutableStateOf<View?>(null) }
+    var isDismissing by remember { mutableStateOf(false) }
+
+    AndroidView(
+        factory = { ctx ->
+            View(ctx).also { v ->
+                viewRef = v
+            }
+        },
+        modifier = Modifier.size(0.dp),
+    )
+
+    val currentView = viewRef ?: return
+    DisposableEffect(currentView) {
+        var window: Window? = null
+        var originalCallback: Window.Callback? = null
+        var sheetCallback: SheetWindowCallback? = null
+
+        fun install(v: View) {
+            val win = v.findDialogWindow() ?: return
+            if (window === win && win.callback === sheetCallback) return
+            window = win
+            val orig = win.callback ?: return
+            if (orig is SheetWindowCallback) return
+            originalCallback = orig
+
+            val cb = SheetWindowCallback(
+                original = orig,
+                getInitialSheetTop = { currentGetInitialSheetTop.value() },
+                getSheetHeight = { currentGetSheetHeight.value() },
+                getDragOffset = { dragOffset.value },
+                touchSlop = touchSlop,
+                onDrag = { drag ->
+                    scope.launch { dragOffset.snapTo(drag) }
+                },
+                onCommitDismiss = { vy, currentOffset ->
+                    isDismissing = true
+                    if (dismissHaptic) Haptics.commit(v)
+                    scope.launch {
+                        val h = currentGetSheetHeight.value().coerceAtLeast(1f)
+                        val remaining = (h - currentOffset).coerceAtLeast(0f)
+                        dragOffset.animateTo(h, Motion.release(remaining, vy))
+                        latestOnDismiss.value()
+                    }
+                },
+                onCancelDrag = { vy, currentOffset ->
+                    scope.launch {
+                        dragOffset.animateTo(0f, Motion.release(currentOffset, -vy))
+                    }
+                },
+                isDismissing = { isDismissing },
+            )
+            sheetCallback = cb
+            win.callback = cb
+        }
+
+        fun uninstall() {
+            sheetCallback?.cleanUp()
+            val win = window
+            if (win != null && win.callback === sheetCallback) {
+                win.callback = originalCallback
+            }
+            window = null
+            originalCallback = null
+            sheetCallback = null
+        }
+
+        val attachListener = object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) { install(v) }
+            override fun onViewDetachedFromWindow(v: View) { uninstall() }
+        }
+        currentView.addOnAttachStateChangeListener(attachListener)
+        if (currentView.isAttachedToWindow) {
+            install(currentView)
+        }
+
+        onDispose {
+            currentView.removeOnAttachStateChangeListener(attachListener)
+            uninstall()
+        }
+    }
+}
+
+private fun View.findDialogWindow(): Window? {
+    var v: View? = this
+    while (v != null) {
+        if (v is DialogWindowProvider) return v.window
+        val parent = v.parent
+        v = parent as? View
+    }
+    var c = context
+    while (c is ContextWrapper) {
+        if (c is Dialog) return c.window
+        c = c.baseContext
+    }
+    return null
+}
+
+private class SheetWindowCallback(
+    private val original: Window.Callback,
+    private val getInitialSheetTop: () -> Float,
+    private val getSheetHeight: () -> Float,
+    private val getDragOffset: () -> Float,
+    private val touchSlop: Float,
+    private val onDrag: (Float) -> Unit,
+    private val onCommitDismiss: (velocity: Float, currentOffset: Float) -> Unit,
+    private val onCancelDrag: (velocity: Float, currentOffset: Float) -> Unit,
+    private val isDismissing: () -> Boolean,
+) : Window.Callback by original {
+    private var trackingScrim = false
+    private var isDraggingScrim = false
+    private var downX = 0f
+    private var downY = 0f
+    private var activePointerId = MotionEvent.INVALID_POINTER_ID
+    private var hasSentCancel = false
+    private var velocityTracker: VelocityTracker? = null
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (isDismissing()) return true
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val sheetTop = getInitialSheetTop()
+                val currentOffset = getDragOffset()
+                if (sheetTop < Float.MAX_VALUE && event.y < sheetTop + currentOffset) {
+                    trackingScrim = true
+                    isDraggingScrim = false
+                    downX = event.x
+                    downY = event.y
+                    activePointerId = event.getPointerId(0)
+                    hasSentCancel = false
+                    velocityTracker?.recycle()
+                    velocityTracker = VelocityTracker.obtain().apply { addMovement(event) }
+                    return original.dispatchTouchEvent(event)
+                } else {
+                    trackingScrim = false
+                    isDraggingScrim = false
+                    return original.dispatchTouchEvent(event)
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!trackingScrim) {
+                    return original.dispatchTouchEvent(event)
+                }
+                val pointerIndex = event.findPointerIndex(activePointerId)
+                if (pointerIndex < 0) {
+                    return original.dispatchTouchEvent(event)
+                }
+                velocityTracker?.addMovement(event)
+                val currentY = event.getY(pointerIndex)
+                val currentX = event.getX(pointerIndex)
+                val dy = currentY - downY
+                val dx = currentX - downX
+
+                if (!isDraggingScrim) {
+                    if (dy > touchSlop && dy > kotlin.math.abs(dx)) {
+                        isDraggingScrim = true
+                        if (!hasSentCancel) {
+                            hasSentCancel = true
+                            val cancel = MotionEvent.obtain(
+                                event.downTime, event.eventTime,
+                                MotionEvent.ACTION_CANCEL,
+                                event.x, event.y, 0
+                            )
+                            original.dispatchTouchEvent(cancel)
+                            cancel.recycle()
+                        }
+                    } else if (kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > dy) {
+                        trackingScrim = false
+                        return original.dispatchTouchEvent(event)
+                    } else {
+                        return original.dispatchTouchEvent(event)
+                    }
+                }
+
+                if (isDraggingScrim) {
+                    val drag = (currentY - downY - touchSlop).coerceAtLeast(0f)
+                    onDrag(drag)
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!trackingScrim) {
+                    return original.dispatchTouchEvent(event)
+                }
+                trackingScrim = false
+                if (isDraggingScrim) {
+                    isDraggingScrim = false
+                    velocityTracker?.addMovement(event)
+                    velocityTracker?.computeCurrentVelocity(1000)
+                    val vy = velocityTracker?.getYVelocity(activePointerId) ?: 0f
+                    val currentOffset = getDragOffset()
+                    val height = getSheetHeight().coerceAtLeast(1f)
+                    val commits = uniffi.morpheus_ffi.swipeCommitsWithVelocity(currentOffset, vy, height) ||
+                        currentOffset > height * 0.35f ||
+                        (vy > 1000f && currentOffset > touchSlop)
+
+                    if (commits) {
+                        onCommitDismiss(vy, currentOffset)
+                    } else {
+                        onCancelDrag(vy, currentOffset)
+                    }
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    return true
+                } else {
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    return original.dispatchTouchEvent(event)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                velocityTracker?.recycle()
+                velocityTracker = null
+                if (trackingScrim) {
+                    trackingScrim = false
+                    if (isDraggingScrim) {
+                        isDraggingScrim = false
+                        onCancelDrag(0f, getDragOffset())
+                        return true
+                    }
+                }
+                return original.dispatchTouchEvent(event)
+            }
+        }
+        return original.dispatchTouchEvent(event)
+    }
+
+    fun cleanUp() {
+        velocityTracker?.recycle()
+        velocityTracker = null
+    }
 }
 
 /**

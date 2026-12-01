@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -131,6 +130,7 @@ private fun ActionSheet(model: AppModel, request: dev.morpheus.app.SheetRequest,
         // Let go by a drag down (or a tap outside): the light commit haptic of a dismissal (#485).
         onDismissRequest = { Haptics.commit(activityView); model.closeSheet() },
         sheetState = state,
+        dismissHaptic = false,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
         dragHandle = null,

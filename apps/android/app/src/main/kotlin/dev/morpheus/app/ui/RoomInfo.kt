@@ -180,7 +180,7 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
     // A page opened from the card's menu covers it: the card goes.
     val page by app.page.collectAsState()
     LaunchedEffect(page) { if (page != null) onClose() }
-    androidx.compose.material3.ModalBottomSheet(
+    ModalBottomSheet(
         onDismissRequest = onClose,
         modifier = Modifier.testTag("profile-card"),
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
