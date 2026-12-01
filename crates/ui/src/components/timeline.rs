@@ -1605,6 +1605,7 @@ mod tests {
             read_by: Vec::new(),
             state_kind: None,
             state_who: None,
+            call: None,
         }))
     }
 

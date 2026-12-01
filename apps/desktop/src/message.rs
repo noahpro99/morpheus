@@ -14,7 +14,7 @@ use gpui::{
     StyledImage as _, StyledText, TextRun, UnderlineStyle, Window, div, font, img, prelude::*, px,
     relative, rgb, rgba,
 };
-use morpheus_core::{Message, MessageKind, Reaction, ThreadSummary};
+use morpheus_core::{Message, MessageKind, Reaction, StateKind, ThreadSummary};
 
 use crate::hover_underline::underline_on_hover;
 use crate::{
@@ -1717,8 +1717,9 @@ pub fn message_el(
     };
     let key = SharedString::from(format!("msg-{}", m.unique_id));
 
-    // A membership or state change: a quiet line.
+    // A membership or state change: a quiet line, or a card for calls (#665).
     if let MessageKind::State(text) = &m.kind {
+        let is_call = m.call.is_some() || matches!(m.state_kind, Some(StateKind::CallStarted | StateKind::CallEnded));
         let text = &crate::streamer::state_line(text, m.state_who.as_deref());
         use crate::view_model::state_lines::{self, Tone};
         let look = state_lines::icon(m.state_kind);
@@ -1728,6 +1729,112 @@ pub fn message_el(
             Tone::Quiet => theme::text_faint(),
         };
         let class = state_lines::StateIcon::class(m.state_kind);
+
+        if is_call {
+            let is_ended = m.call.as_ref().map(|c| c.ended).unwrap_or(m.state_kind == Some(StateKind::CallEnded));
+            let sender_name = crate::streamer::name(
+                &pics
+                    .nickname
+                    .clone()
+                    .unwrap_or_else(|| m.sender_name.clone()),
+            );
+            let time_str = when(&row);
+            let icon_tone = if is_ended { theme::text_muted() } else { theme::ok() };
+            let display_text = if let Some(call) = &m.call {
+                if call.ended {
+                    if let Some(dur) = &call.duration {
+                        crate::view_model::i18n::tf("Call ended · lasted %{duration}", &[("duration", dur)])
+                    } else {
+                        crate::view_model::i18n::t("Call ended")
+                    }
+                } else {
+                    crate::view_model::i18n::t("Started a call")
+                }
+            } else {
+                text.clone()
+            };
+            return div()
+                .id(ElementId::from(key))
+                .w_full()
+                .py(px(4.0))
+                .px(px(16.0))
+                .child(
+                    div()
+                        .w_full()
+                        .flex()
+                        .items_center()
+                        .gap(px(12.0))
+                        .bg(theme::fill_card())
+                        .border_1()
+                        .border_color(rgba((theme::edge() << 8) | 0x88))
+                        .rounded(px(theme::RADIUS))
+                        .p(px(12.0))
+                        .hover(|s| s.bg(rgba((theme::bg_elevated() << 8) | 0x66)))
+                        .child(
+                            div()
+                                .w(px(36.0))
+                                .h(px(36.0))
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .rounded_full()
+                                .bg(rgba(if is_ended {
+                                    (theme::bg_hover() << 8) | 0xaa
+                                } else {
+                                    (theme::ok() << 8) | 0x22
+                                }))
+                                .child(icon(look.glyph, 18.0).text_color(rgb(icon_tone)))
+                                .e2e("span", &format!("state-icon {class}"))
+                                .attr("data-icon", look.glyph)
+                                .attr(
+                                    "data-tone",
+                                    match look.tone {
+                                        Tone::Good => "good",
+                                        Tone::Bad => "bad",
+                                        Tone::Quiet => "quiet",
+                                    },
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.0))
+                                .child(
+                                    div()
+                                        .text_size(rem(0.875))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(rgb(theme::text()))
+                                        .child(display_text.clone())
+                                        .e2e("span", "system-text")
+                                        .text(display_text),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_baseline()
+                                        .gap(px(8.0))
+                                        .text_size(rem(0.75))
+                                        .text_color(rgb(theme::text_faint()))
+                                        .child(div().child(sender_name).e2e("span", "sender"))
+                                        .child(
+                                            div()
+                                                .child(time_str.clone())
+                                                .e2e("span", "time")
+                                                .attr("title", full_time(row.message.timestamp_ms))
+                                                .text(time_str),
+                                        ),
+                                ),
+                        ),
+                )
+                .e2e("div", "message system call-card")
+                .attr("data-event-id", event_id)
+                .attr("data-call", if is_ended { "ended" } else { "active" })
+                .into_any_element();
+        }
         // As a message: the icon in the avatar's column, the text where a
         // message's text starts, the time after it.
         return div()

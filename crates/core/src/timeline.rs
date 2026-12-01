@@ -14,7 +14,7 @@ use matrix_sdk_ui::timeline::{
     Timeline, TimelineDetails, TimelineEventItemId, TimelineFocus, TimelineItem,
     TimelineItemContent, TimelineItemKind, VirtualTimelineItem,
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::rt::JoinHandle;
 use matrix_sdk::{
@@ -139,6 +139,8 @@ pub struct Message {
     /// Others whose read receipt is on this event (the newest they have read; possibly their own
     /// event, see `view_model::rows::read_receipts`), not you.
     pub read_by: Vec<OwnedUserId>,
+    /// Call details if this message represents a call start or standalone ended call (#665).
+    pub call: Option<CallSummary>,
 }
 
 /// Summary of a thread, attached to its root message.
@@ -229,11 +231,145 @@ pub enum MessageKind {
     Unsupported(String),
 }
 
+/// Summary of a call event in the timeline (#665).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CallSummary {
+    /// Whether the call has ended (true) or is active/started (false).
+    pub ended: bool,
+    /// Duration of the call in milliseconds, if ended and timestamps were known.
+    pub duration_ms: Option<u64>,
+    /// Formatted duration (e.g. "42s", "4m 12s", "1h 5m").
+    pub duration: Option<String>,
+}
+
+impl CallSummary {
+    pub fn active() -> Self {
+        Self {
+            ended: false,
+            duration_ms: None,
+            duration: None,
+        }
+    }
+
+    pub fn ended(duration_ms: Option<u64>) -> Self {
+        Self {
+            ended: true,
+            duration_ms,
+            duration: duration_ms.map(|ms| format_call_duration(Duration::from_millis(ms))),
+        }
+    }
+}
+
+/// Formats a call duration for display (#665):
+/// - Under a minute: seconds, e.g. "45s"
+/// - Under an hour: minutes and seconds, e.g. "4m 12s" or "1m 0s"
+/// - An hour or more: hours, minutes and seconds, e.g. "1h 23m 45s"
+pub fn format_call_duration(duration: Duration) -> String {
+    let total_secs = duration.as_secs();
+    let hours = total_secs / 3600;
+    let minutes = (total_secs % 3600) / 60;
+    let seconds = total_secs % 60;
+    if hours > 0 {
+        format!("{hours}h {minutes}m {seconds}s")
+    } else if minutes > 0 {
+        format!("{minutes}m {seconds}s")
+    } else {
+        format!("{seconds}s")
+    }
+}
+
+/// Raw representation of a call start event for pairing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawCallStart {
+    pub unique_id: String,
+    pub timestamp_ms: u64,
+    pub call_id: Option<String>,
+}
+
+/// Raw representation of a call end event for pairing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawCallEnd {
+    pub unique_id: String,
+    pub timestamp_ms: u64,
+    pub call_id: Option<String>,
+}
+
+/// Paired and collapsed call events across a timeline.
+#[derive(Default, Debug, Clone, PartialEq, Eq)]
+pub struct CallPairing {
+    /// Active calls or collapsed/standalone ended calls: unique_id -> CallSummary
+    pub calls: HashMap<String, CallSummary>,
+    /// Paired end events that are suppressed/hidden: set of unique_ids
+    pub suppressed: HashSet<String>,
+}
+
+/// Pair call-start events with their corresponding call-end events (#665).
+///
+/// Matching pairs by call_id if available, or chronological start->end pairing when
+/// no call_id is present. Handles edge cases:
+/// - Unmatched start: active/started call.
+/// - Unmatched end: standalone ended call.
+/// - Multiple sequential calls: pairs each start with its respective end.
+/// - Paired end events are suppressed; paired starts show duration.
+pub fn pair_call_events(
+    starts: Vec<RawCallStart>,
+    ends: Vec<RawCallEnd>,
+) -> CallPairing {
+    let mut matched_starts: HashSet<usize> = HashSet::new();
+    let mut matched_ends: HashSet<usize> = HashSet::new();
+    let mut calls: HashMap<String, CallSummary> = HashMap::new();
+    let mut suppressed: HashSet<String> = HashSet::new();
+
+    // Pass 1: match by call_id where both start and end have a call_id
+    for (e_idx, end) in ends.iter().enumerate() {
+        if let Some(call_id) = &end.call_id {
+            if let Some((s_idx, start)) = starts.iter().enumerate().find(|(s_idx, s)| {
+                !matched_starts.contains(s_idx) && s.call_id.as_deref() == Some(call_id)
+            }) {
+                matched_starts.insert(s_idx);
+                matched_ends.insert(e_idx);
+                let duration_ms = end.timestamp_ms.saturating_sub(start.timestamp_ms);
+                calls.insert(start.unique_id.clone(), CallSummary::ended(Some(duration_ms)));
+                suppressed.insert(end.unique_id.clone());
+            }
+        }
+    }
+
+    // Pass 2: chronological matching for remaining unmatched ends
+    for (e_idx, end) in ends.iter().enumerate() {
+        if matched_ends.contains(&e_idx) {
+            continue;
+        }
+        // Find closest preceding unmatched start
+        if let Some((s_idx, start)) = starts.iter().enumerate().rfind(|(s_idx, s)| {
+            !matched_starts.contains(s_idx) && s.timestamp_ms <= end.timestamp_ms
+        }) {
+            matched_starts.insert(s_idx);
+            matched_ends.insert(e_idx);
+            let duration_ms = end.timestamp_ms.saturating_sub(start.timestamp_ms);
+            calls.insert(start.unique_id.clone(), CallSummary::ended(Some(duration_ms)));
+            suppressed.insert(end.unique_id.clone());
+        } else {
+            // Unmatched end: standalone ended call
+            calls.insert(end.unique_id.clone(), CallSummary::ended(None));
+        }
+    }
+
+    // Remaining unmatched starts: active/ongoing calls
+    for (s_idx, start) in starts.iter().enumerate() {
+        if !matched_starts.contains(&s_idx) {
+            calls.insert(start.unique_id.clone(), CallSummary::active());
+        }
+    }
+
+    CallPairing { calls, suppressed }
+}
+
 impl TimelineEntry {
     fn from_item(
         item: &TimelineItem,
         own_user: Option<&OwnedUserId>,
-        call_ends: &HashSet<String>,
+        pairing: &CallPairing,
     ) -> Self {
         match item.kind() {
             TimelineItemKind::Virtual(VirtualTimelineItem::DateDivider(ts)) => Self::DateDivider {
@@ -241,14 +377,54 @@ impl TimelineEntry {
             },
             TimelineItemKind::Virtual(VirtualTimelineItem::ReadMarker) => Self::ReadMarker,
             TimelineItemKind::Virtual(VirtualTimelineItem::TimelineStart) => Self::TimelineStart,
-            TimelineItemKind::Event(event) => Self::Message(Box::new(Message::from_event(
-                item.unique_id().0.clone(),
-                event,
-                own_user,
-                call_ends.contains(&item.unique_id().0),
-            ))),
+            TimelineItemKind::Event(event) => {
+                let uid = &item.unique_id().0;
+                let suppressed = pairing.suppressed.contains(uid);
+                let call = pairing.calls.get(uid).cloned();
+                Self::Message(Box::new(Message::from_event(
+                    uid.clone(),
+                    event,
+                    own_user,
+                    call,
+                    suppressed,
+                )))
+            }
         }
     }
+}
+
+/// Whether an event is a call start (ring notification or VoIP call invite).
+fn is_call_start(event: &EventTimelineItem) -> bool {
+    matches!(
+        event.content(),
+        TimelineItemContent::CallInvite | TimelineItemContent::RtcNotification { .. }
+    )
+}
+
+/// Call id of a start event, if present in its content.
+fn call_start_id(event: &EventTimelineItem) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_str(event.latest_json()?.json().get()).ok()?;
+    json["content"]["call_id"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+/// Call id of a call membership event, if present.
+fn call_membership_call_id(event: &EventTimelineItem) -> Option<String> {
+    let json: serde_json::Value = serde_json::from_str(event.latest_json()?.json().get()).ok()?;
+    let content = &json["content"];
+    if let Some(cid) = content["call_id"].as_str().filter(|s| !s.is_empty()) {
+        return Some(cid.to_owned());
+    }
+    if let Some(calls) = content["m.calls"].as_array() {
+        for c in calls {
+            if let Some(cid) = c["call_id"].as_str().filter(|s| !s.is_empty()) {
+                return Some(cid.to_owned());
+            }
+        }
+    }
+    None
 }
 
 /// Whether a call membership event (one device's `call.member` state) says
@@ -284,31 +460,34 @@ fn hangup_call_id(event: &EventTimelineItem) -> Option<String> {
     Some(json["content"]["call_id"].as_str().unwrap_or_default().to_owned())
 }
 
-/// Which events of a timeline end a call, for the "ended a call" line.
-///
-/// Matrix has no event for a call ending. In MatrixRTC every device in the
-/// call keeps a `call.member` state event, and sends empty content to leave:
-/// the call is over when the last device that was in it leaves, so that
-/// event (and only that one: not each person leaving) is the end. For the
-/// older calls it is the first `m.call.hangup` of a call id. Worked out
-/// over the events the timeline holds, in order, so the same events always
-/// give the same lines.
+/// Which events of a timeline start and end a call, pairing them and collapsing
+/// them into a single call card at the start event's position (#665).
 #[derive(Default)]
 pub struct CallEnds {
     items: imbl::Vector<Arc<TimelineItem>>,
-    ended: HashSet<String>,
+    pairing: CallPairing,
 }
 
 impl CallEnds {
-    fn ends_of(items: &imbl::Vector<Arc<TimelineItem>>) -> HashSet<String> {
+    fn pairing_of(items: &imbl::Vector<Arc<TimelineItem>>) -> CallPairing {
         let mut in_call: HashSet<String> = HashSet::new();
         let mut hung_up: HashSet<String> = HashSet::new();
-        let mut ended = HashSet::new();
+        let mut starts = Vec::new();
+        let mut ends = Vec::new();
         for item in items {
             let Some(event) = item.as_event() else {
                 continue;
             };
-            if let Some((device, active)) = call_membership(event) {
+            let uid = item.unique_id().0.clone();
+            let ts: u64 = event.timestamp().0.into();
+            if is_call_start(event) {
+                let call_id = call_start_id(event);
+                starts.push(RawCallStart {
+                    unique_id: uid,
+                    timestamp_ms: ts,
+                    call_id,
+                });
+            } else if let Some((device, active)) = call_membership(event) {
                 let was = !in_call.is_empty();
                 if active {
                     in_call.insert(device);
@@ -316,30 +495,39 @@ impl CallEnds {
                     in_call.remove(&device);
                 }
                 if was && in_call.is_empty() {
-                    ended.insert(item.unique_id().0.clone());
+                    let call_id = call_membership_call_id(event);
+                    ends.push(RawCallEnd {
+                        unique_id: uid,
+                        timestamp_ms: ts,
+                        call_id,
+                    });
                 }
             } else if let Some(call_id) = hangup_call_id(event)
-                && hung_up.insert(call_id)
+                && hung_up.insert(call_id.clone())
             {
-                ended.insert(item.unique_id().0.clone());
+                ends.push(RawCallEnd {
+                    unique_id: uid,
+                    timestamp_ms: ts,
+                    call_id: Some(call_id),
+                });
             }
         }
-        ended
+        pair_call_events(starts, ends)
     }
 
     /// Starts from `items`; the entries of them.
     pub fn reset(&mut self, items: impl IntoIterator<Item = Arc<TimelineItem>>, own_user: Option<&OwnedUserId>) -> Vec<TimelineEntry> {
         self.items = items.into_iter().collect();
-        self.ended = Self::ends_of(&self.items);
+        self.pairing = Self::pairing_of(&self.items);
         self.items
             .iter()
-            .map(|item| TimelineEntry::from_item(item, own_user, &self.ended))
+            .map(|item| TimelineEntry::from_item(item, own_user, &self.pairing))
             .collect()
     }
 
     /// Applies a batch of changes: the same changes as entries, then a
     /// `Set` for each event whose line changed because of the others (the
-    /// last one leaving a call, a hangup now seen before another).
+    /// last one leaving a call, a start now paired with duration, a hangup now seen before another).
     pub fn apply(
         &mut self,
         diffs: Vec<VectorDiff<Arc<TimelineItem>>>,
@@ -348,23 +536,37 @@ impl CallEnds {
         for diff in &diffs {
             diff.clone().apply(&mut self.items);
         }
-        let before = std::mem::take(&mut self.ended);
-        self.ended = Self::ends_of(&self.items);
-        let ended = &self.ended;
+        let before_pairing = std::mem::take(&mut self.pairing);
+        self.pairing = Self::pairing_of(&self.items);
+        let pairing = &self.pairing;
         let mut out: Vec<VectorDiff<TimelineEntry>> = diffs
             .into_iter()
-            .map(|diff| diff.map(|item| TimelineEntry::from_item(&item, own_user, ended)))
+            .map(|diff| diff.map(|item| TimelineEntry::from_item(&item, own_user, pairing)))
             .collect();
-        for id in before.symmetric_difference(&self.ended) {
+        let mut changed_ids = HashSet::new();
+        for (id, before_call) in &before_pairing.calls {
+            if self.pairing.calls.get(id) != Some(before_call) {
+                changed_ids.insert(id.clone());
+            }
+        }
+        for id in self.pairing.calls.keys() {
+            if !before_pairing.calls.contains_key(id) {
+                changed_ids.insert(id.clone());
+            }
+        }
+        for id in before_pairing.suppressed.symmetric_difference(&self.pairing.suppressed) {
+            changed_ids.insert(id.clone());
+        }
+        for id in changed_ids {
             if let Some((index, item)) = self
                 .items
                 .iter()
                 .enumerate()
-                .find(|(_, item)| &item.unique_id().0 == id)
+                .find(|(_, item)| &item.unique_id().0 == &id)
             {
                 out.push(VectorDiff::Set {
                     index,
-                    value: TimelineEntry::from_item(item, own_user, &self.ended),
+                    value: TimelineEntry::from_item(item, own_user, &self.pairing),
                 });
             }
         }
@@ -400,7 +602,8 @@ impl Message {
         unique_id: String,
         event: &EventTimelineItem,
         own_user: Option<&OwnedUserId>,
-        call_ended: bool,
+        call: Option<CallSummary>,
+        suppressed: bool,
     ) -> Self {
         let profile = match event.sender_profile() {
             TimelineDetails::Ready(profile) => Some(profile),
@@ -417,6 +620,32 @@ impl Message {
             TimelineEventItemId::EventId(event_id) => MessageId::Event(event_id),
             TimelineEventItemId::TransactionId(txn_id) => MessageId::Transaction(txn_id),
         };
+
+        if suppressed {
+            return Self {
+                unique_id,
+                id,
+                sender: event.sender().to_owned(),
+                sender_name,
+                sender_avatar,
+                timestamp_ms: event.timestamp().0.into(),
+                is_own: event.is_own(),
+                is_local_echo: event.is_local_echo(),
+                is_edited: false,
+                mentions_me: false,
+                can_edit: false,
+                reactions: Vec::new(),
+                in_reply_to: None,
+                thread_root: None,
+                thread: None,
+                kind: MessageKind::CallPlumbing,
+                shield: None,
+                read_by: Vec::new(),
+                state_kind: None,
+                state_who: None,
+                call: None,
+            };
+        }
 
         let reactions = event
             .content()
@@ -478,27 +707,36 @@ impl Message {
             })
         });
 
-        let (kind, state_kind) = if call_ended {
-            (
-                MessageKind::State(format!("{sender_name} ended a call")),
-                Some(StateKind::CallEnded),
-            )
+        let (kind, state_kind, state_who) = if let Some(call_summary) = &call {
+            let state_who = Some(sender_name.clone());
+            if call_summary.ended {
+                let text = if let Some(dur) = &call_summary.duration {
+                    format!("Call ended · lasted {dur}")
+                } else {
+                    format!("{sender_name} ended a call")
+                };
+                (MessageKind::State(text), Some(StateKind::CallEnded), state_who)
+            } else {
+                (
+                    MessageKind::State(format!("{sender_name} started a call")),
+                    Some(StateKind::CallStarted),
+                    state_who,
+                )
+            }
         } else if call_membership(event).is_none() && hangup_call_id(event).is_some() {
             // A second hangup of a call already ended: no line of its own.
-            (MessageKind::CallPlumbing, None)
+            (MessageKind::CallPlumbing, None, None)
         } else {
-            (
-                MessageKind::from_content(event.content(), &sender_name),
-                StateKind::of(event.content()),
-            )
+            let kind = MessageKind::from_content(event.content(), &sender_name);
+            let state_kind = StateKind::of(event.content());
+            let state_who = matches!(kind, MessageKind::State(_)).then(|| match event.content() {
+                TimelineItemContent::MembershipChange(change) => change
+                    .display_name()
+                    .unwrap_or_else(|| change.user_id().to_string()),
+                _ => sender_name.clone(),
+            });
+            (kind, state_kind, state_who)
         };
-
-        let state_who = matches!(kind, MessageKind::State(_)).then(|| match event.content() {
-            TimelineItemContent::MembershipChange(change) => change
-                .display_name()
-                .unwrap_or_else(|| change.user_id().to_string()),
-            _ => sender_name.clone(),
-        });
 
         Self {
             unique_id,
@@ -526,6 +764,7 @@ impl Message {
                 .collect(),
             state_kind,
             state_who,
+            call,
         }
     }
 }
@@ -1266,6 +1505,192 @@ mod reply_fetch_tests {
         assert!(!fetches.want(&id, false), "a resolved quote needs nothing");
         assert!(fetches.want(&id, true), "a placeholder is requested");
         assert!(!fetches.want(&id, true), "but only once");
+    }
+}
+
+#[cfg(test)]
+mod call_pairing_tests {
+    use super::*;
+
+    #[test]
+    fn duration_formatting_seconds_minutes_hours() {
+        assert_eq!(format_call_duration(Duration::from_secs(0)), "0s");
+        assert_eq!(format_call_duration(Duration::from_secs(42)), "42s");
+        assert_eq!(format_call_duration(Duration::from_secs(59)), "59s");
+        assert_eq!(format_call_duration(Duration::from_secs(60)), "1m 0s");
+        assert_eq!(format_call_duration(Duration::from_secs(72)), "1m 12s");
+        assert_eq!(format_call_duration(Duration::from_secs(252)), "4m 12s");
+        assert_eq!(format_call_duration(Duration::from_secs(3600)), "1h 0m 0s");
+        assert_eq!(format_call_duration(Duration::from_secs(5025)), "1h 23m 45s");
+    }
+
+    #[test]
+    fn start_and_end_pairing_collapses_at_start_position_with_duration_hiding_end() {
+        let starts = vec![RawCallStart {
+            unique_id: "start_1".into(),
+            timestamp_ms: 10_000,
+            call_id: Some("call_abc".into()),
+        }];
+        let ends = vec![RawCallEnd {
+            unique_id: "end_1".into(),
+            timestamp_ms: 52_000,
+            call_id: Some("call_abc".into()),
+        }];
+
+        let pairing = pair_call_events(starts, ends);
+
+        assert_eq!(
+            pairing.calls.get("start_1"),
+            Some(&CallSummary {
+                ended: true,
+                duration_ms: Some(42_000),
+                duration: Some("42s".into()),
+            })
+        );
+        assert!(pairing.suppressed.contains("end_1"));
+        assert!(!pairing.calls.contains_key("end_1"));
+    }
+
+    #[test]
+    fn unmatched_start_ongoing_call_stays_visible() {
+        let starts = vec![RawCallStart {
+            unique_id: "start_active".into(),
+            timestamp_ms: 10_000,
+            call_id: Some("call_live".into()),
+        }];
+        let ends = vec![];
+
+        let pairing = pair_call_events(starts, ends);
+
+        assert_eq!(
+            pairing.calls.get("start_active"),
+            Some(&CallSummary {
+                ended: false,
+                duration_ms: None,
+                duration: None,
+            })
+        );
+        assert!(pairing.suppressed.is_empty());
+    }
+
+    #[test]
+    fn unmatched_end_standalone_ended_call_stays_visible() {
+        let starts = vec![];
+        let ends = vec![RawCallEnd {
+            unique_id: "end_orphan".into(),
+            timestamp_ms: 20_000,
+            call_id: Some("call_unknown".into()),
+        }];
+
+        let pairing = pair_call_events(starts, ends);
+
+        assert_eq!(
+            pairing.calls.get("end_orphan"),
+            Some(&CallSummary {
+                ended: true,
+                duration_ms: None,
+                duration: None,
+            })
+        );
+        assert!(!pairing.suppressed.contains("end_orphan"));
+    }
+
+    #[test]
+    fn multiple_sequential_calls_pair_properly() {
+        let starts = vec![
+            RawCallStart {
+                unique_id: "start_1".into(),
+                timestamp_ms: 0,
+                call_id: None,
+            },
+            RawCallStart {
+                unique_id: "start_2".into(),
+                timestamp_ms: 100_000,
+                call_id: None,
+            },
+        ];
+        let ends = vec![
+            RawCallEnd {
+                unique_id: "end_1".into(),
+                timestamp_ms: 60_000,
+                call_id: None,
+            },
+            RawCallEnd {
+                unique_id: "end_2".into(),
+                timestamp_ms: 352_000,
+                call_id: None,
+            },
+        ];
+
+        let pairing = pair_call_events(starts, ends);
+
+        assert_eq!(
+            pairing.calls.get("start_1"),
+            Some(&CallSummary {
+                ended: true,
+                duration_ms: Some(60_000),
+                duration: Some("1m 0s".into()),
+            })
+        );
+        assert_eq!(
+            pairing.calls.get("start_2"),
+            Some(&CallSummary {
+                ended: true,
+                duration_ms: Some(252_000),
+                duration: Some("4m 12s".into()),
+            })
+        );
+        assert!(pairing.suppressed.contains("end_1"));
+        assert!(pairing.suppressed.contains("end_2"));
+    }
+
+    #[test]
+    fn pairing_by_call_id_takes_precedence_over_chronological_order() {
+        let starts = vec![
+            RawCallStart {
+                unique_id: "start_A".into(),
+                timestamp_ms: 10_000,
+                call_id: Some("call_A".into()),
+            },
+            RawCallStart {
+                unique_id: "start_B".into(),
+                timestamp_ms: 20_000,
+                call_id: Some("call_B".into()),
+            },
+        ];
+        let ends = vec![
+            RawCallEnd {
+                unique_id: "end_B".into(),
+                timestamp_ms: 80_000,
+                call_id: Some("call_B".into()),
+            },
+            RawCallEnd {
+                unique_id: "end_A".into(),
+                timestamp_ms: 120_000,
+                call_id: Some("call_A".into()),
+            },
+        ];
+
+        let pairing = pair_call_events(starts, ends);
+
+        assert_eq!(
+            pairing.calls.get("start_A"),
+            Some(&CallSummary {
+                ended: true,
+                duration_ms: Some(110_000),
+                duration: Some("1m 50s".into()),
+            })
+        );
+        assert_eq!(
+            pairing.calls.get("start_B"),
+            Some(&CallSummary {
+                ended: true,
+                duration_ms: Some(60_000),
+                duration: Some("1m 0s".into()),
+            })
+        );
+        assert!(pairing.suppressed.contains("end_A"));
+        assert!(pairing.suppressed.contains("end_B"));
     }
 }
 

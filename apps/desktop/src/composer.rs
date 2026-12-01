@@ -1508,6 +1508,7 @@ mod tests {
             state_kind: None,
             state_who: None,
             read_by: Vec::new(),
+            call: None,
         };
         let (composer, cx) = open(cx);
         focus(&composer, cx);
@@ -1563,6 +1564,7 @@ mod tests {
             state_kind: None,
             state_who: None,
             read_by: Vec::new(),
+            call: None,
         };
         let (composer, cx) = open(cx);
         focus(&composer, cx);

@@ -52,6 +52,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -557,7 +559,8 @@ private fun MessageRow(
             Spacer(Modifier.size(Size.avatar))
         }
         Column(Modifier.weight(1f)) {
-            if (message.showHeader && !compact) {
+            val isCall = message.call != null || message.state?.glyph == "phone"
+            if (message.showHeader && !compact && !isCall) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     Text(
                         dev.morpheus.app.Streamer.name(message.senderName),
@@ -600,7 +603,81 @@ private fun MessageRow(
                         TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
                     }
                 }
-                is MessageBody.Other -> StateOrText(body.summary, message.state) { Avatar(message.senderAvatar, message.senderName, Size.stateIcon, Modifier.testTag("msg-avatar"), key = message.senderAvatarKey, userId = message.senderId) }
+                is MessageBody.Other -> {
+                    if (isCall) {
+                        val isEnded = message.call?.ended ?: (message.state?.kind == "call-ended")
+                        val kind = message.state?.kind ?: if (isEnded) "call-ended" else "call-started"
+                        val drawable = if (isEnded) dev.morpheus.app.R.drawable.ic_ms_call_end else dev.morpheus.app.R.drawable.ic_ms_call
+                        val tone = if (isEnded) Palette.Muted else Palette.Green
+                        val name = if (isEnded) "quiet" else "good"
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp)
+                                .testTag("call-card"),
+                            shape = RoundedCornerShape(8.dp),
+                            color = Palette.Raised,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Space.md),
+                            ) {
+                                GlyphIcon(
+                                    drawable,
+                                    modifier = Modifier
+                                        .semantics { stateDescription = "$kind $name" }
+                                        .testTag("state-icon"),
+                                    size = Size.stateIcon,
+                                    tint = tone,
+                                )
+                                val statusText = if (message.call != null) {
+                                    if (isEnded) {
+                                        val dur = message.call?.duration
+                                        if (dur != null) {
+                                            t("Call ended · lasted %{duration}", "duration" to dur)
+                                        } else {
+                                            t("Call ended")
+                                        }
+                                    } else {
+                                        t("Started a call")
+                                    }
+                                } else {
+                                    body.summary
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        statusText,
+                                        modifier = Modifier.testTag("msg-body"),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            dev.morpheus.app.Streamer.name(message.senderName),
+                                            modifier = Modifier.testTag("msg-sender"),
+                                            color = Palette.Muted,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                        Text(
+                                            whenSent(message.timestampMs.toLong(), rememberNow()),
+                                            modifier = Modifier.testTag("msg-time"),
+                                            color = Palette.Muted,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        StateOrText(body.summary, message.state) { Avatar(message.senderAvatar, message.senderName, Size.stateIcon, Modifier.testTag("msg-avatar"), key = message.senderAvatarKey, userId = message.senderId) }
+                    }
+                }
                 is MessageBody.Image -> PictureBody(body.image, onImage) { onActions(latest, true) }
                 is MessageBody.File -> body.file.let { body -> if (body.kind == FileKind.VIDEO) VideoCard(body) { onActions(latest, true) } else Row(
                     Modifier

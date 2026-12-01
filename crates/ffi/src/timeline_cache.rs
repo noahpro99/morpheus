@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::timeline::{
-    MessageBody, MessageItem, ReactionItem, ReplyItem, StateLook, StateTone, TextSegment,
+    CallItem, MessageBody, MessageItem, ReactionItem, ReplyItem, StateLook, StateTone, TextSegment,
     ThreadChip, TimelineRow,
 };
 
@@ -81,6 +81,12 @@ struct State {
 }
 
 #[derive(Serialize, Deserialize)]
+struct CallItemSaved {
+    ended: bool,
+    duration: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
 struct Message {
     key: String,
     event_id: Option<String>,
@@ -105,6 +111,8 @@ struct Message {
     is_event: bool,
     #[serde(default)]
     state: Option<State>,
+    #[serde(default)]
+    call: Option<CallItemSaved>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -156,6 +164,10 @@ fn row_of(row: &TimelineRow) -> Row {
                 tone: s.tone.into(),
                 kind: s.kind.clone(),
             }),
+            call: m.call.as_ref().map(|c| CallItemSaved {
+                ended: c.ended,
+                duration: c.duration.clone(),
+            }),
         }),
         TimelineRow::Date { label, timestamp_ms } => Row::Date { label: label.clone(), timestamp_ms: *timestamp_ms },
         TimelineRow::Start => Row::Start,
@@ -204,6 +216,10 @@ fn back(row: Row) -> TimelineRow {
                     kind: s.kind,
                 }),
                 shield: None,
+                call: m.call.map(|c| CallItem {
+                    ended: c.ended,
+                    duration: c.duration,
+                }),
             },
         },
         Row::Date { label, timestamp_ms } => TimelineRow::Date { label, timestamp_ms },
@@ -255,7 +271,7 @@ mod tests {
                 key: format!("k{n}"), event_id: Some(format!("$e{n}")), sender_id: "@a:s".into(), sender_name: "alice".into(), sender_avatar: None, sender_avatar_key: Some("mxc://s/b".into()),
                 time: "12:00".into(), timestamp_ms: n as u64, show_header: n == 0, is_own: false, sending: false, send_state: String::new(), edited: true, can_edit: false,
                 can_delete: false, body, reply_to: Some(ReplyItem { event_id: "$r".into(), sender_name: Some("bob".into()), summary: Some("hi".into()) }),
-                reactions: vec![ReactionItem { key: "+1".into(), count: 2, mine: true, senders: Vec::new(), emoji: None }], thread: None, preview_url: None, read_by: vec!["@b:s".into()], mentions_me: false, collapsed_lines: None, is_event: false, lines: Vec::new(), state: None, shield: None,
+                reactions: vec![ReactionItem { key: "+1".into(), count: 2, mine: true, senders: Vec::new(), emoji: None }], thread: None, preview_url: None, read_by: vec!["@b:s".into()], mentions_me: false, collapsed_lines: None, is_event: false, lines: Vec::new(), state: None, shield: None, call: None,
             },
         }
     }
@@ -312,6 +328,7 @@ mod tests {
                     kind: "join".into(),
                 }),
                 shield: None,
+                call: None,
             },
         };
         let encoded = encode("!room:server", &[state_event]);

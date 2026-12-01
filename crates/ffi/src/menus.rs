@@ -153,6 +153,7 @@ fn message_of(item: &MessageItem) -> morpheus_core::Message {
         state_who: None,
         shield: None,
         read_by: Vec::new(),
+        call: None,
     }
 }
 
@@ -545,6 +546,7 @@ mod tests {
             lines: Vec::new(),
             state: None,
             shield: None,
+            call: None,
         };
         let room = morpheus_core::OwnedRoomId::try_from("!r:x").expect("room");
         let core = message_of(&item);

@@ -245,6 +245,15 @@ pub struct MessageItem {
     pub state: Option<StateLook>,
     /// A message from a device nobody verified.
     pub shield: Option<ShieldItem>,
+    /// Call details if this message represents a call start or standalone ended call (#665).
+    pub call: Option<CallItem>,
+}
+
+/// A call event's details (#665).
+#[derive(uniffi::Record, Clone, Debug, PartialEq, Eq)]
+pub struct CallItem {
+    pub ended: bool,
+    pub duration: Option<String>,
 }
 
 /// The chip on a thread's root: how many replies, and from whom last.
@@ -395,6 +404,10 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
         lines: if matches!(message.kind, MessageKind::Text { .. } | MessageKind::Notice { .. } | MessageKind::Emote { .. }) { rich_lines(&row.blocks, session) } else { Vec::new() },
         state: matches!(message.kind, MessageKind::State(_)).then(|| state_look(message.state_kind)),
         shield: message.shield.as_ref().map(|s| ShieldItem { red: s.red, reason: s.reason.clone() }),
+        call: message.call.as_ref().map(|c| CallItem {
+            ended: c.ended,
+            duration: c.duration.clone(),
+        }),
     }
 }
 

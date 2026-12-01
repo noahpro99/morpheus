@@ -32,6 +32,32 @@ pub fn human_duration(duration: Duration) -> String {
     format!("{}:{:02}", total_secs / 60, total_secs % 60)
 }
 
+/// A duration formatted as `1h 23m 45s`, `4m 12s` or `45s`, for call durations (#665).
+pub fn call_duration(duration: Duration) -> String {
+    morpheus_core::format_call_duration(duration)
+}
+
+/// Formats a duration in milliseconds for call duration summaries (#665).
+pub fn call_duration_ms(ms: u64) -> String {
+    call_duration(Duration::from_millis(ms))
+}
+
+/// The summary text for a call that ended, with optional duration in ms (#665).
+pub fn call_summary(duration_ms: Option<u64>) -> String {
+    match duration_ms {
+        Some(ms) => crate::i18n::tf(
+            "Call ended · lasted %{duration}",
+            &[("duration", &call_duration_ms(ms))],
+        ),
+        None => crate::i18n::t("Call ended"),
+    }
+}
+
+/// The summary text for an ongoing (active) call (#665).
+pub fn call_ongoing_summary() -> String {
+    crate::i18n::t("Started a call")
+}
+
 /// 12-hour unless the setting is turned on.
 const DEFAULT_24_HOUR: bool = false;
 static HOUR_24: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(DEFAULT_24_HOUR);
@@ -282,6 +308,22 @@ mod tests {
     fn durations_render_as_minutes_seconds() {
         assert_eq!(human_duration(Duration::from_secs(5)), "0:05");
         assert_eq!(human_duration(Duration::from_secs(125)), "2:05");
+    }
+
+    #[test]
+    fn call_durations_and_summaries() {
+        assert_eq!(call_duration(Duration::from_secs(0)), "0s");
+        assert_eq!(call_duration(Duration::from_secs(45)), "45s");
+        assert_eq!(call_duration(Duration::from_secs(60)), "1m 0s");
+        assert_eq!(call_duration(Duration::from_secs(252)), "4m 12s");
+        assert_eq!(call_duration(Duration::from_secs(3600)), "1h 0m 0s");
+        assert_eq!(call_duration(Duration::from_secs(5025)), "1h 23m 45s");
+
+        assert_eq!(call_duration_ms(252_000), "4m 12s");
+
+        assert_eq!(call_summary(Some(252_000)), "Call ended · lasted 4m 12s");
+        assert_eq!(call_summary(None), "Call ended");
+        assert_eq!(call_ongoing_summary(), "Started a call");
     }
 }
 

@@ -401,6 +401,7 @@ mod tests {
             read_by: Vec::new(),
             state_kind: None,
             state_who: None,
+            call: None,
         }))
     }
 
@@ -697,5 +698,118 @@ mod tests {
         message.is_edited = true;
         let row = MessageRow::new(message);
         assert_eq!(rich::text_of(&row.blocks), "hello (edited)");
+    }
+
+    #[test]
+    fn call_card_pairing_and_duration_formatting() {
+        use std::time::Duration;
+        use morpheus_core::{
+            format_call_duration, pair_call_events, CallSummary, RawCallEnd, RawCallStart,
+        };
+
+        // Duration formatting
+        assert_eq!(format_call_duration(Duration::from_secs(0)), "0s");
+        assert_eq!(format_call_duration(Duration::from_secs(42)), "42s");
+        assert_eq!(format_call_duration(Duration::from_secs(60)), "1m 0s");
+        assert_eq!(format_call_duration(Duration::from_secs(252)), "4m 12s");
+        assert_eq!(format_call_duration(Duration::from_secs(3600)), "1h 0m 0s");
+        assert_eq!(format_call_duration(Duration::from_secs(3852)), "1h 4m 12s");
+
+        // Pairing start and end
+        let starts = vec![RawCallStart {
+            unique_id: "s1".into(),
+            timestamp_ms: 10_000,
+            call_id: None,
+        }];
+        let ends = vec![RawCallEnd {
+            unique_id: "e1".into(),
+            timestamp_ms: 262_000,
+            call_id: None,
+        }];
+        let pairing = pair_call_events(starts, ends);
+        assert_eq!(
+            pairing.calls.get("s1"),
+            Some(&CallSummary {
+                ended: true,
+                duration_ms: Some(252_000),
+                duration: Some("4m 12s".into()),
+            })
+        );
+        assert!(pairing.suppressed.contains("e1"));
+    }
+
+    #[test]
+    fn call_card_ongoing_call_and_multiple_calls_in_rows() {
+        use morpheus_core::{
+            pair_call_events, RawCallEnd, RawCallStart, StateKind,
+        };
+
+        // Multiple sequential calls: Call 1 (paired/ended), Call 2 (ongoing/active)
+        let starts = vec![
+            RawCallStart {
+                unique_id: "call1_start".into(),
+                timestamp_ms: 1000,
+                call_id: None,
+            },
+            RawCallStart {
+                unique_id: "call2_start".into(),
+                timestamp_ms: 50_000,
+                call_id: None,
+            },
+        ];
+        let ends = vec![
+            RawCallEnd {
+                unique_id: "call1_end".into(),
+                timestamp_ms: 7000,
+                call_id: None,
+            },
+        ];
+
+        let pairing = pair_call_events(starts, ends);
+        assert!(pairing.calls.get("call1_start").unwrap().ended);
+        assert_eq!(pairing.calls.get("call1_start").unwrap().duration.as_deref(), Some("6s"));
+        assert!(pairing.suppressed.contains("call1_end"));
+        assert!(!pairing.calls.get("call2_start").unwrap().ended);
+
+        // Timeline rows: call1_start (card with duration), msg in between, call1_end (suppressed -> plumbing), call2_start (active card)
+        let mut call1_msg = match message("call1_start", MessageKind::State("Call ended · lasted 6s".into())) {
+            TimelineEntry::Message(m) => *m,
+            _ => unreachable!(),
+        };
+        call1_msg.state_kind = Some(StateKind::CallEnded);
+        call1_msg.call = pairing.calls.get("call1_start").cloned();
+
+        let call1_end_msg = message("call1_end", MessageKind::CallPlumbing);
+
+        let mut call2_msg = match message("call2_start", MessageKind::State("Alice started a call".into())) {
+            TimelineEntry::Message(m) => *m,
+            _ => unreachable!(),
+        };
+        call2_msg.state_kind = Some(StateKind::CallStarted);
+        call2_msg.call = pairing.calls.get("call2_start").cloned();
+
+        let entries = [
+            TimelineEntry::Message(Box::new(call1_msg)),
+            message("chat_msg", text("hello during call")),
+            call1_end_msg,
+            TimelineEntry::Message(Box::new(call2_msg)),
+        ];
+
+        let result_rows = rows(&entries, None);
+        // The suppressed call1_end must be hidden, so only call1_start, chat_msg, call2_start are in rows.
+        assert_eq!(shape(&result_rows), ["call1_start+", "chat_msg+", "call2_start+"]);
+        if let Row::Message { row, .. } = &result_rows[0] {
+            assert_eq!(row.message.state_kind, Some(StateKind::CallEnded));
+            assert!(row.message.call.as_ref().unwrap().ended);
+            assert_eq!(row.message.call.as_ref().unwrap().duration.as_deref(), Some("6s"));
+        } else {
+            panic!("expected message row");
+        }
+        if let Row::Message { row, .. } = &result_rows[2] {
+            assert_eq!(row.message.state_kind, Some(StateKind::CallStarted));
+            assert!(!row.message.call.as_ref().unwrap().ended);
+        } else {
+            panic!("expected message row");
+        }
     }
 }
