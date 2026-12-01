@@ -26,36 +26,51 @@ impl AddressError {
     }
 }
 
-/// The room (alias or ID, with the servers to ask) that `text` names.
-pub fn parse_room_address(text: &str) -> Result<MatrixLink, AddressError> {
+/// The matrix.to / matrix: link that `text` is or names (a bare alias, room ID or user ID goes into a matrix.to link).
+pub fn address_link(text: &str) -> Result<String, AddressError> {
     let text = text.trim();
     if text.is_empty() {
         return Err(AddressError::Empty);
     }
-    let link = if text.starts_with("matrix:") || text.starts_with("http") {
+    let url = if text.starts_with("matrix:") || text.starts_with("http") {
         // A raw `#` of an alias inside a matrix.to link is the alias's sigil.
-        let fixed = text.replacen("matrix.to/#/#", "matrix.to/#/%23", 1);
-        parse_matrix_link(&fixed)
+        text.replacen("matrix.to/#/#", "matrix.to/#/%23", 1)
     } else if let Some(sigil) = text.chars().next().filter(|c| matches!(c, '#' | '!' | '@')) {
         let encoded = match sigil {
             '#' => "%23",
             '!' => "%21",
             _ => "@",
         };
-        parse_matrix_link(&format!("https://matrix.to/#/{encoded}{}", &text[1..]))
+        format!("https://matrix.to/#/{encoded}{}", &text[1..])
     } else {
-        None
+        return Err(AddressError::Invalid);
     };
-    match link {
-        Some(MatrixLink::User(_)) => Err(AddressError::Person),
-        Some(link) => Ok(link),
-        None => Err(AddressError::Invalid),
+    parse_matrix_link(&url).map(|_| url).ok_or(AddressError::Invalid)
+}
+
+/// The room (alias or ID, with the servers to ask) that `text` names.
+pub fn parse_room_address(text: &str) -> Result<MatrixLink, AddressError> {
+    match address_link(text).map(|url| parse_matrix_link(&url)) {
+        Ok(Some(MatrixLink::User(_))) => Err(AddressError::Person),
+        Ok(Some(link)) => Ok(link),
+        Ok(None) => Err(AddressError::Invalid),
+        Err(err) => Err(err),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_link_is_made_for_every_form_and_refused_for_the_rest() {
+        for good in ["#room:example.org", " !abc:example.org ", "@bob:example.org", "https://matrix.to/#/#room:example.org", "https://matrix.to/#/!abc:example.org?via=a.org", "matrix:r/room:example.org"] {
+            assert!(address_link(good).is_ok(), "{good:?}");
+        }
+        assert_eq!(address_link("not an address"), Err(AddressError::Invalid));
+        assert_eq!(address_link("https://example.org/x"), Err(AddressError::Invalid));
+        assert_eq!(address_link("  "), Err(AddressError::Empty));
+    }
+
 
     fn room(text: &str) -> (String, Vec<String>) {
         match parse_room_address(text) {

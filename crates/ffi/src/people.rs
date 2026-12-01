@@ -96,6 +96,12 @@ impl Morpheus {
         Ok(self.session()?.leave_room(room_id(&room_id_of)?).await?)
     }
 
+    /// What a typed address opens: the matrix.to / matrix: link it is or names (an alias, room ID or user ID typed bare), or the words saying it is not
+    /// an address.
+    pub fn address_link(&self, text: String) -> Result<String, FfiError> {
+        morpheus_view_model::join_address::address_link(&text).map_err(|err| failed(err.message()))
+    }
+
     /// Join the room an address names (`#alias:server`, `!id:server`, a
     /// matrix.to or matrix: link); its room id.
     pub async fn join_address(&self, text: String) -> Result<String, FfiError> {

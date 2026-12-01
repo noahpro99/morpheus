@@ -103,8 +103,8 @@ fun NewScreen(app: AppModel) {
                     "#room:server", "Join", busy,
                 ) { typed ->
                     // The room is looked at first, as the desktop's Join by address shows it: its preview, with Join (or Ask to join) on it.
-                    app.closeNew()
-                    app.openMatrixLink(if (app.morpheus.isMatrixLink(typed)) typed else "https://matrix.to/#/$typed")
+                    // What is not an address (or a link) is said here, and the screen stays.
+                    go { app.morpheus.addressLink(typed).let { link -> app.closeNew(); app.openMatrixLink(link) }; null }
                 }
                 Tab.Create -> CreateRoom(app, busy, { name, topic, space, voice -> go { app.morpheus.createChannel(name, topic, space, voice) } }, Modifier.weight(1f))
                 Tab.Browse -> Browse(app, busy) { id, via -> go { app.morpheus.joinPublic(id, via); id } }
