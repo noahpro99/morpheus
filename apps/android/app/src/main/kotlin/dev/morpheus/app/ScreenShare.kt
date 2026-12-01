@@ -65,6 +65,8 @@ class ScreenShare(private val context: Context) : ScreenDriver {
         val worker = HandlerThread("morpheus-screen").also { it.start() }
         val images = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         images.setOnImageAvailableListener({ source ->
+            // (Under the lock the share's end takes: a reader closed while a picture is being copied frees the buffer the copy reads, a SIGSEGV in memcpy.)
+            synchronized(this@ScreenShare) {
             // (A share ending closes the reader while a picture is being read: that picture is let go, not a crash.)
             val image = try { source.acquireLatestImage() } catch (_: IllegalStateException) { null } ?: return@setOnImageAvailableListener
             val now = android.os.SystemClock.elapsedRealtime()
@@ -80,6 +82,7 @@ class ScreenShare(private val context: Context) : ScreenDriver {
             } catch (_: IllegalStateException) {
             } finally {
                 image.close()
+            }
             }
         }, Handler(worker.looper))
         display = try {

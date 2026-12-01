@@ -70,7 +70,19 @@ class TestBridge(private val app: Application) {
             override fun onActivityDestroyed(a: Activity) = Unit
         })
         thread(name = "e2e-bridge", isDaemon = true) {
-            val server = ServerSocket(PORT, 8, InetAddress.getByName("127.0.0.1"))
+            // The port can still be held by the process that was just killed (an app restarted in a hurry): the address is reused, and the bind tried
+            // again for a while instead of dying (a dead bridge thread took the whole app with it: EADDRINUSE).
+            var bound: ServerSocket? = null
+            var tries = 0
+            while (bound == null) {
+                try {
+                    bound = ServerSocket().apply { reuseAddress = true; bind(java.net.InetSocketAddress(InetAddress.getByName("127.0.0.1"), PORT), 8) }
+                } catch (e: java.net.BindException) {
+                    if (++tries > 40) throw e
+                    Thread.sleep(250)
+                }
+            }
+            val server: ServerSocket = bound
             Log.i(TAG, "listening on $PORT")
             while (true) {
                 val client = server.accept()
