@@ -276,6 +276,8 @@
           tools = with pkgs; [
             dioxus-cli
             cargo-sweep # scripts/prune-target.sh
+            sccache # shared Rust compile cache across git worktrees
+            mold # fast parallel linker for Linux host builds
             just
             pkg-config
             cmake # aws-lc-sys (rustls backend used by matrix-sdk)
@@ -315,9 +317,25 @@
             # The dev homeserver; a lane (local-run.sh --lane android2, desktop: :8009; phone2: :8010) names its server and keeps it: a value set by the shell itself overrode it, and the harness then made rooms on :8008 while the phone was on :8009 (#575).
             export MORPHEUS_HOMESERVER="''${MORPHEUS_HOMESERVER:-http://localhost:8008}"
             export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
-            # Once a day: keep target/ to the builds in use (it grew past 300 GB).
+            # Shared compile cache across all worktrees (bounded) and fast parallel linking on Linux host.
+            # Respect caller overrides (e.g. RUSTC_WRAPPER="" disables sccache).
+            export SCCACHE_CACHE_SIZE="''${SCCACHE_CACHE_SIZE:-20G}"
+            export RUSTC_WRAPPER="''${RUSTC_WRAPPER-${pkgs.sccache}/bin/sccache}"
+            if [ -z "''${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER+x}" ]; then
+              export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="${pkgs.llvmPackages_21.clang}/bin/clang"
+            fi
+            if [ -z "''${CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS+x}" ]; then
+              export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-fuse-ld=${pkgs.mold}/bin/mold"
+            fi
+            if [ -z "''${CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER+x}" ]; then
+              export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="${pkgs.llvmPackages_21.clang}/bin/clang"
+            fi
+            if [ -z "''${CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS+x}" ]; then
+              export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-fuse-ld=${pkgs.mold}/bin/mold"
+            fi
+            # Every 4 hours: keep target/ across all worktrees within the storage budget.
             stamp=target/.pruned
-            if [ -d target ] && [ -z "$(find "$stamp" -mmin -1440 2>/dev/null)" ]; then
+            if [ -d target ] && [ -z "$(find "$stamp" -mmin -240 2>/dev/null)" ]; then
               touch "$stamp"
               ./scripts/prune-target.sh >&2 || true
             fi
