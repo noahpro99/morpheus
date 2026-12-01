@@ -943,6 +943,29 @@ async fn known_room(client: &Client, room_id: &crate::OwnedRoomId) -> Result<mat
 }
 
 impl Session {
+    #[cfg(feature = "test-hooks")]
+    /// For the tests: hold the sync back (what is sent still goes out) until [`Self::release_sync`]: the answer to a send is then seen before
+    /// the echo through the sync can come.
+    pub fn hold_sync(&self) -> CoreFuture<()> {
+        let (sync, syncing) = (self.sync.clone(), self.syncing.clone());
+        self.core.run(async move {
+            syncing.store(false, Ordering::Relaxed);
+            sync.stop().await;
+            Ok(())
+        })
+    }
+
+    #[cfg(feature = "test-hooks")]
+    /// Ends [`Self::hold_sync`].
+    pub fn release_sync(&self) -> CoreFuture<()> {
+        let (sync, syncing) = (self.sync.clone(), self.syncing.clone());
+        self.core.run(async move {
+            syncing.store(true, Ordering::Relaxed);
+            sync.start().await;
+            Ok(())
+        })
+    }
+
     /// The app came to the front: a sync that failed or stopped while it was away is started at once (not after the retry's back-off, which
     /// grows while nothing can be reached), so the lists and the bar catch up as soon as the person is looking.
     pub fn resume_sync(&self) -> CoreFuture<()> {

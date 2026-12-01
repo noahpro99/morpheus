@@ -120,6 +120,9 @@ class TestBridge(private val app: Application) {
 
     private fun handle(request: JSONObject): Any? = when (val op = request.getString("op")) {
         "ping" -> "pong"
+        // The sync held back and let go again (the answer to a send can then be seen before its echo through the sync, #397).
+        "pause_sync" -> { kotlinx.coroutines.runBlocking { (app as MorpheusApp).morpheus.pauseSync() }; true }
+        "continue_sync" -> { kotlinx.coroutines.runBlocking { (app as MorpheusApp).morpheus.continueSync() }; true }
         // Every HTTPS client of the app's own (update check, patch notes, directories, downloads) is built one way: GET through it, and the real update check.
         "https_paths" -> {
             val m = (app as MorpheusApp).morpheus
@@ -525,6 +528,7 @@ class TestBridge(private val app: Application) {
             .put("scrollable", config.contains(SemanticsActions.ScrollBy))
             .put("focused", config.getOrNull(SemanticsProperties.Focused) == true)
             .put("icon", config.getOrNull(dev.morpheus.app.ui.IconName))
+            .put("send_state", config.getOrNull(dev.morpheus.app.ui.SendState))
             .put("enabled", !config.contains(SemanticsProperties.Disabled))
             .put("password", config.contains(SemanticsProperties.Password))
             .put("spans", spansOf(node))

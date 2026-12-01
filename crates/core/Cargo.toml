@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+# For the tests only (never in a shipped build): hold the sync back, see Session::hold_sync.
+test-hooks = []
+
 [dependencies]
 url = "2"
 matrix-sdk-ui = { workspace = true }

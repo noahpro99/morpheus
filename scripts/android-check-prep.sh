@@ -16,8 +16,9 @@ mkdir -p "$out/kotlin" "$out/libs"
 
 profile=${ANDROID_CHECK_PROFILE:-debug}   # CI builds release: the Linux cache is a release one
 flags=(); [ "$profile" = release ] && flags=(--release)
-cargo build -p morpheus-ffi "${flags[@]}"
-cargo run -q "${flags[@]}" -p morpheus-ffi --features bindgen --bin uniffi-bindgen -- \
+# (The debug bridge, which the lint and the JVM tests compile, calls the test hooks.)
+cargo build -p morpheus-ffi "${flags[@]}" --features test-hooks
+cargo run -q "${flags[@]}" -p morpheus-ffi --features bindgen,test-hooks --bin uniffi-bindgen -- \
     generate --library "target/$profile/libmorpheus_ffi.so" --language kotlin --no-format --out-dir "$out/kotlin"
 
 # The tests load the library itself (the colour helpers) through JNA.

@@ -1916,7 +1916,7 @@ pub fn message_el(
     } else {
         line.hover(|s| s.bg(rgba(theme::bg_hover())))
     };
-    if m.is_local_echo {
+    if m.is_sending() {
         line = line.opacity(0.55);
     }
     line = if show_header {
@@ -1970,7 +1970,7 @@ pub fn message_el(
     if show_header {
         classes.push_str(" with-header");
     }
-    if m.is_local_echo {
+    if m.is_sending() {
         classes.push_str(" pending");
     }
     if m.is_own {

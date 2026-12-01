@@ -186,3 +186,18 @@ impl Morpheus {
 pub fn sync_state_is_offline(state: String) -> bool {
     morpheus_view_model::offline::is_offline(&state)
 }
+
+/// Only in builds for the tests (the `test-hooks` feature; the debug bridge and the live tests use it, a shipped app has none of it).
+#[cfg(feature = "test-hooks")]
+#[uniffi::export]
+impl Morpheus {
+    /// Hold the sync back (what is sent still goes out) until [`Self::continue_sync`].
+    pub async fn pause_sync(&self) -> Result<(), FfiError> {
+        self.session()?.hold_sync().await.map_err(|err| FfiError::Failed { reason: err.to_string() })
+    }
+
+    /// Ends [`Self::pause_sync`].
+    pub async fn continue_sync(&self) -> Result<(), FfiError> {
+        self.session()?.release_sync().await.map_err(|err| FfiError::Failed { reason: err.to_string() })
+    }
+}

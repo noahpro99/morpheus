@@ -529,6 +529,7 @@ mod tests {
             show_header: true,
             is_own: false,
             sending: false,
+            send_state: String::new(),
             edited: false,
             can_edit: false,
             can_delete: false,

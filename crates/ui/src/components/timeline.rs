@@ -1036,7 +1036,7 @@ pub(crate) fn MessageRow(message: Message, show_header: bool) -> Element {
             },
             oncontextmenu: on_context,
             class: if show_header { "with-header" },
-            class: if message.is_local_echo { "pending" },
+            class: if message.is_sending() { "pending" },
             class: if message.is_own { "own" },
             if show_header {
                 button {

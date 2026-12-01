@@ -595,7 +595,7 @@ private fun MessageRow(
                 is MessageBody.Text -> {
                     // A very long message shows its first lines and a bar that opens the whole text on a page (#408).
                     val shown = message.collapsedLines
-                    LinkedText(body, message.edited, message.sending, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines)
+                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines)
                     if (shown != null) {
                         TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
                     }

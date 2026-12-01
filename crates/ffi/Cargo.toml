@@ -17,6 +17,8 @@ required-features = ["bindgen"]
 [features]
 # The binding generator (`just ffi-bindings`); not part of the library.
 bindgen = ["uniffi/cli"]
+# For the tests only (never in a shipped build): hold the sync back (pause_sync / continue_sync), as the debug bridge and the live tests do.
+test-hooks = ["morpheus-core/test-hooks"]
 
 [dependencies]
 morpheus-core = { workspace = true }

@@ -1540,3 +1540,40 @@ async fn a_message_that_comes_in_while_an_open_is_read_stays_unread() {
         until(&mut sidebar_rx, "the late message is unread", |s: &Sidebar| unread_of(s).unwrap_or(0) >= 1).await;
     }
 }
+
+/// #397: a message the server has taken is not 'sending' any more, even before the sync echoes it back: the row has its event id and
+/// `sent` as its state within a moment of the answer; when the echo comes it stays one row (the same key) and turns `remote`.
+#[tokio::test]
+#[cfg(feature = "test-hooks")]
+async fn a_message_the_server_has_taken_is_not_sending_before_its_echo_comes() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        return;
+    };
+    let dir = tempfile::tempdir().expect("dir");
+    let app = Morpheus::new(dir.path().display().to_string()).expect("app");
+    app.login(homeserver, "alice".into(), "alice-password".into()).await.expect("login");
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = app.watch_sidebar(sidebar).await.expect("watch sidebar");
+    let id = app.create_room(format!("ffi sent {}", std::process::id()), String::new()).await.expect("create");
+    until(&mut sidebar_rx, "the room", |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).any(|r| r.id == id)).await;
+    let (rows, mut rows_rx) = Feed::new();
+    let room = app.open_room(id.clone(), rows).await.expect("open");
+    // The sync is held back while the message goes: only the answer to the send can tell the app the server has it.
+    app.pause_sync().await.expect("pause the sync");
+    let stamp = format!("held sync {}", std::process::id());
+    room.send_text(stamp.clone()).await.expect("send");
+    fn mine<'a>(rows: &'a [TimelineRow], text: &str) -> Vec<&'a MessageItem> {
+        rows.iter().filter_map(|r| match r { TimelineRow::Message { message } if matches!(&message.body, MessageBody::Text { text: t, .. } if t == text) => Some(message), _ => None }).collect()
+    }
+    let started = std::time::Instant::now();
+    let rows = until(&mut rows_rx, "the message is no longer sending", |rows: &Vec<TimelineRow>| mine(rows, &stamp).iter().any(|m| !m.sending && m.send_state == "sent")).await;
+    assert!(started.elapsed() < Duration::from_secs(5), "the answer to the send came within moments: {:?}", started.elapsed());
+    let key = mine(&rows, &stamp)[0].key.clone();
+    assert_eq!(mine(&rows, &stamp).len(), 1, "one row");
+    // Then the echo comes: still one row, the same key, now remote.
+    app.continue_sync().await.expect("continue the sync");
+    let rows = until(&mut rows_rx, "the echo", |rows: &Vec<TimelineRow>| mine(rows, &stamp).iter().any(|m| m.send_state == "remote")).await;
+    assert_eq!(mine(&rows, &stamp).len(), 1, "still one row after the echo");
+    assert_eq!(mine(&rows, &stamp)[0].key, key, "the same key across the echo");
+    assert!(!mine(&rows, &stamp)[0].sending);
+}

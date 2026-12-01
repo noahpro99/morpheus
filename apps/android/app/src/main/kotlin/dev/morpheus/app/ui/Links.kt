@@ -47,7 +47,7 @@ private const val LINK = LINK_TAG
 
 /** A message's text with its links drawn as links: a tap on one opens it, a tap elsewhere offers the message's actions. */
 @Composable
-fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false, maxLines: Int = Int.MAX_VALUE, lines: List<uniffi.morpheus_ffi.RichLine> = emptyList()) {
+fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false, sendState: String = "", maxLines: Int = Int.MAX_VALUE, lines: List<uniffi.morpheus_ffi.RichLine> = emptyList()) {
     val context = LocalContext.current
     val scheme = Palette.scheme
     val rich = remember(lines, scheme) { if (lines.isEmpty()) null else richOf(lines, Palette.Muted, Palette.Raised, Palette.Accent, Palette.Muted) }
@@ -67,7 +67,7 @@ fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false
     }
     val linked = if (rich != null) text.getStringAnnotations(LINK, 0, text.length).isNotEmpty() else body.segments.any { it.url != null }
     if (!linked) {
-        Text(text, Modifier.semantics { if (sending) stateDescription = "sending" }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), style = MaterialTheme.typography.bodyLarge, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Text(text, Modifier.semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), style = MaterialTheme.typography.bodyLarge, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         return
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -88,7 +88,7 @@ fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false
                     }
                 }
             }
-            .semantics { if (sending) stateDescription = "sending" }
+            .semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }
             .testTag("msg-body"),
         inlineContent = rich?.inline ?: emptyMap(),
         onTextLayout = { layout = it },

@@ -373,6 +373,21 @@ impl CallEnds {
 }
 
 impl Message {
+    /// The send is still in flight (#397: greyed out until the server has it): a local echo that has only its transaction id. When the
+    /// send was answered the item has its event id and is no longer sending, although it stays a local item until the sync echoes it back.
+    pub fn is_sending(&self) -> bool {
+        self.is_local_echo && matches!(self.id, MessageId::Transaction(_))
+    }
+
+    /// For the diagnostics: `remote`, `sent` (a local echo the server has taken, waiting for its echo) or `sending`.
+    pub fn send_state(&self) -> &'static str {
+        match (self.is_local_echo, &self.id) {
+            (false, _) => "remote",
+            (true, MessageId::Event(_)) => "sent",
+            (true, MessageId::Transaction(_)) => "sending",
+        }
+    }
+
     /// The event id to pass to `fetch_details_for_event`, for remote events.
     fn event_id_for_fetch(&self) -> Option<OwnedEventId> {
         match &self.id {

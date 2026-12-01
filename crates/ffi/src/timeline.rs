@@ -214,7 +214,11 @@ pub struct MessageItem {
     /// The name, picture and time go above it (a new sender, or a pause).
     pub show_header: bool,
     pub is_own: bool,
+    /// The send is still in flight (not yet taken by the server): the row is greyed out and has no actions (#397). A message the server has
+    /// taken, still waiting for its echo through the sync, is not sending.
     pub sending: bool,
+    /// For the diagnostics: `remote`, `sent` (taken by the server, waiting for its echo) or `sending`.
+    pub send_state: String,
     pub edited: bool,
     /// An own text message: its text can be replaced.
     pub can_edit: bool,
@@ -349,7 +353,8 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
         timestamp_ms: message.timestamp_ms,
         show_header,
         is_own: message.is_own,
-        sending: message.is_local_echo,
+        sending: message.is_sending(),
+        send_state: message.send_state().to_owned(),
         edited: message.is_edited,
         can_edit: message.is_own && message.can_edit,
         can_delete: message.is_own && matches!(message.id, MessageId::Event(_)),

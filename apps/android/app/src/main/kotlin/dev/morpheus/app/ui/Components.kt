@@ -200,6 +200,10 @@ fun GlyphIcon(@androidx.annotation.DrawableRes id: Int, modifier: Modifier = Mod
 val IconName = androidx.compose.ui.semantics.SemanticsPropertyKey<String>("IconName")
 var androidx.compose.ui.semantics.SemanticsPropertyReceiver.iconName by IconName
 
+/** Where a sent message is (`remote`, `sent`: taken by the server, waiting for its echo, or `sending`): the debug bridge reads it (#397). */
+val SendState = androidx.compose.ui.semantics.SemanticsPropertyKey<String>("SendState")
+var androidx.compose.ui.semantics.SemanticsPropertyReceiver.sendState by SendState
+
 /** The corner radius, in dp, of a rounded icon (the bridge reads it for the concentric check). */
 val CornerDp = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>("CornerDp")
 var androidx.compose.ui.semantics.SemanticsPropertyReceiver.cornerDp by CornerDp

@@ -24,6 +24,8 @@ esac
 rm -rf "$out/jniLibs" "$out/kotlin"
 mkdir -p "$out/jniLibs" "$out/kotlin"
 first=""
+# The test hooks (hold the sync back) are for the builds the tests drive (the debug bridge calls them), never the shipped release.
+hooks=(); [ "$profile" = release ] || hooks=(--features test-hooks)
 strip=${ANDROID_NDK_HOME:+$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip}
 for abi in ${abis//,/ }; do
     case "$abi" in
@@ -31,7 +33,7 @@ for abi in ${abis//,/ }; do
         x86_64) triple=x86_64-linux-android ;;
         *) echo "unknown ABI $abi" >&2; exit 1 ;;
     esac
-    cargo build -p morpheus-ffi --target "$triple" --profile "$profile"
+    cargo build -p morpheus-ffi --target "$triple" --profile "$profile" "${hooks[@]}"
     mkdir -p "$out/jniLibs/$abi"
     lib="target/$triple/$profile_dir/libmorpheus_ffi.so"
     if [ "$profile" = android-dev ] && [ -x "$strip" ]; then
