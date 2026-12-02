@@ -13,7 +13,41 @@
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     // What the diagnostics (Settings > Help & Feedback) say about this build.
-    println!("cargo:rerun-if-changed=../../.git/HEAD");
+    // In a git worktree, .git is a file, so ../../.git/HEAD does not exist.
+    // Ask git for the actual git path to HEAD, its symbolic ref, and packed-refs (#641).
+    let git_path = |args: &[&str]| -> Option<String> {
+        let out = std::process::Command::new("git").args(args).output().ok()?;
+        if out.status.success() {
+            let path = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            if !path.is_empty() {
+                return Some(path);
+            }
+        }
+        None
+    };
+
+    if let Some(head) = git_path(&["rev-parse", "--git-path", "HEAD"]) {
+        if std::path::Path::new(&head).exists() {
+            println!("cargo:rerun-if-changed={head}");
+        }
+    } else if std::path::Path::new("../../.git/HEAD").exists() {
+        println!("cargo:rerun-if-changed=../../.git/HEAD");
+    }
+
+    if let Some(r) = git_path(&["symbolic-ref", "-q", "HEAD"]) {
+        if let Some(ref_path) = git_path(&["rev-parse", "--git-path", &r]) {
+            if std::path::Path::new(&ref_path).exists() {
+                println!("cargo:rerun-if-changed={ref_path}");
+            }
+        }
+    }
+
+    if let Some(packed) = git_path(&["rev-parse", "--git-path", "packed-refs"]) {
+        if std::path::Path::new(&packed).exists() {
+            println!("cargo:rerun-if-changed={packed}");
+        }
+    }
+
     println!("cargo:rerun-if-changed=../../Cargo.lock");
     let commit = std::process::Command::new("git")
         .args(["rev-parse", "--short=10", "HEAD"])
