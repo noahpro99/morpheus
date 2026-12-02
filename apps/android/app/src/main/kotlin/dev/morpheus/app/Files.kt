@@ -77,9 +77,54 @@ fun Context.openLink(url: String): String? {
     }
 }
 
-/** Open an update: opens Obtainium directly if installed, else opens the release page link. */
+const val OBTAINX_RELEASE_URL = "https://github.com/bikram-agarwal/ObtainX/releases/latest"
+
+enum class UpdateManager(val appName: String) {
+    ObtainX("ObtainX"),
+    Obtainium("Obtainium")
+}
+
+/** Check which update manager is installed, if any (prefers ObtainX, falls back to Obtainium). */
+fun Context.installedUpdateManager(): UpdateManager? {
+    if (packageManager.getLaunchIntentForPackage("dev.bikram.obtainx") != null ||
+        Intent(Intent.ACTION_VIEW, android.net.Uri.parse("obtainx://app/$packageName")).resolveActivity(packageManager) != null) {
+        return UpdateManager.ObtainX
+    }
+    if (packageManager.getLaunchIntentForPackage("dev.imranr.obtainium") != null ||
+        Intent(Intent.ACTION_VIEW, android.net.Uri.parse("obtainium://app/$packageName")).resolveActivity(packageManager) != null) {
+        return UpdateManager.Obtainium
+    }
+    return null
+}
+
+/**
+ * Open an update:
+ * 1. If ObtainX or Obtainium is installed, opens that app directly for Morpheus.
+ * 2. If neither is installed, opens ObtainX download page so the user can install ObtainX.
+ */
 fun Context.openUpdate(releaseUrl: String): String? {
-    // 1. Try Obtainium deep link for this package
+    // 1. Try ObtainX deep link
+    val obtainxUri = android.net.Uri.parse("obtainx://app/$packageName")
+    val uriIntentX = Intent(Intent.ACTION_VIEW, obtainxUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (uriIntentX.resolveActivity(packageManager) != null) {
+        return try {
+            startActivity(uriIntentX)
+            null
+        } catch (_: Exception) {
+            openLink(releaseUrl)
+        }
+    }
+    // 2. Try launching ObtainX app directly
+    val launchIntentX = packageManager.getLaunchIntentForPackage("dev.bikram.obtainx")
+    if (launchIntentX != null) {
+        return try {
+            startActivity(launchIntentX.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            null
+        } catch (_: Exception) {
+            openLink(releaseUrl)
+        }
+    }
+    // 3. Try Obtainium deep link
     val obtainiumUri = android.net.Uri.parse("obtainium://app/$packageName")
     val uriIntent = Intent(Intent.ACTION_VIEW, obtainiumUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (uriIntent.resolveActivity(packageManager) != null) {
@@ -90,7 +135,7 @@ fun Context.openUpdate(releaseUrl: String): String? {
             openLink(releaseUrl)
         }
     }
-    // 2. Try launching Obtainium package directly
+    // 4. Try launching Obtainium app directly
     val launchIntent = packageManager.getLaunchIntentForPackage("dev.imranr.obtainium")
     if (launchIntent != null) {
         return try {
@@ -100,17 +145,12 @@ fun Context.openUpdate(releaseUrl: String): String? {
             openLink(releaseUrl)
         }
     }
-    // 3. Fallback to release page link
-    return openLink(releaseUrl)
+    // 5. Fallback: neither is installed, open ObtainX releases page to install ObtainX
+    return openLink(OBTAINX_RELEASE_URL)
 }
 
-/** Whether Obtainium is installed on the phone. */
-fun Context.hasObtainium(): Boolean {
-    val obtainiumUri = android.net.Uri.parse("obtainium://app/$packageName")
-    val uriIntent = Intent(Intent.ACTION_VIEW, obtainiumUri)
-    if (uriIntent.resolveActivity(packageManager) != null) return true
-    return packageManager.getLaunchIntentForPackage("dev.imranr.obtainium") != null
-}
+/** Whether ObtainX or Obtainium is installed on the phone. */
+fun Context.hasObtainX(): Boolean = installedUpdateManager() != null
 
 /** Put a picture on the clipboard (as a file this app shares), so other apps can paste it. */
 fun Context.copyImage(bytes: ByteArray, mime: String): Boolean = try {

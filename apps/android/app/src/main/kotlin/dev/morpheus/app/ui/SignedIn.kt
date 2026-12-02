@@ -78,7 +78,7 @@ import androidx.compose.ui.unit.dp
 import dev.morpheus.app.AppModel
 import dev.morpheus.app.openLink
 import dev.morpheus.app.openUpdate
-import dev.morpheus.app.hasObtainium
+import dev.morpheus.app.installedUpdateManager
 import dev.morpheus.app.People
 import dev.morpheus.app.Screen
 import dev.morpheus.app.Tab
@@ -210,12 +210,12 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
         var updateDismissed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         if (offer != null && !updateDismissed && whatsNew == null) {
             val context = androidx.compose.ui.platform.LocalContext.current
-            val hasObtainium = remember { context.hasObtainium() }
+            val manager = remember { context.installedUpdateManager() }
             val currentOffer = offer!!
             ConfirmDialog(
                 title = currentOffer.headline.ifEmpty { t("Update available") },
                 text = currentOffer.detail.ifEmpty { t("Morpheus %{version} is available.", "version" to currentOffer.version) },
-                confirm = if (hasObtainium) t("Open Obtainium") else t("Download update"),
+                confirm = if (manager != null) t("Open %{app}", "app" to manager.appName) else t("Install ObtainX"),
                 confirmTag = "update-confirm",
                 onConfirm = {
                     context.openUpdate(currentOffer.link)
@@ -225,20 +225,18 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
                 onDismiss = {
                     updateDismissed = true
                 },
-                content = if (hasObtainium) {
-                    {
-                        androidx.compose.foundation.layout.Spacer(Modifier.height(Space.sm))
-                        TextButton(
-                            onClick = {
-                                context.openLink(currentOffer.link)
-                                updateDismissed = true
-                            },
-                            modifier = Modifier.testTag("update-release-page"),
-                        ) {
-                            Text(t("Or view release on GitHub"), style = MaterialTheme.typography.bodySmall)
-                        }
+                content = {
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(Space.sm))
+                    TextButton(
+                        onClick = {
+                            context.openLink(currentOffer.link)
+                            updateDismissed = true
+                        },
+                        modifier = Modifier.testTag("update-release-page"),
+                    ) {
+                        Text(t("Or download APK directly"), style = MaterialTheme.typography.bodySmall)
                     }
-                } else null,
+                },
             )
         }
     }
