@@ -141,7 +141,7 @@ object Push {
                     style.setConversationTitle(notice.channel)
                 }
             } else if (notice?.isGroup == true) {
-                style.setConversationTitle(notice.room)
+                style.setConversationTitle(notice.title)
             }
 
             history.forEachIndexed { i, line ->
@@ -170,7 +170,7 @@ object Push {
         if (Build.VERSION.SDK_INT >= 30 && notice != null && notice.title != "Morpheus") {
             try {
                 val shortcutId = "room_${payload.roomId}"
-                val shortLabel = notice.channel ?: notice.room.ifEmpty { notice.title }
+                val shortLabel = notice.channel ?: notice.title
                 val shortcutIconBmp = serverPicture ?: picture
                 val shortcutBuilder = android.content.pm.ShortcutInfo.Builder(context, shortcutId)
                     .setLongLived(true)

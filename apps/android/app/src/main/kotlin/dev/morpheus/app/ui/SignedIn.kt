@@ -73,7 +73,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.morpheus.app.AppModel
 import dev.morpheus.app.openLink
 import dev.morpheus.app.People
@@ -89,6 +91,7 @@ import uniffi.morpheus_ffi.ScopeKind
  * Signed in: the place the bottom bar names. Servers is the rail with the open server's channels
  * beside it, Direct messages the list of people, Profile the account.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean = false, onOpenRoom: (RoomItem) -> Unit) {
     val saved by model.tab.collectAsState()
@@ -161,22 +164,22 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
                                     val rest = bullet.substring(colonIdx + 1)
                                     Text(
                                         androidx.compose.ui.text.buildAnnotatedString {
-                                            androidx.compose.ui.text.withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) {
+                                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) {
                                                 append(prefix)
                                             }
-                                            androidx.compose.ui.text.withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                            withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
                                                 append(rest)
                                             }
                                         },
                                         style = MaterialTheme.typography.bodyMedium,
-                                        lineHeight = androidx.compose.ui.unit.sp(20),
+                                        lineHeight = 20.sp,
                                     )
                                 } else {
                                     Text(
                                         bullet,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        lineHeight = androidx.compose.ui.unit.sp(20),
+                                        lineHeight = 20.sp,
                                     )
                                 }
                             }
