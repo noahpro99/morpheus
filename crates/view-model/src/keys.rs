@@ -4,7 +4,29 @@
 //! banner shows, the Security page's status lines, and the recovery key form.
 //! No UI toolkit in here.
 
+use std::path::Path;
 use morpheus_core::{EncryptionStatus, RecoveryAvailability};
+
+/// Load snooze counter from `backup_snooze.json`.
+pub fn load_snooze(dir: &Path) -> u32 {
+    let Ok(text) = std::fs::read_to_string(dir.join("backup_snooze.json")) else {
+        return 0;
+    };
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(&text) else {
+        return 0;
+    };
+    val.get("snooze")
+        .and_then(|v| v.as_u64())
+        .map_or(0, |n| n as u32)
+}
+
+/// Save snooze counter to `backup_snooze.json`.
+pub fn save_snooze(dir: &Path, count: u32) -> std::io::Result<()> {
+    std::fs::write(
+        dir.join("backup_snooze.json"),
+        serde_json::json!({ "snooze": count }).to_string(),
+    )
+}
 
 /// What the core reports about this device's keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -283,6 +305,68 @@ mod tests {
         assert!(show_backup_prompt(missing, false));
         assert!(!show_backup_prompt(missing, true));
         assert!(!show_backup_prompt(KeyAccess::default(), false));
+    }
+
+    #[test]
+    fn test_snooze_persistence_and_decrement() {
+        let temp_dir = std::env::temp_dir().join(format!("morpheus-test-snooze-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos()));
+        let _ = std::fs::create_dir_all(&temp_dir);
+        let path = &temp_dir;
+
+        assert_eq!(load_snooze(path), 0);
+
+        save_snooze(path, 3).unwrap();
+        assert_eq!(load_snooze(path), 3);
+
+        // Simulate decrement on startup logic
+        let mut snooze = load_snooze(path);
+        let backup_later = if snooze > 0 {
+            snooze -= 1;
+            save_snooze(path, snooze).unwrap();
+            true
+        } else {
+            false
+        };
+        assert!(backup_later);
+        assert_eq!(load_snooze(path), 2);
+
+        // Next startup
+        let mut snooze = load_snooze(path);
+        let backup_later = if snooze > 0 {
+            snooze -= 1;
+            save_snooze(path, snooze).unwrap();
+            true
+        } else {
+            false
+        };
+        assert!(backup_later);
+        assert_eq!(load_snooze(path), 1);
+
+        // Next startup
+        let mut snooze = load_snooze(path);
+        let backup_later = if snooze > 0 {
+            snooze -= 1;
+            save_snooze(path, snooze).unwrap();
+            true
+        } else {
+            false
+        };
+        assert!(backup_later);
+        assert_eq!(load_snooze(path), 0);
+
+        // Next startup (snooze is 0, so should prompt again)
+        let mut snooze = load_snooze(path);
+        let backup_later = if snooze > 0 {
+            snooze -= 1;
+            save_snooze(path, snooze).unwrap();
+            true
+        } else {
+            false
+        };
+        assert!(!backup_later);
+        assert_eq!(load_snooze(path), 0);
+
+        let _ = std::fs::remove_dir_all(&temp_dir);
     }
 
     #[test]

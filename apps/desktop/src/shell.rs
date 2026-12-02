@@ -41,7 +41,7 @@ use crate::{
     thread::{ThreadEvent, ThreadPanel},
     timeline::{LinkClicked, TimelineEvent, TimelineView},
     user_bar,
-    view_model::keys::{KeyAccess, SettingsFocus, show_backup_prompt},
+    view_model::keys::{KeyAccess, SettingsFocus, load_snooze, save_snooze, show_backup_prompt},
     view_model::{marks::Marks, nicknames::NickMap, toast::ToastList},
 };
 
@@ -572,7 +572,15 @@ impl Shell {
             help_scroll: ScrollHandle::new(),
             settings: None,
             keys: KeyAccess::default(),
-            backup_later: false,
+            backup_later: {
+                let mut snooze = load_snooze(&crate::data_dir());
+                let later = snooze > 0;
+                if later {
+                    snooze -= 1;
+                    let _ = save_snooze(&crate::data_dir(), snooze);
+                }
+                later
+            },
             menu: None,
             menu_focus: None,
             dialog: None,
@@ -1594,11 +1602,9 @@ fn backup_prompt(cx: &mut Context<Shell>) -> impl IntoElement {
     };
     div()
         .absolute()
-        // Top left of the chat, under the title bar: not the top right (the
-        // window's and pages' own buttons, a voice chat's X) nor the bottom left (the
-        // call panel above the user bar).
-        .left(px(theme::RAIL_W + 280.0))
-        .top(px(48.0))
+        // Bottom-right toast position so it never covers the chat header's lock, room name, or top messages.
+        .right(px(16.0))
+        .bottom(px(16.0))
         .w(px(360.0))
         .flex()
         .gap(px(12.0))
@@ -1646,6 +1652,7 @@ fn backup_prompt(cx: &mut Context<Shell>) -> impl IntoElement {
                             action("backup-later", ts("Later"), false)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.backup_later = true;
+                                    let _ = save_snooze(&crate::data_dir(), 3);
                                     cx.notify();
                                 }))
                                 .e2e("button", "secondary")
