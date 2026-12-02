@@ -8,6 +8,8 @@
 #   scripts/android-emulator.sh --stop        stop it
 #   scripts/android-emulator.sh --save        save the quick-boot snapshot from the running (idle) emulator now
 #
+# Second lane phone (local-run.sh --lane android2): MORPHEUS_AVD=morpheus2 MORPHEUS_EMULATOR_PORT=5556 MORPHEUS_EMULATOR_HS_PORT=8009.
+# The AVD is created on first use; the debug app's homeserver 10.0.2.2:8008 is rewritten to the host's :8009 inside the phone.
 # Environment: MORPHEUS_EMULATOR_PORT (default 5554, the serial is emulator-<port>),
 # MORPHEUS_EMULATOR_GPU (default swiftshader_indirect: software, needs no display and no GPU driver; `host`
 # works headless here too but is not faster for these tests, see docs/ANDROID.md), MORPHEUS_AVD (default morpheus).
@@ -44,6 +46,26 @@ adbs() { adb -s "$serial" "$@"; }
 listed() { adb devices | awk -v s="$serial" '$1 == s { found = 1 } END { exit !found }'; }
 booted() { [ "$(adbs shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 snapdir=$HOME/.android/avd/$avd.avd/snapshots/$snap
+hsport=${MORPHEUS_EMULATOR_HS_PORT:-8008}
+
+# A second AVD (anything but `morpheus`) is made on first use, like `just android-avd` makes the first.
+if [ "$avd" != morpheus ] && [ "$stop" = 0 ] && [ ! -d "$HOME/.android/avd/$avd.avd" ]; then
+    echo "emulator: creating the AVD $avd"
+    echo no | avdmanager create avd --force -n "$avd" -d pixel_7 -k "system-images;android-34;google_apis;x86_64" >/dev/null
+    sed -i 's/^hw.ramSize=.*/hw.ramSize=4G/; s/^hw.cpu.ncore=.*/hw.cpu.ncore=8/; s/^vm.heapSize=.*/vm.heapSize=512M/; s/^hw.gpu.enabled=.*/hw.gpu.enabled=yes/; s/^hw.gpu.mode=.*/hw.gpu.mode=host/; s/^hw.keyboard=.*/hw.keyboard=yes/' "$HOME/.android/avd/$avd.avd/config.ini"
+fi
+
+# The debug app signs in at http://10.0.2.2:8008 (BuildConfig). A phone whose lane has its homeserver on another
+# host port (:8009, the second Synapse) gets that address rewritten inside the phone: 10.0.2.2:8008 -> 10.0.2.2:<port>.
+# (adb root for the iptables call only, then back to the normal adbd; a no-op for :8008.)
+point_homeserver() {
+    [ "$hsport" != 8008 ] || return 0
+    adbs root >/dev/null 2>&1 || true
+    adbs wait-for-device
+    adbs shell iptables -t nat -C OUTPUT -p tcp -d 10.0.2.2 --dport 8008 -j DNAT --to-destination "10.0.2.2:$hsport" >/dev/null 2>&1 || adbs shell iptables -t nat -A OUTPUT -p tcp -d 10.0.2.2 --dport 8008 -j DNAT --to-destination "10.0.2.2:$hsport"
+    adbs unroot >/dev/null 2>&1 || true
+    adbs wait-for-device
+}
 
 if [ "$stop" = 1 ]; then
     listed && timeout 30 adb -s "$serial" emu kill >/dev/null 2>&1 || true
@@ -82,6 +104,7 @@ booted || { echo "emulator: not booted after 3 minutes (see target/emulator-$por
 adbs shell settings put global window_animation_scale 1 >/dev/null 2>&1 || true
 adbs shell settings put global transition_animation_scale 1 >/dev/null 2>&1 || true
 adbs shell settings put global animator_duration_scale 1 >/dev/null 2>&1 || true
+point_homeserver
 echo "emulator: booted in $(awk -v a="$started" -v b="$(date +%s.%N)" 'BEGIN { printf "%.1f", b - a }') s ($serial)"
 
 # First clean boot (one this script started, never somebody else's running phone): save the quick-boot snapshot (not for a windowed run).

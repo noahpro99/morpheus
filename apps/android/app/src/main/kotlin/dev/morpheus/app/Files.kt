@@ -77,6 +77,41 @@ fun Context.openLink(url: String): String? {
     }
 }
 
+/** Open an update: opens Obtainium directly if installed, else opens the release page link. */
+fun Context.openUpdate(releaseUrl: String): String? {
+    // 1. Try Obtainium deep link for this package
+    val obtainiumUri = android.net.Uri.parse("obtainium://app/$packageName")
+    val uriIntent = Intent(Intent.ACTION_VIEW, obtainiumUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (uriIntent.resolveActivity(packageManager) != null) {
+        return try {
+            startActivity(uriIntent)
+            null
+        } catch (_: Exception) {
+            openLink(releaseUrl)
+        }
+    }
+    // 2. Try launching Obtainium package directly
+    val launchIntent = packageManager.getLaunchIntentForPackage("dev.imranr.obtainium")
+    if (launchIntent != null) {
+        return try {
+            startActivity(launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            null
+        } catch (_: Exception) {
+            openLink(releaseUrl)
+        }
+    }
+    // 3. Fallback to release page link
+    return openLink(releaseUrl)
+}
+
+/** Whether Obtainium is installed on the phone. */
+fun Context.hasObtainium(): Boolean {
+    val obtainiumUri = android.net.Uri.parse("obtainium://app/$packageName")
+    val uriIntent = Intent(Intent.ACTION_VIEW, obtainiumUri)
+    if (uriIntent.resolveActivity(packageManager) != null) return true
+    return packageManager.getLaunchIntentForPackage("dev.imranr.obtainium") != null
+}
+
 /** Put a picture on the clipboard (as a file this app shares), so other apps can paste it. */
 fun Context.copyImage(bytes: ByteArray, mime: String): Boolean = try {
     val dir = File(cacheDir, "opened").apply { mkdirs() }

@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import dev.morpheus.app.AppModel
 import dev.morpheus.app.openLink
+import dev.morpheus.app.openUpdate
 
 /** The phone as the diagnostics name it. */
 private val osName = "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
@@ -37,7 +38,7 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     val update by app.update.collectAsState()
     var diagnostics by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { diagnostics = try { app.morpheus.diagnosticsText(osName, deviceName) } catch (_: Exception) { "" } }
-    fun open(url: String) { context.openLink(url)?.let { Toasts.say(it, "settings-error", long = true) } }
+    fun open(url: String) { context.openUpdate(url)?.let { Toasts.say(it, "settings-error", long = true) } }
 
     SmallHeading(t("Help & Feedback"), Modifier.padding(horizontal = Space.lg))
     Text(info.versionLine, Modifier.padding(horizontal = Space.lg).testTag("help-version"), style = MaterialTheme.typography.titleMedium)

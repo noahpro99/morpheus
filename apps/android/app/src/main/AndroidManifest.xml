@@ -13,6 +13,14 @@
 
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
+    <queries>
+        <package android:name="dev.imranr.obtainium" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="obtainium" />
+        </intent>
+    </queries>
+
     <application
         android:name=".MorpheusApp"
         android:allowBackup="false"

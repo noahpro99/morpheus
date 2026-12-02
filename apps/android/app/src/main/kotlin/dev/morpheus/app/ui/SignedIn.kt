@@ -75,9 +75,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.morpheus.app.AppModel
 import dev.morpheus.app.openLink
+import dev.morpheus.app.openUpdate
+import dev.morpheus.app.hasObtainium
 import dev.morpheus.app.People
 import dev.morpheus.app.Screen
 import dev.morpheus.app.Tab
@@ -172,14 +173,12 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
                                             }
                                         },
                                         style = MaterialTheme.typography.bodyMedium,
-                                        lineHeight = 20.sp,
                                     )
                                 } else {
                                     Text(
                                         bullet,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        lineHeight = 20.sp,
                                     )
                                 }
                             }
@@ -205,6 +204,42 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
                     }
                 }
             }
+        }
+        // Offer a newer version if available (#670).
+        val offer by model.update.collectAsState()
+        var updateDismissed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        if (offer != null && !updateDismissed && whatsNew == null) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val hasObtainium = remember { context.hasObtainium() }
+            val currentOffer = offer!!
+            ConfirmDialog(
+                title = currentOffer.headline.ifEmpty { t("Update available") },
+                text = currentOffer.detail.ifEmpty { t("Morpheus %{version} is available.", "version" to currentOffer.version) },
+                confirm = if (hasObtainium) t("Open Obtainium") else t("Download update"),
+                confirmTag = "update-confirm",
+                onConfirm = {
+                    context.openUpdate(currentOffer.link)
+                    updateDismissed = true
+                },
+                dismiss = t("Later"),
+                onDismiss = {
+                    updateDismissed = true
+                },
+                content = if (hasObtainium) {
+                    {
+                        androidx.compose.foundation.layout.Spacer(Modifier.height(Space.sm))
+                        TextButton(
+                            onClick = {
+                                context.openLink(currentOffer.link)
+                                updateDismissed = true
+                            },
+                            modifier = Modifier.testTag("update-release-page"),
+                        ) {
+                            Text(t("Or view release on GitHub"), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                } else null,
+            )
         }
     }
 }
@@ -740,7 +775,7 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
         val offer by model.update.collectAsState()
         offer?.let { found ->
             val context = androidx.compose.ui.platform.LocalContext.current
-            ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openLink(found.link) }
+            ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openUpdate(found.link) }
         }
         Box(Modifier.padding(bottom = Space.lg)) { ProfileRow(dev.morpheus.app.R.drawable.ic_ms_logout, t("Sign out"), "sign-out", danger = true) { model.askSignOut() } }
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_lock, t("Security"), "security-button") { model.openSecurity() }
