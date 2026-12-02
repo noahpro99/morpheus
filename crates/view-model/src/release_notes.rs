@@ -187,6 +187,33 @@ pub fn blocks(markdown: &str) -> Vec<Block> {
     b.root
 }
 
+/// Extracts clean, concise bullet summaries from the blocks.
+pub fn bullet_items(blocks: &[Block]) -> Vec<String> {
+    let mut out = Vec::new();
+    for block in blocks {
+        match block {
+            Block::List { items, .. } => {
+                for item in items {
+                    let text = crate::rich::text_of(item).trim().to_owned();
+                    if !text.is_empty() {
+                        out.push(text);
+                    }
+                }
+            }
+            Block::Para(p) => {
+                let text = p.text.trim();
+                if let Some(rest) = text.strip_prefix("- ").or_else(|| text.strip_prefix("* ")) {
+                    if !rest.trim().is_empty() {
+                        out.push(rest.trim().to_owned());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 #[allow(clippy::expect_used)]
 mod tests {
@@ -211,6 +238,13 @@ mod tests {
         assert!(body.spans.iter().any(|s| s.style.bold && &body.text[s.range.clone()] == "bold"));
         assert!(body.spans.iter().any(|s| s.style.italic && &body.text[s.range.clone()] == "slanted"));
         assert!(body.spans.iter().any(|s| s.style.code && &body.text[s.range.clone()] == "code"));
+    }
+
+    #[test]
+    fn bullets_are_extracted_from_lists() {
+        let blocks = blocks("## Changes\n- First bullet\n- Second bullet\n\nParagraph");
+        let bullets = bullet_items(&blocks);
+        assert_eq!(bullets, vec!["First bullet", "Second bullet"]);
     }
 
     #[test]

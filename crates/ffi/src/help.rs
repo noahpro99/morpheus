@@ -85,6 +85,8 @@ pub struct WhatsNew {
     pub text: String,
     /// The release page.
     pub link: String,
+    /// Bullet point summaries for mobile sheets.
+    pub bullets: Vec<String>,
 }
 
 #[uniffi::export]
@@ -102,10 +104,12 @@ impl Morpheus {
         }
         let notes = self.session()?.release_notes(&version).await.map_err(|err| crate::FfiError::Failed { reason: err.to_string() })?;
         let blocks = release_notes::blocks(&notes.body);
+        let bullets = release_notes::bullet_items(&blocks);
         Ok(Some(WhatsNew {
             title: release_notes::popup_title(&version),
             text: morpheus_view_model::rich::text_of(&blocks),
             link: notes.url.unwrap_or_else(|| release_notes::release_page(&version)),
+            bullets,
         }))
     }
 
@@ -114,10 +118,12 @@ impl Morpheus {
         let version = running.unwrap_or_else(|| about::VERSION.to_owned());
         let notes = self.session()?.release_notes(&version).await.map_err(|err| crate::FfiError::Failed { reason: err.to_string() })?;
         let blocks = release_notes::blocks(&notes.body);
+        let bullets = release_notes::bullet_items(&blocks);
         Ok(WhatsNew {
             title: release_notes::popup_title(&version),
             text: morpheus_view_model::rich::text_of(&blocks),
             link: notes.url.unwrap_or_else(|| release_notes::release_page(&version)),
+            bullets,
         })
     }
 
