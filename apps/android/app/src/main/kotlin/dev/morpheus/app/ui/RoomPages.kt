@@ -50,6 +50,7 @@ import dev.morpheus.app.sentence
 import dev.morpheus.app.People
 import dev.morpheus.app.read
 import kotlinx.coroutines.launch
+import uniffi.morpheus_ffi.MessageBody
 import uniffi.morpheus_ffi.Overview
 import uniffi.morpheus_ffi.PrivacyInfo
 import uniffi.morpheus_ffi.RoomDetails
