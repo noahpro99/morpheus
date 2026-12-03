@@ -88,7 +88,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -851,6 +853,13 @@ private fun Composer(
         val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val touches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val touching by touches.collectIsPressedAsState()
+        val doSend = {
+            if (text.isNotBlank() || (staged.isNotEmpty() && editing == null)) {
+                onSend(text.trim())
+                setText("")
+                model.stopTyping()
+            }
+        }
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
@@ -863,7 +872,8 @@ private fun Composer(
             // The chat's name is the placeholder, and floats above what is typed (#502): a lock before it when encrypted, a # for a channel that is not.
             label = { ChatLabel(title, dm, encrypted, hint, room, server) },
             maxLines = 5,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { doSend() }),
             shape = RoundedCornerShape(28.dp),
             textStyle = MaterialTheme.typography.bodyLarge,
             colors = androidx.compose.material3.TextFieldDefaults.colors(
@@ -888,7 +898,7 @@ private fun Composer(
             exit = androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.EmphasizedAccelerate)) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.Short3)) + androidx.compose.animation.shrinkHorizontally(androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.EmphasizedAccelerate)),
         ) {
             androidx.compose.material3.FilledIconButton(
-                { onSend(text.trim()); setText(""); model.stopTyping() },
+                doSend,
                 // Level with a one-line field (56 dp tall): 4 dp up from its bottom.
                 Modifier.padding(bottom = Space.xs).size(Size.target).semantics { contentDescription = t("Send") }.testTag("send"),
                 colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
