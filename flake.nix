@@ -51,43 +51,6 @@
           CUDA_PATH = "${cudaHeaders}";
         };
 
-      # Native libraries the Dioxus desktop (webview) build links against on Linux.
-      guiLibsFor =
-        pkgs: with pkgs; [
-          gtk3
-          webkitgtk_4_1
-          libsoup_3
-          glib
-          cairo
-          pango
-          gdk-pixbuf
-          harfbuzz
-          librsvg
-          at-spi2-atk
-          xdotool # libxdo, needed by the desktop renderer (muda/tao)
-          libayatana-appindicator # system tray icon (tray-icon dlopens it)
-          libxkbcommon
-          wayland
-          libGL
-          vulkan-loader
-          openssl
-          sqlite
-          gsettings-desktop-schemas
-          alsa-lib # call audio (cpal)
-          libpulseaudio
-          pipewire
-          # libwebrtc (calls) loads these at runtime, for screen capture.
-          libx11
-          libxext
-          libxfixes
-          libxdamage
-          libxrandr
-          libxcomposite
-          libxtst
-          libdrm
-          libgbm
-        ];
-
       # Native libraries the GPUI desktop app links and loads at run time
       # (Wayland, X11 and Vulkan for the window, fontconfig and freetype for
       # text, sound, and what libwebrtc loads for calls and screen capture).
@@ -178,8 +141,13 @@
                 ./Cargo.toml
                 ./Cargo.lock
                 ./rust-toolchain.toml
-                ./apps
-                ./crates
+                ./apps/desktop
+                ./apps/launcher
+                ./crates/core
+                ./crates/call
+                ./crates/view-model
+                ./crates/video
+                ./crates/ffi
                 ./vendor # the patched gpui and xattr
               ];
             };
@@ -269,12 +237,11 @@
         let
           toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
 
-          guiLibs = guiLibsFor pkgs;
+          desktopLibs = desktopLibsFor pkgs;
 
           hwCodecEnv = hwCodecEnvFor pkgs;
 
           tools = with pkgs; [
-            dioxus-cli
             cargo-sweep # scripts/prune-target.sh
             sccache # shared Rust compile cache across git worktrees
             mold # fast parallel linker for Linux host builds
@@ -289,21 +256,7 @@
           ];
 
           commonEnv = {
-            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath guiLibs;
-            # TLS for webkitgtk (remote media, avatars).
-            GIO_MODULE_DIR = "${pkgs.glib-networking}/lib/gio/modules";
-            # Without this webkitgtk often renders a blank window on NixOS + Wayland.
-            WEBKIT_DISABLE_DMABUF_RENDERER = "1";
-            # Sound in the webview (call chimes, later audio and video): webkitgtk
-            # plays through GStreamer, which finds its plugins here.
-            GST_PLUGIN_SYSTEM_PATH_1_0 =
-              with pkgs.gst_all_1;
-              pkgs.lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" [
-                gstreamer
-                gst-plugins-base
-                gst-plugins-good
-                gst-libav # H.264 and H.265 (videos in messages)
-              ];
+            LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (desktopLibs ++ [ pkgs.libva ]);
             # Vulkan's validation layer, found but off unless asked for:
             # MORPHEUS_GPU_VALIDATION=1 (or VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation).
             VK_ADD_LAYER_PATH = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
@@ -378,7 +331,7 @@
                   # apps/android (Kotlin, Compose): gradle from nix, its plugins from Maven.
                   pkgs.gradle
                 ];
-                buildInputs = guiLibs;
+                buildInputs = desktopLibs;
                 ANDROID_HOME = androidHome;
                 ANDROID_SDK_ROOT = androidHome;
                 JAVA_HOME = pkgs.jdk17.home;
@@ -406,7 +359,7 @@
             // hwCodecEnv
             // {
               nativeBuildInputs = tools ++ [ toolchain ];
-              buildInputs = guiLibs ++ [ pkgs.libva ];
+              buildInputs = desktopLibs ++ [ pkgs.glib pkgs.libva ];
               inherit shellHook;
             }
           );

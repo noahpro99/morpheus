@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/core", "crates/call", "crates/view-model", "crates/video", "crates/ffi", "crates/ui", "apps/desktop", "apps/launcher", "apps/mobile"]
+members = ["crates/core", "crates/call", "crates/view-model", "crates/video", "crates/ffi", "apps/desktop", "apps/launcher"]
+exclude = ["crates/ui", "apps/mobile"]
 # `cargo build` / `cargo test` cover desktop by default; mobile builds via `dx`.
 default-members = ["crates/core", "apps/desktop"]
 

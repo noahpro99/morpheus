@@ -274,6 +274,10 @@ extension MessageItem {
         switch self.body {
         case let .text(text, _):
             return text
+        case let .notice(text, _):
+            return text
+        case let .emote(text, _):
+            return text
         case let .image(image):
             return image.caption
         case let .file(file):
@@ -334,8 +338,11 @@ struct MessageView: View {
             MediaImage(media: image.media, caption: image.caption, width: image.width, height: image.height)
         } else {
             let shown: String = message.edited ? message.plainText + " (edited)" : message.plainText
+            let isNotice = if case .notice = message.body { true } else { false }
+            let isEmote = if case .emote = message.body { true } else { false }
             Text(shown)
-                .foregroundStyle(model.theme.text)
+                .foregroundStyle(isNotice ? model.theme.muted : model.theme.text)
+                .italic(isEmote)
                 // The instant local echo is greyed until the server has it (#397).
                 .opacity(message.sending ? 0.5 : 1)
                 .accessibilityValue(message.sending ? "sending" : "sent")
