@@ -15,7 +15,7 @@ use crate::view_model::i18n::t;
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use gpui::{
-    AnyElement, Context, EventEmitter, FocusHandle, IntoElement, ObjectFit, Render, RenderImage,
+    AnyElement, Context, EventEmitter, FocusHandle, FontWeight, IntoElement, ObjectFit, Render, RenderImage,
     Task, Window, div, prelude::*, px, rgb, rgba,
 };
 use morpheus_call::{SCREEN_FPS, ScreenQuality, ScreenResolution, ScreenSource, ScreenSourceKind, ScreenSourceProvider};
@@ -66,7 +66,6 @@ struct Thumb {
 
 pub struct ScreenPicker {
     provider: Arc<dyn ScreenSourceProvider>,
-    tab: ScreenSourceKind,
     sources: Vec<ScreenSource>,
     /// Whether the first list has come.
     listed: bool,
@@ -87,7 +86,6 @@ impl ScreenPicker {
     ) -> Self {
         Self {
             provider,
-            tab: ScreenSourceKind::Screen,
             sources: Vec::new(),
             listed: false,
             thumbs: HashMap::new(),
@@ -98,12 +96,12 @@ impl ScreenPicker {
         }
     }
 
-    /// Lists the sources and pictures the tab's, now and every second, off
+    /// Lists the sources and pictures them, now and every second, off
     /// the interface's thread.
     fn refresh(cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             loop {
-                let Ok((provider, tab)) = this.read_with(cx, |p, _| (p.provider.clone(), p.tab))
+                let Ok(provider) = this.read_with(cx, |p, _| p.provider.clone())
                 else {
                     break;
                 };
@@ -113,7 +111,6 @@ impl ScreenPicker {
                         let sources = provider.sources();
                         let thumbs: Vec<_> = sources
                             .iter()
-                            .filter(|s| s.kind == tab)
                             .map(|s| (s.key(), provider.thumbnail(s, THUMB_W, THUMB_H)))
                             .collect();
                         (sources, thumbs)
@@ -154,56 +151,9 @@ impl ScreenPicker {
         cx.notify();
     }
 
-    fn set_tab(&mut self, tab: ScreenSourceKind, cx: &mut Context<Self>) {
-        if self.tab != tab {
-            self.tab = tab;
-            // The new tab's pictures now, not in a second.
-            self._refresh = Self::refresh(cx);
-            cx.notify();
-        }
-    }
-
     /// One click on a source shares it, at the settings below.
     fn share(&mut self, source: ScreenSource, cx: &mut Context<Self>) {
         cx.emit(Picked::Share(source, self.quality));
-    }
-
-    fn tab_el(&self, tab: ScreenSourceKind, label: &str, cx: &mut Context<Self>) -> AnyElement {
-        let active = self.tab == tab;
-        let value = match tab {
-            ScreenSourceKind::Screen => "screens",
-            ScreenSourceKind::Window => "windows",
-        };
-        div()
-            .id(gpui::SharedString::from(format!(
-                "screen-picker-tab-{value}"
-            )))
-            .px(px(12.0))
-            .py(px(6.0))
-            .rounded(px(theme::RADIUS_SM))
-            .cursor_pointer()
-            .when(active, |d| {
-                d.bg(rgb(theme::accent_solid())).text_color(rgb(theme::on_accent_solid()))
-            })
-            .when(!active, |d| {
-                d.text_color(rgb(theme::text_muted())).hover(|s| {
-                    s.bg(rgba(theme::bg_selected()))
-                        .text_color(rgb(theme::text()))
-                })
-            })
-            .child(label.to_owned())
-            .on_click(cx.listener(move |this, _, _, cx| this.set_tab(tab, cx)))
-            .e2e(
-                "button",
-                if active {
-                    "screen-picker-tab active"
-                } else {
-                    "screen-picker-tab"
-                },
-            )
-            .attr("data-value", value)
-            .text(label)
-            .into_any_element()
     }
 
     fn card(&self, source: &ScreenSource, cx: &mut Context<Self>) -> AnyElement {
@@ -279,17 +229,17 @@ impl Render for ScreenPicker {
         for thumb in self.thumbs.values_mut() {
             thumb.pictures.drop_stale(window);
         }
-        let shown: Vec<ScreenSource> = self
+        let (screens, windows): (Vec<ScreenSource>, Vec<ScreenSource>) = self
             .sources
             .iter()
-            .filter(|s| s.kind == self.tab)
             .cloned()
-            .collect();
-        let cards: Vec<AnyElement> = shown.iter().map(|s| self.card(s, cx)).collect();
-        let empty = match self.tab {
-            _ if !self.listed => ts("Looking for what you can share…"),
-            ScreenSourceKind::Screen => ts("No screens to share"),
-            ScreenSourceKind::Window => ts("No windows to share"),
+            .partition(|s| s.kind == ScreenSourceKind::Screen);
+        let screen_cards: Vec<AnyElement> = screens.iter().map(|s| self.card(s, cx)).collect();
+        let window_cards: Vec<AnyElement> = windows.iter().map(|s| self.card(s, cx)).collect();
+        let empty = if !self.listed {
+            ts("Looking for what you can share…")
+        } else {
+            ts("Nothing to share")
         };
         let quality = self.quality;
         let sound = crate::screen_quality::sound_switch(
@@ -352,28 +302,56 @@ impl Render for ScreenPicker {
             .child(heading(ts("Choose what to share")))
             .child(
                 div()
-                    .flex()
-                    .gap(px(4.0))
-                    .child(self.tab_el(ScreenSourceKind::Screen, ts("Screens"), cx))
-                    .child(self.tab_el(ScreenSourceKind::Window, ts("Windows"), cx)),
-            )
-            .child(
-                div()
                     .id("screen-picker-sources")
-                    .h(px(330.0))
+                    .h(px(360.0))
                     .overflow_y_scroll()
-                    .child(if cards.is_empty() {
+                    .child(if screen_cards.is_empty() && window_cards.is_empty() {
                         div()
                             .p(px(12.0))
                             .child(muted(empty, "muted screen-picker-empty"))
                             .into_any_element()
                     } else {
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .gap(px(8.0))
-                            .children(cards)
-                            .into_any_element()
+                        let mut content = div().flex().flex_col().gap(px(8.0));
+                        let has_screens = !screen_cards.is_empty();
+                        if has_screens {
+                            content = content.child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(px(8.0))
+                                    .children(screen_cards),
+                            );
+                        }
+                        if !window_cards.is_empty() {
+                            if has_screens {
+                                content = content.child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(6.0))
+                                        .mt(px(8.0))
+                                        .mb(px(4.0))
+                                        .child(div().h(px(1.0)).w_full().bg(rgba(theme::edge())))
+                                        .child(
+                                            div()
+                                                .text_size(px(0.8 * theme::REM))
+                                                .font_weight(FontWeight::BOLD)
+                                                .text_color(rgb(theme::text_muted()))
+                                                .child(t("Applications"))
+                                                .e2e("span", "screen-picker-divider-heading")
+                                                .text(t("Applications")),
+                                        ),
+                                );
+                            }
+                            content = content.child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .gap(px(8.0))
+                                    .children(window_cards),
+                            );
+                        }
+                        content.into_any_element()
                     }),
             )
             .children(
