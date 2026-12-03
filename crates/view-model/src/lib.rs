@@ -1,4 +1,4 @@
-//! The timeline's logic with no UI toolkit in it (no gpui, no dioxus): the
+//! The timeline's logic with no UI toolkit in it: the
 //! core's entries as rows (grouping, day dividers, NEW divider), message
 //! bodies as a neutral tree of styled text, link finding and formatting of
 //! times and sizes. The GPUI side (`message.rs`, `timeline.rs`) only maps

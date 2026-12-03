@@ -1,8 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/core", "crates/call", "crates/view-model", "crates/video", "crates/ffi", "apps/desktop", "apps/launcher"]
-exclude = ["crates/ui", "apps/mobile"]
-# `cargo build` / `cargo test` cover desktop by default; mobile builds via `dx`.
 default-members = ["crates/core", "apps/desktop"]
 
 [workspace.package]
@@ -13,7 +11,6 @@ repository = "https://github.com/noahpro99/morpheus"
 
 [workspace.dependencies]
 morpheus-core = { path = "crates/core" }
-morpheus-ui = { path = "crates/ui" }
 morpheus-call = { path = "crates/call" }
 morpheus-view-model = { path = "crates/view-model" }
 morpheus-video = { path = "crates/video" }
@@ -23,7 +20,6 @@ morpheus-ffi = { path = "crates/ffi" }
 # crates/core (a browser has IndexedDB, and no local server for SSO).
 matrix-sdk = { version = "0.19.1", default-features = false, features = ["e2e-encryption", "automatic-room-key-forwarding", "markdown", "qrcode", "experimental-send-custom-to-device"] }
 matrix-sdk-ui = "0.19.1"
-dioxus = "0.7.10"
 
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "time", "fs"] }
 futures-util = "0.3"

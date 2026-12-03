@@ -381,7 +381,6 @@
               pkgs.llvmPackages_21.llvm
               pkgs.cmake
               pkgs.nasm
-              pkgs.dioxus-cli
               pkgs.just
               pkgs.jq
               pkgs.zip

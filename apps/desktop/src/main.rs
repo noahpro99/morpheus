@@ -1087,21 +1087,21 @@ fn main() {
 
 /// What an update from the Dioxus app must find: its data directory, and the
 /// files it left there read as they were written (the formats are shared with
-/// `crates/ui`; the fixtures below are what that app writes).
+/// Files saved in the profile data directory.
 #[cfg(test)]
 #[allow(clippy::expect_used)]
-mod dioxus_data {
+mod legacy_data {
     use super::*;
     use view_model::{calls, emoji_picker, last_place, settings};
 
     #[test]
-    fn the_data_dir_is_the_one_the_dioxus_app_used() {
+    fn the_data_dir_is_the_standard_app_data_dir() {
         let dir = default_data_dir();
-        let dioxus = directories::ProjectDirs::from("dev", "morpheus", "Morpheus")
+        let expected = directories::ProjectDirs::from("dev", "morpheus", "Morpheus")
             .expect("a home directory")
             .data_dir()
             .to_owned();
-        assert_eq!(dir, dioxus);
+        assert_eq!(dir, expected);
         eprintln!("data dir: {}", dir.display());
         #[cfg(target_os = "linux")]
         assert!(dir.ends_with("morpheus"));
@@ -1109,14 +1109,14 @@ mod dioxus_data {
 
     fn fixture_dir(name: &str) -> PathBuf {
         let dir =
-            std::env::temp_dir().join(format!("morpheus-dioxus-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("morpheus-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
         dir
     }
 
     #[test]
-    fn files_written_by_the_dioxus_app_read_the_same() {
+    fn files_written_in_data_dir_read_the_same() {
         let dir = fixture_dir("fixtures");
         let w = |name: &str, text: &str| std::fs::write(dir.join(name), text).expect("write");
         w(

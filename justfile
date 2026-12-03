@@ -118,47 +118,7 @@ desktop-release: sweep
 
 # Run on a plugged-in Android phone (USB debugging on; check with `adb devices`)
 android: sweep
-    rm -rf target/dx/morpheus-mobile/debug/android/app/app/src/main/jniLibs/x86_64
-    nix develop .#android -c dx serve --package morpheus-mobile --platform android
-
-# dx 0.7 writes its own placeholder launcher icon on every build and has no
-# setting for extra sources: put the Morpheus icon, name and Kotlin (the
-# UnifiedPush service, apps/mobile/android) in place and let gradle repackage.
-_android-extras:
-    cp -r apps/mobile/android/res/. target/dx/morpheus-mobile/debug/android/app/app/src/main/res/
-    mkdir -p target/dx/morpheus-mobile/debug/android/app/app/src/main/kotlin
-    cp -r apps/mobile/android/kotlin/. target/dx/morpheus-mobile/debug/android/app/app/src/main/kotlin/
-    # Our manifest entries, replaced on every build (dx does not always rewrite the file).
-    sed -i '/<!-- morpheus:begin -->/,/<!-- morpheus:end -->/d' target/dx/morpheus-mobile/debug/android/app/app/src/main/AndroidManifest.xml
-    sed -i '/<\/application>/e cat apps/mobile/android/manifest-application.xml' target/dx/morpheus-mobile/debug/android/app/app/src/main/AndroidManifest.xml
-    # Calls: libwebrtc's Java half (the native half is in libmain.so).
-    mkdir -p target/dx/morpheus-mobile/debug/android/app/app/libs
-    cp "$(find target -name libwebrtc.jar -path '*android*' -print -quit)" target/dx/morpheus-mobile/debug/android/app/app/libs/libwebrtc.jar
-    grep -q 'libs/libwebrtc.jar' target/dx/morpheus-mobile/debug/android/app/app/build.gradle.kts || sed -i 's|^dependencies {|dependencies {\n    implementation(files("libs/libwebrtc.jar"))|' target/dx/morpheus-mobile/debug/android/app/app/build.gradle.kts
-    # The native library stored, not deflated: packing hundreds of MB into
-    # the APK was most of a phone build. Android maps it from the APK as is.
-    sed -i 's|android:extractNativeLibs="true"|android:extractNativeLibs="false"|' target/dx/morpheus-mobile/debug/android/app/app/src/main/AndroidManifest.xml
-    grep -q 'useLegacyPackaging' target/dx/morpheus-mobile/debug/android/app/app/build.gradle.kts || sed -i 's|^\( *\)packaging {|\1packaging {\n\1    jniLibs.useLegacyPackaging = false|' target/dx/morpheus-mobile/debug/android/app/app/build.gradle.kts
-    cd target/dx/morpheus-mobile/debug/android/app && ./gradlew assembleDebug -q
-
-# Update the app on a plugged-in phone, keeping its sign-in and data.
-# With the emulator also running, name the phone: `ANDROID_SERIAL=<id> just android-update`
-android-update: sweep
-    rm -rf target/dx/morpheus-mobile/debug/android/app/app/src/main/jniLibs/x86_64
-    nix develop .#android -c dx build --package morpheus-mobile --platform android --target aarch64-linux-android
-    nix develop .#android -c just _android-extras
-    nix develop .#android -c adb install -r target/dx/morpheus-mobile/debug/android/app/app/build/outputs/apk/debug/app-debug.apk
-    nix develop .#android -c adb shell am start -n dev.morpheus.mobile/dev.dioxus.main.MainActivity
-
-# Fresh install on a plugged-in phone: uninstall (wipes its sign-in and data), build for ARM, install, launch.
-# With the emulator also running, name the phone: `ANDROID_SERIAL=<id from adb devices> just android-reinstall`
-android-reinstall: sweep
-    rm -rf target/dx/morpheus-mobile/debug/android/app/app/src/main/jniLibs/x86_64
-    nix develop .#android -c dx build --package morpheus-mobile --platform android --target aarch64-linux-android
-    nix develop .#android -c just _android-extras
-    -nix develop .#android -c adb uninstall dev.morpheus.mobile
-    nix develop .#android -c adb install target/dx/morpheus-mobile/debug/android/app/app/build/outputs/apk/debug/app-debug.apk
-    nix develop .#android -c adb shell am start -n dev.morpheus.mobile/dev.dioxus.main.MainActivity
+    nix develop .#android-emulator -c bash -c 'cd apps/android && gradle installDebug -PrustAbis=arm64-v8a && adb shell am start -n dev.morpheus.app/.MainActivity'
 
 # The native Android app (apps/android): debug APK for the emulator (x86_64) in apps/android/app/build/outputs/apk/debug
 android-native-build abi="x86_64":
@@ -224,37 +184,6 @@ e2e-android-native file="android_lists" name="": (android-native-build "x86_64")
 # Only install the last build and run the native app's tests: for a change to the tests alone
 e2e-android-native-run file="android_lists" name="": _android-emulator-up hs-seed-if-needed
     nix develop .#android-emulator -c env MORPHEUS_TEST_HOMESERVER={{hs}} scripts/android-e2e-run.sh {{file}} {{name}}
-
-# Run on the virtual phone (start it with `just android-emulator` first)
-android-virtual: sweep
-    rm -rf target/dx/morpheus-mobile/debug/android/app/app/src/main/jniLibs/arm64-v8a
-    nix develop .#android-emulator -c dx serve --package morpheus-mobile --platform android
-
-# Build the mobile app with the test bridge for the virtual phone and install it (the emulator must be running)
-e2e-android-build: sweep _android-emulator-up
-    # dx reuses one gradle project per app: drop the phone's ARM library so it is not bundled too.
-    rm -rf target/dx/morpheus-mobile/debug/android/app/app/src/main/jniLibs/arm64-v8a
-    nix develop .#android-emulator -c dx build --package morpheus-mobile --platform android --target x86_64-linux-android --features e2e
-    nix develop .#android-emulator -c just _android-extras
-    # Installed over the old one (the tests clear its data themselves);
-    # uninstalled first only when that fails (another build's signature).
-    nix develop .#android-emulator -c bash -c 'apk=target/dx/morpheus-mobile/debug/android/app/app/build/outputs/apk/debug/app-debug.apk; adb -s "${ANDROID_SERIAL:-emulator-5554}" install -r "$apk" || { adb -s "${ANDROID_SERIAL:-emulator-5554}" uninstall dev.morpheus.mobile; adb -s "${ANDROID_SERIAL:-emulator-5554}" install "$apk"; }'
-
-# Drive the app on the virtual phone (`just android-emulator` and `just e2e-android-build` first)
-e2e-android: _android-emulator-up hs-seed
-    nix develop .#android-emulator -c env MORPHEUS_E2E_ANDROID=1 ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}" scripts/e2e-cargo.sh --test android -- --nocapture --test-threads=1
-
-# Push notifications end to end on the virtual phone: needs Sunup installed and opened once on it, and internet
-e2e-android-push: _android-emulator-up hs-seed
-    nix develop .#android-emulator -c env MORPHEUS_E2E_ANDROID=1 MORPHEUS_E2E_PUSH=1 ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}" MORPHEUS_TEST_HOMESERVER={{hs}} scripts/e2e-cargo.sh --test android push -- --nocapture
-
-# The whole e2e suite with the phone standing in for the first app of each test (other users run on desktop)
-e2e-android-all: _android-emulator-up hs-seed
-    nix develop .#android-emulator -c env MORPHEUS_E2E_ANDROID=1 ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}" MORPHEUS_TEST_HOMESERVER={{hs}} scripts/e2e-cargo.sh --no-fail-fast -- --test-threads=1
-
-# Type-check the mobile crate for Android without an emulator (needs `nix develop .#android`, or runs it)
-android-check:
-    nix develop .#android -c cargo check -p morpheus-mobile --target aarch64-linux-android
 
 # Wipe local app data (sessions, caches) for all dev profiles
 clean-data:
