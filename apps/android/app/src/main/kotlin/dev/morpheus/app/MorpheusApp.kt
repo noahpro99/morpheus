@@ -65,5 +65,15 @@ class MorpheusApp : Application() {
         DebugHooks.install(this)
         AppState.mark("debug hooks")
         dev.morpheus.app.push.Push.track(this)
+        try {
+            val cm = getSystemService(android.net.ConnectivityManager::class.java)
+            cm?.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    scope.launch { runCatching { morpheus.resumeSync() } }
+                }
+            })
+        } catch (e: Throwable) {
+            android.util.Log.w("MorpheusNetwork", "network callback not registered: $e")
+        }
     }
 }

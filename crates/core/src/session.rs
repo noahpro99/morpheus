@@ -1053,8 +1053,9 @@ impl Session {
     /// grows while nothing can be reached), so the lists and the bar catch up as soon as the person is looking.
     pub fn resume_sync(&self) -> CoreFuture<()> {
         use matrix_sdk_ui::sync_service::State;
-        let (sync, syncing) = (self.sync.clone(), self.syncing.clone());
+        let (sync, syncing, client) = (self.sync.clone(), self.syncing.clone(), self.client.clone());
         self.core.run(async move {
+            client.send_queue().set_enabled(true).await;
             if syncing.load(Ordering::Relaxed) && matches!(sync.state().get(), State::Offline | State::Error(_) | State::Terminated) {
                 // A sync that failed while the app was away is waiting out its retry (offline mode polls every few seconds, a restart's back-off
                 // grows to 30): stopped and started it asks the server now.
