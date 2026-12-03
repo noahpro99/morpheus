@@ -345,6 +345,7 @@ impl Shell {
     }
 
     pub fn dialog_open(&mut self, dialog: Dialog, cx: &mut Context<Self>) {
+        self.user_panel_open = false;
         self.dialog = Some(dialog);
         self.take_dialog_focus = true;
         cx.notify();

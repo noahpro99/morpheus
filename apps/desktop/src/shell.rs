@@ -183,6 +183,8 @@ pub struct Shell {
     pub picker: Option<(Entity<EmojiPicker>, MessageId)>,
     /// The profile card (or full profile) that is open.
     pub card: Option<Entity<ProfileCard>>,
+    /// Whether the bottom-left user profile pill is expanded inline into a taller card.
+    pub user_panel_open: bool,
     /// Where the last menu opened, for what it opens in its place.
     pub menu_at: gpui::Point<gpui::Pixels>,
     /// The open room's member list.
@@ -609,6 +611,7 @@ impl Shell {
             friends: Vec::new(),
             picker: None,
             card: None,
+            user_panel_open: false,
             menu_at: gpui::Point::default(),
             members: None,
             members_open: true,
@@ -932,8 +935,26 @@ impl Shell {
         }
     }
 
+    /// Toggles the inline user profile panel on the bottom left.
+    pub fn toggle_user_panel(&mut self, cx: &mut Context<Self>) {
+        self.user_panel_open = !self.user_panel_open;
+        if self.user_panel_open {
+            self.menu = None;
+        }
+        cx.notify();
+    }
+
+    /// Closes the inline user profile panel if open.
+    pub fn close_user_panel(&mut self, cx: &mut Context<Self>) {
+        if self.user_panel_open {
+            self.user_panel_open = false;
+            cx.notify();
+        }
+    }
+
     /// Opens Settings, on the page `focus` asks for.
     pub fn open_settings(&mut self, focus: SettingsFocus, cx: &mut Context<Self>) {
+        self.user_panel_open = false;
         if let Some(settings) = &self.settings {
             settings.update(cx, |settings, cx| settings.open(focus, cx));
         }
@@ -1821,6 +1842,7 @@ impl Render for Shell {
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
                     window.prevent_default();
+                    this.close_user_panel(cx);
                     // A click that got here landed on nothing that takes the
                     // caret (a text box would have, first): the search box lets go.
                     if let Some(input) = &this.search_input
@@ -1830,6 +1852,12 @@ impl Render for Shell {
                         window.focus(root);
                         cx.notify();
                     }
+                }),
+            )
+            .on_mouse_down(
+                gpui::MouseButton::Right,
+                cx.listener(|this, _, _, cx| {
+                    this.close_user_panel(cx);
                 }),
             )
             .on_mouse_move(
@@ -2240,5 +2268,45 @@ mod widget_tests {
         assert_eq!(texts(".sidebar-footer .profile-chip .user"), [""]);
         shell.read_with(_cx, |s, _| assert!(s.profile.is_none()));
         assert_eq!(texts(".sidebar .room-list .muted"), ["No rooms here."]);
+    }
+
+    #[gpui::test]
+    fn profile_chip_click_toggles_inline_expanded_card(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, seeded());
+        assert!(!shell.read_with(cx, |s, _| s.user_panel_open));
+        assert!(query(".user-panel-expanded").is_empty());
+
+        // Clicking the profile chip expands the card taller inline
+        click(cx, ".profile-chip");
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        assert_eq!(query(".user-panel-expanded").len(), 1);
+
+        // Check required quick actions are present
+        let actions = texts(".user-panel-actions .action-label");
+        assert!(actions.contains(&"View Profile".to_owned()));
+        assert!(actions.contains(&"Set Status".to_owned()));
+        assert!(actions.contains(&"Settings".to_owned()));
+        assert!(actions.contains(&"Mute".to_owned()) || actions.contains(&"Unmute".to_owned()));
+        assert!(actions.contains(&"Deafen".to_owned()) || actions.contains(&"Undeafen".to_owned()));
+        assert!(actions.contains(&"Switch Account".to_owned()));
+        assert!(actions.contains(&"Sign Out".to_owned()));
+
+        // Clicking the profile chip again collapses the card
+        click(cx, ".profile-chip");
+        assert!(!shell.read_with(cx, |s, _| s.user_panel_open));
+        assert!(query(".user-panel-expanded").is_empty());
+    }
+
+    #[gpui::test]
+    fn clicking_outside_collapses_expanded_card(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, seeded());
+        click(cx, ".profile-chip");
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        assert_eq!(query(".user-panel-expanded").len(), 1);
+
+        // Clicking on a room outside the pill collapses it
+        click(cx, ".room[data-room=\"!r:x\"]");
+        assert!(!shell.read_with(cx, |s, _| s.user_panel_open));
+        assert!(query(".user-panel-expanded").is_empty());
     }
 }

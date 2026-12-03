@@ -88,6 +88,7 @@ impl OpenMenu {
 
 impl Shell {
     pub fn open_menu(&mut self, menu: OpenMenu, cx: &mut Context<Self>) {
+        self.user_panel_open = false;
         self.calls.audio_menu = None;
         self.menu = Some(menu);
         cx.notify();

@@ -22,6 +22,7 @@ impl Shell {
         seen: Option<(String, Option<MediaRef>)>,
         cx: &mut Context<Self>,
     ) {
+        self.user_panel_open = false;
         let servers: Vec<RoomSummary> = self
             .rooms
             .iter()
