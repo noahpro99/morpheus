@@ -23,12 +23,12 @@ use std::collections::VecDeque;
 pub const LOOKAHEAD: usize = 3;
 /// Frames over the threshold in a row that make a voice (a key is under it).
 pub const MIN_RUN: usize = 3;
-/// Frames the gate stays open after the voice's last loud one (350 ms).
-pub const HOLD: usize = 35;
+/// Frames the gate stays open after the voice's last loud one (550 ms).
+pub const HOLD: usize = 55;
 /// How far down a closed gate takes the signal.
 pub const CLOSED_DB: f32 = -30.0;
 /// Automatic: the threshold over the floor of the input's level.
-pub const AUTO_MARGIN_DB: f32 = 6.0;
+pub const AUTO_MARGIN_DB: f32 = 4.0;
 /// Automatic: the threshold never goes under this.
 pub const AUTO_MIN_DB: f32 = -58.0;
 /// A run without a pitch must be this far over the threshold to be a voice.
@@ -196,9 +196,9 @@ impl Gate {
         let closed = 10f32.powf(CLOSED_DB / 20.0);
         let target = if open { 1.0 } else { closed };
         let up = 1.0 / 48.0;
-        // A key is taken down at once; a voice ending fades over 40 ms (no step a
+        // A key is taken down at once; a voice ending fades over 80 ms (no step a
         // listener hears as chopping).
-        let down = (1.0 - closed) / if verdict.key { 48.0 } else { 1920.0 };
+        let down = (1.0 - closed) / if verdict.key { 48.0 } else { 3840.0 };
         for s in frame {
             if self.gain < target {
                 self.gain = (self.gain + up).min(target);
@@ -242,11 +242,11 @@ mod tests {
     #[test]
     fn a_click_between_words_is_kept_out_and_a_word_opens_the_gate_in_time() {
         let mut gate = Gate::new();
-        // 1 s of room at -60, a word (25 frames at -25), 0.6 s of room with a
+        // 1 s of room at -60, a word (25 frames at -25), 0.7 s of room with a
         // two-frame key in it, a second word.
-        let mut levels = frames(&[(-60.0, 100), (-25.0, 25), (-60.0, 45), (-15.0, 2)]);
+        let mut levels = frames(&[(-60.0, 100), (-25.0, 25), (-60.0, 65), (-15.0, 2)]);
         let key_at = levels.len() - 2;
-        levels.extend(frames(&[(-60.0, 15), (-25.0, 25), (-60.0, 50)]));
+        levels.extend(frames(&[(-60.0, 15), (-25.0, 25), (-60.0, 80)]));
         let open = run(&mut gate, &levels);
         assert_eq!(open.len(), levels.len());
         assert!(!open[90], "closed in the room's sound");
@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn a_key_during_a_words_hold_goes_through_and_does_not_extend_it() {
         let mut gate = Gate::new();
-        let levels = frames(&[(-60.0, 100), (-25.0, 20), (-60.0, 5), (-15.0, 1), (-60.0, 60)]);
+        let levels = frames(&[(-60.0, 100), (-25.0, 20), (-60.0, 5), (-15.0, 1), (-60.0, 80)]);
         let open = run(&mut gate, &levels);
         // Open from the word (frame 99) until HOLD after its last frame (119).
         assert!(open[119 + HOLD - 1]);

@@ -82,17 +82,15 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .cursor_pointer()
         .when(shell.user_panel_open, |d| d.bg(gpui::rgba(theme::bg_selected())))
         .hover(|s| s.bg(gpui::rgba(theme::bg_hover())))
-        // Click on your own chip: toggle the inline profile card.
+        // Left click or right click on your own chip: toggle the inline profile card.
         .on_click(cx.listener(|this, _, _, cx| {
             this.toggle_user_panel(cx)
         }))
-        // Right-click: account context menu.
         .on_mouse_down(
             gpui::MouseButton::Right,
-            cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+            cx.listener(|this, _event: &gpui::MouseDownEvent, _, cx| {
                 cx.stop_propagation();
-                this.user_panel_open = false;
-                this.open_account_menu(event.position, cx)
+                this.toggle_user_panel(cx)
             }),
         )
         .child(avatar(picture, &name, 34.0, None))
@@ -271,9 +269,9 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| {
             cx.stop_propagation();
         })
+        .children(expanded)
         .children(join_error)
         .children(voice_panel)
-        .children(expanded)
         .child(row)
         .e2e(
             "div",
@@ -334,7 +332,7 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
     } else {
         name
     };
-    let picture = shell.picture(&media, 44);
+    let picture = shell.picture(&media, 72).or_else(|| shell.picture(&media, 34));
     let (display_name, display_user_id) = (
         crate::streamer::name(&display_name),
         crate::streamer::id(&user_id),
@@ -359,7 +357,12 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         .e2e("div", "user-panel-banner");
 
     let avatar_el = div()
-        .mt(px(-22.0))
+        .size(px(48.0))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .mt(px(-24.0))
         .ml(px(14.0))
         .p(px(2.0))
         .rounded_full()
@@ -518,7 +521,6 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
             .attr("radius", theme::radius_attr(theme::RADIUS))
     };
 
-    let voice = shell.calls.voice;
     let view_profile = action_item(
         "panel-view-profile",
         "user",
@@ -546,56 +548,38 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
             );
         })),
     );
-    let settings_action = action_item(
-        "panel-settings",
-        "settings",
-        ts("Settings"),
-        false,
-        false,
-        Box::new(cx.listener(|this, _, _, cx| {
-            this.user_panel_open = false;
-            this.open_settings(SettingsFocus::None, cx);
-        })),
-    );
-    let mute_action = action_item(
-        "panel-mute",
-        if voice.mic_off() { "mic-off" } else { "mic" },
-        if voice.mic_off() { ts("Unmute") } else { ts("Mute") },
-        false,
-        voice.mic_off(),
-        Box::new(cx.listener(|this, _, _, cx| {
-            Shell::toggle_mute(this, cx);
-        })),
-    );
-    let deafen_action = action_item(
-        "panel-deafen",
-        if voice.deafened {
-            "headphone-off"
-        } else {
-            "headphones"
-        },
-        if voice.deafened {
-            ts("Undeafen")
-        } else {
-            ts("Deafen")
-        },
-        false,
-        voice.deafened,
-        Box::new(cx.listener(|this, _, _, cx| {
-            Shell::toggle_deafen(this, cx);
-        })),
-    );
-    let switch_account = action_item(
-        "panel-switch-account",
-        "users",
-        ts("Switch Account"),
-        false,
-        false,
-        Box::new(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
+
+    let switch_account = div()
+        .id("panel-switch-account")
+        .w_full()
+        .h(px(32.0))
+        .px(px(10.0))
+        .rounded(px(theme::RADIUS))
+        .flex()
+        .items_center()
+        .gap(px(10.0))
+        .cursor_pointer()
+        .hover(|s| s.bg(rgba(theme::bg_hover())))
+        .on_click(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
             this.user_panel_open = false;
             this.open_account_menu(event.position(), cx);
-        })),
-    );
+        }))
+        .child(icon("users", 16.0).text_color(rgb(theme::text_muted())))
+        .child(
+            div()
+                .flex_1()
+                .truncate()
+                .text_size(px(0.85 * theme::REM))
+                .text_color(rgb(theme::text()))
+                .child(ts("Switch Account"))
+                .e2e("span", "action-label")
+                .text(ts("Switch Account")),
+        )
+        .child(icon("chevron-right", 14.0).text_color(rgb(theme::text_muted())))
+        .e2e("button", "quick-action")
+        .attr("title", ts("Switch Account"))
+        .attr("radius", theme::radius_attr(theme::RADIUS));
+
     let sign_out = action_item(
         "panel-sign-out",
         "log-out",
@@ -621,14 +605,12 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         .p(px(6.0))
         .child(view_profile)
         .child(set_status)
-        .child(settings_action)
-        .child(mute_action)
-        .child(deafen_action)
         .child(switch_account)
         .child(sign_out)
         .e2e("div", "user-panel-actions");
 
     div()
+        .occlude()
         .w_full()
         .flex()
         .flex_col()
