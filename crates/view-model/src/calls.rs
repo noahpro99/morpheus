@@ -362,6 +362,36 @@ pub fn marks(media: CallMedia, video: bool) -> Vec<Mark> {
     marks
 }
 
+/// Who a channel's call list shows, and who is still pending the server: the
+/// server's participants, and this account while it is in (or joining) the
+/// call. Only this account can be pending, and only until the server's list
+/// includes it; once it does, the icon is normal even if the local media is
+/// still connecting (#678).
+pub fn call_list(
+    participants: &[OwnedUserId],
+    me: Option<&OwnedUserId>,
+    in_this: bool,
+    joining: bool,
+    server_has_me: bool,
+) -> Vec<(OwnedUserId, bool)> {
+    let must_show_me = in_this || joining;
+    let connecting = must_show_me && !server_has_me;
+    let mut people = participants.to_vec();
+    if must_show_me
+        && let Some(me) = me
+        && !people.contains(me)
+    {
+        people.push(me.clone());
+    }
+    people
+        .into_iter()
+        .map(|user| {
+            let pending = connecting && me == Some(&user);
+            (user, pending)
+        })
+        .collect()
+}
+
 /// Who a room's call list shows: the people in it, and you at once (greyed
 /// until connected) when you are joining.
 pub fn listed(
@@ -1626,6 +1656,38 @@ mod tests {
         assert_eq!(listed, vec![(bob, false), (alice, true)]);
         let again = super::listed(&[user("bob")], false, Some(&user("alice")));
         assert_eq!(again.len(), 1);
+    }
+
+    #[test]
+    fn the_local_user_stays_listed_and_is_pending_only_until_the_server_says_so() {
+        let bob = user("bob");
+        let alice = user("alice");
+        // Joining: the server has not listed alice yet, so she is pending.
+        assert_eq!(
+            call_list(&[bob.clone()], Some(&alice), true, true, false),
+            [(bob.clone(), false), (alice.clone(), true)]
+        );
+        // The server has her: normal, even if the local media still connects.
+        assert_eq!(
+            call_list(
+                &[bob.clone(), alice.clone()],
+                Some(&alice),
+                true,
+                true,
+                true
+            ),
+            [(bob.clone(), false), (alice.clone(), false)]
+        );
+        // Alone in a call the server has not listed yet: still shown, pending.
+        assert_eq!(
+            call_list(&[], Some(&alice), true, false, false),
+            [(alice.clone(), true)]
+        );
+        // Not in this call (another device of yours is): only the server's list.
+        assert_eq!(
+            call_list(&[bob.clone()], Some(&alice), false, false, false),
+            [(bob, false)]
+        );
     }
 
     #[test]

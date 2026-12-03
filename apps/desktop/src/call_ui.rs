@@ -25,7 +25,7 @@ use crate::{
     view_model::{
         calls::{
             CARD_RATIO, CallState, Card, VideoFeed, card_avatar_size, card_picture_bucket, card_width, default_stage_height, grid_card_size, grid_layout, focus_layout, focused_card,
-            Mark, is_unwatched, listed, marks, media_of, tiles, toggled_focus,
+            Mark, call_list, is_unwatched, marks, media_of, tiles, toggled_focus,
         },
         nicknames::shown_name,
     },
@@ -121,7 +121,10 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
     let server_has_me = me.as_ref().is_some_and(|m| room.call_participants.contains(m));
     // Just hung up: the server has not said so yet, the list already does.
     let participants = shell.call_shown(room);
-    if participants.is_empty() && !in_this {
+    // In the call, or on the way into it: this account's icon stays under the
+    // channel even before the server lists it (#678).
+    let must_show_me = in_this || joining;
+    if participants.is_empty() && !must_show_me {
         return None;
     }
     let speaking = shell
@@ -132,18 +135,7 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
         .map(|c| c.speaking.clone())
         .unwrap_or_default();
     let (id, name) = (room.id.clone(), room.name.clone());
-    let must_show_me = in_this || joining;
-    let is_connecting = joining || (in_this && !server_has_me);
-    let mut people = participants;
-    if must_show_me && let Some(me) = me.as_ref() && !people.contains(me) {
-        people.push(me.clone());
-    }
-    let rows = people
-        .into_iter()
-        .map(|user| {
-            let connecting = is_connecting && me.as_ref() == Some(&user);
-            (user, connecting)
-        })
+    let rows = call_list(&participants, me.as_ref(), in_this, joining, server_has_me)
         .into_iter()
         .map(|(user, connecting)| {
             let name = shown(shell, &user);
