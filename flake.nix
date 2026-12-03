@@ -331,7 +331,7 @@
                   # apps/android (Kotlin, Compose): gradle from nix, its plugins from Maven.
                   pkgs.gradle
                 ];
-                buildInputs = desktopLibs;
+                buildInputs = desktopLibs ++ [ pkgs.glib ];
                 ANDROID_HOME = androidHome;
                 ANDROID_SDK_ROOT = androidHome;
                 JAVA_HOME = pkgs.jdk17.home;

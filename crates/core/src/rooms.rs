@@ -17,7 +17,7 @@ use matrix_sdk::{
         },
     },
 };
-use matrix_sdk_ui::room_list_service::filters::new_filter_non_left;
+use matrix_sdk_ui::room_list_service::{filters::new_filter_non_left, RoomListLoadingState};
 use tokio::sync::mpsc;
 use tracing::{debug, warn};
 
@@ -442,12 +442,22 @@ where
 /// [`VectorDiff::Reset`] carrying the current rooms.
 pub struct RoomListUpdates {
     rx: mpsc::UnboundedReceiver<Vec<VectorDiff<RoomSummary>>>,
+    loading: eyeball::Subscriber<RoomListLoadingState>,
 }
 
 impl RoomListUpdates {
     /// Next batch of diffs, or `None` once the session is gone.
     pub async fn next(&mut self) -> Option<Vec<VectorDiff<RoomSummary>>> {
         self.rx.recv().await
+    }
+
+    /// Whether the room list has finished its initial sync.
+    pub fn is_loaded(&self) -> bool {
+        matches!(self.loading.get(), RoomListLoadingState::Loaded { .. })
+    }
+
+    pub fn loading_state(&self) -> eyeball::Subscriber<RoomListLoadingState> {
+        self.loading.clone()
     }
 }
 
@@ -460,6 +470,7 @@ impl Session {
 
         self.core.run(async move {
             let list = sync.room_list_service().all_rooms().await?;
+            let loading = list.loading_state();
             let (tx, rx) = mpsc::unbounded_channel();
 
             core.spawn(async move {
@@ -563,7 +574,7 @@ impl Session {
                 }
             });
 
-            Ok(RoomListUpdates { rx })
+            Ok(RoomListUpdates { rx, loading })
         })
     }
 }

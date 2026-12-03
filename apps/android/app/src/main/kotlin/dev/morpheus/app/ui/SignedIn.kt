@@ -390,7 +390,7 @@ fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modif
                     EmptyState(dev.morpheus.app.R.drawable.ic_ms_tag, t("Nothing here yet"), t("Join a server or start a conversation from the search bar."), Modifier.weight(1f).then(if (leftRail) Modifier.clip(channelPanelShape(true)) else Modifier).background(Palette.Surface))
                 } else {
                     val record by model.lastChats.collectAsState()
-                    ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), rounded = true, topDown = leftRail, railOnLeft = leftRail)
+                    ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), rounded = true, topDown = leftRail, railOnLeft = leftRail, loaded = bar.loaded)
                 }
             }
             if (leftRail) {
@@ -416,11 +416,12 @@ fun DmsPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, withBar: Boolean = 
     // The DM a swipe right would open is marked like a server's last channel (#509); it follows the record, so it changes as soon as another is viewed.
     val record by model.lastChats.collectAsState()
     val lastDm = remember(record) { (model.swipeStep(uniffi.morpheus_ffi.SwipeList.DMS, fingerLeft = false) as? uniffi.morpheus_ffi.SwipeStep.Open)?.room }
+    val isLoaded = bar?.loaded ?: false
     Column(Modifier.fillMaxSize().background(Palette.Surface)) {
-        if (scope == null) {
+        if (scope == null || (!isLoaded && scope.sections.all { it.rooms.isEmpty() })) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(top = Space.xl)) { SkeletonRows(8) }
         } else {
-            ChannelList(scope, emptyList(), model, onOpenRoom, Modifier.weight(1f).fillMaxWidth(), lastDm)
+            ChannelList(scope, emptyList(), model, onOpenRoom, Modifier.weight(1f).fillMaxWidth(), lastDm, loaded = isLoaded)
         }
         if (withBar) ListSearchBar(model, t("Search DMs")) { MeButton(model) }
     }
@@ -472,10 +473,13 @@ private fun Rail(
             val manage by androidx.compose.runtime.rememberUpdatedState(onManage)
             val reorder by androidx.compose.runtime.rememberUpdatedState(onReorder)
             val onPressed by androidx.compose.runtime.rememberUpdatedState(onPress)
+            var itemWindowY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            var initialDragWindowY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
             Box(
                 Modifier.size(Size.rail, Size.railItem)
                     .zIndex(if (dragged) 1f else 0f)
                     .graphicsLayer { translationY = if (dragged) shift else 0f; alpha = if (dragged) 0.85f else 1f }
+                    .onGloballyPositioned { itemWindowY = it.positionInWindow().y }
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -486,12 +490,22 @@ private fun Rail(
                     .then(
                         if (scope.kind != ScopeKind.SERVER) Modifier else Modifier.pointerInput(scope.key) {
                             detectDragGesturesAfterLongPress(
-                                onDragStart = { held[0] = true; dragging = currentScope.key; shift = 0f; opened = true; manage(currentScope) },
-                                onDrag = { change, amount ->
+                                onDragStart = { offset ->
+                                    held[0] = true
+                                    dragging = currentScope.key
+                                    initialDragWindowY = itemWindowY + offset.y
+                                    shift = 0f
+                                    opened = true
+                                    manage(currentScope)
+                                },
+                                onDrag = { change, _ ->
                                     change.consume()
-                                    shift += amount.y
+                                    // True finger movement on screen: immune to the item shifting under the finger (e.g. SecurityBanner popping up at the foot)
+                                    val currentWindowY = itemWindowY + change.position.y
+                                    shift = currentWindowY - initialDragWindowY
                                     // The sheet came at the long press (#530); a drag from there picks the server up instead, so the sheet goes.
-                                    if (opened && !inFolder && kotlin.math.abs(shift) > 8f) { opened = false; closeSheet() }
+                                    val dragThreshold = (step / 3f).coerceAtLeast(24f)
+                                    if (opened && !inFolder && kotlin.math.abs(shift) > dragThreshold) { opened = false; closeSheet() }
                                 },
                                 onDragEnd = {
                                     // The list is drawn from the bottom: a drag up moves the server later in the order.
@@ -557,18 +571,22 @@ private fun Rail(
 private fun ChannelList(
     scope: ScopeItem, invites: List<InviteItem>, model: AppModel, onOpenRoom: (RoomItem) -> Unit,
     modifier: Modifier, selectedRoom: String?, rounded: Boolean = false,
-    topDown: Boolean = false, railOnLeft: Boolean = false,
+    topDown: Boolean = false, railOnLeft: Boolean = false, loaded: Boolean = true,
 ) {
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.listDrawn() }
     Column(
         modifier.then(if (rounded) Modifier.clip(channelPanelShape(railOnLeft)) else Modifier).background(Palette.Surface).testTag("channel-panel"),
     ) {
         if (scope.sections.all { it.rooms.isEmpty() } && invites.isEmpty()) {
-            EmptyState(
-                if (scope.kind == ScopeKind.DMS) dev.morpheus.app.R.drawable.ic_ms_forum else dev.morpheus.app.R.drawable.ic_ms_tag,
-                if (scope.kind == ScopeKind.DMS) t("No conversations yet") else t("No channels yet"),
-                t("Start one from the search bar."),
-            )
+            if (!loaded) {
+                Column(Modifier.fillMaxSize().padding(top = Space.xl)) { SkeletonRows(8, avatars = false) }
+            } else {
+                EmptyState(
+                    if (scope.kind == ScopeKind.DMS) dev.morpheus.app.R.drawable.ic_ms_forum else dev.morpheus.app.R.drawable.ic_ms_tag,
+                    if (scope.kind == ScopeKind.DMS) t("No conversations yet") else t("No channels yet"),
+                    t("Start one from the search bar."),
+                )
+            }
             return@Column
         }
         // Each rail entry has its own scroll position.

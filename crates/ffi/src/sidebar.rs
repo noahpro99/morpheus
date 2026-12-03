@@ -76,6 +76,7 @@ pub struct Sidebar {
     pub scopes: Vec<ScopeItem>,
     /// Rooms I am invited to, waiting for an answer.
     pub invites: Vec<crate::InviteItem>,
+    pub loaded: bool,
 }
 
 /// Gets a whole new [`Sidebar`] whenever something in it changed; the first
@@ -146,7 +147,7 @@ fn scope_item(view: ScopeView, session: &morpheus_core::Session, marks: &Marks, 
 }
 
 /// The sidebar for a room list (`scope_views` and the mapping).
-pub(crate) fn sidebar_of(rooms: &[RoomSummary], session: &morpheus_core::Session, layout: &Layout) -> Sidebar {
+pub(crate) fn sidebar_of(rooms: &[RoomSummary], session: &morpheus_core::Session, layout: &Layout, loaded: bool) -> Sidebar {
     let mut scopes: Vec<ScopeItem> = scope_views(rooms)
         .into_iter()
         .map(|view| scope_item(view, session, &layout.marks, layout.hide_muted))
@@ -158,6 +159,7 @@ pub(crate) fn sidebar_of(rooms: &[RoomSummary], session: &morpheus_core::Session
     Sidebar {
         scopes,
         invites: crate::people::invite_items(rooms, session),
+        loaded,
     }
 }
 
@@ -179,6 +181,7 @@ impl Morpheus {
     ) -> Result<Arc<TaskHandle>, FfiError> {
         let session = self.session()?;
         let mut updates = session.room_list().await?;
+        let mut loading = updates.loading_state();
         let dir = self.dir.clone();
         let (overrides, changed) = (self.muted_now.clone(), self.layout_changed.clone());
         let rooms_now = self.rooms_now.clone();
@@ -209,6 +212,7 @@ impl Morpheus {
                         }
                         layout = load_cached().await;
                     }
+                    _ = loading.next() => {}
                     _ = changed.notified() => {
                         layout = load().await;
                     }
@@ -247,10 +251,11 @@ impl Morpheus {
                     }
                 }
                 told = true;
+                let loaded = updates.is_loaded() || !rooms.is_empty();
                 // A DM goes by your nickname for the person.
                 let nicknames = nicks.snapshot();
                 let shown: Vec<RoomSummary> = rooms.iter().cloned().map(|mut room| { room.name = morpheus_view_model::nicknames::room_title(&nicknames, &room); room }).collect();
-                let sidebar = sidebar_of(&shown, &session, &layout);
+                let sidebar = sidebar_of(&shown, &session, &layout, loaded);
                 crate::sidebar_cache::save(&dir, &sidebar);
                 listener.on_sidebar(sidebar);
             }

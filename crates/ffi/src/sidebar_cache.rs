@@ -146,6 +146,7 @@ pub(crate) fn decode(text: &str) -> Option<Sidebar> {
             })
             .collect(),
         invites: Vec::new(),
+        loaded: true,
     })
 }
 
@@ -173,6 +174,7 @@ mod tests {
                 sections: vec![SectionItem { title: Some("Text".into()), rooms: vec![room] }],
             }],
             invites: Vec::new(),
+            loaded: true,
         };
         let back = decode(&encode(&sidebar)).expect("decodes");
         let (scope, room) = (&back.scopes[0], &back.scopes[0].sections[0].rooms[0]);
