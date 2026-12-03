@@ -1311,8 +1311,8 @@ impl TimelineView {
             Some(readers) => {
                 let max_visible = 5;
                 let visible_readers: Vec<_> = readers.iter().take(max_visible).cloned().collect();
-                let overflow = readers.len() > max_visible;
-                let overflow_count = readers.len() - max_visible;
+                let overflow_count = readers.len().saturating_sub(max_visible);
+                let overflow = overflow_count > 0;
 
                 let mut avatars_el = gpui::div()
                     .flex()
