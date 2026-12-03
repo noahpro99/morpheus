@@ -17,8 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.BackEventCompat
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 /** The speed of a drag, so a quick flick commits a swipe whatever its length (the rule is view-model list_swipes, #486). */
@@ -103,6 +103,14 @@ class SwipeDrag(view: android.view.View? = null) {
  * or a quick flick (view-model `swipe_commits_with_velocity`, #486) sends it off the way the finger went, a short slow one springs back.
  * Going back is the system back (the activity's dispatcher), so a swipe reaches the same place as the gesture, a button or a `BackHandler`.
  * A slider, a horizontal list or a text selection that takes the drag first keeps it: this only sees a drag nothing inside consumed.
+ *
+ * The system's predictive back gesture moves the screen with the finger too (#681): every progress event puts the page where the
+ * gesture is, letting go finishes the slide and then takes the back, and cancelling springs it back. The callback is added after the
+ * page's content, so a page with its own `BackHandler` (bridges, new, reorder, security, the switcher) still tracks the gesture
+ * rather than jumping as a plain back would.
+ *
+ * The animation never holds up the next swipe (#680): a second swipe while the first page is still sliding away is counted, and the
+ * backs it means are forwarded one after another, so two quick swipes go back two screens instead of the second being dropped.
  */
 @Composable
 fun SwipeBack(
@@ -131,57 +139,262 @@ fun SwipeBack(
     val haptic = androidx.compose.ui.platform.LocalView.current
     val drag = remember { SwipeDrag(haptic) }
     val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    PredictiveBackHandler(enabled = true) { progress: kotlinx.coroutines.flow.Flow<BackEventCompat> ->
-        try {
-            var lastEdge = BackEventCompat.EDGE_LEFT
-            progress.collect { backEvent ->
-                lastEdge = backEvent.swipeEdge
-                val direction = if (backEvent.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
-                offset.snapTo(direction * width * backEvent.progress)
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    // The backs are forwarded from a scope that outlives the page: the first one removes it, and a
+    // rapid second swipe's back still has to reach the page under it.
+    val forwardScope = lifecycleOwner.lifecycleScope
+
+    // The page is sliding away for a back already decided: further swipes count towards more backs
+    // instead of being dropped (#680).
+    var exiting by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var pending by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // A swipe left that brings the page last opened in (not a back): its slide is not a swipe's to take over.
+    var advancing by remember { androidx.compose.runtime.mutableStateOf(false) }
+    // The slide to the page last opened, so a finger that comes back takes it over instead of being ignored.
+    var advanceJob by remember { androidx.compose.runtime.mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // Which slide is the current one: an older, cancelled slide must not open the page it was going to.
+    var advanceToken by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    // A finger is down (a touch drag or the system's back gesture): the page is not removed while
+    // it is, so a quick second swipe is never cut short.
+    var gestureActive by remember { androidx.compose.runtime.mutableStateOf(false) }
+    // The native gesture in flight, if any: a right-edge swipe is then back, not the "next page" swipe left.
+    var nativeBack by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var nativeEdge by remember { androidx.compose.runtime.mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+
+    val callback = remember(dispatcher) { dispatcher?.let { BackSwipeCallback() } }
+
+    /** The dispatcher's next handler: the page's own `BackHandler`, or the screen before it. */
+    fun forwardBack() {
+        val back = callback
+        if (back == null || !back.isEnabled) {
+            dispatcher?.onBackPressed()
+            return
+        }
+        // Stepping out of the way is what makes this a forward: onBackPressed() would otherwise
+        // find this same callback on top and come straight back here.
+        back.isEnabled = false
+        dispatcher?.onBackPressed()
+        // Back for a page whose back did not remove it (a tab, a panel). A disposed page's callback
+        // is already out of the dispatcher, so this is then only a no-op.
+        back.isEnabled = true
+    }
+
+    /**
+     * Finish the slide from where the finger left the page, then take the back(s) it means. A second
+     * finger that is down when the slide ends is given its whole swipe: its back is added to
+     * [pending] and forwarded after this one, once the screen under it is in place.
+     */
+    fun finish(target: Float, native: Boolean) {
+        exiting = true
+        val duration = if (native) 160 else 90
+        scope.launch {
+            try {
+                offset.animateTo(target, androidx.compose.animation.core.tween(duration, easing = Motion.Emphasized))
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                // Another swipe took the page over; what it means is still counted below.
             }
-            val direction = if (lastEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
-            offset.animateTo(direction * width, Motion.release())
-            if (direction < 0f && next != null) onNext() else dispatcher?.onBackPressed()
-            offset.snapTo(0f)
-        } catch (_: kotlinx.coroutines.CancellationException) {
-            offset.animateTo(0f, Motion.release())
+        }
+        forwardScope.launch {
+            kotlinx.coroutines.delay(duration.toLong() + 16L)
+            while (pending > 0) {
+                // A finger that is down (a second swipe) gets its whole gesture before the page goes,
+                // so the back it means is counted too. Waiting is bounded so a touch that never
+                // reports its lift cannot hold the back forever.
+                var waited = 0L
+                while (gestureActive && waited < 1000L) {
+                    kotlinx.coroutines.delay(16)
+                    waited += 16
+                }
+                if (pending == 0) break
+                pending--
+                forwardBack()
+                // One back a frame: the next screen is composed and its own swipe is in place.
+                kotlinx.coroutines.delay(40)
+            }
+            // Back at rest for a page whose back did not remove it. A swipe that began just now owns
+            // the page instead (it set exiting again), so the page is left where it is.
+            nativeBack = false
+            exiting = false
+            if (pending == 0) offset.snapTo(0f)
         }
     }
+
+    fun commit(side: Float, native: Boolean) {
+        pending = 1
+        finish(if (side < 0f) -width else width, native)
+    }
+
     Box(
         modifier
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
             .pointerInput(next != null, leftGoes) {
                 detectHorizontalDragGestures(
-                    onDragStart = { drag.start(offset.value) },
+                    onDragStart = {
+                        gestureActive = true
+                        // A touch drag is not the system's back gesture: the next page may show again
+                        // (a native gesture left this flag set only if it was cancelled mid-way).
+                        nativeBack = false
+                        // A swipe begun while the page is already leaving counts on its own, from
+                        // where the new finger went down, not from the page's half-gone position.
+                        // A swipe during the slide to the page last opened takes that slide over.
+                        if (advancing) {
+                            advanceJob?.cancel()
+                            advanceToken++
+                        }
+                        advancing = false
+                        drag.start(if (exiting) 0f else offset.value)
+                    },
                     onDragEnd = {
                         val goes = drag.commits(width)
                         val side = drag.total
-                        scope.launch {
-                            if (goes) {
-                                if (side < 0f && next != null) {
+                        gestureActive = false
+                        if (exiting) {
+                            if (goes) pending++
+                        } else if (!goes) {
+                            scope.launch { offset.animateTo(0f, Motion.release()) }
+                        } else if (side < 0f && next != null) {
+                            advancing = true
+                            val token = ++advanceToken
+                            advanceJob = scope.launch {
+                                try {
                                     offset.animateTo(-width, Motion.release())
-                                    onNext()
-                                } else {
-                                    dispatcher?.onBackPressed()
-                                    offset.animateTo(if (side < 0f) -width else width, Motion.release())
+                                } catch (_: kotlinx.coroutines.CancellationException) {
+                                    // Taken over by a new drag.
                                 }
-                                offset.snapTo(0f)
-                            } else offset.animateTo(0f, Motion.release())
-                        }
+                                // A finger that came back took the slide over: it does not go on.
+                                if (advancing && token == advanceToken) {
+                                    advancing = false
+                                    onNext()
+                                }
+                            }
+                        } else commit(side, native = false)
                     },
-                    onDragCancel = { drag.cancel(); scope.launch { offset.animateTo(0f, Motion.release()) } },
+                    onDragCancel = {
+                        drag.cancel()
+                        gestureActive = false
+                        if (!exiting) scope.launch { offset.animateTo(0f, Motion.release()) }
+                    },
                 ) { change, amount ->
                     // The distance is kept here at once (moves that come several to a frame all count); what is drawn follows it, latest wins.
                     drag.move(change, amount, least = if (!leftGoes && next == null) 0f else Float.NEGATIVE_INFINITY)
-                    scope.launch { offset.snapTo(drag.total) }
+                    // While leaving, the page stays on its way out; the new swipe is only counted.
+                    if (!exiting) scope.launch { offset.snapTo(drag.total) }
+                }
+            }
+            // A finger on the page, even before it has moved far enough to be a drag: the page is not
+            // taken away while one is down, so a second swipe that starts as the first slides out is
+            // still counted (its lift is what commits it, not the first swipe's animation).
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    gestureActive = true
+                    do {
+                        val event = awaitPointerEvent()
+                    } while (event.changes.any { it.pressed })
+                    gestureActive = false
                 }
             },
     ) {
         // What is under the screen as it goes (the page before it), drawn from the first pixel it moves; nothing of it is read out.
         if (under != null && offset.value > 0f) Box(Modifier.fillMaxSize().clearAndSetSemantics { }) { under() }
-        val bringing = next != null && offset.value < 0f
+        // A right-edge native back is not the swipe left that brings [next] in: the page goes back.
+        val bringing = next != null && offset.value < 0f && !nativeBack
         Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(if (bringing) 0 else offset.value.toInt(), 0) }.graphicsLayer { alpha = if (entered) 1f else 0f }) { content() }
-        if (bringing && next != null) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((width + offset.value).toInt(), 0) }) { next() }
+        if (bringing) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((width + offset.value).toInt(), 0) }) { next() }
+    }
+
+    // After the content: a page's own BackHandler (bridges, new, reorder, security, the switcher) is
+    // composed inside it, so this callback must be added last to see the gesture first.
+    androidx.compose.runtime.SideEffect {
+        callback?.apply {
+            onStart = { event ->
+                nativeEdge = event.swipeEdge
+                nativeBack = true
+                gestureActive = true
+                // The system's gesture takes over from a slide to the page last opened.
+                if (advancing) {
+                    advanceJob?.cancel()
+                    advanceToken++
+                }
+                advancing = false
+                if (!exiting) {
+                    val direction = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+                    scope.launch { offset.snapTo(direction * width * event.progress) }
+                }
+            }
+            onProgress = { event ->
+                nativeEdge = event.swipeEdge
+                if (!exiting) {
+                    val direction = if (event.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+                    scope.launch { offset.snapTo(direction * width * event.progress) }
+                }
+            }
+            onCancel = {
+                gestureActive = false
+                if (!exiting) {
+                    // Letting go without the back: the page springs back, and a page that has one
+                    // shows again the page last opened as the finger returns.
+                    nativeBack = false
+                    scope.launch { offset.animateTo(0f, Motion.release()) }
+                }
+            }
+            onPressed = { predictive ->
+                gestureActive = false
+                if (exiting) {
+                    // A second back while the first page is still leaving: queue it, never drop it.
+                    pending++
+                } else if (predictive) {
+                    nativeBack = true
+                    Haptics.commit(haptic)
+                    commit(if (nativeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f, native = true)
+                } else {
+                    // A button (or a back with no gesture): no finger to follow, so finish at once.
+                    nativeEdge = BackEventCompat.EDGE_LEFT
+                    commit(1f, native = false)
+                }
+            }
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(dispatcher, lifecycleOwner) {
+        if (dispatcher != null && callback != null) dispatcher.addCallback(lifecycleOwner, callback)
+        onDispose {
+            callback?.remove()
+            // Nothing can be touched on a page that is gone: a back still queued for the page under
+            // it must not wait for a finger this page will never see lift.
+            gestureActive = false
+        }
+    }
+}
+
+/**
+ * The system's back for one [SwipeBack] (#681). It keeps the gesture's progress so the page can follow the finger, and it can step
+ * aside (`isEnabled = false`) for the dispatcher to reach the page's own `BackHandler` when the back is taken.
+ */
+private class BackSwipeCallback : androidx.activity.OnBackPressedCallback(true) {
+    var onStart: (BackEventCompat) -> Unit = {}
+    var onProgress: (BackEventCompat) -> Unit = {}
+    var onCancel: () -> Unit = {}
+    var onPressed: (Boolean) -> Unit = {}
+    private var predictive = false
+
+    override fun handleOnBackStarted(backEvent: BackEventCompat) {
+        predictive = true
+        onStart(backEvent)
+    }
+
+    override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+        if (predictive) onProgress(backEvent)
+    }
+
+    override fun handleOnBackCancelled() {
+        if (predictive) onCancel()
+        predictive = false
+    }
+
+    override fun handleOnBackPressed() {
+        val wasPredictive = predictive
+        predictive = false
+        onPressed(wasPredictive)
     }
 }
 
