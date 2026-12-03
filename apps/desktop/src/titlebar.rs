@@ -46,29 +46,43 @@ fn title_mark(shell: &Shell) -> gpui::AnyElement {
         Some(space) => {
             let size = SERVER_ICON;
             div()
-            .size(px(size))
-            .flex_none()
-            .child(crate::media::avatar(
-                shell.picture(&space.avatar, 40),
-                &space.name,
-                size,
-                Some(size * theme::RADIUS_XL / 48.0),
-            ))
-            .e2e("div", "server-icon")
-            .attr("data-radius", theme::RADIUS_XL.to_string())
-            .attr("data-height", format!("{size:.3}"))
-            .into_any_element()
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(24.0))
+                .child(
+                    div()
+                        .size(px(size))
+                        .flex_none()
+                        .child(crate::media::avatar(
+                            shell.picture(&space.avatar, 40),
+                            &space.name,
+                            size,
+                            Some(size * theme::RADIUS_XL / 48.0),
+                        ))
+                        .e2e("div", "server-icon")
+                        .attr("data-radius", theme::RADIUS_XL.to_string())
+                        .attr("data-height", format!("{size:.3}")),
+                )
+                .into_any_element()
         }
-        None => gpui::svg()
-            .path("logo-tight.svg")
-            .h(px(logo))
-            .w(px(logo * 416.0 / 154.0))
-            .flex_none()
-            .text_color(rgb(theme::own()))
-            .e2e("svg", "mark")
-            .attr("viewBox", "48 182 416 154")
-            .attr("data-color", format!("{:06x}", theme::own()))
-            .attr("data-height", format!("{logo:.3}"))
+        None => div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .h(px(24.0))
+            .child(
+                gpui::svg()
+                    .path("logo-tight.svg")
+                    .h(px(logo))
+                    .w(px(logo * 416.0 / 154.0))
+                    .flex_none()
+                    .text_color(rgb(theme::own()))
+                    .e2e("svg", "mark")
+                    .attr("viewBox", "48 182 416 154")
+                    .attr("data-color", format!("{:06x}", theme::own()))
+                    .attr("data-height", format!("{logo:.3}")),
+            )
             .into_any_element(),
     }
 }
@@ -315,6 +329,9 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                     .child(mark)
                     .child(
                         div()
+                            .flex()
+                            .items_center()
+                            .h(px(24.0))
                             .child(title.clone())
                             .e2e("span", "title-text")
                             .text(title.clone()),
