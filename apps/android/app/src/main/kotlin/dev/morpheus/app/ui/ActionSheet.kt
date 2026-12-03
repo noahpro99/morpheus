@@ -22,7 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -143,13 +142,10 @@ private fun ActionSheet(model: AppModel, request: dev.morpheus.app.SheetRequest,
         val sheetList = androidx.compose.foundation.lazy.rememberLazyListState()
         // The rows arrive after the sheet is up: the list starts at its top with them (rows inserted above the one it was anchored on would leave it scrolled, #568).
         LaunchedEffect(request.rows) { sheetList.scrollToItem(0) }
-        // Back goes up one level of a submenu, and closes the sheet from the top (Material's own goes from full to half first).
-        androidx.activity.compose.BackHandler(enabled = live) {
-            if (trail.isEmpty()) model.closeSheet()
-            else {
-                shown = if (trail.size == 1) request.rows else trail[trail.size - 2].children
-                trail = trail.dropLast(1)
-            }
+        // Back goes up one level of a submenu; at top level, ModalBottomSheet's PredictiveBackHandler animates dismissal.
+        androidx.activity.compose.BackHandler(enabled = live && trail.isNotEmpty()) {
+            shown = if (trail.size == 1) request.rows else trail[trail.size - 2].children
+            trail = trail.dropLast(1)
         }
         // Tall enough that half the screen is a stop and nearly all of it is the other.
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f).tapHaptics().pointerInput(Unit) {

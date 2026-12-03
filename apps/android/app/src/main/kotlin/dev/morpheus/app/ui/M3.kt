@@ -7,6 +7,8 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.Window
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -331,8 +333,46 @@ fun SearchField(
 }
 
 /**
+ * A bottom sheet state that remembers if it has been expanded.
+ * If the user swipes up to reveal more, swiping back down always closes the sheet
+ * instead of returning to the half-open partially expanded state.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberModalBottomSheetState(
+    skipPartiallyExpanded: Boolean = false,
+    autoCloseWhenExpanded: Boolean = true,
+    confirmValueChange: (androidx.compose.material3.SheetValue) -> Boolean = { true },
+): SheetState {
+    val scope = rememberCoroutineScope()
+    val wasExpanded = remember { mutableStateOf(false) }
+    var stateRef by remember { mutableStateOf<SheetState?>(null) }
+    val state = androidx.compose.material3.rememberModalBottomSheetState(
+        skipPartiallyExpanded = skipPartiallyExpanded,
+        confirmValueChange = { target ->
+            if (autoCloseWhenExpanded && wasExpanded.value && target == androidx.compose.material3.SheetValue.PartiallyExpanded) {
+                stateRef?.let { s ->
+                    scope.launch { s.hide() }
+                }
+                false
+            } else {
+                confirmValueChange(target)
+            }
+        }
+    )
+    stateRef = state
+    androidx.compose.runtime.LaunchedEffect(state.currentValue) {
+        if (state.currentValue == androidx.compose.material3.SheetValue.Expanded) {
+            wasExpanded.value = true
+        }
+    }
+    return state
+}
+
+/**
  * A bottom sheet: a Material 3 ModalBottomSheet that follows the finger when dragged down starting on the scrim
  * above the sheet (#656), snapping back if let go early or finishing the dismissal with the commit haptic.
+ * Supports native predictive back gesture with real-time translation and scrim dimming.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -354,26 +394,47 @@ fun ModalBottomSheet(
 ) {
     val scope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
+    val predictiveBackOffset = remember { Animatable(0f) }
     var initialSheetTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     var sheetHeight by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val context = LocalContext.current
     val touchSlop = remember(density) { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
 
-    val currentDrag = dragOffset.value
-    val effectiveScrimColor = if (currentDrag > 0f && sheetHeight > 0f) {
-        val fraction = (1f - (currentDrag / sheetHeight)).coerceIn(0f, 1f)
+    val currentOffset = dragOffset.value + predictiveBackOffset.value
+    val effectiveScrimColor = if (currentOffset > 0f && sheetHeight > 0f) {
+        val fraction = (1f - (currentOffset / sheetHeight)).coerceIn(0f, 1f)
         scrimColor.copy(alpha = scrimColor.alpha * fraction)
     } else {
         scrimColor
     }
 
+    PredictiveBackHandler(enabled = true) { progress: kotlinx.coroutines.flow.Flow<BackEventCompat> ->
+        try {
+            progress.collect { backEvent ->
+                val maxPreview = (sheetHeight * 0.35f).coerceAtLeast(180f)
+                predictiveBackOffset.snapTo(backEvent.progress * maxPreview)
+            }
+            if (dismissHaptic) {
+                (context as? android.app.Activity)?.window?.decorView?.let { Haptics.commit(it) }
+            }
+            val remaining = (sheetHeight - currentOffset).coerceAtLeast(0f)
+            scope.launch {
+                predictiveBackOffset.animateTo(sheetHeight, Motion.release(remaining, 1200f))
+            }
+            sheetState.hide()
+            onDismissRequest()
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            predictiveBackOffset.animateTo(0f, Motion.release(predictiveBackOffset.value, 0f))
+        }
+    }
+
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         modifier = modifier
-            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+            .offset { IntOffset(0, (dragOffset.value + predictiveBackOffset.value).roundToInt()) }
             .onGloballyPositioned { coordinates ->
-                initialSheetTop = coordinates.positionInWindow().y - dragOffset.value
+                initialSheetTop = coordinates.positionInWindow().y - (dragOffset.value + predictiveBackOffset.value)
                 sheetHeight = coordinates.size.height.toFloat()
             },
         sheetState = sheetState,
