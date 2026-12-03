@@ -77,6 +77,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.morpheus.app.AppModel
 import dev.morpheus.app.openLink
+import dev.morpheus.app.CallModel
 import dev.morpheus.app.openUpdate
 import dev.morpheus.app.installedUpdateManager
 import dev.morpheus.app.People
@@ -718,6 +719,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                 trailing = if (room.isVoice || room.highlights > 0UL || room.unread > 0UL) ({
                     // The chat glyph (24 dp in its 48 dp button) ends 28 dp from the panel's right edge, as the left icon (24 dp, centred 40 dp in) starts 28 dp from its left edge (#566).
                     Row(Modifier, horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        if (room.isVoice && inCall.isNotEmpty()) CallRowTimer(room.name, inCall.firstOrNull()?.startedMs)
                         if (room.isVoice) IconAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "voice-chat-${room.name}", { if (!SwipeTouch.isSwipeTail()) onChat() })
                         if (room.highlights > 0UL) MentionPill(room.highlights, "mention-${room.name}")
                         if (room.unread > 0UL) UnreadBadge(room.unread, "badge-${room.name}", muted = room.muted)
@@ -727,20 +729,50 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                 onClick = { if (!SwipeTouch.isSwipeTail()) onOpen() },
             )
             if (inCall.isNotEmpty()) {
-                Column(Modifier.padding(start = 44.dp, bottom = Space.sm)) {
-                    CallRowTimer(room.name, inCall.firstOrNull()?.startedMs)
+                Column(Modifier.fillMaxWidth().padding(bottom = Space.xs)) {
                     for (member in inCall) {
                         val name = callName(member.userId)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            // Each person with their picture, as the desktop lists them (#477).
-                            val avatars by dev.morpheus.app.People.avatars.collectAsState()
-                            Avatar(avatars[member.userId], name, 24.dp, Modifier.testTag("in-call-avatar-${room.name}-$name"), userId = member.userId)
-                            Text(name, Modifier.testTag("in-call-${room.name}-$name"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-                            if (member.muted || member.deafened) GlyphIcon(
-                                if (member.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
-                                Modifier.testTag("in-call-muted-${room.name}-$name"), size = 16.dp, tint = Palette.Muted,
+                        val avatars by dev.morpheus.app.People.avatars.collectAsState()
+                        val speakers by CallModel.speakers.collectAsState()
+                        val speaks = speakers.first == room.id && member.userId in speakers.second
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(32.dp)
+                                .padding(start = 28.dp, end = Space.lg),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(24.dp)
+                                    .then(if (speaks) Modifier.border(2.dp, Palette.Green, CircleShape) else Modifier),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Avatar(avatars[member.userId], name, 20.dp, Modifier.testTag("in-call-avatar-${room.name}-$name"), userId = member.userId)
+                            }
+                            Text(
+                                name,
+                                Modifier.weight(1f).testTag("in-call-${room.name}-$name"),
+                                color = if (speaks) MaterialTheme.colorScheme.onSurface else Palette.Muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
                             )
-                            CallMemberMarks(room.id, room.name, name, member.userId, member)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                            ) {
+                                if (member.muted || member.deafened) {
+                                    GlyphIcon(
+                                        if (member.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
+                                        Modifier.testTag("in-call-muted-${room.name}-$name"),
+                                        size = 16.dp,
+                                        tint = Palette.Muted,
+                                    )
+                                }
+                                CallMemberMarks(room.id, room.name, name, member.userId, member)
+                            }
                         }
                     }
                 }
