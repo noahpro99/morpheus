@@ -114,96 +114,7 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
         // After an update: the new version's patch notes, once (#578).
         val whatsNew by model.whatsNew.collectAsState()
         whatsNew?.let { notes ->
-            val context = androidx.compose.ui.platform.LocalContext.current
-            val bullets = if (notes.bullets.isNotEmpty()) notes.bullets else notes.text.lines().map { it.trim().removePrefix("- ").removePrefix("* ").trim() }.filter { it.isNotEmpty() }
-            val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = false)
-            ModalBottomSheet(
-                onDismissRequest = { model.whatsNewSeen() },
-                sheetState = sheetState,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.testTag("whats-new-sheet"),
-            ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Space.lg)
-                        .padding(bottom = Space.lg),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            notes.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.testTag("whats-new-title"),
-                        )
-                        IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Close"), "whats-new-dismiss", { model.whatsNewSeen() })
-                    }
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(Space.md))
-                    val notesScroll = rememberScrollState()
-                    Column(
-                        Modifier
-                            .stretch(notesScroll)
-                            .weight(1f, fill = false)
-                            .verticalScroll(notesScroll)
-                            .testTag("whats-new-text"),
-                        verticalArrangement = Arrangement.spacedBy(Space.md),
-                    ) {
-                        bullets.forEach { bullet ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Text("•", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                                val colonIdx = bullet.indexOf(':')
-                                if (colonIdx in 1..25) {
-                                    val prefix = bullet.substring(0, colonIdx + 1)
-                                    val rest = bullet.substring(colonIdx + 1)
-                                    Text(
-                                        androidx.compose.ui.text.buildAnnotatedString {
-                                            withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) {
-                                                append(prefix)
-                                            }
-                                            withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                                                append(rest)
-                                            }
-                                        },
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                } else {
-                                    Text(
-                                        bullet,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    androidx.compose.foundation.layout.Spacer(Modifier.height(Space.lg))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Space.md),
-                    ) {
-                        androidx.compose.material3.OutlinedButton(
-                            onClick = { context.openLink(notes.link); model.whatsNewSeen() },
-                            modifier = Modifier.weight(1f).testTag("whats-new-page"),
-                        ) {
-                            Text(t("Release page"))
-                        }
-                        androidx.compose.material3.Button(
-                            onClick = { model.whatsNewSeen() },
-                            modifier = Modifier.weight(1f).testTag("whats-new-close"),
-                        ) {
-                            Text(t("Close"))
-                        }
-                    }
-                }
-            }
+            WhatsNewSheet(notes, onDismiss = { model.whatsNewSeen() })
         }
         // Offer a newer version if available (#670).
         val offer by model.update.collectAsState()
@@ -238,6 +149,102 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
                     }
                 },
             )
+        }
+    }
+}
+
+/** The full-height swipeable bottom sheet for patch notes (#670). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun WhatsNewSheet(notes: uniffi.morpheus_ffi.WhatsNew, onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val bullets = if (notes.bullets.isNotEmpty()) notes.bullets else notes.text.lines().map { it.trim().removePrefix("- ").removePrefix("* ").trim() }.filter { it.isNotEmpty() }
+    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.testTag("whats-new-sheet"),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Space.lg)
+                .padding(bottom = Space.lg),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    notes.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("whats-new-title"),
+                )
+                IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Close"), "whats-new-dismiss", onDismiss)
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(Space.md))
+            val notesScroll = rememberScrollState()
+            Column(
+                Modifier
+                    .stretch(notesScroll)
+                    .weight(1f, fill = false)
+                    .verticalScroll(notesScroll)
+                    .testTag("whats-new-text"),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                bullets.forEach { bullet ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Text("•", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        val colonIdx = bullet.indexOf(':')
+                        if (colonIdx in 1..25) {
+                            val prefix = bullet.substring(0, colonIdx + 1)
+                            val rest = bullet.substring(colonIdx + 1)
+                            Text(
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)) {
+                                        append(prefix)
+                                    }
+                                    withStyle(androidx.compose.ui.text.SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                                        append(rest)
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        } else {
+                            Text(
+                                bullet,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(Space.lg))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                androidx.compose.material3.OutlinedButton(
+                    onClick = { context.openLink(notes.link); onDismiss() },
+                    modifier = Modifier.weight(1f).testTag("whats-new-page"),
+                ) {
+                    Text(t("Release page"))
+                }
+                androidx.compose.material3.Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f).testTag("whats-new-close"),
+                ) {
+                    Text(t("Close"))
+                }
+            }
         }
     }
 }
