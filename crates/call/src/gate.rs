@@ -23,8 +23,8 @@ use std::collections::VecDeque;
 pub const LOOKAHEAD: usize = 3;
 /// Frames over the threshold in a row that make a voice (a key is under it).
 pub const MIN_RUN: usize = 3;
-/// Frames the gate stays open after the voice's last loud one (150 ms).
-pub const HOLD: usize = 15;
+/// Frames the gate stays open after the voice's last loud one (350 ms).
+pub const HOLD: usize = 35;
 /// How far down a closed gate takes the signal.
 pub const CLOSED_DB: f32 = -30.0;
 /// Automatic: the threshold over the floor of the input's level.
@@ -32,7 +32,7 @@ pub const AUTO_MARGIN_DB: f32 = 6.0;
 /// Automatic: the threshold never goes under this.
 pub const AUTO_MIN_DB: f32 = -58.0;
 /// A run without a pitch must be this far over the threshold to be a voice.
-pub const UNVOICED_OVER_DB: f32 = 12.0;
+pub const UNVOICED_OVER_DB: f32 = 6.0;
 const FLOOR_WINDOW: usize = 300;
 /// The manual threshold's range, dBFS; at the bottom the gate is off.
 pub const MIN_DB: f32 = -100.0;
@@ -182,9 +182,9 @@ impl Gate {
         } else {
             self.hold = self.hold.saturating_sub(1);
         }
-        // A sharp, short sound alone (not in a voice) is a key, even in a word's
-        // hold: that frame goes down, the hold goes on.
-        let key = now && !self.in_run && self.ahead[0].1;
+        // A sharp, short sound alone (not in a voice) is a key: only checked
+        // when not already in a voice hold so speech onsets are not muted.
+        let key = self.hold == 0 && now && !self.in_run && self.ahead[0].1;
         self.ahead.pop_front();
         Verdict { open: self.hold > 0 && !key, key }
     }
@@ -244,9 +244,9 @@ mod tests {
         let mut gate = Gate::new();
         // 1 s of room at -60, a word (25 frames at -25), 0.6 s of room with a
         // two-frame key in it, a second word.
-        let mut levels = frames(&[(-60.0, 100), (-25.0, 25), (-60.0, 20), (-15.0, 2)]);
+        let mut levels = frames(&[(-60.0, 100), (-25.0, 25), (-60.0, 45), (-15.0, 2)]);
         let key_at = levels.len() - 2;
-        levels.extend(frames(&[(-60.0, 40), (-25.0, 25), (-60.0, 50)]));
+        levels.extend(frames(&[(-60.0, 15), (-25.0, 25), (-60.0, 50)]));
         let open = run(&mut gate, &levels);
         assert_eq!(open.len(), levels.len());
         assert!(!open[90], "closed in the room's sound");
@@ -255,7 +255,7 @@ mod tests {
         assert!(open[125..125 + HOLD - 1].iter().all(|o| *o), "held after it");
         assert!(!open[key_at], "the key is kept out");
         assert!(!open[key_at + 1], "also its second frame");
-        let second = key_at + 2 + 40;
+        let second = key_at + 2 + 15;
         assert!(open[second - 1], "the second word opens in time");
         assert!(open[second..second + 25].iter().all(|o| *o));
         assert!(!open[second + 25 + HOLD + 2], "closed again after the hold");
@@ -368,7 +368,7 @@ pub fn voiced(history: &[i16], cur: &[i16]) -> bool {
 }
 
 /// The autocorrelation over which a frame counts as having a pitch.
-pub const VOICED_AT: f32 = 0.6;
+pub const VOICED_AT: f32 = 0.45;
 
 #[cfg(test)]
 mod voicing_tests {
@@ -414,7 +414,7 @@ mod voicing_tests {
 
     #[test]
     fn a_long_run_without_a_pitch_is_a_voice_only_when_well_over_the_floor() {
-        // A steady noise 14 dB over the floor, unvoiced: not a voice. 25 dB
+        // A steady noise 10 dB over the floor, unvoiced: not a voice. 30 dB
         // over: an s, a voice.
         let run = |level: f32| {
             let mut gate = Gate::new();
@@ -430,7 +430,7 @@ mod voicing_tests {
             }
             open[103 + 8..103 + 15].iter().any(|o| *o)
         };
-        assert!(!run(-45.0), "a steady unvoiced bump is not speech");
+        assert!(!run(-50.0), "a steady unvoiced bump is not speech");
         assert!(run(-30.0), "a loud unvoiced run (an s) is");
     }
 }

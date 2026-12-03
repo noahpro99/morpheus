@@ -1530,8 +1530,8 @@ const PREFILL: usize = 2 * FRAME;
 /// fell behind and would stay that late.
 const MAX_BEHIND: usize = 8 * FRAME;
 /// What the mic test's queue keeps at its lowest, against the microphone's
-/// frames and the speaker's callbacks not taking turns evenly (15 ms).
-const FLOOR: usize = 720;
+/// frames and the speaker's callbacks not taking turns evenly (60 ms).
+const FLOOR: usize = 6 * FRAME;
 /// Callbacks over which the lowest is taken (about half a second).
 const WINDOW: usize = 50;
 
@@ -1550,6 +1550,10 @@ struct Playback {
     /// callbacks: what it holds beyond [`FLOOR`] is only lateness.
     low: usize,
     pulls: usize,
+    /// Last played sample, decayed during momentary underruns.
+    last_sample: f32,
+    /// Consecutive callbacks that ran out of samples.
+    underrun_pulls: usize,
 }
 
 impl Playback {
@@ -1563,6 +1567,8 @@ impl Playback {
             playing: false,
             low: usize::MAX,
             pulls: 0,
+            last_sample: 0.0,
+            underrun_pulls: 0,
         }
     }
 
@@ -1598,31 +1604,53 @@ impl Playback {
                 return &self.out;
             }
             self.playing = true;
+            self.underrun_pulls = 0;
         }
+        let mut underrun = false;
         for out in &mut self.out {
+            if underrun {
+                self.last_sample *= 0.995;
+                *out = self.last_sample;
+                continue;
+            }
             let at = self.pos as usize;
             let Some(&a) = queue.get(at) else {
-                // Ran out: wait for enough again.
+                underrun = true;
                 self.counters.underruns.fetch_add(1, Ordering::Relaxed);
-                self.playing = false;
-                break;
+                self.last_sample *= 0.995;
+                *out = self.last_sample;
+                continue;
             };
             let b = queue.get(at + 1).copied().unwrap_or(a);
-            *out = a + (b - a) * (self.pos - at as f64) as f32;
+            let s = a + (b - a) * (self.pos - at as f64) as f32;
+            *out = s;
+            self.last_sample = s;
             self.pos += self.step;
         }
         let used = (self.pos as usize).min(queue.len());
         queue.drain(..used);
-        self.pos -= used as f64;
+        if underrun {
+            self.pos = 0.0;
+            self.underrun_pulls += 1;
+            // Only stop if sustained underrun occurs (e.g. 5 callbacks in a row, ~50 ms).
+            if self.underrun_pulls >= 5 {
+                self.playing = false;
+                self.underrun_pulls = 0;
+                self.last_sample = 0.0;
+            }
+        } else {
+            self.pos -= used as f64;
+            self.underrun_pulls = 0;
+        }
         // The queue stays at whatever it held when it started (the two
         // clocks run alike): what it never needed is cut, at most once per
-        // window.
+        // window, gently trimming only if well over 60 ms behind.
         if self.playing {
             self.low = self.low.min(queue.len());
             self.pulls += 1;
             if self.pulls >= WINDOW {
                 if self.low > FLOOR + FRAME / 2 {
-                    let late = self.low - FLOOR;
+                    let late = (self.low - FLOOR).min(FRAME / 2);
                     queue.drain(..late);
                     self.counters.trimmed.fetch_add(late as u64, Ordering::Relaxed);
                 }
@@ -2252,7 +2280,7 @@ mod flow {
             "starts within ~60 ms ({first} samples)"
         );
         assert!(
-            behind <= 40 * 48,
+            behind <= 60 * 48,
             "the speaker is {:.1} ms behind the microphone",
             behind as f64 / 48.0
         );
