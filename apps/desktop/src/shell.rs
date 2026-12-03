@@ -2189,6 +2189,16 @@ mod widget_tests {
         query(selector).into_iter().map(|(t, _)| t).collect()
     }
 
+    fn redraw(cx: &mut VisualTestContext) {
+        cx.run_until_parked();
+        cx.draw(
+            point(px(0.0), px(0.0)),
+            gpui::size(px(1100.0), px(720.0)),
+            |_, _| div(),
+        );
+        cx.run_until_parked();
+    }
+
     fn seeded() -> Vec<RoomSummary> {
         let mut space = room("!s:x", "Engineering");
         space.is_space = true;
@@ -2310,5 +2320,89 @@ mod widget_tests {
         click(cx, ".room[data-room=\"!r:x\"]");
         assert!(!shell.read_with(cx, |s, _| s.user_panel_open));
         assert!(query(".user-panel-expanded").is_empty());
+    }
+
+    /// Two unread rooms for the inbox to move through (it sorts by name):
+    /// "news" first, then "random".
+    fn inbox_rooms() -> Vec<RoomSummary> {
+        let mut rooms = seeded();
+        let mut news = room("!news:x", "news");
+        news.unread_messages = 3;
+        rooms.push(news);
+        rooms
+    }
+
+    #[gpui::test]
+    fn inbox_arrows_select_and_enter_opens(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, inbox_rooms());
+        // Opened from the title bar, so the focus it takes is part of the test.
+        click(cx, ".titlebar .inbox-button");
+        redraw(cx);
+        assert_eq!(query(".inbox-panel").len(), 1, "the inbox is open");
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.inbox_selected),
+            None,
+            "nothing starts selected"
+        );
+        assert!(query(".inbox-item.selected").is_empty());
+
+        cx.simulate_keystrokes("down");
+        redraw(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.inbox_selected), Some(0));
+        assert_eq!(texts(".inbox-item.selected .inbox-name"), ["#news"]);
+
+        cx.simulate_keystrokes("down");
+        redraw(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.inbox_selected), Some(1));
+        assert_eq!(texts(".inbox-item.selected .inbox-name"), ["#random"]);
+
+        cx.simulate_keystrokes("down");
+        redraw(cx);
+        assert_eq!(
+            shell.read_with(cx, |s, _| s.inbox_selected),
+            Some(1),
+            "the last item is the bottom"
+        );
+
+        cx.simulate_keystrokes("up");
+        redraw(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.inbox_selected), Some(0));
+        assert_eq!(texts(".inbox-item.selected .inbox-name"), ["#news"]);
+
+        cx.simulate_keystrokes("enter");
+        redraw(cx);
+        assert!(!shell.read_with(cx, |s, _| s.inbox_open));
+
+        shell.read_with(cx, |s, _| {
+            assert_eq!(s.selected.as_ref().map(|id| id.as_str()), Some("!news:x"))
+        });
+    }
+
+    #[gpui::test]
+    fn inbox_enter_on_an_invite_opens_it(cx: &mut TestAppContext) {
+        let mut rooms = inbox_rooms();
+        let mut invited = room("!invited:x", "book club");
+        invited.invited = true;
+        invited.inviter = Some("bob".into());
+        rooms.push(invited);
+        let (shell, cx) = open(cx, rooms);
+        shell.update(cx, |s, cx| s.toggle_inbox(cx));
+        redraw(cx);
+        assert_eq!(texts(".inbox-invite .inbox-name"), ["book club"]);
+
+        cx.simulate_keystrokes("down");
+        redraw(cx);
+        assert_eq!(shell.read_with(cx, |s, _| s.inbox_selected), Some(0));
+        assert_eq!(texts(".inbox-item.selected .inbox-name"), ["book club"]);
+
+        cx.simulate_keystrokes("enter");
+        redraw(cx);
+        assert!(!shell.read_with(cx, |s, _| s.inbox_open));
+        shell.read_with(cx, |s, _| {
+            assert_eq!(
+                s.selected.as_ref().map(|id| id.as_str()),
+                Some("!invited:x")
+            )
+        });
     }
 }

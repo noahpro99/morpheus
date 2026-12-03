@@ -15,7 +15,6 @@ use morpheus_core::{OwnedRoomId, RoomSummary, SpaceRoom};
 use crate::tab::Tabbable as _;
 use crate::{
     e2e::E2eExt as _,
-    icons::icon,
     media::avatar,
     shell::Shell,
     theme,
@@ -609,23 +608,18 @@ pub fn inbox(
                             .e2e("button", "invite-decline")
                             .attr("title", "Decline"),
                     )
-                    .e2e("div", "inbox-item inbox-invite"),
+                    .e2e(
+                        "div",
+                        if selected {
+                            "inbox-item inbox-invite selected"
+                        } else {
+                            "inbox-item inbox-invite"
+                        },
+                    )
+                    .attr("aria-selected", if selected { "true" } else { "false" }),
             );
         }
     }
-    let mentions: Vec<_> = crate::view_model::notices::recent_mentions(
-        &shell
-            .notices
-            .iter()
-            .filter(|n| {
-                !crate::locks::is_locked(&n.room_id) && !shell.seen_mentions.contains(&n.event_id)
-            })
-            .cloned()
-            .collect::<Vec<_>>(),
-    )
-    .into_iter()
-    .cloned()
-    .collect();
     if !mentions.is_empty() {
         panel = panel.child(
             div()
@@ -641,8 +635,13 @@ pub fn inbox(
         );
         for (index, notice) in mentions.into_iter().enumerate() {
             let room = shell.rooms.iter().find(|r| r.id == notice.room_id).cloned();
-            let selected = shell.inbox_selected == Some(nav_idx);
-            nav_idx += 1;
+            // A mention with no room in the list cannot be opened, so it takes
+            // no place in the arrow-key order (the same order `targets` builds).
+            let selectable = room.is_some();
+            let selected = selectable && shell.inbox_selected == Some(nav_idx);
+            if selectable {
+                nav_idx += 1;
+            }
             let room_name = if room.as_ref().is_some_and(|r| r.is_dm) {
                 crate::streamer::name(&notice.room_name)
             } else {
@@ -662,8 +661,13 @@ pub fn inbox(
                 .px(px(10.0))
                 .py(px(8.0))
                 .rounded(px(theme::RADIUS_SM))
+                .border_1()
+                .border_color(rgba(0))
                 .cursor_pointer()
-                .when(selected, |d| d.bg(rgba(theme::bg_selected())))
+                .when(selected, |d| {
+                    d.bg(rgba(theme::bg_selected()))
+                        .border_color(rgb(theme::accent()))
+                })
                 .hover(|s| s.bg(rgba(theme::bg_hover())))
                 .child(
                     div()
@@ -685,7 +689,17 @@ pub fn inbox(
                 item = item
                     .on_click(cx.listener(move |this, _, _, cx| this.open_from_inbox(&room, cx)));
             }
-            panel = panel.child(item.e2e("button", "inbox-item inbox-mention"));
+            panel = panel.child(
+                item.e2e(
+                    "button",
+                    if selected {
+                        "inbox-item inbox-mention selected"
+                    } else {
+                        "inbox-item inbox-mention"
+                    },
+                )
+                .attr("aria-selected", if selected { "true" } else { "false" }),
+            );
         }
     }
     if items.is_empty() {
@@ -735,8 +749,13 @@ pub fn inbox(
                 .px(px(10.0))
                 .py(px(8.0))
                 .rounded(px(theme::RADIUS_SM))
+                .border_1()
+                .border_color(rgba(0))
                 .cursor_pointer()
-                .when(selected, |d| d.bg(rgba(theme::bg_selected())))
+                .when(selected, |d| {
+                    d.bg(rgba(theme::bg_selected()))
+                        .border_color(rgb(theme::accent()))
+                })
                 .hover(|s| s.bg(rgba(theme::bg_hover())))
                 .child(
                     div()
@@ -747,7 +766,15 @@ pub fn inbox(
                 )
                 .child(tail)
                 .on_click(cx.listener(move |this, _, _, cx| this.open_from_inbox(&open, cx)))
-                .e2e("button", "inbox-item"),
+                .e2e(
+                    "button",
+                    if selected {
+                        "inbox-item selected"
+                    } else {
+                        "inbox-item"
+                    },
+                )
+                .attr("aria-selected", if selected { "true" } else { "false" }),
         );
     }
     let panel = panel.e2e("div", "inbox-panel").attr("role", "dialog");
