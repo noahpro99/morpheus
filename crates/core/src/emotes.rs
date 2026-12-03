@@ -277,6 +277,67 @@ fn guard_intraword_stars(body: &str) -> String {
     out
 }
 
+/// `html` with `||spoiler||` in its text (not in code, not in a tag) as
+/// `<span data-mx-spoiler>spoiler</span>`.
+pub fn put_spoilers_in_html(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    let mut code_depth = 0usize;
+    while !rest.is_empty() {
+        if let Some(after) = rest.strip_prefix('<') {
+            let end = after.find('>').map_or(rest.len(), |i| i + 2);
+            let tag = &rest[..end];
+            let lower = tag.to_lowercase();
+            let name = lower
+                .trim_start_matches('<')
+                .trim_start_matches('/')
+                .split(|c: char| !c.is_ascii_alphanumeric())
+                .next()
+                .unwrap_or("");
+            if matches!(name, "code" | "pre") {
+                if lower.starts_with("</") {
+                    code_depth = code_depth.saturating_sub(1);
+                } else if !lower.ends_with("/>") {
+                    code_depth += 1;
+                }
+            }
+            out.push_str(tag);
+            rest = &rest[end..];
+            continue;
+        }
+        let end = rest.find('<').unwrap_or(rest.len());
+        let text = &rest[..end];
+        if code_depth == 0 {
+            out.push_str(&replace_spoilers(text));
+        } else {
+            out.push_str(text);
+        }
+        rest = &rest[end..];
+    }
+    out
+}
+
+fn replace_spoilers(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    while let Some(start) = text[at..].find("||").map(|i| i + at) {
+        out.push_str(&text[at..start]);
+        let content_start = start + 2;
+        if let Some(end) = text[content_start..].find("||").map(|i| i + content_start) {
+            let inner = &text[content_start..end];
+            out.push_str("<span data-mx-spoiler>");
+            out.push_str(inner);
+            out.push_str("</span>");
+            at = end + 2;
+        } else {
+            out.push_str(&text[start..]);
+            return out;
+        }
+    }
+    out.push_str(&text[at..]);
+    out
+}
+
 /// A message's content for markdown `body`, with `:code:` of `emotes` as
 /// pictures in its formatted body.
 pub fn message_content(
@@ -286,12 +347,13 @@ pub fn message_content(
     use matrix_sdk::ruma::events::room::message::{
         FormattedBody, MessageType, RoomMessageEventContentWithoutRelation,
     };
+    let has_spoilers = body.contains("||");
     let mut content = RoomMessageEventContentWithoutRelation::text_markdown(guard_intraword_stars(body));
     if let MessageType::Text(text) = &mut content.msgtype {
         text.body = body.to_owned();
     }
     let used = used_in(body, emotes);
-    if used.is_empty() {
+    if used.is_empty() && !has_spoilers {
         return content;
     }
     if let MessageType::Text(text) = &mut content.msgtype {
@@ -300,10 +362,15 @@ pub fn message_content(
             .as_ref()
             .map(|f| f.body.clone())
             .unwrap_or_else(|| escape(body).replace('\n', "<br>"));
-        let replaced = put_emotes_in_html(&html, &used);
-        if replaced != html {
-            text.formatted = Some(FormattedBody::html(replaced));
+        let mut replaced = if !used.is_empty() {
+            put_emotes_in_html(&html, &used)
+        } else {
+            html
+        };
+        if has_spoilers {
+            replaced = put_spoilers_in_html(&replaced);
         }
+        text.formatted = Some(FormattedBody::html(replaced));
     }
     content
 }
@@ -602,6 +669,7 @@ mod markdown_send_tests {
             ("_i_", "<em>i</em>"),
             ("***bi***", "<em><strong>bi</strong></em>"),
             ("~~s~~", "<del>s</del>"),
+            ("||spoiler||", "<span data-mx-spoiler>spoiler</span>"),
             ("`c`", "<code>c</code>"),
             ("```rust\nlet x = 1;\n```", "<pre><code class=\"language-rust\">let x = 1;"),
             ("```\nplain\n```", "<pre><code>plain"),

@@ -1019,5 +1019,8 @@
   "Open %{app}": "Abrir %{app}",
   "Install ObtainX": "Instalar ObtainX",
   "Or download APK directly": "O descargar APK directamente",
-  "See what changed in this version": "Ver los cambios de esta versión"
+  "See what changed in this version": "Ver los cambios de esta versión",
+  "Mark as spoiler": "Marcar como spoiler",
+  "Unmark as spoiler": "Desmarcar como spoiler",
+  "SPOILER": "SPOILER"
 }

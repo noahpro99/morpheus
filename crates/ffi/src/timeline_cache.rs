@@ -18,6 +18,8 @@ const KEEP: usize = 40;
 struct Segment {
     text: String,
     url: Option<String>,
+    #[serde(default)]
+    spoiler: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -147,15 +149,15 @@ fn row_of(row: &TimelineRow) -> Row {
             body: match &m.body {
                 MessageBody::Text { text, segments } => Body::Text {
                     text: text.clone(),
-                    segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone() }).collect(),
+                    segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone(), spoiler: s.spoiler }).collect(),
                 },
                 MessageBody::Notice { text, segments } => Body::Text {
                     text: text.clone(),
-                    segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone() }).collect(),
+                    segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone(), spoiler: s.spoiler }).collect(),
                 },
                 MessageBody::Emote { text, segments } => Body::Text {
                     text: text.clone(),
-                    segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone() }).collect(),
+                    segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone(), spoiler: s.spoiler }).collect(),
                 },
                 MessageBody::Image { image } => Body::Other { summary: image.caption.clone() },
                 MessageBody::File { file } => Body::Other { summary: file.name.clone() },
@@ -205,7 +207,7 @@ fn back(row: Row) -> TimelineRow {
                 body: match m.body {
                     Body::Text { text, segments } => MessageBody::Text {
                         text,
-                        segments: segments.into_iter().map(|s| TextSegment { text: s.text, url: s.url }).collect(),
+                        segments: segments.into_iter().map(|s| TextSegment { text: s.text, url: s.url, spoiler: s.spoiler }).collect(),
                     },
                     Body::Other { summary } => MessageBody::Other { summary },
                 },
@@ -285,7 +287,7 @@ mod tests {
     }
 
     fn text(s: &str) -> MessageBody {
-        MessageBody::Text { text: s.into(), segments: vec![TextSegment { text: s.into(), url: None }] }
+        MessageBody::Text { text: s.into(), segments: vec![TextSegment { text: s.into(), url: None, spoiler: false }] }
     }
 
     #[test]

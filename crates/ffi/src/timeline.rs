@@ -46,6 +46,7 @@ pub struct RichRun {
     pub link: Option<String>,
     /// A custom emoji: the text is its `:name:`, this the picture.
     pub emote: Option<Arc<MediaHandle>>,
+    pub spoiler: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -117,6 +118,7 @@ fn rich_lines(blocks: &[morpheus_view_model::rich::Block], session: &Session) ->
                     mention: run.style.mention,
                     link: run.style.link.map(|l| l.to_string()),
                     emote: run.style.emote.map(|uri| MediaHandle::new(morpheus_core::MediaRef::from_mxc_uri(&uri), session)),
+                    spoiler: run.style.spoiler,
                 })
                 .collect(),
         })
@@ -156,6 +158,7 @@ pub struct ImageBody {
     pub animated: bool,
     /// Its BlurHash: the blurred placeholder drawn while it loads (#547).
     pub blurhash: Option<String>,
+    pub spoiler: bool,
 }
 
 /// A file, video or audio clip.
@@ -170,6 +173,7 @@ pub struct FileBody {
     pub width: Option<u32>,
     pub height: Option<u32>,
     pub duration_ms: Option<u64>,
+    pub spoiler: bool,
 }
 
 /// What a message says.
@@ -204,6 +208,7 @@ pub enum MessageBody {
 pub struct TextSegment {
     pub text: String,
     pub url: Option<String>,
+    pub spoiler: bool,
 }
 
 /// A message row.
@@ -292,6 +297,44 @@ pub trait TimelineListener: Send + Sync {
     fn on_rows(&self, rows: Vec<TimelineRow>);
 }
 
+fn split_spoiler_segments(text: &str, url: Option<String>) -> Vec<TextSegment> {
+    let mut out = Vec::new();
+    let mut at = 0;
+    while let Some(start) = text[at..].find("||").map(|i| i + at) {
+        if start > at {
+            out.push(TextSegment {
+                text: text[at..start].to_owned(),
+                url: url.clone(),
+                spoiler: false,
+            });
+        }
+        let content_start = start + 2;
+        if let Some(end) = text[content_start..].find("||").map(|i| i + content_start) {
+            out.push(TextSegment {
+                text: text[content_start..end].to_owned(),
+                url: url.clone(),
+                spoiler: true,
+            });
+            at = end + 2;
+        } else {
+            out.push(TextSegment {
+                text: text[start..].to_owned(),
+                url,
+                spoiler: false,
+            });
+            return out;
+        }
+    }
+    if at < text.len() {
+        out.push(TextSegment {
+            text: text[at..].to_owned(),
+            url,
+            spoiler: false,
+        });
+    }
+    out
+}
+
 fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, session: &Session, nicks: &morpheus_view_model::nicknames::NickMap) -> MessageItem {
     let message = &row.message;
     let body = match &message.kind {
@@ -308,6 +351,7 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             height: *height,
             animated: morpheus_view_model::attachments::is_gif(body),
             blurhash: blurhash.clone(),
+            spoiler: body.starts_with("SPOILER_"),
         } },
         MessageKind::File { body, media, size, .. } => MessageBody::File { file: FileBody {
             name: body.clone(),
@@ -318,6 +362,7 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             width: None,
             height: None,
             duration_ms: None,
+            spoiler: body.starts_with("SPOILER_"),
         } },
         MessageKind::Audio { body, media, size, .. } => MessageBody::File { file: FileBody {
             name: body.clone(),
@@ -328,6 +373,7 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             width: None,
             height: None,
             duration_ms: None,
+            spoiler: body.starts_with("SPOILER_"),
         } },
         MessageKind::Video { body, media, thumbnail, width, height, duration } => MessageBody::File { file: FileBody {
             name: body.clone(),
@@ -338,14 +384,15 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             width: *width,
             height: *height,
             duration_ms: duration.map(|d| d.as_millis() as u64),
+            spoiler: body.starts_with("SPOILER_"),
         } },
         MessageKind::Notice { body, .. } => MessageBody::Notice {
             text: body.clone(),
             segments: morpheus_view_model::linkify::segments(body)
                 .into_iter()
-                .map(|segment| match segment {
-                    morpheus_view_model::linkify::Segment::Text(text) => TextSegment { text, url: None },
-                    morpheus_view_model::linkify::Segment::Link { text, url } => TextSegment { text, url: Some(url) },
+                .flat_map(|segment| match segment {
+                    morpheus_view_model::linkify::Segment::Text(text) => split_spoiler_segments(&text, None),
+                    morpheus_view_model::linkify::Segment::Link { text, url } => vec![TextSegment { text, url: Some(url), spoiler: false }],
                 })
                 .collect(),
         },
@@ -353,9 +400,9 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             text: body.clone(),
             segments: morpheus_view_model::linkify::segments(body)
                 .into_iter()
-                .map(|segment| match segment {
-                    morpheus_view_model::linkify::Segment::Text(text) => TextSegment { text, url: None },
-                    morpheus_view_model::linkify::Segment::Link { text, url } => TextSegment { text, url: Some(url) },
+                .flat_map(|segment| match segment {
+                    morpheus_view_model::linkify::Segment::Text(text) => split_spoiler_segments(&text, None),
+                    morpheus_view_model::linkify::Segment::Link { text, url } => vec![TextSegment { text, url: Some(url), spoiler: false }],
                 })
                 .collect(),
         },
@@ -363,9 +410,9 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             text: body.clone(),
             segments: morpheus_view_model::linkify::segments(body)
                 .into_iter()
-                .map(|segment| match segment {
-                    morpheus_view_model::linkify::Segment::Text(text) => TextSegment { text, url: None },
-                    morpheus_view_model::linkify::Segment::Link { text, url } => TextSegment { text, url: Some(url) },
+                .flat_map(|segment| match segment {
+                    morpheus_view_model::linkify::Segment::Text(text) => split_spoiler_segments(&text, None),
+                    morpheus_view_model::linkify::Segment::Link { text, url } => vec![TextSegment { text, url: Some(url), spoiler: false }],
                 })
                 .collect(),
         },

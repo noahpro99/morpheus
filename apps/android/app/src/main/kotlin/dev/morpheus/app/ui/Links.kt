@@ -45,6 +45,7 @@ import dev.morpheus.app.openLink
 import uniffi.morpheus_ffi.MessageBody
 
 private const val LINK = LINK_TAG
+private const val SPOILER = "spoiler"
 
 /** A message's text with its links drawn as links: a tap on one opens it, a tap elsewhere offers the message's actions. */
 @Composable
@@ -67,21 +68,33 @@ fun LinkedText(
         is MessageBody.Emote -> body.segments
         else -> emptyList()
     }
-    val text = rich?.text ?: remember(body, edited) {
+    var revealedSpoilers by androidx.compose.runtime.saveable.rememberSaveable(body.hashCode()) { mutableStateOf(setOf<Int>()) }
+    val text = rich?.text ?: remember(body, edited, revealedSpoilers) {
         buildAnnotatedString {
+            var idx = 0
             for (segment in segments) {
-                if (segment.url != null) {
+                if (segment.spoiler) {
+                    val revealed = idx in revealedSpoilers
+                    pushStringAnnotation(SPOILER, idx.toString())
+                    if (!revealed) {
+                        withStyle(SpanStyle(background = Palette.Raised, color = Palette.Raised)) { append(segment.text) }
+                    } else {
+                        withStyle(SpanStyle(background = Palette.Raised.copy(alpha = 0.5f))) { append(segment.text) }
+                    }
+                    pop()
+                } else if (segment.url != null) {
                     pushStringAnnotation(LINK, segment.url!!)
                     withStyle(SpanStyle(color = Palette.Accent, textDecoration = TextDecoration.Underline)) { append(segment.text) }
                     pop()
                 } else {
                     append(segment.text)
                 }
+                idx++
             }
             if (edited) append("  (edited)")
         }
     }
-    val linked = if (rich != null) text.getStringAnnotations(LINK, 0, text.length).isNotEmpty() else segments.any { it.url != null }
+    val linked = if (rich != null) text.getStringAnnotations(LINK, 0, text.length).isNotEmpty() else segments.any { it.url != null || it.spoiler }
     val baseStyle = MaterialTheme.typography.bodyLarge.copy(
         color = if (color != androidx.compose.ui.graphics.Color.Unspecified) color else androidx.compose.ui.graphics.Color.Unspecified,
         fontStyle = if (italic) FontStyle.Italic else null,
@@ -95,10 +108,22 @@ fun LinkedText(
         text,
         Modifier
             .pointerInput(text) {
-                // Only a tap that lands on a link is this text's: anything else is left for the message (a double tap, a long press).
+                // Only a tap that lands on a link or spoiler is this text's: anything else is left for the message (a double tap, a long press).
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val offset = layout?.getOffsetForPosition(down.position)
+                    val spoiler = offset?.let { text.getStringAnnotations(SPOILER, it, it).firstOrNull() }
+                    if (spoiler != null) {
+                        val up = waitForUpOrCancellation()
+                        if (up != null && up.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) {
+                            up.consume()
+                            val idx = spoiler.item.toIntOrNull()
+                            if (idx != null) {
+                                revealedSpoilers = if (idx in revealedSpoilers) revealedSpoilers - idx else revealedSpoilers + idx
+                            }
+                        }
+                        return@awaitEachGesture
+                    }
                     val link = offset?.let { text.getStringAnnotations(LINK, it, it).firstOrNull() } ?: return@awaitEachGesture
                     val up = waitForUpOrCancellation()
                     // Held longer than a tap: that is the message's long press, not a link followed.

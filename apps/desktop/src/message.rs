@@ -134,11 +134,16 @@ fn runs_hovering(para: &Para, base: Base, hover: Option<&Range<usize>>) -> Vec<T
                 style.code |= s.code;
                 style.faint |= s.faint;
                 style.mention |= s.mention;
+                style.spoiler |= s.spoiler;
                 if s.link.is_some() {
                     style.link = s.link.clone();
                 }
             }
-            let color = if style.mention {
+            let is_spoiler = style.spoiler;
+            let is_hovered = hover.is_some_and(|h| h.start <= w[0] && w[1] <= h.end);
+            let color = if is_spoiler && !is_hovered {
+                theme::bg_elevated()
+            } else if style.mention {
                 theme::accent()
             } else if style.link.is_some() {
                 theme::link()
@@ -158,7 +163,13 @@ fn runs_hovering(para: &Para, base: Base, hover: Option<&Range<usize>>) -> Vec<T
                 len: w[1] - w[0],
                 font: f,
                 color: hsla(color),
-                background_color: style.code.then(|| hsla(theme::bg_input())),
+                background_color: if is_spoiler {
+                    Some(hsla(if is_hovered { theme::bg_hover() } else { theme::bg_elevated() }))
+                } else if style.code {
+                    Some(hsla(theme::bg_input()))
+                } else {
+                    None
+                },
                 underline: (style.underline
                     || hover.is_some_and(|h| h.start <= w[0] && w[1] <= h.end))
                 .then(|| UnderlineStyle {
@@ -1111,25 +1122,55 @@ fn image_el(
                 .rounded(px(theme::RADIUS))
                 .object_fit(ObjectFit::Fill)
         }));
+    let is_spoiler = body.starts_with("SPOILER_");
     let mut element = match picture {
-        Some(image) => base
-            .cursor_pointer()
-            .when_some(open, |el, (actions, key)| {
-                el.on_click(move |_, window, cx| actions(RowAction::OpenImage, &key, window, cx))
-            })
-            .child(
-                img(crate::media::drawn(image))
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .rounded(px(theme::RADIUS))
-                    .object_fit(ObjectFit::Contain),
-            )
-            .e2e("img", "image")
-            .attr("data-fit", "contain")
-            .attr("alt", body)
-            .attr("title", body),
+        Some(image) => {
+            let mut el = base
+                .cursor_pointer()
+                .when_some(open, |el, (actions, key)| {
+                    el.on_click(move |_, window, cx| actions(RowAction::OpenImage, &key, window, cx))
+                })
+                .child(
+                    img(crate::media::drawn(image))
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .rounded(px(theme::RADIUS))
+                        .object_fit(ObjectFit::Contain),
+                );
+            if is_spoiler {
+                el = el.child(
+                    div()
+                        .id(SharedString::from(format!("spoiler-overlay-{body}")))
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(rgba(0x000000a6))
+                        .rounded(px(theme::RADIUS))
+                        .child(
+                            div()
+                                .px(px(14.0))
+                                .py(px(6.0))
+                                .rounded(px(16.0))
+                                .bg(rgba(0x000000dd))
+                                .border_1()
+                                .border_color(rgba(0xffffff33))
+                                .text_color(rgb(0xffffff))
+                                .font_weight(FontWeight::BOLD)
+                                .text_size(rem(0.85))
+                                .child(t("SPOILER"))
+                                .e2e("span", "spoiler-badge"),
+                        ),
+                );
+            }
+            el.e2e("img", if is_spoiler { "image spoiler" } else { "image" })
+                .attr("data-fit", "contain")
+                .attr("alt", body)
+                .attr("title", body)
+        }
         None => base
             .text_color(rgb(theme::text_faint()))
             .text_size(rem(0.85))
@@ -1142,7 +1183,7 @@ fn image_el(
                     .justify_center()
                     .child(body.to_owned()),
             )
-            .e2e("div", "image placeholder")
+            .e2e("div", if is_spoiler { "image placeholder spoiler" } else { "image placeholder" })
             .attr("alt", body)
             .text(body),
     };

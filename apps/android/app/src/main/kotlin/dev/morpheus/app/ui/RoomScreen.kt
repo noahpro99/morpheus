@@ -281,11 +281,22 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             Composer(
                 model, room.id + "|" + (threadRoot ?: ""), editing, composerFocus, title = if (threadRoot == null) title else null, dm = isDm, encrypted = encrypted, room = listed, server = serverOfRoom,
                 onComposing = { composing = it; pulled = false }, onEmpty = { boxEmpty = it }, onAttach = { picker.launch("*/*") },
-                staged = staged, onUnstage = { gone -> staged = staged.filterNot { it.id == gone.id } }, onReceive = stage,
+                staged = staged, onUnstage = { gone -> staged = staged.filterNot { it.id == gone.id } },
+                onToggleSpoiler = { file ->
+                    val updated = !file.spoiler
+                    staged = staged.map { if (it.id == file.id) Staged(it.id, it.name, it.mime, it.bytes, updated) else it }
+                },
+                onReceive = stage,
             ) { text ->
                 // The text first, then each file; while a message is edited the files wait (the desktop's take_send).
                 if (text.isNotEmpty()) model.send(text)
-                if (editing == null) { for (file in staged) model.sendFile(file.name, file.mime, file.bytes); staged = emptyList() }
+                if (editing == null) {
+                    for (file in staged) {
+                        val fileName = if (file.spoiler && !file.name.startsWith("SPOILER_")) "SPOILER_${file.name}" else file.name
+                        model.sendFile(fileName, file.mime, file.bytes)
+                    }
+                    staged = emptyList()
+                }
             }
             if (threadRoot == null) {
                 val inThis = app.calls.snapshot.collectAsState().value?.roomId == room.id
@@ -786,8 +797,10 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
     val blur = remember(body.blurhash) { body.blurhash?.let { uniffi.morpheus_ffi.blurPlaceholderPng(it) }?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
     val shape = RoundedCornerShape(8.dp)
     val ratio = if ((body.width ?: 0u) > 0u && (body.height ?: 0u) > 0u) body.width!!.toFloat() / body.height!!.toFloat() else 1.5f
+    val isSpoiler = body.spoiler || body.caption.startsWith("SPOILER_")
+    var revealed by androidx.compose.runtime.saveable.rememberSaveable(body.media.key()) { mutableStateOf(!isSpoiler) }
     val loaded = bitmap
-    if (loaded != null) {
+    if (loaded != null && (!isSpoiler || revealed)) {
         val frame = Modifier
             .padding(top = 4.dp)
             .widthIn(max = 280.dp)
@@ -796,7 +809,46 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
             .pointerInput(body.media.key()) { detectTapGestures(onLongPress = { onLongPress() }) { onImage(body.media) } }
             .semantics { onClick("Open picture") { onImage(body.media); true } }
             .testTag("msg-image")
-        if (body.animated) AnimatedPicture(body.media, body.caption, frame) else Image(loaded, body.caption, frame, contentScale = ContentScale.Fit)
+        Box {
+            if (body.animated) AnimatedPicture(body.media, body.caption, frame) else Image(loaded, body.caption, frame, contentScale = ContentScale.Fit)
+            if (isSpoiler) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(8.dp)
+                        .size(28.dp).clip(CircleShape).background(Color(0x88000000))
+                        .clickable { revealed = false }
+                        .testTag("hide-spoiler"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_visibility_off, tint = Color.White)
+                }
+            }
+        }
+    } else if (isSpoiler && !revealed) {
+        val frame = Modifier
+            .padding(top = 4.dp)
+            .widthIn(max = 280.dp)
+            .aspectRatio(ratio.coerceIn(0.4f, 3f))
+            .clip(shape)
+            .background(Palette.Raised)
+            .clickable { revealed = true }
+            .semantics { stateDescription = "spoiler"; onClick("Reveal spoiler") { revealed = true; true } }
+            .testTag("msg-image-spoiler")
+        Box(frame, contentAlignment = Alignment.Center) {
+            blur?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low) }
+            Box(Modifier.fillMaxSize().background(Color(0xB3000000)))
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xD9000000),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33FFFFFF)),
+            ) {
+                Text(
+                    "SPOILER",
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                )
+            }
+        }
     } else {
         Box(
             Modifier.padding(top = 4.dp).widthIn(max = 280.dp).aspectRatio(ratio.coerceIn(0.4f, 3f)).clip(shape).background(Palette.Raised)
@@ -810,7 +862,7 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
 private fun Composer(
     model: RoomModel, draftKey: String, editing: MessageItem?, focus: androidx.compose.ui.focus.FocusRequester,
     title: String?, dm: Boolean, encrypted: Boolean, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, onComposing: (Boolean) -> Unit, onEmpty: (Boolean) -> Unit, onAttach: () -> Unit,
-    staged: List<Staged>, onUnstage: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit, onSend: (String) -> Unit,
+    staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit, onSend: (String) -> Unit,
 ) {
     // What is typed is kept with its cursor or selected range for this chat or thread (#460), and comes back when it is opened again.
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("composer_composed") }
@@ -852,7 +904,7 @@ private fun Composer(
     }
     Column(Modifier.background(Palette.Background)) {
     SuggestionStrip(suggestions) { setText(it.draftAfter); suggestions = emptyList() }
-    AttachmentTiles(staged, onUnstage)
+    AttachmentTiles(staged, onUnstage, onToggleSpoiler)
     // One rounded filled field (attach inside it on the left, emoji on the right) with the send button beside it, 8 dp from the
     // edges and from each other; every colour on the field is read against the field's fill (the contrast rule, #266).
     val scheme = MaterialTheme.colorScheme

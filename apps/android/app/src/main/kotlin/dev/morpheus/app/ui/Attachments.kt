@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,13 +28,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** A file waiting in the message box for the next message (the desktop's `Attached`): its tile's id, name, type and bytes. */
-class Staged(val id: Long, val name: String, val mime: String, val bytes: ByteArray)
+class Staged(val id: Long, val name: String, val mime: String, val bytes: ByteArray, val spoiler: Boolean = name.startsWith("SPOILER_"))
 
 /** The files waiting in the box, as tiles above it: a picture or a file icon, the name, a cross that takes it away (#418). */
 @Composable
-fun AttachmentTiles(files: List<Staged>, onRemove: (Staged) -> Unit) {
+fun AttachmentTiles(files: List<Staged>, onRemove: (Staged) -> Unit, onToggleSpoiler: ((Staged) -> Unit)? = null) {
     if (files.isEmpty()) return
     val scheme = MaterialTheme.colorScheme
     val fill = ComposerColours.fill(scheme)
@@ -45,7 +47,7 @@ fun AttachmentTiles(files: List<Staged>, onRemove: (Staged) -> Unit) {
         items(files, key = { it.id }) { file ->
             // The tile is as round as the pill it sits over; its picture is concentric with it (radius less the padding).
             Row(
-                Modifier.widthIn(max = 220.dp).clip(RoundedCornerShape(16.dp)).background(fill).padding(start = Space.xs).testTag("attach-tile-${file.name}"),
+                Modifier.widthIn(max = 240.dp).clip(RoundedCornerShape(16.dp)).background(fill).padding(start = Space.xs).testTag("attach-tile-${file.name}"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.xs),
             ) {
@@ -58,8 +60,29 @@ fun AttachmentTiles(files: List<Staged>, onRemove: (Staged) -> Unit) {
                 Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                     if (thumb != null) Image(thumb, null, Modifier.size(40.dp), contentScale = ContentScale.Crop)
                     else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_attach_file, size = 24.dp, tint = ink)
+                    if (file.spoiler) {
+                        Box(
+                            Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x99000000)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "SPOILER",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                                color = androidx.compose.ui.graphics.Color.White,
+                            )
+                        }
+                    }
                 }
                 Text(file.name, Modifier.weight(1f, fill = false), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                if (onToggleSpoiler != null) {
+                    IconAction(
+                        if (file.spoiler) dev.morpheus.app.R.drawable.ic_ms_visibility_off else dev.morpheus.app.R.drawable.ic_ms_visibility,
+                        if (file.spoiler) t("Unmark as spoiler") else t("Mark as spoiler"),
+                        "attach-spoiler-${file.name}",
+                        { onToggleSpoiler(file) },
+                        tint = if (file.spoiler) MaterialTheme.colorScheme.primary else ink,
+                    )
+                }
                 IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Remove %{name}", "name" to file.name), "attach-remove-${file.name}", { onRemove(file) }, tint = ink)
             }
         }

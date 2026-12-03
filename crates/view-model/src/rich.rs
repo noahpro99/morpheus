@@ -39,6 +39,8 @@ pub struct Style {
     /// A custom emoji: the text (`:name:`) stands for the picture at this
     /// `mxc://` URI.
     pub emote: Option<Arc<str>>,
+    /// Spoiler text, masked until revealed.
+    pub spoiler: bool,
 }
 
 /// A byte range of a paragraph's text and its style.
@@ -161,12 +163,34 @@ pub fn text_of(blocks: &[Block]) -> String {
     out
 }
 
+fn push_with_spoilers(para: &mut Para, text: &str, style: Style) {
+    let mut at = 0;
+    while let Some(start) = text[at..].find("||").map(|i| i + at) {
+        if start > at {
+            para.push(&text[at..start], style.clone());
+        }
+        let content_start = start + 2;
+        if let Some(end) = text[content_start..].find("||").map(|i| i + content_start) {
+            let mut spoiler_style = style.clone();
+            spoiler_style.spoiler = true;
+            para.push(&text[content_start..end], spoiler_style);
+            at = end + 2;
+        } else {
+            para.push(&text[start..], style);
+            return;
+        }
+    }
+    if at < text.len() {
+        para.push(&text[at..], style);
+    }
+}
+
 /// A plain body: its text as written (line breaks kept), bare web links found.
 pub fn plain(body: &str) -> Vec<Block> {
     let mut para = Para::default();
     for segment in super::linkify::segments(body) {
         match segment {
-            super::linkify::Segment::Text(text) => para.push(&text, Style::default()),
+            super::linkify::Segment::Text(text) => push_with_spoilers(&mut para, &text, Style::default()),
             super::linkify::Segment::Link { text, url } => para.push(
                 &text,
                 Style {
@@ -216,6 +240,28 @@ impl Inline {
             }
         }
         self.para.push(&piece, style.clone());
+    }
+
+    fn text_with_spoilers(&mut self, text: &str, style: &Style) {
+        let mut at = 0;
+        while let Some(start) = text[at..].find("||").map(|i| i + at) {
+            if start > at {
+                self.text(&text[at..start], style);
+            }
+            let content_start = start + 2;
+            if let Some(end) = text[content_start..].find("||").map(|i| i + content_start) {
+                let mut spoiler_style = style.clone();
+                spoiler_style.spoiler = true;
+                self.text(&text[content_start..end], &spoiler_style);
+                at = end + 2;
+            } else {
+                self.text(&text[start..], style);
+                return;
+            }
+        }
+        if at < text.len() {
+            self.text(&text[at..], style);
+        }
     }
 
     fn line_break(&mut self) {
@@ -291,7 +337,7 @@ fn walk(node: &NodeRef, style: &Style, inline: &mut Inline, out: &mut Vec<Block>
             } else {
                 for segment in super::linkify::segments(&text.borrow()) {
                     match segment {
-                        super::linkify::Segment::Text(piece) => inline.text(&piece, style),
+                        super::linkify::Segment::Text(piece) => inline.text_with_spoilers(&piece, style),
                         super::linkify::Segment::Link { text, url } => {
                             let mut linked = style.clone();
                             linked.link = Some(url.into());
@@ -357,6 +403,13 @@ fn walk(node: &NodeRef, style: &Style, inline: &mut Inline, out: &mut Vec<Block>
         "u" => walk_children(node, &styled(&|s| s.underline = true), inline, out),
         "s" | "strike" | "del" => walk_children(node, &styled(&|s| s.strike = true), inline, out),
         "code" => walk_children(node, &styled(&|s| s.code = true), inline, out),
+        "span" => {
+            if attr(node, "data-mx-spoiler").is_some() {
+                walk_children(node, &styled(&|s| s.spoiler = true), inline, out);
+            } else {
+                walk_children(node, style, inline, out);
+            }
+        }
         "a" => match attr(node, "href") {
             Some(href) => {
                 let mention = is_pill(&href);
@@ -452,6 +505,21 @@ mod tests {
             "touching emoji stay apart; other pictures stay a description"
         );
         assert_eq!(emote_urls(&blocks).len(), 2, "each picture once");
+    }
+
+    #[test]
+    fn spoilers_become_spans_from_html_and_markdown() {
+        let from_html = html("<p>look at <span data-mx-spoiler>this spoiler</span> text</p>");
+        let p1 = para(&from_html, 0);
+        assert_eq!(p1.text, "look at this spoiler text");
+        assert!(styled(p1, "this spoiler").spoiler);
+        assert!(!styled(p1, "look at").spoiler);
+
+        let from_plain = plain("check this ||secret code|| out");
+        let p2 = para(&from_plain, 0);
+        assert_eq!(p2.text, "check this secret code out");
+        assert!(styled(p2, "secret code").spoiler);
+        assert!(!styled(p2, "check this").spoiler);
     }
 
     #[test]

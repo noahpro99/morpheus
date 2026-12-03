@@ -176,6 +176,7 @@ pub struct Attached {
     pub name: String,
     pub mime: String,
     pub bytes: Vec<u8>,
+    pub spoiler: bool,
 }
 
 /// The kind of send the box makes of its draft.
@@ -264,6 +265,11 @@ impl ComposerState {
 
     /// A file waits on the next message. Its tile's ID.
     pub fn attach(&mut self, name: String, mime: String, bytes: Vec<u8>) -> u64 {
+        let spoiler = name.starts_with("SPOILER_");
+        self.attach_with_spoiler(name, mime, bytes, spoiler)
+    }
+
+    pub fn attach_with_spoiler(&mut self, name: String, mime: String, bytes: Vec<u8>, spoiler: bool) -> u64 {
         let id = self.next_id;
         self.next_id += 1;
         self.attachments.push(Attached {
@@ -271,8 +277,20 @@ impl ComposerState {
             name,
             mime,
             bytes,
+            spoiler,
         });
         id
+    }
+
+    pub fn toggle_spoiler(&mut self, id: u64) {
+        if let Some(attached) = self.attachments.iter_mut().find(|a| a.id == id) {
+            attached.spoiler = !attached.spoiler;
+            if attached.spoiler && !attached.name.starts_with("SPOILER_") {
+                attached.name = format!("SPOILER_{}", attached.name);
+            } else if !attached.spoiler && attached.name.starts_with("SPOILER_") {
+                attached.name = attached.name.strip_prefix("SPOILER_").unwrap_or(&attached.name).to_string();
+            }
+        }
     }
 
     /// The tile's ✕.
@@ -296,7 +314,13 @@ impl ComposerState {
         let files = if editing {
             Vec::new()
         } else {
-            std::mem::take(&mut self.attachments)
+            let mut files = std::mem::take(&mut self.attachments);
+            for file in &mut files {
+                if file.spoiler && !file.name.starts_with("SPOILER_") {
+                    file.name = format!("SPOILER_{}", file.name);
+                }
+            }
+            files
         };
         let mode = self.mode.take();
         let text = (!body.is_empty()).then(|| {

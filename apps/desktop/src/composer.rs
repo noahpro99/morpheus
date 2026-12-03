@@ -11,7 +11,7 @@ use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use gpui::{
     AnyElement, Context, ElementId, Entity, ExternalPaths, FontWeight, Image, ImageFormat,
-    IntoElement, ObjectFit, PathPromptOptions, Render, StyledImage as _, Window, div, img,
+    IntoElement, MouseButton, ObjectFit, PathPromptOptions, Render, StyledImage as _, Window, div, img,
     prelude::*, px, relative, rgb, rgba,
 };
 use morpheus_core::{Member, Message, OwnedRoomId, Session, TimelineHandle};
@@ -43,6 +43,7 @@ struct Tile {
     image: Option<Arc<Image>>,
     /// What the test bridge reads as the tile's picture source.
     src: String,
+    spoiler: bool,
 }
 
 /// Up in the empty box: your newest message is to be edited (in place, in the list).
@@ -613,12 +614,27 @@ impl Composer {
             String::new()
         };
         let id = self.state.attach(name.clone(), mime, bytes);
+        let spoiler = name.starts_with("SPOILER_");
         self.tiles.push(Tile {
             id,
             name,
             image,
             src,
+            spoiler,
         });
+        cx.notify();
+    }
+
+    pub fn toggle_spoiler(&mut self, id: u64, cx: &mut Context<Self>) {
+        if let Some(tile) = self.tiles.iter_mut().find(|t| t.id == id) {
+            tile.spoiler = !tile.spoiler;
+            if tile.spoiler && !tile.name.starts_with("SPOILER_") {
+                tile.name = format!("SPOILER_{}", tile.name);
+            } else if !tile.spoiler && tile.name.starts_with("SPOILER_") {
+                tile.name = tile.name.strip_prefix("SPOILER_").unwrap_or(&tile.name).to_string();
+            }
+        }
+        self.state.toggle_spoiler(id);
         cx.notify();
     }
 
@@ -812,6 +828,27 @@ impl Composer {
                     .e2e("div", "attachment-file")
                     .into_any_element(),
             };
+            let spoiler_badge = tile.spoiler.then(|| {
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(rgba(0x000000a6))
+                    .rounded(px(theme::RADIUS - 2.0))
+                    .child(
+                        div()
+                            .px(px(6.0))
+                            .py(px(2.0))
+                            .rounded(px(4.0))
+                            .bg(rgba(0x000000cc))
+                            .text_color(rgb(0xffffff))
+                            .text_size(rem(0.7))
+                            .font_weight(FontWeight::BOLD)
+                            .child(t("SPOILER")),
+                    )
+            });
             row = row.child(
                 div()
                     .relative()
@@ -823,7 +860,18 @@ impl Composer {
                     .p(px(8.0))
                     .rounded(px(theme::RADIUS))
                     .bg(theme::fill_input())
-                    .child(picture)
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |this, _, _, cx| {
+                            this.toggle_spoiler(id, cx);
+                        }),
+                    )
+                    .child(
+                        div()
+                            .relative()
+                            .child(picture)
+                            .children(spoiler_badge),
+                    )
                     .child(
                         div()
                             .truncate()
@@ -832,6 +880,29 @@ impl Composer {
                             .child(tile.name.clone())
                             .e2e("span", "attachment-label")
                             .text(tile.name.clone()),
+                    )
+                    .child(
+                        div()
+                            .id(ElementId::Name(format!("spoiler-{id}").into()))
+                            .absolute()
+                            .top(px(-6.0))
+                            .right(px(22.0))
+                            .size(px(24.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .bg(theme::fill_elevated())
+                            .text_color(if tile.spoiler { rgb(theme::accent()) } else { rgb(theme::text_muted()) })
+                            .shadow_sm()
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgba(theme::bg_hover())))
+                            .child(crate::icons::icon_inherit(if tile.spoiler { "eye-off" } else { "eye" }, 14.0))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.toggle_spoiler(id, cx);
+                            }))
+                            .e2e("button", if tile.spoiler { "toggle-spoiler active" } else { "toggle-spoiler" })
+                            .attr("title", if tile.spoiler { t("Unmark as spoiler") } else { t("Mark as spoiler") }),
                     )
                     .child(
                         div()
