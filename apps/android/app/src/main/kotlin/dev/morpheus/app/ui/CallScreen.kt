@@ -306,7 +306,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
 @Composable
 private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, videoHidden: Boolean, focus: () -> Unit, openVolume: (String) -> Unit) {
     val person = snapshot.people.firstOrNull { it.userId == card.userId }
-    val cardColour = if (card.kind == CardKind.SCREEN) Color.Black else Palette.Raised
+    val cardColour = personCardColour(card.avatar, card.name)
     Box(
         Modifier
             .fillMaxWidth()
@@ -343,14 +343,7 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
             IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Stream volume"), "stream-menu-${card.name}", { openVolume(SCREEN_PREFIX + card.userId) }, Modifier.align(Alignment.TopStart), tint = Color.White)
         }
         if ((card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) && person != null && !person.me) {
-            IconAction(
-                dev.morpheus.app.R.drawable.ic_ms_volume_up,
-                t("Volume"),
-                "person-volume-${card.name}",
-                { openVolume(card.userId) },
-                Modifier.align(Alignment.TopEnd),
-                tint = if (Palette.IsLight && card.kind == CardKind.PERSON) Palette.Text else Color.White,
-            )
+            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Volume"), "person-volume-${card.name}", { openVolume(card.userId) }, Modifier.align(Alignment.TopEnd), tint = Color.White)
         }
         Row(
             Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -759,7 +752,7 @@ private const val MAX_ZOOM = 5f
 @Composable
 private fun ColumnScope.FocusedCard(calls: CallModel, card: CallCard, close: () -> Unit) {
     BackHandler { close() }
-    val cardColour = if (card.kind == CardKind.SCREEN) Color.Black else Palette.Raised
+    val cardColour = personCardColour(card.avatar, card.name)
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val zoomable = card.kind == CardKind.SCREEN
@@ -786,14 +779,7 @@ private fun ColumnScope.FocusedCard(calls: CallModel, card: CallCard, close: () 
             CardKind.SCREEN, CardKind.CAMERA -> VideoPicture(calls, card, Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y })
             else -> Avatar(card.avatar, card.name, 160.dp)
         }
-        IconAction(
-            dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
-            t("Back to the call"),
-            "focus-close",
-            close,
-            Modifier.align(Alignment.TopStart),
-            tint = if (Palette.IsLight && card.kind == CardKind.PERSON) Palette.Text else Color.White,
-        )
+        IconAction(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, t("Back to the call"), "focus-close", close, Modifier.align(Alignment.TopStart), tint = Color.White)
         Text(
             if (card.kind == CardKind.SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(card.name),
             Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("focus-name"), color = Color.White, style = MaterialTheme.typography.bodyMedium,
@@ -815,5 +801,41 @@ fun PipCall(calls: CallModel, snapshot: CallSnapshot, modifier: Modifier = Modif
         }
     }
 }
+
+/**
+ * The colour of a person's card (#475, #663): the desktop's rule, through the core (`call_card_colour`: the picture's dominant colour, made into a
+ * card white text reads on), so a card looks the same on both. Fallback when there is no picture or while loading: the darkened colour of their name.
+ */
+@Composable
+private fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: String): Color {
+    var colour by remember(avatar?.key()) { mutableStateOf<Color?>(null) }
+    LaunchedEffect(avatar?.key()) {
+        colour = avatar?.let { media ->
+            withContext(Dispatchers.Default) {
+                val picture = Images.load(media, 72, 72) ?: return@withContext null
+                val pixels = IntArray(picture.width * picture.height)
+                picture.readPixels(pixels)
+                val rgba = ByteArray(pixels.size * 4)
+                pixels.forEachIndexed { i, argb ->
+                    rgba[i * 4] = (argb shr 16).toByte()
+                    rgba[i * 4 + 1] = (argb shr 8).toByte()
+                    rgba[i * 4 + 2] = argb.toByte()
+                    rgba[i * 4 + 3] = (argb ushr 24).toByte()
+                }
+                uniffi.morpheus_ffi.callCardColour(rgba)?.let { Color(0xFF000000.toInt() or it.toInt()) }
+            }
+        }
+    }
+    val fallback = remember(name) {
+        val c = colourOf(name)
+        val r = (c.red * 255f).toInt().toByte()
+        val g = (c.green * 255f).toInt().toByte()
+        val b = (c.blue * 255f).toInt().toByte()
+        val darkened = uniffi.morpheus_ffi.callCardColour(byteArrayOf(r, g, b, 255.toByte()))
+        if (darkened != null) Color(0xFF000000.toInt() or darkened.toInt()) else Palette.Raised
+    }
+    return colour ?: fallback
+}
+
 
 

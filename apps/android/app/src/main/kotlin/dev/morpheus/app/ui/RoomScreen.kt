@@ -653,14 +653,22 @@ private fun MessageRow(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Space.md),
                             ) {
-                                GlyphIcon(
-                                    drawable,
+                                Box(
                                     modifier = Modifier
-                                        .semantics { stateDescription = "$kind $name" }
-                                        .testTag("state-icon"),
-                                    size = Size.stateIcon,
-                                    tint = tone,
-                                )
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isEnded) MaterialTheme.colorScheme.surfaceContainerHighest else Palette.Green.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    GlyphIcon(
+                                        drawable,
+                                        modifier = Modifier
+                                            .semantics { stateDescription = "$kind $name" }
+                                            .testTag("state-icon"),
+                                        size = Size.stateIcon,
+                                        tint = tone,
+                                    )
+                                }
                                 val statusText = if (message.call != null) {
                                     if (isEnded) {
                                         val dur = message.call?.duration

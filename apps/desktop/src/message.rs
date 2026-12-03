@@ -1807,10 +1807,10 @@ pub fn message_el(
                         .gap(px(12.0))
                         .bg(theme::fill_card())
                         .border_1()
-                        .border_color(rgba((theme::edge() << 8) | 0x88))
+                        .border_color(rgba(theme::edge()))
                         .rounded(px(theme::RADIUS))
                         .p(px(12.0))
-                        .hover(|s| s.bg(rgba((theme::bg_elevated() << 8) | 0x66)))
+                        .hover(|s| s.bg(rgba(theme::alpha(theme::bg_elevated(), 0xcc))))
                         .child(
                             div()
                                 .w(px(36.0))
@@ -1820,11 +1820,11 @@ pub fn message_el(
                                 .items_center()
                                 .justify_center()
                                 .rounded_full()
-                                .bg(rgba(if is_ended {
-                                    (theme::bg_hover() << 8) | 0xaa
+                                .bg(if is_ended {
+                                    rgba(theme::bg_hover())
                                 } else {
-                                    (theme::ok() << 8) | 0x22
-                                }))
+                                    rgba(theme::alpha(theme::ok(), 0x26))
+                                })
                                 .child(icon(look.glyph, 18.0).text_color(rgb(icon_tone)))
                                 .e2e("span", &format!("state-icon {class}"))
                                 .attr("data-icon", look.glyph)
