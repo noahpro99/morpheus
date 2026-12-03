@@ -71,6 +71,9 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
 
     /** Whether a room is a direct message (set by the app model): only a DM rings, so only a DM has a ringback (#439). */
     var isDm: (String) -> Boolean = { false }
+
+    /** The signed-in user's profile from the app model, for immediate avatar display (#672). */
+    var ownProfile: (() -> uniffi.morpheus_ffi.OwnProfile?)? = null
     private var ringingSince: Long? = null
     private var lastRingback: Long? = null
     private var routed = false
@@ -116,7 +119,18 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
             return
         }
         // The call screen is up at once, joining; the first snapshot from the call replaces this (the screen waited for it, a third of a second on a phone).
-        _snapshot.value = CallSnapshot(roomId, roomName, CallPhase.JOINING, null, false, false, false, false, false, emptyList(), emptyList(), 0u, null)
+        // Issue #672: immediately use known local profile picture so it never flashes a letter while connecting.
+        val own = ownProfile?.invoke()
+        val ownUserId = own?.userId ?: morpheus.account()?.userId.orEmpty()
+        val ownName = own?.name ?: ownUserId.trimStart('@').substringBefore(':')
+        val ownAvatar = own?.avatar
+        val initialCards = if (ownUserId.isNotEmpty()) {
+            listOf(uniffi.morpheus_ffi.CallCard(ownUserId, uniffi.morpheus_ffi.CardKind.PERSON, ownUserId, ownName, ownAvatar, false, null))
+        } else emptyList()
+        val initialPeople = if (ownUserId.isNotEmpty()) {
+            listOf(uniffi.morpheus_ffi.CallPerson(ownUserId, ownName, ownAvatar, true, false, false, false, false, false, true))
+        } else emptyList()
+        _snapshot.value = CallSnapshot(roomId, roomName, CallPhase.JOINING, null, false, false, false, false, false, initialPeople, initialCards, 0u, null)
         _open.value = true
         AppState.screen = "call"
         scope.launch {
@@ -149,7 +163,21 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         // Hung up from here: the call is already gone from the screen, whatever the call says on its way out.
         if (hangingUp) return
         val before = _snapshot.value
-        _snapshot.value = snapshot
+        val own = ownProfile?.invoke()
+        val enriched = if (snapshot.phase == CallPhase.JOINING && own != null) {
+            val cards = snapshot.cards.map { card ->
+                if (card.userId == own.userId && card.avatar == null && own.avatar != null) {
+                    uniffi.morpheus_ffi.CallCard(card.key, card.kind, card.userId, if (card.name == card.userId.trimStart('@').substringBefore(':')) own.name else card.name, own.avatar, card.speaking, card.feed)
+                } else card
+            }
+            val people = snapshot.people.map { person ->
+                if (person.me && person.avatar == null && own.avatar != null) {
+                    uniffi.morpheus_ffi.CallPerson(person.userId, if (person.name == person.userId.trimStart('@').substringBefore(':')) own.name else person.name, own.avatar, person.me, person.speaking, person.muted, person.deafened, person.camera, person.screen, person.connecting)
+                } else person
+            }
+            CallSnapshot(snapshot.roomId, snapshot.roomName, snapshot.phase, snapshot.error, snapshot.muted, snapshot.deafened, snapshot.camera, snapshot.canSendVideo, snapshot.canShareScreen, people, cards, snapshot.watchers, snapshot.startedMs)
+        } else snapshot
+        _snapshot.value = enriched
         CallSounds.changed(before, snapshot)
         if (snapshot.phase == CallPhase.ENDED || snapshot.phase == CallPhase.FAILED) LeftCalls.mark(snapshot.roomId)
         speakers.value = snapshot.roomId to snapshot.people.filter { it.speaking }.map { it.userId }.toSet()

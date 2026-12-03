@@ -181,12 +181,17 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         val video = watchedVideo(snapshot, hidden)
         val card = video ?: speakerCard(snapshot)
         val me = snapshot.people.firstOrNull { it.me }
+        val own = calls.ownProfile?.invoke()
+        val isMe = card?.userId == own?.userId || me?.userId == card?.userId
+        val avatar = card?.avatar ?: if (isMe) own?.avatar else null
+        val name = if (isMe && card?.name == card?.userId?.trimStart('@')?.substringBefore(':')) own?.name ?: card?.name.orEmpty() else card?.name.orEmpty()
+        val cardColour = if (card != null) personCardColour(avatar, name) else androidx.compose.material3.MaterialTheme.colorScheme.surface
         Box(
             Modifier
                 .offset { (if (placed) position.value else target).let { IntOffset(it.x.toInt(), it.y.toInt()) } }
                 .onGloballyPositioned { val p = it.positionInWindow(); dev.morpheus.app.AppState.floatDrawnTop = p.y; dev.morpheus.app.AppState.floatDrawnBottom = p.y + it.size.height }
                 .size(SquareSize)
-                .background(Color.Black, RoundedCornerShape(Radius.lg))
+                .background(cardColour, RoundedCornerShape(Radius.lg))
                 .border(if (card?.speaking == true) 4.dp else 0.dp, if (card?.speaking == true) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.lg))
                 .clip(RoundedCornerShape(Radius.lg))
                 .pointerInput(Unit) { detectTapGestures(onTap = { dev.morpheus.app.AppState.floatTaps++; calls.reopen() }) }
@@ -206,8 +211,8 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
             contentAlignment = Alignment.Center,
         ) {
             if (card != null) when (card.kind) {
-                CardKind.SCREEN, CardKind.CAMERA -> if (video != null) VideoPicture(calls, card) else Avatar(card.avatar, card.name, 56.dp)
-                else -> Avatar(card.avatar, card.name, 56.dp)
+                CardKind.SCREEN, CardKind.CAMERA -> if (video != null) VideoPicture(calls, card) else Avatar(avatar, name, 56.dp)
+                else -> Avatar(avatar, name, 56.dp)
             }
             if (me?.muted == true) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(4.dp).testTag("float-muted")) {
                 GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off, size = 16.dp, tint = Color.White)

@@ -83,19 +83,6 @@ import uniffi.morpheus_ffi.CardKind
 import uniffi.morpheus_ffi.callCardMenu
 import uniffi.morpheus_ffi.callTimer
 
-/** The text of the call's timer, ticking each second. */
-@Composable
-private fun timerText(snapshot: CallSnapshot): String? {
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(1000)
-            now = System.currentTimeMillis()
-        }
-    }
-    return callTimer(now.toULong(), snapshot.startedMs)
-}
-
 internal val speakingGreen = Color(0xFF3BA55D)
 
 /**
@@ -124,9 +111,6 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     val speaker by calls.speaker.collectAsState()
     var panel by remember { mutableStateOf<String?>(null) }
     var focused by remember { mutableStateOf<String?>(null) }
-    var showPing by remember { mutableStateOf(false) }
-    var signal by remember { mutableStateOf(uniffi.morpheus_ffi.callConnectionSignal()) }
-    LaunchedEffect(snapshot.phase) { while (snapshot.phase == CallPhase.CONNECTED) { signal = uniffi.morpheus_ffi.callConnectionSignal(); delay(1000) } }
     val hidden by calls.hiddenVideo.collectAsState()
     // The screen stays on while video is being watched (#541): a picture on a card (not hidden), or my own camera.
     val watching = snapshot.camera || snapshot.cards.any { it.feed != null && it.userId !in hidden }
@@ -181,6 +165,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 calls.letGo()
                 val reopenedBefore = calls.reopened.value
                 calls.releasing(true)
+                calls.show(false)
                 drop.animateTo(height, Motion.release(height - drop.value, fling))
                 // (A tap on the floating window that came in as the slide ended reopened the call before this job could be cancelled: it stays open.)
                 if (calls.reopened.value != reopenedBefore) {
@@ -189,7 +174,6 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                     return@launch
                 }
                 dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began
-                calls.show(false)
                 calls.releasing(false)
                 drop.snapTo(0f)
             } else drop.animateTo(0f, Motion.release())
@@ -198,6 +182,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     val pull = remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (focused != null) return androidx.compose.ui.geometry.Offset.Zero
                 if (pulled[0] > 0f && available.y < 0f) {
                     val back = available.y.coerceAtLeast(-pulled[0])
                     pulled[0] += back
@@ -209,6 +194,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
             }
 
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (focused != null) return androidx.compose.ui.geometry.Offset.Zero
                 if (available.y > 0f) {
                     pulled[0] += available.y
                     val to = pulled[0]
@@ -219,17 +205,20 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
             }
 
             override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (focused != null) return available
                 if (pulled[0] > 0f) release(available.y + consumed.y)
                 return available
             }
         }
     }
+    var menuCard by remember { mutableStateOf<CallCard?>(null) }
     Column(
         Modifier.fillMaxSize()
             .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
             .offset { androidx.compose.ui.unit.IntOffset(0, drop.value.toInt()) }
             .nestedScroll(pull)
-            .pointerInput(snapshot.phase) {
+            .pointerInput(snapshot.phase, focused) {
+                if (focused != null) return@pointerInput
                 detectVerticalDragGestures(
                     onDragStart = { speed = 0f; pulled[0] = 0f },
                     onDragEnd = { release(speed) },
@@ -242,26 +231,22 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                     scope.launch { drop.snapTo(to) }
                 }
             }
+            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
             .background(Palette.Surface).testTag("call-screen"),
     ) {
-        Row(Modifier.fillMaxWidth().background(Palette.Background).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(snapshot.roomName, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("call-title"), style = MaterialTheme.typography.bodyLarge)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when (snapshot.phase) {
-                            CallPhase.JOINING -> t("Connecting…")
-                            CallPhase.CONNECTED -> t("Connected")
-                            CallPhase.FAILED -> t("Not connected")
-                            CallPhase.ENDED -> t("Ended")
-                        },
-                        Modifier.testTag("call-state"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (showPing && signal.quality != "unknown") Text(signal.tooltip, Modifier.padding(start = 8.dp).testTag("call-signal-detail"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-            if (snapshot.phase == CallPhase.CONNECTED) SignalBars(signal) { showPing = !showPing }
-            if (snapshot.phase == CallPhase.CONNECTED) timerText(snapshot)?.let { Text(it, Modifier.padding(start = 8.dp).testTag("call-timer"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge) }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .width(32.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
+            )
         }
         snapshot.error?.let { Text(it, Modifier.padding(16.dp).testTag("call-error"), color = Palette.Danger, style = MaterialTheme.typography.bodyLarge) }
         // The volume panels are drawn in place of the cards (not as popups, which the e2e bridge cannot see).
@@ -274,7 +259,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         } else if (panel != null && person != null) {
             CardMenuPanel(calls, snapshot, person, screenPanel) { panel = null }
         } else if (snapshot.cards.firstOrNull { it.key == focused } != null) {
-            FocusedCard(calls, snapshot.cards.first { it.key == focused }) { focused = null }
+            FocusedCard(calls, snapshot, snapshot.cards.first { it.key == focused }) { focused = null }
         } else {
             val cardGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             LazyVerticalGrid(
@@ -284,8 +269,23 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
-                items(snapshot.cards, key = { it.key }) { card -> Card(calls, snapshot, card, card.userId in hidden, { focused = card.key }) { panel = it } }
+                items(snapshot.cards, key = { it.key }) { card ->
+                    Card(
+                        calls,
+                        snapshot,
+                        card,
+                        card.userId in hidden,
+                        focus = { focused = card.key },
+                        openMenu = { menuCard = card },
+                        openVolume = { id ->
+                            menuCard = snapshot.cards.firstOrNull { c -> c.userId == id.removePrefix(SCREEN_PREFIX) || c.key == id } ?: card
+                        },
+                    )
+                }
             }
+        }
+        menuCard?.let { card ->
+            CardMenuSheet(calls, snapshot, card, onFocus = { focused = card.key }, onClose = { menuCard = null })
         }
         Controls(
             calls = calls,
@@ -304,25 +304,36 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
 }
 
 @Composable
-private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, videoHidden: Boolean, focus: () -> Unit, openVolume: (String) -> Unit) {
+private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, videoHidden: Boolean, focus: () -> Unit, openMenu: () -> Unit, openVolume: (String) -> Unit) {
+    val own = calls.ownProfile?.invoke()
     val person = snapshot.people.firstOrNull { it.userId == card.userId }
-    val cardColour = personCardColour(card.avatar, card.name)
-    Box(
+    val avatar = card.avatar ?: if (person?.me == true) own?.avatar else null
+    val name = if (card.name == card.userId.trimStart('@').substringBefore(':') && person?.me == true) own?.name ?: card.name else card.name
+    val cardColour = personCardColour(avatar, name)
+    androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .aspectRatio(if (card.kind == CardKind.PERSON) 1f else 16f / 9f)
             .clip(RoundedCornerShape(12.dp))
             .background(cardColour)
-            .pointerInput(card.kind) { if (card.kind != CardKind.UNWATCHED_SCREEN) detectTapGestures(onTap = { focus() }) }
+            .pointerInput(card.kind) {
+                if (card.kind != CardKind.UNWATCHED_SCREEN) {
+                    detectTapGestures(
+                        onTap = { focus() },
+                        onLongPress = { openMenu() },
+                    )
+                }
+            }
             .border(if (card.speaking) 4.dp else 0.dp, if (card.speaking) speakingGreen else Color.Transparent, RoundedCornerShape(12.dp))
             // The ring says who is speaking; the card says it to a screen reader and a test too (no dot by the name, #476).
             .semantics { if (card.speaking) stateDescription = t("Speaking") }
             .testTag(if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) "card-screen-${card.name}" else "card-${card.name}"),
         contentAlignment = Alignment.Center,
     ) {
+        val avatarSize = minOf(112.dp, maxOf(64.dp, maxWidth * 0.4f))
         when (card.kind) {
-            CardKind.PERSON -> Avatar(card.avatar, card.name, 64.dp)
-            CardKind.CAMERA -> if (videoHidden) Avatar(card.avatar, card.name, 64.dp) else VideoPicture(calls, card)
+            CardKind.PERSON -> Avatar(avatar, name, avatarSize)
+            CardKind.CAMERA -> if (videoHidden) Avatar(avatar, name, avatarSize) else VideoPicture(calls, card)
             CardKind.SCREEN -> VideoPicture(calls, card)
             CardKind.UNWATCHED_SCREEN -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(t("%{name}'s screen", "name" to card.name), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
@@ -340,10 +351,10 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
         if (card.kind == CardKind.SCREEN) {
             IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Stop watching"), "stop-watching-${card.name}", { calls.watch(card.userId, false) }, Modifier.align(Alignment.TopEnd), tint = Color.White)
             // The screen's own menu: its sound's volume and mute for me (#436).
-            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Stream volume"), "stream-menu-${card.name}", { openVolume(SCREEN_PREFIX + card.userId) }, Modifier.align(Alignment.TopStart), tint = Color.White)
+            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Stream volume"), "stream-menu-${card.name}", { openMenu() }, Modifier.align(Alignment.TopStart), tint = Color.White)
         }
         if ((card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) && person != null && !person.me) {
-            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Volume"), "person-volume-${card.name}", { openVolume(card.userId) }, Modifier.align(Alignment.TopEnd), tint = Color.White)
+            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Volume"), "person-volume-${card.name}", { openMenu() }, Modifier.align(Alignment.TopEnd), tint = Color.White)
         }
         Row(
             Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -351,7 +362,7 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(card.name),
+                if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
                 color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
@@ -479,6 +490,25 @@ private fun Controls(
             )
         }
 
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Control(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted) { calls.toggleMute() }
+            Control(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened) { calls.toggleDeafen() }
+            Box {
+                Control(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, openOutput)
+                if (outputOpen) OutputMenu(calls, closeOutput)
+            }
+            androidx.compose.material3.FilledIconButton(
+                { calls.hangUp() },
+                Modifier.size(48.dp).semantics { contentDescription = t("Hang up") }.testTag("call-hangup"),
+                shape = RoundedCornerShape(Radius.md),
+                colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+            ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call_end) }
+        }
+
         Box(
             Modifier
                 .fillMaxWidth()
@@ -500,20 +530,18 @@ private fun Controls(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Control(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, t("Minimise"), "call-minimize", false) {
-                        if (snapshot.phase == CallPhase.FAILED) calls.dismiss() else calls.show(false)
-                    }
-                    Control(dev.morpheus.app.R.drawable.ic_ms_chat_bubble, t("Open chat"), "call-chat", false, onChat)
-                    if (snapshot.phase == CallPhase.CONNECTED) {
-                        Control(dev.morpheus.app.R.drawable.ic_ms_close_fullscreen, t("Picture in picture"), "call-pip", false) { calls.enterPip() }
-                    }
-                    if (snapshot.phase == CallPhase.CONNECTED) {
-                        Control(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", inviteOpen, openInvite)
+                val hasVideoActions = snapshot.canSendVideo || snapshot.canShareScreen || (snapshot.camera && calls.canFlipCamera)
+                if (hasVideoActions) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (snapshot.canSendVideo) Control(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera) { calls.toggleCamera() }
+                        if (snapshot.camera && calls.canFlipCamera) {
+                            Control(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", false) { calls.flipCamera() }
+                        }
+                        if (snapshot.canShareScreen) Control(if (snapshot.people.any { it.me && it.screen }) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", snapshot.people.any { it.me && it.screen }) { calls.toggleScreenShare() }
                     }
                 }
                 Row(
@@ -521,33 +549,13 @@ private fun Controls(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box {
-                        Control(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, openOutput)
-                        if (outputOpen) OutputMenu(calls, closeOutput)
-                    }
-                    if (snapshot.camera && calls.canFlipCamera) {
-                        Control(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", false) { calls.flipCamera() }
+                    Control(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", false, onChat)
+                    if (snapshot.phase == CallPhase.CONNECTED) {
+                        Control(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", inviteOpen, openInvite)
                     }
                     Control(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", settingsOpen, openSettings)
                 }
             }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Control(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted) { calls.toggleMute() }
-            Control(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened) { calls.toggleDeafen() }
-            if (snapshot.canShareScreen) Control(if (snapshot.people.any { it.me && it.screen }) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", snapshot.people.any { it.me && it.screen }) { calls.toggleScreenShare() }
-            if (snapshot.canSendVideo) Control(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera) { calls.toggleCamera() }
-            androidx.compose.material3.FilledIconButton(
-                { calls.hangUp() },
-                Modifier.size(48.dp).semantics { contentDescription = t("Hang up") }.testTag("call-hangup"),
-                shape = RoundedCornerShape(Radius.md),
-                colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-            ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call_end) }
         }
     }
 }
@@ -720,71 +728,189 @@ private fun ColumnScope.InvitePanel(calls: CallModel, snapshot: CallSnapshot, cl
     }
 }
 
-/** Three bars lit by how good the call's connection is (green good, yellow fair, red poor; #440); a tap shows the round-trip delay beside "Connected". */
-@Composable
-private fun SignalBars(signal: uniffi.morpheus_ffi.ConnectionSignal, onClick: () -> Unit) {
-    val lit = when (signal.quality) {
-        "good" -> Palette.Green
-        "fair" -> Palette.Warn
-        "poor" -> Palette.Danger
-        else -> Palette.Muted
-    }
-    Box(
-        Modifier.size(Size.target).clip(CircleShape).clickable(onClick = onClick)
-            .semantics { contentDescription = t("Connection"); stateDescription = signal.quality }.testTag("call-signal"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(Modifier.height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-            for (i in 0 until 3) {
-                Box(Modifier.width(4.dp).height((8 + 4 * i).dp).clip(RoundedCornerShape(1.dp)).background(if (i < signal.bars.toInt()) lit else Palette.Divider))
-            }
-        }
-    }
-}
-
 /** The most a shared screen zooms in. */
 private const val MAX_ZOOM = 5f
 
 /**
  * One card filling the call's room (#435): a person's avatar, a camera, or a shared screen, which pinches to zoom (and pans while zoomed);
  * a double tap zooms to 2x and back. `focus-zoom` says the zoom ("1.0", "2.0"...). Back, or the close button, returns to the cards.
+ * When focused without camera, renders as an extra large card with rounded corners and margins; single tap or swipe down returns to grid.
  */
 @Composable
-private fun ColumnScope.FocusedCard(calls: CallModel, card: CallCard, close: () -> Unit) {
+private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, card: CallCard, close: () -> Unit) {
     BackHandler { close() }
-    val cardColour = personCardColour(card.avatar, card.name)
+    val own = calls.ownProfile?.invoke()
+    val isMe = snapshot.people.firstOrNull { it.userId == card.userId }?.me == true
+    val avatar = card.avatar ?: if (isMe) own?.avatar else null
+    val name = if (card.name == card.userId.trimStart('@').substringBefore(':') && isMe) own?.name ?: card.name else card.name
+    val cardColour = personCardColour(avatar, name)
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val zoomable = card.kind == CardKind.SCREEN
+    val hasVideo = card.kind == CardKind.CAMERA || card.kind == CardKind.SCREEN
     Box(
-        Modifier.weight(1f).fillMaxWidth().background(cardColour).clip(RectangleShape).testTag("focus-view")
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
             .then(
-                if (!zoomable) Modifier else Modifier
-                    .pointerInput(Unit) {
-                        detectTransformGestures { _, drag, scale, _ ->
-                            zoom = (zoom * scale).coerceIn(1f, MAX_ZOOM)
-                            pan = if (zoom == 1f) androidx.compose.ui.geometry.Offset.Zero else pan + drag
+                if (!hasVideo) Modifier.padding(16.dp).clip(RoundedCornerShape(16.dp))
+                else Modifier.clip(RectangleShape),
+            )
+            .background(cardColour)
+            .testTag("focus-view")
+            .then(
+                if (hasVideo && zoomable) {
+                    Modifier
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, drag, scale, _ ->
+                                zoom = (zoom * scale).coerceIn(1f, MAX_ZOOM)
+                                pan = if (zoom == 1f) androidx.compose.ui.geometry.Offset.Zero else pan + drag
+                            }
                         }
-                    }
-                    .pointerInput(Unit) {
-                        detectTapGestures(onDoubleTap = {
-                            zoom = if (zoom > 1f) 1f else 2f
-                            pan = androidx.compose.ui.geometry.Offset.Zero
-                        })
-                    },
+                        .pointerInput(Unit) {
+                            detectTapGestures(onDoubleTap = {
+                                zoom = if (zoom > 1f) 1f else 2f
+                                pan = androidx.compose.ui.geometry.Offset.Zero
+                            })
+                        }
+                } else if (!hasVideo) {
+                    Modifier
+                        .pointerInput(Unit) {
+                            detectTapGestures(onTap = { close() })
+                        }
+                        .pointerInput(Unit) {
+                            var totalDragY = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { totalDragY = 0f },
+                                onDragEnd = {
+                                    if (totalDragY > 80f) close()
+                                    totalDragY = 0f
+                                },
+                                onDragCancel = { totalDragY = 0f },
+                            ) { change, amount ->
+                                if (amount > 0f || totalDragY > 0f) {
+                                    change.consume()
+                                    totalDragY += amount
+                                    if (totalDragY > 160f) close()
+                                }
+                            }
+                        }
+                } else Modifier,
             ),
         contentAlignment = Alignment.Center,
     ) {
         when (card.kind) {
             CardKind.SCREEN, CardKind.CAMERA -> VideoPicture(calls, card, Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y })
-            else -> Avatar(card.avatar, card.name, 160.dp)
+            else -> Avatar(avatar, name, 160.dp)
         }
         IconAction(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, t("Back to the call"), "focus-close", close, Modifier.align(Alignment.TopStart), tint = Color.White)
         Text(
-            if (card.kind == CardKind.SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(card.name),
+            if (card.kind == CardKind.SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
             Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("focus-name"), color = Color.White, style = MaterialTheme.typography.bodyMedium,
         )
         if (zoomable) Box(Modifier.size(1.dp).semantics { stateDescription = "%.1f".format(java.util.Locale.ROOT, zoom) }.testTag("focus-zoom"))
+    }
+}
+
+/** Bottom sheet for card options on long press or volume click (#671). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun CardMenuSheet(
+    calls: CallModel,
+    snapshot: CallSnapshot,
+    card: CallCard,
+    onFocus: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val screen = card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN
+    val person = snapshot.people.firstOrNull { it.userId == card.userId }
+    val isMe = person?.me == true
+    val kept = remember(card.userId) { calls.personVolume(card.userId) }
+    var volume by remember(card.userId, screen) { mutableFloatStateOf(if (screen) kept.stream else kept.volume) }
+    var muted by remember(card.userId, screen) { mutableStateOf(if (screen) kept.streamMuted else kept.muted) }
+    val hidden by calls.hiddenVideo.collectAsState()
+    val watching = snapshot.cards.any { it.userId == card.userId && it.kind == CardKind.SCREEN }
+    val kind = if (screen) CardKind.SCREEN else if (person?.camera == true || card.userId in hidden || snapshot.cards.any { it.userId == card.userId && it.kind == CardKind.CAMERA }) CardKind.CAMERA else CardKind.PERSON
+    val rows = callCardMenu(card.userId, kind, isMe, volume, muted, card.userId in hidden, watching)
+
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag("person-volume-panel"),
+        ) {
+            Text(
+                if (screen) t("%{name}'s screen", "name" to card.name) else card.name,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+
+            TextButton(
+                onClick = { onFocus(); onClose() },
+                modifier = Modifier.fillMaxWidth().testTag("card-focus"),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_open_in_full, size = 20.dp, tint = MaterialTheme.colorScheme.primary)
+                    Text(t("Focus"), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+
+            for (row in rows) {
+                when (row.action) {
+                    "volume" -> VolumeRow(row.label, "person-volume", kept.volume) {
+                        volume = it
+                        calls.setPersonVolume(card.userId, volume, muted)
+                    }
+                    "stream-volume" -> VolumeRow(row.label, "stream-volume", kept.stream) {
+                        volume = it
+                        calls.setStreamVolume(card.userId, volume, muted)
+                    }
+                    "mute" -> Button(
+                        {
+                            muted = !muted
+                            calls.setPersonVolume(card.userId, volume, muted)
+                        },
+                        Modifier.fillMaxWidth().testTag("person-volume-mute"),
+                    ) { Text(row.label) }
+                    "mute-stream" -> Button(
+                        {
+                            muted = !muted
+                            calls.setStreamVolume(card.userId, volume, muted)
+                        },
+                        Modifier.fillMaxWidth().testTag("stream-volume-mute"),
+                    ) { Text(row.label) }
+                    "hide-video" -> TextButton(
+                        { calls.toggleHideVideo(card.userId) },
+                        Modifier.fillMaxWidth().testTag("card-hide-video").semantics { if (row.checked) stateDescription = "On" },
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            if (row.checked) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    "stop-watching" -> TextButton(
+                        {
+                            calls.watch(card.userId, false)
+                            onClose()
+                        },
+                        Modifier.fillMaxWidth().testTag("card-stop-watching"),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(row.label, style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                }
+            }
+
+            TextButton(onClose, Modifier.align(Alignment.End).testTag("person-volume-close")) {
+                Text(t("Close"), style = MaterialTheme.typography.labelLarge)
+            }
+        }
     }
 }
 
@@ -807,7 +933,7 @@ fun PipCall(calls: CallModel, snapshot: CallSnapshot, modifier: Modifier = Modif
  * card white text reads on), so a card looks the same on both. Fallback when there is no picture or while loading: the darkened colour of their name.
  */
 @Composable
-private fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: String): Color {
+internal fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: String): Color {
     var colour by remember(avatar?.key()) { mutableStateOf<Color?>(null) }
     LaunchedEffect(avatar?.key()) {
         colour = avatar?.let { media ->

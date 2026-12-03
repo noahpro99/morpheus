@@ -104,7 +104,7 @@ private fun RootContent(model: AppModel) {
                     else Box(Modifier.fillMaxSize()) {
                     // The call screen is drawn over the lists, which stay composed under it: minimising or hanging up shows them at once, not after composing them again.
                     // While it covers them they take no focus, no touch and no accessibility: the keyboard goes down when it opens (#572).
-                    val covered = going != null && callOpen
+                    val covered = going != null && (callOpen || releasing)
                     val focus = androidx.compose.ui.platform.LocalFocusManager.current
                     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                     androidx.compose.runtime.LaunchedEffect(covered) { if (covered) { focus.clearFocus(true); keyboard?.hide() } }
@@ -172,7 +172,7 @@ private fun RootContent(model: AppModel) {
                     // The ONE floating window (#632): drawn over the call screen, so it is there from the moment the call is let go (the slide of the call screen
                     // under it cannot hide it, and it is not made again when the slide ends: its video does not restart), and over the lists once the call is closed.
                     // Laid out as the lists' area is (below the offline bar), so it rests where it always did.
-                    if (going != null && (!callOpen || releasing) && !switcherOpen && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) {
+                    if (going != null && !callOpen && !switcherOpen && going.phase.let { it == uniffi.morpheus_ffi.CallPhase.JOINING || it == uniffi.morpheus_ffi.CallPhase.CONNECTED }) {
                         Column(Modifier.fillMaxSize()) {
                             androidx.compose.foundation.layout.Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { bannerH.toDp() }))
                             Box(Modifier.weight(1f)) { FloatingCall(model.calls, going, onTop = true) }

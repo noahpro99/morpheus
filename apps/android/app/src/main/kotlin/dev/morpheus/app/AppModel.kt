@@ -53,6 +53,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** The call this account is in, if any (it outlives the screens). */
     val calls: CallModel = CallModel(morpheus, morpheusApp ?: error("an application")).also { call ->
         call.isDm = { id -> sidebar.value?.scopes?.firstOrNull { it.kind == uniffi.morpheus_ffi.ScopeKind.DMS }?.sections?.any { s -> s.rooms.any { it.id == id } } == true }
+        call.ownProfile = { _own.value }
     }
 
     /** Calls ringing this account (a card on screen; the phone's notification away). */
