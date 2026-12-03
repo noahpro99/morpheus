@@ -841,9 +841,9 @@ impl Composer {
                         div()
                             .px(px(6.0))
                             .py(px(2.0))
-                            .rounded(px(4.0))
+                            .rounded(px(theme::RADIUS_SM))
                             .bg(rgba(0x000000cc))
-                            .text_color(rgb(0xffffff))
+                            .text_color(rgb(0xffffff)) // fixed: spoiler badge white text on dark pill
                             .text_size(rem(0.7))
                             .font_weight(FontWeight::BOLD)
                             .child(t("SPOILER")),

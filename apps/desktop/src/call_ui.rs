@@ -1041,12 +1041,9 @@ fn card_marks(media: morpheus_core::CallMedia, with_video: bool) -> Option<AnyEl
     )
 }
 
-/// The colour of a person's card: the average of their picture (darkened), else
-/// the usual one. Their shared screen's placeholder uses it too (#349).
-fn person_card_bg(shell: &Shell, user: &OwnedUserId) -> u32 {
-    picture_of(shell, user, 72)
-        .and_then(|image| crate::media::card_color_of(&image))
-        .unwrap_or_else(theme::bg_elevated)
+/// The colour of a person's card: the theme's elevated background colour.
+fn person_card_bg() -> u32 {
+    theme::bg_elevated()
 }
 
 /// Someone in the call without a camera on: their picture, large.
@@ -1072,7 +1069,7 @@ fn person_card(
     if speaking {
         classes.push_str(" speaking");
     }
-    let card_bg = person_card_bg(shell, user);
+    let card_bg = person_card_bg();
     let mut tile = sized(
         div().id(gpui::SharedString::from(format!("card-{key}"))),
         fit,
@@ -1661,7 +1658,7 @@ fn cards(
                             // A share: its icon, not the person's avatar.
                             Card::Video(feed) if feed.screen => {
                                 let name = shown(shell, &feed.user);
-                                let bg = person_card_bg(shell, &feed.user);
+                                let bg = person_card_bg();
                                 sized(div().id(gpui::SharedString::from(format!("strip-share-{}", feed.user))), Fit::Strip(strip_h), None, false)
                                     .relative()
                                     .rounded(px(theme::RADIUS_LG))

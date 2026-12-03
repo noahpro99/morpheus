@@ -1154,11 +1154,11 @@ fn image_el(
                             div()
                                 .px(px(14.0))
                                 .py(px(6.0))
-                                .rounded(px(16.0))
+                                .rounded(px(theme::RADIUS_LG))
                                 .bg(rgba(0x000000dd))
                                 .border_1()
                                 .border_color(rgba(0xffffff33))
-                                .text_color(rgb(0xffffff))
+                                .text_color(rgb(0xffffff)) // fixed: spoiler badge white text on dark pill
                                 .font_weight(FontWeight::BOLD)
                                 .text_size(rem(0.85))
                                 .child(t("SPOILER"))
