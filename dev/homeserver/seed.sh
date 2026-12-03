@@ -522,7 +522,7 @@ joined_with() {
 
 # ensure_dm <user> <other>: a DM between the two exists, both are joined, and
 # both m.direct maps list it (as the only DM with the other). The DM kept is
-# the first one either side already lists with both joined, else a new one.
+# the first one either side already lists with both joined, else heals an existing one, else a new one.
 ensure_dm() {
   local a="$1" b="$2" ta tb ma mb dm cand
   ta=$(token_of "$a"); tb=$(token_of "$b")
@@ -530,6 +530,21 @@ ensure_dm() {
   mb=$(api "$tb" GET "/_matrix/client/v3/user/@$b:localhost/account_data/m.direct" 2>/dev/null || echo '{}')
   dm=""
   for cand in $(jq -r --arg o "@$b:localhost" '.[$o][]?' <<<"$ma") $(jq -r --arg o "@$a:localhost" '.[$o][]?' <<<"$mb"); do
+    [[ -n "$cand" ]] || continue
+    # If one member left or was kicked, heal the existing DM room:
+    if joined_with "$cand" "$a" && ! joined_with "$cand" "$b"; then
+      api "$ta" POST "/_matrix/client/v3/rooms/$cand/unban" "$(jq -nc --arg u "@$b:localhost" '{user_id:$u}')" >/dev/null 2>&1 || true
+      api "$ta" POST "/_matrix/client/v3/rooms/$cand/invite" "$(jq -nc --arg u "@$b:localhost" '{user_id:$u}')" >/dev/null 2>&1 || true
+      api "$ALICE" POST "/_synapse/admin/v1/join/$cand" "$(jq -nc --arg u "@$b:localhost" '{user_id:$u}')" >/dev/null 2>&1 || true
+      api "$tb" POST "/_matrix/client/v3/join/$cand" '{}' >/dev/null 2>&1 || true
+      echo "  + healed dm: re-joined $b with $a in $cand"
+    elif joined_with "$cand" "$b" && ! joined_with "$cand" "$a"; then
+      api "$tb" POST "/_matrix/client/v3/rooms/$cand/unban" "$(jq -nc --arg u "@$a:localhost" '{user_id:$u}')" >/dev/null 2>&1 || true
+      api "$tb" POST "/_matrix/client/v3/rooms/$cand/invite" "$(jq -nc --arg u "@$a:localhost" '{user_id:$u}')" >/dev/null 2>&1 || true
+      api "$ALICE" POST "/_synapse/admin/v1/join/$cand" "$(jq -nc --arg u "@$a:localhost" '{user_id:$u}')" >/dev/null 2>&1 || true
+      api "$ta" POST "/_matrix/client/v3/join/$cand" '{}' >/dev/null 2>&1 || true
+      echo "  + healed dm: re-joined $a with $b in $cand"
+    fi
     if joined_with "$cand" "$a" && joined_with "$cand" "$b"; then dm="$cand"; break; fi
   done
   if [[ -z "$dm" ]]; then
@@ -538,6 +553,13 @@ ensure_dm() {
     api "$tb" POST "/_matrix/client/v3/join/$dm" '{}' >/dev/null
     echo "  + dm $a <-> $b ($dm)"
   fi
+  # Clean up any stale abandoned empty rooms so they don't linger in the sidebar:
+  for cand in $(jq -r --arg o "@$b:localhost" '.[$o][]?' <<<"$ma"); do
+    if [[ -n "$cand" && "$cand" != "$dm" ]] && joined_with "$cand" "$a" && ! joined_with "$cand" "$b"; then
+      api "$ta" POST "/_matrix/client/v3/rooms/$cand/leave" '{}' >/dev/null 2>&1 || true
+      echo "  - left stale empty dm $cand"
+    fi
+  done
   # Only a DM that is not the seed's own default needs its map rewritten.
   if [[ $(jq -c --arg o "@$b:localhost" '.[$o]' <<<"$ma") != "[\"$dm\"]" ]]; then
     api "$ta" PUT "/_matrix/client/v3/user/@$a:localhost/account_data/m.direct" \
