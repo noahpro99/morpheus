@@ -85,6 +85,8 @@ pub struct Composer {
     row_width: Option<f32>,
     /// The text is kept as a draft in `drafts.json` (not for a thread's composer).
     keep_draft: bool,
+    /// Enter was pressed while the timeline handle was still opening: send as soon as it opens (#650).
+    pending_send: bool,
 }
 
 /// The power levels of the room whose composer read them last (the room
@@ -126,7 +128,6 @@ impl Composer {
                 .vim()
                 .spellcheck()
         });
-        input.update(cx, |input, cx| input.set_disabled(true, cx));
         cx.subscribe(&input, |this, _, _: &Changed, cx| this.edited(cx))
             .detach();
         cx.subscribe(&input, |this, _, _: &Submit, cx| this.send(cx))
@@ -167,6 +168,7 @@ impl Composer {
             may_send: true,
             row_width: None,
             keep_draft: true,
+            pending_send: false,
         };
         if let Some(text) = this.stored_draft() {
             this.set_draft(&text, cx);
@@ -288,6 +290,9 @@ impl Composer {
         self.input
             .update(cx, |input, cx| input.set_disabled(false, cx));
         self.open_focus = true;
+        if std::mem::take(&mut self.pending_send) {
+            self.send(cx);
+        }
         cx.notify();
     }
 
@@ -544,6 +549,10 @@ impl Composer {
 
     /// Enter: the text goes out as the mode says, then the waiting files.
     fn send(&mut self, cx: &mut Context<Self>) {
+        if self.handle.is_none() {
+            self.pending_send = true;
+            return;
+        }
         let Some(handle) = self.handle.clone() else {
             return;
         };
