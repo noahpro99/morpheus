@@ -343,7 +343,7 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         .and_then(|image| crate::media::card_color_of(image));
     let banner = div()
         .relative()
-        .h(px(52.0))
+        .h(px(72.0))
         .w_full()
         .rounded_t(px(theme::BAR_R))
         .when_some(tint, |d, color| d.bg(rgb(color)))
@@ -357,105 +357,81 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         .e2e("div", "user-panel-banner");
 
     let avatar_el = div()
-        .size(px(48.0))
+        .size(px(68.0))
         .flex_none()
         .flex()
         .items_center()
         .justify_center()
-        .mt(px(-24.0))
-        .ml(px(14.0))
-        .p(px(2.0))
+        .mt(px(-34.0))
+        .ml(px(16.0))
         .rounded_full()
-        .bg(theme::fill_card())
-        .child(avatar(picture, &display_name, 44.0, None))
+        .border_4()
+        .border_color(theme::solid_sidebar())
+        .child(avatar(picture, &display_name, 60.0, None))
         .e2e("div", "user-panel-avatar");
 
-    let has_status = status_text.as_ref().is_some_and(|st| !st.trim().is_empty());
     let status_row = if let Some(ref st) = status_text.filter(|st| !st.trim().is_empty()) {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(5.0))
-            .min_w_0()
-            .text_size(px(0.8 * theme::REM))
-            .text_color(rgb(theme::text_muted()))
-            .child(icon("smile", 14.0).text_color(rgb(theme::text_muted())))
-            .child(
-                div()
-                    .flex_1()
-                    .truncate()
-                    .child(st.clone())
-                    .e2e("span", "user-panel-status-text")
-                    .text(st.clone()),
-            )
-            .e2e("div", "user-panel-status")
+        Some(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .min_w_0()
+                .mt(px(4.0))
+                .px(px(8.0))
+                .py(px(4.0))
+                .rounded(px(theme::RADIUS_SM))
+                .bg(rgba(theme::bg_hover()))
+                .text_size(px(0.85 * theme::REM))
+                .text_color(rgb(theme::text()))
+                .child(icon("smile", 14.0).text_color(rgb(theme::text_muted())))
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .child(st.clone())
+                        .e2e("span", "user-panel-status-text")
+                        .text(st.clone()),
+                )
+                .e2e("div", "user-panel-status"),
+        )
     } else {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(5.0))
-            .min_w_0()
-            .text_size(px(0.8 * theme::REM))
-            .text_color(rgb(theme::text_muted()))
-            .child(
-                div()
-                    .size(px(8.0))
-                    .rounded_full()
-                    .bg(rgb(theme::green())),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .truncate()
-                    .child(if !display_user_id.is_empty() {
-                        display_user_id.clone()
-                    } else {
-                        ts("Online").to_owned()
-                    })
-                    .e2e("span", "user-panel-id")
-                    .text(if !display_user_id.is_empty() {
-                        display_user_id.clone()
-                    } else {
-                        ts("Online").to_owned()
-                    }),
-            )
-            .e2e("div", "user-panel-status")
+        None
     };
 
     let user_info = div()
         .flex()
         .flex_col()
         .gap(px(2.0))
-        .px(px(14.0))
-        .pt(px(6.0))
-        .pb(px(8.0))
+        .px(px(16.0))
+        .pt(px(8.0))
+        .pb(px(12.0))
         .child(
             div()
-                .flex()
-                .items_baseline()
-                .gap(px(6.0))
-                .min_w_0()
-                .child(
-                    div()
-                        .truncate()
-                        .font_weight(FontWeight::BOLD)
-                        .text_size(px(0.95 * theme::REM))
-                        .text_color(rgb(theme::text()))
-                        .child(display_name.clone())
-                        .e2e("span", "user-panel-name")
-                        .text(display_name),
-                )
-                .when(!display_user_id.is_empty() && has_status, |d| {
-                    d.child(
-                        div()
-                            .truncate()
-                            .text_size(px(0.75 * theme::REM))
-                            .text_color(rgb(theme::text_faint()))
-                            .child(display_user_id.clone()),
-                    )
+                .font_weight(FontWeight::BOLD)
+                .text_size(px(1.2 * theme::REM))
+                .text_color(rgb(theme::text()))
+                .child(display_name.clone())
+                .e2e("span", "user-panel-name")
+                .text(display_name),
+        )
+        .child(
+            div()
+                .text_size(px(0.85 * theme::REM))
+                .text_color(rgb(theme::text_muted()))
+                .child(if !display_user_id.is_empty() {
+                    display_user_id.clone()
+                } else {
+                    format!("@{user_id}")
+                })
+                .e2e("span", "user-panel-id")
+                .text(if !display_user_id.is_empty() {
+                    display_user_id.clone()
+                } else {
+                    format!("@{user_id}")
                 }),
         )
-        .child(status_row);
+        .children(status_row);
 
     let divider = div()
         .w_full()
@@ -481,8 +457,8 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         div()
             .id(id)
             .w_full()
-            .h(px(32.0))
-            .px(px(10.0))
+            .h(px(36.0))
+            .px(px(12.0))
             .rounded(px(theme::RADIUS))
             .flex()
             .items_center()
@@ -490,7 +466,7 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
             .cursor_pointer()
             .hover(move |s| {
                 if danger {
-                    s.bg(rgba((theme::danger() << 8) | 0x22))
+                    s.bg(rgba(theme::alpha(theme::danger(), 0x22)))
                 } else {
                     s.bg(rgba(theme::bg_hover()))
                 }
@@ -501,7 +477,7 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
                 div()
                     .flex_1()
                     .truncate()
-                    .text_size(px(0.85 * theme::REM))
+                    .text_size(px(0.9 * theme::REM))
                     .text_color(rgb(text_color))
                     .child(label)
                     .e2e("span", "action-label")

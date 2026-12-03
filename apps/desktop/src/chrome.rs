@@ -319,29 +319,39 @@ pub fn window_controls(window: &Window) -> AnyElement {
 /// cropped tight in the moon colour, the name in Unbounded, a small ™.
 pub fn brand(size: f32) -> AnyElement {
     let width = 2.083 * size;
+    let h = width * 154.0 / 416.0;
     div()
         .flex()
         .items_center()
+        .h(px(24.0))
         .gap(px(0.5 * size))
         .font_family("Unbounded")
         .font_weight(FontWeight::BOLD)
         .text_size(px(size))
-        .line_height(px(size))
         .text_color(rgb(theme::text()))
         .child(
-            gpui::svg()
-                .path("logo-tight.svg")
-                .w(px(width))
-                .h(px(width * 154.0 / 416.0))
-                .flex_none()
-                .text_color(rgb(theme::own()))
-                .e2e("svg", "mark")
-                .attr("viewBox", "48 182 416 154")
-                .attr("data-color", format!("{:06x}", theme::own())),
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(24.0))
+                .child(
+                    gpui::svg()
+                        .path("logo-tight.svg")
+                        .w(px(width))
+                        .h(px(h))
+                        .flex_none()
+                        .text_color(rgb(theme::own()))
+                        .e2e("svg", "mark")
+                        .attr("viewBox", "48 182 416 154")
+                        .attr("data-color", format!("{:06x}", theme::own())),
+                ),
         )
         .child(
             div()
                 .flex()
+                .items_center()
+                .h(px(24.0))
                 .child(
                     div()
                         .child(t("Morpheus"))
@@ -354,7 +364,7 @@ pub fn brand(size: f32) -> AnyElement {
                 .child(
                     div()
                         .ml(px(2.0))
-                        .mb(px(0.9 * 0.5 * size))
+                        .mb(px(0.4 * size))
                         .font_family("Inter")
                         .font_weight(FontWeight::MEDIUM)
                         .text_size(px(0.5 * size))

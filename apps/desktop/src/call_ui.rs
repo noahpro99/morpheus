@@ -118,6 +118,7 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
         .is_some_and(|c| c.room_id == room.id && !c.connected);
     let in_this = shell.calls.in_call(&room.id);
     let me = shell.session.as_ref().and_then(|s| s.user_id());
+    let server_has_me = me.as_ref().is_some_and(|m| room.call_participants.contains(m));
     // Just hung up: the server has not said so yet, the list already does.
     let participants = shell.call_shown(room);
     if participants.is_empty() && !in_this {
@@ -131,7 +132,18 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
         .map(|c| c.speaking.clone())
         .unwrap_or_default();
     let (id, name) = (room.id.clone(), room.name.clone());
-    let rows = listed(&participants, joining, me.as_ref())
+    let must_show_me = in_this || joining;
+    let is_connecting = joining || (in_this && !server_has_me);
+    let mut people = participants;
+    if must_show_me && let Some(me) = me.as_ref() && !people.contains(me) {
+        people.push(me.clone());
+    }
+    let rows = people
+        .into_iter()
+        .map(|user| {
+            let connecting = is_connecting && me.as_ref() == Some(&user);
+            (user, connecting)
+        })
         .into_iter()
         .map(|(user, connecting)| {
             let name = shown(shell, &user);

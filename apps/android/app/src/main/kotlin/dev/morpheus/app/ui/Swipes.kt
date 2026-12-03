@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.activity.BackEventCompat
 import kotlinx.coroutines.launch
 
 /** The speed of a drag, so a quick flick commits a swipe whatever its length (the rule is view-model list_swipes, #486). */
@@ -129,6 +131,22 @@ fun SwipeBack(
     val haptic = androidx.compose.ui.platform.LocalView.current
     val drag = remember { SwipeDrag(haptic) }
     val dispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    PredictiveBackHandler(enabled = true) { progress: kotlinx.coroutines.flow.Flow<BackEventCompat> ->
+        try {
+            var lastEdge = BackEventCompat.EDGE_LEFT
+            progress.collect { backEvent ->
+                lastEdge = backEvent.swipeEdge
+                val direction = if (backEvent.swipeEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+                offset.snapTo(direction * width * backEvent.progress)
+            }
+            val direction = if (lastEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+            offset.animateTo(direction * width, Motion.release())
+            if (direction < 0f && next != null) onNext() else dispatcher?.onBackPressed()
+            offset.snapTo(0f)
+        } catch (_: kotlinx.coroutines.CancellationException) {
+            offset.animateTo(0f, Motion.release())
+        }
+    }
     Box(
         modifier
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
@@ -136,13 +154,17 @@ fun SwipeBack(
                 detectHorizontalDragGestures(
                     onDragStart = { drag.start(offset.value) },
                     onDragEnd = {
-                        // Decided from the drag's own distance, not from the drawn position (that lags the finger by a frame).
                         val goes = drag.commits(width)
                         val side = drag.total
                         scope.launch {
                             if (goes) {
-                                offset.animateTo(if (side < 0f) -width else width, Motion.release())
-                                if (side < 0f && next != null) onNext() else dispatcher?.onBackPressed()
+                                if (side < 0f && next != null) {
+                                    offset.animateTo(-width, Motion.release())
+                                    onNext()
+                                } else {
+                                    dispatcher?.onBackPressed()
+                                    offset.animateTo(if (side < 0f) -width else width, Motion.release())
+                                }
                                 offset.snapTo(0f)
                             } else offset.animateTo(0f, Motion.release())
                         }

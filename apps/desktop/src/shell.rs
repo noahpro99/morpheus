@@ -246,6 +246,7 @@ pub struct Shell {
     pub pending_dm: Option<OwnedRoomId>,
     /// The inbox panel, shown or not, and where its keys go.
     pub inbox_open: bool,
+    pub inbox_selected: Option<usize>,
     /// The first key of a two-key vim command (`g` of `gg`, `d` of `dd`) in
     /// the timeline.
     pub vim_pending: Option<char>,
@@ -641,6 +642,7 @@ impl Shell {
             friends_page: None,
             pending_dm: None,
             inbox_open: false,
+            inbox_selected: None,
             vim_pending: None,
             ask_tick: false,
             ask_scope: None,

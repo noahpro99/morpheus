@@ -115,6 +115,7 @@ impl Shell {
 
     pub fn toggle_inbox(&mut self, cx: &mut Context<Self>) {
         self.inbox_open = !self.inbox_open;
+        self.inbox_selected = None;
         self.inbox_take_focus = self.inbox_open;
         cx.notify();
     }
@@ -122,6 +123,7 @@ impl Shell {
     fn close_inbox(&mut self, cx: &mut Context<Self>) {
         if self.inbox_open {
             self.inbox_open = false;
+            self.inbox_selected = None;
             cx.notify();
         }
     }
@@ -415,12 +417,65 @@ pub fn inbox(
         .iter()
         .map(crate::streamer::invite)
         .collect();
+    let mentions: Vec<_> = crate::view_model::notices::recent_mentions(
+        &shell
+            .notices
+            .iter()
+            .filter(|n| {
+                !crate::locks::is_locked(&n.room_id) && !shell.seen_mentions.contains(&n.event_id)
+            })
+            .cloned()
+            .collect::<Vec<_>>(),
+    )
+    .into_iter()
+    .cloned()
+    .collect();
+
+    let mut targets: Vec<RoomSummary> = Vec::new();
+    for room in &pending {
+        targets.push(room.clone());
+    }
+    for notice in &mentions {
+        if let Some(room) = shell.rooms.iter().find(|r| r.id == notice.room_id).cloned() {
+            targets.push(room);
+        }
+    }
+    for room in &items {
+        targets.push(room.clone());
+    }
+    let total = targets.len();
+
     let mut panel = div()
         .id("inbox-panel")
         .track_focus(&focus)
-        .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-            if event.keystroke.key == "escape" {
-                this.close_inbox(cx);
+        .on_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
+            match event.keystroke.key.as_str() {
+                "escape" => this.close_inbox(cx),
+                "down" | "arrow_down" => {
+                    if total > 0 {
+                        this.inbox_selected = match this.inbox_selected {
+                            None => Some(0),
+                            Some(idx) => Some((idx + 1).min(total - 1)),
+                        };
+                        cx.notify();
+                    }
+                }
+                "up" | "arrow_up" => {
+                    if total > 0 {
+                        this.inbox_selected = match this.inbox_selected {
+                            None => None,
+                            Some(0) => None,
+                            Some(idx) => Some(idx.saturating_sub(1)),
+                        };
+                        cx.notify();
+                    }
+                }
+                "enter" => {
+                    if let Some(idx) = this.inbox_selected && let Some(room) = targets.get(idx).cloned() {
+                        this.open_from_inbox(&room, cx);
+                    }
+                }
+                _ => {}
             }
         }))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -475,6 +530,7 @@ pub fn inbox(
         );
     }
     panel = panel.child(header.e2e("header", "inbox-header"));
+    let mut nav_idx = 0usize;
     if !pending.is_empty() {
         panel = panel.child(
             div()
@@ -489,6 +545,8 @@ pub fn inbox(
                 .text(t("Invites")),
         );
         for room in &pending {
+            let selected = shell.inbox_selected == Some(nav_idx);
+            nav_idx += 1;
             let (open, accept, decline) = (room.clone(), room.id.clone(), room.id.clone());
             let name_line = format!("{} {}", room.name, invites::from_line(room));
             panel = panel.child(
@@ -501,6 +559,7 @@ pub fn inbox(
                     .px(px(10.0))
                     .py(px(8.0))
                     .rounded(px(theme::RADIUS_SM))
+                    .when(selected, |d| d.bg(rgba(theme::bg_selected())))
                     .hover(|s| s.bg(rgba(theme::bg_hover())))
                     .child(
                         div()
@@ -582,6 +641,8 @@ pub fn inbox(
         );
         for (index, notice) in mentions.into_iter().enumerate() {
             let room = shell.rooms.iter().find(|r| r.id == notice.room_id).cloned();
+            let selected = shell.inbox_selected == Some(nav_idx);
+            nav_idx += 1;
             let room_name = if room.as_ref().is_some_and(|r| r.is_dm) {
                 crate::streamer::name(&notice.room_name)
             } else {
@@ -602,6 +663,7 @@ pub fn inbox(
                 .py(px(8.0))
                 .rounded(px(theme::RADIUS_SM))
                 .cursor_pointer()
+                .when(selected, |d| d.bg(rgba(theme::bg_selected())))
                 .hover(|s| s.bg(rgba(theme::bg_hover())))
                 .child(
                     div()
@@ -638,6 +700,8 @@ pub fn inbox(
         );
     }
     for room in items {
+        let selected = shell.inbox_selected == Some(nav_idx);
+        nav_idx += 1;
         let status = ItemStatus::of(&room);
         let text = status.text();
         let name = invites::item_name(&room);
@@ -672,6 +736,7 @@ pub fn inbox(
                 .py(px(8.0))
                 .rounded(px(theme::RADIUS_SM))
                 .cursor_pointer()
+                .when(selected, |d| d.bg(rgba(theme::bg_selected())))
                 .hover(|s| s.bg(rgba(theme::bg_hover())))
                 .child(
                     div()

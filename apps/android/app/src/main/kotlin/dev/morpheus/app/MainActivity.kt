@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
         // Nothing here waits for the Rust core (it starts on a thread of its own, see MorpheusApp): the model is
         // made when the first frame composes, by when the core is usually up (#317).
         dev.morpheus.app.ui.MaterialYou.refresh(this)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(dev.morpheus.app.ui.Palette.Background.toArgb()))
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.LaunchedEffect(light) {
                 if (light == appliedLight[0]) return@LaunchedEffect
                 appliedLight[0] = light
+                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(dev.morpheus.app.ui.Palette.Background.toArgb()))
                 val bars = if (light) SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) else SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }

@@ -852,16 +852,25 @@ impl Sound {
     /// fading.
     pub fn samples(self) -> Vec<i16> {
         let mut samples: Vec<i16> = Vec::new();
-        for &(freq, ms) in self.notes() {
+        let notes = self.notes();
+        for (idx, &(freq, ms)) in notes.iter().enumerate() {
+            let is_last = idx + 1 == notes.len();
             let n = (SOUND_RATE * ms / 1000) as usize;
+            let release_samples = (SOUND_RATE * 20 / 1000) as usize;
             for i in 0..n {
                 let t = i as f32 / SOUND_RATE as f32;
                 // A quick attack (no click), then a bell's decay.
                 let attack = (i as f32 / 120.0).min(1.0);
                 let decay = (-t * 9.0).exp();
+                let release = if is_last && i + release_samples > n {
+                    let left = (n - i) as f32 / release_samples as f32;
+                    0.5 - 0.5 * (std::f32::consts::PI * left).cos()
+                } else {
+                    1.0
+                };
                 let tone = (t * freq * std::f32::consts::TAU).sin()
                     + 0.3 * (t * freq * 2.0 * std::f32::consts::TAU).sin();
-                samples.push((tone * attack * decay * 6_000.0) as i16);
+                samples.push((tone * attack * decay * release * 6_000.0) as i16);
             }
         }
         samples

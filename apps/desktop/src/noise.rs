@@ -85,7 +85,10 @@ impl Shell {
     /// left), or closed if open.
     pub fn toggle_noise_card(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         self.calls.noise_card = match self.calls.noise_card {
-            Some(_) => None,
+            Some(_) => {
+                self.set_mic_test(false, cx);
+                None
+            }
             None => Some(at),
         };
         cx.notify();
@@ -93,6 +96,7 @@ impl Shell {
 
     pub fn close_noise_card(&mut self, cx: &mut Context<Self>) {
         if self.calls.noise_card.take().is_some() {
+            self.set_mic_test(false, cx);
             cx.notify();
         }
     }
