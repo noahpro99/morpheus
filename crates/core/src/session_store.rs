@@ -541,8 +541,13 @@ impl KeyringStore {
     ) -> Result<T> {
         match op(self.vault) {
             Ok(value) => Ok(value),
-            Err(why) if self.forced => Err(Error::Other(format!("OS keyring: {why}"))),
-            Err(_) => on_file(&self.file),
+            Err(why) if self.forced && !why.contains("no default store") && !why.contains("No default store") => {
+                Err(Error::Other(format!("OS keyring: {why}")))
+            }
+            Err(why) => {
+                tracing::warn!(error = %why, "Keyring unavailable, using file store");
+                on_file(&self.file)
+            }
         }
     }
 }
