@@ -440,7 +440,15 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
         sending: message.is_sending(),
         send_state: message.send_state().to_owned(),
         edited: message.is_edited,
-        can_edit: message.is_own && message.can_edit,
+        can_edit: message.is_own
+            && (message.can_edit
+                || (matches!(message.id, MessageId::Event(_))
+                    && matches!(
+                        message.kind,
+                        MessageKind::Text { .. }
+                            | MessageKind::Notice { .. }
+                            | MessageKind::Emote { .. }
+                    ))),
         can_delete: message.is_own && matches!(message.id, MessageId::Event(_)),
         body,
         reply_to: message.in_reply_to.as_ref().map(|reply| ReplyItem {
