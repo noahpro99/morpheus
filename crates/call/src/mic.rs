@@ -2484,6 +2484,91 @@ mod flow {
         assert!(frame.iter().zip(&before).all(|(a, b)| a.abs() <= b.abs()));
     }
 
+    #[test]
+    fn playback_decays_on_momentary_underrun_and_stops_on_sustained_underrun() {
+        let queue: Arc<Mutex<VecDeque<f32>>> = Arc::default();
+        let counters = Arc::new(Counters::default());
+        let mut playback = Playback::new(queue.clone(), SAMPLE_RATE).counting(counters.clone());
+
+        // Push enough to satisfy PREFILL (needed ~481 + PREFILL 960 = ~1441)
+        {
+            let mut q = queue.lock().unwrap();
+            q.extend(std::iter::repeat_n(0.5f32, 2000));
+        }
+
+        // Pull 480: playing starts, outputs 0.5
+        let out = playback.pull(480).to_vec();
+        assert!(playback.playing);
+        assert!((out[0] - 0.5).abs() < 1e-4);
+
+        // Queue now has 2000 - 480 = 1520 samples left.
+        // Drain almost everything, leaving only 100 samples
+        {
+            let mut q = queue.lock().unwrap();
+            q.drain(..1420);
+            assert_eq!(q.len(), 100);
+        }
+
+        // Pull 480: runs out at sample 100, then decays smoothly
+        let out = playback.pull(480).to_vec();
+        assert_eq!(counters.underruns.load(Ordering::Relaxed), 1);
+        // Momentary underrun: playing should STILL be true!
+        assert!(playback.playing, "momentary underrun does not stop playback");
+        // Samples before sample 100 are ~0.5
+        assert!((out[90] - 0.5).abs() < 1e-4);
+        // After sample 100, samples decay
+        assert!(out[150] < 0.5);
+        assert!(out[479] < out[150]);
+        assert!(out[479] > 0.0);
+
+        // Next callback audio arrives again: since playing was still true, it plays immediately!
+        {
+            let mut q = queue.lock().unwrap();
+            q.extend(std::iter::repeat_n(0.8f32, 480));
+        }
+        let out = playback.pull(480).to_vec();
+        assert!(playback.playing);
+        assert!((out[0] - 0.8).abs() < 1e-4, "plays immediately on next callback without waiting for prefill");
+
+        // Now simulate sustained underrun: empty queue for 5 consecutive pulls
+        for _ in 0..4 {
+            let _ = playback.pull(480);
+            assert!(playback.playing);
+        }
+        // 5th consecutive pull should transition to playing = false
+        let _ = playback.pull(480);
+        assert!(!playback.playing, "sustained underrun stops playback");
+    }
+
+    #[test]
+    fn playback_trims_gently_when_over_60ms_behind() {
+        let queue: Arc<Mutex<VecDeque<f32>>> = Arc::default();
+        let counters = Arc::new(Counters::default());
+        let mut playback = Playback::new(queue.clone(), SAMPLE_RATE).counting(counters.clone());
+
+        // Start playback with 80 ms of audio (3840 samples)
+        {
+            let mut q = queue.lock().unwrap();
+            q.extend(std::iter::repeat_n(0.1f32, 8 * FRAME));
+        }
+        let _ = playback.pull(FRAME);
+        assert!(playback.playing);
+
+        // Keep queue at 70 ms (3360 samples, which is > 60ms + 5ms = 3120) across 50 pulls
+        for _ in 0..50 {
+            {
+                let mut q = queue.lock().unwrap();
+                while q.len() < 8 * FRAME {
+                    q.push_back(0.1f32);
+                }
+            }
+            let _ = playback.pull(FRAME);
+        }
+        // Over WINDOW callbacks, it should have gently trimmed FRAME / 2 (240 samples), NOT dumped down to 15 ms!
+        let trimmed = counters.trimmed.load(Ordering::Relaxed);
+        assert_eq!(trimmed, (FRAME / 2) as u64, "gently trimmed exactly FRAME / 2");
+    }
+
     /// The real microphone (and speaker, played silently) for 10 s, as the
     /// mic test in a call runs it: a 10 ms frame reaches the call every 10
     /// ms, none lost or doubled, and the playback never runs dry.
