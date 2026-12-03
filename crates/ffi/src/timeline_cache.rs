@@ -149,6 +149,14 @@ fn row_of(row: &TimelineRow) -> Row {
                     text: text.clone(),
                     segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone() }).collect(),
                 },
+                MessageBody::Notice { text, segments } => Body::Text {
+                    text: text.clone(),
+                    segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone() }).collect(),
+                },
+                MessageBody::Emote { text, segments } => Body::Text {
+                    text: text.clone(),
+                    segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone() }).collect(),
+                },
                 MessageBody::Image { image } => Body::Other { summary: image.caption.clone() },
                 MessageBody::File { file } => Body::Other { summary: file.name.clone() },
                 MessageBody::Other { summary } => Body::Other { summary: summary.clone() },

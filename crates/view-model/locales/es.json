@@ -1010,5 +1010,14 @@
   "New name": "Nombre nuevo",
   "Emoji renamed.": "Emoji renombrado.",
   "Name for the new emoji": "Nombre del emoji nuevo",
-  "You reacted": "Has reaccionado"
+  "You reacted": "Has reaccionado",
+  "What's new in this version": "Novedades de esta versión",
+  "See what's new in this version, with highlights and changes.": "Consulta las novedades de esta versión, con aspectos destacados y cambios.",
+  "What's new": "Novedades",
+  "Update available": "Actualización disponible",
+  "Morpheus %{version} is available.": "Morpheus %{version} está disponible.",
+  "Open %{app}": "Abrir %{app}",
+  "Install ObtainX": "Instalar ObtainX",
+  "Or download APK directly": "O descargar APK directamente",
+  "See what changed in this version": "Ver los cambios de esta versión"
 }

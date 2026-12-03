@@ -15,6 +15,8 @@ pub fn transcript_of(messages: Vec<MessageItem>) -> String {
             reply_to: m.reply_to.as_ref().and_then(|r| r.sender_name.clone()),
             body: match &m.body {
                 MessageBody::Text { text, .. } => Body::Text(text.clone()),
+                MessageBody::Notice { text, .. } => Body::Text(text.clone()),
+                MessageBody::Emote { text, .. } => Body::Text(text.clone()),
                 MessageBody::Image { image } => Body::Image(image.caption.clone()),
                 MessageBody::File { file } if file.kind == FileKind::File => Body::File(file.name.clone()),
                 MessageBody::File { file } if file.kind == FileKind::Video => Body::Video(file.name.clone()),

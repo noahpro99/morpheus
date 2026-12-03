@@ -47,10 +47,16 @@ internal fun richOf(lines: List<RichLine>, quoteColour: androidx.compose.ui.grap
                 append("———")
                 return@forEachIndexed
             }
+            if (line.quote > 0u) {
+                pushStyle(SpanStyle(color = quoteColour, fontStyle = FontStyle.Italic))
+                append("| ".repeat(line.quote.toInt()))
+            }
             if (line.indent > 0u) append("  ".repeat((line.indent - 1u).toInt()))
             val marker = line.marker
             if (marker != null) append("$marker ") else if (line.indent > 0u) append("   ")
-            if (line.quote > 0u) pushStyle(SpanStyle(color = quoteColour, fontStyle = FontStyle.Italic))
+            if (line.kind == RichKind.CODE) {
+                pushStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBackground))
+            }
             for (run in line.runs) {
                 val emote = run.emote
                 if (emote != null) {
@@ -66,7 +72,7 @@ internal fun richOf(lines: List<RichLine>, quoteColour: androidx.compose.ui.grap
                     fontWeight = if (run.bold || run.mention) FontWeight.Bold else null,
                     fontStyle = if (run.italic) FontStyle.Italic else null,
                     textDecoration = if (decoration == TextDecoration.None) null else decoration,
-                    fontFamily = if (run.code) FontFamily.Monospace else null,
+                    fontFamily = if (run.code || line.kind == RichKind.CODE) FontFamily.Monospace else null,
                     background = if (run.code || line.kind == RichKind.CODE) codeBackground else androidx.compose.ui.graphics.Color.Unspecified,
                     color = when {
                         run.link != null || run.mention -> linkColour
@@ -78,6 +84,7 @@ internal fun richOf(lines: List<RichLine>, quoteColour: androidx.compose.ui.grap
                 withStyle(style) { append(run.text) }
                 if (run.link != null && !run.mention) pop()
             }
+            if (line.kind == RichKind.CODE) pop()
             if (line.quote > 0u) pop()
         }
     }

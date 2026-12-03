@@ -47,13 +47,28 @@ private const val LINK = LINK_TAG
 
 /** A message's text with its links drawn as links: a tap on one opens it, a tap elsewhere offers the message's actions. */
 @Composable
-fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false, sendState: String = "", maxLines: Int = Int.MAX_VALUE, lines: List<uniffi.morpheus_ffi.RichLine> = emptyList()) {
+fun LinkedText(
+    body: MessageBody,
+    edited: Boolean,
+    sending: Boolean = false,
+    sendState: String = "",
+    maxLines: Int = Int.MAX_VALUE,
+    lines: List<uniffi.morpheus_ffi.RichLine> = emptyList(),
+    color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+    italic: Boolean = false,
+) {
     val context = LocalContext.current
     val scheme = Palette.scheme
     val rich = remember(lines, scheme) { if (lines.isEmpty()) null else richOf(lines, Palette.Muted, Palette.Raised, Palette.Accent, Palette.Muted) }
+    val segments = when (body) {
+        is MessageBody.Text -> body.segments
+        is MessageBody.Notice -> body.segments
+        is MessageBody.Emote -> body.segments
+        else -> emptyList()
+    }
     val text = rich?.text ?: remember(body, edited) {
         buildAnnotatedString {
-            for (segment in body.segments) {
+            for (segment in segments) {
                 if (segment.url != null) {
                     pushStringAnnotation(LINK, segment.url!!)
                     withStyle(SpanStyle(color = Palette.Accent, textDecoration = TextDecoration.Underline)) { append(segment.text) }
@@ -65,9 +80,13 @@ fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false
             if (edited) append("  (edited)")
         }
     }
-    val linked = if (rich != null) text.getStringAnnotations(LINK, 0, text.length).isNotEmpty() else body.segments.any { it.url != null }
+    val linked = if (rich != null) text.getStringAnnotations(LINK, 0, text.length).isNotEmpty() else segments.any { it.url != null }
+    val baseStyle = MaterialTheme.typography.bodyLarge.copy(
+        color = if (color != androidx.compose.ui.graphics.Color.Unspecified) color else androidx.compose.ui.graphics.Color.Unspecified,
+        fontStyle = if (italic) FontStyle.Italic else null,
+    )
     if (!linked) {
-        Text(text, Modifier.semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), style = MaterialTheme.typography.bodyLarge, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Text(text, Modifier.semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         return
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -92,7 +111,7 @@ fun LinkedText(body: MessageBody.Text, edited: Boolean, sending: Boolean = false
             .testTag("msg-body"),
         inlineContent = rich?.inline ?: emptyMap(),
         onTextLayout = { layout = it },
-        style = MaterialTheme.typography.bodyLarge,
+        style = baseStyle,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )

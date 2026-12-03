@@ -46,11 +46,39 @@ pub fn estimated_lines(blocks: &[Block]) -> usize {
 
 /// `Some` when a message made of `blocks` is drawn collapsed.
 pub fn collapse(blocks: &[Block]) -> Option<Collapse> {
-    let lines = estimated_lines(blocks);
-    (lines > COLLAPSE_LINES).then_some(Collapse {
+    collapse_with_cols(blocks, WRAP_COLS)
+}
+
+/// `Some` when a message made of `blocks` is drawn collapsed, with a custom wrap column count (e.g. for mobile).
+pub fn collapse_with_cols(blocks: &[Block], wrap_cols: usize) -> Option<Collapse> {
+    let lines = estimated_lines_with_cols(blocks, wrap_cols);
+    let collapse_lines = if wrap_cols <= 40 { 15 } else { COLLAPSE_LINES };
+    let shown_lines = if wrap_cols <= 40 { 8 } else { SHOWN_LINES };
+    (lines > collapse_lines).then_some(Collapse {
         lines,
-        shown: SHOWN_LINES,
+        shown: shown_lines,
     })
+}
+
+/// Lines `text` takes with custom cols: each line break starts one, a long line wraps.
+fn text_lines_with_cols(text: &str, wrap_cols: usize) -> usize {
+    text.split('\n')
+        .map(|line| line.chars().count().div_ceil(wrap_cols).max(1))
+        .sum()
+}
+
+/// The lines the blocks take, as estimated with custom cols.
+pub fn estimated_lines_with_cols(blocks: &[Block], wrap_cols: usize) -> usize {
+    blocks
+        .iter()
+        .map(|block| match block {
+            Block::Para(para) => text_lines_with_cols(&para.text, wrap_cols),
+            Block::Pre(code) => text_lines_with_cols(code.trim_end_matches('\n'), wrap_cols),
+            Block::Quote(inner) => estimated_lines_with_cols(inner, wrap_cols),
+            Block::List { items, .. } => items.iter().map(|item| estimated_lines_with_cols(item, wrap_cols)).sum(),
+            Block::Rule => 1,
+        })
+        .sum()
 }
 
 #[cfg(test)]

@@ -366,7 +366,11 @@ private fun PinnedPage(app: AppModel, page: PageRequest) {
 private fun FullMessagePage(app: AppModel, page: PageRequest) {
     val message = page.message
     PageFrame(app, message?.senderName ?: "Message", "page-full-message") {
-        (message?.body as? uniffi.morpheus_ffi.MessageBody.Text)?.let { LinkedText(it, message?.edited == true, sending = false, lines = message?.lines ?: emptyList()) }
+        message?.body?.let {
+            val color = if (it is MessageBody.Notice) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified
+            val italic = it is MessageBody.Emote
+            LinkedText(it, message.edited, sending = false, lines = message.lines, color = color, italic = italic)
+        }
     }
 }
 

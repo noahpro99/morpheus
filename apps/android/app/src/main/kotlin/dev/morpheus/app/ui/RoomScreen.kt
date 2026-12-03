@@ -311,6 +311,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
 
 private fun summary(body: MessageBody): String = when (body) {
     is MessageBody.Text -> body.text
+    is MessageBody.Notice -> body.text
+    is MessageBody.Emote -> body.text
     is MessageBody.Image -> body.image.caption
     is MessageBody.File -> body.file.name
     is MessageBody.Other -> body.summary
@@ -605,6 +607,20 @@ private fun MessageRow(
                         TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
                     }
                 }
+                is MessageBody.Notice -> {
+                    val shown = message.collapsedLines
+                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (shown != null) {
+                        TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
+                    }
+                }
+                is MessageBody.Emote -> {
+                    val shown = message.collapsedLines
+                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, italic = true)
+                    if (shown != null) {
+                        TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
+                    }
+                }
                 is MessageBody.Other -> {
                     if (isCall) {
                         val isEnded = message.call?.ended ?: (message.state?.kind == "call-ended")
@@ -776,6 +792,7 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
             .padding(top = 4.dp)
             .widthIn(max = 280.dp)
             .aspectRatio(ratio.coerceIn(0.4f, 3f))
+            .clip(shape)
             .pointerInput(body.media.key()) { detectTapGestures(onLongPress = { onLongPress() }) { onImage(body.media) } }
             .semantics { onClick("Open picture") { onImage(body.media); true } }
             .testTag("msg-image")

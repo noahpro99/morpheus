@@ -175,10 +175,20 @@ pub struct FileBody {
 /// What a message says.
 #[derive(uniffi::Enum)]
 pub enum MessageBody {
-    /// Plain text (a notice or an emote too).
+    /// Plain text.
     Text {
         text: String,
         /// The text cut into plain runs and links (`url` set), for drawing.
+        segments: Vec<TextSegment>,
+    },
+    /// A notice (`m.notice`).
+    Notice {
+        text: String,
+        segments: Vec<TextSegment>,
+    },
+    /// An emote (`m.emote`).
+    Emote {
+        text: String,
         segments: Vec<TextSegment>,
     },
     /// A picture. One record, so a new field never changes the variant's shape in Swift or Kotlin.
@@ -329,20 +339,38 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             height: *height,
             duration_ms: duration.map(|d| d.as_millis() as u64),
         } },
-        kind => match kind.plain_body() {
-            Some(text) => MessageBody::Text {
-                text: text.to_owned(),
-                segments: morpheus_view_model::linkify::segments(text)
-                    .into_iter()
-                    .map(|segment| match segment {
-                        morpheus_view_model::linkify::Segment::Text(text) => TextSegment { text, url: None },
-                        morpheus_view_model::linkify::Segment::Link { text, url } => TextSegment { text, url: Some(url) },
-                    })
-                    .collect(),
-            },
-            None => MessageBody::Other {
-                summary: kind.summary(),
-            },
+        MessageKind::Notice { body, .. } => MessageBody::Notice {
+            text: body.clone(),
+            segments: morpheus_view_model::linkify::segments(body)
+                .into_iter()
+                .map(|segment| match segment {
+                    morpheus_view_model::linkify::Segment::Text(text) => TextSegment { text, url: None },
+                    morpheus_view_model::linkify::Segment::Link { text, url } => TextSegment { text, url: Some(url) },
+                })
+                .collect(),
+        },
+        MessageKind::Emote { body, .. } => MessageBody::Emote {
+            text: body.clone(),
+            segments: morpheus_view_model::linkify::segments(body)
+                .into_iter()
+                .map(|segment| match segment {
+                    morpheus_view_model::linkify::Segment::Text(text) => TextSegment { text, url: None },
+                    morpheus_view_model::linkify::Segment::Link { text, url } => TextSegment { text, url: Some(url) },
+                })
+                .collect(),
+        },
+        MessageKind::Text { body, .. } => MessageBody::Text {
+            text: body.clone(),
+            segments: morpheus_view_model::linkify::segments(body)
+                .into_iter()
+                .map(|segment| match segment {
+                    morpheus_view_model::linkify::Segment::Text(text) => TextSegment { text, url: None },
+                    morpheus_view_model::linkify::Segment::Link { text, url } => TextSegment { text, url: Some(url) },
+                })
+                .collect(),
+        },
+        kind => MessageBody::Other {
+            summary: kind.summary(),
         },
     };
     MessageItem {
@@ -395,8 +423,8 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             latest: morpheus_view_model::threads::chip_latest(t),
         }),
         mentions_me: message.mentions_me && !message.is_own,
-        collapsed_lines: if matches!(message.kind, MessageKind::Text { .. }) {
-            morpheus_view_model::long_message::collapse(&row.blocks).map(|c| c.shown as u32)
+        collapsed_lines: if matches!(message.kind, MessageKind::Text { .. } | MessageKind::Notice { .. } | MessageKind::Emote { .. }) {
+            morpheus_view_model::long_message::collapse_with_cols(&row.blocks, 38).map(|c| c.shown as u32)
         } else {
             None
         },
