@@ -185,11 +185,11 @@ impl AssetSource for Assets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
         Ok(match path {
             "logo.svg" => Some(Cow::Borrowed(
-                include_bytes!("../../../crates/ui/assets/logo.svg").as_slice(),
+                include_bytes!("../assets/logo.svg").as_slice(),
             )),
             // The glasses only, as the site's wordmark crops them.
             "logo-tight.svg" => Some(Cow::Owned(
-                include_str!("../../../crates/ui/assets/logo.svg")
+                include_str!("../assets/logo.svg")
                     .replacen("viewBox=\"0 0 512 512\"", "viewBox=\"48 182 416 154\"", 1)
                     .into_bytes(),
             )),
