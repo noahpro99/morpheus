@@ -24,7 +24,7 @@ use crate::{
     theme,
     view_model::{
         calls::{
-            CARD_RATIO, CallState, Card, VideoFeed, card_avatar_size, card_picture_bucket, card_width, default_stage_height, grid_card_size, focus_layout, focused_card,
+            CARD_RATIO, CallState, Card, VideoFeed, card_avatar_size, card_picture_bucket, card_width, default_stage_height, grid_card_size, grid_layout, focus_layout, focused_card,
             Mark, is_unwatched, listed, marks, media_of, tiles, toggled_focus,
         },
         nicknames::shown_name,
@@ -1807,7 +1807,10 @@ fn stage_body(
     let invite = alone.then_some((&call.room_id, direct));
     // The stage's inner size as last painted: cards are as big as lets all fit.
     let measured = shell.calls.stage_measure.get();
-    let card_w = card_width(count + usize::from(alone), measured.0, measured.1);
+    let total_cards = count + usize::from(alone);
+    let grid = grid_layout(total_cards, measured.0, measured.1);
+    let card_w = grid.tile_w;
+    let across = grid.across.max(1);
     let (children, focused) = cards(
         shell,
         cx,
@@ -1855,27 +1858,56 @@ fn stage_body(
             .border_b_1()
             .border_color(rgba(theme::bg_selected()))
     };
-    let area = div()
-        .relative()
-        .flex_1()
-        .min_h_0()
-        .flex()
-        .flex_wrap()
-        .justify_center()
-        .content_center()
-        .gap(px(8.0))
-        .overflow_hidden()
-        .when(focused, |d| d.flex_col().flex_nowrap().justify_start())
-        .child(probe)
-        .children(children)
-        .e2e(
-            "div",
-            if focused {
-                "call-cards focused"
-            } else {
-                "call-cards"
-            },
-        );
+    let area = if focused {
+        div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .flex_nowrap()
+            .justify_start()
+            .gap(px(8.0))
+            .overflow_hidden()
+            .child(probe)
+            .children(children)
+            .e2e("div", "call-cards focused")
+    } else {
+        let mut col = div()
+            .relative()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .justify_center()
+            .content_center()
+            .gap(px(8.0))
+            .overflow_hidden()
+            .child(probe);
+        let mut rows: Vec<Vec<AnyElement>> = Vec::new();
+        let mut current_row: Vec<AnyElement> = Vec::with_capacity(across);
+        for child in children {
+            current_row.push(child);
+            if current_row.len() == across {
+                rows.push(std::mem::take(&mut current_row));
+            }
+        }
+        if !current_row.is_empty() {
+            rows.push(current_row);
+        }
+        for row in rows {
+            col = col.child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .justify_center()
+                    .items_center()
+                    .gap(px(8.0))
+                    .children(row),
+            );
+        }
+        col.e2e("div", "call-cards")
+    };
     stage
         .child(area)
         .child(stage_controls(shell, cx, call))
