@@ -290,6 +290,7 @@ mod device_tests {
 
 /// The cameras that can give YUYV (webcams; not the infrared ones beside
 /// them), by device path and name.
+#[allow(clippy::items_after_test_module)]
 pub(crate) fn list() -> Vec<crate::imp::CameraDevice> {
     let Ok(devices) = linuxvideo::list() else {
         return Vec::new();

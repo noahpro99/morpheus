@@ -129,6 +129,7 @@ impl Gate {
     /// The level of the frame just captured. Returns whether the gate is
     /// open for the frame [`LOOKAHEAD`] frames before it (everything is open
     /// until there are that many). The voice must be delayed by as much.
+    #[allow(dead_code)]
     pub fn push(&mut self, level: f32, impulsive: bool) -> Verdict {
         self.push_features(level, impulsive, true)
     }

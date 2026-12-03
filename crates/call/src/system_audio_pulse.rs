@@ -389,6 +389,7 @@ fn is_discord_stream(names: &[String]) -> bool {
 }
 
 /// A message from the server.
+#[allow(clippy::large_enum_variant)]
 enum Message {
     /// Samples for a record stream.
     Data { channel: u32, bytes: Vec<u8> },

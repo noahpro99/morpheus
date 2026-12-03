@@ -358,7 +358,7 @@ pub(crate) async fn play_test_pattern(
         let frame = VideoFrame::new(VideoRotation::VideoRotation0, buffer);
         source.capture_frame(&frame);
         // The interface is shown fewer pictures than are sent.
-        if n % (fps / 15).max(1) == 0 {
+        if n.is_multiple_of((fps / 15).max(1)) {
             keep(pattern.key, &frame.buffer);
         }
         n = n.wrapping_add(1);

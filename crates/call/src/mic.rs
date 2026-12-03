@@ -2359,6 +2359,7 @@ mod flow {
     /// using it; elsewhere 48 kHz is asked for. A current format that will
     /// not do (not whole 10 ms, not samples we read) still gets 48 kHz.
     #[test]
+    #[allow(clippy::clone_on_copy)]
     fn macos_opens_a_device_at_the_rate_it_runs() {
         use cpal::{SampleFormat, SupportedBufferSize, SupportedStreamConfig, SupportedStreamConfigRange};
         let any = SupportedBufferSize::Range { min: 14, max: 4096 };

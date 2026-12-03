@@ -1,3 +1,5 @@
+#![cfg_attr(test, allow(clippy::expect_used, clippy::unwrap_used))]
+#![allow(clippy::chunks_exact_to_as_chunks)]
 //! Call media for Morpheus: a LiveKit room (the MatrixRTC transport; the
 //! core gets the URL and token) with this device's microphone in it and
 //! everyone else's audio coming out of the speakers.

@@ -1707,14 +1707,13 @@ impl Outgoing {
 
     async fn stop(self, room: &Room) {
         self.halt();
-        if let Some(sound) = &self.sound {
-            if let Err(err) = room
+        if let Some(sound) = &self.sound
+            && let Err(err) = room
                 .local_participant()
                 .unpublish_track(&sound.track.sid())
                 .await
-            {
-                debug!(%err, "unpublishing the screen's sound");
-            }
+        {
+            debug!(%err, "unpublishing the screen's sound");
         }
         if self.kind == VideoKind::Screen {
             crate::screen_audio::note_sent(None);
@@ -2802,7 +2801,8 @@ async fn aggregate(mut input: UnboundedReceiver<Speech>, out: UnboundedSender<Ca
 /// `echo`: what they say also goes to the echo canceller, as the speakers
 /// play it (a deafened track carries no frames, so nothing then).
 /// What each remote voice measured so far (frames heard, the loudest, whether the detector opened): for the tests' diagnostics.
-static VOICE_STATS: LazyLock<Mutex<std::collections::BTreeMap<String, (u64, f32, bool)>>> = LazyLock::new(Mutex::default);
+type VoiceStatMap = std::collections::BTreeMap<String, (u64, f32, bool)>;
+static VOICE_STATS: LazyLock<Mutex<VoiceStatMap>> = LazyLock::new(Mutex::default);
 
 /// `who frames=<n> max=<level> open=<bool>` for each remote voice being measured.
 pub fn voice_stats() -> String {

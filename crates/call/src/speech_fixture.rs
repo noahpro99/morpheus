@@ -119,7 +119,7 @@ pub fn noisy_speech(secs: usize, voice_gain: f32, noise_gain: f32) -> NoisySpeec
             hiss.set(4500.0 + 1500.0 * ((syllable / 2) % 2) as f32, 1500.0);
         }
         // Falling over the phrase, rising or falling over each syllable.
-        let lilt = if syllable % 3 == 0 { -1.0 } else { 1.0 };
+        let lilt = if syllable.is_multiple_of(3) { -1.0 } else { 1.0 };
         let f0 = 125.0
             + 35.0 * (1.0 - in_phrase / 1.4)
             + 12.0 * lilt * (std::f32::consts::PI * in_syllable / 0.2).sin();

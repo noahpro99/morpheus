@@ -132,6 +132,7 @@ pub fn applied_noise_suppression() -> Option<NoiseSuppression> {
 /// read once, so a change of mode applies from the next call (#434).
 static PLATFORM_APPLIED: AtomicU8 = AtomicU8::new(0);
 
+#[allow(dead_code)]
 pub(crate) fn note_platform_applied(on: Option<bool>) {
     PLATFORM_APPLIED.store(on.map_or(0, |on| if on { 2 } else { 1 }), Ordering::Relaxed);
 }

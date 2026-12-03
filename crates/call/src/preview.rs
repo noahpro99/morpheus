@@ -189,6 +189,7 @@ fn pretend_failure() -> Option<PreviewError> {
 
 /// Open the chosen camera and show it (the key it shows under comes back;
 /// see [`camera_preview_key`]). With a call's camera on, shows that.
+#[allow(clippy::manual_async_fn)]
 pub fn camera_preview_start() -> impl Future<Output = Result<&'static str, PreviewError>> + 'static {
     async move {
         runtime()
@@ -259,6 +260,7 @@ async fn open() -> Result<Own, PreviewError> {
 
 /// Stop the preview; the camera is let go when this is done. (A call's
 /// camera is not touched.)
+#[allow(clippy::manual_async_fn)]
 pub fn camera_preview_stop() -> impl Future<Output = ()> + 'static {
     async move {
         let _ = runtime()

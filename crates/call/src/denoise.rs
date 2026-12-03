@@ -13,6 +13,7 @@
 //! in.
 
 /// How late the cleaned voice comes out, in samples (30 ms).
+#[allow(dead_code)]
 pub const DELAY: usize = crate::noise::DFN_DELAY;
 
 use crate::noise::NoiseTuning;
@@ -29,8 +30,6 @@ pub const FRAME: usize = 480;
 
 /// After frames it missed, the model's next [`DELAY`] of output is of the
 /// frames before them (its look-ahead): not used.
-
-/// The suppressor, with its state (it follows the voice over time).
 pub struct Denoiser {
     model: df::tract::DfTract,
     /// Which model it is (the low-delay one only when its file was there).
