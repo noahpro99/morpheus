@@ -1122,6 +1122,14 @@ impl SettingsView {
                 ));
             }
         }
+        let whats_new_btn = button("whats-new-button", "What's new in this version", Kind::Secondary, "whats-new-button")
+            .child(icon("star", 16.0).text_color(rgb(theme::text())))
+            .child(t("What's new in this version"))
+            .on_click(cx.listener(|_, _, _, cx| {
+                cx.emit(crate::settings::WhatsNewRequested);
+            }))
+            .e2e("button", "secondary whats-new-button")
+            .text(t("What's new in this version"));
         let notes_link = button("patch-notes-link", "View release on GitHub", Kind::Secondary, "patch-notes-link")
             .child(icon("link", 16.0).text_color(rgb(theme::text())))
             .child(t("View release on GitHub"))
@@ -1156,11 +1164,11 @@ impl SettingsView {
             )
             .into_any_element(),
             section(
-                "Patch notes",
+                "What's new",
                 "patch-notes",
                 vec![
-                    crate::patch_notes::help_notes(),
-                    div().flex().child(notes_link).into_any_element(),
+                    muted(&t("See what's new in this version, with highlights and changes."), "muted").into_any_element(),
+                    div().flex().gap(px(10.0)).child(whats_new_btn).child(notes_link).into_any_element(),
                 ],
                 self.hl("patch-notes"),
             )

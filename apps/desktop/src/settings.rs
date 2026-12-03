@@ -125,6 +125,11 @@ pub struct NoiseModelChosen(pub morpheus_call::NoiseModel);
 
 impl EventEmitter<NoiseModelChosen> for SettingsView {}
 
+/// The "What's new" button in Help was clicked: the shell opens the What's New modal.
+pub struct WhatsNewRequested;
+
+impl EventEmitter<WhatsNewRequested> for SettingsView {}
+
 /// The Voice & Video page's Mic Test was started (true) or stopped; it
 /// also stops when the settings close.
 pub struct MicTest(pub bool);

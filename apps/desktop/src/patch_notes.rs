@@ -67,19 +67,6 @@ fn notes_element(key: &str) -> AnyElement {
     }
 }
 
-/// The Help page's Patch notes text (its link is built beside it).
-pub fn help_notes() -> AnyElement {
-    div()
-        .child(notes_element("help-notes"))
-        .e2e("div", "patch-notes")
-        .text(match NOTES.lock().as_deref() {
-            Ok(State::Ready { blocks, .. }) => rich::text_of(blocks),
-            Ok(State::Failed) => t(vm::UNAVAILABLE),
-            _ => t("Loading the patch notes…"),
-        })
-        .into_any_element()
-}
-
 pub fn release_page() -> String {
     page()
 }
