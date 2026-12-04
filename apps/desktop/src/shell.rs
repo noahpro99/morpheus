@@ -2010,7 +2010,7 @@ impl Render for Shell {
                     )
                     .child(room_list::render(self, cx)),
             )
-            .child(user_bar::render(self, cx));
+            .child(user_bar::render(self, window, cx));
         div()
             .size_full()
             .relative()
@@ -2231,7 +2231,7 @@ impl Render for Shell {
                                     .e2e("p", "muted"),
                             )
                             .e2e("div", "discover-sidebar");
-                        let bar = user_bar::render(self, cx);
+                        let bar = user_bar::render(self, window, cx);
                         d.child(
                             div()
                                 .flex()
@@ -2896,6 +2896,91 @@ mod widget_tests {
         cx.run_until_parked();
         redraw(cx);
         assert!(shell.read_with(cx, |s, _| s.menu.is_none()));
+    }
+
+    /// Issue #709: the account flyout opens upward by default and stays strictly
+    /// inside window bounds (top, bottom, right) even with many accounts listed.
+    #[gpui::test]
+    fn user_panel_account_flyout_stays_inside_window_bounds_and_opens_upward(
+        cx: &mut TestAppContext,
+    ) {
+        let (shell, cx) = open(cx, seeded());
+        let window_w = 1100.0;
+        let window_h = 720.0;
+        cx.simulate_resize(gpui::size(px(window_w), px(window_h)));
+        redraw(cx);
+
+        // Populate many accounts so the unconstrained flyout would extend beyond window height.
+        let mut accounts = Vec::new();
+        for i in 0..15 {
+            accounts.push(morpheus_core::SavedAccount {
+                key: format!("accounts/{i}"),
+                user_id: OwnedUserId::try_from(format!("@user{i}:example.org")).expect("user"),
+                homeserver: "https://example.org".into(),
+                active: i == 0,
+            });
+        }
+        shell.update(cx, |s, cx| {
+            s.accounts = accounts;
+            cx.notify();
+        });
+        redraw(cx);
+
+        // Open profile popover.
+        click(cx, ".profile-chip");
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        redraw(cx);
+
+        // Hover Switch Account to open flyout.
+        let (_, (x, y)) = query("#panel-switch-account")
+            .into_iter()
+            .next()
+            .expect("switch account button");
+        cx.simulate_mouse_move(point(px(x), px(y)), None, Modifiers::none());
+        redraw(cx);
+
+        assert!(shell.read_with(cx, |s, _| s.account_flyout_open));
+        let flyout = e2e::query_bounds(".account-flyout").expect("flyout bounds");
+        let switch_account =
+            e2e::query_bounds("#panel-switch-account").expect("switch account bounds");
+
+        // 1. Opens upward: flyout bottom aligns with Switch Account row (bottom + 2px offset).
+        let flyout_bottom = flyout.y + flyout.h;
+        let switch_bottom = switch_account.y + switch_account.h;
+        assert!(
+            (flyout_bottom - (switch_bottom + 2.0)).abs() <= 1.0,
+            "flyout bottom {flyout_bottom} aligns with switch account bottom {switch_bottom}"
+        );
+        assert!(
+            flyout.y < switch_account.y,
+            "flyout top {} is above switch account top {}",
+            flyout.y,
+            switch_account.y
+        );
+
+        // 2. Stays strictly inside window bounds.
+        assert!(
+            flyout.x >= 0.0,
+            "flyout left {} >= 0.0",
+            flyout.x
+        );
+        assert!(
+            flyout.y >= 0.0,
+            "flyout top {} >= 0.0 (does not overflow top)",
+            flyout.y
+        );
+        assert!(
+            flyout.x + flyout.w <= window_w,
+            "flyout right {} <= window width {}",
+            flyout.x + flyout.w,
+            window_w
+        );
+        assert!(
+            flyout_bottom <= window_h,
+            "flyout bottom {} <= window height {}",
+            flyout_bottom,
+            window_h
+        );
     }
 
     #[gpui::test]

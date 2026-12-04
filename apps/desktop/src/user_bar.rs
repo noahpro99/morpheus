@@ -55,7 +55,7 @@ fn ghost(
         .attr("radius", theme::radius_attr(GHOST_R))
 }
 
-pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
+pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> impl IntoElement {
     let user_id = shell
         .session
         .as_ref()
@@ -254,7 +254,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     let voice_panel = crate::call_ui::voice_panel(shell, cx);
     let expanded = shell
         .user_panel_open
-        .then(|| render_expanded_panel(shell, cx));
+        .then(|| render_expanded_panel(shell, window, cx));
     let pill = div()
         .w_full()
         .flex()
@@ -314,7 +314,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .e2e("footer", "sidebar-footer user-bar")
 }
 
-fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyElement {
+fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> gpui::AnyElement {
     let user_id = shell
         .session
         .as_ref()
@@ -597,7 +597,7 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         )
         .child(icon("chevron-right", 14.0).text_color(rgb(theme::text_muted())))
         .when(shell.account_flyout_open, |d| {
-            d.child(render_account_flyout(shell, cx))
+            d.child(render_account_flyout(shell, window, cx))
         })
         .e2e("button", "quick-action panel-switch-account")
         .attr("id", "panel-switch-account")
@@ -676,20 +676,58 @@ const ACCOUNT_FLYOUT_BRIDGE_W: f32 = 8.0;
 
 /// The hover flyout beside "Switch Account" (#684): every account stored on
 /// this device (name, handle, picture; click to switch) plus "Add Account".
-fn render_account_flyout(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyElement {
+fn render_account_flyout(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> gpui::AnyElement {
     let own = shell
         .session
         .as_ref()
         .and_then(|s| s.user_id())
         .map(|id| id.to_string());
+
+    const MARGIN: f32 = 8.0;
+    let viewport = window.viewport_size();
+    let win_w = f32::from(viewport.width);
+    let win_h = f32::from(viewport.height);
+
+    // Switch Account row is inside `card` at the bottom of the window:
+    // card has bottom 58px (BOTTOM_H 50 + BOTTOM_GAP 8).
+    // actions has padding 6px, and contains sign_out (36px) + gap (2px) below Switch Account.
+    // So Switch Account bottom is at `win_h - 102.0` in window coordinates.
+    // Aligning the flyout's bottom with Switch Account (#709):
+    // default offset is -2px (overhangs 2px below switch account bottom, matching previous top offset).
+    let mut bottom_offset = -2.0_f32;
+    // Ensure flyout bottom does not overflow window bottom:
+    let flyout_bottom_in_window = win_h - 102.0 - bottom_offset;
+    if flyout_bottom_in_window > win_h - MARGIN {
+        bottom_offset = (MARGIN - 102.0).max(bottom_offset);
+    }
+    let flyout_bottom_in_window = win_h - 102.0 - bottom_offset;
+
+    // The flyout opens upward (#709): its top must not overflow the top of the window (>= MARGIN).
+    // Clamp max height to the space available from the top margin down to flyout bottom (#709).
+    let max_h = (flyout_bottom_in_window - MARGIN).max(40.0);
+
+    // Horizontal placement:
+    // card left is 8.0, actions padding is 6.0, so switch_account left in window is 14.0.
+    // flyout right in window is `14.0 + left_offset + ACCOUNT_FLYOUT_W`.
+    // Clamp left_offset so it stays inside window right bounds (win_w - MARGIN).
+    let max_left = win_w - MARGIN - ACCOUNT_FLYOUT_W - 14.0;
+    let min_left = MARGIN + ACCOUNT_FLYOUT_BRIDGE_W - 14.0;
+    let left_offset = USER_PANEL_W.min(max_left).max(min_left);
+    let max_w = (win_w - 2.0 * MARGIN).max(80.0);
+
     let mut col = div()
         .id("account-flyout")
         .occlude()
         .absolute()
         // No dead gap between the row and the flyout (#693): start flush at
         // the panel edge (was `USER_PANEL_W + 4.0`, a 4px dead gap)...
-        .left(px(USER_PANEL_W))
-        .top(px(-2.0))
+        .left(px(left_offset))
+        // Open upward by default (#709): align bottom with Switch Account row
+        // so it extends into ample space above the user bar.
+        .bottom(px(bottom_offset))
+        .max_h(px(max_h))
+        .max_w(px(max_w + ACCOUNT_FLYOUT_BRIDGE_W))
+        .overflow_y_scroll()
         // ...and keep a transparent hit-area bridge across the gap (shift
         // back left, then re-pad so content stays put; nothing is painted).
         .ml(px(-ACCOUNT_FLYOUT_BRIDGE_W))
