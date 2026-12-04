@@ -255,14 +255,16 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
         .child(icon("inbox", 16.0))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_inbox(cx)));
     if unread > 0 {
+        let badge = if unread < 10 {
+            div().size(px(16.0))
+        } else {
+            div().min_w(px(16.0)).h(px(16.0)).px(px(4.0))
+        };
         inbox = inbox.child(
-            div()
+            badge
                 .absolute()
                 .right(px(2.0))
                 .bottom(px(2.0))
-                .min_w(px(16.0))
-                .h(px(16.0))
-                .px(px(3.0))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -270,10 +272,9 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 .bg(rgb(theme::danger()))
                 .text_color(rgb(theme::on_danger()))
                 .text_size(px(0.65 * theme::REM))
-                .line_height(px(16.0))
                 .font_weight(FontWeight::BOLD)
                 .text_align(gpui::TextAlign::Center)
-                .child(div().mt(px(-1.0)).child(unread.to_string()))
+                .child(unread.to_string())
                 .e2e("span", "rail-badge inbox-badge")
                 .text(unread.to_string()),
         );
@@ -420,7 +421,7 @@ mod badge_tests {
         assert_eq!(*tx, badge.x + badge.w / 2.0);
         assert_eq!(*ty, badge.y + badge.h / 2.0);
         assert_eq!(badge.h, 16.0);
-        assert!(badge.w >= 16.0);
+        assert_eq!(badge.w, 16.0);
 
         let rail_badge = crate::e2e::query_bounds(".rail-dms .rail-badge").expect("rail badge");
         let rail_texts = crate::e2e::query(".rail-dms .rail-badge");
@@ -429,7 +430,37 @@ mod badge_tests {
         assert_eq!(*rtx, rail_badge.x + rail_badge.w / 2.0);
         assert_eq!(*rty, rail_badge.y + rail_badge.h / 2.0);
         assert_eq!(rail_badge.h, 16.0);
-        assert!(rail_badge.w >= 16.0);
+        assert_eq!(rail_badge.w, 16.0);
+
+        // Multi-digit badge (>= 10) expands width
+        shell.update(cx, |s, cx| {
+            s.rooms = (0..10)
+                .map(|i| {
+                    let mut r = room(&format!("!r{i}:x"), &format!("test{i}"));
+                    r.unread_messages = 1;
+                    r.is_dm = true;
+                    r.highlight_count = 1;
+                    r
+                })
+                .collect();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.draw(
+            point(px(0.0), px(0.0)),
+            gpui::size(px(800.0), px(600.0)),
+            |_, _| div(),
+        );
+        cx.run_until_parked();
+
+        let badge10 = crate::e2e::query_bounds(".inbox-badge").expect("multi-digit badge");
+        assert_eq!(badge10.h, 16.0);
+        assert!(badge10.w > 16.0);
+
+        let rail_badge10 =
+            crate::e2e::query_bounds(".rail-dms .rail-badge").expect("multi-digit rail badge");
+        assert_eq!(rail_badge10.h, 16.0);
+        assert!(rail_badge10.w > 16.0);
     }
 }
 

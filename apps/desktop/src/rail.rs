@@ -378,14 +378,16 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .e2e("svg", "logo"),
         );
     if unread_dms > 0 {
+        let badge = if unread_dms < 10 {
+            div().size(px(16.0))
+        } else {
+            div().min_w(px(16.0)).h(px(16.0)).px(px(4.0))
+        };
         dms_content = dms_content.child(
-            div()
+            badge
                 .absolute()
                 .right(px(4.0))
                 .bottom(px(4.0))
-                .min_w(px(16.0))
-                .h(px(16.0))
-                .px(px(3.0))
                 .flex()
                 .items_center()
                 .justify_center()
@@ -393,10 +395,9 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .bg(rgb(theme::danger()))
                 .text_color(rgb(theme::on_danger()))
                 .text_size(px(0.65 * theme::REM))
-                .line_height(px(16.0))
                 .font_weight(gpui::FontWeight::BOLD)
                 .text_align(gpui::TextAlign::Center)
-                .child(div().mt(px(-1.0)).child(unread_dms.to_string()))
+                .child(unread_dms.to_string())
                 .e2e("span", "rail-badge")
                 .text(unread_dms.to_string()),
         );
