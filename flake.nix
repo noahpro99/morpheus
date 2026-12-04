@@ -308,7 +308,7 @@
                   # dx 0.7's gradle template compiles against 34; the SDK in the
                   # store is read-only, so gradle cannot fetch what is missing.
                   # System images follow the platform list, so keep it to one.
-                  platformVersions = [ "34" ];
+                  platformVersions = [ "35" ];
                   buildToolsVersions = [
                     "34.0.0"
                     "35.0.0"

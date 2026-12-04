@@ -48,13 +48,13 @@ val buildRust = tasks.register<Exec>("buildRust") {
 
 android {
     namespace = "dev.morpheus.app"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         // The Dioxus phone app's ID: this app updates over its installs.
         applicationId = "dev.morpheus.mobile"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 35
         // Same scheme as scripts/release-android.sh: 0.2.6 -> 206.
         val version = Properties().also {
             rootDir.resolve("../../Cargo.toml").reader().use { r ->
