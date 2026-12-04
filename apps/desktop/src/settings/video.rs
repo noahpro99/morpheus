@@ -431,6 +431,7 @@ pub(crate) fn switch_row_ext(
         );
     }
     div()
+        .w_full()
         .flex()
         .items_center()
         .justify_between()

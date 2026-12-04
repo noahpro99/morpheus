@@ -14,7 +14,7 @@ use morpheus_core::NotifyMode;
 
 use super::{
     Kind, SettingsView, ThemeChosen, button, muted, note, section, section_classed_with_tip,
-    section_with_tip, switch_row, switch_row_ext,
+    section_with_tip, switch_row, switch_row_ext, switch_row_with_tip,
 };
 use crate::crop_view::{cropped_png, picked_from};
 use crate::{
@@ -346,15 +346,13 @@ impl SettingsView {
         let on_here = self.on_here;
         let sounds_here = self.sounds_here;
         let mut device = vec![
-            choice_with_tip(
-                "device-notifications".into(),
+            switch_row_with_tip(
                 "device-notifications",
-                "",
+                "device-notifications-switch",
                 ts("Notifications on this device"),
-                on_here,
-                true,
-                false,
+                "",
                 Some(DESKTOP_NOTIFICATION_NOTE),
+                on_here,
                 cx.listener(move |this, _, _, cx| {
                     let want = !this.on_here;
                     match vm::set_notifications_enabled(&this.data_dir, want) {
@@ -366,15 +364,13 @@ impl SettingsView {
                     cx.notify();
                 }),
             ),
-            choice_with_tip(
-                "message-sounds".into(),
+            switch_row_with_tip(
                 "message-sounds",
-                "",
+                "message-sounds-switch",
                 ts("Message sounds"),
-                sounds_here,
-                true,
-                false,
+                "",
                 Some("Play an audible notification chime when new messages arrive."),
+                sounds_here,
                 cx.listener(move |this, _, _, cx| {
                     let want = !this.sounds_here;
                     match vm::set_message_sounds_enabled(&this.data_dir, want) {
@@ -473,15 +469,13 @@ impl SettingsView {
                     .child(popover)
             }));
         let vim_on = crate::vim::enabled();
-        let vim = choice_with_tip(
-            "vim-mode".into(),
+        let vim = switch_row_with_tip(
             "vim-mode",
-            "",
+            "vim-mode-switch",
             ts("Vim mode"),
-            vim_on,
-            true,
-            false,
+            "",
             Some("Modal editing as in vim. The message box starts in insert mode; Esc goes to normal mode, Enter sends from there."),
+            vim_on,
             cx.listener(|this, _, _, cx| {
                 crate::vim::set(&this.data_dir, !crate::vim::enabled());
                 cx.emit(super::StreamerChanged);
@@ -489,15 +483,13 @@ impl SettingsView {
             }),
         );
         let spell_on = crate::spell::enabled();
-        let spell = choice_with_tip(
-            "spell-check".into(),
+        let spell = switch_row_with_tip(
             "spell-check",
-            "",
+            "spell-check-switch",
             ts("Spell check"),
-            spell_on,
-            true,
-            false,
+            "",
             Some("Underlines misspelled words in the message box in red; right-click one for corrections, to add it to your dictionary or to ignore it. Checked locally, nothing sent."),
+            spell_on,
             cx.listener(|this, _, _, cx| {
                 crate::spell::set_enabled(&this.data_dir, !crate::spell::enabled());
                 cx.notify();
@@ -511,29 +503,25 @@ impl SettingsView {
             self.hl("keyboard"),
         );
         let previews_now = crate::link_previews::settings();
-        let previews = choice_with_tip(
-            "link-previews".into(),
+        let previews = switch_row_with_tip(
             "link-previews",
-            "",
+            "link-previews-switch",
             ts("Link previews"),
-            previews_now.enabled,
-            true,
-            false,
+            "",
             Some("A card under a message with a link: the site, title, description and picture. They come through your homeserver, so this device never contacts the site."),
+            previews_now.enabled,
             cx.listener(|_, _, _, cx| {
                 crate::link_previews::set_enabled(!crate::link_previews::settings().enabled);
                 cx.notify();
             }),
         );
-        let previews_encrypted = choice_with_tip(
-            "link-previews-encrypted".into(),
+        let previews_encrypted = switch_row_with_tip(
             "link-previews-encrypted",
-            "",
+            "link-previews-encrypted-switch",
             ts("Also in encrypted rooms"),
-            previews_now.in_encrypted,
-            true,
-            false,
+            "",
             Some("In encrypted rooms the homeserver would learn the link, which end-to-end encryption otherwise keeps from it, so previews stay off there unless you turn this on."),
+            previews_now.in_encrypted,
             cx.listener(|_, _, _, cx| {
                 crate::link_previews::set_in_encrypted(
                     !crate::link_previews::settings().in_encrypted,
@@ -1003,14 +991,13 @@ impl SettingsView {
         match self.autostart {
             None => children.push(muted(vm::STARTUP_UNAVAILABLE, "muted").into_any_element()),
             Some(state) => {
-                children.push(choice(
-                    "autostart".into(),
+                children.push(switch_row_with_tip(
                     "autostart",
-                    "",
+                    "autostart-switch",
                     ts("Open Morpheus"),
+                    "",
+                    None,
                     state.enabled,
-                    true,
-                    false,
                     cx.listener(move |this, _, _, cx| {
                         this.set_autostart(
                             Autostart {
@@ -1022,15 +1009,14 @@ impl SettingsView {
                     }),
                 ));
                 let start_hidden_tip = (!keep).then_some(vm::START_HIDDEN_NEEDS_BACKGROUND);
-                children.push(choice_with_tip(
-                    "start-hidden".into(),
+                children.push(switch_row_ext(
                     "start-hidden",
-                    "",
+                    "start-hidden-switch",
                     ts("Start hidden in the tray"),
-                    state.hidden,
-                    true,
-                    !state.hidden_selectable_with(keep),
+                    "",
                     start_hidden_tip,
+                    state.hidden,
+                    !state.hidden_selectable_with(keep),
                     cx.listener(move |this, _, _, cx| {
                         this.set_autostart(
                             Autostart {
@@ -1322,15 +1308,13 @@ impl SettingsView {
         use crate::view_model::streamer::StreamerSettings;
         let s = crate::streamer::settings();
         let switch =
-            |name: &'static str, label: &str, checked: bool, change: fn(&mut StreamerSettings)| {
-                choice(
-                    format!("streamer-{name}"),
-                    &format!("streamer-{name}"),
-                    "",
+            |class: &'static str, switch_id: &'static str, label: &'static str, checked: bool, change: fn(&mut StreamerSettings)| {
+                switch_row(
+                    class,
+                    switch_id,
                     label,
+                    "",
                     checked,
-                    true,
-                    false,
                     cx.listener(move |this, _, _, cx| {
                         let mut now = crate::streamer::settings();
                         change(&mut now);
@@ -1339,15 +1323,13 @@ impl SettingsView {
                 )
             };
         let children = vec![
-            switch("auto", ts("Turn on by itself while I share my screen"), s.auto, |s| s.auto = !s.auto),
-            choice(
-                "streamer-now".to_owned(),
+            switch("streamer-auto", "streamer-auto-switch", ts("Turn on by itself while I share my screen"), s.auto, |s| s.auto = !s.auto),
+            switch_row(
                 "streamer-now",
-                "",
+                "streamer-now-switch",
                 ts("Turn on now"),
+                "",
                 crate::streamer::active(),
-                true,
-                false,
                 cx.listener(|this, _, _, cx| {
                     let next = if crate::streamer::active() {
                         crate::streamer::turn_off()
@@ -1363,16 +1345,17 @@ impl SettingsView {
                 None,
                 false,
                 vec![
-                    switch("names", ts("People's names (shortened to a letter)"), s.names, |s| s.names = !s.names),
-                    switch("notifications", ts("What notifications say"), s.notifications, |s| {
+                    switch("streamer-names", "streamer-names-switch", ts("People's names (shortened to a letter)"), s.names, |s| s.names = !s.names),
+                    switch("streamer-notifications", "streamer-notifications-switch", ts("What notifications say"), s.notifications, |s| {
                         s.notifications = !s.notifications
                     }),
-                    switch("ids", ts("IDs, e-mail addresses, phone numbers and links"), s.ids, |s| s.ids = !s.ids),
+                    switch("streamer-ids", "streamer-ids-switch", ts("IDs, e-mail addresses, phone numbers and links"), s.ids, |s| s.ids = !s.ids),
                 ],
             ),
-            switch("ask", ts("Ask before opening another channel while I share"), s.ask, |s| s.ask = !s.ask),
+            switch("streamer-ask", "streamer-ask-switch", ts("Ask before opening another channel while I share"), s.ask, |s| s.ask = !s.ask),
             switch(
-                "remember-opened",
+                "streamer-remember-opened",
+                "streamer-remember-opened-switch",
                 ts("Don't ask again for channels you've already opened this stream"),
                 s.remember_opened,
                 |s| s.remember_opened = !s.remember_opened,

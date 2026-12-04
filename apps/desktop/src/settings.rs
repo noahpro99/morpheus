@@ -28,7 +28,7 @@ pub(crate) mod colour_field;
 pub(crate) mod pages;
 mod video;
 
-pub(super) use video::{switch_row, switch_row_ext};
+pub(super) use video::{switch_row, switch_row_ext, switch_row_with_tip};
 
 use crate::tab::Tabbable as _;
 use crate::{
