@@ -12,7 +12,10 @@ use gpui::{
 };
 use morpheus_core::NotifyMode;
 
-use super::{Kind, SettingsView, ThemeChosen, button, muted, note, section, section_classed};
+use super::{
+    Kind, SettingsView, ThemeChosen, button, muted, note, section, section_classed,
+    section_classed_with_tip, section_with_tip,
+};
 use crate::crop_view::{cropped_png, picked_from};
 use crate::{
     e2e::E2eExt as _,
@@ -28,9 +31,9 @@ use crate::{
 /// How long a setting opened by the search flashes.
 const HIGHLIGHT: Duration = Duration::from_millis(2500);
 
-/// A radio button or checkbox with its words: `.notify-choice`.
+/// A radio button or checkbox with its words: `.notify-choice`, with an optional info tooltip.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn choice(
+pub(crate) fn choice_with_tip(
     id: String,
     group: &str,
     value: &str,
@@ -38,6 +41,7 @@ pub(crate) fn choice(
     checked: bool,
     checkbox: bool,
     disabled: bool,
+    tip: Option<&str>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
     let label = t(label);
@@ -90,6 +94,30 @@ pub(crate) fn choice(
     } else {
         mark
     };
+    let mut label_row = div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .child(div().child(label.to_owned()).e2e("span", "").text(label));
+    if let Some(tip_text) = tip {
+        let text = t(tip_text);
+        label_row = label_row.child(
+            div()
+                .id(ElementId::from(SharedString::from(format!("{id}-tip"))))
+                .flex()
+                .items_center()
+                .cursor_default()
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(
+                    icon("info", 14.0)
+                        .text_color(rgb(theme::text_muted())),
+                )
+                .tip(text.clone())
+                .e2e("span", "info-icon")
+                .attr("title", text),
+        );
+    }
     div()
         .id(ElementId::from(SharedString::from(id)))
         .flex()
@@ -98,9 +126,24 @@ pub(crate) fn choice(
         .when(disabled, |d| d.opacity(0.4))
         .when(!disabled, |d| d.cursor_pointer().on_click(on_click))
         .child(mark)
-        .child(div().child(label.to_owned()).e2e("span", "").text(label))
+        .child(label_row)
         .e2e("label", "notify-choice")
         .into_any_element()
+}
+
+pub(crate) fn choice(
+    id: String,
+    group: &str,
+    value: &str,
+    label: &str,
+    checked: bool,
+    checkbox: bool,
+    disabled: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> AnyElement {
+    choice_with_tip(
+        id, group, value, label, checked, checkbox, disabled, None, on_click,
+    )
 }
 
 /// A group of choices under a legend (`fieldset.notify-default`).
@@ -290,11 +333,11 @@ impl SettingsView {
     }
 
     pub(super) fn notifications_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let defaults = section(
+        let defaults = section_with_tip(
             "Default for rooms",
             "room-defaults",
+            Some(ROOM_DEFAULTS_BLURB),
             vec![
-                muted(ROOM_DEFAULTS_BLURB, "muted").into_any_element(),
                 self.notify_default(0, cx),
                 self.notify_default(1, cx),
             ],
@@ -303,7 +346,7 @@ impl SettingsView {
         let on_here = self.on_here;
         let sounds_here = self.sounds_here;
         let mut device = vec![
-            choice(
+            choice_with_tip(
                 "device-notifications".into(),
                 "device-notifications",
                 "",
@@ -311,6 +354,7 @@ impl SettingsView {
                 on_here,
                 true,
                 false,
+                Some(DESKTOP_NOTIFICATION_NOTE),
                 cx.listener(move |this, _, _, cx| {
                     let want = !this.on_here;
                     match vm::set_notifications_enabled(&this.data_dir, want) {
@@ -341,7 +385,6 @@ impl SettingsView {
                     cx.notify();
                 }),
             ),
-            muted(DESKTOP_NOTIFICATION_NOTE, "device-notifications muted").into_any_element(),
         ];
         let shows = NotificationContent::ALL
             .into_iter()
@@ -428,7 +471,7 @@ impl SettingsView {
                     .child(popover)
             }));
         let vim_on = crate::vim::enabled();
-        let vim = choice(
+        let vim = choice_with_tip(
             "vim-mode".into(),
             "vim-mode",
             "",
@@ -436,6 +479,7 @@ impl SettingsView {
             vim_on,
             true,
             false,
+            Some("Modal editing as in vim. The message box starts in insert mode; Esc goes to normal mode, Enter sends from there."),
             cx.listener(|this, _, _, cx| {
                 crate::vim::set(&this.data_dir, !crate::vim::enabled());
                 cx.emit(super::StreamerChanged);
@@ -443,7 +487,7 @@ impl SettingsView {
             }),
         );
         let spell_on = crate::spell::enabled();
-        let spell = choice(
+        let spell = choice_with_tip(
             "spell-check".into(),
             "spell-check",
             "",
@@ -451,6 +495,7 @@ impl SettingsView {
             spell_on,
             true,
             false,
+            Some("Underlines misspelled words in the message box in red; right-click one for corrections, to add it to your dictionary or to ignore it. Checked locally, nothing sent."),
             cx.listener(|this, _, _, cx| {
                 crate::spell::set_enabled(&this.data_dir, !crate::spell::enabled());
                 cx.notify();
@@ -459,24 +504,11 @@ impl SettingsView {
         let keyboard = section(
             "Keyboard",
             "keyboard",
-            vec![
-                vim,
-                muted(
-                    "Modal editing as in vim. The message box starts in insert mode; Esc goes to normal mode (h j k l, w b e, 0 ^ $, gg G, x, dd, D, C, cw, ciw, yy, p, u, Ctrl+R, i a I A o O, v, counts and . work), and Enter sends from there. With no box focused, j and k move through the messages, r replies, e edits, dd deletes, + reacts, y copies, o opens the thread, / searches and i goes back to the box.",
-                    "muted",
-                )
-                .into_any_element(),
-                spell,
-                muted(
-                    "Underlines misspelled words in the message box in red; right-click one for corrections, to add it to your dictionary or to ignore it. Checked on this computer, nothing is sent anywhere.",
-                    "muted",
-                )
-                .into_any_element(),
-            ],
+            vec![vim, spell],
             self.hl("keyboard"),
         );
         let previews_now = crate::link_previews::settings();
-        let previews = choice(
+        let previews = choice_with_tip(
             "link-previews".into(),
             "link-previews",
             "",
@@ -484,12 +516,13 @@ impl SettingsView {
             previews_now.enabled,
             true,
             false,
+            Some("A card under a message with a link: the site, title, description and picture. They come through your homeserver, so this device never contacts the site."),
             cx.listener(|_, _, _, cx| {
                 crate::link_previews::set_enabled(!crate::link_previews::settings().enabled);
                 cx.notify();
             }),
         );
-        let previews_encrypted = choice(
+        let previews_encrypted = choice_with_tip(
             "link-previews-encrypted".into(),
             "link-previews-encrypted",
             "",
@@ -497,6 +530,7 @@ impl SettingsView {
             previews_now.in_encrypted,
             true,
             false,
+            Some("In encrypted rooms the homeserver would learn the link, which end-to-end encryption otherwise keeps from it, so previews stay off there unless you turn this on."),
             cx.listener(|_, _, _, cx| {
                 crate::link_previews::set_in_encrypted(
                     !crate::link_previews::settings().in_encrypted,
@@ -507,20 +541,7 @@ impl SettingsView {
         let previews_section = section(
             ts("Link previews"),
             "link-previews-section",
-            vec![
-                previews,
-                muted(
-                    "A card under a message with a link: the site, title, description and picture. They come through your homeserver, so this device never contacts the site; you can close a card with its x.",
-                    "muted",
-                )
-                .into_any_element(),
-                previews_encrypted,
-                muted(
-                    "In encrypted rooms the homeserver would learn the link, which end-to-end encryption otherwise keeps from it, so previews stay off there unless you turn this on.",
-                    "muted",
-                )
-                .into_any_element(),
-            ],
+            vec![previews, previews_encrypted],
             self.hl("link-previews-section"),
         );
         let sections = vec![
@@ -594,13 +615,6 @@ impl SettingsView {
                         cx,
                     ));
                 }
-                children.push(
-                    muted(
-                        "Used for calls on this device; a call going now switches over.",
-                        "muted",
-                    )
-                    .into_any_element(),
-                );
             }
         }
         let mut noise = crate::noise::controls(
@@ -624,9 +638,10 @@ impl SettingsView {
         let graphics = self.graphics_section(cx);
         let screen_share = self.screen_share_section(cx);
         vec![
-            section_classed(
+            section_classed_with_tip(
                 "Devices",
                 "audio-devices",
+                Some("Used for calls on this device; a call going now switches over."),
                 children,
                 self.hl("audio-devices"),
                 "voice-devices",
@@ -980,7 +995,8 @@ impl SettingsView {
                         )
                     }),
                 ));
-                children.push(choice(
+                let start_hidden_tip = (!keep).then_some(vm::START_HIDDEN_NEEDS_BACKGROUND);
+                children.push(choice_with_tip(
                     "start-hidden".into(),
                     "start-hidden",
                     "",
@@ -988,6 +1004,7 @@ impl SettingsView {
                     state.hidden,
                     true,
                     !state.hidden_selectable_with(keep),
+                    start_hidden_tip,
                     cx.listener(move |this, _, _, cx| {
                         this.set_autostart(
                             Autostart {
@@ -1003,14 +1020,11 @@ impl SettingsView {
         if let Some(text) = &self.startup_note {
             children.push(note(text, "error", theme::danger()).into_any_element());
         }
-        if !keep && self.autostart.is_some() {
-            children.push(muted(vm::START_HIDDEN_NEEDS_BACKGROUND, "muted").into_any_element());
-        }
         let background = section(
             "In the background",
             "background",
             vec![
-                choice(
+                choice_with_tip(
                     "keep-running".into(),
                     "keep-running",
                     "",
@@ -1018,12 +1032,12 @@ impl SettingsView {
                     keep,
                     true,
                     false,
+                    Some(vm::KEEP_RUNNING_HINT),
                     cx.listener(move |this, _, _, cx| {
                         crate::tray::set_keep_running(&this.data_dir, !keep);
                         cx.notify();
                     }),
                 ),
-                muted(vm::KEEP_RUNNING_HINT, "muted").into_any_element(),
             ],
             self.hl("background"),
         )
@@ -1299,11 +1313,6 @@ impl SettingsView {
                 )
             };
         let children = vec![
-            muted(
-                "Hides what could give you or others away while you share your screen, as in Discord: names are shortened to a first letter, IDs and links are dotted out, notifications say nothing.",
-                "muted",
-            )
-            .into_any_element(),
             switch("auto", ts("Turn on by itself while I share my screen"), s.auto, |s| s.auto = !s.auto),
             choice(
                 "streamer-now".to_owned(),
@@ -1343,7 +1352,13 @@ impl SettingsView {
                 |s| s.remember_opened = !s.remember_opened,
             ),
         ];
-        vec![section("Streamer mode", "streamer", children, self.hl("streamer")).into_any_element()]
+        vec![section_with_tip(
+            "Streamer mode",
+            "streamer",
+            Some("Hides what could give you or others away while you share your screen, as in Discord: names are shortened to a first letter, IDs and links are dotted out, notifications say nothing."),
+            children,
+            self.hl("streamer"),
+        ).into_any_element()]
     }
 }
 
@@ -1354,13 +1369,7 @@ impl SettingsView {
         use crate::view_model::locks::{AutoLock, TimeUnit, describe_secs};
         let now = crate::locks::auto_lock();
         let custom = self.lock_custom_open || now.is_custom();
-        let mut children = vec![
-            muted(
-                "A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:",
-                "muted",
-            )
-            .into_any_element(),
-        ];
+        let mut children = Vec::new();
         let open = self.picker_open == Some("locked-chats");
         let shown = if custom {
             match now {
@@ -1392,12 +1401,20 @@ impl SettingsView {
             .bg(theme::fill_input())
             .cursor_pointer()
             .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_click(cx.listener(move |this, _, window, cx| {
                 this.picker_open = if this.picker_open == Some("locked-chats") {
                     None
                 } else {
                     Some("locked-chats")
                 };
+                if this.picker_open == Some("locked-chats") {
+                    let vp_height = f32::from(window.viewport_size().height);
+                    let scroll_offset = f32::from(this.scroll.offset().y);
+                    let content_y = if this.devices_collapsed { 360.0 } else { 620.0 };
+                    let y_in_vp = content_y + scroll_offset;
+                    let space_below = vp_height - y_in_vp - 40.0;
+                    this.locked_chats_upward = space_below < 380.0;
+                }
                 cx.notify();
             }))
             .child(div().child(shown.clone()).e2e("span", "").text(shown))
@@ -1412,7 +1429,12 @@ impl SettingsView {
             )
             .attr("id", "locked-chats-current");
 
-        let mut dropdown = div().flex().flex_col().gap(px(6.0)).child(head);
+        let mut dropdown = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .child(head);
 
         if open {
             let options: [(&str, String, Option<AutoLock>, bool); 10] = [
@@ -1524,19 +1546,28 @@ impl SettingsView {
                     .text(label)
             });
 
-            dropdown = dropdown.child(
-                div()
-                    .id("locked-chats-options")
-                    .flex()
-                    .flex_col()
-                    .p(px(4.0))
-                    .rounded(px(theme::RADIUS_SM))
-                    .bg(theme::fill_elevated())
-                    .children(option_elements)
-                    .e2e("div", "locked-chats-options")
-                    .attr("id", "locked-chats-options")
-                    .attr("role", "listbox"),
-            );
+            let options_div = div()
+                .id("locked-chats-options")
+                .flex()
+                .flex_col()
+                .p(px(4.0))
+                .rounded(px(theme::RADIUS_SM))
+                .bg(theme::fill_elevated())
+                .children(option_elements)
+                .when(self.locked_chats_upward, |d| {
+                    d.absolute()
+                        .bottom(px(42.0))
+                        .left_0()
+                        .right_0()
+                        .shadow_lg()
+                })
+                .border_1()
+                .border_color(rgba(theme::edge()))
+                .e2e("div", "locked-chats-options")
+                .attr("id", "locked-chats-options")
+                .attr("role", "listbox");
+
+            dropdown = dropdown.child(options_div);
         }
 
         children.push(dropdown.into_any_element());
@@ -1575,9 +1606,10 @@ impl SettingsView {
             }
             children.push(block.e2e("div", "lock-custom").into_any_element());
         }
-        section(
+        section_with_tip(
             "Locked chats",
             "locked-chats",
+            Some("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for a while."),
             children,
             self.hl("locked-chats"),
         )
@@ -2298,15 +2330,11 @@ impl SettingsView {
                 )
             })
             .collect();
-        section(
+        section_with_tip(
             "Language",
             "language",
+            Some("The language Morpheus is shown in. Text that is not translated yet stays in English."),
             vec![
-                muted(
-                    "The language Morpheus is shown in. Text that is not translated yet stays in English.",
-                    "muted",
-                )
-                .into_any_element(),
                 div()
                     .flex()
                     .flex_wrap()
@@ -2341,17 +2369,11 @@ impl SettingsView {
                 cx.notify();
             }),
         );
-        section(
+        section_with_tip(
             "Time format",
             "clock",
-            vec![
-                muted(
-                    "Times show as 3:07 PM. Turn this on for 24-hour (military) time, 15:07, everywhere a time is shown.",
-                    "muted",
-                )
-                .into_any_element(),
-                toggle,
-            ],
+            Some("Times show as 3:07 PM. Turn this on for 24-hour (military) time, 15:07, everywhere a time is shown."),
+            vec![toggle],
             self.hl("clock"),
         )
     }
@@ -2381,15 +2403,11 @@ impl SettingsView {
             .e2e("span", "zoom-level")
             .text(zoom::label(now))
             .attr("data-zoom", now.to_string());
-        section(
+        section_with_tip(
             "Zoom",
             "zoom",
+            Some("How big everything is drawn: text, spacing, icons and pictures. Ctrl+Plus and Ctrl+Minus step it, Ctrl+0 puts it back to 100%."),
             vec![
-                muted(
-                    "How big everything is drawn: text, spacing, icons and pictures. Ctrl+Plus and Ctrl+Minus step it, Ctrl+0 puts it back to 100%.",
-                    "muted",
-                )
-                .into_any_element(),
                 div()
                     .flex()
                     .items_center()
@@ -2534,11 +2552,6 @@ impl SettingsView {
                     .attr("data-min", floor.to_string()),
             );
         let mut body = vec![
-            muted(
-                "Makes the window and its panels see-through. Text, icons, buttons, menus and pictures stay solid.",
-                "muted",
-            )
-            .into_any_element(),
             on,
             slider.into_any_element(),
             div().child(muted(support.note(), "muted")).e2e("div", "glass-support").attr(
@@ -2561,7 +2574,13 @@ impl SettingsView {
             );
         }
         body.shrink_to_fit();
-        section(ts("Transparent"), "glass", body, self.hl("glass"))
+        section_with_tip(
+            ts("Transparent"),
+            "glass",
+            Some("Makes the window and its panels see-through. Text, icons, buttons, menus and pictures stay solid."),
+            body,
+            self.hl("glass"),
+        )
     }
 
     /// The look as it is now, as a shareable code.
@@ -2727,19 +2746,15 @@ impl SettingsView {
                     .text(t("Save to file")),
             );
         let mut children = vec![
-            muted(
-                "Copies your theme as a code (the theme, custom colour and glass) to send to a friend in a message or a file; they can paste it under Custom, or choose Apply this theme on the message.",
-                "muted",
-            )
-            .into_any_element(),
             buttons.into_any_element(),
         ];
         if let Some(note) = &self.share_note {
             children.push(muted(note, "muted theme-note").into_any_element());
         }
-        section(
+        section_with_tip(
             "Share a theme",
             "theme-share",
+            Some("Copies your theme as a code (the theme, custom colour and glass) to send to a friend in a message or a file; they can paste it under Custom, or choose Apply this theme on the message."),
             children,
             self.hl("theme-share"),
         )
@@ -2796,7 +2811,14 @@ impl SettingsView {
                 ))
                 .child(
                     div()
-                        .child(preview(p))
+                        .child(
+                            Self::two_halves(p.bg_sidebar, p.bg_chat)
+                                .w(px(120.0))
+                                .h(px(40.0))
+                                .rounded(px(theme::RADIUS_SM))
+                                .border_1()
+                                .border_color(rgba(theme::edge())),
+                        )
                         .e2e("div", "theme-import-preview")
                         .attr("data-bg", format!("{:06x}", p.bg_chat)),
                 )
@@ -2889,7 +2911,7 @@ impl SettingsView {
                 .flex()
                 .flex_col()
                 .gap(px(10.0))
-                .w(px(420.0))
+                .w(px(280.0))
                 .flex_none()
                 .children(self.import_block(cx))
                 .child(
@@ -2963,27 +2985,13 @@ impl SettingsView {
             .into_any_element()
     }
 
-    /// The preview inside the Custom panel: a pasted or opened theme code with Apply, or else the
-    /// look in use (there is no preview on the page itself).
+    /// The preview inside the Custom panel: an opened or pasted theme code with Apply.
     fn panel_preview(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if let Some(shown) = self.import_preview(cx) {
-            return Some(shown);
-        }
-        let palette = self
-            .custom
-            .map(crate::view_model::theme::derive)
-            .unwrap_or_else(theme::palette);
-        Some(
-            div()
-                .child(preview(palette))
-                .e2e("div", "theme-preview")
-                .attr("data-bg", format!("{:06x}", palette.bg_chat))
-                .into_any_element(),
-        )
+        self.import_preview(cx)
     }
 
-    /// Under the colour picker: every recent custom theme, newest first, as a list that scrolls
-    /// vertically. Picking one applies it.
+    /// Under the colour picker: every recent custom theme, newest first, as a list of swatches.
+    /// Picking one applies it.
     fn history_list(&self, cx: &mut Context<Self>) -> AnyElement {
         use crate::view_model::{theme_history::Look, theme_row::recent_customs};
         let items = recent_customs(
@@ -2999,6 +3007,7 @@ impl SettingsView {
             .flex()
             .flex_row()
             .flex_wrap()
+            .items_center()
             .gap(px(6.0))
             .max_h(px(104.0))
             .overflow_y_scroll()
@@ -3017,15 +3026,25 @@ impl SettingsView {
                         ))))
                         .flex()
                         .items_center()
-                        .p(px(4.0))
+                        .justify_center()
+                        .p(px(2.0))
                         .rounded(px(theme::RADIUS_SM))
                         .cursor_pointer()
-                        .when(item.selected, |d| d.bg(rgba(theme::bg_selected())))
+                        .when(item.selected, |d| {
+                            d.bg(rgba(theme::bg_selected()))
+                                .border_1()
+                                .border_color(rgba(theme::edge()))
+                        })
                         .hover(|s| s.bg(rgba(theme::bg_hover())))
                         .child(
-                            Self::two_halves(p.bg_sidebar, p.bg_chat)
+                            div()
+                                .flex()
                                 .w(px(48.0))
-                                .h(px(28.0)),
+                                .h(px(24.0))
+                                .rounded(px(theme::RADIUS_SM))
+                                .overflow_hidden()
+                                .child(div().w(relative_36()).h_full().bg(rgb(p.bg_sidebar)))
+                                .child(div().flex_1().h_full().bg(rgb(p.bg_chat))),
                         )
                         .on_click(
                             cx.listener(move |_, _, _, cx| cx.emit(super::HistoryRestore(look))),
@@ -3045,111 +3064,6 @@ impl SettingsView {
             .e2e("div", "theme-history")
             .into_any_element()
     }
-}
-
-/// Sample room list and messages (one in a thread) drawn with `p`: the live preview.
-fn preview(p: crate::view_model::theme::Palette) -> impl IntoElement {
-    let side = div()
-        .flex()
-        .flex_col()
-        .gap(px(2.0))
-        .w(px(150.0))
-        .p(px(8.0))
-        .bg(rgb(p.bg_sidebar))
-        .child(
-            div()
-                .px(px(8.0))
-                .py(px(5.0))
-                .rounded(px(theme::RADIUS_SM))
-                .bg(rgba(p.bg_selected))
-                .text_color(rgb(p.text))
-                .child("# general")
-                .e2e("div", "preview-room selected")
-                .text("# general"),
-        )
-        .child(
-            div()
-                .px(px(8.0))
-                .py(px(5.0))
-                .text_color(rgb(p.text_muted))
-                .child("# random")
-                .e2e("div", "preview-room")
-                .text("# random"),
-        );
-    let message = |name: &'static str, body: &'static str, class: &'static str| {
-        div()
-            .flex()
-            .gap(px(8.0))
-            .child(
-                div()
-                    .size(px(28.0))
-                    .flex_none()
-                    .rounded_full()
-                    .bg(rgb(p.accent)),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(p.own))
-                            .child(name),
-                    )
-                    .child(div().text_color(rgb(p.text)).child(body)),
-            )
-            .e2e("div", class)
-            .text(body)
-    };
-    let thread = div()
-        .ml(px(36.0))
-        .pl(px(8.0))
-        .border_l_2()
-        .border_color(rgb(p.accent))
-        .text_color(rgb(p.accent))
-        .child("2 replies in a thread")
-        .e2e("div", "preview-thread")
-        .text("2 replies in a thread");
-    let chat = div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .gap(px(8.0))
-        .p(px(10.0))
-        .child(message(
-            "alice",
-            ts("Morning! Shall we start?"),
-            "preview-message",
-        ))
-        .child(thread)
-        .child(message(
-            "you",
-            ts("Yes, give me a minute."),
-            "preview-message",
-        ))
-        .child(
-            div()
-                .px(px(10.0))
-                .py(px(6.0))
-                .rounded(px(theme::RADIUS))
-                .bg(rgb(p.bg_input))
-                .text_color(rgb(p.text_faint))
-                .child(t("Message #general")),
-        );
-    div()
-        .flex()
-        .mt(px(12.0))
-        .rounded(px(theme::RADIUS_LG))
-        .overflow_hidden()
-        .bg(rgb(p.bg_chat))
-        .border_1()
-        .border_color(rgba(p.edge))
-        .child(side)
-        .child(chat)
-        .e2e("div", "custom-preview")
-        .attr("data-bg", format!("{:06x}", p.bg_chat))
-        .attr("data-color", format!("{:06x}", p.text))
 }
 
 /// Where a save dialog opens.

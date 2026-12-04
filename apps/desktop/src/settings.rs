@@ -35,6 +35,7 @@ use crate::{
     icons::icon,
     input::{Changed, Submit, TextInput},
     theme,
+    tooltip::TipExt as _,
     view_model::{
         keys::{
             self, RecoveryForm, RecoveryOffer, SettingsFocus, recovery_key_ready, recovery_offer,
@@ -253,6 +254,8 @@ pub struct SettingsView {
     picker_open: Option<&'static str>,
     /// Whether the devices section in Security is collapsed.
     pub(crate) devices_collapsed: bool,
+    /// Whether locked chats dropdown opens upward.
+    pub(crate) locked_chats_upward: bool,
     /// Whether the noise suppression page's Advanced section is open.
     noise_advanced: bool,
     /// Settings' camera preview: what it shows (under which key), its
@@ -551,6 +554,7 @@ impl SettingsView {
             leave_out_discord: true,
             picker_open: None,
             devices_collapsed: true,
+            locked_chats_upward: true,
             noise_advanced: false,
             preview: None,
             preview_message: None,
@@ -972,19 +976,40 @@ fn note(text: &str, class: &'static str, color: u32) -> impl IntoElement {
         .text(text)
 }
 
-fn section(
+pub(super) fn section(
     title: &str,
     anchor: &'static str,
     children: Vec<gpui::AnyElement>,
     highlighted: bool,
 ) -> impl IntoElement {
-    section_classed(title, anchor, children, highlighted, "")
+    section_classed_with_tip(title, anchor, None, children, highlighted, "")
+}
+
+pub(super) fn section_with_tip(
+    title: &str,
+    anchor: &'static str,
+    tip: Option<&str>,
+    children: Vec<gpui::AnyElement>,
+    highlighted: bool,
+) -> impl IntoElement {
+    section_classed_with_tip(title, anchor, tip, children, highlighted, "")
 }
 
 /// [`section`] with more classes for the test bridge (`voice-devices`).
-fn section_classed(
+pub(super) fn section_classed(
     title: &str,
     anchor: &'static str,
+    children: Vec<gpui::AnyElement>,
+    highlighted: bool,
+    extra: &str,
+) -> impl IntoElement {
+    section_classed_with_tip(title, anchor, None, children, highlighted, extra)
+}
+
+pub(super) fn section_classed_with_tip(
+    title: &str,
+    anchor: &'static str,
+    tip: Option<&str>,
     children: Vec<gpui::AnyElement>,
     highlighted: bool,
     extra: &str,
@@ -997,6 +1022,39 @@ fn section_classed(
         (false, true) => "settings-section".to_owned(),
         (false, false) => format!("settings-section {extra}"),
     };
+    let mut header = div()
+        .mb(px(8.0))
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .child(
+            div()
+                .text_size(px(0.75 * theme::REM))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(theme::text_muted()))
+                .child(title.to_uppercase())
+                .e2e("h3", "")
+                .text(title)
+                .attr("data-color", format!("{:06x}", theme::text_muted()))
+                .attr("data-bg", format!("{:06x}", theme::bg_chat())),
+        );
+    if let Some(tip_text) = tip {
+        let text = t(tip_text);
+        header = header.child(
+            div()
+                .id(ElementId::from(SharedString::from(format!("tip-{anchor}"))))
+                .flex()
+                .items_center()
+                .cursor_default()
+                .child(
+                    crate::icons::icon("info", 14.0)
+                        .text_color(rgb(theme::text_muted())),
+                )
+                .tip(text.clone())
+                .e2e("span", "info-icon")
+                .attr("title", text),
+        );
+    }
     div()
         .flex()
         .flex_col()
@@ -1006,18 +1064,7 @@ fn section_classed(
         .border_b_1()
         .border_color(theme::fill_elevated())
         .when(highlighted, |d| d.bg(rgba(theme::accent_tint())))
-        .child(
-            div()
-                .mb(px(8.0))
-                .text_size(px(0.75 * theme::REM))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(theme::text_muted()))
-                .child(title.to_uppercase())
-                .e2e("h3", "")
-                .text(title)
-                .attr("data-color", format!("{:06x}", theme::text_muted()))
-                .attr("data-bg", format!("{:06x}", theme::bg_chat())),
-        )
+        .child(header)
         .children(children)
         .e2e("section", &classes)
         .attr("data-setting", anchor)
@@ -1498,6 +1545,7 @@ impl SettingsView {
         let devices_section = if self.devices_collapsed {
             // Collapsed: show a button to expand.
             let expand_btn = div()
+                .id("expand-devices")
                 .flex()
                 .items_center()
                 .gap(px(4.0))
@@ -1507,7 +1555,11 @@ impl SettingsView {
                 .bg(theme::fill_input())
                 .cursor_pointer()
                 .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                    this.devices_collapsed = false;
+                    this.devices_collapsed = !this.devices_collapsed;
+                    cx.notify();
+                }))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.devices_collapsed = !this.devices_collapsed;
                     cx.notify();
                 }))
                 .child(
@@ -1525,7 +1577,10 @@ impl SettingsView {
                             div()
                                 .child(icon("chevron-down", 16.0).text_color(rgb(theme::text_muted()))),
                         ),
-                );
+                )
+                .e2e("button", "expand-devices")
+                .attr("id", "expand-devices")
+                .text(t("Other devices"));
             section(
                 "Devices",
                 "sessions",
@@ -1534,8 +1589,47 @@ impl SettingsView {
             )
             .into_any_element()
         } else {
-            // Expanded: show the full device list.
-            section("Devices", "sessions", devices, self.hl("sessions")).into_any_element()
+            // Expanded: show the full device list and collapse button.
+            let collapse_btn = div()
+                .id("collapse-devices")
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .px(px(12.0))
+                .py(px(8.0))
+                .rounded(px(theme::RADIUS_SM))
+                .bg(theme::fill_input())
+                .cursor_pointer()
+                .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                    this.devices_collapsed = !this.devices_collapsed;
+                    cx.notify();
+                }))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.devices_collapsed = !this.devices_collapsed;
+                    cx.notify();
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .text_size(px(0.85 * theme::REM))
+                                .text_color(rgb(theme::text_muted()))
+                                .child(t("Hide other devices")),
+                        )
+                        .child(
+                            div()
+                                .child(icon("chevron-up", 16.0).text_color(rgb(theme::text_muted()))),
+                        ),
+                )
+                .e2e("button", "collapse-devices")
+                .attr("id", "collapse-devices")
+                .text(t("Hide other devices"));
+            let mut list = devices;
+            list.push(collapse_btn.into_any_element());
+            section("Devices", "sessions", list, self.hl("sessions")).into_any_element()
         };
         vec![
             section(
