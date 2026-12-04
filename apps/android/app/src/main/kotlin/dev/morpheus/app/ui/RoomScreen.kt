@@ -594,12 +594,17 @@ private fun MessageRow(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                     Text(
                         dev.morpheus.app.Streamer.name(message.senderName),
-                        Modifier.testTag("msg-sender").senderTaps(message),
+                        Modifier.alignByBaseline().testTag("msg-sender").senderTaps(message),
                         color = colourOf(message.senderId),
                         fontWeight = FontWeight.Bold,
-                   style = MaterialTheme.typography.bodyLarge,
-               )
-                    Text(whenSent(message.timestampMs.toLong(), rememberNow()), Modifier.testTag("msg-time"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        whenSent(message.timestampMs.toLong(), rememberNow()),
+                        Modifier.alignByBaseline().testTag("msg-time"),
+                        color = Palette.Muted.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
                 }
             }
             message.replyTo?.let { reply ->
@@ -712,15 +717,15 @@ private fun MessageRow(
                                     ) {
                                         Text(
                                             dev.morpheus.app.Streamer.name(message.senderName),
-                                            modifier = Modifier.testTag("msg-sender"),
+                                            modifier = Modifier.alignByBaseline().testTag("msg-sender"),
                                             color = Palette.Muted,
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                         Text(
                                             whenSent(message.timestampMs.toLong(), rememberNow()),
-                                            modifier = Modifier.testTag("msg-time"),
-                                            color = Palette.Muted,
-                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.alignByBaseline().testTag("msg-time"),
+                                            color = Palette.Muted.copy(alpha = 0.75f),
+                                            style = MaterialTheme.typography.labelSmall,
                                         )
                                     }
                                 }
