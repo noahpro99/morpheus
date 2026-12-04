@@ -13,8 +13,8 @@
 use std::{sync::OnceLock, time::Instant};
 
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, MouseButton, Window, canvas, div, prelude::*,
-    px, rgb, rgba,
+    AnyElement, Context, FontWeight, IntoElement, MouseButton, Window, canvas, div, prelude::*, px,
+    rgb, rgba,
 };
 
 use crate::{
@@ -63,7 +63,12 @@ fn area(window: &Window) -> (f32, f32) {
 impl Shell {
     /// To the call's voice channel: the rail's server, the channel list and the
     /// open room, with the window raised (#280).
-    fn go_to_call(&mut self, room: morpheus_core::OwnedRoomId, window: &mut gpui::Window, cx: &mut Context<Self>) {
+    fn go_to_call(
+        &mut self,
+        room: morpheus_core::OwnedRoomId,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
         let scope = self
             .rooms
             .iter()
@@ -135,10 +140,7 @@ impl Shell {
     fn mini_drag_to(&mut self, at: (f32, f32), window: (f32, f32), cx: &mut Context<Self>) {
         match self.calls.mini_drag {
             Some(MiniDrag::Move {
-                grab,
-                moved,
-                start,
-                ..
+                grab, moved, start, ..
             }) => {
                 let far = moved || (at.0 - start.0).abs() + (at.1 - start.1).abs() > 4.0;
                 self.calls.mini_drag = Some(MiniDrag::Move {
@@ -164,7 +166,9 @@ impl Shell {
     /// place is kept.
     fn mini_drop(&mut self, window: (f32, f32), cx: &mut Context<Self>) {
         match self.calls.mini_drag.take() {
-            Some(MiniDrag::Move { at, moved: true, .. }) => {
+            Some(MiniDrag::Move {
+                at, moved: true, ..
+            }) => {
                 self.calls.mini_place = self.calls.mini_place.dropped(at.0, at.1, window);
             }
             Some(MiniDrag::Resize { .. }) => {}
@@ -201,7 +205,10 @@ pub fn render(
     let space = area(window);
     let place = shell.calls.mini_place;
     let (mut left, mut top, w, h) = place.bounds(space);
-    if let Some(MiniDrag::Move { at, moved: true, .. }) = shell.calls.mini_drag {
+    if let Some(MiniDrag::Move {
+        at, moved: true, ..
+    }) = shell.calls.mini_drag
+    {
         left = at.0.clamp(0.0, (space.0 - w).max(0.0));
         top = at.1.clamp(0.0, (space.1 - h).max(0.0));
     }
@@ -398,7 +405,6 @@ pub fn render(
     )
 }
 
-
 /// Widget tests: the shell on gpui's test platform with a call fed in by
 /// hand (no session: nothing reaches LiveKit or the server).
 #[cfg(all(test, feature = "e2e"))]
@@ -420,7 +426,11 @@ mod widget_tests {
 
     fn redraw(cx: &mut VisualTestContext) {
         cx.run_until_parked();
-        cx.draw(point(px(0.0), px(0.0)), gpui::size(px(1100.0), px(720.0)), |_, _| div());
+        cx.draw(
+            point(px(0.0), px(0.0)),
+            gpui::size(px(1100.0), px(720.0)),
+            |_, _| div(),
+        );
         cx.run_until_parked();
     }
 
@@ -470,7 +480,11 @@ mod widget_tests {
         assert_eq!(query(".mini-call[data-feed=\"bob-screen\"]").len(), 1);
         cx.simulate_mouse_move(centre(".mini-call"), None, Modifiers::none());
         redraw(cx);
-        assert_eq!(query(".mini-call button").len(), 1, "no call controls, on hover either");
+        assert_eq!(
+            query(".mini-call button").len(),
+            1,
+            "no call controls, on hover either"
+        );
         assert_eq!(query(".mini-call .mini-call-back").len(), 1);
         // The back button: the call view open, no mini window.
         cx.simulate_click(centre(".mini-call .mini-call-back"), Modifiers::none());

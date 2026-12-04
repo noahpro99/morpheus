@@ -59,7 +59,11 @@ impl CallInvite {
                 nicknames,
                 "friend-filter",
                 "Search friends or enter @friend:matrix.org",
-                if direct { ts("Invite") } else { ts("Send invite") },
+                if direct {
+                    ts("Invite")
+                } else {
+                    ts("Send invite")
+                },
                 if direct { ts("Invited") } else { ts("Sent") },
                 cx,
             )

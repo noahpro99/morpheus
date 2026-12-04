@@ -3,8 +3,8 @@
 //! (task 5) and composer (task 6) come later. With no room open, the
 //! "Pick a room" placeholder.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use gpui::{Context, ExternalPaths, FontWeight, IntoElement, div, prelude::*, px, rgb};
 
 use crate::tooltip::TipExt as _;
@@ -129,8 +129,15 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                     .flex()
                     .items_center()
                     .child(
-                        icon(if room.is_encrypted { "lock" } else { "lock-open" }, 18.0)
-                            .text_color(rgb(head_colour)),
+                        icon(
+                            if room.is_encrypted {
+                                "lock"
+                            } else {
+                                "lock-open"
+                            },
+                            18.0,
+                        )
+                        .text_color(rgb(head_colour)),
                     )
                     .e2e(
                         "span",
@@ -341,9 +348,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                         div()
                             .size(px(SEARCH_ICON))
                             .flex_none()
-                            .child(
-                                icon("search", SEARCH_ICON).text_color(rgb(theme::text_muted())),
-                            )
+                            .child(icon("search", SEARCH_ICON).text_color(rgb(theme::text_muted())))
                             .e2e("span", "search-glyph")
                             .into_any_element()
                     } else {
@@ -400,7 +405,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                         move |el, delta| el.w(px(from + (target - from) * delta)),
                     )
                     .e2e("div", "search-bar")
-                        .attr("radius", theme::radius_attr(SEARCH_R))
+                    .attr("radius", theme::radius_attr(SEARCH_R))
                     .into_any_element()
                 });
             }

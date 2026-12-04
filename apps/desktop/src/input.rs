@@ -821,9 +821,7 @@ impl TextInput {
             .2
             .iter()
             .filter(|r| {
-                !typing_at.is_some_and(|c| {
-                    crate::view_model::spellcheck::being_typed(r.end, c)
-                })
+                !typing_at.is_some_and(|c| crate::view_model::spellcheck::being_typed(r.end, c))
             })
             .cloned()
             .collect()
@@ -857,8 +855,12 @@ impl TextInput {
         let (width, height) = (200.0, rows as f32 * 35.0 + 20.0);
         let view = window.viewport_size();
         let at = point(
-            px(f32::from(event.position.x).min(f32::from(view.width) - width - 8.0).max(8.0)),
-            px(f32::from(event.position.y).min(f32::from(view.height) - height - 8.0).max(8.0)),
+            px(f32::from(event.position.x)
+                .min(f32::from(view.width) - width - 8.0)
+                .max(8.0)),
+            px(f32::from(event.position.y)
+                .min(f32::from(view.height) - height - 8.0)
+                .max(8.0)),
         );
         self.spell_menu = Some(SpellMenu { at, word });
         cx.notify();
@@ -901,7 +903,11 @@ impl TextInput {
         let menu = self.spell_menu.as_ref()?;
         let has_selection = self.buf.has_selection();
         let has_word = menu.word.is_some();
-        let row = |id: String, label: String, choice: Option<SpellChoice>, cx: &mut Context<Self>| -> AnyElement {
+        let row = |id: String,
+                   label: String,
+                   choice: Option<SpellChoice>,
+                   cx: &mut Context<Self>|
+         -> AnyElement {
             let live = choice.is_some();
             let mut el = crate::menu::item_base(gpui::ElementId::from(SharedString::from(id)))
                 .px(px(10.0))
@@ -927,9 +933,16 @@ impl TextInput {
                         this.spell_pick(choice.clone(), cx)
                     }));
             }
-            el.e2e("button", if live { "context-item" } else { "context-item disabled" })
-                .attr("role", "menuitem")
-                .into_any_element()
+            el.e2e(
+                "button",
+                if live {
+                    "context-item"
+                } else {
+                    "context-item disabled"
+                },
+            )
+            .attr("role", "menuitem")
+            .into_any_element()
         };
         let mut rows: Vec<AnyElement> = Vec::new();
         if let Some((_, suggestions)) = &menu.word {
@@ -944,14 +957,45 @@ impl TextInput {
             if suggestions.is_empty() {
                 rows.push(row("spell-none".into(), t("No suggestions"), None, cx));
             }
-            rows.push(row("spell-add".into(), t("Add to dictionary"), Some(SpellChoice::Add), cx));
-            rows.push(row("spell-ignore".into(), t("Ignore"), Some(SpellChoice::Ignore), cx));
-            rows.push(div().h(px(1.0)).my(px(4.0)).bg(theme::fill_elevated()).into_any_element());
+            rows.push(row(
+                "spell-add".into(),
+                t("Add to dictionary"),
+                Some(SpellChoice::Add),
+                cx,
+            ));
+            rows.push(row(
+                "spell-ignore".into(),
+                t("Ignore"),
+                Some(SpellChoice::Ignore),
+                cx,
+            ));
+            rows.push(
+                div()
+                    .h(px(1.0))
+                    .my(px(4.0))
+                    .bg(theme::fill_elevated())
+                    .into_any_element(),
+            );
         }
         let _ = has_word;
-        rows.push(row("spell-cut".into(), t("Cut"), has_selection.then_some(SpellChoice::Cut), cx));
-        rows.push(row("spell-copy".into(), t("Copy"), has_selection.then_some(SpellChoice::Copy), cx));
-        rows.push(row("spell-paste".into(), t("Paste"), Some(SpellChoice::Paste), cx));
+        rows.push(row(
+            "spell-cut".into(),
+            t("Cut"),
+            has_selection.then_some(SpellChoice::Cut),
+            cx,
+        ));
+        rows.push(row(
+            "spell-copy".into(),
+            t("Copy"),
+            has_selection.then_some(SpellChoice::Copy),
+            cx,
+        ));
+        rows.push(row(
+            "spell-paste".into(),
+            t("Paste"),
+            Some(SpellChoice::Paste),
+            cx,
+        ));
         let panel = div()
             .id("spell-menu")
             .absolute()
@@ -976,10 +1020,11 @@ impl TextInput {
             .children(rows)
             .e2e("div", "context-menu")
             .attr("role", "menu");
-        let close = |this: &mut Self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>| {
-            this.spell_menu = None;
-            cx.notify();
-        };
+        let close =
+            |this: &mut Self, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>| {
+                this.spell_menu = None;
+                cx.notify();
+            };
         // The backdrop is the window's size, placed at its corner whatever the
         // box's own place is.
         let backdrop = div()
@@ -1655,11 +1700,14 @@ mod tests {
         assert_eq!(pictures.borrow()[0].mime, "image/png");
         // A Finder copy: the file, and its name as text.
         cx.write_to_clipboard(ClipboardItem::from_entries(vec![
-                ClipboardEntry::Paths(vec!["/tmp/cat.png".into()]),
-                ClipboardEntry::String(gpui::ClipboardString::new("cat.png".into())),
+            ClipboardEntry::Paths(vec!["/tmp/cat.png".into()]),
+            ClipboardEntry::String(gpui::ClipboardString::new("cat.png".into())),
         ]));
         cx.simulate_keystrokes("ctrl-v");
-        assert_eq!(*paths.borrow(), vec![std::path::PathBuf::from("/tmp/cat.png")]);
+        assert_eq!(
+            *paths.borrow(),
+            vec![std::path::PathBuf::from("/tmp/cat.png")]
+        );
         assert_eq!(value(&input, cx), "", "the file name is not typed");
     }
 

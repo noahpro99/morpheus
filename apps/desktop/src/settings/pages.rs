@@ -12,13 +12,13 @@ use gpui::{
 };
 use morpheus_core::NotifyMode;
 
-use crate::crop_view::{cropped_png, picked_from};
 use super::{Kind, SettingsView, ThemeChosen, button, muted, note, section, section_classed};
+use crate::crop_view::{cropped_png, picked_from};
 use crate::{
     e2e::E2eExt as _,
     icons::icon,
-    tooltip::TipExt as _,
     theme,
+    tooltip::TipExt as _,
     view_model::settings::{
         self as vm, Autostart, DESKTOP_NOTIFICATION_NOTE, NOTIFY_DEFAULT_CHOICES,
         NotificationContent, ROOM_DEFAULTS_BLURB, SettingEntry, Theme,
@@ -157,7 +157,11 @@ impl SettingsView {
     }
 
     /// Shows one page.
-    pub(crate) fn show_page(&mut self, page: crate::view_model::settings::SettingsPage, cx: &mut Context<Self>) {
+    pub(crate) fn show_page(
+        &mut self,
+        page: crate::view_model::settings::SettingsPage,
+        cx: &mut Context<Self>,
+    ) {
         if page != crate::view_model::settings::SettingsPage::VoiceVideo {
             self.stop_video(cx);
         }
@@ -385,7 +389,15 @@ impl SettingsView {
         };
         // One row (#490), no scrolling: the built-in themes, the newest custom colour, then
         // Custom (its panel has the picker and the whole history).
-        let items = theme_row(Look { theme: self.theme, colour: self.custom }, &self.history, false, false);
+        let items = theme_row(
+            Look {
+                theme: self.theme,
+                colour: self.custom,
+            },
+            &self.history,
+            false,
+            false,
+        );
         let options = items
             .into_iter()
             .filter_map(|item| match item.kind {
@@ -408,7 +420,13 @@ impl SettingsView {
         let row = div()
             .relative()
             .child(row)
-            .children(self.custom_popover(cx).map(|popover| div().absolute().top(gpui::relative(1.0)).left(px(0.0)).child(popover)));
+            .children(self.custom_popover(cx).map(|popover| {
+                div()
+                    .absolute()
+                    .top(gpui::relative(1.0))
+                    .left(px(0.0))
+                    .child(popover)
+            }));
         let vim_on = crate::vim::enabled();
         let vim = choice(
             "vim-mode".into(),
@@ -480,7 +498,9 @@ impl SettingsView {
             true,
             false,
             cx.listener(|_, _, _, cx| {
-                crate::link_previews::set_in_encrypted(!crate::link_previews::settings().in_encrypted);
+                crate::link_previews::set_in_encrypted(
+                    !crate::link_previews::settings().in_encrypted,
+                );
                 cx.notify();
             }),
         );
@@ -1020,7 +1040,11 @@ impl SettingsView {
         ]
     }
 
-    pub(super) fn help_page(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(super) fn help_page(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let version = vm::version_line();
         let encryption = self.status.as_ref().and_then(|s| s.as_ref().ok()).cloned();
         let inputs = crate::diagnostics::Inputs {
@@ -1032,10 +1056,13 @@ impl SettingsView {
             self.diag_timer = true;
             cx.spawn(async move |this, cx| {
                 loop {
-                    cx.background_executor().timer(crate::diagnostics::REFRESH).await;
+                    cx.background_executor()
+                        .timer(crate::diagnostics::REFRESH)
+                        .await;
                     let keep = this
                         .update(cx, |this, cx| {
-                            let showing = this.open && this.page == crate::view_model::settings::SettingsPage::Help;
+                            let showing = this.open
+                                && this.page == crate::view_model::settings::SettingsPage::Help;
                             if showing {
                                 cx.notify();
                             } else {
@@ -1075,16 +1102,21 @@ impl SettingsView {
             }))
             .e2e("a", "button secondary diag-copy")
             .text(t("Copy all"));
-        let folder = button("diag-open-folder", "Open folder", Kind::Secondary, "diag-open-folder")
-            .child(icon("folder", 16.0).text_color(rgb(theme::text())))
-            .child(t("Open folder"))
-            .on_click(cx.listener(move |_, _, _, cx| {
-                if std::env::var_os("MORPHEUS_E2E_PORT").is_none() {
-                    cx.reveal_path(&data_dir);
-                }
-            }))
-            .e2e("a", "button secondary diag-open-folder")
-            .text(t("Open folder"));
+        let folder = button(
+            "diag-open-folder",
+            "Open folder",
+            Kind::Secondary,
+            "diag-open-folder",
+        )
+        .child(icon("folder", 16.0).text_color(rgb(theme::text())))
+        .child(t("Open folder"))
+        .on_click(cx.listener(move |_, _, _, cx| {
+            if std::env::var_os("MORPHEUS_E2E_PORT").is_none() {
+                cx.reveal_path(&data_dir);
+            }
+        }))
+        .e2e("a", "button secondary diag-open-folder")
+        .text(t("Open folder"));
         let mut diag_children: Vec<AnyElement> = vec![
             div()
                 .flex()
@@ -1094,15 +1126,38 @@ impl SettingsView {
                 .into_any_element(),
         ];
         let diag_open = self.diag_open;
-        let toggle = button("diag-toggle", ts("Show debug info"), Kind::Secondary, "diag-toggle")
-            .child(icon(if diag_open { "chevron-down" } else { "chevron-right" }, 16.0).text_color(rgb(theme::text())))
-            .child(if diag_open { ts("Hide debug info") } else { ts("Show debug info") })
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.diag_open = !this.diag_open;
-                cx.notify();
-            }))
-            .e2e("button", "button secondary diag-toggle")
-            .text(if diag_open { ts("Hide debug info") } else { ts("Show debug info") });
+        let toggle = button(
+            "diag-toggle",
+            ts("Show debug info"),
+            Kind::Secondary,
+            "diag-toggle",
+        )
+        .child(
+            icon(
+                if diag_open {
+                    "chevron-down"
+                } else {
+                    "chevron-right"
+                },
+                16.0,
+            )
+            .text_color(rgb(theme::text())),
+        )
+        .child(if diag_open {
+            ts("Hide debug info")
+        } else {
+            ts("Show debug info")
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.diag_open = !this.diag_open;
+            cx.notify();
+        }))
+        .e2e("button", "button secondary diag-toggle")
+        .text(if diag_open {
+            ts("Hide debug info")
+        } else {
+            ts("Show debug info")
+        });
         diag_children.push(div().mt(px(10.0)).flex().child(toggle).into_any_element());
         for section in diagnostics.sections.iter().filter(|_| diag_open) {
             diag_children.push(
@@ -1122,22 +1177,32 @@ impl SettingsView {
                 ));
             }
         }
-        let whats_new_btn = button("whats-new-button", "What's new in this version", Kind::Secondary, "whats-new-button")
-            .child(icon("star", 16.0).text_color(rgb(theme::text())))
-            .child(t("What's new in this version"))
-            .on_click(cx.listener(|_, _, _, cx| {
-                cx.emit(crate::settings::WhatsNewRequested);
-            }))
-            .e2e("button", "secondary whats-new-button")
-            .text(t("What's new in this version"));
-        let notes_link = button("patch-notes-link", "View release on GitHub", Kind::Secondary, "patch-notes-link")
-            .child(icon("link", 16.0).text_color(rgb(theme::text())))
-            .child(t("View release on GitHub"))
-            .on_click(cx.listener(|_, _, _, cx| {
-                crate::shell::open_external(&crate::patch_notes::release_page(), cx);
-            }))
-            .e2e("a", "button secondary patch-notes-link")
-            .text(t("View release on GitHub"));
+        let whats_new_btn = button(
+            "whats-new-button",
+            "What's new in this version",
+            Kind::Secondary,
+            "whats-new-button",
+        )
+        .child(icon("star", 16.0).text_color(rgb(theme::text())))
+        .child(t("What's new in this version"))
+        .on_click(cx.listener(|_, _, _, cx| {
+            cx.emit(crate::settings::WhatsNewRequested);
+        }))
+        .e2e("button", "secondary whats-new-button")
+        .text(t("What's new in this version"));
+        let notes_link = button(
+            "patch-notes-link",
+            "View release on GitHub",
+            Kind::Secondary,
+            "patch-notes-link",
+        )
+        .child(icon("link", 16.0).text_color(rgb(theme::text())))
+        .child(t("View release on GitHub"))
+        .on_click(cx.listener(|_, _, _, cx| {
+            crate::shell::open_external(&crate::patch_notes::release_page(), cx);
+        }))
+        .e2e("a", "button secondary patch-notes-link")
+        .text(t("View release on GitHub"));
         vec![
             section(
                 "Report a bug",
@@ -1167,14 +1232,28 @@ impl SettingsView {
                 "What's new",
                 "patch-notes",
                 vec![
-                    muted(&t("See what's new in this version, with highlights and changes."), "muted").into_any_element(),
-                    div().flex().gap(px(10.0)).child(whats_new_btn).child(notes_link).into_any_element(),
+                    muted(
+                        &t("See what's new in this version, with highlights and changes."),
+                        "muted",
+                    )
+                    .into_any_element(),
+                    div()
+                        .flex()
+                        .gap(px(10.0))
+                        .child(whats_new_btn)
+                        .child(notes_link)
+                        .into_any_element(),
                 ],
                 self.hl("patch-notes"),
             )
             .into_any_element(),
-            section("Diagnostics", "diagnostics", diag_children, self.hl("diagnostics"))
-                .into_any_element(),
+            section(
+                "Diagnostics",
+                "diagnostics",
+                diag_children,
+                self.hl("diagnostics"),
+            )
+            .into_any_element(),
         ]
     }
 }
@@ -1282,27 +1361,28 @@ impl SettingsView {
             )
             .into_any_element(),
         ];
-        let mut pick = |id: String, value: String, label: &str, checked: bool, to: Option<AutoLock>| {
-            children.push(choice(
-                id,
-                "lock-timeout",
-                &value,
-                label,
-                checked,
-                false,
-                false,
-                cx.listener(move |this, _, _, cx| {
-                    this.lock_custom_open = to.is_none();
-                    this.lock_custom_error = None;
-                    if let Some(to) = to {
-                        crate::locks::set_auto_lock(to);
-                    } else {
-                        this.apply_lock_custom(cx);
-                    }
-                    cx.notify();
-                }),
-            ));
-        };
+        let mut pick =
+            |id: String, value: String, label: &str, checked: bool, to: Option<AutoLock>| {
+                children.push(choice(
+                    id,
+                    "lock-timeout",
+                    &value,
+                    label,
+                    checked,
+                    false,
+                    false,
+                    cx.listener(move |this, _, _, cx| {
+                        this.lock_custom_open = to.is_none();
+                        this.lock_custom_error = None;
+                        if let Some(to) = to {
+                            crate::locks::set_auto_lock(to);
+                        } else {
+                            this.apply_lock_custom(cx);
+                        }
+                        cx.notify();
+                    }),
+                ));
+            };
         pick(
             "lock-timeout-now".into(),
             "now".into(),
@@ -1327,10 +1407,18 @@ impl SettingsView {
             Some(AutoLock::Never),
         );
         let label = match now {
-            AutoLock::After(secs) if now.is_custom() => crate::view_model::i18n::tf("Custom (%{time})", &[("time", &describe_secs(secs))]),
+            AutoLock::After(secs) if now.is_custom() => {
+                crate::view_model::i18n::tf("Custom (%{time})", &[("time", &describe_secs(secs))])
+            }
             _ => t("Custom"),
         };
-        pick("lock-timeout-custom".into(), "custom".into(), &label, custom, None);
+        pick(
+            "lock-timeout-custom".into(),
+            "custom".into(),
+            &label,
+            custom,
+            None,
+        );
         if custom {
             let mut row = div().flex().items_center().gap(px(12.0)).child(
                 div()
@@ -1376,7 +1464,6 @@ impl SettingsView {
 }
 
 // ---- Edit Profile -----------------------------------------------------------------
-
 
 impl SettingsView {
     /// Puts the account's current display name in the name box.
@@ -1490,9 +1577,7 @@ impl SettingsView {
             }
             None => {
                 self.picked = None;
-                self.profile_note = Some(Err(
-                    t("That file is not a picture Morpheus can show.")
-                ));
+                self.profile_note = Some(Err(t("That file is not a picture Morpheus can show.")));
             }
         }
         cx.notify();
@@ -1507,7 +1592,9 @@ impl SettingsView {
         };
         let rect = picked.crop.source_rect();
         let bytes = picked.image.bytes.clone();
-        let cut = cx.background_spawn(async move { cropped_png(&bytes, rect, crate::view_model::crop::OUTPUT_SIDE) });
+        let cut = cx.background_spawn(async move {
+            cropped_png(&bytes, rect, crate::view_model::crop::OUTPUT_SIDE)
+        });
         self.run_profile(
             async move {
                 let png = cut.await?;
@@ -1525,7 +1612,6 @@ impl SettingsView {
             cx,
         );
     }
-
 
     fn remove_picture(&mut self, cx: &mut Context<Self>) {
         let Some(session) = self.session.clone() else {
@@ -1561,12 +1647,21 @@ impl SettingsView {
             Err(text) => super::note(text, "error", theme::danger()).into_any_element(),
         });
         let preview = match &self.picked {
-            Some(picked) => crate::crop_view::crop_view(picked, |this: &mut SettingsView| this.picked.as_mut(), cx),
+            Some(picked) => crate::crop_view::crop_view(
+                picked,
+                |this: &mut SettingsView| this.picked.as_mut(),
+                cx,
+            ),
             None => div()
                 .flex()
                 .items_center()
                 .gap(px(12.0))
-                .child(crate::media::avatar(self.own.1.clone(), &self.own.0, 72.0, None))
+                .child(crate::media::avatar(
+                    self.own.1.clone(),
+                    &self.own.0,
+                    72.0,
+                    None,
+                ))
                 .child(muted("Your current picture", "muted"))
                 .e2e("div", "profile-preview")
                 .into_any_element(),
@@ -1591,7 +1686,7 @@ impl SettingsView {
             .text(t("Remove picture"));
         let cancel = button("cancel-picture", "Cancel", Kind::Secondary, "")
             .child(icon("x", 16.0).text_color(rgb(theme::text())))
-                                        .child(t("Cancel"))
+            .child(t("Cancel"))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.picked = None;
                 cx.notify();
@@ -1711,11 +1806,15 @@ impl SettingsView {
                     )
                     .on_mouse_up(
                         MouseButton::Left,
-                        cx.listener(move |this, _: &gpui::MouseUpEvent, _, cx| this.keep_custom(cx)),
+                        cx.listener(move |this, _: &gpui::MouseUpEvent, _, cx| {
+                            this.keep_custom(cx)
+                        }),
                     )
                     .on_mouse_up_out(
                         MouseButton::Left,
-                        cx.listener(move |this, _: &gpui::MouseUpEvent, _, cx| this.keep_custom(cx)),
+                        cx.listener(move |this, _: &gpui::MouseUpEvent, _, cx| {
+                            this.keep_custom(cx)
+                        }),
                     )
                     .child(
                         canvas(move |bounds, _, _| bar.set(bounds), |_, _, _, _| {})
@@ -1775,9 +1874,33 @@ impl SettingsView {
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .child(self.hsv_slider(0, "hue", ts("Hue"), h / 360.0, format!("{}", h.round() as i32), rainbow, cx))
-            .child(self.hsv_slider(1, "sat", ts("Saturation"), s, format!("{}%", (s * 100.0).round() as i32), saturation, cx))
-            .child(self.hsv_slider(2, "val", ts("Value"), v, format!("{}%", (v * 100.0).round() as i32), value, cx))
+            .child(self.hsv_slider(
+                0,
+                "hue",
+                ts("Hue"),
+                h / 360.0,
+                format!("{}", h.round() as i32),
+                rainbow,
+                cx,
+            ))
+            .child(self.hsv_slider(
+                1,
+                "sat",
+                ts("Saturation"),
+                s,
+                format!("{}%", (s * 100.0).round() as i32),
+                saturation,
+                cx,
+            ))
+            .child(self.hsv_slider(
+                2,
+                "val",
+                ts("Value"),
+                v,
+                format!("{}%", (v * 100.0).round() as i32),
+                value,
+                cx,
+            ))
             .into_any_element()
     }
 
@@ -1801,14 +1924,17 @@ impl SettingsView {
             .p(px(8.0))
             .rounded(px(theme::RADIUS_LG))
             .border_2()
-            .border_color(if selected { rgb(theme::accent()) } else { theme::fill_elevated() })
+            .border_color(if selected {
+                rgb(theme::accent())
+            } else {
+                theme::fill_elevated()
+            })
             .bg(theme::fill_elevated())
             .cursor_pointer()
-            .child(
-                swatch
-                    .e2e("div", "theme-swatch")
-                    .attr("radius", theme::radius_attr(theme::inner_radius(theme::RADIUS_LG, 10.0))),
-            )
+            .child(swatch.e2e("div", "theme-swatch").attr(
+                "radius",
+                theme::radius_attr(theme::inner_radius(theme::RADIUS_LG, 10.0)),
+            ))
             .child(
                 div()
                     .font_weight(FontWeight::SEMIBOLD)
@@ -1831,7 +1957,12 @@ impl SettingsView {
     }
 
     /// A built-in theme of the row.
-    fn theme_tile(&self, theme_choice: Theme, selected: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn theme_tile(
+        &self,
+        theme_choice: Theme,
+        selected: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let (side, chat) = theme::swatch_of(theme_choice);
         Self::tile_frame(
             format!("theme-{}", theme_choice.key()),
@@ -1845,26 +1976,51 @@ impl SettingsView {
             cx.emit(ThemeChosen(theme_choice));
             cx.notify();
         }))
-        .e2e("button", if selected { "theme-option selected" } else { "theme-option" })
+        .e2e(
+            "button",
+            if selected {
+                "theme-option selected"
+            } else {
+                "theme-option"
+            },
+        )
         .attr("data-theme", theme_choice.key())
         .attr("radius", theme::radius_attr(theme::RADIUS_LG))
         .into_any_element()
     }
 
     /// A recent custom colour of the row: clicking it applies it.
-    fn recent_tile(&self, base: Theme, colour: u32, selected: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn recent_tile(
+        &self,
+        base: Theme,
+        colour: u32,
+        selected: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let p = crate::view_model::theme::derive(colour);
         let key = format!("{colour:06x}");
-        let look = crate::view_model::theme_history::Look { theme: base, colour: Some(colour) };
-        Self::tile_frame(format!("recent-{key}"), selected, Self::two_halves(p.bg_sidebar, p.bg_chat), format!("#{key}"))
-            .on_click(cx.listener(move |_, _, _, cx| cx.emit(super::HistoryRestore(look))))
-            .e2e(
-                "button",
-                if selected { "theme-option recent selected" } else { "theme-option recent" },
-            )
-            .attr("data-colour", key)
-            .attr("data-base", base.key())
-            .into_any_element()
+        let look = crate::view_model::theme_history::Look {
+            theme: base,
+            colour: Some(colour),
+        };
+        Self::tile_frame(
+            format!("recent-{key}"),
+            selected,
+            Self::two_halves(p.bg_sidebar, p.bg_chat),
+            format!("#{key}"),
+        )
+        .on_click(cx.listener(move |_, _, _, cx| cx.emit(super::HistoryRestore(look))))
+        .e2e(
+            "button",
+            if selected {
+                "theme-option recent selected"
+            } else {
+                "theme-option recent"
+            },
+        )
+        .attr("data-colour", key)
+        .attr("data-base", base.key())
+        .into_any_element()
     }
 
     /// Appearance's language: the system's (the default) or one of ours, kept on this
@@ -1881,7 +2037,11 @@ impl SettingsView {
             Choice::System,
             format!("{} ({system_name})", t("System default")),
         )];
-        options.extend(i18n::LANGUAGES.iter().map(|l| (Choice::Fixed(l.code), l.name.to_owned())));
+        options.extend(
+            i18n::LANGUAGES
+                .iter()
+                .map(|l| (Choice::Fixed(l.code), l.name.to_owned())),
+        );
         let choices: Vec<AnyElement> = options
             .into_iter()
             .map(|(option, label)| {
@@ -1968,7 +2128,12 @@ impl SettingsView {
     fn zoom_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::view_model::ui_zoom as zoom;
         let now = crate::ui_zoom::percent();
-        let step = |id: &'static str, label: &'static str, glyph: &'static str, kind: Kind, to: fn(u16) -> u16, cx: &mut Context<Self>| {
+        let step = |id: &'static str,
+                    label: &'static str,
+                    glyph: &'static str,
+                    kind: Kind,
+                    to: fn(u16) -> u16,
+                    cx: &mut Context<Self>| {
             button(id, label, kind, id)
                 .child(crate::icons::icon_inherit(glyph, 16.0))
                 .child(t(label))
@@ -2014,9 +2179,10 @@ impl SettingsView {
         use crate::view_model::glass::{self, Glass};
         use std::rc::Rc;
         let support = theme::support();
-        let palette = self.custom.map(crate::view_model::theme::derive).unwrap_or_else(|| {
-            crate::view_model::theme::Palette::of(self.theme)
-        });
+        let palette = self
+            .custom
+            .map(crate::view_model::theme::derive)
+            .unwrap_or_else(|| crate::view_model::theme::Palette::of(self.theme));
         let current = self.glass;
         let supported = support != glass::Support::None;
         let on = choice(
@@ -2046,7 +2212,8 @@ impl SettingsView {
             move |x: gpui::Pixels| -> Option<u8> {
                 let bounds = bar.get();
                 let width = f32::from(bounds.size.width);
-                (width > 0.0).then(|| Glass::opacity_at(f32::from(x - bounds.origin.x) / width, floor))
+                (width > 0.0)
+                    .then(|| Glass::opacity_at(f32::from(x - bounds.origin.x) / width, floor))
             }
         };
         let move_at = at.clone();
@@ -2063,7 +2230,11 @@ impl SettingsView {
                     .text_size(px(0.85 * theme::REM))
                     .text_color(rgb(theme::text_muted()))
                     .child(crate::view_model::i18n::t("Opacity"))
-                    .child(div().text_color(rgb(theme::text_faint())).child(format!("{drawn}%"))),
+                    .child(
+                        div()
+                            .text_color(rgb(theme::text_faint()))
+                            .child(format!("{drawn}%")),
+                    ),
             )
             .child(
                 div()
@@ -2086,18 +2257,24 @@ impl SettingsView {
                             }
                         }),
                     )
-                    .on_mouse_move(cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
-                        if event.pressed_button == Some(MouseButton::Left)
-                            && this.glass.on
-                            && let Some(percent) = move_at(event.position.x)
-                            && percent != this.glass.opacity
-                        {
-                            this.glass.opacity = percent;
-                            cx.emit(super::GlassChosen(this.glass));
-                            cx.notify();
-                        }
-                    }))
-                    .child(canvas(move |bounds, _, _| bar.set(bounds), |_, _, _, _| {}).absolute().inset_0())
+                    .on_mouse_move(
+                        cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
+                            if event.pressed_button == Some(MouseButton::Left)
+                                && this.glass.on
+                                && let Some(percent) = move_at(event.position.x)
+                                && percent != this.glass.opacity
+                            {
+                                this.glass.opacity = percent;
+                                cx.emit(super::GlassChosen(this.glass));
+                                cx.notify();
+                            }
+                        }),
+                    )
+                    .child(
+                        canvas(move |bounds, _, _| bar.set(bounds), |_, _, _, _| {})
+                            .absolute()
+                            .inset_0(),
+                    )
                     .child(
                         div()
                             .relative()
@@ -2115,7 +2292,10 @@ impl SettingsView {
                                     .rounded_full()
                                     .bg(rgb(theme::accent())),
                             )
-                            .child(crate::menu::slider_handle(Glass::fraction_of(drawn, floor), 3.0)),
+                            .child(crate::menu::slider_handle(
+                                Glass::fraction_of(drawn, floor),
+                                3.0,
+                            )),
                     )
                     .e2e("div", "glass-slider")
                     .attr("data-value", drawn.to_string())
@@ -2175,14 +2355,16 @@ impl SettingsView {
         let code = crate::view_model::theme_share::find_in_message(text)
             .map(|t| t.encode())
             .unwrap_or_else(|| text.to_owned());
-        self.import_input.update(cx, |input, cx| input.set_value(&code, cx));
+        self.import_input
+            .update(cx, |input, cx| input.set_value(&code, cx));
         self.read_import(cx);
         self.set_colour_open(true, cx);
         self.redraw_inputs(cx);
     }
 
     fn cancel_import(&mut self, cx: &mut Context<Self>) {
-        self.import_input.update(cx, |input, cx| input.set_value("", cx));
+        self.import_input
+            .update(cx, |input, cx| input.set_value("", cx));
         self.import = None;
         self.redraw_inputs(cx);
         cx.notify();
@@ -2190,7 +2372,8 @@ impl SettingsView {
 
     fn apply_import(&mut self, cx: &mut Context<Self>) {
         if let Some(Ok(shared)) = self.import.take() {
-            self.import_input.update(cx, |input, cx| input.set_value("", cx));
+            self.import_input
+                .update(cx, |input, cx| input.set_value("", cx));
             self.redraw_inputs(cx);
             cx.emit(super::ThemeImported(shared));
             cx.notify();
@@ -2216,7 +2399,8 @@ impl SettingsView {
                 return;
             };
             if let Some(path) = paths.into_iter().next() {
-                this.update(cx, |this, cx| this.theme_file_picked(path, cx)).ok();
+                this.update(cx, |this, cx| this.theme_file_picked(path, cx))
+                    .ok();
             }
         })
         .detach();
@@ -2234,7 +2418,8 @@ impl SettingsView {
             None => Err(ThemeCodeError::NotATheme),
         };
         let code = parsed.as_ref().map(|t| t.encode()).unwrap_or_default();
-        self.import_input.update(cx, |input, cx| input.set_value(&code, cx));
+        self.import_input
+            .update(cx, |input, cx| input.set_value(&code, cx));
         self.import = Some(parsed);
         // The preview is in the Custom pop-up: it stays open (or opens) to show it.
         self.set_colour_open(true, cx);
@@ -2245,7 +2430,10 @@ impl SettingsView {
 
     fn save_theme_file(&mut self, cx: &mut Context<Self>) {
         let text = crate::view_model::theme_share::file_text(&self.shared_now());
-        let name = format!("my-theme.{}", crate::view_model::theme_share::FILE_EXTENSION);
+        let name = format!(
+            "my-theme.{}",
+            crate::view_model::theme_share::FILE_EXTENSION
+        );
         #[cfg(feature = "e2e")]
         if let Ok(path) = std::env::var("MORPHEUS_E2E_SAVE") {
             self.theme_file_saved(std::fs::write(path, text).map_err(|e| e.to_string()), cx);
@@ -2258,15 +2446,21 @@ impl SettingsView {
                 return;
             };
             let result = std::fs::write(path, text).map_err(|e| e.to_string());
-            this.update(cx, |this, cx| this.theme_file_saved(result, cx)).ok();
+            this.update(cx, |this, cx| this.theme_file_saved(result, cx))
+                .ok();
         })
         .detach();
     }
 
     fn theme_file_saved(&mut self, result: Result<(), String>, cx: &mut Context<Self>) {
         self.share_note = Some(match result {
-            Ok(()) => crate::view_model::i18n::t("Saved. Anyone can open it from Settings > Appearance."),
-            Err(err) => crate::view_model::i18n::tf("Could not save the file: %{err}", &[("err", &err.to_string())]),
+            Ok(()) => {
+                crate::view_model::i18n::t("Saved. Anyone can open it from Settings > Appearance.")
+            }
+            Err(err) => crate::view_model::i18n::tf(
+                "Could not save the file: %{err}",
+                &[("err", &err.to_string())],
+            ),
         });
         cx.notify();
     }
@@ -2311,7 +2505,12 @@ impl SettingsView {
         if let Some(note) = &self.share_note {
             children.push(muted(note, "muted theme-note").into_any_element());
         }
-        section("Share a theme", "theme-share", children, self.hl("theme-share"))
+        section(
+            "Share a theme",
+            "theme-share",
+            children,
+            self.hl("theme-share"),
+        )
     }
 
     /// Under Custom: a box to paste a theme code and a button to open a file.
@@ -2336,7 +2535,9 @@ impl SettingsView {
             import_row.into_any_element(),
         ];
         if let Some(Err(err)) = &self.import {
-            children.push(note(&err.message(), "theme-import-error", theme::danger()).into_any_element());
+            children.push(
+                note(&err.message(), "theme-import-error", theme::danger()).into_any_element(),
+            );
         }
         children
     }
@@ -2354,7 +2555,13 @@ impl SettingsView {
                 .flex()
                 .flex_col()
                 .gap(px(8.0))
-                .child(muted(&crate::view_model::i18n::tf("Preview: %{summary}. Nothing changes until you apply it.", &[("summary", &summary.to_string())]), "muted"))
+                .child(muted(
+                    &crate::view_model::i18n::tf(
+                        "Preview: %{summary}. Nothing changes until you apply it.",
+                        &[("summary", &summary.to_string())],
+                    ),
+                    "muted",
+                ))
                 .child(
                     div()
                         .child(preview(p))
@@ -2367,7 +2574,9 @@ impl SettingsView {
                         .gap(px(10.0))
                         .child(
                             button("theme-apply", "Apply", Kind::Primary, "")
-                                .child(icon("check", 16.0).text_color(rgb(theme::on_accent_solid())))
+                                .child(
+                                    icon("check", 16.0).text_color(rgb(theme::on_accent_solid())),
+                                )
                                 .child(t("Apply"))
                                 .on_click(cx.listener(|this, _, _, cx| this.apply_import(cx)))
                                 .e2e("button", "primary theme-apply")
@@ -2379,7 +2588,7 @@ impl SettingsView {
                                 .on_click(cx.listener(|this, _, _, cx| this.cancel_import(cx)))
                                 .e2e("button", "secondary theme-cancel")
                                 .text(t("Cancel")),
-                        )
+                        ),
                 )
                 .into_any_element(),
         )
@@ -2407,20 +2616,25 @@ impl SettingsView {
                     .e2e("div", "custom-palette-icon")
                     .attr("data-tip", super::colour_field::tip()),
             );
-        Self::tile_frame("theme-custom".into(), self.colour_open, swatch, t("Custom").to_string())
-            .on_click(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
-                // The press that closed the menu (outside it, on this tile) is this click's
-                // own and must not open it again. Any later click is a fresh one (#359: a
-                // 250 ms window swallowed real clicks).
-                let closed_by_this = this.colour_closed_at.take().is_some_and(|at| {
-                    matches!(event, gpui::ClickEvent::Mouse(click) if click.up.position == at)
-                });
-                let open = !this.colour_open && !closed_by_this;
-                this.set_colour_open(open, cx);
-            }))
-            .e2e("button", "theme-option custom colour-field-button")
-            .attr("data-theme", "custom")
-            .into_any_element()
+        Self::tile_frame(
+            "theme-custom".into(),
+            self.colour_open,
+            swatch,
+            t("Custom").to_string(),
+        )
+        .on_click(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
+            // The press that closed the menu (outside it, on this tile) is this click's
+            // own and must not open it again. Any later click is a fresh one (#359: a
+            // 250 ms window swallowed real clicks).
+            let closed_by_this = this.colour_closed_at.take().is_some_and(
+                |at| matches!(event, gpui::ClickEvent::Mouse(click) if click.up.position == at),
+            );
+            let open = !this.colour_open && !closed_by_this;
+            this.set_colour_open(open, cx);
+        }))
+        .e2e("button", "theme-option custom colour-field-button")
+        .attr("data-theme", "custom")
+        .into_any_element()
     }
 
     /// The colour menu under the row while Custom is open: the hex box, the picker, and the
@@ -2495,17 +2709,24 @@ impl SettingsView {
             .flex_col()
             .gap(px(4.0))
             .children(colour_grid().into_iter().map(|row| {
-                div().flex().gap(px(4.0)).children(row.into_iter().map(|colour| {
-                    div()
-                        .id(ElementId::from(SharedString::from(format!("colour-{colour:06x}"))))
-                        .size(px(24.0))
-                        .rounded(px(theme::RADIUS_SM))
-                        .bg(rgb(colour))
-                        .cursor_pointer()
-                        .on_click(cx.listener(move |this, _, _, cx| this.pick_colour(colour, cx)))
-                        .e2e("button", "colour-swatch")
-                        .attr("data-colour", format!("{colour:06x}"))
-                }))
+                div()
+                    .flex()
+                    .gap(px(4.0))
+                    .children(row.into_iter().map(|colour| {
+                        div()
+                            .id(ElementId::from(SharedString::from(format!(
+                                "colour-{colour:06x}"
+                            ))))
+                            .size(px(24.0))
+                            .rounded(px(theme::RADIUS_SM))
+                            .bg(rgb(colour))
+                            .cursor_pointer()
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.pick_colour(colour, cx)),
+                            )
+                            .e2e("button", "colour-swatch")
+                            .attr("data-colour", format!("{colour:06x}"))
+                    }))
             }))
             .into_any_element()
     }
@@ -2533,7 +2754,14 @@ impl SettingsView {
     /// vertically. Picking one applies it.
     fn history_list(&self, cx: &mut Context<Self>) -> AnyElement {
         use crate::view_model::{theme_history::Look, theme_row::recent_customs};
-        let items = recent_customs(Look { theme: self.theme, colour: self.custom }, &self.history, false);
+        let items = recent_customs(
+            Look {
+                theme: self.theme,
+                colour: self.custom,
+            },
+            &self.history,
+            false,
+        );
         div()
             .id("theme-history")
             .flex()
@@ -2545,10 +2773,15 @@ impl SettingsView {
                 let colour = item.colour?;
                 let key = format!("{colour:06x}");
                 let p = crate::view_model::theme::derive(colour);
-                let look = Look { theme: item.theme, colour: Some(colour) };
+                let look = Look {
+                    theme: item.theme,
+                    colour: Some(colour),
+                };
                 Some(
                     div()
-                        .id(ElementId::from(SharedString::from(format!("history-{key}"))))
+                        .id(ElementId::from(SharedString::from(format!(
+                            "history-{key}"
+                        ))))
                         .flex()
                         .items_center()
                         .gap(px(8.0))
@@ -2557,12 +2790,29 @@ impl SettingsView {
                         .cursor_pointer()
                         .when(item.selected, |d| d.bg(rgba(theme::bg_selected())))
                         .hover(|s| s.bg(rgba(theme::bg_hover())))
-                        .child(Self::two_halves(p.bg_sidebar, p.bg_chat).w(px(48.0)).h(px(28.0)))
-                        .child(div().text_color(rgb(theme::text())).child(format!("#{key}")))
-                        .on_click(cx.listener(move |_, _, _, cx| cx.emit(super::HistoryRestore(look))))
-                        .e2e("button", if item.selected { "history-option selected" } else { "history-option" })
+                        .child(
+                            Self::two_halves(p.bg_sidebar, p.bg_chat)
+                                .w(px(48.0))
+                                .h(px(28.0)),
+                        )
+                        .child(
+                            div()
+                                .text_color(rgb(theme::text()))
+                                .child(format!("#{key}")),
+                        )
+                        .on_click(
+                            cx.listener(move |_, _, _, cx| cx.emit(super::HistoryRestore(look))),
+                        )
+                        .e2e(
+                            "button",
+                            if item.selected {
+                                "history-option selected"
+                            } else {
+                                "history-option"
+                            },
+                        )
                         .attr("data-colour", key)
-                        .attr("data-base", item.theme.key())
+                        .attr("data-base", item.theme.key()),
                 )
             }))
             .e2e("div", "theme-history")
@@ -2603,12 +2853,23 @@ fn preview(p: crate::view_model::theme::Palette) -> impl IntoElement {
         div()
             .flex()
             .gap(px(8.0))
-            .child(div().size(px(28.0)).flex_none().rounded_full().bg(rgb(p.accent)))
+            .child(
+                div()
+                    .size(px(28.0))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(rgb(p.accent)),
+            )
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .child(div().font_weight(FontWeight::SEMIBOLD).text_color(rgb(p.own)).child(name))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(p.own))
+                            .child(name),
+                    )
                     .child(div().text_color(rgb(p.text)).child(body)),
             )
             .e2e("div", class)
@@ -2629,9 +2890,17 @@ fn preview(p: crate::view_model::theme::Palette) -> impl IntoElement {
         .flex_1()
         .gap(px(8.0))
         .p(px(10.0))
-        .child(message("alice", ts("Morning! Shall we start?"), "preview-message"))
+        .child(message(
+            "alice",
+            ts("Morning! Shall we start?"),
+            "preview-message",
+        ))
         .child(thread)
-        .child(message("you", ts("Yes, give me a minute."), "preview-message"))
+        .child(message(
+            "you",
+            ts("Yes, give me a minute."),
+            "preview-message",
+        ))
         .child(
             div()
                 .px(px(10.0))

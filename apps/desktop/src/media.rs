@@ -557,9 +557,17 @@ mod tests {
         use gpui::{Bounds, Corners, point, size};
         for scale in [1.0_f32, 1.25, 1.5, 1.75, 2.0] {
             for y in [3.0_f32, 33.0, 61.5, 100.25] {
-                let bounds = Bounds { origin: point(px(10.0), px(y + 2.0)), size: size(px(20.0), px(20.0)) }.scale(scale);
+                let bounds = Bounds {
+                    origin: point(px(10.0), px(y + 2.0)),
+                    size: size(px(20.0), px(20.0)),
+                }
+                .scale(scale);
                 let rounded = Corners::all(px(10.0)).scale(scale);
-                assert_eq!(gpui::sprite_bounds(bounds, rounded), bounds, "scale {scale}, y {y}");
+                assert_eq!(
+                    gpui::sprite_bounds(bounds, rounded),
+                    bounds,
+                    "scale {scale}, y {y}"
+                );
             }
         }
     }
@@ -573,7 +581,11 @@ mod tests {
         use gpui::{Bounds, Corners, point, size};
         for scale in [1.0_f32, 1.25, 1.5, 2.0] {
             for (x, y) in [(10.0_f32, 3.3_f32), (133.4, 61.5), (200.25, 100.75)] {
-                let bounds = Bounds { origin: point(px(x), px(y)), size: size(px(160.0), px(160.0)) }.scale(scale);
+                let bounds = Bounds {
+                    origin: point(px(x), px(y)),
+                    size: size(px(160.0), px(160.0)),
+                }
+                .scale(scale);
                 let rounded = Corners::all(px(80.0)).scale(scale);
                 let got = gpui::sprite_bounds(bounds, rounded);
                 assert_eq!(f64::from(got.origin.x).fract(), 0.0, "x at {scale}x, {x}");
@@ -588,7 +600,11 @@ mod tests {
     #[test]
     fn square_sprites_snap_to_pixels() {
         use gpui::{Bounds, Corners, point, size};
-        let bounds = Bounds { origin: point(px(10.0), px(5.3)), size: size(px(20.0), px(20.0)) }.scale(1.5);
+        let bounds = Bounds {
+            origin: point(px(10.0), px(5.3)),
+            size: size(px(20.0), px(20.0)),
+        }
+        .scale(1.5);
         let snapped = gpui::sprite_bounds(bounds, Corners::all(px(0.0)).scale(1.0));
         assert_eq!(f64::from(snapped.origin.y), 7.0);
         assert_eq!(f64::from(snapped.size.width), 30.0);

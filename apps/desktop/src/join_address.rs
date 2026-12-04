@@ -88,7 +88,10 @@ impl JoinAddress {
                 match result {
                     Ok(room) => cx.emit(Found(room, via)),
                     Err(err) => {
-                        this.error = Some(crate::view_model::i18n::tf("Could not find that room: %{err}", &[("err", &err.to_string())]));
+                        this.error = Some(crate::view_model::i18n::tf(
+                            "Could not find that room: %{err}",
+                            &[("err", &err.to_string())],
+                        ));
                     }
                 }
                 cx.notify();
@@ -123,7 +126,9 @@ impl Render for JoinAddress {
             .child(
                 div()
                     .text_color(rgb(theme::text_muted()))
-                    .child(t("A room's alias, its room ID, or a matrix.to or matrix: link."))
+                    .child(t(
+                        "A room's alias, its room ID, or a matrix.to or matrix: link.",
+                    ))
                     .e2e("p", "muted"),
             )
             .child(

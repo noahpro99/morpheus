@@ -51,7 +51,8 @@ pub fn register_click_protocol(exe: &Path) {
     };
     let _ = root.set_string("", "URL:Morpheus notification");
     let _ = root.set_string("URL Protocol", "");
-    if let Ok(command) = windows_registry::CURRENT_USER.create(format!(r"{key}\shell\open\command")) {
+    if let Ok(command) = windows_registry::CURRENT_USER.create(format!(r"{key}\shell\open\command"))
+    {
         let _ = command.set_string("", win_toast::protocol_command(exe));
     }
 }
@@ -66,6 +67,5 @@ pub fn show(toast: &win_toast::Toast) -> windows::core::Result<()> {
     let doc = XmlDocument::new()?;
     doc.LoadXml(&HSTRING::from(toast.xml()))?;
     let notification = ToastNotification::CreateToastNotification(&doc)?;
-    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))?
-        .Show(&notification)
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))?.Show(&notification)
 }

@@ -148,7 +148,10 @@ impl MembersView {
             if cache.len() >= 40 {
                 cache.clear();
             }
-            cache.insert((user.to_string(), self.room.clone()), (list.clone(), complete));
+            cache.insert(
+                (user.to_string(), self.room.clone()),
+                (list.clone(), complete),
+            );
         }
         self.rows = rows(&list).into();
         self.members = Some(Ok(list));
@@ -186,10 +189,8 @@ impl MembersView {
                     // Nobody known yet (not even you): the skeleton stays
                     // until the list comes.
                     if !known.members.is_empty() || complete {
-                        this.update(cx, |this, cx| {
-                            this.show(known.members.into(), complete, cx)
-                        })
-                        .ok();
+                        this.update(cx, |this, cx| this.show(known.members.into(), complete, cx))
+                            .ok();
                     }
                     complete
                 }
@@ -228,8 +229,7 @@ impl MembersView {
     ) -> Option<Arc<Image>> {
         const SIZE: u32 = 64;
         if self.asked.insert(user.clone()) {
-            crate::memory::MEMBER_PICTURES_ASKED
-                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            crate::memory::MEMBER_PICTURES_ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         if let Some(image) = self.images.get(media, SIZE) {
             return Some(image);
@@ -283,7 +283,10 @@ impl MembersView {
                     ));
                     // Still to come: a skeleton, not the letter on blue.
                     let waiting = picture.is_none()
-                        && member.avatar.as_ref().is_some_and(|m| self.images.waiting(m, 64));
+                        && member
+                            .avatar
+                            .as_ref()
+                            .is_some_and(|m| self.images.waiting(m, 64));
                     Some(member_row(member, shown, picture, waiting, cx).into_any_element())
                 }
             })

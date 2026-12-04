@@ -34,7 +34,10 @@ pub fn raise() {
         }
         let cur = wanted(limit.cur, limit.max, cfg!(target_os = "macos"));
         if cur > limit.cur {
-            let raised = Rlimit { cur, max: limit.max };
+            let raised = Rlimit {
+                cur,
+                max: limit.max,
+            };
             if setrlimit(RLIMIT_NOFILE, &raised) != 0 {
                 eprintln!("morpheus-desktop: could not raise the open files limit");
             }
@@ -53,6 +56,10 @@ mod tests {
     fn the_soft_limit_goes_to_the_hard_one() {
         assert_eq!(wanted(1024, 524_288, false), 524_288);
         assert_eq!(wanted(1024, u64::MAX, true), 10_240);
-        assert_eq!(wanted(2_000_000, 524_288, false), 2_000_000, "never lowered");
+        assert_eq!(
+            wanted(2_000_000, 524_288, false),
+            2_000_000,
+            "never lowered"
+        );
     }
 }

@@ -11,7 +11,8 @@
 
 use crate::view_model::i18n::t;
 /// Whether a thread panel is open (set by the shell each frame).
-pub static THREAD_PANEL_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static THREAD_PANEL_OPEN: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 use std::{
     collections::{HashMap, HashSet},
@@ -351,11 +352,13 @@ impl TimelineView {
                 // the whole list when it is in (#115), each indexed off the
                 // window's thread: a big room has thousands of members, and
                 // every row drawn is matched.
-                let index = async |members: Vec<morpheus_core::Member>,
-                                   cx: &mut gpui::AsyncApp| {
+                let index = async |members: Vec<morpheus_core::Member>, cx: &mut gpui::AsyncApp| {
                     let mut profiles = HashMap::new();
                     for m in &members {
-                        profiles.insert(m.user_id.to_string(), (Some(m.name.clone()), m.avatar.clone()));
+                        profiles.insert(
+                            m.user_id.to_string(),
+                            (Some(m.name.clone()), m.avatar.clone()),
+                        );
                     }
                     let people = cx
                         .background_executor()
@@ -397,7 +400,9 @@ impl TimelineView {
         if let Some(session) = session {
             cx.spawn(async move |this, cx| {
                 // The read marker is looked up beside the open, not after it (#312).
-                let read = thread_root.is_none().then(|| session.fully_read_at(room_id.clone()));
+                let read = thread_root
+                    .is_none()
+                    .then(|| session.fully_read_at(room_id.clone()));
                 let opened = match thread_root.clone() {
                     Some(root) => session.thread(room_id.clone(), root).await,
                     None => session.timeline(room_id.clone()).await,
@@ -666,9 +671,9 @@ impl TimelineView {
 
     /// A link preview arrived (or went): the row is measured again.
     fn relayout(&mut self, unique_id: &str, cx: &mut Context<Self>) {
-        if let Some(ix) = self.rows.iter().position(|r| {
-            matches!(r, Row::Message { row, .. } if row.message.unique_id == unique_id)
-        }) {
+        if let Some(ix) = self.rows.iter().position(
+            |r| matches!(r, Row::Message { row, .. } if row.message.unique_id == unique_id),
+        ) {
             self.list.splice(ix..ix + 1, 1);
         }
         cx.notify();
@@ -834,7 +839,9 @@ impl TimelineView {
             let mut known: HashMap<String, (usize, Pixels)> = HashMap::new();
             for &(start, removed, _) in &edits {
                 for ix in start..start + removed {
-                    if let (Some(key), Some(height)) = (self.rows[ix].key(), self.list.item_height(ix)) {
+                    if let (Some(key), Some(height)) =
+                        (self.rows[ix].key(), self.list.item_height(ix))
+                    {
                         known.insert(key, (ix, height));
                     }
                 }
@@ -1003,7 +1010,11 @@ impl TimelineView {
         if self.prefill == 0 || self.handle.is_none() || self.paginating || self.at_start() {
             return;
         }
-        let visible = self.rows.iter().filter(|r| matches!(r, Row::Message { .. })).count();
+        let visible = self
+            .rows
+            .iter()
+            .filter(|r| matches!(r, Row::Message { .. }))
+            .count();
         if visible >= self.prefill || self.prefill_pages >= PREFILL_MAX_PAGES {
             return;
         }
@@ -1151,7 +1162,9 @@ impl TimelineView {
                     self.say_hi,
                     true,
                     self.rows.iter().filter_map(|r| match r {
-                        Row::Message { row, .. } => Some(matches!(row.message.kind, MessageKind::State(_))),
+                        Row::Message { row, .. } => {
+                            Some(matches!(row.message.kind, MessageKind::State(_)))
+                        }
                         _ => None,
                     }),
                 )
@@ -1306,7 +1319,11 @@ impl TimelineView {
             Some(&self.actions),
         );
         // Who has read up to this message (#609), under it.
-        let seen_readers = self.seen.get(&row.message.unique_id).filter(|readers| !readers.is_empty()).cloned();
+        let seen_readers = self
+            .seen
+            .get(&row.message.unique_id)
+            .filter(|readers| !readers.is_empty())
+            .cloned();
         match seen_readers {
             Some(readers) => {
                 let max_visible = 5;
@@ -1314,17 +1331,18 @@ impl TimelineView {
                 let overflow_count = readers.len().saturating_sub(max_visible);
                 let overflow = overflow_count > 0;
 
-                let mut avatars_el = gpui::div()
-                    .flex()
-                    .items_center();
+                let mut avatars_el = gpui::div().flex().items_center();
 
                 for (i, user) in visible_readers.into_iter().enumerate() {
                     let user_str = user.as_str();
-                    let (name, avatar_ref) = self.profiles.get(user_str).cloned().unwrap_or_default();
+                    let (name, avatar_ref) =
+                        self.profiles.get(user_str).cloned().unwrap_or_default();
                     let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
                     let streamer_name = crate::streamer::name(&name_str);
 
-                    let picture = avatar_ref.and_then(|m| self.picture_of(Some((user.clone(), None)), &m, (32, 32), cx));
+                    let picture = avatar_ref.and_then(|m| {
+                        self.picture_of(Some((user.clone(), None)), &m, (32, 32), cx)
+                    });
                     let av = div()
                         .size(gpui::px(14.0))
                         .rounded_full()
@@ -1333,11 +1351,7 @@ impl TimelineView {
                         .border_color(rgb(theme::bg_chat()))
                         .child(crate::media::avatar(picture, &streamer_name, 14.0, None));
 
-                    let av_div = if i > 0 {
-                        av.ml(gpui::px(-4.0))
-                    } else {
-                        av
-                    };
+                    let av_div = if i > 0 { av.ml(gpui::px(-4.0)) } else { av };
 
                     avatars_el = avatars_el.child(av_div);
                 }
@@ -1348,16 +1362,26 @@ impl TimelineView {
                             .ml(gpui::px(4.0))
                             .text_size(gpui::px(0.75 * theme::REM))
                             .text_color(gpui::rgb(theme::text_faint()))
-                            .child(format!("+{}", overflow_count))
+                            .child(format!("+{}", overflow_count)),
                     );
                 }
 
-                let all_names: Vec<String> = readers.iter().map(|user| {
-                    let (name, _) = self.profiles.get(user.as_str()).cloned().unwrap_or_default();
-                    let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
-                    crate::streamer::name(&name_str)
-                }).collect();
-                let line = crate::view_model::i18n::tf("Seen by %{names}", &[("names", &all_names.join(", "))]);
+                let all_names: Vec<String> = readers
+                    .iter()
+                    .map(|user| {
+                        let (name, _) = self
+                            .profiles
+                            .get(user.as_str())
+                            .cloned()
+                            .unwrap_or_default();
+                        let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
+                        crate::streamer::name(&name_str)
+                    })
+                    .collect();
+                let line = crate::view_model::i18n::tf(
+                    "Seen by %{names}",
+                    &[("names", &all_names.join(", "))],
+                );
 
                 gpui::div()
                     .w_full()
@@ -1373,14 +1397,17 @@ impl TimelineView {
                             .mt(gpui::px(2.0))
                             .child(
                                 gpui::div()
-                                    .id(gpui::SharedString::from(format!("read-by-{}", row.message.unique_id)))
+                                    .id(gpui::SharedString::from(format!(
+                                        "read-by-{}",
+                                        row.message.unique_id
+                                    )))
                                     .flex()
                                     .items_center()
                                     .child(avatars_el)
                                     .tip(line.clone())
                                     .e2e("div", "read-by")
-                                    .attr("data-seen-by", line.clone())
-                            )
+                                    .attr("data-seen-by", line.clone()),
+                            ),
                     )
                     .into_any_element()
             }
@@ -1729,28 +1756,41 @@ impl TimelineView {
         use crate::view_model::transcript::{Body, Item, transcript};
         let (first, last) = (&pieces.first()?.0, &pieces.last()?.0);
         let at = |id: &String| {
-            self.rows.iter().position(|row| matches!(row, Row::Message { row, .. } if &row.message.unique_id == id))
+            self.rows.iter().position(
+                |row| matches!(row, Row::Message { row, .. } if &row.message.unique_id == id),
+            )
         };
         let (from, to) = (at(first)?, at(last)?);
         let mut items = Vec::new();
         for row in self.rows.get(from..=to)? {
-            let Row::Message { row, .. } = row else { continue };
+            let Row::Message { row, .. } = row else {
+                continue;
+            };
             let m = &row.message;
-            let selected = pieces.iter().find(|(id, _)| *id == m.unique_id).map(|(_, text)| text.clone());
+            let selected = pieces
+                .iter()
+                .find(|(id, _)| *id == m.unique_id)
+                .map(|(_, text)| text.clone());
             let body = match &m.kind {
                 MessageKind::Image { body, .. } => Body::Image(body.clone()),
                 MessageKind::File { body, .. } => Body::File(body.clone()),
                 MessageKind::Video { body, .. } => Body::Video(body.clone()),
                 MessageKind::Audio { body, .. } => Body::Audio(body.clone()),
-                MessageKind::Text { .. } | MessageKind::Notice { .. } | MessageKind::Emote { .. } => {
-                    Body::Text(selected.unwrap_or_else(|| crate::view_model::rich::text_of(&row.blocks)))
-                }
+                MessageKind::Text { .. }
+                | MessageKind::Notice { .. }
+                | MessageKind::Emote { .. } => Body::Text(
+                    selected.unwrap_or_else(|| crate::view_model::rich::text_of(&row.blocks)),
+                ),
                 _ => continue,
             };
             items.push(Item {
                 sender: m.sender_name.clone(),
                 timestamp_ms: m.timestamp_ms,
-                reply_to: m.in_reply_to.as_ref().and_then(|r| r.sender_name.clone()).filter(|n| !n.is_empty()),
+                reply_to: m
+                    .in_reply_to
+                    .as_ref()
+                    .and_then(|r| r.sender_name.clone())
+                    .filter(|n| !n.is_empty()),
                 body,
             });
         }
@@ -1802,7 +1842,11 @@ impl TimelineView {
                 .w(px(vm::width(frame.wide)))
                 .h(px(frame.len))
                 .rounded_full()
-                .bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() }))
+                .bg(rgb(if frame.wide {
+                    theme::text_muted()
+                } else {
+                    theme::text_faint()
+                }))
                 .opacity(frame.opacity)
                 .on_mouse_down(
                     gpui::MouseButton::Left,
@@ -1834,7 +1878,8 @@ impl TimelineView {
                 .on_mouse_down(
                     gpui::MouseButton::Left,
                     cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
-                        this.bar.click_track(&this.list, f32::from(event.position.y));
+                        this.bar
+                            .click_track(&this.list, f32::from(event.position.y));
                         cx.notify();
                     }),
                 )
@@ -1912,38 +1957,42 @@ impl Render for TimelineView {
         // button comes up; the other views see none of it (#148).
         if dragging {
             let this = cx.entity();
-            timeline = timeline.child(gpui::canvas(
-                |_, _, _| (),
-                move |_, _, window, _| {
-                    let moved = this.clone();
-                    window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, _, cx| {
-                        if phase != gpui::DispatchPhase::Capture {
-                            return;
-                        }
-                        cx.stop_propagation();
-                        moved.update(cx, |this, cx| {
-                            if event.pressed_button != Some(gpui::MouseButton::Left) {
-                                // The button came up out of our sight.
-                                this.bar.end_drag(&this.list);
-                            } else {
-                                this.bar.drag_to(&this.list, event);
+            timeline = timeline.child(
+                gpui::canvas(
+                    |_, _, _| (),
+                    move |_, _, window, _| {
+                        let moved = this.clone();
+                        window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, _, cx| {
+                            if phase != gpui::DispatchPhase::Capture {
+                                return;
                             }
-                            cx.notify();
+                            cx.stop_propagation();
+                            moved.update(cx, |this, cx| {
+                                if event.pressed_button != Some(gpui::MouseButton::Left) {
+                                    // The button came up out of our sight.
+                                    this.bar.end_drag(&this.list);
+                                } else {
+                                    this.bar.drag_to(&this.list, event);
+                                }
+                                cx.notify();
+                            });
                         });
-                    });
-                    let up = this.clone();
-                    window.on_mouse_event(move |_: &gpui::MouseUpEvent, phase, _, cx| {
-                        if phase != gpui::DispatchPhase::Capture {
-                            return;
-                        }
-                        cx.stop_propagation();
-                        up.update(cx, |this, cx| {
-                            this.bar.end_drag(&this.list);
-                            cx.notify();
+                        let up = this.clone();
+                        window.on_mouse_event(move |_: &gpui::MouseUpEvent, phase, _, cx| {
+                            if phase != gpui::DispatchPhase::Capture {
+                                return;
+                            }
+                            cx.stop_propagation();
+                            up.update(cx, |this, cx| {
+                                this.bar.end_drag(&this.list);
+                                cx.notify();
+                            });
                         });
-                    });
-                },
-            ).absolute().size_0());
+                    },
+                )
+                .absolute()
+                .size_0(),
+            );
         }
         if let Some(error) = &self.load_error {
             timeline = timeline.child(
@@ -1960,7 +2009,8 @@ impl Render for TimelineView {
         // Escape does this jump where nothing nearer has the key: the main
         // timeline's pill shows the key cap unless a thread panel (whose own pill
         // it is) is open.
-        let show_key = self.thread_root.is_some() || !THREAD_PANEL_OPEN.load(std::sync::atomic::Ordering::Relaxed);
+        let show_key = self.thread_root.is_some()
+            || !THREAD_PANEL_OPEN.load(std::sync::atomic::Ordering::Relaxed);
         let (rest_fill, rest_text) = theme::palette().jump_pill(false);
         let (hover_fill, hover_text) = theme::palette().jump_pill(true);
         if away {
@@ -1985,25 +2035,55 @@ impl Render for TimelineView {
                             .shadow_md()
                             .cursor_pointer()
                             .hover(move |s| s.bg(rgb(hover_fill)).text_color(rgb(hover_text)))
-                            .on_click(cx.listener(|this, _, window, cx| { stop_wheel_ease(window); this.jump_to_present(cx) }))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                stop_wheel_ease(window);
+                                this.jump_to_present(cx)
+                            }))
                             .flex()
                             .items_center()
                             .gap(px(8.0))
                             .child(t("Jump to present ↓"))
-                            .children(show_key.then(|| crate::dialogs::key_cap_hover("Esc", rest_fill, hover_fill, "jump-pill")))
+                            .children(show_key.then(|| {
+                                crate::dialogs::key_cap_hover(
+                                    "Esc",
+                                    rest_fill,
+                                    hover_fill,
+                                    "jump-pill",
+                                )
+                            }))
                             .e2e("button", "jump-to-bottom")
                             .attr("title", "Jump to the newest message (Esc)")
-                            .text(if show_key { "Jump to present ↓ Esc" } else { "Jump to present ↓" }),
+                            .text(if show_key {
+                                "Jump to present ↓ Esc"
+                            } else {
+                                "Jump to present ↓"
+                            }),
                     ),
             );
         }
         let switch = crate::switch_timing::last();
         let timeline = timeline
             .e2e("section", "timeline")
-            .attr("data-switch-room", switch.as_ref().map_or(String::new(), |s| s.0.clone()))
-            .attr("data-switch-ms", switch.as_ref().map_or(String::new(), |s| format!("{:.2}", s.1)))
-            .attr("data-switch-work-ms", switch.as_ref().map_or(String::new(), |s| format!("{:.2}", s.3)))
-            .attr("data-switch-cached", switch.as_ref().map_or(String::new(), |s| s.2.to_string()))
+            .attr(
+                "data-switch-room",
+                switch.as_ref().map_or(String::new(), |s| s.0.clone()),
+            )
+            .attr(
+                "data-switch-ms",
+                switch
+                    .as_ref()
+                    .map_or(String::new(), |s| format!("{:.2}", s.1)),
+            )
+            .attr(
+                "data-switch-work-ms",
+                switch
+                    .as_ref()
+                    .map_or(String::new(), |s| format!("{:.2}", s.3)),
+            )
+            .attr(
+                "data-switch-cached",
+                switch.as_ref().map_or(String::new(), |s| s.2.to_string()),
+            )
             .attr(
                 "data-history-requests",
                 morpheus_core::history_requests().to_string(),
@@ -2713,7 +2793,10 @@ impl TimelineView {
 
     /// The box and its hint, in place of the message's text.
     fn edit_el(&self, unique_id: &str) -> Option<AnyElement> {
-        let edit = self.edit.as_ref().filter(|e| e.message.unique_id == unique_id)?;
+        let edit = self
+            .edit
+            .as_ref()
+            .filter(|e| e.message.unique_id == unique_id)?;
         let hint = "escape to cancel \u{2022} enter to save";
         Some(
             div()

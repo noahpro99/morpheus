@@ -4,8 +4,8 @@
 //! handle that resizes it), a voice channel's page, the rings. Video frames
 //! are drawn natively by [`VideoFrame`] from the call crate's raw pixels.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{rc::Rc, sync::Arc, time::Duration};
 
 use crate::tooltip::TipExt as _;
@@ -24,8 +24,9 @@ use crate::{
     theme,
     view_model::{
         calls::{
-            CARD_RATIO, CallState, Card, VideoFeed, card_avatar_size, card_picture_bucket, card_width, default_stage_height, grid_card_size, grid_layout, focus_layout, focused_card,
-            Mark, call_list, is_unwatched, marks, media_of, tiles, toggled_focus,
+            CARD_RATIO, CallState, Card, Mark, VideoFeed, call_list, card_avatar_size,
+            card_picture_bucket, card_width, default_stage_height, focus_layout, focused_card,
+            grid_card_size, grid_layout, is_unwatched, marks, media_of, tiles, toggled_focus,
         },
         nicknames::shown_name,
     },
@@ -118,7 +119,9 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
         .is_some_and(|c| c.room_id == room.id && !c.connected);
     let in_this = shell.calls.in_call(&room.id);
     let me = shell.session.as_ref().and_then(|s| s.user_id());
-    let server_has_me = me.as_ref().is_some_and(|m| room.call_participants.contains(m));
+    let server_has_me = me
+        .as_ref()
+        .is_some_and(|m| room.call_participants.contains(m));
     // Just hung up: the server has not said so yet, the list already does.
     let participants = shell.call_shown(room);
     // In the call, or on the way into it: this account's icon stays under the
@@ -683,33 +686,33 @@ pub fn voice_panel(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement>
                 .min_w_0()
                 .children(call.connected.then(signal_icon))
                 .child(
-            crate::hover_underline::as_wide_as_its_text(div())
-                .max_w_full()
-                .relative()
-                .text_size(px(0.85 * theme::REM))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(rgb(state_colour))
-                .truncate()
-                .child(if call.connected {
-                    ts("Voice connected")
-                } else {
-                    ts("Connecting…")
-                })
-                .children(line(state_colour))
-                .e2e(
-                    "span",
-                    if call.connected {
-                        "voice-state connected"
-                    } else {
-                        "voice-state"
-                    },
-                )
-                .attr("data-underlined", over.to_string())
-                .text(if call.connected {
-                    ts("Voice connected")
-                } else {
-                    ts("Connecting…")
-                }),
+                    crate::hover_underline::as_wide_as_its_text(div())
+                        .max_w_full()
+                        .relative()
+                        .text_size(px(0.85 * theme::REM))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(state_colour))
+                        .truncate()
+                        .child(if call.connected {
+                            ts("Voice connected")
+                        } else {
+                            ts("Connecting…")
+                        })
+                        .children(line(state_colour))
+                        .e2e(
+                            "span",
+                            if call.connected {
+                                "voice-state connected"
+                            } else {
+                                "voice-state"
+                            },
+                        )
+                        .attr("data-underlined", over.to_string())
+                        .text(if call.connected {
+                            ts("Voice connected")
+                        } else {
+                            ts("Connecting…")
+                        }),
                 ),
         )
         .child(
@@ -866,10 +869,7 @@ fn sized(
 /// a rectangle, so every cover (paused, watch, thumbnail, skeleton) is made from
 /// this, and cannot be squarer than the card (#347).
 fn card_cover() -> gpui::Div {
-    div()
-        .absolute()
-        .inset_0()
-        .rounded(px(theme::RADIUS_LG))
+    div().absolute().inset_0().rounded(px(theme::RADIUS_LG))
 }
 
 fn screen_skeleton() -> AnyElement {
@@ -990,7 +990,9 @@ fn name_label(text: String, screen: bool, mic: Option<Mark>, corner: bool) -> An
             )
         })
         // A share: its screen icon, then the name.
-        .when(screen, |d| d.child(icon("screen-share", 13.0).text_color(rgb(theme::OVERLAY_TEXT))))
+        .when(screen, |d| {
+            d.child(icon("screen-share", 13.0).text_color(rgb(theme::OVERLAY_TEXT)))
+        })
         .child(div().min_w_0().truncate().child(text.clone()))
         .e2e("span", "video-name")
         .text(text);
@@ -1007,7 +1009,9 @@ fn name_label(text: String, screen: bool, mic: Option<Mark>, corner: bool) -> An
 
 /// The one mic-state mark a person's card shows (muted or deafened), if any.
 fn mic_mark(media: morpheus_core::CallMedia) -> Option<Mark> {
-    marks(media, false).into_iter().find(|m| m.class.starts_with("voice-state"))
+    marks(media, false)
+        .into_iter()
+        .find(|m| m.class.starts_with("voice-state"))
 }
 
 fn card_marks(media: morpheus_core::CallMedia, with_video: bool) -> Option<AnyElement> {
@@ -1103,7 +1107,14 @@ fn person_card(
         let (room, user, key) = (room.clone(), user.clone(), key.clone());
         cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
             cx.stop_propagation();
-            this.open_call_card_menu(room.clone(), user.clone(), key.clone(), false, event.position, cx)
+            this.open_call_card_menu(
+                room.clone(),
+                user.clone(),
+                key.clone(),
+                false,
+                event.position,
+                cx,
+            )
         })
     })
     // The ring is the card's; the picture inside has none of its own.
@@ -1122,7 +1133,13 @@ fn person_card(
         .attr("data-user", user.to_string())
         .attr(
             "data-voice-gain",
-            format!("{:.3}", morpheus_call::user_track_gain(user.as_str(), morpheus_call::TrackSource::Microphone)),
+            format!(
+                "{:.3}",
+                morpheus_call::user_track_gain(
+                    user.as_str(),
+                    morpheus_call::TrackSource::Microphone
+                )
+            ),
         )
         .attr("data-bg", format!("{card_bg:06x}"))
         .into_any_element()
@@ -1146,7 +1163,11 @@ fn video_card(
     let own = key == morpheus_call::LOCAL_CAMERA || key == morpheus_call::LOCAL_SCREEN;
     // Someone's share not received yet: a card with a Watch button, no picture.
     let unwatched = is_unwatched(feed);
-    let mut classes = String::from(if unwatched { "share-card" } else { "video-tile" });
+    let mut classes = String::from(if unwatched {
+        "share-card"
+    } else {
+        "video-tile"
+    });
     if own {
         classes.push_str(" self");
     }
@@ -1201,7 +1222,14 @@ fn video_card(
         let screen = feed.screen;
         cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
             cx.stop_propagation();
-            this.open_call_card_menu(room.clone(), user.clone(), key.clone(), screen, event.position, cx)
+            this.open_call_card_menu(
+                room.clone(),
+                user.clone(),
+                key.clone(),
+                screen,
+                event.position,
+                cx,
+            )
         })
     });
     tile = match frame.clone() {
@@ -1311,8 +1339,12 @@ fn video_card(
                 .text(text),
         );
     }
-    tile = tile
-        .child(name_label(label, feed.screen, if feed.screen { None } else { mic_mark(flags) }, false));
+    tile = tile.child(name_label(
+        label,
+        feed.screen,
+        if feed.screen { None } else { mic_mark(flags) },
+        false,
+    ));
     // Someone else's screen with sound: how it sounds here, and its volume.
     let heard = (feed.screen && !own)
         .then(|| shell.calls.screen_audio.get(&feed.user))
@@ -1378,7 +1410,13 @@ fn video_card(
         .attr(
             "data-stream-gain",
             if heard.is_some() {
-                format!("{:.3}", morpheus_call::user_track_gain(feed.user.as_str(), morpheus_call::TrackSource::ScreenShare))
+                format!(
+                    "{:.3}",
+                    morpheus_call::user_track_gain(
+                        feed.user.as_str(),
+                        morpheus_call::TrackSource::ScreenShare
+                    )
+                )
             } else {
                 String::new()
             },
@@ -1388,7 +1426,13 @@ fn video_card(
             if feed.screen {
                 String::new()
             } else {
-                format!("{:.3}", morpheus_call::user_track_gain(feed.user.as_str(), morpheus_call::TrackSource::Microphone))
+                format!(
+                    "{:.3}",
+                    morpheus_call::user_track_gain(
+                        feed.user.as_str(),
+                        morpheus_call::TrackSource::Microphone
+                    )
+                )
             },
         )
         .attr(
@@ -1558,9 +1602,7 @@ fn invite_card(cx: &mut Context<Shell>, room: &OwnedRoomId, direct: bool, fit: F
         .rounded(px(theme::RADIUS_LG))
         .border_2()
         .border_color(rgba(theme::bg_selected()))
-        .child(
-            button,
-        )
+        .child(button)
         .e2e("div", "call-invite")
         .into_any_element()
 }
@@ -1608,7 +1650,13 @@ fn cards(
     let hidden = has_others && shell.calls.strip_hidden;
     // The strip holds every member, the focused one too (greyed), so it never
     // reflows when the focus moves.
-    let others = if hidden { 0 } else if has_others { others + 1 } else { 0 };
+    let others = if hidden {
+        0
+    } else if has_others {
+        others + 1
+    } else {
+        0
+    };
     let layout = focus_layout(
         others,
         (stage.0 - 1.0).max(40.0),
@@ -1666,19 +1714,27 @@ fn cards(
                             Card::Video(feed) if feed.screen => {
                                 let name = shown(shell, &feed.user);
                                 let bg = person_card_bg(shell, &feed.user);
-                                sized(div().id(gpui::SharedString::from(format!("strip-share-{}", feed.user))), Fit::Strip(strip_h), None, false)
-                                    .relative()
-                                    .rounded(px(theme::RADIUS_LG))
-                                    .bg(rgb(bg))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(icon("screen-share", 28.0).text_color(rgb(theme::on(bg))))
-                                    .child(name_label(name, true, None, false))
-                                    .e2e("div", "call-tile share-placeholder")
-                                    .attr("data-bg", format!("{bg:06x}"))
-                                    .attr("data-user", feed.user.to_string())
-                                    .into_any_element()
+                                sized(
+                                    div().id(gpui::SharedString::from(format!(
+                                        "strip-share-{}",
+                                        feed.user
+                                    ))),
+                                    Fit::Strip(strip_h),
+                                    None,
+                                    false,
+                                )
+                                .relative()
+                                .rounded(px(theme::RADIUS_LG))
+                                .bg(rgb(bg))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("screen-share", 28.0).text_color(rgb(theme::on(bg))))
+                                .child(name_label(name, true, None, false))
+                                .e2e("div", "call-tile share-placeholder")
+                                .attr("data-bg", format!("{bg:06x}"))
+                                .attr("data-user", feed.user.to_string())
+                                .into_any_element()
                             }
                             _ => person_card(shell, cx, room, &user, false, Fit::Strip(strip_h)),
                         };
@@ -1697,14 +1753,20 @@ fn cards(
                                     .inset_0()
                                     .occlude()
                                     .cursor_pointer()
-                                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_focus(&key, cx)))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.toggle_focus(&key, cx)
+                                    }))
                                     .rounded(px(theme::RADIUS_LG))
                                     .bg(gpui::rgba(0x0000008c))
                                     .flex()
                                     .items_center()
                                     .justify_center()
                                     // A share's card has its screen icon already: no second icon on it.
-                                    .when(!is_share, |d| d.child(icon("maximize-2", 20.0).text_color(rgb(theme::text()))))
+                                    .when(!is_share, |d| {
+                                        d.child(
+                                            icon("maximize-2", 20.0).text_color(rgb(theme::text())),
+                                        )
+                                    })
                                     .e2e("div", "strip-focused-mark"),
                             )
                             .e2e("div", "strip-focused")
@@ -1713,7 +1775,9 @@ fn cards(
                         draw(c, Fit::Strip(strip_h), cx)
                     }
                 }))
-                .children(invite.map(|(room, direct)| invite_card(cx, room, direct, Fit::Strip(strip_h))))
+                .children(
+                    invite.map(|(room, direct)| invite_card(cx, room, direct, Fit::Strip(strip_h))),
+                )
                 .e2e("div", "call-strip")
                 .into_any_element(),
         );
@@ -1748,12 +1812,28 @@ fn cards(
                     cx.notify();
                 }))
                 .tip(title)
-                .e2e("button", if hidden { "call-strip-toggle hidden" } else { "call-strip-toggle" })
+                .e2e(
+                    "button",
+                    if hidden {
+                        "call-strip-toggle hidden"
+                    } else {
+                        "call-strip-toggle"
+                    },
+                )
                 .attr("title", title)
                 .into_any_element(),
         );
     }
-    let out = vec![div().relative().w_full().flex().flex_col().pt(px(pad)).children(col).into_any_element()];
+    let out = vec![
+        div()
+            .relative()
+            .w_full()
+            .flex()
+            .flex_col()
+            .pt(px(pad))
+            .children(col)
+            .into_any_element(),
+    ];
     (out, true)
 }
 
@@ -1928,7 +2008,12 @@ fn stage_body(
         .attr(
             "data-receiving",
             morpheus_call::call_diag()
-                .map_or(0, |d| d.tracks.iter().filter(|t| t.direction == "receiving").count())
+                .map_or(0, |d| {
+                    d.tracks
+                        .iter()
+                        .filter(|t| t.direction == "receiving")
+                        .count()
+                })
                 .to_string(),
         )
         .into_any_element()
@@ -2011,9 +2096,13 @@ pub fn voice_page(
                 )
                 .child(
                     div()
-                        .child(t("No one has to be here first: join, and others can drop in."))
+                        .child(t(
+                            "No one has to be here first: join, and others can drop in.",
+                        ))
                         .e2e("p", "muted")
-                        .text(t("No one has to be here first: join, and others can drop in.")),
+                        .text(t(
+                            "No one has to be here first: join, and others can drop in.",
+                        )),
                 )
                 .child(
                     div()
@@ -2204,24 +2293,31 @@ pub fn voice_channel(
                         .border_color(rgba(theme::bg_selected()))
                         .bg(theme::fill_chat())
                         .child(
-                            div().flex_none().h(px(40.0)).px(px(8.0)).flex().items_center().justify_end().child(
-                                div()
-                                    .id("voice-chat-close")
-                                    .size(px(28.0))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(theme::RADIUS_SM))
-                                    .cursor_pointer()
-                                    .hover(|s| s.bg(rgba(theme::bg_hover())))
-                                    .child(icon("x", 18.0).text_color(rgb(theme::text_muted())))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.calls.voice_chat = false;
-                                        cx.notify();
-                                    }))
-                                    .e2e("button", "ghost voice-chat-close")
-                                    .attr("title", "Close the chat"),
-                            ),
+                            div()
+                                .flex_none()
+                                .h(px(40.0))
+                                .px(px(8.0))
+                                .flex()
+                                .items_center()
+                                .justify_end()
+                                .child(
+                                    div()
+                                        .id("voice-chat-close")
+                                        .size(px(28.0))
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .rounded(px(theme::RADIUS_SM))
+                                        .cursor_pointer()
+                                        .hover(|s| s.bg(rgba(theme::bg_hover())))
+                                        .child(icon("x", 18.0).text_color(rgb(theme::text_muted())))
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.calls.voice_chat = false;
+                                            cx.notify();
+                                        }))
+                                        .e2e("button", "ghost voice-chat-close")
+                                        .attr("title", "Close the chat"),
+                                ),
                         )
                         .child(chat)
                         .e2e("div", "voice-chat"),
@@ -3019,8 +3115,9 @@ impl Shell {
             .as_ref()
             .is_some_and(|c| c.watching.contains(&user));
         let hidden = self.calls.hidden_video.contains(&user);
-        let extra =
-            crate::view_model::calls::call_card_items(&user, own, screen, volume, muted, hidden, watching);
+        let extra = crate::view_model::calls::call_card_items(
+            &user, own, screen, volume, muted, hidden, watching,
+        );
         let name = shown(self, &user);
         self.open_user_menu_extra(room, user, name, extra, at, cx);
     }
@@ -3076,7 +3173,11 @@ fn signal_icon() -> AnyElement {
                 .w(px(3.0))
                 .h(px(4.0 + 3.5 * i as f32))
                 .rounded(px(1.0))
-                .bg(if on { rgb(lit) } else { rgba(theme::bg_hover()) }),
+                .bg(if on {
+                    rgb(lit)
+                } else {
+                    rgba(theme::bg_hover())
+                }),
         );
     }
     bars.e2e(

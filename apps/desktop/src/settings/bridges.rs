@@ -64,9 +64,19 @@ fn save_extra(dir: &std::path::Path, bots: &[String]) {
 impl Bridges {
     pub(super) fn new(dir: &std::path::Path, cx: &mut Context<SettingsView>) -> Self {
         let bot_input = cx.new(|cx| {
-            TextInput::new("bridge-bot", &t("Bot name, e.g. discordbot or @bot:example.org"), false, "", cx).framed()
+            TextInput::new(
+                "bridge-bot",
+                &t("Bot name, e.g. discordbot or @bot:example.org"),
+                false,
+                "",
+                cx,
+            )
+            .framed()
         });
-        cx.subscribe(&bot_input, |this, _, _: &Submit, cx| this.add_bridge_bot(cx)).detach();
+        cx.subscribe(&bot_input, |this, _, _: &Submit, cx| {
+            this.add_bridge_bot(cx)
+        })
+        .detach();
         Self {
             rows: Vec::new(),
             looked: false,
@@ -100,17 +110,25 @@ impl SettingsView {
         let extra = self.bridges.extra.clone();
         cx.spawn(async move |this, cx| {
             // The bots the rooms name (an m.bridge's bridgebot) too, not only the usual names.
-            let named = session.room_bridges().await.map(|b| vm::bots_in_rooms(&b)).unwrap_or_default();
+            let named = session
+                .room_bridges()
+                .await
+                .map(|b| vm::bots_in_rooms(&b))
+                .unwrap_or_default();
             let all: Vec<String> = extra.into_iter().chain(named).collect();
             let candidates = vm::candidates(&home, &all);
-            let asks: Vec<_> = candidates.iter().map(|c| session.find_user(c.bot.clone())).collect();
+            let asks: Vec<_> = candidates
+                .iter()
+                .map(|c| session.find_user(c.bot.clone()))
+                .collect();
             let answers = futures::future::join_all(asks).await;
             let found: Vec<(Candidate, bool)> = candidates
                 .into_iter()
                 .zip(answers)
                 .map(|(candidate, answer)| (candidate, answer.is_ok()))
                 .collect();
-            this.update(cx, |this, cx| this.bridges_found(found, cx)).ok();
+            this.update(cx, |this, cx| this.bridges_found(found, cx))
+                .ok();
         })
         .detach();
     }
@@ -119,11 +137,11 @@ impl SettingsView {
         self.bridges.finding = false;
         let mut missing = Vec::new();
         for (candidate, exists) in found {
-            let typed = self
-                .bridges
-                .extra
-                .iter()
-                .any(|e| vm::normalise_bot(e, candidate.bot.rsplit(':').next().unwrap_or_default()).as_deref() == Some(candidate.bot.as_str()));
+            let typed = self.bridges.extra.iter().any(|e| {
+                vm::normalise_bot(e, candidate.bot.rsplit(':').next().unwrap_or_default())
+                    .as_deref()
+                    == Some(candidate.bot.as_str())
+            });
             if !exists {
                 if typed {
                     missing.push(candidate.bot.clone());
@@ -133,7 +151,9 @@ impl SettingsView {
             if self.bridges.rows.iter().any(|row| row.bot == candidate.bot) {
                 continue;
             }
-            let answer = cx.new(|cx| TextInput::new("bridge-answer", &t("Type your answer"), false, "", cx).framed());
+            let answer = cx.new(|cx| {
+                TextInput::new("bridge-answer", &t("Type your answer"), false, "", cx).framed()
+            });
             let bot = candidate.bot.clone();
             cx.subscribe(&answer, move |this, input, _: &Submit, cx| {
                 let typed = input.read(cx).value().to_owned();
@@ -154,7 +174,10 @@ impl SettingsView {
             });
         }
         self.bridges.note = (!missing.is_empty()).then(|| {
-            tf("No bridge bot was found on this server called %{bot}.", &[("bot", &missing.join(", "))])
+            tf(
+                "No bridge bot was found on this server called %{bot}.",
+                &[("bot", &missing.join(", "))],
+            )
         });
         cx.notify();
     }
@@ -172,11 +195,16 @@ impl SettingsView {
                     self.bridges.extra.push(bot);
                     save_extra(&self.data_dir, &self.bridges.extra);
                 }
-                self.bridges.bot_input.update(cx, |input, cx| input.set_value("", cx));
+                self.bridges
+                    .bot_input
+                    .update(cx, |input, cx| input.set_value("", cx));
                 self.find_bridges(cx);
             }
             None => {
-                self.bridges.note = Some(tf("\"%{bot}\" is not a bot name.", &[("bot", typed.trim())]));
+                self.bridges.note = Some(tf(
+                    "\"%{bot}\" is not a bot name.",
+                    &[("bot", typed.trim())],
+                ));
                 cx.notify();
             }
         }
@@ -194,7 +222,8 @@ impl SettingsView {
             cx.spawn(async move |this, cx| {
                 for command in commands {
                     if let Err(err) = handle.send_text(command).await {
-                        this.update(cx, |this, cx| this.bridge_failed(&err.to_string(), cx)).ok();
+                        this.update(cx, |this, cx| this.bridge_failed(&err.to_string(), cx))
+                            .ok();
                         break;
                     }
                 }
@@ -215,13 +244,16 @@ impl SettingsView {
             let mut open = match opened {
                 Ok(open) => open,
                 Err(err) => {
-                    this.update(cx, |this, cx| this.bridge_error(&bot, &err.to_string(), cx)).ok();
+                    this.update(cx, |this, cx| this.bridge_error(&bot, &err.to_string(), cx))
+                        .ok();
                     return;
                 }
             };
             let handle = open.handle.clone();
-            let mut seen: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-            let mut entries: morpheus_core::Vector<morpheus_core::TimelineEntry> = morpheus_core::Vector::new();
+            let mut seen: std::collections::HashMap<String, String> =
+                std::collections::HashMap::new();
+            let mut entries: morpheus_core::Vector<morpheus_core::TimelineEntry> =
+                morpheus_core::Vector::new();
             // What was said before is not an answer: the first batch is the history.
             if let Some(first) = open.updates.next().await {
                 for diff in &first {
@@ -231,7 +263,8 @@ impl SettingsView {
                     }
                 }
             }
-            let anchor: Option<String> = vm::message_ids(&entries).last().map(|id| (*id).to_owned());
+            let anchor: Option<String> =
+                vm::message_ids(&entries).last().map(|id| (*id).to_owned());
             this.update(cx, |this, _| {
                 if let Some(row) = this.bridges.row(&bot) {
                     row.handle = Some(handle.clone());
@@ -240,7 +273,8 @@ impl SettingsView {
             .ok();
             for command in commands {
                 if let Err(err) = handle.send_text(command).await {
-                    this.update(cx, |this, cx| this.bridge_error(&bot, &err.to_string(), cx)).ok();
+                    this.update(cx, |this, cx| this.bridge_error(&bot, &err.to_string(), cx))
+                        .ok();
                     return;
                 }
             }
@@ -251,12 +285,16 @@ impl SettingsView {
                         // Older pages load after the first batch and arrive above my message: history, not
                         // what the bot said to this command (#319, Android's #316).
                         if !seen.contains_key(&id) {
-                            if !vm::after_anchor(&vm::message_ids(&entries), anchor.as_deref(), &id) {
+                            if !vm::after_anchor(&vm::message_ids(&entries), anchor.as_deref(), &id)
+                            {
                                 seen.insert(id, vm::fingerprint(&kind));
                                 continue;
                             }
                         }
-                        if seen.insert(id, vm::fingerprint(&kind)).is_some_and(|before| before == vm::fingerprint(&kind)) {
+                        if seen
+                            .insert(id, vm::fingerprint(&kind))
+                            .is_some_and(|before| before == vm::fingerprint(&kind))
+                        {
                             continue;
                         }
                         let Some((reply, media)) = vm::reply_of(&kind) else {
@@ -297,7 +335,13 @@ impl SettingsView {
     }
 
     /// The bot said something.
-    fn bridge_reply(&mut self, bot: &str, reply: Reply, picture: Option<Arc<gpui::Image>>, cx: &mut Context<Self>) {
+    fn bridge_reply(
+        &mut self,
+        bot: &str,
+        reply: Reply,
+        picture: Option<Arc<gpui::Image>>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(row) = self.bridges.row(bot) else {
             return;
         };
@@ -314,7 +358,12 @@ impl SettingsView {
         cx.notify();
     }
 
-    fn bridge_do(&mut self, bot: &str, what: fn(&mut Login) -> Vec<String>, cx: &mut Context<Self>) {
+    fn bridge_do(
+        &mut self,
+        bot: &str,
+        what: fn(&mut Login) -> Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(row) = self.bridges.row(bot) else {
             return;
         };
@@ -347,7 +396,9 @@ impl SettingsView {
                 (ts("Looking for bridges..."), "muted bridge-looking")
             } else {
                 (
-                    ts("No bridge bots were found on your server. If your bridge's bot has another name, add it below."),
+                    ts(
+                        "No bridge bots were found on your server. If your bridge's bot has another name, add it below.",
+                    ),
                     "muted bridge-none",
                 )
             };
@@ -392,7 +443,9 @@ impl SettingsView {
         let name = network.map_or_else(|| bot.to_owned(), |n| n.name.to_owned());
         let status = row.login.status.clone();
         let label = match &status {
-            Status::LoggedIn(Some(who)) => format!("{} {}", t(status.label()), tf("as %{who}", &[("who", who)])),
+            Status::LoggedIn(Some(who)) => {
+                format!("{} {}", t(status.label()), tf("as %{who}", &[("who", who)]))
+            }
             _ => t(status.label()),
         };
         let colour = match &status {
@@ -486,7 +539,9 @@ impl SettingsView {
                 button(id("logout"), "Log out", Kind::Danger, "bridge-logout")
                     .child(icon("log-out", 16.0).text_color(rgb(theme::danger())))
                     .child(t("Log out"))
-                    .on_click(cx.listener(move |this, _, _, cx| this.bridge_do(&bot, Login::log_out, cx)))
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.bridge_do(&bot, Login::log_out, cx)),
+                    )
                     .e2e("button", "button danger bridge-logout")
                     .text(t("Log out")),
             );
@@ -496,18 +551,26 @@ impl SettingsView {
                 button(id("cancel"), "Cancel", Kind::Secondary, "bridge-cancel")
                     .child(icon("x", 16.0).text_color(rgb(theme::text())))
                     .child(t("Cancel"))
-                    .on_click(cx.listener(move |this, _, _, cx| this.bridge_do(&bot, Login::cancel, cx)))
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.bridge_do(&bot, Login::cancel, cx)),
+                    )
                     .e2e("button", "button secondary bridge-cancel")
                     .text(t("Cancel")),
             );
         } else {
             let bot = bot_id.clone();
-            let text = if matches!(status, Status::NeedsLogin(_)) { ts("Log in again") } else { ts("Connect") };
+            let text = if matches!(status, Status::NeedsLogin(_)) {
+                ts("Log in again")
+            } else {
+                ts("Connect")
+            };
             buttons = buttons.child(
                 button(id("connect"), text, Kind::Primary, "bridge-connect")
                     .child(icon("link", 16.0).text_color(rgb(theme::on_accent_solid())))
                     .child(t(text))
-                    .on_click(cx.listener(move |this, _, _, cx| this.bridge_do(&bot, Login::start, cx)))
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.bridge_do(&bot, Login::start, cx)),
+                    )
                     .e2e("button", "button primary bridge-connect")
                     .text(t(text)),
             );
@@ -518,7 +581,9 @@ impl SettingsView {
                 button(id("check"), "Check status", Kind::Secondary, "bridge-check")
                     .child(icon("refresh-cw", 16.0).text_color(rgb(theme::text())))
                     .child(t("Check status"))
-                    .on_click(cx.listener(move |this, _, _, cx| this.bridge_do(&bot, Login::check, cx)))
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| this.bridge_do(&bot, Login::check, cx)),
+                    )
                     .e2e("button", "button secondary bridge-check")
                     .text(t("Check status")),
             );

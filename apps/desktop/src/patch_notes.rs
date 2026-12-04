@@ -2,8 +2,8 @@
 //! once in the background, shown in Settings > Help & Feedback, and on the
 //! first launch after an update in a "What's new" popup (once).
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{rc::Rc, sync::Mutex};
 
 use gpui::{
@@ -27,7 +27,10 @@ use crate::{
 
 enum State {
     Loading,
-    Ready { blocks: Vec<Block>, url: Option<String> },
+    Ready {
+        blocks: Vec<Block>,
+        url: Option<String>,
+    },
     Failed,
 }
 
@@ -47,7 +50,10 @@ fn links() -> LinkHandler {
 
 /// The notes (or what stands in for them) as an element.
 fn notes_element(key: &str) -> AnyElement {
-    let base = Base { color: theme::text(), italic: false };
+    let base = Base {
+        color: theme::text(),
+        italic: false,
+    };
     let muted = |text: &str| {
         let text = t(text);
         div()
@@ -88,7 +94,10 @@ impl Shell {
                 Ok(notes) => {
                     let blocks = vm::blocks(&notes.body);
                     if let Ok(mut state) = NOTES.lock() {
-                        *state = State::Ready { blocks, url: notes.url };
+                        *state = State::Ready {
+                            blocks,
+                            url: notes.url,
+                        };
                     }
                     true
                 }
@@ -123,7 +132,11 @@ impl Shell {
     }
 
     /// The "What's new in X" popup, while it is due.
-    pub fn whats_new_popup(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub fn whats_new_popup(
+        &mut self,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if !self.whats_new {
             return None;
         }
@@ -205,7 +218,9 @@ impl Shell {
             .child(header)
             .child(body)
             .child(actions_row)
-            .child(crate::dialogs::modal_close(cx.listener(|this, _, _, cx| this.dismiss_whats_new(cx))))
+            .child(crate::dialogs::modal_close(
+                cx.listener(|this, _, _, cx| this.dismiss_whats_new(cx)),
+            ))
             .e2e("div", "whats-new-modal")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
         let overlay_el = div()

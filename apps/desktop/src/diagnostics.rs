@@ -75,10 +75,24 @@ fn app_section(report: &mut Report, hidden: bool) {
     section
         .line("Version", env!("CARGO_PKG_VERSION"))
         .line("Commit", env!("MORPHEUS_COMMIT"))
-        .line("Build", if cfg!(debug_assertions) { "debug" } else { "release" });
+        .line(
+            "Build",
+            if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            },
+        );
     let dir = crate::data_dir();
     section
-        .line("Data folder", if hidden { HIDDEN.to_owned() } else { dir.display().to_string() })
+        .line(
+            "Data folder",
+            if hidden {
+                HIDDEN.to_owned()
+            } else {
+                dir.display().to_string()
+            },
+        )
         .line(
             "Log file",
             if hidden {
@@ -99,7 +113,10 @@ fn system_section(window: &Window, cx: &App, report: &mut Report) {
     };
     #[cfg(not(target_os = "windows"))]
     let kernel = std::fs::read_to_string("/proc/sys/kernel/osrelease").ok();
-    section.line("Kernel", kernel.map(|k| k.trim().to_owned()).unwrap_or_default());
+    section.line(
+        "Kernel",
+        kernel.map(|k| k.trim().to_owned()).unwrap_or_default(),
+    );
     let env = |name: &str| std::env::var(name).ok().filter(|v| !v.is_empty());
     let session = if cfg!(target_os = "windows") {
         "Win32 (DWM)"
@@ -149,7 +166,10 @@ fn gpu_lines(section: &mut vm::Section, compact: bool) {
         (Some(info), Some((name, driver, driver_info))) => {
             let device = info.devices.iter().find(|d| &d.name == name);
             let kind = device.map(|d| d.kind.as_str()).unwrap_or(UNKNOWN);
-            let vendor = device.filter(|d| d.vendor_id != 0).map(|d| format!("vendor 0x{:04x}", d.vendor_id)).unwrap_or_default();
+            let vendor = device
+                .filter(|d| d.vendor_id != 0)
+                .map(|d| format!("vendor 0x{:04x}", d.vendor_id))
+                .unwrap_or_default();
             if compact {
                 section.line("GPU", format!("{name} ({kind})"));
             } else {
@@ -158,7 +178,10 @@ fn gpu_lines(section: &mut vm::Section, compact: bool) {
                 if !vendor.is_empty() {
                     section.line("GPU vendor", vendor);
                 }
-                section.line("Driver", format!("{driver} {driver_info}").trim().to_owned());
+                section.line(
+                    "Driver",
+                    format!("{driver} {driver_info}").trim().to_owned(),
+                );
             }
         }
         _ => {
@@ -189,10 +212,15 @@ fn graphics_section(window: &Window, report: &mut Report) {
         },
     );
     gpu_lines(section, false);
-    section.line("Dedicated GPU setting", yes_no(crate::graphics::dedicated()));
+    section.line(
+        "Dedicated GPU setting",
+        yes_no(crate::graphics::dedicated()),
+    );
     section.line(
         "Validation",
-        gpui::gpu_info().map(|i| yes_no(i.validation)).unwrap_or_default(),
+        gpui::gpu_info()
+            .map(|i| yes_no(i.validation))
+            .unwrap_or_default(),
     );
     section.line("FPS (frames drawn)", format!("{:.1}", fps()));
     let (_, last) = gpui::frame_counter();
@@ -233,14 +261,24 @@ fn memory_section(window: &Window, cx: &App, report: &mut Report) {
         .line("Pictures, biggest copies", held(m.any_size))
         .line("Pictures, cut to shape", held(m.squared))
         .line("Timelines kept", m.timelines.to_string())
-        .line("Views", format!("{} timelines, {} member lists", m.timeline_views, m.member_views));
+        .line(
+            "Views",
+            format!(
+                "{} timelines, {} member lists",
+                m.timeline_views, m.member_views
+            ),
+        );
 }
 
 fn matrix_section(report: &mut Report, hidden: bool, inputs: &Inputs) {
     let section = report.section("Matrix");
     let (homeserver, user) = match inputs.session {
         Some(s) => (
-            if hidden { HIDDEN.to_owned() } else { s.homeserver() },
+            if hidden {
+                HIDDEN.to_owned()
+            } else {
+                s.homeserver()
+            },
             if hidden {
                 HIDDEN.to_owned()
             } else {
@@ -253,11 +291,24 @@ fn matrix_section(report: &mut Report, hidden: bool, inputs: &Inputs) {
         .line("Homeserver", homeserver)
         .line("User", user)
         .line("matrix-sdk", env!("MORPHEUS_MATRIX_SDK"))
-        .line("Sync", inputs.session.map(Session::sync_state).unwrap_or_default())
-        .line("Rooms", ROOMS.load(std::sync::atomic::Ordering::Relaxed).to_string());
+        .line(
+            "Sync",
+            inputs.session.map(Session::sync_state).unwrap_or_default(),
+        )
+        .line(
+            "Rooms",
+            ROOMS.load(std::sync::atomic::Ordering::Relaxed).to_string(),
+        );
     match inputs.encryption {
         Some(e) => {
-            section.line("Cross-signing", if e.device_verified { "this device is verified" } else { "this device is not verified" });
+            section.line(
+                "Cross-signing",
+                if e.device_verified {
+                    "this device is verified"
+                } else {
+                    "this device is not verified"
+                },
+            );
             section.line(
                 "Key backup",
                 match e.recovery {
@@ -269,16 +320,29 @@ fn matrix_section(report: &mut Report, hidden: bool, inputs: &Inputs) {
             );
         }
         None => {
-            section.line("Cross-signing", UNKNOWN).line("Key backup", UNKNOWN);
+            section
+                .line("Cross-signing", UNKNOWN)
+                .line("Key backup", UNKNOWN);
         }
     }
 }
 
 /// "sending 1280x720@30 fps, vaapi (VAAPI H264 Encoder), 2.40 Mbps, loss 0.0%".
 fn track_line(t: &morpheus_call::TrackDiag) -> String {
-    let mut parts = vec![format!("{} {}x{}@{:.0}", t.direction, t.width, t.height, t.fps)];
-    parts.push(format!("{} ({})", t.backend.unwrap_or(UNKNOWN), t.implementation));
-    parts.push(t.bitrate.map(vm::bitrate).unwrap_or_else(|| format!("bitrate {UNKNOWN}")));
+    let mut parts = vec![format!(
+        "{} {}x{}@{:.0}",
+        t.direction, t.width, t.height, t.fps
+    )];
+    parts.push(format!(
+        "{} ({})",
+        t.backend.unwrap_or(UNKNOWN),
+        t.implementation
+    ));
+    parts.push(
+        t.bitrate
+            .map(vm::bitrate)
+            .unwrap_or_else(|| format!("bitrate {UNKNOWN}")),
+    );
     if let Some(loss) = t.loss_percent {
         parts.push(format!("loss {loss:.1}%"));
     }
@@ -315,7 +379,10 @@ fn codec_lines(section: &mut vm::Section, call: &morpheus_call::CallDiag) {
 fn link_lines(section: &mut vm::Section, call: &morpheus_call::CallDiag) {
     section
         .line("RTT", opt(call.rtt_ms, vm::millis))
-        .line("Packet loss", opt(call.loss_percent, |l| format!("{l:.1}%")))
+        .line(
+            "Packet loss",
+            opt(call.loss_percent, |l| format!("{l:.1}%")),
+        )
         .line("Jitter", opt(call.jitter_ms, vm::millis))
         .line("Voice bitrate", opt(call.audio_bitrate, vm::bitrate));
 }
@@ -325,9 +392,19 @@ fn call_sections(report: &mut Report, hidden: bool) {
         return;
     };
     let section = report.section("Call");
-    section.line("SFU", if hidden { HIDDEN.to_owned() } else { call.url.clone() });
+    section.line(
+        "SFU",
+        if hidden {
+            HIDDEN.to_owned()
+        } else {
+            call.url.clone()
+        },
+    );
     let service = CALL_SERVICE.lock().map(|s| s.clone()).unwrap_or_default();
-    section.line("JWT service", if hidden { HIDDEN.to_owned() } else { service });
+    section.line(
+        "JWT service",
+        if hidden { HIDDEN.to_owned() } else { service },
+    );
     section.line("Connection", call.state.clone());
     section.line("Hardware video", hardware_video_line());
     section.line("Hardware decoder", hardware_decoder_line());
@@ -355,10 +432,23 @@ fn call_sections(report: &mut Report, hidden: bool) {
     let audio = morpheus_call::audio_stats();
     let devices = morpheus_call::chosen_audio_devices();
     section
-        .line("Microphone", devices.microphone.unwrap_or_else(|| "system default".to_owned()))
-        .line("Speaker", devices.speaker.unwrap_or_else(|| "system default".to_owned()))
+        .line(
+            "Microphone",
+            devices
+                .microphone
+                .unwrap_or_else(|| "system default".to_owned()),
+        )
+        .line(
+            "Speaker",
+            devices
+                .speaker
+                .unwrap_or_else(|| "system default".to_owned()),
+        )
         .line("Sample rate", "48000 Hz (10 ms frames)")
-        .line("Noise suppression", format!("{:?}", morpheus_call::noise_suppression()))
+        .line(
+            "Noise suppression",
+            format!("{:?}", morpheus_call::noise_suppression()),
+        )
         .line(
             "DeepFilterNet latency",
             if audio.algorithmic.is_zero() {
@@ -401,7 +491,10 @@ fn call_sections(report: &mut Report, hidden: bool) {
     if crate::streamer::sharing() {
         let section = report.section("Screen share");
         let (video, audio) = if cfg!(target_os = "linux") {
-            ("desktop portal (PipeWire)", "PulseAudio / PipeWire, other apps' playback")
+            (
+                "desktop portal (PipeWire)",
+                "PulseAudio / PipeWire, other apps' playback",
+            )
         } else if cfg!(target_os = "macos") {
             ("ScreenCaptureKit", "ScreenCaptureKit")
         } else if cfg!(target_os = "windows") {
@@ -409,7 +502,9 @@ fn call_sections(report: &mut Report, hidden: bool) {
         } else {
             (UNKNOWN, UNKNOWN)
         };
-        section.line("Video capture", video).line("Audio capture", audio);
+        section
+            .line("Video capture", video)
+            .line("Audio capture", audio);
     }
 }
 
@@ -457,7 +552,11 @@ use crate::{e2e::E2eExt as _, shell::Shell, theme, view_model::i18n::t};
 
 /// One "Label: value" line, as the settings page and the overlay draw it.
 pub fn line_element(label: &str, value: &str, color: u32) -> AnyElement {
-    let value = if vm::FIXED_VALUES.contains(&value) { t(value) } else { value.to_owned() };
+    let value = if vm::FIXED_VALUES.contains(&value) {
+        t(value)
+    } else {
+        value.to_owned()
+    };
     let text = format!("{}: {value}", t(label));
     div()
         .text_color(rgb(color))
@@ -477,7 +576,11 @@ impl Shell {
     /// The overlay, top right of the window, drawn over everything and
     /// letting clicks through (it listens for nothing). It redraws once a
     /// second for as long as it is shown.
-    pub fn diagnostics_overlay(&mut self, window: &gpui::Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub fn diagnostics_overlay(
+        &mut self,
+        window: &gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if !self.diag_overlay {
             return None;
         }
@@ -538,7 +641,11 @@ fn hardware_video_line() -> String {
         std::env::var("MORPHEUS_HW_VIDEO").ok().as_deref(),
     );
     let setting = crate::view_model::calls::read_device_prefs(&crate::data_dir()).hardware_video;
-    vm::hardware_video_line(setting, env_off, morpheus_call::hardware_encoder().as_deref())
+    vm::hardware_video_line(
+        setting,
+        env_off,
+        morpheus_call::hardware_encoder().as_deref(),
+    )
 }
 
 /// Settings' switch, the env override and the GPU decoder found, as one line.
@@ -570,7 +677,10 @@ pub fn self_test_text() -> String {
     };
     #[cfg(not(target_os = "windows"))]
     let (kernel, system, refresh) = (
-        std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default().trim().to_owned(),
+        std::fs::read_to_string("/proc/sys/kernel/osrelease")
+            .unwrap_or_default()
+            .trim()
+            .to_owned(),
         "other".to_owned(),
         UNKNOWN.to_owned(),
     );

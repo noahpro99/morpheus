@@ -4,8 +4,8 @@
 //! server's channel you are not in, and the inbox panel from the title bar.
 //! What they say is in `view_model::invites`.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use gpui::{
     AnyElement, Context, ElementId, FontWeight, IntoElement, MouseButton, SharedString, Window,
     div, prelude::*, px, rgb, rgba,
@@ -159,7 +159,11 @@ fn round_button(
             } else {
                 theme::danger()
             }))
-            .text_color(rgb(theme::on(if accept { theme::green() } else { theme::danger() })))
+            .text_color(rgb(theme::on(if accept {
+                theme::green()
+            } else {
+                theme::danger()
+            })))
         })
         .child(crate::icons::icon_inherit(glyph, 14.0))
 }
@@ -240,13 +244,18 @@ pub fn invite_row(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) ->
             .attr("title", "Accept"),
         )
         .child(
-            round_button(format!("invite-decline-{}", room.id), ts("Decline"), "x", false)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.decline_invite(decline.clone(), cx)
-                }))
-                .e2e("button", "invite-decline")
-                .attr("title", "Decline"),
+            round_button(
+                format!("invite-decline-{}", room.id),
+                ts("Decline"),
+                "x",
+                false,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.decline_invite(decline.clone(), cx)
+            }))
+            .e2e("button", "invite-decline")
+            .attr("title", "Decline"),
         )
         .e2e(
             "div",
@@ -260,7 +269,11 @@ pub fn invite_row(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) ->
         .into_any_element()
 }
 
-pub(crate) fn card_button(id: impl Into<gpui::ElementId>, label: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn card_button(
+    id: impl Into<gpui::ElementId>,
+    label: &'static str,
+    primary: bool,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .px(px(16.0))
@@ -273,7 +286,11 @@ pub(crate) fn card_button(id: impl Into<gpui::ElementId>, label: &'static str, p
         } else {
             gpui::Hsla::from(theme::fill_elevated())
         })
-        .text_color(rgb(if primary { theme::on_accent_solid() } else { theme::text() }))
+        .text_color(rgb(if primary {
+            theme::on_accent_solid()
+        } else {
+            theme::text()
+        }))
         .child(label)
         .tabbable()
 }
@@ -371,7 +388,11 @@ pub fn invite_card(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -
 pub fn join_card(shell: &Shell, cx: &mut Context<Shell>, room: &SpaceRoom) -> AnyElement {
     let joining = shell.joining;
     let target = room.clone();
-    let label = if joining { ts("Joining…") } else { ts("Join") };
+    let label = if joining {
+        ts("Joining…")
+    } else {
+        ts("Join")
+    };
     let mut button = card_button("card-join", label, true);
     button = if joining {
         button.opacity(0.5)
@@ -470,7 +491,9 @@ pub fn inbox(
                     }
                 }
                 "enter" => {
-                    if let Some(idx) = this.inbox_selected && let Some(room) = targets.get(idx).cloned() {
+                    if let Some(idx) = this.inbox_selected
+                        && let Some(room) = targets.get(idx).cloned()
+                    {
                         this.open_from_inbox(&room, cx);
                     }
                 }
@@ -548,76 +571,93 @@ pub fn inbox(
             nav_idx += 1;
             let (open, accept, decline) = (room.clone(), room.id.clone(), room.id.clone());
             let name_line = format!("{} {}", room.name, invites::from_line(room));
-            panel = panel.child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.0))
-                    .mx(px(6.0))
-                    .mb(px(4.0))
-                    .px(px(10.0))
-                    .py(px(8.0))
-                    .rounded(px(theme::RADIUS_SM))
-                    .when(selected, |d| d.bg(rgba(theme::bg_selected())))
-                    .hover(|s| s.bg(rgba(theme::bg_hover())))
-                    .child(
-                        div()
-                            .id(SharedString::from(format!("inbox-open-{}", room.id)))
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .cursor_pointer()
-                            .child(
-                                div()
-                                    .flex()
-                                    .gap(px(4.0))
-                                    .child(
-                                        div()
-                                            .font_weight(FontWeight::SEMIBOLD)
-                                            .child(room.name.clone())
-                                            .e2e("span", "inbox-name")
-                                            .text(room.name.clone()),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_color(rgb(theme::text_muted()))
-                                            .child(crate::view_model::i18n::tf("from %{who}", &[("who", &invites::inviter(room))]))
-                                            .e2e("span", "muted")
-                                            .text(crate::view_model::i18n::tf("from %{who}", &[("who", &invites::inviter(room))])),
-                                    ),
+            panel =
+                panel.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .mx(px(6.0))
+                        .mb(px(4.0))
+                        .px(px(10.0))
+                        .py(px(8.0))
+                        .rounded(px(theme::RADIUS_SM))
+                        .when(selected, |d| d.bg(rgba(theme::bg_selected())))
+                        .hover(|s| s.bg(rgba(theme::bg_hover())))
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("inbox-open-{}", room.id)))
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .cursor_pointer()
+                                .child(
+                                    div()
+                                        .flex()
+                                        .gap(px(4.0))
+                                        .child(
+                                            div()
+                                                .font_weight(FontWeight::SEMIBOLD)
+                                                .child(room.name.clone())
+                                                .e2e("span", "inbox-name")
+                                                .text(room.name.clone()),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_color(rgb(theme::text_muted()))
+                                                .child(crate::view_model::i18n::tf(
+                                                    "from %{who}",
+                                                    &[("who", &invites::inviter(room))],
+                                                ))
+                                                .e2e("span", "muted")
+                                                .text(crate::view_model::i18n::tf(
+                                                    "from %{who}",
+                                                    &[("who", &invites::inviter(room))],
+                                                )),
+                                        ),
+                                )
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_from_inbox(&open, cx)
+                                }))
+                                .e2e("button", "inbox-open")
+                                .text(name_line),
+                        )
+                        .child(
+                            round_button(
+                                format!("inbox-accept-{}", room.id),
+                                ts("Accept"),
+                                "check",
+                                true,
                             )
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.open_from_inbox(&open, cx)),
-                            )
-                            .e2e("button", "inbox-open")
-                            .text(name_line),
-                    )
-                    .child(
-                        round_button(format!("inbox-accept-{}", room.id), ts("Accept"), "check", true)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.accept_invite(accept.clone(), cx)
                             }))
                             .e2e("button", "invite-accept")
                             .attr("title", "Accept"),
-                    )
-                    .child(
-                        round_button(format!("inbox-decline-{}", room.id), ts("Decline"), "x", false)
+                        )
+                        .child(
+                            round_button(
+                                format!("inbox-decline-{}", room.id),
+                                ts("Decline"),
+                                "x",
+                                false,
+                            )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.decline_invite(decline.clone(), cx)
                             }))
                             .e2e("button", "invite-decline")
                             .attr("title", "Decline"),
-                    )
-                    .e2e(
-                        "div",
-                        if selected {
-                            "inbox-item inbox-invite selected"
-                        } else {
-                            "inbox-item inbox-invite"
-                        },
-                    )
-                    .attr("aria-selected", if selected { "true" } else { "false" }),
-            );
+                        )
+                        .e2e(
+                            "div",
+                            if selected {
+                                "inbox-item inbox-invite selected"
+                            } else {
+                                "inbox-item inbox-invite"
+                            },
+                        )
+                        .attr("aria-selected", if selected { "true" } else { "false" }),
+                );
         }
     }
     if !mentions.is_empty() {

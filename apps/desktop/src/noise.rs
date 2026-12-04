@@ -9,8 +9,8 @@
 //! deafen button), plays your microphone back as the call sends it (after
 //! suppression) and shows its level; stopping puts deafen back as it was.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::time::Duration;
 
 use gpui::{
@@ -172,7 +172,10 @@ impl Shell {
 pub fn button(shell: &Shell, cx: &mut Context<Shell>) -> AnyElement {
     let mode = morpheus_call::noise_suppression();
     let open = shell.calls.noise_card.is_some();
-    let title = crate::view_model::i18n::tf("Noise suppression: %{mode}", &[("mode", &crate::view_model::i18n::t(mode.label()))]);
+    let title = crate::view_model::i18n::tf(
+        "Noise suppression: %{mode}",
+        &[("mode", &crate::view_model::i18n::t(mode.label()))],
+    );
     div()
         .id("voice-noise")
         .size(px(32.0))
@@ -299,7 +302,10 @@ pub fn controls<V: 'static>(
     let too_slow = morpheus_call::strong_too_slow()
         .filter(|_| current == NoiseSuppression::Strong)
         .map(|why| {
-            let text = crate::view_model::i18n::tf("Strong is too slow on this computer (%{why}), so Standard is used.", &[("why", &why.to_string())]);
+            let text = crate::view_model::i18n::tf(
+                "Strong is too slow on this computer (%{why}), so Standard is used.",
+                &[("why", &why.to_string())],
+            );
             div()
                 .text_size(px(0.8 * theme::REM))
                 .text_color(rgb(theme::danger()))
@@ -317,7 +323,11 @@ pub fn controls<V: 'static>(
     } else {
         0.0
     };
-    let label = if testing { ts("Stop Testing") } else { ts("Mic Test") };
+    let label = if testing {
+        ts("Stop Testing")
+    } else {
+        ts("Mic Test")
+    };
     let test_button = div()
         .id("mic-test")
         .flex_none()
@@ -330,7 +340,11 @@ pub fn controls<V: 'static>(
         } else {
             rgb(theme::accent_solid())
         })
-        .text_color(rgb(theme::on(if testing { theme::danger() } else { theme::accent_solid() })))
+        .text_color(rgb(theme::on(if testing {
+            theme::danger()
+        } else {
+            theme::accent_solid()
+        })))
         .font_weight(gpui::FontWeight::SEMIBOLD)
         .hover(|s| s.opacity(0.9))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -618,7 +632,11 @@ fn switch_row<V: 'static>(cx: &mut Context<V>, switch: morpheus_call::NoiseSwitc
                     tune(|t| t.with_switch(key, !(switch.get)(&t)));
                     cx.notify();
                 }))
-                .child(div().size(px(16.0)).rounded_full().bg(rgb(theme::on(if on { theme::accent_solid() } else { theme::bg_input() }))))
+                .child(div().size(px(16.0)).rounded_full().bg(rgb(theme::on(if on {
+                    theme::accent_solid()
+                } else {
+                    theme::bg_input()
+                }))))
                 .e2e("button", "noise-switch")
                 .attr("data-key", key)
                 .attr("data-on", on.to_string()),
@@ -724,9 +742,9 @@ pub fn advanced<V: 'static>(
     for key in ["echo_cancellation", "auto_gain", "high_pass"] {
         rows.push(switch_row(cx, switch(key)));
     }
-    rows.push(about_line(
-        ts("WebRTC's noise suppression level is fixed by the library and cannot be changed here."),
-    ));
+    rows.push(about_line(ts(
+        "WebRTC's noise suppression level is fixed by the library and cannot be changed here.",
+    )));
     let latency = div()
         .flex()
         .items_center()
@@ -786,7 +804,11 @@ pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
     let (min, max) = (morpheus_call::GATE_MIN_DB, morpheus_call::GATE_MAX_DB);
     let at = |db: f32| ((db - min) / (max - min)).clamp(0.0, 1.0);
     let auto = tuning.gate_auto;
-    let shown_threshold = if auto { threshold } else { tuning.gate_threshold_db };
+    let shown_threshold = if auto {
+        threshold
+    } else {
+        tuning.gate_threshold_db
+    };
     let bar: Rc<std::cell::Cell<gpui::Bounds<Pixels>>> = Rc::default();
     let set_at = {
         let bar = bar.clone();
@@ -828,15 +850,17 @@ pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
                 }
             }),
         )
-        .on_mouse_move(cx.listener(move |_: &mut V, event: &gpui::MouseMoveEvent, _, cx| {
-            if event.pressed_button == Some(MouseButton::Left)
-                && !morpheus_call::noise_tuning().gate_auto
-                && let Some(db) = move_set(event.position.x)
-            {
-                tune(|t| t.with_param("gate_threshold_db", db));
-                cx.notify();
-            }
-        }))
+        .on_mouse_move(
+            cx.listener(move |_: &mut V, event: &gpui::MouseMoveEvent, _, cx| {
+                if event.pressed_button == Some(MouseButton::Left)
+                    && !morpheus_call::noise_tuning().gate_auto
+                    && let Some(db) = move_set(event.position.x)
+                {
+                    tune(|t| t.with_param("gate_threshold_db", db));
+                    cx.notify();
+                }
+            }),
+        )
         .child(
             gpui::canvas(move |bounds, _, _| bar.set(bounds), |_, _, _, _| {})
                 .absolute()
@@ -858,7 +882,11 @@ pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
                         .h_full()
                         .w(gpui::relative(at(level)))
                         .rounded(px(4.0))
-                        .bg(if open { rgb(theme::green()) } else { rgb(theme::text_faint()) }),
+                        .bg(if open {
+                            rgb(theme::green())
+                        } else {
+                            rgb(theme::text_faint())
+                        }),
                 )
                 // The threshold: a mark on the meter, a knob when it is set by hand.
                 .child(
@@ -871,7 +899,9 @@ pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
                         .h(px(16.0))
                         .bg(rgb(theme::accent_solid())),
                 )
-                .when(!auto, |d| d.child(crate::menu::slider_handle(at(shown_threshold), 2.0))),
+                .when(!auto, |d| {
+                    d.child(crate::menu::slider_handle(at(shown_threshold), 2.0))
+                }),
         )
         .e2e("div", "input-sensitivity")
         .attr("data-auto", auto.to_string())
@@ -890,7 +920,13 @@ pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
             .child(if auto {
                 ts("Follows your room: keys and noise between words are kept out.").to_owned()
             } else {
-                crate::view_model::i18n::tf("Threshold %{value} %{unit}: drag it over your level to set it.", &[("value", &shown(shown_threshold).to_string()), ("unit", &param.unit.to_string())])
+                crate::view_model::i18n::tf(
+                    "Threshold %{value} %{unit}: drag it over your level to set it.",
+                    &[
+                        ("value", &shown(shown_threshold).to_string()),
+                        ("unit", &param.unit.to_string()),
+                    ],
+                )
             })
             .child(if morpheus_call::applied_noise_suppression().is_some() {
                 ""

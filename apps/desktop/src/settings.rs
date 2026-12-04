@@ -8,8 +8,8 @@
 //! verification started here keeps running (and is still there) after the
 //! window closes and opens again.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::time::Duration;
 
 use gpui::{
@@ -22,11 +22,11 @@ use morpheus_core::{
     VerificationHandle, VerificationStep,
 };
 
-pub(crate) mod pages;
+mod activity;
 mod bridges;
 pub(crate) mod colour_field;
+pub(crate) mod pages;
 mod video;
-mod activity;
 
 use crate::tab::Tabbable as _;
 use crate::{
@@ -228,7 +228,12 @@ pub struct SettingsView {
     /// Appearance > Share: where a theme code is pasted, what it reads as (None until
     /// something is typed), and the note after saving or a failed file.
     import_input: Entity<TextInput>,
-    pub import: Option<Result<crate::view_model::theme_share::SharedTheme, crate::view_model::theme_share::ThemeCodeError>>,
+    pub import: Option<
+        Result<
+            crate::view_model::theme_share::SharedTheme,
+            crate::view_model::theme_share::ThemeCodeError,
+        >,
+    >,
     share_note: Option<String>,
     /// The language chosen on this device (System by default).
     lang: crate::view_model::i18n::Choice,
@@ -290,7 +295,13 @@ impl SettingsView {
     }
 
     fn redraw_inputs(&self, cx: &mut Context<Self>) {
-        for input in [&self.key_input, &self.search, &self.colour_input, &self.name_input, &self.import_input] {
+        for input in [
+            &self.key_input,
+            &self.search,
+            &self.colour_input,
+            &self.name_input,
+            &self.import_input,
+        ] {
             input.update(cx, |_, cx| cx.notify());
         }
     }
@@ -311,8 +322,11 @@ impl SettingsView {
         if let Some(colour) = colour {
             self.sync_hsv(colour);
         }
-        let text = colour.map(crate::view_model::theme::hex).unwrap_or_default();
-        self.colour_input.update(cx, |input, cx| input.set_value(&text, cx));
+        let text = colour
+            .map(crate::view_model::theme::hex)
+            .unwrap_or_default();
+        self.colour_input
+            .update(cx, |input, cx| input.set_value(&text, cx));
         self.redraw_inputs(cx);
     }
 
@@ -328,7 +342,13 @@ impl SettingsView {
 
     /// A slider (0 hue, 1 saturation, 2 value) dragged to `fraction` of its track: the
     /// colour shows at once, and is kept when `commit` (the button let go).
-    pub(crate) fn drag_hsv(&mut self, which: usize, fraction: Option<f32>, commit: bool, cx: &mut Context<Self>) {
+    pub(crate) fn drag_hsv(
+        &mut self,
+        which: usize,
+        fraction: Option<f32>,
+        commit: bool,
+        cx: &mut Context<Self>,
+    ) {
         use crate::view_model::theme::{DARK, from_hsv, hex, to_hsv};
         let fraction = fraction.map(|f| f.clamp(0.0, 1.0));
         let mut hsv = self.hsv;
@@ -346,7 +366,8 @@ impl SettingsView {
         let colour = from_hsv(hsv.0, hsv.1, hsv.2);
         self.custom = Some(colour);
         let text = hex(colour);
-        self.colour_input.update(cx, |input, cx| input.set_value(&text, cx));
+        self.colour_input
+            .update(cx, |input, cx| input.set_value(&text, cx));
         self.redraw_inputs(cx);
         if commit {
             cx.emit(CustomColourChosen(colour));
@@ -395,7 +416,8 @@ impl SettingsView {
             cx.new(|cx| TextInput::new("displayname", "Display name", false, "", cx).framed());
         cx.subscribe(&name_input, |this, _, _: &Submit, cx| this.save_name(cx))
             .detach();
-        let colour_input = cx.new(|cx| TextInput::new("custom-colour", "#rrggbb", false, "", cx).framed());
+        let colour_input =
+            cx.new(|cx| TextInput::new("custom-colour", "#rrggbb", false, "", cx).framed());
         cx.subscribe(&colour_input, |this, _, _: &Changed, cx| {
             let typed = this.colour_input.read(cx).value().to_owned();
             if let Some(colour) = crate::view_model::theme::parse_hex(&typed)
@@ -409,15 +431,18 @@ impl SettingsView {
             }
         })
         .detach();
-        let import_input = cx.new(|cx| TextInput::new("theme-import", "Paste a theme code", false, "", cx).framed());
+        let import_input = cx
+            .new(|cx| TextInput::new("theme-import", "Paste a theme code", false, "", cx).framed());
         cx.subscribe(&import_input, |this, _, _: &Changed, cx| {
             this.read_import(cx);
         })
         .detach();
         let lock_custom_input =
             cx.new(|cx| TextInput::new("lock-custom", "Time", false, "", cx).framed());
-        cx.subscribe(&lock_custom_input, |this, _, _: &Changed, cx| this.apply_lock_custom(cx))
-            .detach();
+        cx.subscribe(&lock_custom_input, |this, _, _: &Changed, cx| {
+            this.apply_lock_custom(cx)
+        })
+        .detach();
         let (lock_unit, lock_text) = match crate::locks::auto_lock() {
             auto @ crate::view_model::locks::AutoLock::After(secs) if auto.is_custom() => {
                 use crate::view_model::locks::TimeUnit;
@@ -549,7 +574,8 @@ impl SettingsView {
         self.highlight = None;
         self.import = None;
         self.share_note = None;
-        self.import_input.update(cx, |input, cx| input.set_value("", cx));
+        self.import_input
+            .update(cx, |input, cx| input.set_value("", cx));
         self.on_here = notifications_enabled(&self.data_dir);
         self.sounds_here = message_sounds_enabled(&self.data_dir);
         self.leave_out_discord = crate::view_model::settings::leaves_out_discord(&self.data_dir);
@@ -1301,9 +1327,7 @@ impl SettingsView {
                             .child(
                                 button("cancel-new-key", "Cancel", Kind::Secondary, "")
                                     .child(t("Cancel"))
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.cancel_new_key(cx)),
-                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| this.cancel_new_key(cx)))
                                     .e2e("button", "secondary cancel-key-reset")
                                     .text(t("Cancel")),
                             ),
@@ -1312,7 +1336,6 @@ impl SettingsView {
                     .into_any_element(),
             );
         }
-
 
         if let Some(flow) = self.flow.clone() {
             encryption.push(self.flow_panel(&flow, cx));
@@ -1399,12 +1422,16 @@ impl SettingsView {
             } else if state.sealed {
                 (
                     ts("Friends, nicknames and notes are encrypted"),
-                    ts("This device does not have the key yet: type your recovery key above and press Restore from backup to read and change them here."),
+                    ts(
+                        "This device does not have the key yet: type your recovery key above and press Restore from backup to read and change them here.",
+                    ),
                 )
             } else {
                 (
                     ts("Friends, nicknames and notes are not encrypted yet"),
-                    ts("They are encrypted by themselves once this device has your recovery key: set up recovery above, or type your recovery key above and press Restore from backup."),
+                    ts(
+                        "They are encrypted by themselves once this device has your recovery key: set up recovery above, or type your recovery key above and press Restore from backup.",
+                    ),
                 )
             };
             let block = div()
@@ -1489,7 +1516,10 @@ impl SettingsView {
                 .unwrap_or_default();
             children.push(
                 muted(
-                    &crate::view_model::i18n::tf("This device: %{id}", &[("id", &crate::streamer::id(&device).to_string())]),
+                    &crate::view_model::i18n::tf(
+                        "This device: %{id}",
+                        &[("id", &crate::streamer::id(&device).to_string())],
+                    ),
                     "muted",
                 )
                 .into_any_element(),
@@ -1571,7 +1601,10 @@ impl Render for SettingsView {
         // that is no longer drawn, or on the shell's root, and no key reaches Settings'
         // own Escape. Settings takes it back, for every input and popup at once
         // (#371, #374). Something else drawn (a dialog) keeps the focus it has.
-        if let Some(root) = cx.try_global::<crate::shell::RootFocus>().map(|r| r.0.clone()) {
+        if let Some(root) = cx
+            .try_global::<crate::shell::RootFocus>()
+            .map(|r| r.0.clone())
+        {
             if window.focused(cx).is_none_or(|held| held == root) {
                 window.focus(&self.focus);
             }
@@ -1579,7 +1612,10 @@ impl Render for SettingsView {
             // focused may be gone from it.
             let mine = self.focus.clone();
             window.defer(cx, move |window, cx| {
-                if window.focused(cx).is_some_and(|held| !root.contains(&held, window)) {
+                if window
+                    .focused(cx)
+                    .is_some_and(|held| !root.contains(&held, window))
+                {
                     window.focus(&mine);
                 }
             });
@@ -1738,21 +1774,21 @@ impl Render for SettingsView {
             // Rows keep their height; a long list scrolls in the room the sidebar has.
             .when(searching, |nav| {
                 nav.child(
-                div()
-                    .id("settings-results")
-                    .flex_1()
-                    .min_h_0()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.0))
-                    .overflow_y_scroll()
-                    .track_scroll(&self.results_scroll)
-                    .children(results)
-                    .e2e("div", "settings-results")
-                    .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
-                        self.results_scroll.clone(),
-                    ))),
-            )
+                    div()
+                        .id("settings-results")
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .overflow_y_scroll()
+                        .track_scroll(&self.results_scroll)
+                        .children(results)
+                        .e2e("div", "settings-results")
+                        .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
+                            self.results_scroll.clone(),
+                        ))),
+                )
             })
             .child(
                 div()
@@ -1765,56 +1801,61 @@ impl Render for SettingsView {
                     .overflow_y_scroll()
                     .track_scroll(&self.pages_scroll)
                     .children(
-                SettingsPage::listed(true)
-                    .into_iter()
-                    .filter(|item| !searching && *item != SettingsPage::Account)
-                    .map(|item| {
-                        let selected = item == page;
-                        div()
-                            .id(ElementId::from(SharedString::from(format!(
-                                "nav-{}",
-                                item.label()
-                            ))))
-                            .flex()
-                            .items_center()
-                            .gap(px(10.0))
-                            .w_full()
-                            .px(px(10.0))
-                            .py(px(6.5))
-                            .rounded(px(theme::RADIUS_SM))
-                            .cursor_pointer()
-                            .text_color(rgb(if selected {
-                                theme::text()
-                            } else {
-                                theme::text_muted()
-                            }))
-                            .when(selected, |d| d.bg(rgba(theme::bg_selected())))
-                            .hover(|s| s.bg(rgba(theme::bg_hover())).text_color(rgb(theme::text())))
-                            .child(icon(item.glyph(), 18.0).text_color(rgb(if selected {
-                                theme::text()
-                            } else {
-                                theme::text_muted()
-                            })))
-                            .child(t(item.label()))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if item != SettingsPage::VoiceVideo {
-                                    this.stop_video(cx);
-                                }
-                                this.page = item;
-                                cx.notify();
-                            }))
-                            .e2e(
-                                "button",
-                                if selected {
-                                    "settings-nav-item selected"
-                                } else {
-                                    "settings-nav-item"
-                                },
-                            )
-                            .text(t(item.label()))
-                    }))
+                        SettingsPage::listed(true)
+                            .into_iter()
+                            .filter(|item| !searching && *item != SettingsPage::Account)
+                            .map(|item| {
+                                let selected = item == page;
+                                div()
+                                    .id(ElementId::from(SharedString::from(format!(
+                                        "nav-{}",
+                                        item.label()
+                                    ))))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(10.0))
+                                    .w_full()
+                                    .px(px(10.0))
+                                    .py(px(6.5))
+                                    .rounded(px(theme::RADIUS_SM))
+                                    .cursor_pointer()
+                                    .text_color(rgb(if selected {
+                                        theme::text()
+                                    } else {
+                                        theme::text_muted()
+                                    }))
+                                    .when(selected, |d| d.bg(rgba(theme::bg_selected())))
+                                    .hover(|s| {
+                                        s.bg(rgba(theme::bg_hover())).text_color(rgb(theme::text()))
+                                    })
+                                    .child(icon(item.glyph(), 18.0).text_color(rgb(if selected {
+                                        theme::text()
+                                    } else {
+                                        theme::text_muted()
+                                    })))
+                                    .child(t(item.label()))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if item != SettingsPage::VoiceVideo {
+                                            this.stop_video(cx);
+                                        }
+                                        this.page = item;
+                                        cx.notify();
+                                    }))
+                                    .e2e(
+                                        "button",
+                                        if selected {
+                                            "settings-nav-item selected"
+                                        } else {
+                                            "settings-nav-item"
+                                        },
+                                    )
+                                    .text(t(item.label()))
+                            }),
+                    )
                     .e2e("div", "settings-pages")
-                    .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(self.pages_scroll.clone()))),
+                    .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
+                        self.pages_scroll.clone(),
+                    ))),
             )
             .e2e("nav", "settings-nav");
 
@@ -1896,7 +1937,9 @@ impl Render for SettingsView {
             .shadow_lg()
             .child(nav)
             .child(content)
-            .child(crate::dialogs::modal_close(cx.listener(|this, _, _, cx| this.close(cx))))
+            .child(crate::dialogs::modal_close(
+                cx.listener(|this, _, _, cx| this.close(cx)),
+            ))
             .e2e("div", "settings")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
         div()

@@ -102,7 +102,8 @@ pub fn shortcut_app_id(shortcut: &Path) -> Option<String> {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
         let file: IPersistFile = link.cast().ok()?;
-        file.Load(&HSTRING::from(shortcut.as_os_str()), STGM_READ).ok()?;
+        file.Load(&HSTRING::from(shortcut.as_os_str()), STGM_READ)
+            .ok()?;
         let store: IPropertyStore = link.cast().ok()?;
         let value = store.GetValue(&PKEY_AppUserModel_ID).ok()?;
         let raw = &value.Anonymous.Anonymous;

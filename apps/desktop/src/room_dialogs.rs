@@ -5,13 +5,14 @@
 //! server. One entity serves all of them (`kind` says which); what they
 //! accept and say is decided in `view_model::room_dialogs`.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::path::PathBuf;
 
 use gpui::{
     AnyElement, ClickEvent, Context, ElementId, Entity, EventEmitter, FocusHandle, FontWeight,
-    IntoElement, PathPromptOptions, Render, SharedString, Window, div, img, prelude::*, px, rgb, rgba,
+    IntoElement, PathPromptOptions, Render, SharedString, Window, div, img, prelude::*, px, rgb,
+    rgba,
 };
 use morpheus_core::{History, OwnedRoomId, Privacy, RoomSummary, Session};
 
@@ -262,7 +263,8 @@ impl RoomDialog {
         this.load(cx);
         this.load_powers(cx);
         if matches!(this.kind, RoomDialogKind::Edit(_)) {
-            this.emoji_name = Some(cx.new(|cx| TextInput::new("emoji-name", "wave", false, "", cx).framed()));
+            this.emoji_name =
+                Some(cx.new(|cx| TextInput::new("emoji-name", "wave", false, "", cx).framed()));
             this.load_emoji(cx);
         }
         if let (Some((joined, invited)), Some(picker)) = (roster, this.picker.clone()) {
@@ -306,8 +308,7 @@ impl RoomDialog {
         level: vm_perm::Level,
         cx: &mut Context<Self>,
     ) {
-        let (RoomDialogKind::Edit(room), Some(current)) =
-            (self.kind.clone(), self.powers.clone())
+        let (RoomDialogKind::Edit(room), Some(current)) = (self.kind.clone(), self.powers.clone())
         else {
             return;
         };
@@ -376,11 +377,28 @@ impl RoomDialog {
                         .py(px(4.0))
                         .rounded(px(theme::RADIUS))
                         .cursor_pointer()
-                        .bg(rgb(if selected { theme::accent() } else { theme::bg_elevated() }))
-                        .text_color(rgb(if selected { theme::on_accent() } else { theme::text() }))
+                        .bg(rgb(if selected {
+                            theme::accent()
+                        } else {
+                            theme::bg_elevated()
+                        }))
+                        .text_color(rgb(if selected {
+                            theme::on_accent()
+                        } else {
+                            theme::text()
+                        }))
                         .child(level.label())
-                        .on_click(cx.listener(move |this, _, _, cx| this.choose_level(action, level, cx)))
-                        .e2e("button", if selected { "perm-option selected" } else { "perm-option" })
+                        .on_click(
+                            cx.listener(move |this, _, _, cx| this.choose_level(action, level, cx)),
+                        )
+                        .e2e(
+                            "button",
+                            if selected {
+                                "perm-option selected"
+                            } else {
+                                "perm-option"
+                            },
+                        )
                         .text(level.label()),
                 );
             }
@@ -485,7 +503,6 @@ impl RoomDialog {
         .detach();
     }
 
-
     /// Start renaming the emoji `code`.
     fn start_rename(&mut self, code: &str, cx: &mut Context<Self>) {
         let input = cx.new(|cx| TextInput::new("emoji-rename", "name", false, code, cx).framed());
@@ -576,11 +593,7 @@ impl RoomDialog {
                 .as_ref()
                 .filter(|(old, _)| *old == code)
                 .map(|(_, input)| input.clone());
-            let mut row = div()
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .child(picture);
+            let mut row = div().flex().items_center().gap(px(10.0)).child(picture);
             row = match renaming_this {
                 Some(input) => row
                     .child(div().flex_1().child(input))
@@ -764,7 +777,11 @@ impl RoomDialog {
         };
         let link = crate::call_invite::channel_link(&room, None);
         let copied = self.link_copied;
-        let label = if copied { ts("Copied") } else { ts("Copy link") };
+        let label = if copied {
+            ts("Copied")
+        } else {
+            ts("Copy link")
+        };
         div()
             .flex()
             .items_center()
@@ -831,7 +848,10 @@ impl RoomDialog {
             .as_ref()
             .is_some_and(|p| p.read(cx).is_member(&user))
         {
-            self.note = Some(Note::error(crate::view_model::i18n::tf("%{user} is already in.", &[("user", &user.to_string())])));
+            self.note = Some(Note::error(crate::view_model::i18n::tf(
+                "%{user} is already in.",
+                &[("user", &user.to_string())],
+            )));
             cx.notify();
             return;
         }
@@ -858,7 +878,9 @@ impl RoomDialog {
                     let sent = async {
                         let dm = session.dm_with(dm_user).await?;
                         let link = crate::call_invite::channel_link(&space, home.as_deref());
-                        session.say(dm, format!("Join me in [{name}]({link})")).await
+                        session
+                            .say(dm, format!("Join me in [{name}]({link})"))
+                            .await
                     }
                     .await;
                     if let Err(err) = sent {
@@ -1189,7 +1211,8 @@ impl RoomDialog {
             CropFor::Picture { .. } => crate::view_model::crop::OUTPUT_SIDE,
             CropFor::Emoji { .. } => crate::view_model::crop::EMOJI_SIDE,
         };
-        let cut = cx.background_spawn(async move { crate::crop_view::cropped_png(&bytes, rect, side) });
+        let cut =
+            cx.background_spawn(async move { crate::crop_view::cropped_png(&bytes, rect, side) });
         self.busy = true;
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -1200,7 +1223,9 @@ impl RoomDialog {
                     (Err(err), CropFor::Emoji { .. }) => this.emoji_note = Some(Note::error(err)),
                     (Err(err), _) => this.note = Some(Note::error(err)),
                     (Ok(png), CropFor::Emoji { code }) => this.add_cropped_emoji(code, png, cx),
-                    (Ok(png), CropFor::Picture { stem }) => this.set_cropped_picture(&stem, png, cx),
+                    (Ok(png), CropFor::Picture { stem }) => {
+                        this.set_cropped_picture(&stem, png, cx)
+                    }
                 }
                 cx.notify();
             })
@@ -1215,9 +1240,13 @@ impl RoomDialog {
         else {
             return;
         };
-        let adding = self
-            .session
-            .add_emote(Some(room), pack.state_key, code, "image/png".to_owned(), png);
+        let adding = self.session.add_emote(
+            Some(room),
+            pack.state_key,
+            code,
+            "image/png".to_owned(),
+            png,
+        );
         self.run(adding, cx, |this, result, cx| match result {
             Ok(()) => {
                 if let Some(name) = &this.emoji_name {
@@ -1295,7 +1324,11 @@ pub(crate) fn button(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
     let danger = class.contains("danger");
-    let color = if danger { theme::on_danger() } else { theme::text() };
+    let color = if danger {
+        theme::on_danger()
+    } else {
+        theme::text()
+    };
     let el = div()
         .id(ElementId::from(SharedString::from(id.to_owned())))
         .flex()
@@ -1667,7 +1700,12 @@ impl RoomDialog {
                     icon(if on { "lock" } else { "lock-open" }, 16.0)
                         .text_color(rgb(theme::text())),
                 )
-                .child(div().child(t("Encryption")).e2e("span", "").text(t("Encryption")))
+                .child(
+                    div()
+                        .child(t("Encryption"))
+                        .e2e("span", "")
+                        .text(t("Encryption")),
+                )
                 .e2e("h3", "")
                 .into_any_element(),
         ];
@@ -2165,11 +2203,13 @@ impl Render for RoomDialog {
         let boxed = dialog_box()
             .id("room-dialog")
             .track_focus(&self.focus)
-            .on_drop::<gpui::ExternalPaths>(cx.listener(|this, paths: &gpui::ExternalPaths, _, cx| {
-                if let Some(path) = paths.paths().first() {
-                    this.dropped(path.clone(), cx);
-                }
-            }))
+            .on_drop::<gpui::ExternalPaths>(cx.listener(
+                |this, paths: &gpui::ExternalPaths, _, cx| {
+                    if let Some(path) = paths.paths().first() {
+                        this.dropped(path.clone(), cx);
+                    }
+                },
+            ))
             .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {
                     cx.emit(Closed);
@@ -2188,7 +2228,9 @@ impl Render for RoomDialog {
                     .track_scroll(&self.scroll)
                     .children(parts)
                     .e2e("div", "room-dialog-body")
-                    .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(self.scroll.clone()))),
+                    .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
+                        self.scroll.clone(),
+                    ))),
             )
             .e2e(
                 if leave { "div" } else { "form" },

@@ -3,7 +3,10 @@
 //! `view_model::ui_zoom`; the scale itself is gpui's `Window::set_ui_zoom`,
 //! which scales layout, text, images and input of the window together.
 
-use std::{path::Path, sync::atomic::{AtomicU16, Ordering}};
+use std::{
+    path::Path,
+    sync::atomic::{AtomicU16, Ordering},
+};
 
 use gpui::{App, Window};
 

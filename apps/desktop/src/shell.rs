@@ -1,8 +1,8 @@
 //! The signed-in shell (`crates/ui/src/components/shell.rs`): the rail, the
 //! sidebar with its footer, and the chat area, over the rooms the core syncs.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{
     collections::{HashMap, HashSet},
     sync::Arc,
@@ -114,7 +114,10 @@ pub struct Shell {
     /// Where a server dragged on the rail would land now.
     pub rail_drop: Option<crate::view_model::rail_drag::Drop>,
     /// A channel is dragged over this row, on this edge (the line shows there).
-    pub channel_drop: Option<(morpheus_core::OwnedRoomId, crate::view_model::rail_drag::Zone)>,
+    pub channel_drop: Option<(
+        morpheus_core::OwnedRoomId,
+        crate::view_model::rail_drag::Zone,
+    )>,
     /// How fast (px per frame) a drag held near the channel list's edge scrolls it, and whether that is running.
     pub drag_scroll: (f32, bool),
     /// The rail badge the pointer is over (its pill grows).
@@ -371,7 +374,7 @@ impl Shell {
                         let custom = this.prefs.custom_colour();
                         settings.update(cx, |settings, cx| {
                             settings.glass = this.prefs.glass();
-                        settings.theme = theme;
+                            settings.theme = theme;
                             settings.set_custom_shown(custom, cx);
                         });
                     }
@@ -438,7 +441,9 @@ impl Shell {
         .detach();
         cx.subscribe(
             &settings,
-            |this, _, imported: &crate::settings::ThemeImported, cx| this.apply_shared_theme(imported.0, cx),
+            |this, _, imported: &crate::settings::ThemeImported, cx| {
+                this.apply_shared_theme(imported.0, cx)
+            },
         )
         .detach();
         cx.subscribe(&settings, |this, _, chosen: &ThemeChosen, cx| {
@@ -501,9 +506,12 @@ impl Shell {
             this.choose_noise(chosen.0, cx)
         })
         .detach();
-        cx.subscribe(&settings, |this, _, chosen: &super::settings::NoiseModelChosen, cx| {
-            this.choose_noise_model(chosen.0, cx)
-        })
+        cx.subscribe(
+            &settings,
+            |this, _, chosen: &super::settings::NoiseModelChosen, cx| {
+                this.choose_noise_model(chosen.0, cx)
+            },
+        )
         .detach();
         cx.subscribe(&settings, |this, _, test: &MicTest, cx| {
             this.set_mic_test(test.0, cx)
@@ -515,7 +523,11 @@ impl Shell {
         // Keys can arrive from elsewhere: the core says when the status may have changed (verified, recovery, backup, devices), and a slow
         // recheck stands behind it.
         cx.spawn(async move |this, cx| {
-            let Some(session) = this.update(cx, |this, _| this.session.clone()).ok().flatten() else {
+            let Some(session) = this
+                .update(cx, |this, _| this.session.clone())
+                .ok()
+                .flatten()
+            else {
                 return;
             };
             let Ok(mut changes) = session.security_changes().await else {
@@ -540,12 +552,17 @@ impl Shell {
         // The call timers count: draw again each second while a call is going.
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
-                let alive = this.update(cx, |this, cx| {
-                    if this.rooms.iter().any(|r| !r.call_memberships.is_empty() && !r.call_participants.is_empty()) {
-                        cx.notify();
-                    }
-                });
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(1))
+                    .await;
+                let alive =
+                    this.update(cx, |this, cx| {
+                        if this.rooms.iter().any(|r| {
+                            !r.call_memberships.is_empty() && !r.call_participants.is_empty()
+                        }) {
+                            cx.notify();
+                        }
+                    });
                 if alive.is_err() {
                     break;
                 }
@@ -604,8 +621,15 @@ impl Shell {
             take_dialog_focus: false,
             toasts: ToastList::default(),
             shake_at: None,
-            sidebar_w: crate::view_model::sidebar::load(&crate::data_dir())
-                .map_or(theme::SIDEBAR_W, |w| w.clamp(crate::view_model::sidebar::MIN_WIDTH, crate::view_model::sidebar::MAX_WIDTH)),
+            sidebar_w: crate::view_model::sidebar::load(&crate::data_dir()).map_or(
+                theme::SIDEBAR_W,
+                |w| {
+                    w.clamp(
+                        crate::view_model::sidebar::MIN_WIDTH,
+                        crate::view_model::sidebar::MAX_WIDTH,
+                    )
+                },
+            ),
             sidebar_drag: None,
             sidebar_shown: theme::SIDEBAR_W,
             display_scale: 1.0,
@@ -888,7 +912,10 @@ impl Shell {
             return;
         }
         if self.welcome.as_ref() != Some(&id)
-            && self.rooms.iter().any(|room| room.id == id && room.is_space && !room.invited)
+            && self
+                .rooms
+                .iter()
+                .any(|room| room.id == id && room.is_space && !room.invited)
         {
             self.show_welcome(id, cx);
         }
@@ -1157,7 +1184,11 @@ impl Shell {
     }
 
     /// A member list of `room` whose clicks open profiles and menus.
-    pub fn new_members_view(&mut self, room: OwnedRoomId, cx: &mut Context<Self>) -> Entity<MembersView> {
+    pub fn new_members_view(
+        &mut self,
+        room: OwnedRoomId,
+        cx: &mut Context<Self>,
+    ) -> Entity<MembersView> {
         let session = self.session.clone();
         let of = room.clone();
         let members = cx.new(|cx| MembersView::new(session, room, cx));
@@ -1180,7 +1211,11 @@ impl Shell {
     /// Show a room now, whatever streamer mode would ask (`open_room` asks).
     pub fn open_room_now(&mut self, id: OwnedRoomId, cx: &mut Context<Self>) {
         // A space is a server, never a channel: its overview opens.
-        if self.rooms.iter().any(|room| room.id == id && room.is_space && !room.invited) {
+        if self
+            .rooms
+            .iter()
+            .any(|room| room.id == id && room.is_space && !room.invited)
+        {
             return self.show_welcome(id, cx);
         }
         crate::switch_timing::start(
@@ -1260,9 +1295,12 @@ impl Shell {
                 cx.new(|cx| Composer::new(self.session.clone(), room.clone(), name, is_dm, cx));
             {
                 let timeline = timeline.clone();
-                cx.subscribe(&composer, move |_, _, event: &crate::composer::EditLast, cx| {
-                    timeline.update(cx, |t, cx| t.start_edit(event.0.clone(), cx))
-                })
+                cx.subscribe(
+                    &composer,
+                    move |_, _, event: &crate::composer::EditLast, cx| {
+                        timeline.update(cx, |t, cx| t.start_edit(event.0.clone(), cx))
+                    },
+                )
                 .detach();
             }
             let target = composer.clone();
@@ -1349,7 +1387,10 @@ impl Shell {
         let mut want: Vec<OwnedRoomId> = Vec::new();
         if let Some(at) = at {
             for step in 1..=2usize {
-                for ix in [at.checked_sub(step), Some(at + step)].into_iter().flatten() {
+                for ix in [at.checked_sub(step), Some(at + step)]
+                    .into_iter()
+                    .flatten()
+                {
                     if let Some(r) = order.get(ix).filter(|r| usable(r)) {
                         want.push(r.id.clone());
                     }
@@ -1359,7 +1400,11 @@ impl Shell {
         let unread = self
             .rooms
             .iter()
-            .filter(|r| usable(r) && r.id != open && (r.unread_messages > 0 || r.highlight_count > 0 || r.marked_unread))
+            .filter(|r| {
+                usable(r)
+                    && r.id != open
+                    && (r.unread_messages > 0 || r.highlight_count > 0 || r.marked_unread)
+            })
             .take(3)
             .map(|r| r.id.clone());
         for id in unread {
@@ -1371,11 +1416,16 @@ impl Shell {
         let generation = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
         cx.spawn(async move |this, cx| {
             for id in want {
-                cx.background_executor().timer(std::time::Duration::from_millis(150)).await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(150))
+                    .await;
                 if GENERATION.load(Ordering::Relaxed) != generation {
                     return;
                 }
-                if this.update(cx, |this, cx| this.warm_timeline(id, cx)).is_err() {
+                if this
+                    .update(cx, |this, cx| this.warm_timeline(id, cx))
+                    .is_err()
+                {
                     return;
                 }
             }
@@ -1384,68 +1434,65 @@ impl Shell {
     }
 
     /// A timeline view for `id`, wired to the shell (clicks, menus, settings).
-    fn new_timeline_view(&mut self, id: &OwnedRoomId, cx: &mut Context<Self>) -> Entity<TimelineView> {
+    fn new_timeline_view(
+        &mut self,
+        id: &OwnedRoomId,
+        cx: &mut Context<Self>,
+    ) -> Entity<TimelineView> {
         let session = self.session.clone();
         let timeline = cx.new(|cx| TimelineView::new(session, id.clone(), cx));
         cx.subscribe(&timeline, |this: &mut Self, _, event: &LinkClicked, cx| {
             this.link_clicked(&event.0, cx)
         })
         .detach();
-            cx.subscribe(
-                &timeline,
-                |this: &mut Self, from, event: &TimelineEvent, cx| match event {
-                    // A timeline kept in the background says nothing to the shell.
-                    _ if this.timeline.as_ref().is_none_or(|(_, open)| *open != from) => {}
-                    TimelineEvent::Opened(handle) => {
-                        this.timeline_handle = Some(handle.clone())
-                    }
-                    TimelineEvent::Menu(message, at) => {
-                        this.acting_in_thread = false;
-                        this.open_message_menu(message, *at, cx)
-                    }
-                    TimelineEvent::Picker(message, at) => {
-                        this.acting_in_thread = false;
-                        this.open_picker(message.id.clone(), *at, cx)
-                    }
-                    TimelineEvent::Delete(message, skip) => {
-                        this.acting_in_thread = false;
-                        this.delete_message((**message).clone(), *skip, cx)
-                    }
-                    TimelineEvent::Failed(what, err) => this.fail(what, err, cx),
-                    TimelineEvent::Thread(message) => this.open_thread((**message).clone(), cx),
-                    TimelineEvent::OpenImage(images, index) => {
-                        this.open_lightbox(images.clone(), *index, cx)
-                    }
-                    TimelineEvent::Expand(message) => this.dialog_open(
-                        crate::dialogs::Dialog::LongMessage(Box::new(
-                            crate::view_model::rows::MessageRow::new((**message).clone()),
-                        )),
-                        cx,
-                    ),
-                    TimelineEvent::FullscreenVideo(player) => {
-                        this.open_video(player.clone(), cx)
-                    }
-                    TimelineEvent::SenderMenu(message, at) => {
-                        this.open_sender_menu(message, *at, cx)
-                    }
-                    TimelineEvent::Sender(message, at) => {
-                        let seen =
-                            Some((message.sender_name.clone(), message.sender_avatar.clone()));
-                        this.open_profile(message.sender.clone(), Some(*at), seen, cx)
-                    }
-                    _ => {}
-                },
-            )
-            .detach();
-            cx.subscribe(
-                &timeline,
-                |this: &mut Self, _, event: &TimelineEvent, cx| {
-                    if let TimelineEvent::OpenSettings(focus) = event {
-                        this.open_settings(*focus, cx);
-                    }
-                },
-            )
-            .detach();
+        cx.subscribe(
+            &timeline,
+            |this: &mut Self, from, event: &TimelineEvent, cx| match event {
+                // A timeline kept in the background says nothing to the shell.
+                _ if this.timeline.as_ref().is_none_or(|(_, open)| *open != from) => {}
+                TimelineEvent::Opened(handle) => this.timeline_handle = Some(handle.clone()),
+                TimelineEvent::Menu(message, at) => {
+                    this.acting_in_thread = false;
+                    this.open_message_menu(message, *at, cx)
+                }
+                TimelineEvent::Picker(message, at) => {
+                    this.acting_in_thread = false;
+                    this.open_picker(message.id.clone(), *at, cx)
+                }
+                TimelineEvent::Delete(message, skip) => {
+                    this.acting_in_thread = false;
+                    this.delete_message((**message).clone(), *skip, cx)
+                }
+                TimelineEvent::Failed(what, err) => this.fail(what, err, cx),
+                TimelineEvent::Thread(message) => this.open_thread((**message).clone(), cx),
+                TimelineEvent::OpenImage(images, index) => {
+                    this.open_lightbox(images.clone(), *index, cx)
+                }
+                TimelineEvent::Expand(message) => this.dialog_open(
+                    crate::dialogs::Dialog::LongMessage(Box::new(
+                        crate::view_model::rows::MessageRow::new((**message).clone()),
+                    )),
+                    cx,
+                ),
+                TimelineEvent::FullscreenVideo(player) => this.open_video(player.clone(), cx),
+                TimelineEvent::SenderMenu(message, at) => this.open_sender_menu(message, *at, cx),
+                TimelineEvent::Sender(message, at) => {
+                    let seen = Some((message.sender_name.clone(), message.sender_avatar.clone()));
+                    this.open_profile(message.sender.clone(), Some(*at), seen, cx)
+                }
+                _ => {}
+            },
+        )
+        .detach();
+        cx.subscribe(
+            &timeline,
+            |this: &mut Self, _, event: &TimelineEvent, cx| {
+                if let TimelineEvent::OpenSettings(focus) = event {
+                    this.open_settings(*focus, cx);
+                }
+            },
+        )
+        .detach();
         timeline
     }
 
@@ -1511,7 +1558,9 @@ impl Shell {
     }
 
     pub fn save_chat_width(&self) {
-        if let Err(err) = crate::view_model::voice_panel::save(&crate::data_dir(), self.calls.chat_w) {
+        if let Err(err) =
+            crate::view_model::voice_panel::save(&crate::data_dir(), self.calls.chat_w)
+        {
             eprintln!("morpheus-desktop: saving the voice chat panel's width: {err}");
         }
     }
@@ -1608,16 +1657,10 @@ impl Shell {
         );
         let scale = self.display_scale;
         for person in self.calls.people.values() {
-            wanted.extend(
-                person
-                    .avatar
-                    .clone()
-                    .into_iter()
-                    .flat_map(|m| {
-                        let large = crate::view_model::calls::card_picture_large(scale);
-                        [(m.clone(), 20), (m.clone(), 72), (m, large)]
-                    }),
-            );
+            wanted.extend(person.avatar.clone().into_iter().flat_map(|m| {
+                let large = crate::view_model::calls::card_picture_large(scale);
+                [(m.clone(), 20), (m.clone(), 72), (m, large)]
+            }));
         }
         // A DM's picture is the other person's: theirs falls back to their
         // other picture when this one is gone.
@@ -1779,13 +1822,18 @@ impl Render for Shell {
             self.sidebar_shown,
             theme::MEMBERS_W,
         );
-        crate::timeline::THREAD_PANEL_OPEN.store(self.thread.is_some(), std::sync::atomic::Ordering::Relaxed);
+        crate::timeline::THREAD_PANEL_OPEN
+            .store(self.thread.is_some(), std::sync::atomic::Ordering::Relaxed);
         // The shake of "nothing there": an offset while it lasts.
         let shake = match self.shake_at {
-            Some(at) if at.elapsed() < std::time::Duration::from_millis(crate::view_model::hotkeys::SHAKE_MS) => {
+            Some(at)
+                if at.elapsed()
+                    < std::time::Duration::from_millis(crate::view_model::hotkeys::SHAKE_MS) =>
+            {
                 window.request_animation_frame();
                 Some(crate::view_model::hotkeys::shake_offset(
-                    at.elapsed().as_secs_f32() * 1000.0 / crate::view_model::hotkeys::SHAKE_MS as f32,
+                    at.elapsed().as_secs_f32() * 1000.0
+                        / crate::view_model::hotkeys::SHAKE_MS as f32,
                 ))
             }
             _ => {
@@ -1837,11 +1885,12 @@ impl Render for Shell {
         let screen_quality = crate::screen_quality::render(self, cx);
         let noise_card = crate::noise::render(self, cx);
         // Your own share's preview rests while the window is in the background.
-        let background = match crate::call_ui::FORCE_BACKGROUND.load(std::sync::atomic::Ordering::Relaxed) {
-            1 => true,
-            2 => false,
-            _ => !window.is_window_active() && std::env::var_os("MORPHEUS_E2E_PORT").is_none(),
-        };
+        let background =
+            match crate::call_ui::FORCE_BACKGROUND.load(std::sync::atomic::Ordering::Relaxed) {
+                1 => true,
+                2 => false,
+                _ => !window.is_window_active() && std::env::var_os("MORPHEUS_E2E_PORT").is_none(),
+            };
         if crate::call_ui::set_background(background) {
             cx.notify();
         }
@@ -1872,7 +1921,9 @@ impl Render for Shell {
                     .flex_1()
                     .min_h_0()
                     // Opaque, the rail's colour also shows in the list's rounded corner.
-                    .when(theme::glass_percent().is_none(), |d| d.bg(theme::fill_rail()))
+                    .when(theme::glass_percent().is_none(), |d| {
+                        d.bg(theme::fill_rail())
+                    })
                     // Each column draws its own fill once: a fill under both (the rail's
                     // colour below the list's) stacks into a denser one when see-through.
                     .child(
@@ -1933,8 +1984,12 @@ impl Render for Shell {
                     }
                     if let Some((x0, start)) = this.calls.chat_drag {
                         let moved = f32::from(event.position.x) - x0;
-                        let page = f32::from(window.viewport_size().width) - theme::RAIL_W - this.sidebar_shown;
-                        this.calls.chat_w = Some(crate::view_model::voice_panel::dragged_width(start, moved, page));
+                        let page = f32::from(window.viewport_size().width)
+                            - theme::RAIL_W
+                            - this.sidebar_shown;
+                        this.calls.chat_w = Some(crate::view_model::voice_panel::dragged_width(
+                            start, moved, page,
+                        ));
                         cx.notify();
                     }
                     if let Some((y0, start)) = this.calls.stage_drag {
@@ -1974,26 +2029,32 @@ impl Render for Shell {
                     |_, _, _| (),
                     move |_, _, window, _| {
                         let shell = shell.clone();
-                        window.on_mouse_event(move |event: &gpui::MouseDownEvent, phase, window, cx| {
-                            if phase != gpui::DispatchPhase::Capture {
-                                return;
-                            }
-                            match event.button {
-                                gpui::MouseButton::Navigate(gpui::NavigationDirection::Back) => {
-                                    shell.update(cx, |this, cx| this.go_back(window, cx));
-                                    cx.stop_propagation();
+                        window.on_mouse_event(
+                            move |event: &gpui::MouseDownEvent, phase, window, cx| {
+                                if phase != gpui::DispatchPhase::Capture {
+                                    return;
                                 }
-                                gpui::MouseButton::Navigate(gpui::NavigationDirection::Forward) => {
-                                    shell.update(cx, |this, cx| {
-                                        if !this.modal_open(cx) && !this.inbox_open {
-                                            this.nav_jump(1, cx);
-                                        }
-                                    });
-                                    cx.stop_propagation();
+                                match event.button {
+                                    gpui::MouseButton::Navigate(
+                                        gpui::NavigationDirection::Back,
+                                    ) => {
+                                        shell.update(cx, |this, cx| this.go_back(window, cx));
+                                        cx.stop_propagation();
+                                    }
+                                    gpui::MouseButton::Navigate(
+                                        gpui::NavigationDirection::Forward,
+                                    ) => {
+                                        shell.update(cx, |this, cx| {
+                                            if !this.modal_open(cx) && !this.inbox_open {
+                                                this.nav_jump(1, cx);
+                                            }
+                                        });
+                                        cx.stop_propagation();
+                                    }
+                                    _ => {}
                                 }
-                                _ => {}
-                            }
-                        });
+                            },
+                        );
                     },
                 )
                 .size_0()
@@ -2123,7 +2184,10 @@ impl Render for Shell {
                         d.child(left).child(chat::render(self, window, cx))
                     })
                     .e2e("div", "shell-body")
-                    .attr("data-shaking", if shake.is_some() { "true" } else { "false" })
+                    .attr(
+                        "data-shaking",
+                        if shake.is_some() { "true" } else { "false" },
+                    )
                     .attr("data-held-pictures", crate::media::held().to_string()),
             )
             .when(show_backup_prompt(self.keys, self.backup_later), |d| {
@@ -2347,7 +2411,8 @@ mod widget_tests {
         let row_rest = e2e::query_bounds(".user-row").expect("user row");
         let mute_rest = e2e::query_bounds(".user-row .mute-button").expect("mute button");
         let deafen_rest = e2e::query_bounds(".user-row .deafen-button").expect("deafen button");
-        let settings_rest = e2e::query_bounds(".user-row .settings-button").expect("settings button");
+        let settings_rest =
+            e2e::query_bounds(".user-row .settings-button").expect("settings button");
         let chip_rest = e2e::query_bounds(".profile-chip").expect("profile chip");
 
         click(cx, ".profile-chip");
@@ -2360,7 +2425,10 @@ mod widget_tests {
 
         // Floating overlay: its bottom sits just above the profile button, not
         // expanding inline and pushing the bottom bar off-screen.
-        assert!(popover.h > 100.0, "popover has real height, got {popover:?}");
+        assert!(
+            popover.h > 100.0,
+            "popover has real height, got {popover:?}"
+        );
         assert!(
             popover_bottom <= chip_rest.y + 0.5,
             "popover bottom {popover_bottom} should sit just above profile button top {}",
@@ -2382,7 +2450,8 @@ mod widget_tests {
         // mute / deafen / settings remain at their resting bottom position
         let mute_now = e2e::query_bounds(".user-row .mute-button").expect("mute button");
         let deafen_now = e2e::query_bounds(".user-row .deafen-button").expect("deafen button");
-        let settings_now = e2e::query_bounds(".user-row .settings-button").expect("settings button");
+        let settings_now =
+            e2e::query_bounds(".user-row .settings-button").expect("settings button");
         for (name, rest, now) in [
             ("mute", mute_rest, mute_now),
             ("deafen", deafen_rest, deafen_now),
@@ -2396,10 +2465,22 @@ mod widget_tests {
 
         // vertical menu options
         let actions = texts(".user-panel-actions .action-label");
-        assert!(actions.contains(&"View Profile".to_owned()), "View Profile in {actions:?}");
-        assert!(actions.contains(&"Set Status".to_owned()), "Set Status in {actions:?}");
-        assert!(actions.contains(&"Switch Account".to_owned()), "Switch Account in {actions:?}");
-        assert!(actions.contains(&"Sign Out".to_owned()), "Sign Out in {actions:?}");
+        assert!(
+            actions.contains(&"View Profile".to_owned()),
+            "View Profile in {actions:?}"
+        );
+        assert!(
+            actions.contains(&"Set Status".to_owned()),
+            "Set Status in {actions:?}"
+        );
+        assert!(
+            actions.contains(&"Switch Account".to_owned()),
+            "Switch Account in {actions:?}"
+        );
+        assert!(
+            actions.contains(&"Sign Out".to_owned()),
+            "Sign Out in {actions:?}"
+        );
     }
 
     /// Issue #684: the popover card is tall enough to hold everything (Sign Out
@@ -2507,10 +2588,15 @@ mod widget_tests {
         redraw(cx);
         assert_eq!(query(".account-flyout .account-option").len(), 2);
 
-        click(cx, ".account-flyout .account-option[data-key=\"accounts/1\"]");
+        click(
+            cx,
+            ".account-flyout .account-option[data-key=\"accounts/1\"]",
+        );
         let events = events.lock().expect("lock").clone();
         assert!(
-            events.iter().any(|e| matches!(e, AccountEvent::Switch(k) if k == "accounts/1")),
+            events
+                .iter()
+                .any(|e| matches!(e, AccountEvent::Switch(k) if k == "accounts/1")),
             "switch to accounts/1 emitted, got {events:?}"
         );
     }
@@ -2644,11 +2730,14 @@ mod widget_tests {
         shell.update(cx, |s, cx| {
             let settings = cx.new(|cx| SettingsView::new(None, cx));
             // Wire the GlassChosen subscription as production's `Shell::new` does.
-            cx.subscribe(&settings, |this, _, chosen: &crate::settings::GlassChosen, cx| {
-                this.prefs.set_glass(chosen.0);
-                cx.notify();
-                this.apply_glass(chosen.0, cx);
-            })
+            cx.subscribe(
+                &settings,
+                |this, _, chosen: &crate::settings::GlassChosen, cx| {
+                    this.prefs.set_glass(chosen.0);
+                    cx.notify();
+                    this.apply_glass(chosen.0, cx);
+                },
+            )
             .detach();
             s.settings = Some(settings);
             s.open_settings(SettingsFocus::Appearance, cx);
@@ -2666,16 +2755,27 @@ mod widget_tests {
         // Same frame: checked at once, no extra wait for slow work.
         click(cx, "input[name=glass][value=on]");
         let checked = crate::e2e::query_attr("input[name=glass][value=on]", "checked");
-        assert_eq!(checked.as_deref(), Some("true"), "checkbox updates immediately");
+        assert_eq!(
+            checked.as_deref(),
+            Some("true"),
+            "checkbox updates immediately"
+        );
         assert!(shell.read_with(cx, |s, cx| s.settings.as_ref().unwrap().read(cx).glass.on));
 
         // Slow work is not blocking the frame; once it has run, transparency applied.
         assert!(!theme::glass_slow_pending());
-        assert!(theme::glass_setting().on, "transparency applied after the frame");
+        assert!(
+            theme::glass_setting().on,
+            "transparency applied after the frame"
+        );
 
         // Toggling off updates immediately too.
         click(cx, "input[name=glass][value=on]");
         let checked = crate::e2e::query_attr("input[name=glass][value=on]", "checked");
-        assert_ne!(checked.as_deref(), Some("true"), "toggling off updates immediately");
+        assert_ne!(
+            checked.as_deref(),
+            Some("true"),
+            "toggling off updates immediately"
+        );
     }
 }

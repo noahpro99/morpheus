@@ -41,16 +41,36 @@ pub fn dock_label(count: usize) -> Option<String> {
 /// 5x7 glyphs of the digits and the plus, one row per `u8` (bit 4 = left).
 fn glyph(c: char) -> [u8; 7] {
     match c {
-        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        '2' => [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111],
-        '3' => [0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110],
-        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
-        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
-        '6' => [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
-        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
-        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
-        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
-        '+' => [0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000],
+        '1' => [
+            0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+        ],
+        '2' => [
+            0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111,
+        ],
+        '3' => [
+            0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110,
+        ],
+        '4' => [
+            0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
+        ],
+        '5' => [
+            0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110,
+        ],
+        '6' => [
+            0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110,
+        ],
+        '7' => [
+            0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
+        ],
+        '8' => [
+            0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
+        ],
+        '9' => [
+            0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100,
+        ],
+        '+' => [
+            0b00000, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0b00000,
+        ],
         _ => [0; 7],
     }
 }
@@ -240,9 +260,11 @@ mod system {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         let hwnd = cx.windows().first().and_then(|window| {
             window
-                .update(cx, |_, window, _| match window.window_handle().ok()?.as_raw() {
-                    RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
-                    _ => None,
+                .update(cx, |_, window, _| {
+                    match window.window_handle().ok()?.as_raw() {
+                        RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+                        _ => None,
+                    }
                 })
                 .ok()
                 .flatten()
@@ -339,9 +361,15 @@ mod tests {
     fn drawing_is_deterministic_and_the_count_shows() {
         assert_eq!(tray_icon(&base(), 64, 64, 7), tray_icon(&base(), 64, 64, 7));
         assert_ne!(tray_icon(&base(), 64, 64, 7), tray_icon(&base(), 64, 64, 8));
-        assert_ne!(tray_icon(&base(), 64, 64, 9), tray_icon(&base(), 64, 64, 12));
+        assert_ne!(
+            tray_icon(&base(), 64, 64, 9),
+            tray_icon(&base(), 64, 64, 12)
+        );
         // Past nine it says "9+" whatever the number.
-        assert_eq!(tray_icon(&base(), 64, 64, 12), tray_icon(&base(), 64, 64, 99));
+        assert_eq!(
+            tray_icon(&base(), 64, 64, 12),
+            tray_icon(&base(), 64, 64, 99)
+        );
     }
 
     #[test]
@@ -352,7 +380,10 @@ mod tests {
         // Corners transparent, centre-left red or white, some of each.
         assert_eq!(icon[3], 0);
         let reds = icon.chunks(4).filter(|p| is_red(p)).count();
-        let whites = icon.chunks(4).filter(|p| p[..4] == [255, 255, 255, 255]).count();
+        let whites = icon
+            .chunks(4)
+            .filter(|p| p[..4] == [255, 255, 255, 255])
+            .count();
         assert!(reds > 300 && whites > 10, "{reds} red, {whites} white");
     }
 }

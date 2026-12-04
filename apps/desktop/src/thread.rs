@@ -3,8 +3,8 @@
 //! how many replies it has, the replies themselves (a timeline of their
 //! own) and a message box that posts back into the thread.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{rc::Rc, sync::Arc};
 
 use gpui::{
@@ -78,9 +78,12 @@ impl ThreadPanel {
         });
         {
             let timeline = timeline.clone();
-            cx.subscribe(&composer, move |_, _, event: &crate::composer::EditLast, cx| {
-                timeline.update(cx, |t, cx| t.start_edit(event.0.clone(), cx))
-            })
+            cx.subscribe(
+                &composer,
+                move |_, _, event: &crate::composer::EditLast, cx| {
+                    timeline.update(cx, |t, cx| t.start_edit(event.0.clone(), cx))
+                },
+            )
             .detach();
         }
         let target = composer.clone();
@@ -203,7 +206,9 @@ impl Render for ThreadPanel {
         let panel = cx.weak_entity();
         let links: LinkHandler = Rc::new(move |url: &str, cx: &mut gpui::App| {
             let url = url.to_owned();
-            panel.update(cx, |_, cx| cx.emit(ThreadEvent::Link(url))).ok();
+            panel
+                .update(cx, |_, cx| cx.emit(ThreadEvent::Link(url)))
+                .ok();
         });
         let root = message::message_el(&self.row, true, &pictures, None, &links, None);
         let label = reply_count_label(&self.root);
@@ -272,7 +277,10 @@ impl Render for ThreadPanel {
             )
             .child(self.timeline.clone())
             .child(self.composer.clone())
-            .on_mouse_down(gpui::MouseButton::Left, cx.listener(|this, _, _, _| this.active = true))
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, _, _| this.active = true),
+            )
             .on_mouse_down_out(cx.listener(|this, _, _, _| this.active = false))
             .e2e("aside", "thread-panel")
     }

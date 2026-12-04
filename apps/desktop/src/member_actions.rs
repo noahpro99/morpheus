@@ -184,15 +184,14 @@ impl Shell {
             let permissions = permissions.await.unwrap_or_default();
             let mutual = mutual.await.unwrap_or_default();
             // Someone who has left (or whom this device does not hold) still gets a menu (profile, message, block).
-            let member = known
-                .unwrap_or(Member {
-                    user_id: user,
-                    name,
-                    avatar: None,
-                    role: MemberRole::Member,
-                    power_level: 0,
-                    is_ignored: false,
-                });
+            let member = known.unwrap_or(Member {
+                user_id: user,
+                name,
+                avatar: None,
+                role: MemberRole::Member,
+                power_level: 0,
+                is_ignored: false,
+            });
             this.update(cx, |this, cx| {
                 this.open_member_menu_extra(room, &member, permissions, mutual, extra, at, cx);
             })

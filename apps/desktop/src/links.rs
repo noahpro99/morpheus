@@ -127,11 +127,18 @@ impl Shell {
         cx.spawn(async move |this, cx| {
             let result = checking.await;
             this.update(cx, |this, cx| match result {
-                Ok(UpdateStatus::UpToDate) => {
-                    this.toast(crate::view_model::i18n::tf("Morpheus %{version} is up to date", &[("version", &version.to_string())]), cx)
-                }
+                Ok(UpdateStatus::UpToDate) => this.toast(
+                    crate::view_model::i18n::tf(
+                        "Morpheus %{version} is up to date",
+                        &[("version", &version.to_string())],
+                    ),
+                    cx,
+                ),
                 Ok(UpdateStatus::NoFeed) => this.toast(
-                    crate::view_model::i18n::tf("Morpheus %{version}: this build has no release feed to check", &[("version", &version.to_string())]),
+                    crate::view_model::i18n::tf(
+                        "Morpheus %{version}: this build has no release feed to check",
+                        &[("version", &version.to_string())],
+                    ),
                     cx,
                 ),
                 Ok(UpdateStatus::Available {

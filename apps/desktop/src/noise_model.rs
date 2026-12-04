@@ -3,8 +3,8 @@
 //! data directory, with progress and errors shown in the setting; it is used
 //! only once its SHA-256 has been checked. The default model is built in.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU8, Ordering},
@@ -76,12 +76,30 @@ pub fn status_text() -> Option<String> {
                 .lock()
                 .ok()
                 .and_then(|p| p.clone())
-                .map(|p| (p.done.load(Ordering::Relaxed), p.total.load(Ordering::Relaxed)))
+                .map(|p| {
+                    (
+                        p.done.load(Ordering::Relaxed),
+                        p.total.load(Ordering::Relaxed),
+                    )
+                })
                 .unwrap_or_default();
-            let total = if total == 0 { morpheus_call::LOW_DELAY_BYTES } else { total };
-            Some(crate::view_model::i18n::tf("Downloading the model: %{done} of %{total} MB", &[("done", &mb(done).to_string()), ("total", &mb(total).to_string())]))
+            let total = if total == 0 {
+                morpheus_call::LOW_DELAY_BYTES
+            } else {
+                total
+            };
+            Some(crate::view_model::i18n::tf(
+                "Downloading the model: %{done} of %{total} MB",
+                &[
+                    ("done", &mb(done).to_string()),
+                    ("total", &mb(total).to_string()),
+                ],
+            ))
         }
-        State::Failed(why) => Some(crate::view_model::i18n::tf("Could not download the model: %{why}", &[("why", &why.to_string())])),
+        State::Failed(why) => Some(crate::view_model::i18n::tf(
+            "Could not download the model: %{why}",
+            &[("why", &why.to_string())],
+        )),
         State::Idle => None,
     }
 }
@@ -120,7 +138,7 @@ impl Shell {
             progress,
         );
         cx.spawn(async move |this, cx| poll_download(cx, &this, fetch).await)
-        .detach();
+            .detach();
         self.refresh_settings(cx);
     }
 }
@@ -133,7 +151,9 @@ async fn poll_download(
 ) {
     let mut fetch = std::pin::pin!(fetch);
     let result = loop {
-        let tick = cx.background_executor().timer(std::time::Duration::from_millis(250));
+        let tick = cx
+            .background_executor()
+            .timer(std::time::Duration::from_millis(250));
         match futures::future::select(fetch.as_mut(), tick).await {
             futures::future::Either::Left((result, _)) => break result,
             futures::future::Either::Right(_) => {
@@ -178,30 +198,45 @@ pub fn picker<V: 'static>(
             if downloaded {
                 ts("Low delay (10 ms)").to_owned()
             } else {
-                crate::view_model::i18n::tf("Low delay (10 ms, %{size} MB download)", &[("size", &mb(morpheus_call::LOW_DELAY_BYTES).to_string())])
+                crate::view_model::i18n::tf(
+                    "Low delay (10 ms, %{size} MB download)",
+                    &[("size", &mb(morpheus_call::LOW_DELAY_BYTES).to_string())],
+                )
             }
         } else {
             ts("Standard delay (30 ms, built in)").to_owned()
         };
         div()
-            .id(gpui::SharedString::from(format!("noise-model-{}", model.key())))
+            .id(gpui::SharedString::from(format!(
+                "noise-model-{}",
+                model.key()
+            )))
             .flex_1()
             .px(px(10.0))
             .py(px(8.0))
             .rounded(px(theme::RADIUS_SM))
             .text_center()
             .cursor_pointer()
-            .when(active, |d| d.bg(rgb(theme::accent_solid())).text_color(rgb(theme::on_accent_solid())))
+            .when(active, |d| {
+                d.bg(rgb(theme::accent_solid()))
+                    .text_color(rgb(theme::on_accent_solid()))
+            })
             .when(!active, |d| {
-                d.text_color(rgb(theme::text_muted()))
-                    .hover(|s| s.bg(rgba(theme::bg_selected())).text_color(rgb(theme::text())))
+                d.text_color(rgb(theme::text_muted())).hover(|s| {
+                    s.bg(rgba(theme::bg_selected()))
+                        .text_color(rgb(theme::text()))
+                })
             })
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |this, _, _, cx| pick(this, model, cx)))
             .child(label.clone())
             .e2e(
                 "button",
-                if active { "noise-model-choice active" } else { "noise-model-choice" },
+                if active {
+                    "noise-model-choice active"
+                } else {
+                    "noise-model-choice"
+                },
             )
             .attr("data-value", model.key())
             .text(label)
@@ -211,9 +246,20 @@ pub fn picker<V: 'static>(
         let failed = matches!(state(), State::Failed(_));
         div()
             .text_size(px(0.8 * theme::REM))
-            .text_color(if failed { rgb(theme::danger()) } else { rgb(theme::text_muted()) })
+            .text_color(if failed {
+                rgb(theme::danger())
+            } else {
+                rgb(theme::text_muted())
+            })
             .child(text.clone())
-            .e2e("div", if failed { "noise-model-status failed" } else { "noise-model-status" })
+            .e2e(
+                "div",
+                if failed {
+                    "noise-model-status failed"
+                } else {
+                    "noise-model-status"
+                },
+            )
             .text(text)
             .into_any_element()
     });

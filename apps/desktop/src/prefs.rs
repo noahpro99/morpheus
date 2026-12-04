@@ -205,8 +205,10 @@ impl Prefs {
     pub fn set_custom_colour(&mut self, colour: Option<u32>) {
         match colour {
             Some(c) => {
-                self.extra
-                    .insert("custom_colour".into(), crate::view_model::theme::hex(c).into());
+                self.extra.insert(
+                    "custom_colour".into(),
+                    crate::view_model::theme::hex(c).into(),
+                );
             }
             None => {
                 self.extra.remove("custom_colour");

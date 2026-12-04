@@ -199,11 +199,14 @@ impl Shell {
         id: OwnedRoomId,
         cx: &mut Context<Self>,
     ) {
-        if self.rooms.iter().any(|room| room.id == id && room.is_space && !room.invited) {
+        if self
+            .rooms
+            .iter()
+            .any(|room| room.id == id && room.is_space && !room.invited)
+        {
             return self.open_welcome(id, cx);
         }
-        let asking =
-            sharing()
+        let asking = sharing()
             && active()
             && self.opened_this_share.asks(&settings(), id.as_str())
             && !self.ask_skipped

@@ -93,8 +93,8 @@ fn raise(
     std::thread::spawn(move || {
         #[cfg(target_os = "windows")]
         {
-            let launch = launch
-                .unwrap_or_else(|| format!("{}:", crate::view_model::win_toast::PROTOCOL));
+            let launch =
+                launch.unwrap_or_else(|| format!("{}:", crate::view_model::win_toast::PROTOCOL));
             let toast = crate::view_model::win_toast::Toast {
                 title: &title,
                 body: &body,
@@ -175,7 +175,8 @@ fn block_on<F: std::future::Future>(future: F) -> Option<F::Output> {
 
 static LOG: Mutex<Vec<Notification>> = Mutex::new(Vec::new());
 /// Each room's recent messages, for its stacked notification (#594).
-static STACKS: std::sync::LazyLock<Mutex<crate::view_model::notice_stack::Stacks>> = std::sync::LazyLock::new(Mutex::default);
+static STACKS: std::sync::LazyLock<Mutex<crate::view_model::notice_stack::Stacks>> =
+    std::sync::LazyLock::new(Mutex::default);
 /// Whether the window is shown and focused, and the room it has open.
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static OPEN_ROOM: Mutex<Option<OwnedRoomId>> = Mutex::new(None);
@@ -219,7 +220,10 @@ pub fn log() -> Vec<Notification> {
 pub fn set_looking(active: bool, room: Option<OwnedRoomId>) {
     ACTIVE.store(active, Ordering::Relaxed);
     // A room looked at is read: its stacked notification starts again.
-    if active && let Some(room) = &room && let Ok(mut stacks) = STACKS.lock() {
+    if active
+        && let Some(room) = &room
+        && let Ok(mut stacks) = STACKS.lock()
+    {
         stacks.clear(room.as_str());
     }
     if let Ok(mut open) = OPEN_ROOM.lock() {
@@ -304,7 +308,8 @@ pub fn spawn_notifier(session: Session, redraw: impl Fn() + Send + 'static) {
                     // The room's notification: this message joins its recent ones (one notification per room, replaced as more come) and
                     // Mark as read is offered on it (#594).
                     // (Only a full notification stacks its messages: "Sent a message" three times says nothing.)
-                    let full = settings::notification_content(&dir) == settings::NotificationContent::Full;
+                    let full =
+                        settings::notification_content(&dir) == settings::NotificationContent::Full;
                     let line = format!("{}: {}", ready.text.title, ready.text.body);
                     let (id, stacked) = STACKS
                         .lock()
@@ -316,7 +321,11 @@ pub fn spawn_notifier(session: Session, redraw: impl Fn() + Send + 'static) {
                             }
                         })
                         .unwrap_or((0, String::new()));
-                    let body = if stacked.lines().count() > 1 { stacked } else { ready.text.body };
+                    let body = if stacked.lines().count() > 1 {
+                        stacked
+                    } else {
+                        ready.text.body
+                    };
                     raise(
                         ready.text.title,
                         body,
@@ -324,7 +333,11 @@ pub fn spawn_notifier(session: Session, redraw: impl Fn() + Send + 'static) {
                         ready.image,
                         None,
                         Some(launch),
-                        Some(Stacked { id, room, session: session.clone() }),
+                        Some(Stacked {
+                            id,
+                            room,
+                            session: session.clone(),
+                        }),
                     );
                 }
             });
@@ -397,7 +410,7 @@ pub fn spawn_ring_watcher(session: Session) {
                                     } else {
                                         crate::view_model::i18n::tf(
                                             "%{name} is calling",
-                                            &[("name", if hidden { ts("Someone") } else { &name })]
+                                            &[("name", if hidden { ts("Someone") } else { &name })],
                                         )
                                     },
                                     ts("Open Morpheus to answer").into(),

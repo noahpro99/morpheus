@@ -37,7 +37,8 @@ pub fn parse_cache(text: &str) -> (Theme, Option<u32>) {
 }
 
 fn cache_text(theme: Theme, custom: Option<u32>) -> String {
-    let mut value = serde_json::json!({ "theme": theme.key(), "glass": glass_setting_raw().to_json() });
+    let mut value =
+        serde_json::json!({ "theme": theme.key(), "glass": glass_setting_raw().to_json() });
     if let Some(c) = custom {
         value["custom_colour"] = crate::view_model::theme::hex(c).into();
     }
@@ -49,7 +50,12 @@ fn install_cache(dir: &std::path::Path) {
     if let Ok(text) = std::fs::read_to_string(dir.join(CACHE_FILE)) {
         let (theme, custom) = parse_cache(&text);
         if let Ok(mut g) = GLASS.write() {
-            *g = Glass::from_json(serde_json::from_str::<serde_json::Value>(&text).ok().as_ref().and_then(|v| v.get("glass")));
+            *g = Glass::from_json(
+                serde_json::from_str::<serde_json::Value>(&text)
+                    .ok()
+                    .as_ref()
+                    .and_then(|v| v.get("glass")),
+            );
         }
         store_theme(theme);
         store_custom(custom);
@@ -136,10 +142,12 @@ pub fn palette() -> Palette {
     Palette::of(current())
 }
 
-
 // ---- frosted glass ---------------------------------------------------------------------
 
-static GLASS: std::sync::RwLock<Glass> = std::sync::RwLock::new(Glass { on: false, opacity: glass::DEFAULT_OPACITY });
+static GLASS: std::sync::RwLock<Glass> = std::sync::RwLock::new(Glass {
+    on: false,
+    opacity: glass::DEFAULT_OPACITY,
+});
 /// The alphas drawn now: main surface in the high byte, raised in the low; 0 is opaque.
 static ALPHAS: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
 
@@ -176,7 +184,9 @@ pub fn glass_percent() -> Option<u8> {
 
 fn refresh_glass() {
     let a = glass_percent_now().map(glass::alphas);
-    let packed = a.map(|a| (u16::from(a.main) << 8) | u16::from(a.raised)).unwrap_or(0);
+    let packed = a
+        .map(|a| (u16::from(a.main) << 8) | u16::from(a.raised))
+        .unwrap_or(0);
     ALPHAS.store(packed, Ordering::Relaxed);
 }
 
@@ -191,7 +201,12 @@ fn palette_unglassed() -> Palette {
     {
         return palette;
     }
-    Palette::of(Theme::ALL.get(usize::from(CURRENT.load(Ordering::Relaxed))).copied().unwrap_or_default())
+    Palette::of(
+        Theme::ALL
+            .get(usize::from(CURRENT.load(Ordering::Relaxed)))
+            .copied()
+            .unwrap_or_default(),
+    )
 }
 
 /// Draw with `glass` from now on.
@@ -204,7 +219,8 @@ pub fn set_glass(glass: Glass) {
     remember();
 }
 
-static GLASS_SLOW_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static GLASS_SLOW_PENDING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 /// Whether slow frosted-glass application (window reconfiguration, contrast floor,
 /// saving) is still running after or in the background (#296); the toggle itself
@@ -232,7 +248,9 @@ pub fn sync_windows(cx: &mut gpui::App) {
     let background = window_background();
     for handle in cx.windows() {
         handle
-            .update(cx, |_, window, _| window.set_background_appearance(background))
+            .update(cx, |_, window, _| {
+                window.set_background_appearance(background)
+            })
             .ok();
     }
 }
@@ -365,7 +383,13 @@ macro_rules! on_fills {
     };
 }
 
-on_fills!(on_accent, on_accent_strong, on_accent_solid, on_danger, on_green);
+on_fills!(
+    on_accent,
+    on_accent_strong,
+    on_accent_solid,
+    on_danger,
+    on_green
+);
 
 /// The dark of the see-through bubbles over a video (a name, a mute mark; black at 0.6 alpha):
 /// the same on every theme, so not a theme fill. Their glyphs take `on(OVER_VIDEO)`.
@@ -460,9 +484,15 @@ mod tests {
         set(Theme::Dark);
         set_glass(Glass::default());
         assert_eq!(fill_chat().a, 1.0);
-        set_glass(Glass { on: true, opacity: 80 });
+        set_glass(Glass {
+            on: true,
+            opacity: 80,
+        });
         assert!(fill_chat().a < 1.0 && fill_chat().a > 0.5);
-        assert!(fill_elevated().a > fill_chat().a, "menus and dialogs are more opaque");
+        assert!(
+            fill_elevated().a > fill_chat().a,
+            "menus and dialogs are more opaque"
+        );
         set_glass(Glass::default());
         assert_eq!(fill_chat().a, 1.0);
     }
@@ -523,7 +553,11 @@ mod source_tests {
                 }
             }
         }
-        assert!(wrong.is_empty(), "translucent tokens through rgb():\n{}", wrong.join("\n"));
+        assert!(
+            wrong.is_empty(),
+            "translucent tokens through rgb():\n{}",
+            wrong.join("\n")
+        );
     }
 
     /// A foreground on a coloured fill is picked by contrast (`theme::on_accent_solid()`,
@@ -573,8 +607,17 @@ mod source_tests {
     #[test]
     fn an_icon_on_a_strong_hover_fill_inherits_the_foreground() {
         let mut files = Vec::new();
-        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
-        let strong = ["accent_strong()", "accent_solid()", "danger()", "green()", "accent())"];
+        sources(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut files,
+        );
+        let strong = [
+            "accent_strong()",
+            "accent_solid()",
+            "danger()",
+            "green()",
+            "accent())",
+        ];
         let mut wrong = Vec::new();
         for file in files {
             let text = std::fs::read_to_string(&file).expect("source");
@@ -586,7 +629,9 @@ mod source_tests {
                 }
                 let closure = lines[i..lines.len().min(i + 5)].join("\n");
                 let fills = closure.contains(".bg(rgb(theme::")
-                    && strong.iter().any(|t| closure.contains(&format!("theme::{t}")));
+                    && strong
+                        .iter()
+                        .any(|t| closure.contains(&format!("theme::{t}")));
                 if !fills {
                     continue;
                 }
@@ -603,7 +648,11 @@ mod source_tests {
                 }
             }
         }
-        assert!(wrong.is_empty(), "bare icon(..) on a hover fill (use icon_inherit):\n{}", wrong.join("\n"));
+        assert!(
+            wrong.is_empty(),
+            "bare icon(..) on a hover fill (use icon_inherit):\n{}",
+            wrong.join("\n")
+        );
     }
 
     /// Text drawn on a theme fill uses that fill's own foreground: `.bg(rgb(theme::F()))`
@@ -613,8 +662,21 @@ mod source_tests {
     #[test]
     fn text_on_a_theme_fill_uses_that_fills_foreground() {
         let mut files = Vec::new();
-        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
-        let fills = ["accent", "accent_strong", "accent_solid", "danger", "green", "ok", "warn", "own", "link"];
+        sources(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut files,
+        );
+        let fills = [
+            "accent",
+            "accent_strong",
+            "accent_solid",
+            "danger",
+            "green",
+            "ok",
+            "warn",
+            "own",
+            "link",
+        ];
         let mut wrong = Vec::new();
         for file in files {
             let text = std::fs::read_to_string(&file).expect("source");
@@ -624,14 +686,19 @@ mod source_tests {
                 for fill in fills {
                     let bg = format!("bg(rgb(theme::{fill}()))");
                     let picked = format!("{{ theme::{fill}() }} else");
-                    if !line.contains(&bg) && !(line.contains(".bg(rgb(if ") && line.contains(&picked)) {
+                    if !line.contains(&bg)
+                        && !(line.contains(".bg(rgb(if ") && line.contains(&picked))
+                    {
                         continue;
                     }
                     // The chain: from the fill to the first child, the end of its closure or the statement.
                     let end = (i + 1..lines.len().min(i + 7))
                         .find(|&j| {
                             let l = lines[j];
-                            l.contains(".child(") || l.contains(".children(") || l.contains("})") || l.trim_end().ends_with(';')
+                            l.contains(".child(")
+                                || l.contains(".children(")
+                                || l.contains("})")
+                                || l.trim_end().ends_with(';')
                         })
                         .unwrap_or(lines.len().min(i + 7));
                     let chain = lines[i..end.max(i + 1)].join("\n");
@@ -640,17 +707,27 @@ mod source_tests {
                     };
                     let colour: String = chain[at..].chars().take(90).collect();
                     let own = match fill {
-                        "accent" | "accent_strong" | "accent_solid" | "danger" | "green" => format!("on_{fill}()"),
+                        "accent" | "accent_strong" | "accent_solid" | "danger" | "green" => {
+                            format!("on_{fill}()")
+                        }
                         _ => String::new(),
                     };
                     let by_on = format!("on(theme::{fill}())");
                     if !colour.contains(&by_on) && (own.is_empty() || !colour.contains(&own)) {
-                        wrong.push(format!("{}:{}: {fill} fill, text {colour:?}", file.display(), i + 1));
+                        wrong.push(format!(
+                            "{}:{}: {fill} fill, text {colour:?}",
+                            file.display(),
+                            i + 1
+                        ));
                     }
                 }
             }
         }
-        assert!(wrong.is_empty(), "text on a fill must use its on_* colour:\n{}", wrong.join("\n"));
+        assert!(
+            wrong.is_empty(),
+            "text on a fill must use its on_* colour:\n{}",
+            wrong.join("\n")
+        );
     }
 
     #[test]
@@ -735,17 +812,30 @@ mod source_tests {
                     let rest = &text[*at..];
                     let call = rest.find("(px(").map(|i| &rest[i + 4..]);
                     let name_end = rest[1..].find('(').unwrap_or(0);
-                    rest[..name_end + 1].chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
+                    rest[..name_end + 1]
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_')
                         && call.is_some_and(|c| c.starts_with(|c: char| c.is_ascii_digit()))
                         && rest.find("(px(") == Some(name_end + 1)
                 })
                 .count();
-            let name = file.strip_prefix(&root).expect("under src").to_string_lossy().replace('\\', "/");
-            let allowed = ALLOWED.iter().find(|(n, _)| *n == name).map_or(0, |(_, n)| *n);
+            let name = file
+                .strip_prefix(&root)
+                .expect("under src")
+                .to_string_lossy()
+                .replace('\\', "/");
+            let allowed = ALLOWED
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map_or(0, |(_, n)| *n);
             if found > allowed {
-                over.push(format!("{name}: {found} hand-picked radii, {allowed} allowed"));
+                over.push(format!(
+                    "{name}: {found} hand-picked radii, {allowed} allowed"
+                ));
             } else if found < allowed {
-                over.push(format!("{name}: {found} left, {allowed} listed: lower the list"));
+                over.push(format!(
+                    "{name}: {found} left, {allowed} listed: lower the list"
+                ));
             }
         }
         assert!(

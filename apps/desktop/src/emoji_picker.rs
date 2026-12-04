@@ -3,12 +3,12 @@
 //! a tab per category down the left, every emoji in a grid by category,
 //! the recently used first. What it lists is `view_model::emoji_picker`.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use gpui::{
     AnyElement, Context, ElementId, EventEmitter, FocusHandle, FontWeight, IntoElement,
-    MouseButton, Pixels, Point, Render, ScrollHandle, SharedString, StyledImage as _, Subscription, Window, anchored,
-    deferred, div, img, point, prelude::*, px, relative, rgb, rgba,
+    MouseButton, Pixels, Point, Render, ScrollHandle, SharedString, StyledImage as _, Subscription,
+    Window, anchored, deferred, div, img, point, prelude::*, px, relative, rgb, rgba,
 };
 
 use morpheus_core::{EmotePack, Session};
@@ -269,10 +269,14 @@ impl Render for EmojiPicker {
                         .text_size(px(1.15 * theme::REM))
                         .cursor_pointer()
                         .hover(|s| s.bg(rgba(theme::bg_hover())))
-                        .map(|tab| match picture.as_deref().and_then(crate::custom_emoji::image) {
-                            Some(image) => tab.child(img(crate::media::drawn(image)).size(px(24.0))),
-                            None => tab.child(glyph.clone()),
-                        })
+                        .map(
+                            |tab| match picture.as_deref().and_then(crate::custom_emoji::image) {
+                                Some(image) => {
+                                    tab.child(img(crate::media::drawn(image)).size(px(24.0)))
+                                }
+                                None => tab.child(glyph.clone()),
+                            },
+                        )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.scroll.scroll_to_top_of_item(index);
                             cx.notify();

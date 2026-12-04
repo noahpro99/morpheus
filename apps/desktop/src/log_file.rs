@@ -200,7 +200,10 @@ mod tests {
             "matrix_sdk::latest_events::room_latest_events",
             "Failed to fetch the `RoomEventCache`"
         ));
-        assert!(!expected_error("matrix_sdk::sliding_sync", "Room is unknown"));
+        assert!(!expected_error(
+            "matrix_sdk::sliding_sync",
+            "Room is unknown"
+        ));
         assert!(expected_error(
             "matrix_sdk::http_client",
             r#"Error while sending request: Api(Server(MatrixError(Error { status_code: 404, body: Json("") })))"#
@@ -223,6 +226,8 @@ mod tests {
         assert!(!expected_failure(
             r#"Error while sending request: Api(Server(MatrixError(Error { status_code: 502, body: Json("") })))"#
         ));
-        assert!(!expected_failure("Error while sending request: Reqwest(timed out)"));
+        assert!(!expected_failure(
+            "Error while sending request: Reqwest(timed out)"
+        ));
     }
 }

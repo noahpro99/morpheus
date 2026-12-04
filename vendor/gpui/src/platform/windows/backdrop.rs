@@ -38,7 +38,11 @@ pub(crate) fn backdrop_for(build: u32, blurred: bool, clear: bool) -> Backdrop {
         return Backdrop::Unsupported;
     }
     if blurred {
-        if build >= SYSTEM_BACKDROP_BUILD { Backdrop::System } else { Backdrop::BlurBehind }
+        if build >= SYSTEM_BACKDROP_BUILD {
+            Backdrop::System
+        } else {
+            Backdrop::BlurBehind
+        }
     } else if clear {
         Backdrop::Clear
     } else {
@@ -63,7 +67,10 @@ mod tests {
     fn blur_is_never_the_acrylic_accent_that_lags_on_resize() {
         for build in [17763, 19045, 22000, 22621, 26100] {
             assert_ne!(backdrop_for(build, true, false), Backdrop::Opaque);
-            assert!(matches!(backdrop_for(build, true, false), Backdrop::System | Backdrop::BlurBehind));
+            assert!(matches!(
+                backdrop_for(build, true, false),
+                Backdrop::System | Backdrop::BlurBehind
+            ));
         }
     }
 

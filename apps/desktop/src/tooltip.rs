@@ -7,8 +7,8 @@
 //! latest message button.
 
 use gpui::{
-    AnyView, App, Context, TooltipSide, FontWeight, IntoElement, Render, SharedString,
-    StatefulInteractiveElement, Window, canvas, div, point, prelude::*, px, rgb, rgba,
+    AnyView, App, Context, FontWeight, IntoElement, Render, SharedString,
+    StatefulInteractiveElement, TooltipSide, Window, canvas, div, point, prelude::*, px, rgb, rgba,
 };
 
 use crate::{dialogs::key_cap, e2e::E2eExt as _, theme};
@@ -51,90 +51,87 @@ impl Render for Tip {
         let below = placement.is_none_or(|p| p.below);
         let right = placement.is_some_and(|p| p.right);
         let me = cx.entity();
-        let paint_arrow = move |bounds: gpui::Bounds<gpui::Pixels>,
-                                _: (),
-                                window: &mut Window,
-                                cx: &mut App| {
-            let Some(placement) = window.tooltip_placement() else {
-                return;
-            };
-            // Pointing at the middle of the button, kept off the bubble's
-            // rounded corners.
-            let reach = px(gpui::TOOLTIP_ARROW_REACH);
-            let (tip, base_a, base_b) = if right {
-                let pb = placement.bounds;
-                let tip_y = placement
-                    .anchor
-                    .center()
-                    .y
-                    .clamp(pb.top() + reach, (pb.bottom() - reach).max(pb.top() + reach));
-                let half = px(ARROW);
-                (
-                    point(bounds.left(), tip_y),
-                    point(bounds.right(), tip_y - half),
-                    point(bounds.right(), tip_y + half),
-                )
-            } else {
-                let pb = placement.bounds;
-                let tip_x = placement
-                    .anchor
-                    .center()
-                    .x
-                    .clamp(pb.left() + reach, (pb.right() - reach).max(pb.left() + reach));
-                let (tip_y, base_y) = if below {
-                    (bounds.top(), bounds.bottom())
-                } else {
-                    (bounds.bottom(), bounds.top())
+        let paint_arrow =
+            move |bounds: gpui::Bounds<gpui::Pixels>, _: (), window: &mut Window, cx: &mut App| {
+                let Some(placement) = window.tooltip_placement() else {
+                    return;
                 };
-                let half = px(ARROW);
-                (
-                    point(tip_x, tip_y),
-                    point(tip_x + half, base_y),
-                    point(tip_x - half, base_y),
-                )
-            };
-            // The edge colour first, a little larger, then the fill over it
-            // and over the bubble's border: the border continues round the
-            // arrow.
-            let outward = |p: gpui::Point<gpui::Pixels>, from: gpui::Point<gpui::Pixels>, by: f32| {
-                // `p` moved `by` px away from `from`, along the arrow's axis.
-                if right {
-                    point(p.x + px(by) * if p.x > from.x { 1.0 } else { -1.0 }, p.y)
+                // Pointing at the middle of the button, kept off the bubble's
+                // rounded corners.
+                let reach = px(gpui::TOOLTIP_ARROW_REACH);
+                let (tip, base_a, base_b) = if right {
+                    let pb = placement.bounds;
+                    let tip_y = placement.anchor.center().y.clamp(
+                        pb.top() + reach,
+                        (pb.bottom() - reach).max(pb.top() + reach),
+                    );
+                    let half = px(ARROW);
+                    (
+                        point(bounds.left(), tip_y),
+                        point(bounds.right(), tip_y - half),
+                        point(bounds.right(), tip_y + half),
+                    )
                 } else {
-                    point(p.x, p.y + px(by) * if p.y > from.y { 1.0 } else { -1.0 })
-                }
-            };
-            let centre = point((base_a.x + base_b.x) / 2.0, (base_a.y + base_b.y) / 2.0);
-            for (grow, cover, colour) in [
-                (1.5, 0.0, rgba(theme::edge())),
-                (0.0, 1.0, rgba((theme::bg_elevated() << 8) | 0xff)),
-            ] {
-                let mut path = gpui::PathBuilder::fill();
-                let spread = |p: gpui::Point<gpui::Pixels>| {
-                    if right {
-                        point(p.x, p.y + px(grow) * if p.y > tip.y { 1.0 } else { -1.0 })
+                    let pb = placement.bounds;
+                    let tip_x = placement.anchor.center().x.clamp(
+                        pb.left() + reach,
+                        (pb.right() - reach).max(pb.left() + reach),
+                    );
+                    let (tip_y, base_y) = if below {
+                        (bounds.top(), bounds.bottom())
                     } else {
-                        point(p.x + px(grow) * if p.x > tip.x { 1.0 } else { -1.0 }, p.y)
-                    }
+                        (bounds.bottom(), bounds.top())
+                    };
+                    let half = px(ARROW);
+                    (
+                        point(tip_x, tip_y),
+                        point(tip_x + half, base_y),
+                        point(tip_x - half, base_y),
+                    )
                 };
-                path.move_to(outward(tip, centre, grow));
-                path.line_to(outward(spread(base_a), tip, cover));
-                path.line_to(outward(spread(base_b), tip, cover));
-                path.close();
-                if let Ok(path) = path.build() {
-                    window.paint_path(path, colour);
+                // The edge colour first, a little larger, then the fill over it
+                // and over the bubble's border: the border continues round the
+                // arrow.
+                let outward =
+                    |p: gpui::Point<gpui::Pixels>, from: gpui::Point<gpui::Pixels>, by: f32| {
+                        // `p` moved `by` px away from `from`, along the arrow's axis.
+                        if right {
+                            point(p.x + px(by) * if p.x > from.x { 1.0 } else { -1.0 }, p.y)
+                        } else {
+                            point(p.x, p.y + px(by) * if p.y > from.y { 1.0 } else { -1.0 })
+                        }
+                    };
+                let centre = point((base_a.x + base_b.x) / 2.0, (base_a.y + base_b.y) / 2.0);
+                for (grow, cover, colour) in [
+                    (1.5, 0.0, rgba(theme::edge())),
+                    (0.0, 1.0, rgba((theme::bg_elevated() << 8) | 0xff)),
+                ] {
+                    let mut path = gpui::PathBuilder::fill();
+                    let spread = |p: gpui::Point<gpui::Pixels>| {
+                        if right {
+                            point(p.x, p.y + px(grow) * if p.y > tip.y { 1.0 } else { -1.0 })
+                        } else {
+                            point(p.x + px(grow) * if p.x > tip.x { 1.0 } else { -1.0 }, p.y)
+                        }
+                    };
+                    path.move_to(outward(tip, centre, grow));
+                    path.line_to(outward(spread(base_a), tip, cover));
+                    path.line_to(outward(spread(base_b), tip, cover));
+                    path.close();
+                    if let Ok(path) = path.build() {
+                        window.paint_path(path, colour);
+                    }
                 }
-            }
-            // Where it points, for the tests (and nothing else): the view
-            // shows it on its next frame.
-            let at = (f32::from(tip.x), f32::from(tip.y));
-            me.update(cx, |tip, cx| {
-                if tip.tip != Some(at) {
-                    tip.tip = Some(at);
-                    cx.notify();
-                }
-            });
-        };
+                // Where it points, for the tests (and nothing else): the view
+                // shows it on its next frame.
+                let at = (f32::from(tip.x), f32::from(tip.y));
+                me.update(cx, |tip, cx| {
+                    if tip.tip != Some(at) {
+                        tip.tip = Some(at);
+                        cx.notify();
+                    }
+                });
+            };
         let arrow = div().flex_none();
         let arrow = if right {
             arrow.w(px(ARROW))
@@ -144,9 +141,24 @@ impl Render for Tip {
         let arrow = arrow
             .child(canvas(|_, _, _| (), paint_arrow).size_full())
             .e2e("div", "tooltip-arrow")
-            .attr("data-side", if right { "right" } else if below { "below" } else { "above" })
-            .attr("data-tip-x", self.tip.map(|t| t.0.to_string()).unwrap_or_default())
-            .attr("data-tip-y", self.tip.map(|t| t.1.to_string()).unwrap_or_default());
+            .attr(
+                "data-side",
+                if right {
+                    "right"
+                } else if below {
+                    "below"
+                } else {
+                    "above"
+                },
+            )
+            .attr(
+                "data-tip-x",
+                self.tip.map(|t| t.0.to_string()).unwrap_or_default(),
+            )
+            .attr(
+                "data-tip-y",
+                self.tip.map(|t| t.1.to_string()).unwrap_or_default(),
+            );
         let mut bubble = div()
             .flex()
             .items_center()
@@ -224,19 +236,40 @@ mod tests {
 
     #[test]
     fn a_trailing_shortcut_becomes_keys() {
-        assert_eq!(split_shortcut("Inbox (Ctrl+I)"), ("Inbox".into(), vec!["Ctrl".into(), "I".into()]));
+        assert_eq!(
+            split_shortcut("Inbox (Ctrl+I)"),
+            ("Inbox".into(), vec!["Ctrl".into(), "I".into()])
+        );
         assert_eq!(
             split_shortcut("Mute (Ctrl+Shift+M)"),
-            ("Mute".into(), vec!["Ctrl".into(), "Shift".into(), "M".into()])
+            (
+                "Mute".into(),
+                vec!["Ctrl".into(), "Shift".into(), "M".into()]
+            )
         );
-        assert_eq!(split_shortcut("Cancel (Esc)"), ("Cancel".into(), vec!["Esc".into()]));
-        assert_eq!(split_shortcut("Back (Alt+←)"), ("Back".into(), vec!["Alt".into(), "←".into()]));
+        assert_eq!(
+            split_shortcut("Cancel (Esc)"),
+            ("Cancel".into(), vec!["Esc".into()])
+        );
+        assert_eq!(
+            split_shortcut("Back (Alt+←)"),
+            ("Back".into(), vec!["Alt".into(), "←".into()])
+        );
     }
 
     #[test]
     fn other_text_is_all_label() {
-        assert_eq!(split_shortcut("Create a server"), ("Create a server".into(), vec![]));
-        assert_eq!(split_shortcut("Call (voice only)"), ("Call (voice only)".into(), vec![]));
-        assert_eq!(split_shortcut("Streamer mode is on (click to turn off)"), ("Streamer mode is on (click to turn off)".into(), vec![]));
+        assert_eq!(
+            split_shortcut("Create a server"),
+            ("Create a server".into(), vec![])
+        );
+        assert_eq!(
+            split_shortcut("Call (voice only)"),
+            ("Call (voice only)".into(), vec![])
+        );
+        assert_eq!(
+            split_shortcut("Streamer mode is on (click to turn off)"),
+            ("Streamer mode is on (click to turn off)".into(), vec![])
+        );
     }
 }

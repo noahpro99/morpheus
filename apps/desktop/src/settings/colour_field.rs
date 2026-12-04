@@ -58,7 +58,12 @@ pub fn popover(
         .child(content)
         .e2e("div", "colour-popover custom-colour")
         .focusable(focus);
-    deferred(anchored().anchor(Corner::TopLeft).snap_to_window_with_margin(px(8.0)).child(panel))
-        .with_priority(30)
-        .into_any_element()
+    deferred(
+        anchored()
+            .anchor(Corner::TopLeft)
+            .snap_to_window_with_margin(px(8.0))
+            .child(panel),
+    )
+    .with_priority(30)
+    .into_any_element()
 }

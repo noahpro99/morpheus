@@ -25,7 +25,10 @@ pub struct Gate<B: Backend> {
 
 impl<B: Backend> Gate<B> {
     pub fn new(backend: B) -> Self {
-        Self { backend, held: false }
+        Self {
+            backend,
+            held: false,
+        }
     }
 
     pub fn set(&mut self, in_call: bool) {

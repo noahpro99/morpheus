@@ -208,10 +208,10 @@ impl Shell {
         let me = self.session.as_ref().and_then(|s| s.user_id());
         let rooms = &self.rooms;
         self.calls.left.retain(|(left, _)| {
-            rooms
-                .iter()
-                .find(|r| &r.id == left)
-                .is_some_and(|r| me.as_ref().is_some_and(|me| r.call_participants.contains(me)))
+            rooms.iter().find(|r| &r.id == left).is_some_and(|r| {
+                me.as_ref()
+                    .is_some_and(|me| r.call_participants.contains(me))
+            })
         });
     }
 
@@ -342,7 +342,17 @@ impl Shell {
                             let title = if crate::locks::is_locked(&ring_room) {
                                 crate::locks::locked_call()
                             } else {
-                                crate::view_model::i18n::tf("%{name} is calling", &[("name", &if hidden { crate::view_model::i18n::t("Someone") } else { name.to_string() })])
+                                crate::view_model::i18n::tf(
+                                    "%{name} is calling",
+                                    &[(
+                                        "name",
+                                        &if hidden {
+                                            crate::view_model::i18n::t("Someone")
+                                        } else {
+                                            name.to_string()
+                                        },
+                                    )],
+                                )
                             };
                             notify_ring(title);
                         }
@@ -716,7 +726,13 @@ impl Shell {
                         this.chime(Sound::ScreenOn);
                         // The screen went, but its sound could not.
                         if let Some(Err(why)) = morpheus_call::sent_screen_audio() {
-                            this.toast(crate::view_model::i18n::tf("Sharing without sound: %{why}", &[("why", &why.to_string())]), cx);
+                            this.toast(
+                                crate::view_model::i18n::tf(
+                                    "Sharing without sound: %{why}",
+                                    &[("why", &why.to_string())],
+                                ),
+                                cx,
+                            );
                         }
                     }
                     Ok(()) => this.chime(match (screen, on) {
@@ -761,7 +777,9 @@ impl Shell {
             return;
         };
         state.set_watching(user.clone(), on);
-        if let (Some(call), Some(identity)) = (&self.calls.media, self.calls.share_identity.get(user)) {
+        if let (Some(call), Some(identity)) =
+            (&self.calls.media, self.calls.share_identity.get(user))
+        {
             call.watch(identity, on);
         }
         cx.notify();
@@ -786,7 +804,8 @@ impl Shell {
         let Some(account) = self.calls.account.clone() else {
             return;
         };
-        let all = crate::view_model::calls::read_person_volumes(&crate::data_dir(), account.as_str());
+        let all =
+            crate::view_model::calls::read_person_volumes(&crate::data_dir(), account.as_str());
         for (user, v) in all {
             let Ok(user) = OwnedUserId::try_from(user) else {
                 continue;
@@ -1047,7 +1066,10 @@ async fn declined(
     this.update(cx, |this, cx| {
         eprintln!("morpheus-desktop: {name} declined the call in {room_for_log} (alone: {alone})");
         this.toast(
-            crate::view_model::i18n::tf("%{name} declined the call", &[("name", &crate::streamer::name(&name).to_string())]),
+            crate::view_model::i18n::tf(
+                "%{name} declined the call",
+                &[("name", &crate::streamer::name(&name).to_string())],
+            ),
             cx,
         );
         if alone {
@@ -1351,14 +1373,21 @@ async fn run_call(
             morpheus_core::foci_to_subscribe(members, &credentials.service_url, (me, &me_device));
         let listening = this
             .read_with(cx, |this, _| {
-                this.calls.media.as_ref().map(Call::listening).unwrap_or_default()
+                this.calls
+                    .media
+                    .as_ref()
+                    .map(Call::listening)
+                    .unwrap_or_default()
             })
             .unwrap_or_default();
         for (service, _) in listening.iter().filter(|(s, _)| !wanted.contains(s)) {
             eprintln!("morpheus-desktop: nobody publishes on {service} any more: left");
             let leaving = this
                 .read_with(cx, |this, _| {
-                    this.calls.media.as_ref().map(|call| call.unsubscribe(service))
+                    this.calls
+                        .media
+                        .as_ref()
+                        .map(|call| call.unsubscribe(service))
                 })
                 .ok()
                 .flatten();
@@ -1388,7 +1417,10 @@ async fn run_call(
                 .detach();
         }
     };
-    let members = session.call_members(room_id.clone()).await.unwrap_or_default();
+    let members = session
+        .call_members(room_id.clone())
+        .await
+        .unwrap_or_default();
     let mut keyed = devices_of(&members);
     sync_foci(&this, cx, &members, &mut focus_asked);
     let mut members_checked = std::time::Instant::now();
@@ -1472,8 +1504,8 @@ async fn run_call(
                 this.update(cx, |this, cx| {
                     if !this.calls.screen_audio.is_empty()
                         || this.calls.state.as_ref().is_some_and(|c| c.connected)
-                        {
-                            cx.notify();
+                    {
+                        cx.notify();
                     }
                 })
                 .ok();
@@ -1609,7 +1641,10 @@ async fn run_call(
                 if let Some(user) = people.get(&identity).cloned() {
                     let ticket = this
                         .update(cx, |this, _| {
-                            this.calls.state.as_mut().map(|s| s.livekit_left(user.clone()))
+                            this.calls
+                                .state
+                                .as_mut()
+                                .map(|s| s.livekit_left(user.clone()))
                         })
                         .ok()
                         .flatten();
@@ -1645,7 +1680,13 @@ async fn run_call(
                 };
                 this.update(cx, |this, cx| {
                     // Someone starts sharing their screen: heard, as in Discord.
-                    if on && this.calls.state.as_ref().is_some_and(|c| !c.shares.contains(&user)) {
+                    if on
+                        && this
+                            .calls
+                            .state
+                            .as_ref()
+                            .is_some_and(|c| !c.shares.contains(&user))
+                    {
                         this.chime(Sound::ScreenOn);
                     }
                     if on {
@@ -1666,7 +1707,12 @@ async fn run_call(
                 })
                 .ok();
             }
-            CallEvent::Publications { identity, camera, screen, muted } => {
+            CallEvent::Publications {
+                identity,
+                camera,
+                screen,
+                muted,
+            } => {
                 if !people.contains_key(&identity) {
                     let learned = refresh_people(&session, &room_id, &mut people).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
@@ -1678,7 +1724,11 @@ async fn run_call(
                     if let Some(state) = this.calls.state.as_mut() {
                         state.publications_event(
                             user,
-                            crate::view_model::calls::MemberMedia { camera, screen, muted },
+                            crate::view_model::calls::MemberMedia {
+                                camera,
+                                screen,
+                                muted,
+                            },
                         );
                         cx.notify();
                     }
@@ -1686,7 +1736,6 @@ async fn run_call(
                 .ok();
             }
             CallEvent::Thumbnail { identity } => {
-
                 if let Some(thumb) = morpheus_call::share_thumbnail(&identity) {
                     this.update(cx, |this, cx| {
                         let user = this
@@ -1701,7 +1750,9 @@ async fn run_call(
                                 gpui::ImageFormat::Jpeg,
                                 thumb.jpeg,
                             ));
-                            this.calls.share_thumbs.insert(user, (image, bytes, thumb.mean));
+                            this.calls
+                                .share_thumbs
+                                .insert(user, (image, bytes, thumb.mean));
                             cx.notify();
                         }
                     })
@@ -1743,7 +1794,8 @@ async fn run_call(
 
 /// E2e runs watch shares by themselves (see `CallEvent::Screen`).
 fn auto_watch() -> bool {
-    std::env::var_os("MORPHEUS_E2E_PORT").is_some() && std::env::var_os("MORPHEUS_WATCH_ASK").is_none()
+    std::env::var_os("MORPHEUS_E2E_PORT").is_some()
+        && std::env::var_os("MORPHEUS_WATCH_ASK").is_none()
 }
 
 impl Shell {
@@ -1877,7 +1929,11 @@ impl Shell {
             this.update(cx, |this, cx| {
                 this.calls.audio_reading = false;
                 let cache = AudioCache {
-                    microphones: found.microphones.into_iter().map(|d| (d.id, d.name)).collect(),
+                    microphones: found
+                        .microphones
+                        .into_iter()
+                        .map(|d| (d.id, d.name))
+                        .collect(),
                     speakers: found.speakers.into_iter().map(|d| (d.id, d.name)).collect(),
                 };
                 if this.calls.audio_cache.as_ref() != Some(&cache) {
@@ -1890,7 +1946,9 @@ impl Shell {
                         // its first item).
                         let before = this.menu.as_ref().map(|m| (m.hover, m.moved, m.open));
                         this.open_audio_menu(speakers, false, at, cx);
-                        if let (Some((hover, moved, open)), Some(menu)) = (before, this.menu.as_mut()) {
+                        if let (Some((hover, moved, open)), Some(menu)) =
+                            (before, this.menu.as_mut())
+                        {
                             menu.hover = if moved { hover } else { None };
                             menu.moved = moved;
                             menu.open = open;

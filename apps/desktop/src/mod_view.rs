@@ -3,8 +3,8 @@
 //! moderation you may do in each. Which controls a row has is decided in
 //! `view_model::mod_view`; this draws them and runs the calls.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use gpui::{
     AnyElement, Context, ElementId, Entity, EventEmitter, FocusHandle, FontWeight, IntoElement,
     Render, SharedString, Window, div, prelude::*, px, rgb, rgba,
@@ -133,10 +133,15 @@ impl ModView {
             .cursor_pointer()
             .when(busy, |d| d.opacity(0.6))
             .when(danger, |d| {
-                d.bg(rgb(theme::danger())).text_color(rgb(theme::on_danger()))
+                d.bg(rgb(theme::danger()))
+                    .text_color(rgb(theme::on_danger()))
             })
             .when(!danger, |d| d.text_color(rgb(theme::text())))
-            .child(icon(glyph, 16.0).text_color(rgb(if danger { theme::on_danger() } else { theme::text() })))
+            .child(icon(glyph, 16.0).text_color(rgb(if danger {
+                theme::on_danger()
+            } else {
+                theme::text()
+            })))
             .child(label)
             .tabbable()
             .on_click(on_click)

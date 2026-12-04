@@ -87,12 +87,12 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .px(px(theme::inset_in(CHIP_H, 34.0)))
         .rounded(px(CHIP_R))
         .cursor_pointer()
-        .when(shell.user_panel_open, |d| d.bg(gpui::rgba(theme::bg_selected())))
+        .when(shell.user_panel_open, |d| {
+            d.bg(gpui::rgba(theme::bg_selected()))
+        })
         .hover(|s| s.bg(gpui::rgba(theme::bg_hover())))
         // Left click or right click on your own chip: toggle the inline profile card.
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.toggle_user_panel(cx)
-        }))
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_user_panel(cx)))
         .on_mouse_down(
             gpui::MouseButton::Right,
             cx.listener(|this, _event: &gpui::MouseDownEvent, _, cx| {
@@ -240,14 +240,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .h(px(theme::BOTTOM_H))
         .pl(px(theme::inset_in(theme::BOTTOM_H, CHIP_H)))
         .pr(px(theme::inset_in(theme::BOTTOM_H, CHIP_H)))
-        .child(
-            div()
-                .flex()
-                .flex_1()
-                .min_w_0()
-                .items_center()
-                .child(chip),
-        )
+        .child(div().flex().flex_1().min_w_0().items_center().child(chip))
         .child(mute)
         .child(deafen)
         .child(ghost(
@@ -263,7 +256,9 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     // In a call, its controls sit at the top of this card.
     let join_error = crate::call_ui::join_error(shell, cx);
     let voice_panel = crate::call_ui::voice_panel(shell, cx);
-    let expanded = shell.user_panel_open.then(|| render_expanded_panel(shell, cx));
+    let expanded = shell
+        .user_panel_open
+        .then(|| render_expanded_panel(shell, cx));
     let pill = div()
         .w_full()
         .flex()
@@ -307,7 +302,13 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .left_0()
                 .size_full()
                 .flex()
-                .child(div().w(px(theme::RAIL_W)).h_full().flex_none().bg(theme::fill_rail()))
+                .child(
+                    div()
+                        .w(px(theme::RAIL_W))
+                        .h_full()
+                        .flex_none()
+                        .bg(theme::fill_rail()),
+                )
                 .child(div().h_full().flex_1().bg(theme::fill_sidebar())),
         )
         .child(pill)
@@ -341,7 +342,9 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
     } else {
         name
     };
-    let picture = shell.picture(&media, 72).or_else(|| shell.picture(&media, 34));
+    let picture = shell
+        .picture(&media, 72)
+        .or_else(|| shell.picture(&media, 34));
     let (display_name, display_user_id) = (
         crate::streamer::name(&display_name),
         crate::streamer::id(&user_id),
@@ -454,74 +457,72 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         )
         .children(status_row);
 
-    let divider = div()
-        .w_full()
-        .h(px(1.0))
-        .bg(rgba(theme::bg_hover()));
+    let divider = div().w_full().h(px(1.0)).bg(rgba(theme::bg_hover()));
 
-    let action_item = |id: &'static str,
-                       glyph: &'static str,
-                       label: &'static str,
-                       danger: bool,
-                       active: bool,
-                       on_click: Box<dyn Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App)>| {
-        let text_color = if danger || active {
-            theme::danger()
-        } else {
-            theme::text()
-        };
-        let icon_color = if danger || active {
-            theme::danger()
-        } else {
-            theme::text_muted()
-        };
-        div()
-            .id(id)
-            .w_full()
-            .h(px(36.0))
-            .px(px(12.0))
-            .rounded(px(theme::RADIUS))
-            .flex()
-            .items_center()
-            .gap(px(10.0))
-            .cursor_pointer()
-            .hover(move |s| {
-                if danger {
-                    s.bg(rgba(theme::alpha(theme::danger(), 0x22)))
-                } else {
-                    s.bg(rgba(theme::bg_hover()))
-                }
-            })
-            .on_click(on_click)
-            .child(icon(glyph, 16.0).text_color(rgb(icon_color)))
-            .child(
-                div()
-                    .flex_1()
-                    .truncate()
-                    .text_size(px(0.9 * theme::REM))
-                    .text_color(rgb(text_color))
-                    .child(label)
-                    .e2e("span", "action-label")
-                    .text(label),
-            )
-            .e2e(
-                "button",
-                &format!(
-                    "{} {}",
+    let action_item =
+        |id: &'static str,
+         glyph: &'static str,
+         label: &'static str,
+         danger: bool,
+         active: bool,
+         on_click: Box<dyn Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App)>| {
+            let text_color = if danger || active {
+                theme::danger()
+            } else {
+                theme::text()
+            };
+            let icon_color = if danger || active {
+                theme::danger()
+            } else {
+                theme::text_muted()
+            };
+            div()
+                .id(id)
+                .w_full()
+                .h(px(36.0))
+                .px(px(12.0))
+                .rounded(px(theme::RADIUS))
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .cursor_pointer()
+                .hover(move |s| {
                     if danger {
-                        "quick-action danger"
-                    } else if active {
-                        "quick-action active"
+                        s.bg(rgba(theme::alpha(theme::danger(), 0x22)))
                     } else {
-                        "quick-action"
-                    },
-                    id
-                ),
-            )
-            .attr("id", id)
-            .attr("title", label)
-            .attr("radius", theme::radius_attr(theme::RADIUS))
-    };
+                        s.bg(rgba(theme::bg_hover()))
+                    }
+                })
+                .on_click(on_click)
+                .child(icon(glyph, 16.0).text_color(rgb(icon_color)))
+                .child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .text_size(px(0.9 * theme::REM))
+                        .text_color(rgb(text_color))
+                        .child(label)
+                        .e2e("span", "action-label")
+                        .text(label),
+                )
+                .e2e(
+                    "button",
+                    &format!(
+                        "{} {}",
+                        if danger {
+                            "quick-action danger"
+                        } else if active {
+                            "quick-action active"
+                        } else {
+                            "quick-action"
+                        },
+                        id
+                    ),
+                )
+                .attr("id", id)
+                .attr("title", label)
+                .attr("radius", theme::radius_attr(theme::RADIUS))
+        };
 
     let view_profile = action_item(
         "panel-view-profile",
@@ -584,7 +585,9 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
                 .text(ts("Switch Account")),
         )
         .child(icon("chevron-right", 14.0).text_color(rgb(theme::text_muted())))
-        .when(shell.account_flyout_open, |d| d.child(render_account_flyout(shell, cx)))
+        .when(shell.account_flyout_open, |d| {
+            d.child(render_account_flyout(shell, cx))
+        })
         .e2e("button", "quick-action panel-switch-account")
         .attr("id", "panel-switch-account")
         .attr("title", ts("Switch Account"))
@@ -707,7 +710,11 @@ fn render_account_flyout(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
                 .next()
                 .unwrap_or(user_id.as_str()),
         );
-        let name = if name.trim().is_empty() { handle.clone() } else { name };
+        let name = if name.trim().is_empty() {
+            handle.clone()
+        } else {
+            name
+        };
         let active = account.active || own.as_deref() == Some(user_id.as_str());
         let picture = looks::read(user_id.as_str()).picture;
         let fallback = name.clone();
@@ -757,8 +764,17 @@ fn render_account_flyout(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
                                 .text(handle.clone()),
                         ),
                 )
-                .when(active, |d| d.child(icon("check", 14.0).text_color(rgb(theme::accent_strong()))))
-                .e2e("button", if active { "account-option active" } else { "account-option" })
+                .when(active, |d| {
+                    d.child(icon("check", 14.0).text_color(rgb(theme::accent_strong())))
+                })
+                .e2e(
+                    "button",
+                    if active {
+                        "account-option active"
+                    } else {
+                        "account-option"
+                    },
+                )
                 .attr("id", format!("account-option-{key}"))
                 .attr("title", handle.clone())
                 .attr("data-key", key.clone()),
@@ -766,7 +782,13 @@ fn render_account_flyout(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
     }
 
     // A separator, then "Add Account".
-    col = col.child(div().w_full().h(px(1.0)).my(px(2.0)).bg(rgba(theme::bg_hover())));
+    col = col.child(
+        div()
+            .w_full()
+            .h(px(1.0))
+            .my(px(2.0))
+            .bg(rgba(theme::bg_hover())),
+    );
     col = col.child(
         div()
             .id("account-add")
@@ -874,8 +896,13 @@ pub mod looks {
     }
 
     fn file(user: &str) -> std::path::PathBuf {
-        let stem: String = user.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
-        crate::data_dir().join("account-looks").join(format!("{stem}.json"))
+        let stem: String = user
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
+        crate::data_dir()
+            .join("account-looks")
+            .join(format!("{stem}.json"))
     }
 
     pub fn read(user: &str) -> Look {
@@ -887,16 +914,25 @@ pub mod looks {
         };
         let picture = (|| {
             let format = gpui::ImageFormat::from_mime_type(json["mime"].as_str()?)?;
-            let bytes = base64::engine::general_purpose::STANDARD.decode(json["picture"].as_str()?).ok()?;
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(json["picture"].as_str()?)
+                .ok()?;
             Some(Arc::new(gpui::Image::from_bytes(format, bytes)))
         })();
-        Look { accent: json["accent"].as_u64().map(|a| a as u32), picture }
+        Look {
+            accent: json["accent"].as_u64().map(|a| a as u32),
+            picture,
+        }
     }
 
     /// Remember the signed-in account's look (written when it changes).
     pub fn remember(user: &str, accent: u32, picture: Option<&Arc<gpui::Image>>) {
         static LAST: Mutex<Option<(String, u32, usize)>> = Mutex::new(None);
-        let seen = (user.to_owned(), accent, picture.map_or(0, |p| Arc::as_ptr(p) as usize));
+        let seen = (
+            user.to_owned(),
+            accent,
+            picture.map_or(0, |p| Arc::as_ptr(p) as usize),
+        );
         let Ok(mut last) = LAST.lock() else {
             return;
         };
@@ -911,7 +947,9 @@ pub mod looks {
         let mut json = serde_json::json!({ "accent": accent });
         if let Some(picture) = picture {
             json["mime"] = picture.format.mime_type().into();
-            json["picture"] = base64::engine::general_purpose::STANDARD.encode(&picture.bytes).into();
+            json["picture"] = base64::engine::general_purpose::STANDARD
+                .encode(&picture.bytes)
+                .into();
         }
         let _ = std::fs::write(path, json.to_string());
     }

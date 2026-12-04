@@ -232,7 +232,10 @@ impl Shell {
         let m = keystroke.modifiers;
         let key = keystroke.key.as_str();
         // Ctrl+C with text selected in a message copies it (#273).
-        if (m.control || m.platform) && !m.alt && !m.shift && key == "c"
+        if (m.control || m.platform)
+            && !m.alt
+            && !m.shift
+            && key == "c"
             && let Some(text) = self.selection_copy(cx)
         {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
@@ -250,7 +253,12 @@ impl Shell {
                 return true;
             }
             // A message edited in place takes Escape (to cancel the edit).
-            let editing = self.timeline.iter().map(|(_, t)| t.clone()).chain(self.thread.iter().map(|(_, p)| p.read(cx).timeline().0)).any(|t| t.read(cx).edit_focused(window, cx));
+            let editing = self
+                .timeline
+                .iter()
+                .map(|(_, t)| t.clone())
+                .chain(self.thread.iter().map(|(_, p)| p.read(cx).timeline().0))
+                .any(|t| t.read(cx).edit_focused(window, cx));
             if editing {
                 return false;
             }
@@ -390,7 +398,10 @@ impl Shell {
             && !self.inbox_open
             && self.welcome.is_none()
             && !self.friends_open
-            && self.root_focus.as_ref().is_some_and(|focus| focus.is_focused(window))
+            && self
+                .root_focus
+                .as_ref()
+                .is_some_and(|focus| focus.is_focused(window))
             && let Some(room) = self
                 .selected
                 .as_ref()
@@ -456,15 +467,28 @@ impl Shell {
             && !self.inbox_open
             && !self.chat_covered()
         {
-            let thread = self.thread.as_ref().map(|(_, p)| p.read(cx).composer().clone());
+            let thread = self
+                .thread
+                .as_ref()
+                .map(|(_, p)| p.read(cx).composer().clone());
             let room = self.composer.as_ref().map(|(_, c)| c.clone());
-            let in_thread = thread.as_ref().is_some_and(|c| c.read(cx).input_focused(window, cx));
-            let in_room = room.as_ref().is_some_and(|c| c.read(cx).input_focused(window, cx));
-            let typing = [thread.as_ref().filter(|_| in_thread), room.as_ref().filter(|_| in_room)]
-                .into_iter()
-                .flatten()
-                .any(|c| !c.read(cx).draft_empty(cx));
-            let nothing = self.root_focus.as_ref().is_some_and(|f| f.is_focused(window));
+            let in_thread = thread
+                .as_ref()
+                .is_some_and(|c| c.read(cx).input_focused(window, cx));
+            let in_room = room
+                .as_ref()
+                .is_some_and(|c| c.read(cx).input_focused(window, cx));
+            let typing = [
+                thread.as_ref().filter(|_| in_thread),
+                room.as_ref().filter(|_| in_room),
+            ]
+            .into_iter()
+            .flatten()
+            .any(|c| !c.read(cx).draft_empty(cx));
+            let nothing = self
+                .root_focus
+                .as_ref()
+                .is_some_and(|f| f.is_focused(window));
             if !typing && (nothing || in_thread || in_room) {
                 let panel_active = self.thread.as_ref().is_some_and(|(_, p)| p.read(cx).active);
                 let timeline = if in_thread || panel_active {
@@ -509,8 +533,12 @@ impl Shell {
         }
         // Zoom works over everything: the settings, a dialog, a menu.
         if let Some(zoom) = match action {
-            Hotkey::ZoomIn => Some(crate::view_model::ui_zoom::zoom_in(crate::ui_zoom::percent())),
-            Hotkey::ZoomOut => Some(crate::view_model::ui_zoom::zoom_out(crate::ui_zoom::percent())),
+            Hotkey::ZoomIn => Some(crate::view_model::ui_zoom::zoom_in(
+                crate::ui_zoom::percent(),
+            )),
+            Hotkey::ZoomOut => Some(crate::view_model::ui_zoom::zoom_out(
+                crate::ui_zoom::percent(),
+            )),
             Hotkey::ZoomReset => Some(crate::view_model::ui_zoom::DEFAULT),
             _ => None,
         } {
@@ -530,7 +558,11 @@ impl Shell {
             && self.menu.is_none()
             && self.picker.is_none()
             && self.settings.as_ref().is_none_or(|s| !s.read(cx).is_open());
-        if (self.modal_open(cx) && !toggles_help && !toggles_switcher && !toggles_diagnostics && !over_card)
+        if (self.modal_open(cx)
+            && !toggles_help
+            && !toggles_switcher
+            && !toggles_diagnostics
+            && !over_card)
             || (self.inbox_open && !matches!(action, Hotkey::Inbox | Hotkey::Diagnostics))
         {
             return false;

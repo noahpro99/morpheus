@@ -4,8 +4,8 @@
 //! let the camera go. With a call's camera on it shows that feed instead
 //! (the call crate sees to the device: see `morpheus_call::preview`).
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::time::Duration;
 
 use gpui::{AnyElement, Context, MouseButton, div, prelude::*, px, rgb};
@@ -85,7 +85,9 @@ impl SettingsView {
         let note = div()
             .text_size(px(0.75 * theme::REM))
             .text_color(rgb(theme::text_muted()))
-            .child(t("Your picture is shown as a mirror; others see it the other way round."))
+            .child(t(
+                "Your picture is shown as a mirror; others see it the other way round.",
+            ))
             .into_any_element();
         // The counters and the camera in use are for tests and support.
         let body = preview
@@ -294,7 +296,9 @@ impl SettingsView {
         }
         // The shell keeps its own copy of the devices file: have it read
         // this one (a camera choice, so no audio device is switched).
-        cx.emit(super::DevicesChosen(crate::view_model::menu::DeviceKind::Camera));
+        cx.emit(super::DevicesChosen(
+            crate::view_model::menu::DeviceKind::Camera,
+        ));
         cx.notify();
     }
 }
@@ -326,7 +330,11 @@ pub(super) fn switch_row(
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(on_click)
-        .child(div().size(px(16.0)).rounded_full().bg(rgb(theme::on(if on { theme::accent_solid() } else { theme::bg_input() }))))
+        .child(div().size(px(16.0)).rounded_full().bg(rgb(theme::on(if on {
+            theme::accent_solid()
+        } else {
+            theme::bg_input()
+        }))))
         .e2e("button", switch)
         .attr("data-on", on.to_string());
     div()
@@ -361,5 +369,7 @@ pub fn dedicated_gpu_label() -> &'static str {
     ts("Use the dedicated graphics card")
 }
 pub fn dedicated_gpu_hint() -> &'static str {
-    ts("On a computer with two graphics cards, draw with the dedicated one (faster, uses more power) rather than the one built into the processor. Takes effect the next time Morpheus starts.")
+    ts(
+        "On a computer with two graphics cards, draw with the dedicated one (faster, uses more power) rather than the one built into the processor. Takes effect the next time Morpheus starts.",
+    )
 }

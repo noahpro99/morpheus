@@ -5,8 +5,8 @@
 //! another makes a folder of the two, onto a folder goes into it
 //! (`view_model::rail_drag`, `Prefs::drop_badge`).
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{rc::Rc, sync::Arc};
 
 use gpui::{
@@ -21,10 +21,10 @@ use crate::{
     icons::icon,
     media::avatar,
     model::{Scope, layout, rooms_in_scope, scope_has_call, scope_has_unread, top_spaces},
-    view_model::scopes::{CallBadge, scope_call_badge},
     prefs::RailEntry,
     shell::Shell,
     theme,
+    view_model::scopes::{CallBadge, scope_call_badge},
     view_model::{rail_drag, room_dialogs::RoomDialogKind},
 };
 
@@ -207,7 +207,11 @@ impl Badge {
             )
             .child(content);
         if self.call || self.in_call {
-            let badge_bg = if self.in_call { theme::green() } else { 0x000000 }; // fixed: a call is going on, no one in it
+            let badge_bg = if self.in_call {
+                theme::green()
+            } else {
+                0x000000
+            }; // fixed: a call is going on, no one in it
             button = button.child(
                 div()
                     .absolute()
@@ -230,10 +234,27 @@ impl Badge {
                             .justify_center()
                             .rounded_full()
                             .bg(rgb(badge_bg))
-                            .child(icon(if self.screen { "screen-share" } else { "volume-2" }, 10.0).text_color(rgb(theme::on(badge_bg)))),
+                            .child(
+                                icon(
+                                    if self.screen {
+                                        "screen-share"
+                                    } else {
+                                        "volume-2"
+                                    },
+                                    10.0,
+                                )
+                                .text_color(rgb(theme::on(badge_bg))),
+                            ),
                     )
                     .e2e("span", "rail-call-badge")
-                    .attr("data-icon", if self.screen { "screen-share" } else { "volume-2" })
+                    .attr(
+                        "data-icon",
+                        if self.screen {
+                            "screen-share"
+                        } else {
+                            "volume-2"
+                        },
+                    )
                     .attr(
                         "title",
                         if self.in_call {
@@ -339,7 +360,8 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     let in_call = in_call_in_scope(shell, &Scope::Dms);
     let dms = Badge {
         call: in_call || scope_has_call(rooms, &Scope::Dms, |r| shell.has_call_shown(r)),
-        screen: scope_call_badge(rooms, &Scope::Dms, |r| shell.has_call_shown(r)) == CallBadge::Screen,
+        screen: scope_call_badge(rooms, &Scope::Dms, |r| shell.has_call_shown(r))
+            == CallBadge::Screen,
         in_call,
         ..dms
     };
@@ -434,10 +456,12 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         )
         .track(shell, cx);
         badge.extra.push(("data-network", id.clone()));
-        rail = rail.child(badge.build(crate::icons::icon_inherit("link", 20.0), false, {
-            let view = cx.entity();
-            move |_, cx| view.update(cx, |s, cx| s.pick_scope(scope.clone(), cx))
-        }));
+        rail = rail.child(
+            badge.build(crate::icons::icon_inherit("link", 20.0), false, {
+                let view = cx.entity();
+                move |_, cx| view.update(cx, |s, cx| s.pick_scope(scope.clone(), cx))
+            }),
+        );
     }
 
     rail = rail.child(
@@ -487,7 +511,9 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     classes.push_str(" has-current");
                 }
                 let content = if open {
-                    div().child(crate::icons::icon_inherit("folder", 20.0)).into_any_element()
+                    div()
+                        .child(crate::icons::icon_inherit("folder", 20.0))
+                        .into_any_element()
                 } else {
                     let mut grid = div().flex().flex_wrap().w(px(39.0)).gap(px(3.0));
                     for space in members.iter().take(4) {
@@ -509,17 +535,16 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     .iter()
                     .any(|s| in_call_in_scope(shell, &Scope::Space(s.id.clone())));
                 badge.screen = members.iter().any(|s| {
-                    scope_call_badge(rooms, &Scope::Space(s.id.clone()), |r| shell.has_call_shown(r))
-                        == CallBadge::Screen
+                    scope_call_badge(rooms, &Scope::Space(s.id.clone()), |r| {
+                        shell.has_call_shown(r)
+                    }) == CallBadge::Screen
                 });
                 badge.call = badge.in_call
-                    || members
-                        .iter()
-                        .any(|s| {
-                            scope_has_call(rooms, &Scope::Space(s.id.clone()), |r| {
-                                shell.has_call_shown(r)
-                            })
-                        });
+                    || members.iter().any(|s| {
+                        scope_has_call(rooms, &Scope::Space(s.id.clone()), |r| {
+                            shell.has_call_shown(r)
+                        })
+                    });
                 badge.context = Some({
                     let (view, id) = (cx.entity(), id.clone());
                     Rc::new(move |at, _, cx| {
@@ -628,7 +653,10 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     ))
     .e2e("nav", "rail")
     .attr("data-bg", format!("{:06x}", theme::bg_rail()))
-    .attr("data-alpha", theme::alpha_of(theme::fill_rail()).to_string())
+    .attr(
+        "data-alpha",
+        theme::alpha_of(theme::fill_rail()).to_string(),
+    )
 }
 
 /// One top-level entry of the rail, as a slot a badge can be dropped on: the
@@ -731,8 +759,9 @@ fn space_badge(
     )
     .track(shell, cx);
     badge.in_call = in_call_in_scope(shell, &Scope::Space(space.id.clone()));
-    badge.screen = scope_call_badge(&shell.rooms, &Scope::Space(space.id.clone()), |r| shell.has_call_shown(r))
-        == CallBadge::Screen;
+    badge.screen = scope_call_badge(&shell.rooms, &Scope::Space(space.id.clone()), |r| {
+        shell.has_call_shown(r)
+    }) == CallBadge::Screen;
     badge.call = badge.in_call
         || scope_has_call(&shell.rooms, &Scope::Space(space.id.clone()), |r| {
             shell.has_call_shown(r)

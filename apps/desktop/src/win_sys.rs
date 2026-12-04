@@ -8,7 +8,9 @@ use windows::Win32::{
     Foundation::HWND,
     Graphics::Gdi::{DEVMODEW, ENUM_CURRENT_SETTINGS, EnumDisplaySettingsW},
     System::{
-        ProcessStatus::{GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX},
+        ProcessStatus::{
+            GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+        },
         Threading::GetCurrentProcess,
     },
     UI::WindowsAndMessaging::{FLASHW_TIMERNOFG, FLASHW_TRAY, FLASHWINFO, FlashWindowEx},
@@ -44,8 +46,12 @@ pub fn windows_build() -> (u32, String) {
         .open(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
         .ok();
     let get = |name: &str| key.as_ref().and_then(|k| k.get_string(name).ok());
-    let build = get("CurrentBuild").and_then(|b| b.trim().parse().ok()).unwrap_or(0);
-    let display = get("DisplayVersion").or_else(|| get("ReleaseId")).unwrap_or_default();
+    let build = get("CurrentBuild")
+        .and_then(|b| b.trim().parse().ok())
+        .unwrap_or(0);
+    let display = get("DisplayVersion")
+        .or_else(|| get("ReleaseId"))
+        .unwrap_or_default();
     (build, display)
 }
 
@@ -55,7 +61,11 @@ pub fn refresh_rate_hz() -> Option<u32> {
     mode.dmSize = size_of::<DEVMODEW>() as u16;
     // SAFETY: a null device name means the primary display; `mode` is sized.
     let ok = unsafe {
-        EnumDisplaySettingsW(windows::core::PCWSTR::null(), ENUM_CURRENT_SETTINGS, &mut mode)
+        EnumDisplaySettingsW(
+            windows::core::PCWSTR::null(),
+            ENUM_CURRENT_SETTINGS,
+            &mut mode,
+        )
     }
     .as_bool();
     (ok && mode.dmDisplayFrequency > 1).then_some(mode.dmDisplayFrequency)

@@ -3,8 +3,8 @@
 //! with its count of rooms with something unread, and the window's buttons.
 //! Anywhere on it that is not a button drags the window.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px, rgb, rgba};
 
 use crate::tooltip::TipExt as _;
@@ -204,7 +204,9 @@ fn streamer_button(shell: &Shell, cx: &mut Context<Shell>) -> Option<impl IntoEl
             .child(icon("eye-off", 12.0))
             .child(t("Streamer mode"))
             .on_click(toggle)
-            .tip(t("Streamer mode is on: names and IDs are hidden. Click to turn off"))
+            .tip(t(
+                "Streamer mode is on: names and IDs are hidden. Click to turn off",
+            ))
             .e2e("button", "streamer-badge streamer-button")
             .attr(
                 "title",

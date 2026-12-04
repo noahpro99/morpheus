@@ -3,8 +3,8 @@
 //! button and the way back to a stored account. Signs in through
 //! `morpheus_core`; the root view takes the [`Session`] from [`SignedIn`].
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::time::Duration;
 
 use gpui::{
@@ -108,9 +108,12 @@ impl Login {
             let found = if server.trim().is_empty() {
                 Ok(LoginFlows::default())
             } else {
-                core.login_flows(server.clone())
-                    .await
-                    .map_err(|err| crate::view_model::i18n::tf("Could not reach %{server}: %{err}", &[("server", server.trim()), ("err", &err.to_string())]))
+                core.login_flows(server.clone()).await.map_err(|err| {
+                    crate::view_model::i18n::tf(
+                        "Could not reach %{server}: %{err}",
+                        &[("server", server.trim()), ("err", &err.to_string())],
+                    )
+                })
             };
             this.update(cx, |this, cx| {
                 if this.probed == server {

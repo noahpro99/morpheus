@@ -63,20 +63,34 @@ pub fn selected_pieces() -> Option<Vec<(String, String)>> {
         let active = s.active.as_ref().filter(|a| a.non_empty())?;
         let mut out: Vec<(String, Vec<String>)> = Vec::new();
         for (para, text) in active.selection.slices(&refs(&active.texts)) {
-            let scope = active.scopes.get(para).map(|s| s.to_string()).unwrap_or_default();
+            let scope = active
+                .scopes
+                .get(para)
+                .map(|s| s.to_string())
+                .unwrap_or_default();
             match out.last_mut() {
                 Some((last, lines)) if *last == scope => lines.push(text),
                 _ => out.push((scope, vec![text])),
             }
         }
-        Some(out.into_iter().map(|(scope, lines)| (scope, lines.join("\n"))).collect())
+        Some(
+            out.into_iter()
+                .map(|(scope, lines)| (scope, lines.join("\n")))
+                .collect(),
+        )
     })
 }
 
 /// The selected text, if any (the messages' pieces one line apart when it spans several).
 pub fn selected_text() -> Option<String> {
     let pieces = selected_pieces()?;
-    Some(pieces.into_iter().map(|(_, text)| text).collect::<Vec<_>>().join("\n"))
+    Some(
+        pieces
+            .into_iter()
+            .map(|(_, text)| text)
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
 }
 
 /// The selected text when it is in `scope` (a message's key) and in it alone.
@@ -106,12 +120,21 @@ pub fn clear() {
 
 /// The paragraphs of `group` this frame, in paint order, with their entry indices.
 fn scope_entries<'a>(entries: &'a [Entry], group: &str) -> Vec<(usize, &'a Entry)> {
-    entries.iter().enumerate().filter(|(_, e)| group_of(&e.scope) == group).collect()
+    entries
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| group_of(&e.scope) == group)
+        .collect()
 }
 
 /// Called as a paragraph paints: it takes part in selection, and its highlight
 /// is what this returns (the selected byte range, if any).
-fn register(scope: &SharedString, text: &SharedString, layout: &TextLayout, hitbox: Hitbox) -> Option<std::ops::Range<usize>> {
+fn register(
+    scope: &SharedString,
+    text: &SharedString,
+    layout: &TextLayout,
+    hitbox: Hitbox,
+) -> Option<std::ops::Range<usize>> {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
         let group = group_of(scope);
@@ -125,7 +148,13 @@ fn register(scope: &SharedString, text: &SharedString, layout: &TextLayout, hitb
         let active = s.active.as_ref().filter(|a| a.group == group)?;
         // This paragraph is the `within`-th of its message: found by that, not by its place in the
         // frame, which moves as the list scrolls.
-        let index = active.scopes.iter().enumerate().filter(|(_, s)| *s == scope).nth(within)?.0;
+        let index = active
+            .scopes
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| *s == scope)
+            .nth(within)?
+            .0;
         active.selection.range_in(&refs(&active.texts), index)
     })
 }
@@ -262,12 +291,16 @@ impl Element for SelectableText {
         cx: &mut App,
     ) {
         self.part.paint(&self.text.layout().clone(), window);
-        self.text.paint(id, inspector, bounds, state, &mut (), window, cx);
+        self.text
+            .paint(id, inspector, bounds, state, &mut (), window, cx);
     }
 }
 
 fn root_focus(window: &mut Window, cx: &App) {
-    if let Some(root) = cx.try_global::<crate::shell::RootFocus>().map(|r| r.0.clone()) {
+    if let Some(root) = cx
+        .try_global::<crate::shell::RootFocus>()
+        .map(|r| r.0.clone())
+    {
         window.focus(&root);
     }
 }
@@ -284,12 +317,18 @@ fn position_in(entries: &[(usize, &Entry)], at: gpui::Point<Pixels>) -> Option<P
     if at.y > bottom(last.1) {
         return Some(Pos::new(entries.len() - 1, last.1.text.len()));
     }
-    let n = entries.iter().position(|(_, e)| at.y <= bottom(e)).unwrap_or(entries.len() - 1);
+    let n = entries
+        .iter()
+        .position(|(_, e)| at.y <= bottom(e))
+        .unwrap_or(entries.len() - 1);
     let e = entries[n].1;
     if at.y < top(e) {
         return Some(Pos::new(n, 0));
     }
-    Some(Pos::new(n, e.layout.index_for_position(at).unwrap_or_else(|x| x)))
+    Some(Pos::new(
+        n,
+        e.layout.index_for_position(at).unwrap_or_else(|x| x),
+    ))
 }
 
 fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
@@ -312,7 +351,11 @@ fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
         let at = Pos::new(index, offset);
         let texts: Vec<String> = entries.iter().map(|(_, e)| e.text.to_string()).collect();
         let parts = refs(&texts);
-        let existing = s.active.as_ref().filter(|a| a.group == group).map(|a| a.selection);
+        let existing = s
+            .active
+            .as_ref()
+            .filter(|a| a.group == group)
+            .map(|a| a.selection);
         let selection = match existing {
             Some(mut selection) if event.modifiers.shift => {
                 selection.extend_to(at);
@@ -325,7 +368,12 @@ fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
             },
         };
         let scopes = entries.iter().map(|(_, e)| e.scope.clone()).collect();
-        s.active = Some(Active { group, selection, texts, scopes });
+        s.active = Some(Active {
+            group,
+            selection,
+            texts,
+            scopes,
+        });
         s.dragging = true;
         true
     });
@@ -388,4 +436,3 @@ pub fn host() -> impl IntoElement {
     .size_0()
     .absolute()
 }
-

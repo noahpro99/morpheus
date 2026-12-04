@@ -87,13 +87,19 @@ impl<T: Read + Write> Wire for T {}
 fn open(path: &std::path::Path) -> Option<Box<dyn Wire>> {
     let stream = std::os::unix::net::UnixStream::connect(path).ok()?;
     stream.set_read_timeout(Some(Duration::from_secs(3))).ok()?;
-    stream.set_write_timeout(Some(Duration::from_secs(3))).ok()?;
+    stream
+        .set_write_timeout(Some(Duration::from_secs(3)))
+        .ok()?;
     Some(Box::new(stream))
 }
 
 #[cfg(windows)]
 fn open(path: &std::path::Path) -> Option<Box<dyn Wire>> {
-    let pipe = std::fs::OpenOptions::new().read(true).write(true).open(path).ok()?;
+    let pipe = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(path)
+        .ok()?;
     Some(Box::new(pipe))
 }
 
@@ -132,7 +138,8 @@ fn connect(client_id: &str) -> Option<Box<dyn Wire>> {
 
 fn send(wire: &mut dyn Wire, activity: Option<&Activity>, nonce: u64) -> bool {
     let command = presence::set_activity(std::process::id(), activity, &nonce.to_string());
-    wire.write_all(&presence::frame(presence::OP_FRAME, &command)).is_ok()
+    wire.write_all(&presence::frame(presence::OP_FRAME, &command))
+        .is_ok()
         && read_frame(wire).is_some()
 }
 

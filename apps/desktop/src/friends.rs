@@ -3,8 +3,8 @@
 //! (the whole row opens the DM), and New Message, which opens a DM with
 //! anyone by username. What it decides is in `view_model::friends`.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{collections::HashMap, sync::Arc};
 
 use gpui::{

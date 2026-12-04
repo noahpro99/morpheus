@@ -37,7 +37,11 @@ pub fn plan(exe: &Path, launcher: Option<&Path>, args: &[String], windows: bool,
         exe.as_os_str().to_owned(),
     ];
     shell_args.extend(args.iter().map(OsString::from));
-    Plan { program: "sh".into(), args: shell_args, env: Vec::new() }
+    Plan {
+        program: "sh".into(),
+        args: shell_args,
+        env: Vec::new(),
+    }
 }
 
 /// Start the new copy; the caller quits afterwards.
@@ -45,7 +49,13 @@ pub fn spawn() -> std::io::Result<()> {
     let exe = std::env::current_exe()?;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let launcher = morpheus_core::install_layout::launcher_for(&exe);
-    let plan = plan(&exe, launcher.as_deref(), &args, cfg!(windows), std::process::id());
+    let plan = plan(
+        &exe,
+        launcher.as_deref(),
+        &args,
+        cfg!(windows),
+        std::process::id(),
+    );
     let mut command = std::process::Command::new(&plan.program);
     command.args(&plan.args);
     for (name, value) in &plan.env {
@@ -73,7 +83,11 @@ mod tests {
         let plan = plan(app, Some(launcher), &["matrix:r/a:b".into()], true, 4242);
         assert_eq!(plan.program, launcher, "the launcher, not the app");
         assert_eq!(plan.args, [OsString::from("matrix:r/a:b")]);
-        assert_eq!(plan.env, [(AFTER_PID.to_owned(), "4242".to_owned())], "it waits for the old process");
+        assert_eq!(
+            plan.env,
+            [(AFTER_PID.to_owned(), "4242".to_owned())],
+            "it waits for the old process"
+        );
     }
 
     #[test]

@@ -4,8 +4,8 @@
 //! joining a voice channel's call. The settings entries of the Dioxus
 //! palette are not ported.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::sync::Arc;
 
 use gpui::{
@@ -84,7 +84,8 @@ impl Switcher {
         context: Vec<crate::view_model::palette::ContextEntry>,
         recent: Vec<String>,
         current: Option<String>,
-        cx: &mut Context<Self>) -> Self {
+        cx: &mut Context<Self>,
+    ) -> Self {
         let input = cx.new(|cx| {
             TextInput::new(
                 "switcher",
@@ -136,10 +137,15 @@ impl Switcher {
         let mut list: Vec<Entry> = if needle.is_empty() {
             // The last rooms opened lead, then the usual list.
             let ids: Vec<&str> = self.rooms.iter().map(|room| room.id.as_str()).collect();
-            crate::view_model::recent_rooms::palette_order(&ids, &self.recent, self.current.as_deref(), 8)
-                .into_iter()
-                .map(Entry::Room)
-                .collect()
+            crate::view_model::recent_rooms::palette_order(
+                &ids,
+                &self.recent,
+                self.current.as_deref(),
+                8,
+            )
+            .into_iter()
+            .map(Entry::Room)
+            .collect()
         } else {
             self.rooms
                 .iter()
@@ -153,9 +159,12 @@ impl Switcher {
                 .collect()
         };
         list.extend(
-            crate::view_model::palette::search(crate::view_model::palette::actions(self.state), &needle)
-                .into_iter()
-                .map(Entry::Action),
+            crate::view_model::palette::search(
+                crate::view_model::palette::actions(self.state),
+                &needle,
+            )
+            .into_iter()
+            .map(Entry::Action),
         );
         // What the room, server or call you are in offers (typed to find: they would crowd the list).
         if !needle.is_empty() {
@@ -163,7 +172,14 @@ impl Switcher {
                 self.context
                     .iter()
                     .enumerate()
-                    .filter(|(_, e)| e.label.to_lowercase().contains(&needle) || crate::view_model::palette::fuzzy_score(&needle, &e.label.to_lowercase()).is_some())
+                    .filter(|(_, e)| {
+                        e.label.to_lowercase().contains(&needle)
+                            || crate::view_model::palette::fuzzy_score(
+                                &needle,
+                                &e.label.to_lowercase(),
+                            )
+                            .is_some()
+                    })
                     .map(|(i, _)| Entry::Context(i)),
             );
         }
@@ -183,7 +199,9 @@ impl Switcher {
                 cx.emit(SwitcherEvent::Room(id));
             }
             Some(Entry::Action(action)) => cx.emit(SwitcherEvent::Action(action.action)),
-            Some(Entry::Context(at)) => cx.emit(SwitcherEvent::Menu(self.context[*at].action.clone())),
+            Some(Entry::Context(at)) => {
+                cx.emit(SwitcherEvent::Menu(self.context[*at].action.clone()))
+            }
             Some(Entry::Setting(setting)) => cx.emit(SwitcherEvent::Setting(setting)),
             None => cx.emit(SwitcherEvent::Close),
         }
@@ -242,7 +260,10 @@ impl Render for Switcher {
             let (classes, text) = match entry {
                 Entry::Room(room) => ("switcher-item", self.rooms[*room].name.clone()),
                 Entry::Action(action) => ("switcher-item action", action.label.clone()),
-                Entry::Context(at) => ("switcher-item action context", self.context[*at].label.clone()),
+                Entry::Context(at) => (
+                    "switcher-item action context",
+                    self.context[*at].label.clone(),
+                ),
                 Entry::Setting(setting) => ("switcher-item", setting.label.to_owned()),
             };
             let classes = if active {
@@ -301,9 +322,15 @@ impl Render for Switcher {
                             .ml_auto()
                             .text_size(px(0.8 * theme::REM))
                             .text_color(rgb(theme::text_faint()))
-                            .child(crate::view_model::i18n::tf("Settings · %{page}", &[("page", &crate::view_model::i18n::t(setting.page.label()))]))
+                            .child(crate::view_model::i18n::tf(
+                                "Settings · %{page}",
+                                &[("page", &crate::view_model::i18n::t(setting.page.label()))],
+                            ))
                             .e2e("span", "kind")
-                            .text(crate::view_model::i18n::tf("Settings · %{page}", &[("page", &crate::view_model::i18n::t(setting.page.label()))])),
+                            .text(crate::view_model::i18n::tf(
+                                "Settings · %{page}",
+                                &[("page", &crate::view_model::i18n::t(setting.page.label()))],
+                            )),
                     ),
                 Entry::Context(at) => row
                     .child(icon(self.context[*at].icon, 16.0).text_color(rgb(theme::text_faint())))
@@ -324,16 +351,12 @@ impl Render for Switcher {
                             .text(action.label.clone()),
                     )
                     .child(
-                        div()
-                            .ml_auto()
-                            .flex()
-                            .gap(px(4.0))
-                            .children(
-                                action
-                                    .keys
-                                    .iter()
-                                    .map(|key| crate::dialogs::key_cap(*key, None)),
-                            ),
+                        div().ml_auto().flex().gap(px(4.0)).children(
+                            action
+                                .keys
+                                .iter()
+                                .map(|key| crate::dialogs::key_cap(*key, None)),
+                        ),
                     ),
             };
             let key = match entry {
@@ -473,12 +496,16 @@ impl crate::shell::Shell {
                         if this.rooms.iter().any(|r| &r.id == id && r.is_space) {
                             this.pick_scope(crate::model::Scope::Space(id.clone()), cx);
                         } else {
-                        // Scope first, so the sidebar follows the room.
-                        this.open_room_in_scope(id.clone(), cx);
+                            // Scope first, so the sidebar follows the room.
+                            this.open_room_in_scope(id.clone(), cx);
                         }
                     }
                     SwitcherEvent::Action(action) => this.run_palette_action(*action, cx),
-                    SwitcherEvent::Menu(action) => this.run_menu_action(action.clone(), crate::view_model::menu::MenuTarget::Other, cx),
+                    SwitcherEvent::Menu(action) => this.run_menu_action(
+                        action.clone(),
+                        crate::view_model::menu::MenuTarget::Other,
+                        cx,
+                    ),
                     SwitcherEvent::Setting(entry) => this.open_setting_entry(entry, cx),
                     SwitcherEvent::Close => {}
                 }
@@ -589,7 +616,10 @@ impl crate::shell::Shell {
             .as_ref()
             .and_then(|id| self.rooms.iter().find(|r| &r.id == id));
         if let Some(room) = room.filter(|r| !r.is_dm) {
-            found.extend(contextual(&room_menu(room, None), &format!("#{}", room.name)));
+            found.extend(contextual(
+                &room_menu(room, None),
+                &format!("#{}", room.name),
+            ));
         }
         // A DM: its Pin, Close, Mute and Mark as read, from the DM menu.
         if let Some(room) = room.filter(|r| r.is_dm)
@@ -605,7 +635,10 @@ impl crate::shell::Shell {
                 name: room.name.clone(),
                 user,
             };
-            found.extend(contextual_dm(&dm_menu(room, &state), &format!("@{}", room.name)));
+            found.extend(contextual_dm(
+                &dm_menu(room, &state),
+                &format!("@{}", room.name),
+            ));
         }
         if let crate::model::Scope::Space(id) = &self.scope
             && let Some(space) = self.rooms.iter().find(|r| &r.id == id)
@@ -661,7 +694,11 @@ impl crate::shell::Shell {
         // The voice channels of this list or server: join one by name (#314).
         let in_scope = crate::model::rooms_in_scope(&self.rooms, &self.scope);
         let in_call = self.calls.state.as_ref().map(|c| c.room_id.clone());
-        found.extend(crate::view_model::palette::join_voice(&in_scope, self.selected.as_ref(), in_call.as_ref()));
+        found.extend(crate::view_model::palette::join_voice(
+            &in_scope,
+            self.selected.as_ref(),
+            in_call.as_ref(),
+        ));
         // The call you are in: share your screen, and each person's mute and Hide video.
         if let Some(call) = &self.calls.state {
             found.extend(contextual_call(&call_menu(call.screen), "call"));

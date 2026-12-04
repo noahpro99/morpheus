@@ -18,7 +18,8 @@ impl Shell {
             return;
         };
         self.place_user = user.to_string();
-        self.recent_rooms = crate::view_model::recent_rooms::read(&crate::data_dir(), &self.place_user);
+        self.recent_rooms =
+            crate::view_model::recent_rooms::read(&crate::data_dir(), &self.place_user);
         // The room last open in each server, kept since the last run.
         for (key, room) in last_place::read_rooms(&crate::data_dir(), &self.place_user) {
             if let (Some(scope), Ok(room)) = (
@@ -71,9 +72,11 @@ impl Shell {
             return;
         }
         crate::view_model::recent_rooms::record(&mut self.recent_rooms, room.as_str());
-        if let Err(err) =
-            crate::view_model::recent_rooms::write(&crate::data_dir(), &self.place_user, &self.recent_rooms)
-        {
+        if let Err(err) = crate::view_model::recent_rooms::write(
+            &crate::data_dir(),
+            &self.place_user,
+            &self.recent_rooms,
+        ) {
             eprintln!("morpheus-desktop: recent rooms not kept: {err}");
         }
     }

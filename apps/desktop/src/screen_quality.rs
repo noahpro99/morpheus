@@ -4,8 +4,8 @@
 //! the data directory (`screen-quality.json`) for the next time. What the
 //! choices mean for the encoder is `morpheus_call::ScreenQuality`.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use gpui::{
     AnyElement, Context, IntoElement, MouseButton, Pixels, Point, anchored, deferred, div,
     prelude::*, px, rgb, rgba,
@@ -147,7 +147,11 @@ pub(crate) fn sound_switch<V: 'static>(
         .when(!on, |d| d.left(px(2.0)))
         .size(px(14.0))
         .rounded_full()
-        .bg(rgb(theme::on(if on { theme::green() } else { theme::text_faint() })));
+        .bg(rgb(theme::on(if on {
+            theme::green()
+        } else {
+            theme::text_faint()
+        })));
     let switch = div()
         .relative()
         .flex_none()

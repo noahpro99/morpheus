@@ -5,14 +5,14 @@
 //! what Enter sends) is in `view_model::composer`; this draws it and wires
 //! the text box's events to the room's timeline handle.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use gpui::{
     AnyElement, Context, ElementId, Entity, ExternalPaths, FontWeight, Image, ImageFormat,
-    IntoElement, MouseButton, ObjectFit, PathPromptOptions, Render, StyledImage as _, Window, div, img,
-    prelude::*, px, relative, rgb, rgba,
+    IntoElement, MouseButton, ObjectFit, PathPromptOptions, Render, StyledImage as _, Window, div,
+    img, prelude::*, px, relative, rgb, rgba,
 };
 use morpheus_core::{Member, Message, OwnedRoomId, Session, TimelineHandle};
 
@@ -98,7 +98,10 @@ static KNOWN: std::sync::Mutex<Option<(OwnedRoomId, crate::view_model::permissio
 /// The open room's power levels, when they are `room`'s.
 pub fn known_powers(room: &OwnedRoomId) -> Option<crate::view_model::permissions::Powers> {
     let known = KNOWN.lock().ok()?;
-    known.as_ref().filter(|(known, _)| known == room).map(|(_, p)| p.clone())
+    known
+        .as_ref()
+        .filter(|(known, _)| known == room)
+        .map(|(_, p)| p.clone())
 }
 
 /// Whether the open room lets this person react (true while not known).
@@ -179,7 +182,9 @@ impl Composer {
         // The box is looked at every second, and when the room is closed: what changed (by typing, or by a paste, a pick, a script) is the draft.
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(1))
+                    .await;
                 if this.update(cx, |this, cx| this.keep_draft(cx)).is_err() {
                     break;
                 }
@@ -389,7 +394,10 @@ impl Composer {
             return;
         }
         if let Some((user, room)) = self.draft_key() {
-            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
             crate::view_model::drafts::put(&crate::data_dir(), &user, &room, &self.draft(cx), now);
         }
     }
@@ -631,7 +639,11 @@ impl Composer {
             if tile.spoiler && !tile.name.starts_with("SPOILER_") {
                 tile.name = format!("SPOILER_{}", tile.name);
             } else if !tile.spoiler && tile.name.starts_with("SPOILER_") {
-                tile.name = tile.name.strip_prefix("SPOILER_").unwrap_or(&tile.name).to_string();
+                tile.name = tile
+                    .name
+                    .strip_prefix("SPOILER_")
+                    .unwrap_or(&tile.name)
+                    .to_string();
             }
         }
         self.state.toggle_spoiler(id);
@@ -733,7 +745,10 @@ impl Composer {
                                 .child(sender_name.clone()),
                         )
                         .e2e("span", "banner-label")
-                        .text(crate::view_model::i18n::tf("Replying to %{name}", &[("name", &sender_name.to_string())]))
+                        .text(crate::view_model::i18n::tf(
+                            "Replying to %{name}",
+                            &[("name", &sender_name.to_string())],
+                        ))
                         .into_any_element(),
                     Some(summary.clone()),
                 )
@@ -866,12 +881,7 @@ impl Composer {
                             this.toggle_spoiler(id, cx);
                         }),
                     )
-                    .child(
-                        div()
-                            .relative()
-                            .child(picture)
-                            .children(spoiler_badge),
-                    )
+                    .child(div().relative().child(picture).children(spoiler_badge))
                     .child(
                         div()
                             .truncate()
@@ -893,16 +903,37 @@ impl Composer {
                             .justify_center()
                             .rounded_full()
                             .bg(theme::fill_elevated())
-                            .text_color(if tile.spoiler { rgb(theme::accent()) } else { rgb(theme::text_muted()) })
+                            .text_color(if tile.spoiler {
+                                rgb(theme::accent())
+                            } else {
+                                rgb(theme::text_muted())
+                            })
                             .shadow_sm()
                             .cursor_pointer()
                             .hover(|s| s.bg(rgba(theme::bg_hover())))
-                            .child(crate::icons::icon_inherit(if tile.spoiler { "eye-off" } else { "eye" }, 14.0))
+                            .child(crate::icons::icon_inherit(
+                                if tile.spoiler { "eye-off" } else { "eye" },
+                                14.0,
+                            ))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.toggle_spoiler(id, cx);
                             }))
-                            .e2e("button", if tile.spoiler { "toggle-spoiler active" } else { "toggle-spoiler" })
-                            .attr("title", if tile.spoiler { t("Unmark as spoiler") } else { t("Mark as spoiler") }),
+                            .e2e(
+                                "button",
+                                if tile.spoiler {
+                                    "toggle-spoiler active"
+                                } else {
+                                    "toggle-spoiler"
+                                },
+                            )
+                            .attr(
+                                "title",
+                                if tile.spoiler {
+                                    t("Unmark as spoiler")
+                                } else {
+                                    t("Mark as spoiler")
+                                },
+                            ),
                     )
                     .child(
                         div()
@@ -919,7 +950,10 @@ impl Composer {
                             .text_color(rgb(theme::text_muted()))
                             .shadow_sm()
                             .cursor_pointer()
-                            .hover(|s| s.bg(rgb(theme::danger())).text_color(rgb(theme::on_danger())))
+                            .hover(|s| {
+                                s.bg(rgb(theme::danger()))
+                                    .text_color(rgb(theme::on_danger()))
+                            })
                             .child(crate::icons::icon_inherit("x", 14.0))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.state.remove(id);
@@ -928,7 +962,13 @@ impl Composer {
                             }))
                             .e2e("button", "remove-attachment")
                             .attr("title", "Remove")
-                            .attr("aria-label", crate::view_model::i18n::tf("Remove %{name}", &[("name", &tile.name.to_string())])),
+                            .attr(
+                                "aria-label",
+                                crate::view_model::i18n::tf(
+                                    "Remove %{name}",
+                                    &[("name", &tile.name.to_string())],
+                                ),
+                            ),
                     )
                     .e2e("div", "composer-attachment")
                     .attr("title", tile.name.clone()),
@@ -1211,7 +1251,10 @@ fn tool_button(
         .tip(title.to_owned())
         .e2e("button", classes)
         .attr("title", title)
-        .attr("radius", theme::radius_attr(theme::inner_radius(theme::BAR_R, side_pad())));
+        .attr(
+            "radius",
+            theme::radius_attr(theme::inner_radius(theme::BAR_R, side_pad())),
+        );
     if enabled {
         tagged
     } else {
@@ -1309,7 +1352,9 @@ impl Render for Composer {
                     .shape_line(gpui::SharedString::from(label.clone()), size, &[run], None)
                     .width;
                 let width = f32::from(width).ceil() + 1.0;
-                Some(row.map_or(width, |row| width.min((row - tools_width() - 6.0 - 40.0).max(0.0))))
+                Some(row.map_or(width, |row| {
+                    width.min((row - tools_width() - 6.0 - 40.0).max(0.0))
+                }))
             }
             _ => None,
         };
@@ -1324,15 +1369,19 @@ impl Render for Composer {
             .child(slot(attach))
             .child(self.input_box(label_w.map_or(0.0, |w| w + 6.0)))
             .children(vim_label.map(|label| {
-                slot(div()
-                    .flex_none()
-                    .when_some(label_w.filter(|_| self.row_width.is_some()), |d, w| d.w(px(w)).overflow_hidden())
-                    .text_size(rem(0.7))
-                    .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(rgb(theme::text_faint()))
-                    .child(label.clone())
-                    .e2e("span", "vim-mode")
-                    .text(label))
+                slot(
+                    div()
+                        .flex_none()
+                        .when_some(label_w.filter(|_| self.row_width.is_some()), |d, w| {
+                            d.w(px(w)).overflow_hidden()
+                        })
+                        .text_size(rem(0.7))
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(rgb(theme::text_faint()))
+                        .child(label.clone())
+                        .e2e("span", "vim-mode")
+                        .text(label),
+                )
             }))
             .child(slot(emoji));
         // The buttons sit at the bottom edge whatever the text does, each in a slot of

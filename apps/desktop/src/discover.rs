@@ -8,8 +8,8 @@
 //! Alt+Left, the mouse's back button) returns to where it was opened from.
 //! What a row says and how results merge is `view_model::discover`.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::collections::HashSet;
 
 use gpui::{
@@ -83,12 +83,24 @@ impl Discover {
             .unwrap_or_default();
         let dirs = Directories::new(&home, saved.as_ref());
         let server_input = cx.new(|cx| {
-            TextInput::new("discover-server", "Add a server, e.g. matrix.org", false, "", cx)
-                .framed()
+            TextInput::new(
+                "discover-server",
+                "Add a server, e.g. matrix.org",
+                false,
+                "",
+                cx,
+            )
+            .framed()
         });
         let search = cx.new(|cx| {
-            TextInput::new("discover-search", "Search public rooms and spaces", false, "", cx)
-                .framed()
+            TextInput::new(
+                "discover-search",
+                "Search public rooms and spaces",
+                false,
+                "",
+                cx,
+            )
+            .framed()
         });
         cx.subscribe(&search, |this, _, _: &Changed, cx| {
             // Wait for the typing to pause: one search, not one per key.
@@ -105,18 +117,22 @@ impl Discover {
             })
             .detach();
         })
-            .detach();
+        .detach();
         cx.subscribe(&server_input, |this, _, _: &Submit, cx| {
             let typed = this.server_input.read(cx).value().to_owned();
             match vm::normalise_server(&typed) {
                 Some(server) => {
                     this.input_error = None;
                     this.dirs.add(&server);
-                    this.server_input.update(cx, |input, cx| input.set_value("", cx));
+                    this.server_input
+                        .update(cx, |input, cx| input.set_value("", cx));
                     this.chosen(cx);
                 }
                 None => {
-                    this.input_error = Some(crate::view_model::i18n::tf("\"%{name}\" is not a server name", &[("name", typed.trim())]));
+                    this.input_error = Some(crate::view_model::i18n::tf(
+                        "\"%{name}\" is not a server name",
+                        &[("name", typed.trim())],
+                    ));
                     cx.notify();
                 }
             }
@@ -168,7 +184,13 @@ impl Discover {
         cx.notify();
     }
 
-    fn ask(&mut self, generation: u64, server: String, since: Option<String>, cx: &mut Context<Self>) {
+    fn ask(
+        &mut self,
+        generation: u64,
+        server: String,
+        since: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         let term = self.search.read(cx).value().to_owned();
         let own = (server != self.home).then(|| server.clone());
         let asking = self.session.public_rooms(own, term, since);
@@ -285,7 +307,10 @@ impl Discover {
                 .text(name.clone()),
         );
         let size = if room.is_space {
-            crate::view_model::i18n::tf("Space, %{members}", &[("members", &vm::members_line(room))])
+            crate::view_model::i18n::tf(
+                "Space, %{members}",
+                &[("members", &vm::members_line(room))],
+            )
         } else {
             vm::members_line(room)
         };
@@ -362,7 +387,10 @@ impl Discover {
     fn chip(&self, server: &str, cx: &mut Context<Self>) -> AnyElement {
         let target = server.to_owned();
         let on = self.dirs.is_on(server);
-        let failed = on.then(|| self.results.error_of(server)).flatten().is_some();
+        let failed = on
+            .then(|| self.results.error_of(server))
+            .flatten()
+            .is_some();
         let loading = on
             && self
                 .results
@@ -582,8 +610,10 @@ impl crate::shell::Shell {
             this.open_pending_dm(cx);
         })
         .detach();
-        cx.subscribe(&page, |this, _, _: &JoinAddress, cx| this.open_join_address(cx))
-            .detach();
+        cx.subscribe(&page, |this, _, _: &JoinAddress, cx| {
+            this.open_join_address(cx)
+        })
+        .detach();
         cx.subscribe(&page, |this, _, look: &Preview, cx| {
             let room = morpheus_core::LinkedRoom {
                 room_id: look.0.room_id.clone(),

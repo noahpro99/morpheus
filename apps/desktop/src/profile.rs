@@ -6,8 +6,8 @@
 //! its "…" opens a menu (the full profile, share, invite, block, report,
 //! copy), and the shield opens the mod view.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{sync::Arc, time::Duration};
 
 use gpui::{
@@ -118,7 +118,10 @@ impl ProfileCard {
         let message = cx.new(|cx| {
             TextInput::new(
                 "message",
-                &crate::view_model::i18n::tf("Message @%{name}", &[("name", &crate::streamer::name(&name))]),
+                &crate::view_model::i18n::tf(
+                    "Message @%{name}",
+                    &[("name", &crate::streamer::name(&name))],
+                ),
                 false,
                 "",
                 cx,

@@ -1,8 +1,8 @@
 //! The Acknowledgements dialog (`crates/ui/src/components/about.rs`),
 //! opened from the tray menu.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use gpui::{
     AnyElement, Context, FocusHandle, FontWeight, SharedString, Window, div, prelude::*, px, rgb,
 };
@@ -22,7 +22,10 @@ pub fn render(
     close: impl Fn(&mut Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
     let list = crates();
-    let header = crate::view_model::i18n::tf("Open-source libraries (%{count})", &[("count", &list.len().to_string())]);
+    let header = crate::view_model::i18n::tf(
+        "Open-source libraries (%{count})",
+        &[("count", &list.len().to_string())],
+    );
     let boxed = dialog_box()
         .id("about-dialog")
         .track_focus(focus)

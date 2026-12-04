@@ -3,8 +3,8 @@
 //! start of the room and placeholders. Classes and attributes are the
 //! Dioxus app's (`crates/ui/src/components/timeline.rs`) so tests find them.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc};
 
 use gpui::{
@@ -164,7 +164,11 @@ fn runs_hovering(para: &Para, base: Base, hover: Option<&Range<usize>>) -> Vec<T
                 font: f,
                 color: hsla(color),
                 background_color: if is_spoiler {
-                    Some(hsla(if is_hovered { theme::bg_hover() } else { theme::bg_elevated() }))
+                    Some(hsla(if is_hovered {
+                        theme::bg_hover()
+                    } else {
+                        theme::bg_elevated()
+                    }))
                 } else if style.code {
                     Some(hsla(theme::bg_input()))
                 } else {
@@ -189,7 +193,13 @@ fn runs_hovering(para: &Para, base: Base, hover: Option<&Range<usize>>) -> Vec<T
 /// One paragraph as text; with links, clickable ones, the one under the
 /// pointer underlined (gpui shapes text before it knows where the pointer
 /// is, so the hover is tracked here and the runs restyled).
-fn para_el(para: &Para, key: &str, scope: Option<&str>, base: Base, links: &LinkHandler) -> AnyElement {
+fn para_el(
+    para: &Para,
+    key: &str,
+    scope: Option<&str>,
+    base: Base,
+    links: &LinkHandler,
+) -> AnyElement {
     if !para.emotes().is_empty() {
         return emote_para_el(para, key, base, links);
     }
@@ -198,11 +208,14 @@ fn para_el(para: &Para, key: &str, scope: Option<&str>, base: Base, links: &Link
         let source = SharedString::from(para.text.clone());
         let text = StyledText::new(source.clone()).with_runs(runs(para, base));
         return match scope {
-            Some(scope) => crate::selection::SelectableText::new(scope, &source, text).into_any_element(),
+            Some(scope) => {
+                crate::selection::SelectableText::new(scope, &source, text).into_any_element()
+            }
             None => text.into_any_element(),
         };
     }
-    let part = scope.map(|scope| crate::selection::Part::new(scope, &SharedString::from(para.text.clone())));
+    let part = scope
+        .map(|scope| crate::selection::Part::new(scope, &SharedString::from(para.text.clone())));
     let para = para.clone();
     let links = links.clone();
     let key = key.to_owned();
@@ -255,7 +268,6 @@ fn para_el(para: &Para, key: &str, scope: Option<&str>, base: Base, links: &Link
     }
     .into_any_element()
 }
-
 
 /// How tall a custom emoji is drawn beside text, and when it is all there
 /// is in a paragraph (a few of them alone): bigger.
@@ -727,21 +739,21 @@ fn reactions_el(
                     .into_any_element()
             };
             chip.child(key_el)
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(count.clone())
-                    .e2e("span", "reaction-count")
-                    .text(count),
-            )
-            .e2e(
-                "button",
-                if reaction.mine {
-                    "reaction mine"
-                } else {
-                    "reaction"
-                },
-            )
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(count.clone())
+                        .e2e("span", "reaction-count")
+                        .text(count),
+                )
+                .e2e(
+                    "button",
+                    if reaction.mine {
+                        "reaction mine"
+                    } else {
+                        "reaction"
+                    },
+                )
         }))
         .e2e("div", "reactions")
 }
@@ -944,9 +956,11 @@ fn attachment_card(
             .text(t("Download"))
             .into_any_element(),
         Some(Download::Downloading) => status("Downloading…".into(), false, None),
-        Some(Download::Saved(path)) => {
-            status(crate::view_model::i18n::tf("Saved to %{path}", &[("path", &path.to_string())]), false, Some(path.clone()))
-        }
+        Some(Download::Saved(path)) => status(
+            crate::view_model::i18n::tf("Saved to %{path}", &[("path", &path.to_string())]),
+            false,
+            Some(path.clone()),
+        ),
         Some(Download::Failed(message)) => status(message.clone(), true, None),
     };
     div()
@@ -1128,7 +1142,9 @@ fn image_el(
             let mut el = base
                 .cursor_pointer()
                 .when_some(open, |el, (actions, key)| {
-                    el.on_click(move |_, window, cx| actions(RowAction::OpenImage, &key, window, cx))
+                    el.on_click(move |_, window, cx| {
+                        actions(RowAction::OpenImage, &key, window, cx)
+                    })
                 })
                 .child(
                     img(crate::media::drawn(image))
@@ -1183,7 +1199,14 @@ fn image_el(
                     .justify_center()
                     .child(body.to_owned()),
             )
-            .e2e("div", if is_spoiler { "image placeholder spoiler" } else { "image placeholder" })
+            .e2e(
+                "div",
+                if is_spoiler {
+                    "image placeholder spoiler"
+                } else {
+                    "image placeholder"
+                },
+            )
             .attr("alt", body)
             .text(body),
     };
@@ -1422,7 +1445,12 @@ fn body_el(
                 row.message.state_who.as_deref(),
             ));
         }
-        MessageKind::Unsupported(what) => return muted_body(&crate::view_model::i18n::tf("Unsupported: %{what}", &[("what", &what.to_string())])),
+        MessageKind::Unsupported(what) => {
+            return muted_body(&crate::view_model::i18n::tf(
+                "Unsupported: %{what}",
+                &[("what", &what.to_string())],
+            ));
+        }
         MessageKind::ProfileChange | MessageKind::CallPlumbing => return div().into_any_element(),
     };
     let blocks = crate::streamer::pills(&row.blocks);
@@ -1434,7 +1462,9 @@ fn body_el(
     // A very long message is drawn collapsed, with a bar that opens it full
     // screen (#104); where nothing can be opened (the thread panel) it is whole.
     match (actions, crate::view_model::long_message::collapse(&blocks)) {
-        (Some(actions), Some(collapse)) => collapsed_el(body.text(text), collapse.shown, key, actions),
+        (Some(actions), Some(collapse)) => {
+            collapsed_el(body.text(text), collapse.shown, key, actions)
+        }
         _ => body.text(text).into_any_element(),
     }
 }
@@ -1465,7 +1495,10 @@ fn collapsed_el(
                         .h(rem(3.0))
                         .bg(gpui::linear_gradient(
                             180.0,
-                            gpui::linear_color_stop(rgba(theme::alpha(theme::bg_chat(), 0x00)), 0.0),
+                            gpui::linear_color_stop(
+                                rgba(theme::alpha(theme::bg_chat(), 0x00)),
+                                0.0,
+                            ),
                             gpui::linear_color_stop(theme::fill_chat(), 1.0),
                         )),
                 ),
@@ -1597,7 +1630,11 @@ fn actions_bar(m: &Message, group: SharedString, actions: &ActionHandler) -> Any
         .group_hover(group, |s| s.opacity(1.0));
     let uid = m.unique_id.as_str();
     // Reactions the channel does not allow this person are not offered.
-    let reactions: &[&str] = if crate::composer::may_react() { &QUICK_REACTIONS } else { &[] };
+    let reactions: &[&str] = if crate::composer::may_react() {
+        &QUICK_REACTIONS
+    } else {
+        &[]
+    };
     for key in reactions.iter().copied() {
         bar = bar.child(action_button(
             format!("react-{uid}-{key}").into(),
@@ -1760,7 +1797,11 @@ pub fn message_el(
 
     // A membership or state change: a quiet line, or a card for calls (#665).
     if let MessageKind::State(text) = &m.kind {
-        let is_call = m.call.is_some() || matches!(m.state_kind, Some(StateKind::CallStarted | StateKind::CallEnded));
+        let is_call = m.call.is_some()
+            || matches!(
+                m.state_kind,
+                Some(StateKind::CallStarted | StateKind::CallEnded)
+            );
         let text = &crate::streamer::state_line(text, m.state_who.as_deref());
         use crate::view_model::state_lines::{self, Tone};
         let look = state_lines::icon(m.state_kind);
@@ -1772,7 +1813,11 @@ pub fn message_el(
         let class = state_lines::StateIcon::class(m.state_kind);
 
         if is_call {
-            let is_ended = m.call.as_ref().map(|c| c.ended).unwrap_or(m.state_kind == Some(StateKind::CallEnded));
+            let is_ended = m
+                .call
+                .as_ref()
+                .map(|c| c.ended)
+                .unwrap_or(m.state_kind == Some(StateKind::CallEnded));
             let sender_name = crate::streamer::name(
                 &pics
                     .nickname
@@ -1780,11 +1825,18 @@ pub fn message_el(
                     .unwrap_or_else(|| m.sender_name.clone()),
             );
             let time_str = when(&row);
-            let icon_tone = if is_ended { theme::text_muted() } else { theme::ok() };
+            let icon_tone = if is_ended {
+                theme::text_muted()
+            } else {
+                theme::ok()
+            };
             let display_text = if let Some(call) = &m.call {
                 if call.ended {
                     if let Some(dur) = &call.duration {
-                        crate::view_model::i18n::tf("Call ended · lasted %{duration}", &[("duration", dur)])
+                        crate::view_model::i18n::tf(
+                            "Call ended · lasted %{duration}",
+                            &[("duration", dur)],
+                        )
                     } else {
                         crate::view_model::i18n::t("Call ended")
                     }
@@ -2381,17 +2433,18 @@ fn invite_embed(row: &MessageRow, links: &LinkHandler) -> Option<AnyElement> {
     if !matches!(row.message.kind, MessageKind::Text { .. }) {
         return None;
     }
-    let (name, url) = row.blocks.iter().find_map(|block| match block {
-        Block::Para(para) => para.links().into_iter().find_map(|(range, url)| {
-            match morpheus_core::parse_matrix_link(&url) {
-                Some(morpheus_core::MatrixLink::Room { event: None, .. }) => {
-                    Some((para.text[range].to_owned(), url))
+    let (name, url) =
+        row.blocks.iter().find_map(|block| match block {
+            Block::Para(para) => para.links().into_iter().find_map(|(range, url)| {
+                match morpheus_core::parse_matrix_link(&url) {
+                    Some(morpheus_core::MatrixLink::Room { event: None, .. }) => {
+                        Some((para.text[range].to_owned(), url))
+                    }
+                    _ => None,
                 }
-                _ => None,
-            }
-        }),
-        _ => None,
-    })?;
+            }),
+            _ => None,
+        })?;
     let open = links.clone();
     let target = url.to_string();
     Some(

@@ -7,12 +7,12 @@
 
 use std::sync::Arc;
 
+use crate::view_model::i18n::ts;
 use gpui::{
     AnyElement, ClickEvent, Context, EventEmitter, FocusHandle, FontWeight, Image, IntoElement,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ObjectFit, Render, ScrollWheelEvent,
     StyledImage as _, Window, deferred, div, img, prelude::*, px, rgb, rgba,
 };
-use crate::view_model::i18n::ts;
 use morpheus_core::{MediaRef, Session};
 
 use crate::{
@@ -277,11 +277,15 @@ impl Lightbox {
     /// Copy image: the picture shown onto the clipboard.
     fn copy_image(&mut self, cx: &mut Context<Self>) {
         self.menu = None;
-        let Some(image) = self.images.get(self.index) else { return };
+        let Some(image) = self.images.get(self.index) else {
+            return;
+        };
         media::copy_to_clipboard(&self.session, image.media.clone(), cx, |_, copied, cx| {
-            cx.emit(Say(
-                if copied { crate::view_model::i18n::t("Image copied") } else { crate::view_model::i18n::t("Could not copy the image") },
-            ))
+            cx.emit(Say(if copied {
+                crate::view_model::i18n::t("Image copied")
+            } else {
+                crate::view_model::i18n::t("Could not copy the image")
+            }))
         });
         cx.notify();
     }
@@ -301,7 +305,12 @@ impl Lightbox {
             })
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.copy_image(cx)))
             .child(crate::icons::icon_inherit("copy", 16.0))
-            .child(div().child(label.clone()).e2e("span", "menu-label").text(label))
+            .child(
+                div()
+                    .child(label.clone())
+                    .e2e("span", "menu-label")
+                    .text(label),
+            )
             .e2e("div", "context-item");
         let panel = div()
             .id("lightbox-menu")
@@ -455,7 +464,11 @@ impl Render for Lightbox {
         }
         let boxed = div()
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(crate::dialogs::modal_close_at(-36.0, -8.0, cx.listener(|_, _: &ClickEvent, _, cx| cx.emit(Closed))))
+            .child(crate::dialogs::modal_close_at(
+                -36.0,
+                -8.0,
+                cx.listener(|_, _: &ClickEvent, _, cx| cx.emit(Closed)),
+            ))
             .child(row)
             .when(zoom <= 1.001, |d| {
                 d.child(
@@ -600,8 +613,10 @@ impl crate::shell::Shell {
         let viewer = cx.new(|cx| Lightbox::new(session, images, index, cx));
         cx.subscribe(&viewer, |this, _, _: &Closed, cx| this.dialog_close(cx))
             .detach();
-        cx.subscribe(&viewer, |this, _, say: &Say, cx| this.toast(say.0.clone(), cx))
-            .detach();
+        cx.subscribe(&viewer, |this, _, say: &Say, cx| {
+            this.toast(say.0.clone(), cx)
+        })
+        .detach();
         self.dialog_open(crate::dialogs::Dialog::Lightbox(viewer), cx);
     }
 }

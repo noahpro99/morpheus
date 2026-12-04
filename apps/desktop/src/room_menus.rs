@@ -304,7 +304,11 @@ impl Shell {
             MenuAction::Leave(room, name) => {
                 // No "are you sure": it goes from the list now, undoable a moment.
                 self.hidden_rooms.insert(room.to_string());
-                self.undoable(&crate::view_model::i18n::tf("Left #%{name}", &[("name", &name.to_string())]), PendingUndo::Leave(room), cx);
+                self.undoable(
+                    &crate::view_model::i18n::tf("Left #%{name}", &[("name", &name.to_string())]),
+                    PendingUndo::Leave(room),
+                    cx,
+                );
             }
             MenuAction::Favorite(room, favorite) => {
                 if let Some(session) = session {
@@ -450,9 +454,7 @@ impl Shell {
             MenuAction::ApplyTheme(text) => {
                 self.open_settings(crate::view_model::keys::SettingsFocus::Appearance, cx);
                 if let Some(settings) = &self.settings {
-                    settings.update(cx, |settings, cx| {
-                        settings.show_theme_code(&text, cx)
-                    });
+                    settings.update(cx, |settings, cx| settings.show_theme_code(&text, cx));
                 }
             }
             // The rest is for messages.
@@ -472,7 +474,12 @@ impl Shell {
                 self.press_screen(on, at, cx)
             }
             MenuAction::JoinVoice(room) => {
-                let name = self.rooms.iter().find(|r| r.id == room).map(|r| r.name.clone()).unwrap_or_default();
+                let name = self
+                    .rooms
+                    .iter()
+                    .find(|r| r.id == room)
+                    .map(|r| r.name.clone())
+                    .unwrap_or_default();
                 self.open_room_now(room.clone(), cx);
                 self.join_call(room, name, cx)
             }
@@ -718,7 +725,11 @@ impl Shell {
 
 impl Shell {
     /// Switches to a theme (and drops a custom colour), keeps the choice.
-    pub fn choose_theme(&mut self, theme: crate::view_model::settings::Theme, cx: &mut Context<Self>) {
+    pub fn choose_theme(
+        &mut self,
+        theme: crate::view_model::settings::Theme,
+        cx: &mut Context<Self>,
+    ) {
         crate::theme::set(theme);
         cx.refresh_windows();
         self.prefs.set_theme(theme);

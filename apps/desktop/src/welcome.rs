@@ -5,8 +5,8 @@
 //! Which servers have been welcomed is kept in `welcomed_servers.json` in the
 //! data directory (`view_model::last_place`).
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use gpui::{AnyElement, Context, FontWeight, IntoElement, div, prelude::*, px, rgb};
 use morpheus_core::{OwnedRoomId, RoomSummary, SpaceRoom};
 
@@ -79,7 +79,11 @@ impl Shell {
 
     /// Fills the chat area with the server's welcome screen.
     pub fn show_welcome(&mut self, space: OwnedRoomId, cx: &mut Context<Self>) {
-        if self.welcome_members.as_ref().is_none_or(|(room, _)| room != &space) {
+        if self
+            .welcome_members
+            .as_ref()
+            .is_none_or(|(room, _)| room != &space)
+        {
             let members = self.new_members_view(space.clone(), cx);
             self.welcome_members = Some((space.clone(), members));
         }
@@ -160,10 +164,16 @@ fn row(
         .child(crate::room_list::channel_glyph(voice))
         .child(div().flex_1().min_w_0().child(label))
         .children(has_topic.then(|| {
-            let tip = if open { ts("Collapse the description") } else { ts("Show the full description") };
+            let tip = if open {
+                ts("Collapse the description")
+            } else {
+                ts("Show the full description")
+            };
             let toggled = key.clone();
             div()
-                .id(gpui::SharedString::from(format!("welcome-topic-toggle-{key}")))
+                .id(gpui::SharedString::from(format!(
+                    "welcome-topic-toggle-{key}"
+                )))
                 .flex_none()
                 .size(px(24.0))
                 .flex()
@@ -188,7 +198,14 @@ fn row(
                 .attr("title", tip)
         }))
         .child(status)
-        .e2e("div", if voice { "welcome-channel voice" } else { "welcome-channel" })
+        .e2e(
+            "div",
+            if voice {
+                "welcome-channel voice"
+            } else {
+                "welcome-channel"
+            },
+        )
         .text(name.to_owned())
         .into_any_element()
 }
@@ -298,7 +315,10 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>, space: &RoomSummary) -> An
                 .mt(px(4.0))
                 .text_size(px(1.5 * theme::REM))
                 .font_weight(FontWeight::BOLD)
-                .child(crate::view_model::i18n::tf("Welcome to %{name}", &[("name", &space.name)]))
+                .child(crate::view_model::i18n::tf(
+                    "Welcome to %{name}",
+                    &[("name", &space.name)],
+                ))
                 .e2e("h2", "")
                 .text(space.name.clone()),
         )

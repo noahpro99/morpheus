@@ -114,23 +114,25 @@ pub(crate) fn crop_view<T: 'static>(
                 }
             }),
         )
-        .on_mouse_move(cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
-            let Some(picked) = get(this) else {
-                return;
-            };
-            if event.pressed_button != Some(MouseButton::Left) {
-                picked.drag = None;
-                return;
-            }
-            if let Some(last) = picked.drag {
-                let moved = event.position - last;
-                picked
-                    .crop
-                    .pan_by(f32::from(moved.x), f32::from(moved.y), CROP_FRAME);
-                picked.drag = Some(event.position);
-                cx.notify();
-            }
-        }))
+        .on_mouse_move(
+            cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
+                let Some(picked) = get(this) else {
+                    return;
+                };
+                if event.pressed_button != Some(MouseButton::Left) {
+                    picked.drag = None;
+                    return;
+                }
+                if let Some(last) = picked.drag {
+                    let moved = event.position - last;
+                    picked
+                        .crop
+                        .pan_by(f32::from(moved.x), f32::from(moved.y), CROP_FRAME);
+                    picked.drag = Some(event.position);
+                    cx.notify();
+                }
+            }),
+        )
         .on_mouse_up(
             MouseButton::Left,
             cx.listener(move |this, _: &gpui::MouseUpEvent, _, _| {
@@ -147,15 +149,17 @@ pub(crate) fn crop_view<T: 'static>(
                 }
             }),
         )
-        .on_scroll_wheel(cx.listener(move |this, event: &gpui::ScrollWheelEvent, _, cx| {
-            if let Some(picked) = get(this) {
-                // Wheel up zooms in.
-                let up = f32::from(event.delta.pixel_delta(px(20.0)).y);
-                picked.crop.zoom_by((up * 0.005).exp());
-                cx.notify();
-            }
-            cx.stop_propagation();
-        }))
+        .on_scroll_wheel(
+            cx.listener(move |this, event: &gpui::ScrollWheelEvent, _, cx| {
+                if let Some(picked) = get(this) {
+                    // Wheel up zooms in.
+                    let up = f32::from(event.delta.pixel_delta(px(20.0)).y);
+                    picked.crop.zoom_by((up * 0.005).exp());
+                    cx.notify();
+                }
+                cx.stop_propagation();
+            }),
+        )
         .e2e("div", "crop-frame")
         .attr("data-zoom", format!("{:.2}", crop.zoom()))
         .attr("data-crop", format!("{:?}", crop.source_rect()));

@@ -6,14 +6,14 @@
 //! closed DMs, the room and server menus, drag to reorder, the create-room
 //! dialog.
 
+use crate::view_model::i18n::t;
 use crate::view_model::i18n::ts;
 use crate::view_model::rail_drag;
-use crate::view_model::i18n::t;
 use std::collections::HashSet;
 
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, Context, FontWeight, IntoElement, MouseButton, Stateful, Div, div,
-    prelude::*, px, rgb,
+    Animation, AnimationExt as _, AnyElement, Context, Div, FontWeight, IntoElement, MouseButton,
+    Stateful, div, prelude::*, px, rgb,
 };
 use morpheus_core::{OwnedRoomId, RoomSummary, SpaceRoom};
 
@@ -226,12 +226,26 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     for (id, name, members) in &found.categories {
         // A category you can edit shows when empty too: a channel can be dropped in.
         let can_edit = reorder.is_some()
-            && shell.rooms.iter().any(|r| &r.id == id && r.can_edit_children);
+            && shell
+                .rooms
+                .iter()
+                .any(|r| &r.id == id && r.can_edit_children);
         if members.is_empty() && reorder.is_none() {
             continue;
         }
-        let next_header = shown.iter().position(|s| *s == id).and_then(|at| shown.get(at + 1)).copied();
-        list = list.child(category_header(shell, cx, id, name, reorder.as_ref(), next_header));
+        let next_header = shown
+            .iter()
+            .position(|s| *s == id)
+            .and_then(|at| shown.get(at + 1))
+            .copied();
+        list = list.child(category_header(
+            shell,
+            cx,
+            id,
+            name,
+            reorder.as_ref(),
+            next_header,
+        ));
         for (i, room) in members.iter().enumerate() {
             let next = members.get(i + 1).map(|r| &r.id);
             list = list.child(row(shell, cx, room, can_edit.then_some(id), next));
@@ -303,7 +317,10 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .relative()
         .e2e("aside", "sidebar")
         .attr("data-bg", format!("{:06x}", theme::bg_sidebar()))
-        .attr("data-alpha", theme::alpha_of(theme::fill_sidebar()).to_string())
+        .attr(
+            "data-alpha",
+            theme::alpha_of(theme::fill_sidebar()).to_string(),
+        )
         .attr("data-radius-tl", theme::RADIUS_LG.to_string())
 }
 
@@ -387,7 +404,10 @@ fn corner_notch() -> impl IntoElement {
         )
         .e2e("div", "sidebar-notch")
         .attr("data-bg", format!("{:06x}", theme::bg_rail()))
-        .attr("data-alpha", theme::alpha_of(theme::fill_rail()).to_string())
+        .attr(
+            "data-alpha",
+            theme::alpha_of(theme::fill_rail()).to_string(),
+        )
 }
 
 /// The rooms of `scope` in the order the sidebar draws them (the Friends
@@ -439,13 +459,19 @@ fn friends_row(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             })
         })
         .on_click(cx.listener(|this, _, _, cx| this.open_friends(cx)))
-        .child(div().w(px(32.0)).flex_none().flex().items_center().justify_center().child(
-            icon("users", 22.0).text_color(rgb(if selected {
-                theme::text()
-            } else {
-                theme::text_muted()
-            })),
-        ))
+        .child(
+            div()
+                .w(px(32.0))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("users", 22.0).text_color(rgb(if selected {
+                    theme::text()
+                } else {
+                    theme::text_muted()
+                }))),
+        )
         .child(
             div()
                 .flex_1()
@@ -530,25 +556,45 @@ fn row(
     next: Option<&OwnedRoomId>,
 ) -> impl IntoElement {
     let call = crate::call_ui::room_call(shell, cx, room);
-    let aside = shell.channel_drop.as_ref().filter(|(r, _)| *r == room.id && cx.has_active_drag()).map(|(_, z)| *z);
+    let aside = shell
+        .channel_drop
+        .as_ref()
+        .filter(|(r, _)| *r == room.id && cx.has_active_drag())
+        .map(|(_, z)| *z);
     let mut wrap = div()
         .relative()
         .flex()
         .flex_col()
         .child(room_button(shell, cx, room, reorder))
         .children(call)
-        .when(aside == Some(rail_drag::Zone::Before), |d| d.child(drop_line(true, &room.id)))
-        .when(aside == Some(rail_drag::Zone::After), |d| d.child(drop_line(false, &room.id)));
+        .when(aside == Some(rail_drag::Zone::Before), |d| {
+            d.child(drop_line(true, &room.id))
+        })
+        .when(aside == Some(rail_drag::Zone::After), |d| {
+            d.child(drop_line(false, &room.id))
+        });
     // The drop target is the whole row with the gap it opens, so the pointer
     // stays on it as the row moves aside.
     if let Some(container) = reorder {
-        let (target, container, view, next) = (room.id.clone(), container.clone(), cx.entity(), next.cloned());
+        let (target, container, view, next) = (
+            room.id.clone(),
+            container.clone(),
+            cx.entity(),
+            next.cloned(),
+        );
         wrap = wrap
             .on_drag_move::<DraggedRoom>({
                 let (over, view) = (target.clone(), view.clone());
                 move |event, _, cx| {
                     if event.drag(cx).id != over {
-                        hover_edge(&view, &over, next.as_ref(), event.bounds, event.event.position, cx);
+                        hover_edge(
+                            &view,
+                            &over,
+                            next.as_ref(),
+                            event.bounds,
+                            event.event.position,
+                            cx,
+                        );
                     }
                 }
             })
@@ -564,7 +610,11 @@ fn row(
             })
             .on_drop::<DraggedRoom>(cx.listener(move |this, dragged: &DraggedRoom, _, cx| {
                 // The slot the line showed: "after this row" is "before the next".
-                let (target, after) = this.channel_drop.take().map(|(r, z)| (r, z == rail_drag::Zone::After)).unwrap_or((target.clone(), false));
+                let (target, after) = this
+                    .channel_drop
+                    .take()
+                    .map(|(r, z)| (r, z == rail_drag::Zone::After))
+                    .unwrap_or((target.clone(), false));
                 let drop = ChannelDrop::Beside { target, after };
                 this.drop_channel(dragged.id.clone(), drop, container.clone(), cx)
             }));
@@ -582,7 +632,11 @@ fn open_gap(wrap: Div, at: Option<rail_drag::Zone>, key: &str) -> AnyElement {
                 Animation::new(std::time::Duration::from_millis(120)),
                 move |el, t| {
                     let gap = px(DROP_GAP * t);
-                    if zone == rail_drag::Zone::Before { el.pt(gap) } else { el.pb(gap) }
+                    if zone == rail_drag::Zone::Before {
+                        el.pt(gap)
+                    } else {
+                        el.pb(gap)
+                    }
                 },
             )
             .into_any_element(),
@@ -602,10 +656,17 @@ fn drop_line(at_top: bool, owner: &OwnedRoomId) -> impl IntoElement {
         .h(px(2.0))
         .rounded(px(1.0))
         .bg(rgb(0xffffff)); // fixed: the drop line, as on the rail
-    (if at_top { base.top(px(DROP_GAP / 2.0 - 1.0)) } else { base.bottom(px(DROP_GAP / 2.0 - 1.0)) })
-        .e2e("div", "channel-drop-line")
-        .attr("data-slot", format!("{owner} {}", if at_top { "before" } else { "after" }))
-        .attr("data-bg", "#ffffff")
+    (if at_top {
+        base.top(px(DROP_GAP / 2.0 - 1.0))
+    } else {
+        base.bottom(px(DROP_GAP / 2.0 - 1.0))
+    })
+    .e2e("div", "channel-drop-line")
+    .attr(
+        "data-slot",
+        format!("{owner} {}", if at_top { "before" } else { "after" }),
+    )
+    .attr("data-bg", "#ffffff")
 }
 
 /// A drag over `id` (spanning `bounds`) with the pointer at `y`: the edge it is nearer, kept in the shell.
@@ -624,7 +685,14 @@ fn hover_edge(
     let y = f32::from(at.y);
     let (id, next) = (id.clone(), next.cloned());
     view.update(cx, |shell, cx| {
-        let slot = Some(rail_drag::slot(&id, next.as_ref(), y, top, bottom, shell.channel_drop.as_ref()));
+        let slot = Some(rail_drag::slot(
+            &id,
+            next.as_ref(),
+            y,
+            top,
+            bottom,
+            shell.channel_drop.as_ref(),
+        ));
         if shell.channel_drop != slot {
             shell.channel_drop = slot;
             cx.notify();
@@ -665,14 +733,20 @@ fn category_header(
         .text_size(px(0.7 * theme::REM))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(theme::text_faint()))
-        .when(here(rail_drag::Zone::Onto), |d| d.bg(gpui::rgba(theme::bg_hover())))
+        .when(here(rail_drag::Zone::Onto), |d| {
+            d.bg(gpui::rgba(theme::bg_hover()))
+        })
         .child(name.to_uppercase());
     let mut wrap = div()
         .relative()
         .mt(px(12.0))
         .mb(px(4.0))
-        .when(here(rail_drag::Zone::Before), |d| d.child(drop_line(true, id)))
-        .when(here(rail_drag::Zone::After), |d| d.child(drop_line(false, id)));
+        .when(here(rail_drag::Zone::Before), |d| {
+            d.child(drop_line(true, id))
+        })
+        .when(here(rail_drag::Zone::After), |d| {
+            d.child(drop_line(false, id))
+        });
     if let Some(root) = root {
         let view = cx.entity();
         let dragged = DraggedCategory {
@@ -681,20 +755,33 @@ fn category_header(
             width: (shell.sidebar_shown - 16.0).max(80.0),
         };
         let (over, target, root, next) = (id.clone(), id.clone(), root.clone(), next.cloned());
-        header = header.on_drag(dragged, |dragged, _, _, cx| cx.new(|_| DragGhost::Category(dragged.clone())));
+        header = header.on_drag(dragged, |dragged, _, _, cx| {
+            cx.new(|_| DragGhost::Category(dragged.clone()))
+        });
         wrap = wrap
             .on_drag_move::<DraggedCategory>({
                 let (view, over) = (view.clone(), over.clone());
                 move |event, _, cx| {
                     if event.drag(cx).id != over {
-                        hover_edge(&view, &over, next.as_ref(), event.bounds, event.event.position, cx);
+                        hover_edge(
+                            &view,
+                            &over,
+                            next.as_ref(),
+                            event.bounds,
+                            event.event.position,
+                            cx,
+                        );
                     }
                 }
             })
             .on_drop::<DraggedCategory>(cx.listener({
                 let (target, root) = (target.clone(), root.clone());
                 move |this, dragged: &DraggedCategory, _, cx| {
-                    let (target, after) = this.channel_drop.take().map(|(r, z)| (r, z == rail_drag::Zone::After)).unwrap_or((target.clone(), false));
+                    let (target, after) = this
+                        .channel_drop
+                        .take()
+                        .map(|(r, z)| (r, z == rail_drag::Zone::After))
+                        .unwrap_or((target.clone(), false));
                     this.drop_category(dragged.id.clone(), target, after, root.clone(), cx)
                 }
             }));
@@ -720,8 +807,17 @@ fn category_header(
         }
     }
     let gap = drop_at.as_ref().filter(|(r, _)| r == id).map(|(_, z)| *z);
-    let wrap = wrap.child(header.e2e("h4", "section category").attr("data-room", id.to_string()).text(name));
-    open_gap(wrap, gap.filter(|z| *z != rail_drag::Zone::Onto), &format!("header-{id}"))
+    let wrap = wrap.child(
+        header
+            .e2e("h4", "section category")
+            .attr("data-room", id.to_string())
+            .text(name),
+    );
+    open_gap(
+        wrap,
+        gap.filter(|z| *z != rail_drag::Zone::Onto),
+        &format!("header-{id}"),
+    )
 }
 
 fn room_button(
@@ -820,21 +916,23 @@ fn room_button(
             voice: room.is_voice,
             width: (shell.sidebar_shown - 16.0).max(80.0),
         };
-        button = button
-            .on_drag(dragged, |dragged, _, _, cx| cx.new(|_| DragGhost::Room(dragged.clone())));
+        button = button.on_drag(dragged, |dragged, _, _, cx| {
+            cx.new(|_| DragGhost::Room(dragged.clone()))
+        });
     }
     let title = crate::streamer::room_title(&shell.nicknames, room);
     button = if room.is_dm {
         button.child(avatar(shell.picture(&room.avatar, 32), &title, 32.0, None))
     } else {
-        let live = crate::view_model::calls::speaker_is_live(room, &shell.call_shown(room)).then(|| {
-            let sidebar = theme::bg_sidebar();
-            if selected {
-                crate::view_model::theme::over(theme::bg_selected(), sidebar)
-            } else {
-                sidebar
-            }
-        });
+        let live =
+            crate::view_model::calls::speaker_is_live(room, &shell.call_shown(room)).then(|| {
+                let sidebar = theme::bg_sidebar();
+                if selected {
+                    crate::view_model::theme::over(theme::bg_selected(), sidebar)
+                } else {
+                    sidebar
+                }
+            });
         button.child(channel_glyph_live(room.is_voice, live))
     };
     button = button.child(
@@ -890,7 +988,16 @@ fn room_button(
                             .tabular_nums()
                             .child(timer),
                     )
-                    .child(div().absolute().right_0().top_0().bottom_0().flex().items_center().child(chat)),
+                    .child(
+                        div()
+                            .absolute()
+                            .right_0()
+                            .top_0()
+                            .bottom_0()
+                            .flex()
+                            .items_center()
+                            .child(chat),
+                    ),
             );
         }
         (Some(timer), None) => {
@@ -1097,7 +1204,9 @@ impl Shell {
             ChannelDrop::Beside { target, after } => {
                 crate::view_model::reorder::dropped_beside(&order, &listed, &from, &target, after)
             }
-            ChannelDrop::Into => Some(crate::view_model::reorder::dropped_last(&order, &listed, &from)),
+            ChannelDrop::Into => Some(crate::view_model::reorder::dropped_last(
+                &order, &listed, &from,
+            )),
         };
         let mut containers = vec![root];
         containers.extend(found.categories.iter().map(|(id, _, _)| id.clone()));
@@ -1173,7 +1282,9 @@ impl Shell {
         self.drag_scroll.1 = true;
         cx.spawn(async move |this, cx| {
             loop {
-                cx.background_executor().timer(std::time::Duration::from_millis(16)).await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(16))
+                    .await;
                 let go = this.update(cx, |shell, cx| {
                     let step = shell.drag_scroll.0;
                     if step == 0.0 || !cx.has_active_drag() {
@@ -1321,7 +1432,10 @@ fn palette_shortcut() -> &'static str {
 
 /// The top of the DMs: an inset, lighter button that opens the command palette.
 fn palette_button(cx: &mut Context<Shell>) -> impl IntoElement {
-    let label = crate::view_model::i18n::tf("Command palette %{keys}", &[("keys", &palette_shortcut().to_string())]);
+    let label = crate::view_model::i18n::tf(
+        "Command palette %{keys}",
+        &[("keys", &palette_shortcut().to_string())],
+    );
     div()
         .id("palette-button")
         .flex()
@@ -1403,7 +1517,14 @@ pub fn channel_glyph_live(voice: bool, live: Option<u32>) -> AnyElement {
         slot.child(
             icon("volume-2", 18.0)
                 .text_color(rgb(colour))
-                .e2e("svg", if live.is_some() { "voice-icon live" } else { "voice-icon" })
+                .e2e(
+                    "svg",
+                    if live.is_some() {
+                        "voice-icon live"
+                    } else {
+                        "voice-icon"
+                    },
+                )
                 .attr("data-color", format!("{colour:06x}")),
         )
         .into_any_element()

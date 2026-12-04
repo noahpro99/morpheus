@@ -17,7 +17,11 @@ use gpui::{
     prelude::*, px, rgb, rgba,
 };
 
-use crate::{e2e::E2eExt as _, icons::{icon, icon_inherit}, theme};
+use crate::{
+    e2e::E2eExt as _,
+    icons::{icon, icon_inherit},
+    theme,
+};
 
 /// The bar's height.
 pub const BAR_HEIGHT: f32 = 32.0;
@@ -174,7 +178,11 @@ impl Layout {
 
     /// The bar's right padding: none where the caption buttons reach its end.
     pub fn right_padding(self) -> f32 {
-        if self.caption_buttons().is_some() { 0.0 } else { BAR_PADDING }
+        if self.caption_buttons().is_some() {
+            0.0
+        } else {
+            BAR_PADDING
+        }
     }
 
     /// For the e2e tree and the start-up log: whose buttons are on the bar.
@@ -430,7 +438,11 @@ pub fn resize_edges(window: &Window) -> AnyElement {
             ResizeEdge::Top => d.top_0().left(px(CORNER)).right(px(top_gap)).h(px(EDGE)),
             ResizeEdge::Bottom => d.bottom_0().left(px(CORNER)).right(px(CORNER)).h(px(EDGE)),
             ResizeEdge::Left => d.left_0().top(px(CORNER)).bottom(px(CORNER)).w(px(EDGE)),
-            ResizeEdge::Right => d.right_0().top(px(right_gap)).bottom(px(CORNER)).w(px(EDGE)),
+            ResizeEdge::Right => d
+                .right_0()
+                .top(px(right_gap))
+                .bottom(px(CORNER))
+                .w(px(EDGE)),
             ResizeEdge::TopLeft => d.top_0().left_0().size(px(CORNER)),
             ResizeEdge::TopRight => d.top_0().right_0().size(px(top_right)),
             ResizeEdge::BottomLeft => d.bottom_0().left_0().size(px(CORNER)),

@@ -18,14 +18,19 @@ use crate::view_model::{
 
 /// What each account's activity status knows of its server refusing to keep a status (#384).
 fn notices() -> &'static Mutex<std::collections::HashMap<String, activity::KeepNotice>> {
-    static NOTICES: OnceLock<Mutex<std::collections::HashMap<String, activity::KeepNotice>>> = OnceLock::new();
+    static NOTICES: OnceLock<Mutex<std::collections::HashMap<String, activity::KeepNotice>>> =
+        OnceLock::new();
     NOTICES.get_or_init(Default::default)
 }
 
 /// Whether `user`'s server refused the last status an activity set (the line in
 /// Settings > Activity status shows).
 pub fn status_not_kept(user: &str) -> bool {
-    notices().lock().ok().and_then(|n| n.get(user).map(activity::KeepNotice::showing)).unwrap_or(false)
+    notices()
+        .lock()
+        .ok()
+        .and_then(|n| n.get(user).map(activity::KeepNotice::showing))
+        .unwrap_or(false)
 }
 
 fn sources() -> &'static Mutex<Sources> {
@@ -126,7 +131,9 @@ fn steam_dirs() -> (steam::SteamDirs, Option<u32>) {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+        let home = std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .unwrap_or_default();
         (steam::SteamDirs::standard(&home), None)
     }
 }
@@ -141,7 +148,11 @@ fn poll_steam() {
             let now = game.as_ref().map(|g| (g.id, g.name.clone()));
             if now != logged {
                 match &now {
-                    Some((id, name)) => tracing::info!(app_id = id, name = name.as_str(), "activity status: Steam game detected"),
+                    Some((id, name)) => tracing::info!(
+                        app_id = id,
+                        name = name.as_str(),
+                        "activity status: Steam game detected"
+                    ),
                     None => tracing::info!("activity status: Steam game gone"),
                 }
                 logged = now;
@@ -149,7 +160,8 @@ fn poll_steam() {
             if let Ok(mut sources) = sources().lock() {
                 match game {
                     Some(game) => {
-                        let unchanged = sources.shown(now_ms(), |s| s == steam::SOURCE)
+                        let unchanged = sources
+                            .shown(now_ms(), |s| s == steam::SOURCE)
                             .is_some_and(|a| a.name == game.name);
                         if !unchanged {
                             sources.set(
@@ -180,7 +192,10 @@ static SOCKET_BOUND: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 
 #[cfg(unix)]
 fn listen() {
-    use std::os::unix::{fs::PermissionsExt, net::{UnixListener, UnixStream}};
+    use std::os::unix::{
+        fs::PermissionsExt,
+        net::{UnixListener, UnixStream},
+    };
     let path = socket_path();
     if UnixStream::connect(&path).is_ok() {
         // Another Morpheus is serving it.
@@ -190,7 +205,10 @@ fn listen() {
     let listener = match UnixListener::bind(&path) {
         Ok(listener) => listener,
         Err(err) => {
-            eprintln!("morpheus-desktop: no activity socket at {}: {err}", path.display());
+            eprintln!(
+                "morpheus-desktop: no activity socket at {}: {err}",
+                path.display()
+            );
             return;
         }
     };
@@ -235,15 +253,13 @@ fn serve(input: impl Read, mut writer: impl Write) {
         }
         let reply = match activity::parse_request(&line) {
             Ok(activity::Request::Hello { .. }) => activity::reply_hello(),
-            Ok(request) => {
-                match sources().lock() {
-                    Ok(mut sources) => match sources.apply(request, now_ms()) {
-                        Ok(()) => activity::reply_ok(),
-                        Err(err) => activity::reply_error(&err),
-                    },
-                    Err(_) => activity::reply_error("busy"),
-                }
-            }
+            Ok(request) => match sources().lock() {
+                Ok(mut sources) => match sources.apply(request, now_ms()) {
+                    Ok(()) => activity::reply_ok(),
+                    Err(err) => activity::reply_error(&err),
+                },
+                Err(_) => activity::reply_error("busy"),
+            },
             Err(err) => activity::reply_error(&err),
         };
         if writeln!(writer, "{reply}").is_err() {
@@ -257,7 +273,9 @@ fn serve(input: impl Read, mut writer: impl Write) {
 /// Whether Chrome started this process as a native-messaging host (it passes the
 /// calling extension's origin), or `--native-messaging` was given.
 pub fn native_messaging_requested() -> bool {
-    std::env::args().skip(1).any(|a| a == "--native-messaging" || a.starts_with("chrome-extension://"))
+    std::env::args()
+        .skip(1)
+        .any(|a| a == "--native-messaging" || a.starts_with("chrome-extension://"))
 }
 
 /// Forwards each message Chrome sends (JSON on stdin, length-prefixed) as a line
@@ -271,7 +289,10 @@ pub fn run_native_host() {
         let reply = match connection.as_mut() {
             Some((writer, reader)) => {
                 let mut line = String::new();
-                if writeln!(writer, "{message}").is_ok() && reader.read_line(&mut line).is_ok() && !line.is_empty() {
+                if writeln!(writer, "{message}").is_ok()
+                    && reader.read_line(&mut line).is_ok()
+                    && !line.is_empty()
+                {
                     line.trim().to_owned()
                 } else {
                     connection = None;
@@ -300,7 +321,11 @@ fn connect_client() -> Option<Client> {
 
 #[cfg(windows)]
 fn connect_client() -> Option<Client> {
-    let pipe = std::fs::OpenOptions::new().read(true).write(true).open(socket_path()).ok()?;
+    let pipe = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(socket_path())
+        .ok()?;
     let reader = pipe.try_clone().ok()?;
     Some((Box::new(pipe), Box::new(BufReader::new(reader))))
 }
@@ -310,7 +335,11 @@ fn connect_client() -> Option<Client> {
 impl crate::shell::Shell {
     /// Every few seconds: sets the status from the activity that shows (and puts it back
     /// when it ends, unless it was typed over by hand), and tells Discord what to show.
-    pub fn start_activity_status(&mut self, session: &morpheus_core::Session, cx: &mut gpui::Context<Self>) {
+    pub fn start_activity_status(
+        &mut self,
+        session: &morpheus_core::Session,
+        cx: &mut gpui::Context<Self>,
+    ) {
         use crate::view_model::{activity::Tracker, presence};
         start();
         let session = session.clone();
@@ -442,7 +471,8 @@ impl crate::shell::Shell {
         });
         futures::executor::block_on(async {
             if let Ok(profile) = session.own_profile().await
-                && let Some(activity::Change(text)) = marker.recover(&own, profile.status.as_deref())
+                && let Some(activity::Change(text)) =
+                    marker.recover(&own, profile.status.as_deref())
             {
                 session.set_status(text).await.ok();
             }
@@ -472,10 +502,19 @@ fn listen_windows() {
         core::PCWSTR,
     };
 
-    let name: Vec<u16> = socket_path().as_os_str().to_string_lossy().encode_utf16().chain([0]).collect();
+    let name: Vec<u16> = socket_path()
+        .as_os_str()
+        .to_string_lossy()
+        .encode_utf16()
+        .chain([0])
+        .collect();
     let mut first = true;
     loop {
-        let open_mode = if first { PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE } else { PIPE_ACCESS_DUPLEX };
+        let open_mode = if first {
+            PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE
+        } else {
+            PIPE_ACCESS_DUPLEX
+        };
         // SAFETY: `name` is a NUL-terminated wide string that outlives the call.
         let handle = unsafe {
             CreateNamedPipeW(

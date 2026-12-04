@@ -10,15 +10,18 @@
 //! own, or in e2e builds a test's (MORPHEUS_E2E_SCREEN_SOURCES, see
 //! [`TestSources`]), so the dialog can be tested anywhere.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use gpui::{
-    AnyElement, Context, EventEmitter, FocusHandle, FontWeight, IntoElement, ObjectFit, Render, RenderImage,
-    Task, Window, div, prelude::*, px, rgb, rgba,
+    AnyElement, Context, EventEmitter, FocusHandle, FontWeight, IntoElement, ObjectFit, Render,
+    RenderImage, Task, Window, div, prelude::*, px, rgb, rgba,
 };
-use morpheus_call::{SCREEN_FPS, ScreenQuality, ScreenResolution, ScreenSource, ScreenSourceKind, ScreenSourceProvider};
+use morpheus_call::{
+    SCREEN_FPS, ScreenQuality, ScreenResolution, ScreenSource, ScreenSourceKind,
+    ScreenSourceProvider,
+};
 
 use crate::{
     dialogs::{dialog_box, heading, muted, overlay},
@@ -101,8 +104,7 @@ impl ScreenPicker {
     fn refresh(cx: &mut Context<Self>) -> Task<()> {
         cx.spawn(async move |this, cx| {
             loop {
-                let Ok(provider) = this.read_with(cx, |p, _| p.provider.clone())
-                else {
+                let Ok(provider) = this.read_with(cx, |p, _| p.provider.clone()) else {
                     break;
                 };
                 let got = cx
@@ -203,7 +205,10 @@ impl ScreenPicker {
             .border_2()
             .border_color(rgba(0x00000000))
             .cursor_pointer()
-            .hover(|s| s.bg(rgba(theme::bg_selected())).border_color(rgb(theme::accent())))
+            .hover(|s| {
+                s.bg(rgba(theme::bg_selected()))
+                    .border_color(rgb(theme::accent()))
+            })
             .child(picture)
             .child(
                 div()
@@ -252,7 +257,14 @@ impl Render for ScreenPicker {
         );
         let resolutions = ScreenResolution::ALL
             .into_iter()
-            .map(|r| (r, r.key().to_owned(), r.label().to_owned(), r == quality.resolution))
+            .map(|r| {
+                (
+                    r,
+                    r.key().to_owned(),
+                    r.label().to_owned(),
+                    r == quality.resolution,
+                )
+            })
             .collect();
         let rates = SCREEN_FPS
             .into_iter()
@@ -315,11 +327,7 @@ impl Render for ScreenPicker {
                         let has_screens = !screen_cards.is_empty();
                         if has_screens {
                             content = content.child(
-                                div()
-                                    .flex()
-                                    .flex_wrap()
-                                    .gap(px(8.0))
-                                    .children(screen_cards),
+                                div().flex().flex_wrap().gap(px(8.0)).children(screen_cards),
                             );
                         }
                         if !window_cards.is_empty() {
@@ -344,11 +352,7 @@ impl Render for ScreenPicker {
                                 );
                             }
                             content = content.child(
-                                div()
-                                    .flex()
-                                    .flex_wrap()
-                                    .gap(px(8.0))
-                                    .children(window_cards),
+                                div().flex().flex_wrap().gap(px(8.0)).children(window_cards),
                             );
                         }
                         content.into_any_element()

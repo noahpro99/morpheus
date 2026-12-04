@@ -32,27 +32,39 @@ impl SettingsView {
             .is_some_and(|user| crate::status_feed::status_not_kept(user.as_str()));
         let mut children = vec![super::muted(vm::SECTION_NOTE, "muted").into_any_element()];
         if not_kept {
-            children.push(super::muted(vm::NOT_KEPT_NOTICE, "muted status-not-kept").into_any_element());
+            children.push(
+                super::muted(vm::NOT_KEPT_NOTICE, "muted status-not-kept").into_any_element(),
+            );
         }
         children.extend([
-                switch_row(
-                    "activity-steam",
-                    "activity-steam-switch",
-                    vm::STEAM_LABEL,
-                    vm::STEAM_HINT,
-                    steam_on,
-                    cx.listener(move |this, _, _, cx| this.set_activity_group(steam::SOURCE, !steam_on, cx)),
-                ),
-                switch_row(
-                    "activity-external",
-                    "activity-external-switch",
-                    vm::EXTERNAL_LABEL,
-                    vm::EXTERNAL_HINT,
-                    external_on,
-                    cx.listener(move |this, _, _, cx| this.set_activity_group("external", !external_on, cx)),
-                ),
+            switch_row(
+                "activity-steam",
+                "activity-steam-switch",
+                vm::STEAM_LABEL,
+                vm::STEAM_HINT,
+                steam_on,
+                cx.listener(move |this, _, _, cx| {
+                    this.set_activity_group(steam::SOURCE, !steam_on, cx)
+                }),
+            ),
+            switch_row(
+                "activity-external",
+                "activity-external-switch",
+                vm::EXTERNAL_LABEL,
+                vm::EXTERNAL_HINT,
+                external_on,
+                cx.listener(move |this, _, _, cx| {
+                    this.set_activity_group("external", !external_on, cx)
+                }),
+            ),
         ]);
-        let sources = section("Activity status", "activity-status", children, self.hl("activity-status")).into_any_element();
+        let sources = section(
+            "Activity status",
+            "activity-status",
+            children,
+            self.hl("activity-status"),
+        )
+        .into_any_element();
 
         let prefs = presence::load(&self.data_dir);
         let mut rows = vec![switch_row(
@@ -62,13 +74,22 @@ impl SettingsView {
             presence::SETTING_HINT,
             prefs.on,
             cx.listener(move |this, _, _, cx| {
-                this.set_presence(presence::Prefs { on: !prefs.on, ..prefs }, cx)
+                this.set_presence(
+                    presence::Prefs {
+                        on: !prefs.on,
+                        ..prefs
+                    },
+                    cx,
+                )
             }),
         )];
         if !crate::rich_presence::available() {
             rows.push(
-                super::muted("Discord Rich Presence is not set up in this build yet.", "muted")
-                    .into_any_element(),
+                super::muted(
+                    "Discord Rich Presence is not set up in this build yet.",
+                    "muted",
+                )
+                .into_any_element(),
             );
         }
         let links = presence::LinkChoice::ALL
@@ -98,7 +119,13 @@ impl SettingsView {
                 .children(links)
                 .into_any_element(),
         );
-        let discord = section("Discord", "discord-presence", rows, self.hl("discord-presence")).into_any_element();
+        let discord = section(
+            "Discord",
+            "discord-presence",
+            rows,
+            self.hl("discord-presence"),
+        )
+        .into_any_element();
         vec![sources, discord]
     }
 }

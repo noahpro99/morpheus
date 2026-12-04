@@ -4,8 +4,8 @@
 //! item does (`Shell::run_menu_action`), the undo of a deletion and the
 //! pinned list's upkeep are here too, since they are what these serve.
 
-use crate::view_model::i18n::ts;
 use crate::view_model::i18n::t;
+use crate::view_model::i18n::ts;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -15,7 +15,8 @@ use gpui::{
     canvas, deferred, div, prelude::*, px, relative, rgb, rgba,
 };
 use morpheus_core::{
-    Message, MessageId, MessageKind, OwnedEventId, OwnedRoomId, PinnedMessage, Session, TimelineHandle,
+    Message, MessageId, MessageKind, OwnedEventId, OwnedRoomId, PinnedMessage, Session,
+    TimelineHandle,
 };
 
 use crate::hover_underline::underline_on_hover;
@@ -89,7 +90,9 @@ impl Shell {
     pub fn toast(&mut self, text: impl Into<String>, cx: &mut Context<Self>) {
         let text = text.into();
         // The same notice again (a second copy) takes the place of the first, not a pile.
-        self.toasts.items.retain(|toast| toast.undo || toast.text != text);
+        self.toasts
+            .items
+            .retain(|toast| toast.undo || toast.text != text);
         let id = self.toasts.push(text, false);
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -305,13 +308,23 @@ impl Shell {
             }
             MenuAction::SelectText(_) => {}
             MenuAction::CopyImage => {
-                if let (Some(session), MessageKind::Image { media, .. }) = (session, &message.kind) {
-                    crate::media::copy_to_clipboard(&session, media.clone(), cx, |this, copied, cx| {
-                        this.toast(
-                            if copied { t("Image copied") } else { t("Could not copy the image") },
-                            cx,
-                        )
-                    });
+                if let (Some(session), MessageKind::Image { media, .. }) = (session, &message.kind)
+                {
+                    crate::media::copy_to_clipboard(
+                        &session,
+                        media.clone(),
+                        cx,
+                        |this, copied, cx| {
+                            this.toast(
+                                if copied {
+                                    t("Image copied")
+                                } else {
+                                    t("Could not copy the image")
+                                },
+                                cx,
+                            )
+                        },
+                    );
                 }
             }
             MenuAction::Report => {
@@ -515,7 +528,11 @@ pub(crate) const MODAL_MARGIN: f32 = 40.0;
 /// Where a dialog starts: near the top of a tall window, the margin in a short one.
 fn modal_top(window: &Window) -> f32 {
     let height = f32::from(window.viewport_size().height);
-    if height < 800.0 { MODAL_MARGIN } else { 0.15 * height }
+    if height < 800.0 {
+        MODAL_MARGIN
+    } else {
+        0.15 * height
+    }
 }
 
 /// `.overlay`: the dimmed window, the dialog near the top.
@@ -534,7 +551,10 @@ pub(crate) fn overlay(
     // handler at all.
     let close: Rc<dyn Fn(&mut Window, &mut gpui::App)> = Rc::new(move |window, cx| {
         close(window, cx);
-        if let Some(root) = cx.try_global::<crate::shell::RootFocus>().map(|r| r.0.clone()) {
+        if let Some(root) = cx
+            .try_global::<crate::shell::RootFocus>()
+            .map(|r| r.0.clone())
+        {
             window.focus(&root);
         }
     });
@@ -554,8 +574,13 @@ pub(crate) fn overlay(
                 // last drawn frame this reads, so it is looked at again after this frame
                 // (taking the focus from it made the first Tab only go on from the layer to
                 // the first box, #362).
-                let root = cx.try_global::<crate::shell::RootFocus>().map(|r| r.0.clone());
-                if window.focused(cx).is_none_or(|held| root.as_ref() == Some(&held)) {
+                let root = cx
+                    .try_global::<crate::shell::RootFocus>()
+                    .map(|r| r.0.clone());
+                if window
+                    .focused(cx)
+                    .is_none_or(|held| root.as_ref() == Some(&held))
+                {
                     window.focus(&trap);
                 } else {
                     let trap = trap.clone();
@@ -741,9 +766,7 @@ pub fn render_dialog(
                 | Dialog::LongMessage(_)
                 | Dialog::Help
                 | Dialog::About,
-            ) => {
-                window.focus(&focus)
-            }
+            ) => window.focus(&focus),
             _ => {}
         }
     }
@@ -795,7 +818,10 @@ pub fn render_dialog(
                         .text(t("Cancel"))
                         .into_any_element(),
                     dialog_button("confirm-go", &confirm.confirm, true)
-                        .when(opens_room, |d| d.bg(rgb(theme::accent())).text_color(rgb(theme::on_accent())))
+                        .when(opens_room, |d| {
+                            d.bg(rgb(theme::accent()))
+                                .text_color(rgb(theme::on_accent()))
+                        })
                         .on_click(go)
                         .e2e(
                             "button",
@@ -815,10 +841,11 @@ pub fn render_dialog(
         }
         Dialog::LongMessage(row) => {
             let shell = cx.weak_entity();
-            let links: crate::message::LinkHandler = std::rc::Rc::new(move |url: &str, cx: &mut gpui::App| {
-                let url = url.to_owned();
-                shell.update(cx, |this, cx| this.open_link(&url, cx)).ok();
-            });
+            let links: crate::message::LinkHandler =
+                std::rc::Rc::new(move |url: &str, cx: &mut gpui::App| {
+                    let url = url.to_owned();
+                    shell.update(cx, |this, cx| this.open_link(&url, cx)).ok();
+                });
             let blocks = crate::streamer::pills(&row.blocks);
             let text = crate::view_model::rich::text_of(&blocks);
             let copy = text.clone();
@@ -965,25 +992,30 @@ pub fn render_dialog(
                 )))
                 .child(heading(ts("Keyboard shortcuts")))
                 .child(actions(vec![
-                    crate::settings::button("help-report-bug", "Report a bug", crate::view_model::verification::Kind::Primary, "report-bug")
-                        .child(icon("bug", 16.0).text_color(rgb(theme::on_accent_solid())))
-                        .child(t("Report a bug"))
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            let inputs = crate::diagnostics::Inputs {
-                                session: this.session.as_ref(),
-                                encryption: None,
-                            };
-                            let report = crate::diagnostics::full(window, cx, &inputs);
-                            let url = morpheus_core::bug_report_url_with(
-                                env!("CARGO_PKG_VERSION"),
-                                &crate::data_dir(),
-                                &report.text_within(2200),
-                            );
-                            crate::shell::open_external(&url, cx);
-                        }))
-                        .e2e("a", "button primary report-bug")
-                        .text(t("Report a bug"))
-                        .into_any_element(),
+                    crate::settings::button(
+                        "help-report-bug",
+                        "Report a bug",
+                        crate::view_model::verification::Kind::Primary,
+                        "report-bug",
+                    )
+                    .child(icon("bug", 16.0).text_color(rgb(theme::on_accent_solid())))
+                    .child(t("Report a bug"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let inputs = crate::diagnostics::Inputs {
+                            session: this.session.as_ref(),
+                            encryption: None,
+                        };
+                        let report = crate::diagnostics::full(window, cx, &inputs);
+                        let url = morpheus_core::bug_report_url_with(
+                            env!("CARGO_PKG_VERSION"),
+                            &crate::data_dir(),
+                            &report.text_within(2200),
+                        );
+                        crate::shell::open_external(&url, cx);
+                    }))
+                    .e2e("a", "button primary report-bug")
+                    .text(t("Report a bug"))
+                    .into_any_element(),
                 ]))
                 .child(
                     div()
@@ -1536,11 +1568,20 @@ pub(crate) fn key_cap(label: impl Into<SharedString>, on_fill: Option<u32>) -> i
 
 /// A key cap on `fill` in a pill whose fill is `hover_fill` while the pointer is over
 /// `group` (the pill): the cap follows it, so it reads in both states.
-pub(crate) fn key_cap_hover(label: impl Into<SharedString>, fill: u32, hover_fill: u32, group: &'static str) -> impl IntoElement {
+pub(crate) fn key_cap_hover(
+    label: impl Into<SharedString>,
+    fill: u32,
+    hover_fill: u32,
+    group: &'static str,
+) -> impl IntoElement {
     key_cap_in(label, Some(fill), Some((hover_fill, group)))
 }
 
-fn key_cap_in(label: impl Into<SharedString>, on_fill: Option<u32>, hover: Option<(u32, &'static str)>) -> impl IntoElement {
+fn key_cap_in(
+    label: impl Into<SharedString>,
+    on_fill: Option<u32>,
+    hover: Option<(u32, &'static str)>,
+) -> impl IntoElement {
     let label: SharedString = label.into();
     let cap = div()
         .px(px(5.0))
@@ -1564,7 +1605,9 @@ fn key_cap_in(label: impl Into<SharedString>, on_fill: Option<u32>, hover: Optio
         Some((hover_fill, group)) => {
             let h = crate::view_model::theme::cap_on(hover_fill);
             cap.group_hover(group, move |s| {
-                s.text_color(rgb(h.text)).border_color(rgba(h.border)).bg(rgba(h.bg))
+                s.text_color(rgb(h.text))
+                    .border_color(rgba(h.border))
+                    .bg(rgba(h.bg))
             })
         }
         None => cap,
@@ -1654,7 +1697,10 @@ fn open_prompt(
                 .text(format!("{shown}?")),
         )
         .e2e("h2", "open-prompt-title")
-        .text(crate::view_model::i18n::tf("Open %{shown}?", &[("shown", &shown.to_string())]));
+        .text(crate::view_model::i18n::tf(
+            "Open %{shown}?",
+            &[("shown", &shown.to_string())],
+        ));
     let on = true;
     let switch = div()
         .id("open-prompt-streamer")
@@ -1762,13 +1808,19 @@ fn open_prompt(
 }
 
 /// "Copy selection" before "Copy text" when text of the message is selected (#273).
-fn with_selection(mut items: Vec<crate::view_model::menu::MenuItem>, selected: Option<String>) -> Vec<crate::view_model::menu::MenuItem> {
+fn with_selection(
+    mut items: Vec<crate::view_model::menu::MenuItem>,
+    selected: Option<String>,
+) -> Vec<crate::view_model::menu::MenuItem> {
     if let Some(text) = selected {
         let at = items
             .iter()
             .position(|i| i.label == ts("Copy text"))
             .unwrap_or(items.len());
-        items.insert(at, crate::view_model::menu::MenuItem::new("Copy selection", MenuAction::CopyText(text)));
+        items.insert(
+            at,
+            crate::view_model::menu::MenuItem::new("Copy selection", MenuAction::CopyText(text)),
+        );
     }
     items
 }

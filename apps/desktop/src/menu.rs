@@ -143,7 +143,10 @@ impl Shell {
         // pointer really moves: a real pointer jitters a pixel or two, and the
         // window reports the position it already had.
         if !menu.moved {
-            let (dx, dy) = (f32::from(pointer.x - menu.at.x), f32::from(pointer.y - menu.at.y));
+            let (dx, dy) = (
+                f32::from(pointer.x - menu.at.x),
+                f32::from(pointer.y - menu.at.y),
+            );
             if dx.abs() + dy.abs() < 6.0 {
                 return;
             }
@@ -300,7 +303,10 @@ fn panel(
     column
         .e2e("div", "context-menu")
         .attr("radius", theme::radius_attr(theme::RADIUS_LG))
-        .attr("data-alpha", theme::alpha_of(theme::solid_rail()).to_string())
+        .attr(
+            "data-alpha",
+            theme::alpha_of(theme::solid_rail()).to_string(),
+        )
         .attr("role", "menu")
         .focusable(focus)
         .into_any_element()
@@ -392,9 +398,11 @@ fn item_el(
         })
         // Every move over the row, not the hover state: a pointer that was already
         // on the row when the menu opened never changes that state.
-        .on_mouse_move(cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
-            this.menu_hover(path, event.position, cx);
-        }))
+        .on_mouse_move(
+            cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
+                this.menu_hover(path, event.position, cx);
+            }),
+        )
         .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
             this.menu_pick(path, event.modifiers().shift, cx)
         }));
@@ -418,10 +426,16 @@ fn item_el(
                 .flex_none()
                 .child(match menu_pic(menu, item) {
                     MenuPic::Image(image) => {
-                        crate::media::avatar(Some(image), name, 20.0, Some(5.0)).text(String::new()).into_any_element()
+                        crate::media::avatar(Some(image), name, 20.0, Some(5.0))
+                            .text(String::new())
+                            .into_any_element()
                     }
-                    MenuPic::Waiting => crate::media::avatar_waiting(20.0, Some(5.0)).into_any_element(),
-                    MenuPic::None => crate::media::avatar(None, name, 20.0, Some(5.0)).text(String::new()).into_any_element(),
+                    MenuPic::Waiting => {
+                        crate::media::avatar_waiting(20.0, Some(5.0)).into_any_element()
+                    }
+                    MenuPic::None => crate::media::avatar(None, name, 20.0, Some(5.0))
+                        .text(String::new())
+                        .into_any_element(),
                 })
                 .e2e("span", "menu-avatar"),
         );
@@ -474,8 +488,15 @@ fn item_el(
         .attr("role", "menuitem")
         .attr("radius", theme::radius_attr(theme::menu_item_radius()))
         .attr("data-lit", lit.to_string())
-        .attr("data-bg", item.fill.map_or(String::new(), |f| format!("{f:06x}")))
-        .attr("data-color", item.fill.map_or(String::new(), |f| format!("{:06x}", theme::on(f))))
+        .attr(
+            "data-bg",
+            item.fill.map_or(String::new(), |f| format!("{f:06x}")),
+        )
+        .attr(
+            "data-color",
+            item.fill
+                .map_or(String::new(), |f| format!("{:06x}", theme::on(f))),
+        )
         .attr("data-icon", glyph.unwrap_or(""))
         .into_any_element()
 }
@@ -621,9 +642,11 @@ fn menu_slider_el(
         .rounded(px(theme::RADIUS_SM))
         // Every move over the row, not the hover state: a pointer that was already
         // on the row when the menu opened never changes that state.
-        .on_mouse_move(cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
-            this.menu_hover(path, event.position, cx);
-        }))
+        .on_mouse_move(
+            cx.listener(move |this, event: &gpui::MouseMoveEvent, _, cx| {
+                this.menu_hover(path, event.position, cx);
+            }),
+        )
         .child(
             div()
                 .flex()

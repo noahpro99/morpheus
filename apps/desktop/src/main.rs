@@ -8,31 +8,25 @@
 use std::{borrow::Cow, path::PathBuf};
 
 // GPUI's Windows backdrop choice (vendor/gpui) is plain logic: its tests run here, on every host.
-#[cfg(test)]
-#[path = "../../../vendor/gpui/src/platform/windows/backdrop.rs"]
-mod windows_backdrop;
 mod about;
-mod ui_zoom;
-mod switch_timing;
-mod titlebar_shot;
 mod awake;
 mod badge;
 mod call;
 mod call_invite;
 mod call_ui;
+mod capture_watch;
 mod chat;
 mod chrome;
 mod composer;
 mod crop_view;
+mod custom_emoji;
 mod diagnostics;
 mod dialogs;
-mod patch_notes;
+mod discover;
 mod e2e;
 mod emoji_picker;
-mod custom_emoji;
-mod discover;
+mod fd_limit;
 mod friend_picker;
-mod join_address;
 mod friends;
 mod graphics;
 mod hotkeys;
@@ -41,6 +35,7 @@ mod icons;
 mod input;
 mod instance;
 mod invites;
+mod join_address;
 mod last_place;
 mod lightbox;
 mod link_previews;
@@ -50,21 +45,19 @@ mod log_file;
 mod login;
 mod mac_menu;
 mod media;
-mod memory;
 mod member_actions;
 mod members;
+mod memory;
 mod menu;
-mod mini_call;
 mod message;
+mod mini_call;
 mod mod_view;
 mod model;
-mod capture_watch;
 mod noise;
-mod offline;
-mod scrollbar;
-mod selection;
 mod noise_model;
 mod notify;
+mod offline;
+mod patch_notes;
 mod pictures;
 mod prefs;
 mod press;
@@ -72,45 +65,52 @@ mod profile;
 mod profile_actions;
 mod profile_sync;
 mod rail;
+mod restart;
+mod rich_presence;
 mod room_dialogs;
 mod room_list;
 mod room_menus;
 mod room_preview;
 mod screen_picker;
 mod screen_quality;
+mod scrollbar;
 mod search;
+mod selection;
 mod settings;
 mod shell;
-mod fd_limit;
-mod rich_presence;
-mod status_feed;
 mod sounds;
+mod spell;
+mod status_feed;
 mod streamer;
+mod switch_timing;
 mod switcher;
 mod tab;
 mod theme;
-mod tooltip;
 mod thread;
 mod timeline;
 mod titlebar;
+mod titlebar_shot;
+mod tooltip;
 mod tray;
 mod typing;
+mod ui_zoom;
 mod update;
-mod restart;
 mod update_self_test;
 mod user_bar;
 mod video;
-mod welcome;
-mod spell;
 mod vim;
+mod welcome;
 #[cfg(target_os = "windows")]
 mod win_badge;
 #[cfg(target_os = "windows")]
-mod win_sys;
+mod win_notify;
 #[cfg(target_os = "windows")]
 mod win_shell;
 #[cfg(target_os = "windows")]
-mod win_notify;
+mod win_sys;
+#[cfg(test)]
+#[path = "../../../vendor/gpui/src/platform/windows/backdrop.rs"]
+mod windows_backdrop;
 mod zoom;
 // The view-models live in their own crate; the old module path stays valid.
 use morpheus_view_model as view_model;
@@ -234,7 +234,10 @@ impl Root {
                     Ok(Some(session)) => this.signed_in(session, cx),
                     Ok(None) => this.show_login(morpheus_core::take_keychain_notice(), cx),
                     Err(err) => this.show_login(
-                        Some(morpheus_core::take_keychain_notice().unwrap_or_else(|| err.to_string())),
+                        Some(
+                            morpheus_core::take_keychain_notice()
+                                .unwrap_or_else(|| err.to_string()),
+                        ),
                         cx,
                     ),
                 })
@@ -451,11 +454,19 @@ impl Render for Root {
             .e2e("body", "app")
             .attr("data-font", "Inter")
             .attr("data-bg", format!("{:06x}", theme::bg_chat()))
-            .attr("data-alpha", theme::alpha_of(theme::fill_backdrop()).to_string())
+            .attr(
+                "data-alpha",
+                theme::alpha_of(theme::fill_backdrop()).to_string(),
+            )
             .attr("data-color", format!("{:06x}", theme::text()))
             .attr("data-lang", view_model::i18n::language())
             .attr("data-dir", view_model::i18n::direction().name())
-            .attr("data-glass", theme::glass_percent().map(|p| p.to_string()).unwrap_or_else(|| "off".into()))
+            .attr(
+                "data-glass",
+                theme::glass_percent()
+                    .map(|p| p.to_string())
+                    .unwrap_or_else(|| "off".into()),
+            )
             .attr(
                 "data-cursor",
                 if cx.has_active_drag() {
@@ -987,11 +998,10 @@ fn main() {
     // saves three accounts. The line goes to the file named too.
     if let Ok(mode) = std::env::var("MORPHEUS_KEYCHAIN_SELF_TEST") {
         init_logging();
-        let (line, code) =
-            match morpheus_core::keychain_self_test(&data_dir(), mode == "seed") {
-                Ok(line) => (line, 0),
-                Err(why) => (format!("keychain self-test: failed: {why}"), 1),
-            };
+        let (line, code) = match morpheus_core::keychain_self_test(&data_dir(), mode == "seed") {
+            Ok(line) => (line, 0),
+            Err(why) => (format!("keychain self-test: failed: {why}"), 1),
+        };
         eprintln!("{line}");
         if let Some(out) = std::env::var_os("MORPHEUS_KEYCHAIN_SELF_TEST_OUT") {
             let _ = std::fs::write(out, format!("{line}\n"));
@@ -1108,8 +1118,7 @@ mod legacy_data {
     }
 
     fn fixture_dir(name: &str) -> PathBuf {
-        let dir =
-            std::env::temp_dir().join(format!("morpheus-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("morpheus-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
         dir
@@ -1206,7 +1215,10 @@ fn windows_app_id_self_test(out: &std::path::Path) -> String {
     };
     let mut text = String::new();
     win_shell::set_app_id();
-    text += &*format!("process app id: {}\n", win_shell::process_app_id().unwrap_or_default());
+    text += &*format!(
+        "process app id: {}\n",
+        win_shell::process_app_id().unwrap_or_default()
+    );
     save(&text);
     let dir = std::env::temp_dir().join("morpheus-app-id-self-test");
     let _ = std::fs::remove_dir_all(&dir);
@@ -1230,7 +1242,10 @@ fn windows_app_id_self_test(out: &std::path::Path) -> String {
     match win_notify::register_identity(&icon) {
         Ok(()) => {
             let (name, uri) = win_notify::registered_identity().unwrap_or_default();
-            text += &*format!("registry name: {name}\nregistry icon exists: {}\n", std::path::Path::new(&uri).is_file());
+            text += &*format!(
+                "registry name: {name}\nregistry icon exists: {}\n",
+                std::path::Path::new(&uri).is_file()
+            );
         }
         Err(err) => text += &*format!("registry error: {err}\n"),
     }
@@ -1301,7 +1316,10 @@ fn set_up_windows_shell() {
     ) else {
         return;
     };
-    let (local, roaming) = (std::path::PathBuf::from(local), std::path::PathBuf::from(roaming));
+    let (local, roaming) = (
+        std::path::PathBuf::from(local),
+        std::path::PathBuf::from(roaming),
+    );
     if morpheus_core::install_layout::is_stable_launcher(&front, &local) {
         let shortcut = morpheus_core::install_layout::start_menu_shortcut(&roaming);
         std::thread::spawn(move || {

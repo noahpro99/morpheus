@@ -157,7 +157,10 @@ impl Bar {
     /// A click on the track at window height `y`: a page toward it.
     pub fn click_track(&mut self, list: &ListState, y: f32) {
         let (viewport, max, offset) = numbers(list);
-        let thumb = vm::Thumb { len: self.len.unwrap_or(vm::MIN_THUMB), top: self.top };
+        let thumb = vm::Thumb {
+            len: self.len.unwrap_or(vm::MIN_THUMB),
+            top: self.top,
+        };
         let rel = y - f32::from(self.bounds.get().origin.y);
         if let Some(to) = vm::page_target(offset, viewport, max, rel, thumb) {
             scroll_to(list, to);
