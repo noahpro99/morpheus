@@ -2244,6 +2244,7 @@ pub fn voice_channel(
         .min_h_0()
         .flex()
         .relative()
+        .when(!in_call, |d| d.bg(theme::fill_rail()))
         .child(call);
     if open && let Some(chat) = chat {
         // A card floating beside the call: 40% of the page unless dragged wider or narrower
@@ -2337,7 +2338,16 @@ pub fn voice_channel(
                 .child(handle),
         );
     }
-    row.e2e("div", "voice-channel").into_any_element()
+    let mut el = row.e2e("div", "voice-channel");
+    if !in_call {
+        el = el
+            .attr("data-bg", format!("{:06x}", theme::bg_rail()))
+            .attr(
+                "data-alpha",
+                theme::alpha_of(theme::fill_rail()).to_string(),
+            );
+    }
+    el.into_any_element()
 }
 
 /// Someone calling: who, with answer and decline.
