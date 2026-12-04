@@ -47,6 +47,9 @@ use crate::{
 
 /// How often the lock state is re-read, behind the core's own word that it changed.
 const KEYS_RECHECK: std::time::Duration = std::time::Duration::from_secs(300);
+/// How long an unhovered account flyout stays up before closing (#693): long
+/// enough for the pointer to cross the gap between "Switch Account" and it.
+const ACCOUNT_FLYOUT_GRACE: std::time::Duration = std::time::Duration::from_millis(300);
 /// What is kept of rooms just left: the last 14 (the neighbours of the open room are kept warm too, #312), and at most 3000 entries (plus
 /// pictures) between them. A timeline costs about 2-4 KB an entry (message,
 /// rows, measured heights) and its pictures, so the budget is some 12 MB at
@@ -194,6 +197,11 @@ pub struct Shell {
     hover_switch_account: bool,
     /// The pointer is over the account flyout itself (keeps the flyout open).
     hover_account_flyout: bool,
+    /// A click on "Switch Account" locks the flyout open until clicked again (#693).
+    account_flyout_locked: bool,
+    /// Bumped on every hover/click change so a pending grace-period close from
+    /// an earlier unhover is ignored when the pointer comes back (#693).
+    account_flyout_hover_gen: u64,
     /// Where the last menu opened, for what it opens in its place.
     pub menu_at: gpui::Point<gpui::Pixels>,
     /// The open room's member list.
@@ -645,6 +653,8 @@ impl Shell {
             account_flyout_open: false,
             hover_switch_account: false,
             hover_account_flyout: false,
+            account_flyout_locked: false,
+            account_flyout_hover_gen: 0,
             menu_at: gpui::Point::default(),
             members: None,
             members_open: true,
@@ -998,12 +1008,52 @@ impl Shell {
         self.account_flyout_open = false;
         self.hover_switch_account = false;
         self.hover_account_flyout = false;
+        self.account_flyout_locked = false;
+        // Invalidate a close already scheduled by an earlier unhover.
+        self.account_flyout_hover_gen = self.account_flyout_hover_gen.wrapping_add(1);
     }
 
     /// Recomputes whether the account flyout shows from pointer hover (#684).
+    ///
+    /// On unhover it is *not* dropped immediately: a delayed check lets the
+    /// pointer cross the gap between the "Switch Account" row and the flyout
+    /// without the flyout vanishing underneath it (#693). Re-hovering bumps the
+    /// generation so the stale close is ignored.
     pub fn update_account_flyout(&mut self, cx: &mut Context<Self>) {
-        self.account_flyout_open = self.hover_switch_account || self.hover_account_flyout;
+        let held = self.account_flyout_locked
+            || self.hover_switch_account
+            || self.hover_account_flyout;
+        self.account_flyout_hover_gen = self.account_flyout_hover_gen.wrapping_add(1);
+        let hover_gen = self.account_flyout_hover_gen;
+
+        if held {
+            // Hover (or a click lock) opens it at once and invalidates any
+            // close that an earlier unhover had scheduled.
+            self.account_flyout_open = true;
+        } else if self.account_flyout_open {
+            // Still showing but no longer held: keep it up across the gap and
+            // check again after the grace period. A new hover bumps the
+            // generation, so this stale close is then ignored.
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(ACCOUNT_FLYOUT_GRACE).await;
+                this.update(cx, |this, cx| {
+                    if this.account_flyout_hover_gen == hover_gen {
+                        this.account_flyout_open = false;
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
         cx.notify();
+    }
+
+    /// A click on "Switch Account" locks the hover flyout open (a second click
+    /// unlocks it); it never opens the old account-switcher menu (#693).
+    pub fn toggle_account_flyout(&mut self, cx: &mut Context<Self>) {
+        self.account_flyout_locked = !self.account_flyout_locked;
+        self.update_account_flyout(cx);
     }
 
     /// Pointer entered/left the "Switch Account" row.
@@ -2599,6 +2649,171 @@ mod widget_tests {
                 .any(|e| matches!(e, AccountEvent::Switch(k) if k == "accounts/1")),
             "switch to accounts/1 emitted, got {events:?}"
         );
+    }
+
+    /// Issue #693: the hit/hover area bridges seamlessly between the
+    /// "Switch Account" row and its flyout (no dead gap) and there is a grace
+    /// period on unhover, so moving the cursor between them keeps the flyout
+    /// open.
+    #[gpui::test]
+    fn user_panel_switch_account_flyout_bridge_keeps_flyout_open(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, seeded());
+        shell.update(cx, |s, cx| {
+            s.accounts = vec![morpheus_core::SavedAccount {
+                key: String::new(),
+                user_id: OwnedUserId::try_from("@alice:x").expect("user"),
+                homeserver: "https://x".into(),
+                active: true,
+            }];
+            cx.notify();
+        });
+        redraw(cx);
+
+        click(cx, ".profile-chip");
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        redraw(cx);
+
+        // Hover the Switch Account row: the flyout appears.
+        let (_, (x, y)) = query("#panel-switch-account")
+            .into_iter()
+            .next()
+            .expect("switch account button");
+        cx.simulate_mouse_move(point(px(x), px(y)), None, Modifiers::none());
+        redraw(cx);
+        assert!(
+            !query(".account-flyout").is_empty(),
+            "flyout opens on hover"
+        );
+
+        // Bridge seamlessly across the gap between the row and the flyout:
+        // no dead area; every step toward the flyout keeps it open.
+        let flyout = e2e::query_bounds(".account-flyout").expect("flyout bounds");
+        let mid_y = px(flyout.y + flyout.h / 2.0);
+        // A point inside the transparent bridge just left of the flyout.
+        cx.simulate_mouse_move(
+            point(px(flyout.x - 2.0), mid_y),
+            None,
+            Modifiers::none(),
+        );
+        redraw(cx);
+        assert!(
+            shell.read_with(cx, |s, _| s.account_flyout_open),
+            "flyout stays open across the gap"
+        );
+        assert!(!query(".account-flyout").is_empty());
+
+        // Move the cursor onto the flyout itself.
+        cx.simulate_mouse_move(
+            point(px(flyout.x + flyout.w / 2.0), mid_y),
+            None,
+            Modifiers::none(),
+        );
+        redraw(cx);
+        assert!(
+            shell.read_with(cx, |s, _| s.account_flyout_open),
+            "flyout stays open when hovering it"
+        );
+
+        // The grace period on unhover means even a brief dip outside the
+        // hovered area does not instantly drop the flyout.
+        cx.simulate_mouse_move(point(px(5.0), px(5.0)), None, Modifiers::none());
+        redraw(cx);
+        assert!(
+            shell.read_with(cx, |s, _| s.account_flyout_open),
+            "flyout has a grace period before closing"
+        );
+
+        // Move back from the button to the flyout: still open.
+        let (_, (x, y)) = query("#panel-switch-account")
+            .into_iter()
+            .next()
+            .expect("switch account button");
+        cx.simulate_mouse_move(point(px(x), px(y)), None, Modifiers::none());
+        redraw(cx);
+        assert!(shell.read_with(cx, |s, _| s.account_flyout_open));
+        let flyout = e2e::query_bounds(".account-flyout").expect("flyout bounds");
+        cx.simulate_mouse_move(
+            point(px(flyout.x + flyout.w / 2.0), px(flyout.y + flyout.h / 2.0)),
+            None,
+            Modifiers::none(),
+        );
+        redraw(cx);
+        assert!(
+            shell.read_with(cx, |s, _| s.account_flyout_open),
+            "moving between button and flyout keeps it open"
+        );
+
+        // After the grace period elapses with no hover anywhere, it closes.
+        cx.simulate_mouse_move(point(px(5.0), px(5.0)), None, Modifiers::none());
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(400));
+        redraw(cx);
+        assert!(
+            !shell.read_with(cx, |s, _| s.account_flyout_open),
+            "flyout closes after the grace period once unhovered"
+        );
+    }
+
+    /// Issue #693: clicking "Switch Account" only toggles/locks the hover
+    /// flyout open; it must NOT open the old account-switcher context menu.
+    #[gpui::test]
+    fn user_panel_switch_account_click_retains_flyout_and_opens_no_menu(
+        cx: &mut TestAppContext,
+    ) {
+        let (shell, cx) = open(cx, seeded());
+        shell.update(cx, |s, cx| {
+            s.accounts = vec![morpheus_core::SavedAccount {
+                key: String::new(),
+                user_id: OwnedUserId::try_from("@alice:x").expect("user"),
+                homeserver: "https://x".into(),
+                active: true,
+            }];
+            cx.notify();
+        });
+        redraw(cx);
+
+        click(cx, ".profile-chip");
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        redraw(cx);
+
+        // Hover + click Switch Account.
+        let (_, (x, y)) = query("#panel-switch-account")
+            .into_iter()
+            .next()
+            .expect("switch account button");
+        cx.simulate_mouse_move(point(px(x), px(y)), None, Modifiers::none());
+        redraw(cx);
+        cx.simulate_click(point(px(x), px(y)), Modifiers::none());
+        cx.run_until_parked();
+        redraw(cx);
+
+        // The hover flyout is retained/toggled open...
+        assert!(
+            shell.read_with(cx, |s, _| s.account_flyout_open),
+            "clicking keeps the flyout open"
+        );
+        assert!(!query(".account-flyout").is_empty());
+        // ...the profile panel stays open...
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        // ...and NO context menu (old account switcher) is opened.
+        assert!(
+            shell.read_with(cx, |s, _| s.menu.is_none()),
+            "clicking Switch Account must not open any context menu"
+        );
+        assert!(
+            query(".context-menu").is_empty() && query("[role=menu]").is_empty(),
+            "no menu rendered"
+        );
+
+        // Clicking again; still no context menu.
+        let (_, (x, y)) = query("#panel-switch-account")
+            .into_iter()
+            .next()
+            .expect("switch account button");
+        cx.simulate_click(point(px(x), px(y)), Modifiers::none());
+        cx.run_until_parked();
+        redraw(cx);
+        assert!(shell.read_with(cx, |s, _| s.menu.is_none()));
     }
 
     #[gpui::test]

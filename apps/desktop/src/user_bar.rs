@@ -1,7 +1,8 @@
 //! The pill along the bottom of the rail an sidebar
 //! (`crates/ui/src/components/user_bar.rs`): your avatar and name, mute,
-//! deafen and the settings gear. Not ported yet: the account menu behind the
-//! chip, what the buttons do (calls and settings come with their screens).
+//! deafen and the settings gear. The old account-switcher menu behind the chip
+//! is gone (#693): "Switch Account" in the expanded panel shows the hover
+//! flyout instead. Calls and settings come with their screens.
 
 use crate::view_model::i18n::ts;
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px, rgb, rgba};
@@ -553,7 +554,8 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
     );
 
     // "Switch Account": hovering shows the account switcher flyout beside it
-    // (#684); clicking still opens the full account menu.
+    // (#684); clicking only toggles/locks that flyout open — it never opens
+    // the old account-switcher menu (#693).
     let switch_account = div()
         .id("panel-switch-account")
         .relative()
@@ -569,9 +571,8 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
             this.set_hover_switch_account(*hovered, cx);
         }))
-        .on_click(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
-            this.user_panel_open = false;
-            this.open_account_menu(event.position(), cx);
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.toggle_account_flyout(cx);
         }))
         .child(icon("users", 16.0).text_color(rgb(theme::text_muted())))
         .child(
@@ -668,6 +669,11 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
 /// Width of the account-switcher flyout beside "Switch Account" (#684).
 const ACCOUNT_FLYOUT_W: f32 = 220.0;
 
+/// Width of the transparent hit-area bridge across the gap between the
+/// "Switch Account" row and the flyout, so moving the cursor between them
+/// never drops hover (#693).
+const ACCOUNT_FLYOUT_BRIDGE_W: f32 = 8.0;
+
 /// The hover flyout beside "Switch Account" (#684): every account stored on
 /// this device (name, handle, picture; click to switch) plus "Add Account".
 fn render_account_flyout(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyElement {
@@ -680,9 +686,15 @@ fn render_account_flyout(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .id("account-flyout")
         .occlude()
         .absolute()
-        .left(px(USER_PANEL_W + 4.0))
+        // No dead gap between the row and the flyout (#693): start flush at
+        // the panel edge (was `USER_PANEL_W + 4.0`, a 4px dead gap)...
+        .left(px(USER_PANEL_W))
         .top(px(-2.0))
-        .w(px(ACCOUNT_FLYOUT_W))
+        // ...and keep a transparent hit-area bridge across the gap (shift
+        // back left, then re-pad so content stays put; nothing is painted).
+        .ml(px(-ACCOUNT_FLYOUT_BRIDGE_W))
+        .pl(px(ACCOUNT_FLYOUT_BRIDGE_W))
+        .w(px(ACCOUNT_FLYOUT_W + ACCOUNT_FLYOUT_BRIDGE_W))
         .flex()
         .flex_col()
         .gap(px(2.0))
@@ -830,38 +842,6 @@ fn render_account_flyout(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
 }
 
 impl Shell {
-    /// The footer chip's menu: your profile and its editors, the accounts on
-    /// this device, sign out.
-    pub fn open_account_menu(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
-        self.user_panel_open = false;
-        self.reset_account_flyout();
-        use crate::view_model::menu::{MenuTarget, account_menu};
-        let Some(own) = self.session.as_ref().and_then(|s| s.user_id()) else {
-            return;
-        };
-        let mut items = account_menu(&own, &self.accounts);
-        // Each account on its picture and the colour of its theme.
-        let mut pictures = std::collections::HashMap::new();
-        for item in items.iter_mut().flat_map(|i| i.children.iter_mut()) {
-            let Some(crate::view_model::menu::MenuAction::SwitchAccount(key)) = &item.action else {
-                continue;
-            };
-            let Some(account) = self.accounts.iter().find(|a| &a.key == key) else {
-                continue;
-            };
-            let look = looks::read(account.user_id.as_str());
-            if let Some(accent) = look.accent {
-                item.fill = Some(accent);
-            }
-            if let Some(picture) = look.picture {
-                pictures.insert(key.clone(), picture);
-            }
-        }
-        let mut menu = crate::menu::OpenMenu::new(at, items, false, MenuTarget::Other);
-        menu.account_pictures = pictures;
-        self.open_menu(menu, cx);
-    }
-
     /// Reads your own name, picture and status again (they were edited).
     pub fn reload_own_profile(&mut self, cx: &mut Context<Self>) {
         let Some(session) = self.session.clone() else {
