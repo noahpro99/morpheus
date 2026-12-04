@@ -273,7 +273,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 .line_height(px(16.0))
                 .font_weight(FontWeight::BOLD)
                 .text_align(gpui::TextAlign::Center)
-                .child(unread.to_string())
+                .child(div().mt(px(-1.0)).child(unread.to_string()))
                 .e2e("span", "rail-badge inbox-badge")
                 .text(unread.to_string()),
         );

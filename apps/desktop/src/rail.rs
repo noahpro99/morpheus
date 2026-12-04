@@ -396,7 +396,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .line_height(px(16.0))
                 .font_weight(gpui::FontWeight::BOLD)
                 .text_align(gpui::TextAlign::Center)
-                .child(unread_dms.to_string())
+                .child(div().mt(px(-1.0)).child(unread_dms.to_string()))
                 .e2e("span", "rail-badge")
                 .text(unread_dms.to_string()),
         );

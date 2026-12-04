@@ -968,10 +968,11 @@ fn room_button(
                 this.calls.voice_chat = true;
                 cx.notify();
             }))
-            .child(icon("messages-square", 14.0).text_color(rgb(theme::text())))
+            .child(icon("message-circle", 14.0).text_color(rgb(theme::text())))
             .tip(t("Open chat"))
             .e2e("button", "room-chat-button")
             .attr("title", "Open chat")
+            .attr("data-icon", "message-circle")
     });
     match (timer, chat_button) {
         // On hover the button takes the timer's place: the timer stays in the

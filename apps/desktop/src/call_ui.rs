@@ -2307,15 +2307,15 @@ pub fn voice_channel(
                         .child(
                             div()
                                 .flex_none()
-                                .h(px(40.0))
-                                .px(px(8.0))
+                                .h(px(48.0))
+                                .px(px(12.0))
                                 .flex()
                                 .items_center()
                                 .justify_end()
                                 .child(
                                     div()
                                         .id("voice-chat-close")
-                                        .size(px(28.0))
+                                        .size(px(32.0))
                                         .flex()
                                         .items_center()
                                         .justify_center()
