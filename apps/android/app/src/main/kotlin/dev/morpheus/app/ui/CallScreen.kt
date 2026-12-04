@@ -92,8 +92,11 @@ internal val speakingGreen = Color(0xFF3BA55D)
 @Composable
 fun CallScreen(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit = {}) {
     var progress by remember { mutableFloatStateOf(0f) }
+    val releasing by calls.releasing.collectAsState()
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().testTag("call-scrim").pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }.graphicsLayer { alpha = ScrimAlpha * (1f - progress) }.background(Color.Black))
+        // The scrim swallows touches while the call covers the screen, but the moment a swipe down is let go and the sheet slides
+        // away it stops intercepting pointers: buttons on the screen under it work at once, not after the floating window renders (#683).
+        Box(Modifier.fillMaxSize().testTag("call-scrim").then(if (releasing) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }).graphicsLayer { alpha = ScrimAlpha * (1f - progress) }.background(Color.Black))
         CallPanel(calls, snapshot, onChat) { progress = it }
     }
 }
@@ -166,15 +169,20 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 val reopenedBefore = calls.reopened.value
                 calls.releasing(true)
                 calls.show(false)
-                drop.animateTo(height, Motion.release(height - drop.value, fling))
-                // (A tap on the floating window that came in as the slide ended reopened the call before this job could be cancelled: it stays open.)
-                if (calls.reopened.value != reopenedBefore) {
-                    pulled[0] = 0f
-                    drop.animateTo(0f, Motion.release())
-                    return@launch
+                try {
+                    // Snappy like pressing Back (#683): a short dismiss tween, not the lingering 200-300 ms release; nothing waits on it.
+                    drop.animateTo(height, Motion.dismiss())
+                    // (A tap on the floating window that came in as the slide ended reopened the call before this job could be cancelled: it stays open.)
+                    if (calls.reopened.value != reopenedBefore) {
+                        pulled[0] = 0f
+                        drop.animateTo(0f, Motion.release())
+                        return@launch
+                    }
+                    dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began
+                } finally {
+                    // `releasing` ends the moment the slide is done; nothing keeps touches blocked until the floating window renders (#683).
+                    calls.releasing(false)
                 }
-                dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began
-                calls.releasing(false)
                 drop.snapTo(0f)
             } else drop.animateTo(0f, Motion.release())
         }

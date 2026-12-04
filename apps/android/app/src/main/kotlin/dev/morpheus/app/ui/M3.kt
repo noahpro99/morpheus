@@ -731,13 +731,23 @@ object Motion {
     const val Long1 = 450
     const val Long2 = 500
 
+    /** The swipe-down dismiss of a sheet (#683): a short `Dismiss`-ms tween, snappy like pressing Back; nothing lingers. */
+    const val Dismiss = 100
+
     /** The shared axis (X) transition: a pane slides in or out over medium2 on the emphasized curve (the lists, the chat). */
     fun <T> slide() = androidx.compose.animation.core.tween<T>(Medium2, easing = Emphasized)
 
     /**
-     * What a swipe let go of does: the pane swipes and the swipe down that closes a call finish (or come back) on this one spec (#552). Given how far
+     * What a swipe let go of does: a pane swipe and a swipe that springs back finish (or come back) on this one spec (#552). Given how far
      * is left and how fast the finger was going (px/s), the slide goes on at the finger's speed, no slower than the shared 300 ms and no faster than 200 ms (#632).
+     * A committed swipe-down dismiss is `Motion.dismiss`, shorter (#683).
      */
     fun <T> release(remaining: Float = 0f, velocity: Float = 0f) =
         if (velocity > 0f && remaining > 0f) androidx.compose.animation.core.tween<T>((remaining / velocity * 1000f).toInt().coerceIn(Short4, Medium2), easing = Emphasized) else slide<T>()
+
+    /**
+     * The swipe-down dismiss (#683): a committed swipe down slides the sheet off in a short `Dismiss`-ms tween, completing quickly like
+     * pressing Back rather than a lingering 300 ms tween; it does not grow with distance or a fling, and touches are not held back for it.
+     */
+    fun <T> dismiss() = androidx.compose.animation.core.tween<T>(Dismiss, easing = Standard)
 }

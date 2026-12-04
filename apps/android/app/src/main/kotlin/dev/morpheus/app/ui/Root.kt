@@ -104,7 +104,10 @@ private fun RootContent(model: AppModel) {
                     else Box(Modifier.fillMaxSize()) {
                     // The call screen is drawn over the lists, which stay composed under it: minimising or hanging up shows them at once, not after composing them again.
                     // While it covers them they take no focus, no touch and no accessibility: the keyboard goes down when it opens (#572).
-                    val covered = going != null && (callOpen || releasing)
+                    // A swipe-down sheet sliding away no longer blocks the screen under it: once a dismiss is committed they work at once (#683).
+                    val covered = going != null && callOpen
+                    // The call screen stays composed while it slides away after a swipe down (#683); it no longer blocks what it uncovers.
+                    val callShown = going != null && (callOpen || releasing)
                     val focus = androidx.compose.ui.platform.LocalFocusManager.current
                     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                     androidx.compose.runtime.LaunchedEffect(covered) { if (covered) { focus.clearFocus(true); keyboard?.hide() } }
@@ -166,7 +169,7 @@ private fun RootContent(model: AppModel) {
                             if (switcherOpen) SwipeBack(Modifier.fillMaxSize()) { QuickFind(model) }
                         }
                     }
-                    if (covered && going != null) Box(Modifier.fillMaxSize()) {
+                    if (callShown && going != null) Box(Modifier.fillMaxSize()) {
                         CallScreen(model.calls, going) { model.openRoomWhenKnown(going.roomId); model.calls.show(false) }
                     }
                     // The ONE floating window (#632): drawn over the call screen, so it is there from the moment the call is let go (the slide of the call screen

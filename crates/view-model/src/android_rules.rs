@@ -616,3 +616,43 @@ fn the_stretch_is_the_platforms_and_not_one_of_our_own() {
         assert!(!code.contains(own), "ui/Stretch.kt draws its own effect ({own}): use the platform's (#573)");
     }
 }
+
+/// The source of one Android Kotlin file (`ui/CallScreen.kt`, ...), found from `kotlin_files()`.
+fn kotlin_source(file: &str) -> String {
+    kotlin_files().into_iter().find(|(f, _)| f == file).unwrap_or_else(|| panic!("{file} not found")).1
+}
+
+/// The call's swipe-down dismiss (#683): a committed swipe down finishes fast like Back; `releasing` is cleared at once; touches are
+/// not swallowed once the sheet is released and sliding away; the underlying screen is no longer blocked while it leaves.
+#[test]
+fn swipe_down_dismiss_is_quick_and_does_not_block_input() {
+    let call = kotlin_source("ui/CallScreen.kt");
+    let root = kotlin_source("ui/Root.kt");
+    let m3 = kotlin_source("ui/M3.kt");
+
+    // Dismiss timing: a committed swipe down uses the short `Motion.dismiss`, not the lingering 200-300 ms `Motion.release` (#683).
+    assert!(call.contains("drop.animateTo(height, Motion.dismiss())"), "call dismiss must use the short Motion.dismiss spec");
+    assert!(!call.contains("Motion.release(height - drop.value"), "call dismiss must not use the 200-300 ms Motion.release tween");
+    assert!(m3.contains("fun <T> dismiss()"), "Motion.dismiss exists");
+    let dismiss_ms = m3.split("const val Dismiss =").nth(1)
+        .and_then(|s| s.trim_start().split(|c: char| !c.is_ascii_digit()).next())
+        .and_then(|n| n.parse::<u32>().ok()).expect("Motion.Dismiss ms");
+    assert!(dismiss_ms <= 200, "dismiss is snappy, not a lingering 300 ms tween: {dismiss_ms}");
+    assert!(m3.contains("tween<T>(Dismiss"), "Motion.dismiss is a short tween");
+
+    // `releasing` is a slide-away marker only; `calls.releasing(false)` runs as soon as the slide is done, it does not linger (#683).
+    assert!(call.contains("calls.releasing(true)"), "a committed swipe down marks releasing");
+    assert!(call.contains("calls.releasing(false)"), "releasing is cleared when the slide is done");
+
+    // Touches are not swallowed once the sheet is released and moving away (#683): the full-screen scrim stops intercepting pointers.
+    assert!(call.contains("val releasing by calls.releasing.collectAsState()"), "call screen watches releasing");
+    assert!(call.contains("call-scrim"), "the scrim keeps its test tag");
+    assert!(call.contains("if (releasing) Modifier else Modifier.pointerInput(Unit)"), "call-scrim does not intercept pointers while releasing");
+
+    // The underlying screen is blocked only while the call covers it, not while a swipe-down sheet is sliding away (#683);
+    // the call screen stays composed while it slides away.
+    assert!(root.contains("val covered = going != null && callOpen"), "underlying is blocked only while the call covers it");
+    assert!(!root.contains("val covered = going != null && (callOpen || releasing)"), "releasing does not block the underlying screen");
+    assert!(root.contains("val callShown = going != null && (callOpen || releasing)"), "call screen stays composed while sliding away");
+    assert!(root.contains("if (callShown && going != null)"), "call screen drawn while shown or sliding away");
+}
