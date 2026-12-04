@@ -933,6 +933,36 @@ fn skeleton_rows_match_the_real_row_shape_and_build_up_bottom_up() {
     assert!(!servers.contains("padding(top = Space.xl)"), "ServersPane's skeleton columns have no top padding offset (#694): {servers}");
 }
 
+/// #696: the inbox screen is bottom-first with clear buttons at the bottom, no top bar, and reverse layout.
+#[test]
+fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
+    let switcher = kotlin_source("ui/Switcher.kt");
+    let inbox_screen = {
+        let at = switcher.find("fun InboxScreen").expect("InboxScreen composable");
+        let rest = &switcher[at..];
+        let end = rest[1..].find("\n@Composable").map(|e| e + 1).unwrap_or(rest.len());
+        &rest[..end]
+    };
+
+    // No top bar at the top of the screen
+    assert!(
+        !inbox_screen.contains("topBar") || inbox_screen.contains("topBar = null"),
+        "InboxScreen should have no top bar at the top of the screen"
+    );
+
+    // The inbox list sits bottom-up (reverseLayout = true)
+    assert!(
+        inbox_screen.contains("reverseLayout"),
+        "InboxScreen should use reverseLayout = true to build up from the bottom"
+    );
+
+    // The clear/mark read action is present
+    assert!(
+        inbox_screen.contains("mark-read") || inbox_screen.contains("Mark read") || inbox_screen.contains("Clear all"),
+        "InboxScreen should have a clear/mark read action"
+    );
+}
+
 /// #692: the composer's picture and lock sit with the text's start. They live in the floating label,
 /// which floats up and gets small on the Material You motion curve (#502), sitting directly above the
 /// input text with their left edges flush and aligned. The same labelled field is used in a thread.
@@ -968,6 +998,48 @@ fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
     assert!(
         room.contains("title = title, dm = isDm, encrypted = encrypted, room = listed, server = serverOfRoom"),
         "the thread composer uses the same labelled row as the chat (#692): {room}"
+    );
+}
+
+// #697: StatusPage and Settings list use bottom-first layout for one-handed thumb reach
+#[test]
+fn status_page_is_bottom_first() {
+    let room = kotlin_source("ui/RoomPages.kt");
+    let status_page = {
+        let at = room.find("fun StatusPage").expect("StatusPage composable");
+        let rest = &room[at..];
+        let end = rest[1..].find("\n@Composable").map(|e| e + 1).unwrap_or(rest.len());
+        &rest[..end]
+    };
+
+    // StatusPage arranges form elements bottom-first (Arrangement.Bottom)
+    // so "What are you up to?", Save, and Clear status sit at the bottom
+    assert!(
+        status_page.contains("verticalArrangement = Arrangement.Bottom"),
+        "StatusPage should use verticalArrangement = Arrangement.Bottom for bottom-first layout: {status_page}"
+    );
+}
+
+#[test]
+fn settings_list_is_bottom_first() {
+    let settings = kotlin_source("ui/SettingsScreen.kt");
+
+    // Settings column has bottom-biased arrangement (Alignment.Bottom)
+    assert!(
+        settings.contains("verticalArrangement = Arrangement.spacedBy") && settings.contains("Alignment.Bottom"),
+        "Settings screen should use verticalArrangement with Alignment.Bottom for bottom-first reachability: {settings}"
+    );
+
+    // Settings groups list uses reverseLayout for bottom-up arrangement
+    assert!(
+        settings.contains("reverseLayout"),
+        "Settings groups list should use reverseLayout = true for bottom-up layout"
+    );
+
+    // Settings list has top padding to push rows into lower reach area
+    assert!(
+        settings.contains("padding(top = reach") || settings.contains("contentPadding"),
+        "Settings screen should have top padding to push rows into lower comfortable reach area"
     );
 }
 
