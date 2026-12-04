@@ -419,7 +419,7 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
                     cx,
                 );
             }))
-            .child(icon("pencil", 14.0).text_color(rgb(theme::text_muted())))
+            .child(icon("smile", 14.0).text_color(rgb(theme::text_muted())))
             .child(
                 div()
                     .flex_1()
@@ -429,6 +429,7 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
                     .e2e("span", "user-panel-status-text")
                     .text(status_val),
             )
+            .child(icon("pencil", 14.0).text_color(rgb(theme::text_muted())))
             .e2e("div", "user-panel-status"),
     );
 

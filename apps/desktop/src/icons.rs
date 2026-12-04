@@ -209,6 +209,7 @@ pub fn icon(name: &str, size: f32) -> Icon {
             .size(px(size))
             .flex_none()
             .text_color(gpui::rgb(crate::theme::text_muted())),
+        name.to_owned(),
     )
 }
 
@@ -221,12 +222,13 @@ pub fn icon_inherit(name: &str, size: f32) -> Icon {
             .path(format!("icons/{name}.svg"))
             .size(px(size))
             .flex_none(),
+        name.to_owned(),
     )
 }
 
 /// A drawn glyph: styled like an svg, and in test builds an `svg.icon` in the
 /// element tree (so a test can tell a button has one).
-pub struct Icon(Svg);
+pub struct Icon(Svg, String);
 
 impl Icon {
     /// Turned `turns` of a full turn (a spinner's animation).
@@ -234,6 +236,7 @@ impl Icon {
         Icon(
             self.0
                 .with_transformation(gpui::Transformation::rotate(gpui::percentage(turns))),
+            self.1,
         )
     }
 }
@@ -249,7 +252,10 @@ impl gpui::IntoElement for Icon {
 
     fn into_element(self) -> Self::Element {
         use crate::e2e::E2eExt as _;
-        self.0.e2e("svg", "icon").into_element()
+        self.0
+            .e2e("svg", "icon")
+            .attr("data-icon", self.1)
+            .into_element()
     }
 }
 

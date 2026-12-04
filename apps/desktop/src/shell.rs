@@ -2675,8 +2675,27 @@ mod widget_tests {
             Some("@".to_string())
         );
 
-        // Status row has pencil icon and click closes popover and triggers status editing
+        // Status row layout has smile icon on left, status text in middle, pencil icon on right (#712)
         assert_eq!(query(".user-panel-status").len(), 1);
+        assert_eq!(query(".user-panel-status [data-icon=smile]").len(), 1);
+        assert_eq!(query(".user-panel-status-text").len(), 1);
+        assert_eq!(query(".user-panel-status [data-icon=pencil]").len(), 1);
+
+        let smile_bounds =
+            e2e::query_bounds(".user-panel-status [data-icon=smile]").expect("smile bounds");
+        let text_bounds =
+            e2e::query_bounds(".user-panel-status-text").expect("status text bounds");
+        let pencil_bounds =
+            e2e::query_bounds(".user-panel-status [data-icon=pencil]").expect("pencil bounds");
+        assert!(
+            smile_bounds.x + smile_bounds.w <= text_bounds.x + 1.0,
+            "smile icon ({smile_bounds:?}) is on left of status text ({text_bounds:?})"
+        );
+        assert!(
+            text_bounds.x + text_bounds.w <= pencil_bounds.x + 1.0,
+            "pencil icon ({pencil_bounds:?}) is on right of status text ({text_bounds:?})"
+        );
+
         click(cx, ".user-panel-status");
         assert!(!shell.read_with(cx, |s, _| s.user_panel_open));
     }
