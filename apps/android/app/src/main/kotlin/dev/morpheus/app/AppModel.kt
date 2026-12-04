@@ -645,11 +645,21 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** What a swipe along `list` would do now (the last chats are kept across launches). */
     fun swipeStep(list: uniffi.morpheus_ffi.SwipeList, fingerLeft: Boolean): uniffi.morpheus_ffi.SwipeStep {
         val step = uniffi.morpheus_ffi.listSwipe(_lastChats.value, list, fingerLeft, _scopeKey.value)
-        // A server nothing was opened in yet opens its default channel (#506), the desktop's pick (view-model default_channel).
-        if (step is uniffi.morpheus_ffi.SwipeStep.Nothing && list == uniffi.morpheus_ffi.SwipeList.SERVERS && fingerLeft) {
-            val server = sidebar.value?.scopes?.firstOrNull { it.key == _scopeKey.value && it.kind == uniffi.morpheus_ffi.ScopeKind.SERVER }
-            val rooms = server?.sections?.flatMap { it.rooms }.orEmpty()
-            uniffi.morpheus_ffi.defaultChannel(rooms.map { it.isVoice })?.let { return uniffi.morpheus_ffi.SwipeStep.Open(rooms[it.toInt()].id) }
+        if (step is uniffi.morpheus_ffi.SwipeStep.Nothing) {
+            // A server nothing was opened in yet opens its default channel (#506), the desktop's pick (view-model default_channel);
+            // with no history and no such channel, a swipe left still opens a channel: the bottom one in the reversed list,
+            // i.e. the first text channel, else the first channel (the top on desktop) (#688).
+            if (list == uniffi.morpheus_ffi.SwipeList.SERVERS && fingerLeft) {
+                val server = sidebar.value?.scopes?.firstOrNull { it.key == _scopeKey.value && it.kind == uniffi.morpheus_ffi.ScopeKind.SERVER }
+                val rooms = server?.sections?.flatMap { it.rooms }.orEmpty()
+                val pick = uniffi.morpheus_ffi.defaultChannel(rooms.map { it.isVoice })?.let { rooms[it.toInt()] } ?: rooms.firstOrNull { !it.isVoice } ?: rooms.firstOrNull()
+                pick?.let { return uniffi.morpheus_ffi.SwipeStep.Open(it.id) }
+            }
+            // A swipe right onto the DMs with no DM opened yet opens the bottom DM in the reversed list (the top on desktop) (#688).
+            if (list == uniffi.morpheus_ffi.SwipeList.DMS && !fingerLeft) {
+                val dms = sidebar.value?.scopes?.firstOrNull { it.kind == uniffi.morpheus_ffi.ScopeKind.DMS }?.sections?.flatMap { it.rooms }.orEmpty()
+                dms.firstOrNull()?.let { return uniffi.morpheus_ffi.SwipeStep.Open(it.id) }
+            }
         }
         return step
     }

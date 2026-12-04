@@ -732,3 +732,51 @@ fn room_list_reads_top_to_bottom_for_talkback() {
     let room_row_at = channel_list.find("RoomRow(").expect("room rows in ChannelList");
     assert!(channel_list[room_row_at..].contains("modifier = "), "room rows take a traversal-ordered modifier (#607)");
 }
+
+/// #688: a swipe onto a chat with no history still opens something. On Servers, swipe left with nothing kept for the
+/// server opens the desktop's default channel (#506) and, when there is no such channel, the bottom channel in the
+/// reversed Android list — the first text channel, else the first channel (`rooms.firstOrNull { !it.isVoice } ?:
+/// rooms.firstOrNull()`, the top channel on desktop). On DMs, swipe right with no DM kept opens the bottom DM in the
+/// reversed list (`dms.firstOrNull()`, the top DM on desktop). Both are `SwipeStep.Open`s out of `swipeStep`.
+#[test]
+fn swipe_step_falls_back_to_bottom_channel_and_dm_when_history_is_empty() {
+    let src = std::fs::read_to_string(android_src().join("main/kotlin/dev/morpheus/app/AppModel.kt")).unwrap();
+    let (code, shape) = lex(&src);
+    let code = String::from_utf8_lossy(&code).into_owned();
+    let shape = String::from_utf8_lossy(&shape).into_owned();
+    // The `swipeStep` body, comments blanked, strings kept (`code`); braces read off `shape`.
+    let at = shape.find("fun swipeStep").expect("AppModel defines swipeStep");
+    let open = shape[at..].find('{').expect("swipeStep has a body") + at;
+    let bytes = shape.as_bytes();
+    let (mut depth, mut end, mut i) = (0i32, open, open);
+    while i < bytes.len() {
+        match bytes[i] {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    end = i;
+                    break;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    let body = &code[open..=end];
+
+    // Only fires when the swipe would otherwise do nothing.
+    assert!(body.contains("SwipeStep.Nothing"), "the fallback applies when the step is Nothing (#688): {body}");
+    assert!(body.contains("SwipeStep.Open"), "the fallback opens a room (#688): {body}");
+
+    // Servers, swipe left (fingerLeft): a server with no channel history still opens a channel (#506 + #688).
+    assert!(body.contains("SwipeList.SERVERS"), "servers swipe handled (#688): {body}");
+    assert!(body.contains("fingerLeft"), "the server fallback is on a swipe left (#688): {body}");
+    assert!(body.contains("rooms.firstOrNull { !it.isVoice } ?: rooms.firstOrNull()"), "bottom channel in the reversed list: first text, else first (#688): {body}");
+
+    // DMs, swipe right (!fingerLeft): a DM list with no history still opens the bottom DM (#688).
+    assert!(body.contains("SwipeList.DMS"), "DMs swipe handled (#688): {body}");
+    assert!(body.contains("!fingerLeft"), "the DM fallback is on a swipe right (#688): {body}");
+    assert!(body.contains("ScopeKind.DMS"), "the DM list is the DMS scope (#688): {body}");
+    assert!(body.contains("dms.firstOrNull()"), "bottom DM in the reversed list (top on desktop) (#688): {body}");
+}

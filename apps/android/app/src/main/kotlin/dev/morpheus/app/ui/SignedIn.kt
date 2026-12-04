@@ -421,7 +421,9 @@ fun DmsPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, withBar: Boolean = 
     val scope = bar?.scopes?.firstOrNull { it.kind == ScopeKind.DMS }
     // The DM a swipe right would open is marked like a server's last channel (#509); it follows the record, so it changes as soon as another is viewed.
     val record by model.lastChats.collectAsState()
-    val lastDm = remember(record) { (model.swipeStep(uniffi.morpheus_ffi.SwipeList.DMS, fingerLeft = false) as? uniffi.morpheus_ffi.SwipeStep.Open)?.room }
+    // The DM a swipe right would open: the last DM opened, or — with no DM history — the bottom DM (top on desktop) (#688);
+    // re-read when the record or the DM list changes (the fallback needs the list).
+    val lastDm = remember(record, bar) { (model.swipeStep(uniffi.morpheus_ffi.SwipeList.DMS, fingerLeft = false) as? uniffi.morpheus_ffi.SwipeStep.Open)?.room }
     val isLoaded = bar?.loaded ?: false
     Column(Modifier.fillMaxSize().background(Palette.Surface)) {
         if (scope == null || (!isLoaded && scope.sections.all { it.rooms.isEmpty() })) {
