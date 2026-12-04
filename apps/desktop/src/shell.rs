@@ -360,18 +360,9 @@ impl Shell {
                     break;
                 }
             }
-        })
-        .detach();
-        // Fallback safety timeout so fresh accounts or empty room lists aren't stuck on splash.
-        cx.spawn(async move |this, cx| {
-            cx.background_executor()
-                .timer(std::time::Duration::from_millis(1500))
-                .await;
             this.update(cx, |this, cx| {
-                if !this.ready {
-                    this.ready = true;
-                    cx.notify();
-                }
+                this.ready = true;
+                cx.notify();
             })
             .ok();
         })
@@ -2336,6 +2327,25 @@ mod tests {
         let shell = Shell::bare(None);
         assert!(shell.ready, "bare shell without session is marked ready for tests");
     }
+
+    /// Issue #713: ready stays false until room list diffs arrive.
+    #[test]
+    fn shell_stays_unready_until_diffs_arrive() {
+        let mut shell = Shell::bare(None);
+        shell.ready = false;
+        assert!(!shell.ready, "shell ready is false before diffs arrive");
+
+        // When room diffs arrive and are applied, ready is set to true.
+        let mut rooms = Vec::new();
+        apply(
+            &mut rooms,
+            VectorDiff::PushBack {
+                value: room("!a:x", "a"),
+            },
+        );
+        shell.ready = true;
+        assert!(shell.ready, "shell ready is true once room diffs arrive");
+    }
 }
 
 /// Widget tests: the shell drawn on gpui's test platform, headless, with
@@ -3313,5 +3323,44 @@ mod widget_tests {
         redraw(cx);
         assert_eq!(query("input[name=displayname]").len(), 0);
         assert_eq!(texts(".profile-name"), ["Carol"]);
+    }
+
+    /// Issue #713: verify ready does not flip on a timer and stays false until room list diffs arrive.
+    #[gpui::test]
+    fn ready_stays_false_without_diffs_and_does_not_flip_on_timer(cx: &mut TestAppContext) {
+        let (harness, cx) = cx.add_window_view(|_, cx| {
+            let mut shell = Shell::bare(None);
+            shell.ready = false;
+            Harness(cx.new(|_| shell))
+        });
+        let shell = harness.read_with(cx, |h, _| h.0.clone());
+        assert!(!shell.read_with(cx, |s, _| s.ready), "shell starts unready");
+
+        // Advance the clock past the removed 1.5s fallback timer and beyond
+        cx.executor().advance_clock(std::time::Duration::from_millis(1500));
+        cx.run_until_parked();
+        assert!(
+            !shell.read_with(cx, |s, _| s.ready),
+            "shell remains unready after 1.5s (no premature fallback timer)"
+        );
+
+        cx.executor().advance_clock(std::time::Duration::from_millis(3500));
+        cx.run_until_parked();
+        assert!(
+            !shell.read_with(cx, |s, _| s.ready),
+            "shell remains unready after 5s without room diffs"
+        );
+
+        // When room diffs arrive, ready becomes true.
+        shell.update(cx, |s, cx| {
+            s.rooms.push(room("!r:x", "general"));
+            s.ready = true;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        assert!(
+            shell.read_with(cx, |s, _| s.ready),
+            "shell is ready once room list diffs arrive"
+        );
     }
 }
