@@ -41,7 +41,7 @@ class FlickTracker(private val view: android.view.View? = null) {
     }
 
     /** Pixels a second over the last 100 ms of the drag (two moves are enough). */
-    private fun velocity(): Float {
+    fun velocity(): Float {
         if (times.size < 2) return 0f
         var first = times.size - 1
         while (first > 0 && times.last() - times[first - 1] <= 100) first--

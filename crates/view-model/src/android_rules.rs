@@ -780,3 +780,82 @@ fn swipe_step_falls_back_to_bottom_channel_and_dm_when_history_is_empty() {
     assert!(body.contains("ScopeKind.DMS"), "the DM list is the DMS scope (#688): {body}");
     assert!(body.contains("dms.firstOrNull()"), "bottom DM in the reversed list (top on desktop) (#688): {body}");
 }
+
+/// A tiny helper to pull one composable's source out of a Kotlin file (`@Composable fun NAME ...` up to the next `@Composable`).
+fn composable_body(src: &str, name: &str) -> String {
+    let at = src.find(&format!("fun {name}")).unwrap_or_else(|| panic!("no `fun {name}` in source"));
+    let rest = &src[at..];
+    let end = rest[1..].find("\n@Composable").map(|e| e + 1).unwrap_or(rest.len());
+    rest[..end].to_string()
+}
+
+/// #690: the voice-call duration timer shows in the expandable swipe-up controls under the buttons. It formats with
+/// `uniffi.morpheus_ffi.callTimer(now, snapshot.startedMs)`, ticks every second, is centred muted small text, tagged `call-vc-timer`.
+#[test]
+fn call_controls_show_vc_timer_in_swipe_up_section() {
+    let call = kotlin_source("ui/CallScreen.kt");
+
+    // The bottom call controls are `CallControls`.
+    assert!(call.contains("fun CallControls"), "bottom controls composable is CallControls (#690)");
+
+    let body = composable_body(&call, "CallControls");
+
+    // The timer text uses the shared FFI formatter against the call's start, ticking every second.
+    assert!(
+        body.contains("uniffi.morpheus_ffi.callTimer(") || body.contains("callTimer("),
+        "timer text formats with uniffi.morpheus_ffi.callTimer(now, snapshot.startedMs) (#690): {body}"
+    );
+    assert!(body.contains("snapshot.startedMs"), "timer counts from snapshot.startedMs (#690): {body}");
+    assert!(body.contains("System.currentTimeMillis"), "a live `now` is read (#690): {body}");
+    assert!(body.contains("delay(1000") || body.contains("delay(1_000"), "`now` updates every second (#690): {body}");
+    assert!(body.contains("LaunchedEffect"), "the ticking runs in a coroutine loop (#690): {body}");
+
+    // Rendered as centred muted small text with a stable test tag...
+    assert!(body.contains("testTag(\"call-vc-timer\")"), "timer has testTag call-vc-timer (#690): {body}");
+    assert!(body.contains("Palette.Muted"), "timer is muted (#690): {body}");
+    assert!(body.contains("MaterialTheme.typography.labelMedium"), "timer uses labelMedium style (#690): {body}");
+    assert!(body.contains("TextAlign.Center") || body.contains("contentAlignment = Alignment.Center") || body.contains("textAlign = androidx.compose.ui.text.style.TextAlign.Center"), "timer is centred (#690): {body}");
+
+    // ...in the expandable swipe-up section, below the buttons (after the secondary row / hang-up, inside the Box with expandAnim).
+    let buttons_at = body.find("call-settings").or_else(|| body.find("call-hangup")).expect("buttons come first");
+    let timer_at = body.find("call-vc-timer").expect("timer tag");
+    assert!(buttons_at < timer_at, "timer sits below the buttons in the swipe-up section (#690): {body}");
+    assert!(body.contains("expandAnim"), "timer is in the expandable swipe-up container (#690): {body}");
+}
+
+/// #691: a fast swipe down on the call screen dismisses at once. The release velocity is real tracked velocity over a short
+/// history (not the single last pointer move before release), a fast flick (`velocity > 1000f`) or a long pull
+/// (`pulled > 0.15f * height`) dismisses immediately with `calls.letGo(); calls.show(false); drop.animateTo(height, Motion.dismiss())`,
+/// `calls.releasing` is cleared the moment the slide finishes, underlying touches are not blocked, and no spring-back `slide`
+/// can reject the fling / lock the screen.
+#[test]
+fn swipe_down_fast_flick_dismisses_with_proper_velocity_tracking() {
+    let call = kotlin_source("ui/CallScreen.kt");
+    let panel = composable_body(&call, "CallPanel");
+
+    // Proper velocity tracking over pointer history, not the last single move (#691a).
+    assert!(
+        panel.contains("FlickTracker") || panel.contains("VelocityTracker"),
+        "swipe-down uses a velocity tracker over pointer history (FlickTracker / VelocityTracker) (#691)"
+    );
+    assert!(!call.contains("speed = amount / dt * 1000f"), "not just the single last move before release (#691a)");
+
+    // Fast flick / long pull thresholds (#691).
+    assert!(call.contains("1000f"), "fast flick velocity threshold is 1000f (#691)");
+    assert!(call.contains("0.15f"), "pulled threshold is 0.15f * height (#691)");
+
+    // Immediate dismissal (#691): let go, hide, slide away fast; nothing waits on spring back.
+    assert!(call.contains("drop.animateTo(height, Motion.dismiss())"), "committed swipe down slides away with Motion.dismiss (#691)");
+    assert!(call.contains("calls.letGo()"), "committed swipe down lets go (#691)");
+    assert!(call.contains("calls.show(false)"), "committed swipe down hides the call (#691)");
+    assert!(call.contains("calls.releasing(true)"), "slide-away marks releasing (#691)");
+    assert!(call.contains("calls.releasing(false)"), "releasing is cleared the moment dismiss finishes (#691)");
+    assert!(call.contains("calls.releasing(false)") && call.contains("finally"), "calls.releasing(false) runs in a finally, immediately when dismiss finishes (#691)");
+
+    // No delayed spring-back / active-slide rejection blocks the fling or the screen (#691b, #691c).
+    assert!(!call.contains("if (slide?.isActive == true) return@release"), "a running slide must not reject release / onPostFling (#691b)");
+    assert!(!call.contains("if (slide?.isActive == true) return"), "a running slide must not block anything (#691b)");
+
+    // Underlying touches are not swallowed while the sheet slides away (#691c + #683).
+    assert!(call.contains("if (releasing) Modifier else Modifier.pointerInput(Unit)"), "the scrim stops intercepting pointers while releasing (#691c)");
+}

@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,7 +82,6 @@ import uniffi.morpheus_ffi.CallPhase
 import uniffi.morpheus_ffi.CallSnapshot
 import uniffi.morpheus_ffi.CardKind
 import uniffi.morpheus_ffi.callCardMenu
-import uniffi.morpheus_ffi.callTimer
 
 internal val speakingGreen = Color(0xFF3BA55D)
 
@@ -127,7 +127,8 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     // lists or sliders take (they consume it first) is theirs.
     val drop = remember { androidx.compose.animation.core.Animatable(0f) }
     var height by remember { mutableFloatStateOf(1f) }
-    var speed by remember { mutableFloatStateOf(0f) }
+    // Proper velocity tracking (#691): the true release velocity from pointer history over a short window, not the single last move before release.
+    val flick = remember { FlickTracker() }
     // How far the finger has pulled, kept here at once (the animatable follows through a coroutine, so it lags at the moment the finger lifts).
     val pulled = remember { floatArrayOf(0f) }
     val progress by androidx.compose.runtime.rememberUpdatedState(onProgress)
@@ -142,50 +143,66 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     // The cards' grid takes vertical drags first: what it cannot scroll (a pull down at its top) comes back here as leftover and pulls the screen.
     // The slide that takes the screen away runs as a job of its own: tapping the floating window while it goes cancels it and brings the screen back (#632).
     var slide by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // A committed dismiss is under way; a second let-go (drag end + fling) never rejects anything, it is simply already going (#691b).
+    var dismissing by remember { mutableStateOf(false) }
     val reopened by calls.reopened.collectAsState()
     androidx.compose.runtime.LaunchedEffect(reopened) {
         if (slide?.isActive == true) {
             slide?.cancel()
             pulled[0] = 0f
+            dismissing = false
             drop.animateTo(0f, Motion.release())
         }
     }
-    val release: (Float) -> Unit = release@{ fling ->
-        // (One slide at a time: the drag ending and the fling after it both let go; the second must not be a second job nothing can cancel.)
-        if (slide?.isActive == true) return@release
-        val goes = pulled[0] > height * 0.2f || fling > 1200f
-        slide = scope.launch {
-            if (goes && focused != null) {
-                // With someone focused a swipe down leaves the focus, back to the grid (the screen follows the finger and settles back into
-                // place); only with nothing focused does it minimise the call (#618, #597).
+    val release: (Float) -> Unit = release@{ velocity ->
+        if (dismissing) return@release
+        // Fast flick down (proper tracked velocity > 1000f px/s) or a long pull down (pulled > 0.15f * height) (#691).
+        val goes = pulled[0] > 0.15f * height || velocity > 1000f
+        if (goes && focused != null) {
+            // With someone focused a swipe down leaves the focus, back to the grid (the screen follows the finger and settles back into
+            // place); only with nothing focused does it minimise the call (#618, #597).
+            slide?.cancel()
+            slide = scope.launch {
                 focused = null
                 pulled[0] = 0f
                 drop.animateTo(0f, Motion.release())
-            } else if (goes && snapshot.phase != CallPhase.FAILED) {
-                val began = android.os.SystemClock.elapsedRealtime()
-                dev.morpheus.app.AppState.floatShownMs = -1
-                dev.morpheus.app.AppState.releasedAt = began
-                calls.letGo()
-                val reopenedBefore = calls.reopened.value
-                calls.releasing(true)
-                calls.show(false)
+            }
+            return@release
+        }
+        if (goes && snapshot.phase != CallPhase.FAILED) {
+            // Fast flick / long pull down: dismiss at once (#691): let go, hide, slide away fast; no spring-back, no blocked touches.
+            dismissing = true
+            slide?.cancel()
+            val began = android.os.SystemClock.elapsedRealtime()
+            dev.morpheus.app.AppState.floatShownMs = -1
+            dev.morpheus.app.AppState.releasedAt = began
+            slide = scope.launch {
                 try {
+                    calls.letGo()
+                    val reopenedBefore = calls.reopened.value
+                    calls.releasing(true)
+                    calls.show(false)
                     // Snappy like pressing Back (#683): a short dismiss tween, not the lingering 200-300 ms release; nothing waits on it.
                     drop.animateTo(height, Motion.dismiss())
                     // (A tap on the floating window that came in as the slide ended reopened the call before this job could be cancelled: it stays open.)
                     if (calls.reopened.value != reopenedBefore) {
                         pulled[0] = 0f
+                        calls.releasing(false)
                         drop.animateTo(0f, Motion.release())
                         return@launch
                     }
                     dev.morpheus.app.AppState.lastDismissMs = android.os.SystemClock.elapsedRealtime() - began
                 } finally {
-                    // `releasing` ends the moment the slide is done; nothing keeps touches blocked until the floating window renders (#683).
+                    // `releasing` ends the moment the slide is done; nothing keeps touches blocked until the floating window renders (#683, #691).
                     calls.releasing(false)
+                    dismissing = false
                 }
                 drop.snapTo(0f)
-            } else drop.animateTo(0f, Motion.release())
+            }
+            return@release
         }
+        // A short slow pull springs back; never blocks the screen, never rejected by a running slide (#691b).
+        slide = scope.launch { drop.animateTo(0f, Motion.release()) }
     }
     val pull = remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
@@ -228,12 +245,11 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
             .pointerInput(snapshot.phase, focused) {
                 if (focused != null) return@pointerInput
                 detectVerticalDragGestures(
-                    onDragStart = { speed = 0f; pulled[0] = 0f },
-                    onDragEnd = { release(speed) },
-                    onDragCancel = { scope.launch { drop.animateTo(0f, Motion.release()) } },
+                    onDragStart = { flick.reset(); pulled[0] = 0f },
+                    onDragEnd = { release(flick.velocity()) },
+                    onDragCancel = { flick.reset(); pulled[0] = 0f; scope.launch { drop.animateTo(0f, Motion.release()) } },
                 ) { change, amount ->
-                    val dt = (change.uptimeMillis - change.previousUptimeMillis).coerceAtLeast(1L)
-                    speed = amount / dt * 1000f
+                    flick.add(change, amount)
                     pulled[0] = (pulled[0] + amount).coerceAtLeast(0f)
                     val to = pulled[0]
                     scope.launch { drop.snapTo(to) }
@@ -295,7 +311,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         menuCard?.let { card ->
             CardMenuSheet(calls, snapshot, card, onFocus = { focused = card.key }, onClose = { menuCard = null })
         }
-        Controls(
+        CallControls(
             calls = calls,
             snapshot = snapshot,
             speaker = speaker,
@@ -406,7 +422,7 @@ internal fun VideoPicture(calls: CallModel, card: CallCard, modifier: Modifier =
 }
 
 @Composable
-private fun Controls(
+private fun CallControls(
     calls: CallModel,
     snapshot: CallSnapshot,
     speaker: Boolean,
@@ -419,6 +435,17 @@ private fun Controls(
     inviteOpen: Boolean,
     onChat: () -> Unit,
 ) {
+    // The voice-call duration timer (#690): `uniffi.morpheus_ffi.callTimer` against the call's start, `now` ticking every
+    // second so it updates live while connected. Centred muted small text in the swipe-up section below the buttons.
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(snapshot.startedMs) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(1000)
+        }
+    }
+    val timerText = uniffi.morpheus_ffi.callTimer(nowMs.toULong(), snapshot.startedMs)
+
     if (snapshot.phase == CallPhase.FAILED) {
         Row(
             Modifier.fillMaxWidth().background(Palette.Background).padding(16.dp),
@@ -444,10 +471,12 @@ private fun Controls(
             .clip(RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg))
             .background(Palette.Background)
             .pointerInput(Unit) {
-                var speed = 0f
+                // Proper velocity tracking over pointer history (#691), not the single last move before release.
+                val expandFlick = FlickTracker()
                 detectVerticalDragGestures(
-                    onDragStart = { speed = 0f },
+                    onDragStart = { expandFlick.reset() },
                     onDragEnd = {
+                        val speed = expandFlick.velocity()
                         scope.launch {
                             val target = if (speed < -500f) 1f
                             else if (speed > 500f) 0f
@@ -464,8 +493,7 @@ private fun Controls(
                     },
                 ) { change, amount ->
                     change.consume()
-                    val dt = (change.uptimeMillis - change.previousUptimeMillis).coerceAtLeast(1L)
-                    speed = amount / dt * 1000f
+                    expandFlick.add(change, amount)
                     if (secondaryHeightPx > 0f) {
                         val next = (expandAnim.value - amount / secondaryHeightPx).coerceIn(0f, 1f)
                         scope.launch { expandAnim.snapTo(next) }
@@ -563,6 +591,14 @@ private fun Controls(
                     }
                     Control(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", settingsOpen, openSettings)
                 }
+                // The voice-call duration, in the swipe-up section below the buttons (#690): centred muted small text.
+                Text(
+                    timerText.orEmpty(),
+                    Modifier.fillMaxWidth().padding(top = 4.dp).testTag("call-vc-timer"),
+                    color = Palette.Muted,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
