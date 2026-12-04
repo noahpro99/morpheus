@@ -6,10 +6,13 @@
 
 ## 2. Test-Driven Development (TDD) Rule (Mandatory)
 - **Always write a failing test first**: For any functional change, feature, or bug fix (anything that is not purely visual/layout styling):
-  1. **Red**: Write an end-to-end (e2e) / widget test (prefer e2e tests over isolated unit tests) reproducing the bug or testing the new capability, run it, and verify that it fails.
+  1. **Red**: Write an end-to-end (e2e) test reproducing the bug or testing the new capability, run it, and verify that it fails.
   2. **Green**: Implement the fix or feature.
   3. **Refactor & Verify**: Run the e2e test suite to confirm the test now passes and no regressions were introduced.
-- **Preference for E2E Tests**: Always write end-to-end (e2e) widget and screen tests (e.g., `just e2e`, `cargo test -p morpheus-desktop --features e2e`, Android compose/UI tests) rather than plain unit tests whenever applicable.
+- **Private E2E Test Repository**:
+  - All end-to-end (e2e) tests belong strictly in the private sibling repository `morpheus-e2e` (`/home/noahpro/repos/morpheus-e2e/tests/`).
+  - Do NOT commit e2e test files into the public `morpheus` repository; they must stay in `morpheus-e2e`.
+  - To run e2e tests from `morpheus`: `just e2e <file> [test]` or `just e2e-android-native <file>`.
 
 ## 3. Platform Verification & Testing
 
