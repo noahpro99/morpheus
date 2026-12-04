@@ -22,11 +22,6 @@ const CHIP_H: f32 = 40.0;
 const GHOST: f32 = 32.0;
 /// Width of the floating user-profile popover (matches the sidebar / card width ~240-280px).
 const USER_PANEL_W: f32 = 240.0;
-/// Height of the floating user-profile popover. Not cramped: tall enough to hold
-/// the banner, avatar, user info, divider and every action button with padding
-/// so Sign Out is completely inside the card (#684); floats above the pill and
-/// never pushes the bottom bar off-screen.
-const USER_PANEL_H: f32 = 400.0;
 /// Each button's background rounding matches the profile chip so hover highlights are consistent.
 const CHIP_R: f32 = theme::RADIUS_LG - (theme::BOTTOM_H - CHIP_H) / 2.0;
 const GHOST_R: f32 = CHIP_R;
@@ -630,20 +625,24 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
     let actions = div()
         .flex()
         .flex_col()
-        .flex_1()
+        .flex_none()
         .gap(px(2.0))
         .p(px(6.0))
         .child(view_profile)
         .child(switch_account)
-        .child(div().flex_1())
         .child(sign_out)
         .e2e("div", "user-panel-actions");
 
     // Floating vertical card menu, like a right-click menu, not an inline
     // expansion of the bottom pill.
+    // Anchored so its bottom sits flush above the profile button / user bar,
+    // above the pill, aligned to its left edge (#698).
     let card = div()
         .occlude()
-        .w_full()
+        .absolute()
+        .bottom(px(theme::BOTTOM_H + theme::BOTTOM_GAP))
+        .left(px(8.0))
+        .w(px(USER_PANEL_W))
         .flex()
         .flex_col()
         .rounded(px(theme::RADIUS_XL))
@@ -651,10 +650,12 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .border_1()
         .border_color(rgba(theme::edge()))
         .shadow_lg()
-        // No cramped fixed height: the card is tall enough to hold the banner,
-        // avatar, user info, divider and every action button so Sign Out is
-        // never clipped (#684).
-        .h(px(USER_PANEL_H))
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+            cx.stop_propagation();
+        })
+        .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| {
+            cx.stop_propagation();
+        })
         .child(banner)
         .child(avatar_el)
         .child(user_info)
@@ -662,23 +663,7 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .child(actions)
         .e2e("div", "user-panel-expanded");
 
-    // Anchored so its bottom sits flush above the profile button / user bar,
-    // above the pill, aligned to its left edge (#698).
-    let popover = div()
-        .absolute()
-        .bottom(px(theme::BOTTOM_H + theme::BOTTOM_GAP))
-        .left(px(8.0))
-        .w(px(USER_PANEL_W))
-        .occlude()
-        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
-            cx.stop_propagation();
-        })
-        .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| {
-            cx.stop_propagation();
-        })
-        .child(card);
-
-    gpui::deferred(popover).with_priority(30).into_any_element()
+    gpui::deferred(card).with_priority(30).into_any_element()
 }
 
 /// Width of the account-switcher flyout beside "Switch Account" (#684).

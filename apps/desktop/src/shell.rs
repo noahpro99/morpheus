@@ -2648,12 +2648,24 @@ mod widget_tests {
             chip_rest.y
         );
 
-        // Sign Out is pinned at bottom of card
+        // Sign Out is pinned at bottom of card (#698), card hugs content snugly without large empty gap (#703)
         let card = e2e::query_bounds(".user-panel-expanded").expect("card bounds");
         let sign_out = e2e::query_bounds(".panel-sign-out").expect("sign out bounds");
+        let switch_account =
+            e2e::query_bounds("#panel-switch-account").expect("switch account bounds");
         assert!(
             card.y + card.h >= sign_out.y + sign_out.h - 0.5,
             "Sign Out enclosed: card {card:?}, sign out {sign_out:?}"
+        );
+        let sign_out_card_gap = (card.y + card.h) - (sign_out.y + sign_out.h);
+        assert!(
+            sign_out_card_gap < 20.0,
+            "Card hugs content snugly at bottom: gap {sign_out_card_gap}"
+        );
+        let switch_to_signout_gap = sign_out.y - (switch_account.y + switch_account.h);
+        assert!(
+            switch_to_signout_gap < 10.0,
+            "No large spacer gap between switch account and sign out: gap {switch_to_signout_gap}"
         );
 
         // Matrix ID copy
