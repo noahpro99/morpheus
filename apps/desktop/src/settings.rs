@@ -264,11 +264,12 @@ pub struct SettingsView {
     /// The Edit Profile page: the name box, the picture picked (path and
     /// preview) and not yet set, what the last call said, and a call running.
     name_input: Entity<TextInput>,
+    pub(crate) editing_name: bool,
     picked: Option<crate::crop_view::Picked>,
     profile_note: Option<Result<String, String>>,
     profile_busy: bool,
     /// Where the server lets the account be managed (its OIDC account page), if it says.
-    manage_url: Option<String>,
+    pub(crate) manage_url: Option<String>,
     /// Your display name and current picture (the shell keeps them here).
     pub own: (String, Option<std::sync::Arc<gpui::Image>>),
     /// Settings > Bridges.
@@ -418,6 +419,15 @@ impl SettingsView {
             cx.new(|cx| TextInput::new("displayname", "Display name", false, "", cx).framed());
         cx.subscribe(&name_input, |this, _, _: &Submit, cx| this.save_name(cx))
             .detach();
+        cx.subscribe(&name_input, |this, _, crate::input::Nav(nav): &crate::input::Nav, cx| {
+            if *nav == crate::input::NavKey::Escape && this.editing_name {
+                this.editing_name = false;
+                let own_name = this.own.0.clone();
+                this.name_input.update(cx, |input, cx| input.set_value(&own_name, cx));
+                cx.notify();
+            }
+        })
+        .detach();
         let colour_input =
             cx.new(|cx| TextInput::new("custom-colour", "#rrggbb", false, "", cx).framed());
         cx.subscribe(&colour_input, |this, _, _: &Changed, cx| {
@@ -547,6 +557,7 @@ impl SettingsView {
             preview_starting: false,
             preview_watch: 0,
             name_input,
+            editing_name: false,
             picked: None,
             profile_note: None,
             profile_busy: false,
@@ -1546,44 +1557,53 @@ impl SettingsView {
             .and_then(|s| s.user_id())
             .map(|id| id.to_string())
             .unwrap_or_default();
-        let mut children: Vec<gpui::AnyElement> = vec![
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .child(crate::streamer::id(&user))
-                .e2e("p", "settings-user")
-                .text(crate::streamer::id(&user))
-                .into_any_element(),
-        ];
-        if let Some(Ok(status)) = &self.status {
+        let user_el = div()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(crate::streamer::id(&user))
+            .e2e("p", "settings-user")
+            .text(crate::streamer::id(&user));
+        let device_el: Option<gpui::AnyElement> = self.status.as_ref().and_then(|st| {
+            let status = st.as_ref().ok()?;
             let device = status
                 .device_id
                 .as_ref()
                 .map(|d| d.to_string())
                 .unwrap_or_default();
-            children.push(
-                muted(
-                    &crate::view_model::i18n::tf(
-                        "This device: %{id}",
-                        &[("id", &crate::streamer::id(&device).to_string())],
-                    ),
-                    "muted",
-                )
-                .into_any_element(),
+            let text = crate::view_model::i18n::tf(
+                "This device: %{id}",
+                &[("id", &crate::streamer::id(&device).to_string())],
             );
-        }
-        if let Some(url) = self.manage_url.clone() {
-            children.push(
-                button("manage-account", "Manage account", Kind::Secondary, "")
-                    .child(icon("link", 16.0).text_color(rgb(theme::text())))
-                    .child(t("Manage account"))
-                    .on_click(cx.listener(move |_, _, _, cx| crate::shell::open_external(&url, cx)))
-                    .e2e("button", "secondary manage-account")
-                    .text(t("Manage account"))
-                    .into_any_element(),
-            );
-        }
-        let mut page =
-            vec![section("Account", "account", children, self.hl("account")).into_any_element()];
+            Some(muted(&text, "muted").into_any_element())
+        });
+        let info = div()
+            .flex()
+            .flex_col()
+            .gap(px(2.0))
+            .child(user_el)
+            .children(device_el);
+        let manage = self.manage_url.clone().map(|url| {
+            button("manage-account", "Manage account", Kind::Secondary, "")
+                .flex_none()
+                .child(icon("link", 16.0).text_color(rgb(theme::text())))
+                .child(t("Manage account"))
+                .on_click(cx.listener(move |_, _, _, cx| crate::shell::open_external(&url, cx)))
+                .e2e("button", "secondary manage-account")
+                .text(t("Manage account"))
+        });
+        let row = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(12.0))
+            .child(info)
+            .children(manage);
+        let mut page = vec![section(
+            "Account",
+            "account",
+            vec![row.into_any_element()],
+            self.hl("account"),
+        )
+        .into_any_element()];
         page.extend(self.edit_profile_page(cx));
         page
     }

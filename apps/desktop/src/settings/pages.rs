@@ -1654,7 +1654,9 @@ impl SettingsView {
         let Some(session) = self.session.clone() else {
             return;
         };
+        self.editing_name = false;
         let name = self.name_input.read(cx).value().to_owned();
+        self.own.0 = name.clone();
         let call = session.set_display_name(name);
         self.run_profile(
             async move { call.await.map_err(|err| err.to_string()) },
@@ -1750,103 +1752,211 @@ impl SettingsView {
 
     pub(super) fn edit_profile_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let busy = self.profile_busy;
-        let name_box = div()
-            .flex()
-            .flex_col()
-            .gap(px(6.0))
-            .child(muted("Display name", "muted"))
-            .child(self.name_input.clone())
-            .into_any_element();
-        let save = button("save-name", "Save", Kind::Primary, "")
-            .when(busy, |d| d.opacity(0.6))
-            .child(t("Save"))
-            .on_click(cx.listener(|this, _, _, cx| this.save_name(cx)))
-            .e2e("button", "primary")
-            .text(t("Save"))
-            .into_any_element();
         let note = self.profile_note.as_ref().map(|note| match note {
             Ok(text) => super::note(text, "ok", theme::ok()).into_any_element(),
             Err(text) => super::note(text, "error", theme::danger()).into_any_element(),
         });
-        let preview = match &self.picked {
-            Some(picked) => crate::crop_view::crop_view(
+
+        let mut profile_children: Vec<AnyElement> = Vec::new();
+
+        if let Some(picked) = &self.picked {
+            let crop_view = crate::crop_view::crop_view(
                 picked,
                 |this: &mut SettingsView| this.picked.as_mut(),
                 cx,
-            ),
-            None => div()
+            );
+            let set = button("set-picture", "Set as avatar", Kind::Primary, "")
+                .when(busy, |d| d.opacity(0.5))
+                .child(icon("check", 14.0))
+                .child(t("Set as avatar"))
+                .on_click(cx.listener(|this, _, _, cx| this.set_picture(cx)))
+                .e2e("button", "primary set-picture")
+                .text(t("Set as avatar"));
+            let cancel = button("cancel-picture", "Cancel", Kind::Secondary, "")
+                .child(icon("x", 14.0).text_color(rgb(theme::text())))
+                .child(t("Cancel"))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.picked = None;
+                    cx.notify();
+                }))
+                .e2e("button", "secondary cancel-picture")
+                .text(t("Cancel"));
+            let crop_box = div()
+                .flex()
+                .flex_col()
+                .gap(px(12.0))
+                .child(crop_view)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(set)
+                        .child(cancel),
+                );
+            profile_children.push(crop_box.into_any_element());
+        } else {
+            let avatar_badge = div()
+                .absolute()
+                .bottom_0()
+                .right_0()
+                .size(px(24.0))
+                .rounded_full()
+                .bg(rgb(theme::accent_solid()))
+                .text_color(rgb(theme::on_accent_solid()))
+                .border_2()
+                .border_color(theme::fill_elevated())
                 .flex()
                 .items_center()
-                .gap(px(12.0))
+                .justify_center()
+                .child(icon("pencil", 14.0))
+                .e2e("button", "avatar-pencil-badge pick-picture");
+
+            let avatar_box = div()
+                .id("profile-avatar-container")
+                .relative()
+                .size(px(72.0))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| this.pick_picture(cx)))
                 .child(crate::media::avatar(
                     self.own.1.clone(),
                     &self.own.0,
                     72.0,
                     None,
                 ))
-                .child(muted("Your current picture", "muted"))
-                .e2e("div", "profile-preview")
-                .into_any_element(),
-        };
-        let pick = button("pick-picture", "Choose picture…", Kind::Secondary, "")
-            .child(icon("image", 16.0).text_color(rgb(theme::text())))
-            .child(t("Choose picture…"))
-            .on_click(cx.listener(|this, _, _, cx| this.pick_picture(cx)))
-            .e2e("button", "secondary")
-            .text(t("Choose picture…"));
-        let set = button("set-picture", "Set as avatar", Kind::Primary, "")
-            .when(busy || self.picked.is_none(), |d| d.opacity(0.5))
-            .child(t("Set as avatar"))
-            .on_click(cx.listener(|this, _, _, cx| this.set_picture(cx)))
-            .e2e("button", "primary")
-            .text(t("Set as avatar"));
-        let remove = button("remove-picture", "Remove picture", Kind::Danger, "")
-            .when(busy, |d| d.opacity(0.6))
-            .child(t("Remove picture"))
-            .on_click(cx.listener(|this, _, _, cx| this.remove_picture(cx)))
-            .e2e("button", "danger")
-            .text(t("Remove picture"));
-        let cancel = button("cancel-picture", "Cancel", Kind::Secondary, "")
-            .child(icon("x", 16.0).text_color(rgb(theme::text())))
-            .child(t("Cancel"))
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.picked = None;
-                cx.notify();
-            }))
-            .e2e("button", "secondary")
-            .text(t("Cancel"));
-        let name_section = section(
-            "Display name",
-            "profile-name",
-            vec![name_box, save],
-            self.hl("profile-name"),
-        )
-        .into_any_element();
-        let picture_section = section(
-            "Profile picture",
-            "profile-picture",
-            vec![
-                preview,
+                .child(avatar_badge)
+                .e2e("div", "profile-preview profile-avatar");
+
+            let remove_opt = self.own.1.is_some().then(|| {
                 div()
-                    .flex()
-                    .gap(px(8.0))
-                    .child(pick)
-                    .child(set)
-                    .when(self.picked.is_some(), |d| d.child(cancel))
-                    .child(remove)
-                    .into_any_element(),
-            ],
-            self.hl("profile-picture"),
+                    .id("remove-picture")
+                    .cursor_pointer()
+                    .text_size(px(0.75 * theme::REM))
+                    .text_color(rgb(theme::text_muted()))
+                    .hover(|s| s.text_color(rgb(theme::danger())).underline())
+                    .child(t("Remove picture"))
+                    .on_click(cx.listener(|this, _, _, cx| this.remove_picture(cx)))
+                    .e2e("button", "remove-picture")
+                    .text(t("Remove picture"))
+            });
+
+            let avatar_col = div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(6.0))
+                .child(avatar_box)
+                .children(remove_opt);
+
+            let display_name_text = if self.own.0.trim().is_empty() {
+                t("Display name")
+            } else {
+                self.own.0.clone().into()
+            };
+
+            let name_display = div()
+                .id("profile-display-name")
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.editing_name = true;
+                    let own_name = this.own.0.clone();
+                    this.name_input.update(cx, |input, cx| {
+                        input.set_value(&own_name, cx);
+                        input.focus(window);
+                    });
+                    cx.notify();
+                }))
+                .child(
+                    div()
+                        .text_size(px(1.125 * theme::REM))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(theme::text()))
+                        .child(display_name_text.clone())
+                        .e2e("span", "settings-profile-name profile-name")
+                        .text(display_name_text)
+                        .attr("data-setting", "profile-name"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .p(px(4.0))
+                        .rounded(px(theme::RADIUS_SM))
+                        .text_color(rgb(theme::text_muted()))
+                        .hover(|s| s.text_color(rgb(theme::text())))
+                        .child(icon("pencil", 14.0))
+                        .e2e("button", "edit-name-button"),
+                );
+
+            let save = button("save-name", "Save", Kind::Primary, "")
+                .when(busy, |d| d.opacity(0.6))
+                .child(icon("check", 14.0))
+                .child(t("Save"))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.save_name(cx);
+                }))
+                .e2e("button", "primary save-name")
+                .text(t("Save"));
+
+            let cancel = button("cancel-name", "Cancel", Kind::Secondary, "")
+                .child(icon("x", 14.0).text_color(rgb(theme::text())))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.editing_name = false;
+                    let own_name = this.own.0.clone();
+                    this.name_input.update(cx, |input, cx| input.set_value(&own_name, cx));
+                    cx.notify();
+                }))
+                .e2e("button", "secondary cancel-name")
+                .text(t("Cancel"));
+
+            let name_edit = div()
+                .id("profile-name-edit")
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .w(px(220.0))
+                        .child(self.name_input.clone()),
+                )
+                .child(save)
+                .child(cancel);
+
+            let name_node = if self.editing_name {
+                name_edit.into_any_element()
+            } else {
+                name_display.into_any_element()
+            };
+
+            let profile_row = div()
+                .flex()
+                .items_center()
+                .gap(px(16.0))
+                .child(avatar_col)
+                .child(name_node)
+                .into_any_element();
+
+            profile_children.push(profile_row);
+        }
+
+        if let Some(note_el) = note {
+            profile_children.push(note_el);
+        }
+
+        let profile_section = section(
+            "Profile",
+            "profile-picture",
+            profile_children,
+            self.hl("profile-picture") || self.hl("profile-name"),
         )
         .into_any_element();
-        // While a picture is being cropped it comes first, so the frame is in view.
-        let sections = if self.picked.is_some() {
-            [picture_section, name_section]
-        } else {
-            [name_section, picture_section]
-        };
+
         let activity = self.activity_sections(cx);
-        sections.into_iter().chain(note).chain(activity).collect()
+        vec![profile_section].into_iter().chain(activity).collect()
     }
 }
 

@@ -3163,4 +3163,51 @@ mod widget_tests {
         assert_eq!(query(".lock-custom").len(), 1);
         assert_eq!(query(".lock-custom-number").len(), 1);
     }
+
+    /// Issue #705: Desktop: simplify My Account & Profile settings
+    /// (compact Manage Account, avatar with pencil badge, inline name edit).
+    #[gpui::test]
+    fn settings_profile_issue_705(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, Vec::new());
+        shell.update(cx, |s, cx| {
+            s.profile = Some(Profile {
+                user_id: OwnedUserId::try_from("@carol:localhost").unwrap(),
+                name: "Carol".into(),
+                avatar: None,
+                status: None,
+            });
+            let settings = cx.new(|cx| {
+                let mut v = SettingsView::new(None, cx);
+                v.manage_url = Some("https://example.com/account".to_string());
+                v
+            });
+            s.settings = Some(settings);
+            s.open_settings(SettingsFocus::None, cx);
+        });
+        redraw(cx);
+
+        // 1. Manage account button is present and sits in the account section
+        assert_eq!(query(".manage-account").len(), 1);
+
+        // 2. Profile section combines avatar with pencil badge and display name
+        assert_eq!(query(".avatar-pencil-badge").len(), 1);
+        assert_eq!(query(".profile-name").len(), 1);
+        assert_eq!(texts(".profile-name"), ["Carol"]);
+
+        // Redundant separate sections & buttons are removed
+        assert!(query(".profile-name input[name=displayname]").is_empty());
+        assert!(query("#pick-picture").is_empty());
+
+        // 3. Clicking edit name pencil opens inline name input with save button
+        click(cx, ".edit-name-button");
+        redraw(cx);
+        assert_eq!(query("input[name=displayname]").len(), 1);
+        assert_eq!(query(".save-name").len(), 1);
+
+        // 4. Clicking cancel collapses the inline edit
+        click(cx, ".cancel-name");
+        redraw(cx);
+        assert_eq!(query("input[name=displayname]").len(), 0);
+        assert_eq!(texts(".profile-name"), ["Carol"]);
+    }
 }
