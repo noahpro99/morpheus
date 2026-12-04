@@ -426,6 +426,7 @@ fun DmsPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, withBar: Boolean = 
     val lastDm = remember(record, bar) { (model.swipeStep(uniffi.morpheus_ffi.SwipeList.DMS, fingerLeft = false) as? uniffi.morpheus_ffi.SwipeStep.Open)?.room }
     val isLoaded = bar?.loaded ?: false
     Column(Modifier.fillMaxSize().background(Palette.Surface)) {
+        // Skeletons while loading or empty, never the previous account's entries: the list is cleared on account switch (#689).
         if (scope == null || (!isLoaded && scope.sections.all { it.rooms.isEmpty() })) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(top = Space.xl)) { SkeletonRows(8) }
         } else {

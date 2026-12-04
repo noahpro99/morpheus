@@ -787,9 +787,15 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** The list of the last run, read once: the first frame draws it (no skeleton for data that is kept; #317). */
     private val startBar: Sidebar? = if (kept?.getString("account", null)?.split("\n")?.size == 3) morpheus.cachedSidebar() else null
 
-    /** The channel list while signed in; the Rust side stops pushing when nobody collects. */
+    /** The active channel list; mutable so it can be cleared at once on account change (#689): no other account's rows show while loading. */
+    private val _rawSidebar = MutableStateFlow<Sidebar?>(startBar)
+
+    /** Reset flag (#689): bumped when the signed-in account changes, restarting the list and clearing it at once. */
+    private val _sidebarReset = MutableStateFlow(0)
+
+    /** The channel list while signed in; [_rawSidebar] is fed from the Rust side's updates. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val rawSidebar: StateFlow<Sidebar?> = _screen
+    private val rawSidebarUpstream = kotlinx.coroutines.flow.combine(_screen, _sidebarReset) { screen, _ -> screen }
         .flatMapLatest {
             when (it) {
                 is Screen.SignedIn -> morpheus.sidebars()
@@ -798,7 +804,6 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
                 else -> emptyFlow()
             }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), startBar)
 
     /** The messages that mentioned me since the app started, newest first (the Inbox's Mentions, #448). */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -845,7 +850,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** Rooms just left, out of the lists while "Undo" is on offer (#415). */
     private val leftRooms = MutableStateFlow<Set<String>>(emptySet())
 
-    val sidebar: StateFlow<Sidebar?> = kotlinx.coroutines.flow.combine(rawSidebar, leftRooms) { bar, left ->
+    val sidebar: StateFlow<Sidebar?> = kotlinx.coroutines.flow.combine(_rawSidebar, leftRooms) { bar, left ->
         if (bar == null || left.isEmpty()) bar
         else bar.copy(scopes = bar.scopes.map { scope -> scope.copy(sections = scope.sections.map { section -> section.copy(rooms = section.rooms.filter { it.id !in left }) }) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), startBar)
@@ -873,6 +878,8 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
 
     init {
         AppState.matrixLinks = { openMatrixLink(it) }
+        // Feed the active list from the Rust side; a cleared list (#689) stays empty until the new account's data arrives.
+        rawSidebarUpstream.onEach { _rawSidebar.value = it }.launchIn(viewModelScope)
         _screen.onEach { AppState.screen = it.name(); if (it is Screen.SignedIn) { AppState.sessionBack(); loadOwnProfile(); startUpdateChecks(); Streamer.update(morpheus); LeftCalls.me = it.account.userId }; signedInChanged(it) }.launchIn(viewModelScope)
         kotlinx.coroutines.flow.combine(pendingRoom, sidebar) { id, bar -> id to bar }.onEach { (id, bar) ->
             val room = bar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == id }
@@ -1104,6 +1111,15 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         }
     }
 
+    /**
+     * Another account is the signed-in one now: drop the active list at once (#689) so no old account's DMs/servers
+     * show while the new one loads; `bar?.loaded` is false and the scope empty, so `DmsPane`/`ServersPane` show skeletons.
+     */
+    fun clearSidebar() {
+        _rawSidebar.value = null
+        _sidebarReset.value += 1
+    }
+
     /** Another account is the signed-in one now (the ffi switched): start from its lists. */
     fun accountChanged() {
         val account = morpheus.account() ?: return
@@ -1114,6 +1130,8 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         _ownKey.value = null
         listOf("room", "last-chats", "scope", "own-avatar-key").forEach { keep(it, null) }
         keep("account", listOf(account.userId, account.homeserver, account.deviceId).joinToString("\n"))
+        // Clear the old account's list before switching screens so skeletons show during the switch, not stale rows (#689).
+        clearSidebar()
         _screen.value = Screen.SignedIn(account)
         viewModelScope.launch { morpheusApp?.registerPushNow() }
     }

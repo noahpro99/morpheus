@@ -859,3 +859,49 @@ fn swipe_down_fast_flick_dismisses_with_proper_velocity_tracking() {
     // Underlying touches are not swallowed while the sheet slides away (#691c + #683).
     assert!(call.contains("if (releasing) Modifier else Modifier.pointerInput(Unit)"), "the scrim stops intercepting pointers while releasing (#691c)");
 }
+
+/// Account switch must not flash the previous account's lists (#689): the active sidebar is a resettable
+/// `MutableStateFlow`, `accountChanged()` clears it at once (no stale `loaded = true`, no old DMs/servers), and
+/// `DmsPane` renders skeletons while the list is loading or empty instead of the old account's entries.
+#[test]
+fn account_change_immediately_clears_sidebar_so_skeletons_show_during_switch() {
+    let model = kotlin_source("AppModel.kt");
+    let signed_in = kotlin_source("ui/SignedIn.kt");
+    let (_, model_shape) = lex(&model);
+
+    // The active sidebar is backed by a resettable MutableStateFlow (#689), not only a read-only stateIn.
+    assert!(model.contains("MutableStateFlow<Sidebar?>"), "sidebar backing is a MutableStateFlow<Sidebar?>");
+    assert!(model.contains("_rawSidebar"), "active sidebar state named _rawSidebar");
+
+    // A reset/clear path exists and drops the active list immediately.
+    assert!(model.contains("fun clearSidebar"), "a way to reset/clear the active sidebar (#689)");
+    let clear_at = model.find("fun clearSidebar").expect("clearSidebar");
+    let clear_rest = &model[clear_at..];
+    let clear_end = clear_rest[1..].find("\n    fun ").map(|e| e + 1).unwrap_or(clear_rest.len());
+    let clear_body = &clear_rest[..clear_end];
+    assert!(
+        clear_body.contains("_rawSidebar.value = null"),
+        "clearSidebar sets _rawSidebar.value = null so bar?.loaded is false and scope is empty (#689): {clear_body}"
+    );
+
+    // `accountChanged()` clears the sidebar BEFORE switching the screen, so no old account's list shows while the new one loads.
+    let shape_str = String::from_utf8_lossy(&model_shape).into_owned();
+    let at = shape_str.find("fun accountChanged").expect("accountChanged");
+    let rest = &shape_str[at..];
+    let end = rest[1..].find("\n    fun ").map(|e| e + 1).unwrap_or(rest.len());
+    let body = &rest[..end];
+    assert!(body.contains("clearSidebar"), "accountChanged clears the sidebar at once (#689): {body}");
+    let clear_call = body.find("clearSidebar").expect("clearSidebar call in accountChanged");
+    let screen_set = body.find("_screen.value").expect("accountChanged sets _screen");
+    assert!(clear_call < screen_set, "clearing happens before the screen switches (#689): {body}");
+
+    // `DmsPane` renders skeletons (SkeletonRows(8)) while the sidebar is loading or empty, never old account rows.
+    let dms_at = signed_in.find("fun DmsPane").expect("DmsPane composable");
+    let dms_rest = &signed_in[dms_at..];
+    let dms_end = dms_rest[1..].find("\n@Composable").map(|e| e + 1).unwrap_or(dms_rest.len());
+    let dms = &dms_rest[..dms_end];
+    assert!(dms.contains("SkeletonRows(8)"), "DmsPane shows SkeletonRows(8) while loading/empty (#689): {dms}");
+    assert!(dms.contains("scope == null"), "DmsPane skeletons when there is no DMs scope yet (#689): {dms}");
+    assert!(dms.contains("!isLoaded"), "DmsPane skeletons while not loaded (#689): {dms}");
+    assert!(dms.contains("bar?.loaded ?: false"), "not-loaded defaults to false (#689): {dms}");
+}
