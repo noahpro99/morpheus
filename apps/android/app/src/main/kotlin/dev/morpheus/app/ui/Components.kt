@@ -176,14 +176,19 @@ fun SkeletonBar(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.
 @Composable
 fun SkeletonRows(count: Int = 6, avatars: Boolean = true, modifier: Modifier = Modifier) {
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.loadingSeen = true }
-    Column(modifier.fillMaxWidth().testTag("skeleton"), verticalArrangement = Arrangement.spacedBy(Space.lg)) {
+    Column(modifier.fillMaxWidth().testTag("skeleton")) {
         repeat(count) { i ->
-            Row(Modifier.padding(horizontal = Space.lg), horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = Alignment.CenterVertically) {
-                if (avatars) SkeletonBar(Size.avatar, Size.avatar, round = true)
-                Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    SkeletonBar((120 + (i * 37) % 90).dp)
-                    SkeletonBar((180 + (i * 53) % 80).dp, 12.dp)
+            Row(
+                Modifier.height(RowHeight).fillMaxWidth().padding(horizontal = Space.lg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (avatars) {
+                    SkeletonBar(Size.avatar, Size.avatar, round = true)
+                } else {
+                    SkeletonBar(RowGlyph, RowGlyph, round = false)
                 }
+                androidx.compose.foundation.layout.Spacer(Modifier.width(Space.md))
+                SkeletonBar((100 + (i * 31) % 90).dp, 16.dp)
             }
         }
     }

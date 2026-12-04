@@ -906,6 +906,33 @@ fn account_change_immediately_clears_sidebar_so_skeletons_show_during_switch() {
     assert!(dms.contains("bar?.loaded ?: false"), "not-loaded defaults to false (#689): {dms}");
 }
 
+/// #694: the skeleton loaders stand in for the rows that are loading, so each one matches the real row's shape and the
+/// list builds up bottom-up like the real one (the real lists are `reverseLayout`, the skeleton must not jump when it lands).
+#[test]
+fn skeleton_rows_match_the_real_row_shape_and_build_up_bottom_up() {
+    let components = kotlin_source("ui/Components.kt");
+    let signed_in = kotlin_source("ui/SignedIn.kt");
+    let rows = composable_body(&components, "SkeletonRows");
+
+    // A skeleton row is the real row's shape: RowHeight (56 dp) tall, the icon centred on the row's icon line, one line of text.
+    assert!(rows.contains("Modifier.height(RowHeight)"), "skeleton rows are RowHeight (56 dp) tall like the real rows (#694): {rows}");
+    assert!(rows.contains("verticalAlignment = Alignment.CenterVertically"), "the skeleton row centres its icon and its one line of text (#694): {rows}");
+    assert!(rows.contains("SkeletonBar(Size.avatar, Size.avatar, round = true)"), "DM skeletons draw the avatar, not a bare name bar (#694): {rows}");
+    assert!(rows.contains("SkeletonBar(RowGlyph, RowGlyph, round = false)"), "channel skeletons draw the glyph, not a bare name bar (#694): {rows}");
+    assert!(rows.contains("SkeletonBar((100 + (i * 31) % 90).dp, 16.dp)"), "the title is a single line, its width varying (#694): {rows}");
+    // Rows sit stacked directly, at the row height, with no excess vertical spacing between them.
+    assert!(!rows.contains("Arrangement.spacedBy"), "skeleton rows stack directly at the row height, no extra spacing (#694)");
+
+    // The skeletons build up from the bottom, above the search bar, like the real lists laid out bottom-up.
+    let dms = composable_body(&signed_in, "DmsPane");
+    assert!(dms.contains("verticalArrangement = Arrangement.Bottom"), "DmsPane's skeleton column lays out bottom-up (#694): {dms}");
+    assert!(!dms.contains("padding(top = Space.xl)"), "DmsPane's skeleton column has no top padding offset (#694): {dms}");
+
+    let servers = composable_body(&signed_in, "ServersPane");
+    assert!(servers.contains("verticalArrangement = Arrangement.Bottom"), "ServersPane's skeleton columns lay out bottom-up (#694): {servers}");
+    assert!(!servers.contains("padding(top = Space.xl)"), "ServersPane's skeleton columns have no top padding offset (#694): {servers}");
+}
+
 /// #692: the composer's picture and lock start where the typed text starts. They live in the field's
 /// placeholder, which Material 3 places with the text's own padding, instead of in a floating label
 /// whose own inset and shrink move them off the input's left margin and baseline while typing. The

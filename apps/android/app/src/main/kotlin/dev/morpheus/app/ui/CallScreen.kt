@@ -208,7 +208,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     val pull = remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (focused != null) return androidx.compose.ui.geometry.Offset.Zero
+                if (focused != null || dismissing || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) return androidx.compose.ui.geometry.Offset.Zero
                 if (pulled[0] > 0f && available.y < 0f) {
                     val back = available.y.coerceAtLeast(-pulled[0])
                     pulled[0] += back
@@ -220,7 +220,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
             }
 
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (focused != null) return androidx.compose.ui.geometry.Offset.Zero
+                if (focused != null || dismissing || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) return androidx.compose.ui.geometry.Offset.Zero
                 if (available.y > 0f) {
                     pulled[0] += available.y
                     val to = pulled[0]
@@ -230,8 +230,16 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 return androidx.compose.ui.geometry.Offset.Zero
             }
 
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (focused == null && pulled[0] > 0f) {
+                    release(available.y)
+                    return available
+                }
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
+
             override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-                if (focused != null) return available
+                if (focused != null || dismissing) return available
                 if (pulled[0] > 0f) release(available.y + consumed.y)
                 return available
             }
@@ -242,7 +250,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         Modifier.fillMaxSize()
             .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
             .offset { androidx.compose.ui.unit.IntOffset(0, drop.value.toInt()) }
-            .nestedScroll(pull)
+            .then(if (dismissing) Modifier else Modifier.nestedScroll(pull))
             .pointerInput(snapshot.phase, focused) {
                 if (focused != null) return@pointerInput
                 detectVerticalDragGestures(

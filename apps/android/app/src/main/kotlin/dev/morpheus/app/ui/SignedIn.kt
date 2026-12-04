@@ -368,9 +368,9 @@ fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modif
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (leftRail) {
                     Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background))
-                    Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface).padding(top = Space.xl)) { SkeletonRows(8, avatars = false) }
+                    Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface), verticalArrangement = Arrangement.Bottom) { SkeletonRows(8, avatars = false) }
                 } else {
-                    Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface).padding(top = Space.xl)) { SkeletonRows(8, avatars = false) }
+                    Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface), verticalArrangement = Arrangement.Bottom) { SkeletonRows(8, avatars = false) }
                     Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background))
                 }
             }
@@ -428,7 +428,7 @@ fun DmsPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, withBar: Boolean = 
     Column(Modifier.fillMaxSize().background(Palette.Surface)) {
         // Skeletons while loading or empty, never the previous account's entries: the list is cleared on account switch (#689).
         if (scope == null || (!isLoaded && scope.sections.all { it.rooms.isEmpty() })) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(top = Space.xl)) { SkeletonRows(8) }
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) { SkeletonRows(8) }
         } else {
             ChannelList(scope, emptyList(), model, onOpenRoom, Modifier.weight(1f).fillMaxWidth(), lastDm, loaded = isLoaded)
         }
@@ -688,9 +688,9 @@ private sealed interface ChannelEntry {
 
 /** Where the left icons of a row are centred, from the panel's edge: the line of the search bar's search icon (#566). */
 private val RowIconLine = 40.dp
-private val RowGlyph = 24.dp
+internal val RowGlyph = 24.dp
 /** A channel row is a Material 3 one-line list item: 56 dp tall (#570). */
-private val RowHeight = 56.dp
+internal val RowHeight = 56.dp
 
 /**
  * A channel or a DM on a list: as wide as the list (M3 ListItem: its press, its selection and its tap target span the row; a count sits in the trailing
