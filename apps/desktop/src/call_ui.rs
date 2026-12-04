@@ -2084,15 +2084,23 @@ pub fn voice_page(
                 .gap(px(12.0))
                 .bg(theme::fill_rail())
                 .text_color(rgb(theme::text_muted()))
-                .child(icon("volume-2", 40.0))
                 .child(
                     div()
-                        .text_size(px(1.5 * theme::REM))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(theme::text()))
-                        .child(room.name.clone())
-                        .e2e("h2", "")
-                        .text(room.name.clone()),
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(icon("volume-2", 24.0))
+                        .child(
+                            div()
+                                .text_size(px(1.5 * theme::REM))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(theme::text()))
+                                .child(room.name.clone())
+                                .e2e("h2", "")
+                                .text(room.name.clone()),
+                        )
+                        .e2e("div", "voice-page-header")
+                        .attr("data-icon", "volume-2"),
                 )
                 .child(
                     div()
@@ -2117,7 +2125,7 @@ pub fn voice_page(
                         .text_color(rgb(theme::on_green()))
                         .font_weight(FontWeight::SEMIBOLD)
                         .cursor_pointer()
-                        .child(icon("phone", 18.0).text_color(rgb(theme::on_green())))
+                        .child(icon("volume-2", 18.0).text_color(rgb(theme::on_green())))
                         .child(t("Join voice"))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.join_call(id.clone(), name.clone(), cx)
@@ -2125,6 +2133,7 @@ pub fn voice_page(
                         .tip(t("Join voice (Enter)"))
                         .e2e("button", "primary join-voice")
                         .attr("title", "Join voice (Enter)")
+                        .attr("data-icon", "volume-2")
                         .text(t("Join voice")),
                 )
                 .e2e("div", "voice-page-join")
@@ -2154,7 +2163,7 @@ pub fn voice_channel(
         .rounded(px(theme::RADIUS_SM))
         .cursor_pointer()
         .hover(|s| s.bg(rgba(theme::bg_hover())))
-        .child(icon("messages-square", 18.0).text_color(rgb(theme::text())))
+        .child(icon("message-circle", 18.0).text_color(rgb(theme::text())))
         .when(unread && !open, |d| {
             d.child(
                 div()
@@ -2193,7 +2202,9 @@ pub fn voice_channel(
             } else {
                 ts("Show the chat")
             },
-        );
+        )
+        .attr("data-icon", "message-circle");
+    let in_call = shell.calls.state.as_ref().is_some_and(|c| c.room_id == room.id);
     // No fill of its own anywhere in the call view: the chat container it sits in
     // draws the room's (fill_room); another here would stack into a denser one
     // when see-through.
@@ -2214,6 +2225,7 @@ pub fn voice_channel(
                 .items_center()
                 .justify_end()
                 .gap(px(12.0))
+                .when(!in_call, |d| d.bg(theme::fill_rail()))
                 // Open, the chat's own X closes it: no button here.
                 .children((!open).then_some(toggle)),
         )
