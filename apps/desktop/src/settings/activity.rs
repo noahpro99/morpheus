@@ -3,7 +3,12 @@
 
 use gpui::{AnyElement, Context, div, prelude::*};
 
-use super::{SettingsView, pages::choice, section, video::switch_row};
+use super::{
+    SettingsView,
+    pages::choice,
+    section,
+    video::{switch_row, switch_row_with_tip},
+};
 use crate::view_model::{activity as vm, presence, steam};
 
 impl SettingsView {
@@ -37,11 +42,12 @@ impl SettingsView {
             );
         }
         children.extend([
-            switch_row(
+            switch_row_with_tip(
                 "activity-steam",
                 "activity-steam-switch",
                 vm::STEAM_LABEL,
-                vm::STEAM_HINT,
+                "",
+                Some(vm::STEAM_HINT),
                 steam_on,
                 cx.listener(move |this, _, _, cx| {
                     this.set_activity_group(steam::SOURCE, !steam_on, cx)

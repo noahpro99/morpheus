@@ -316,6 +316,26 @@ pub(super) fn switch_row(
     on: bool,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
+    switch_row_with_tip(
+        class,
+        switch,
+        label,
+        hint,
+        (!hint.is_empty()).then_some(hint),
+        on,
+        on_click,
+    )
+}
+
+pub(super) fn switch_row_with_tip(
+    class: &'static str,
+    switch: &'static str,
+    label: &'static str,
+    hint: &'static str,
+    tip: Option<&'static str>,
+    on: bool,
+    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+) -> AnyElement {
     let toggle = div()
         .id(switch)
         .flex_none()
@@ -340,49 +360,55 @@ pub(super) fn switch_row(
         }))))
         .e2e("button", switch)
         .attr("data-on", on.to_string());
+    let mut label_row = div()
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .child(div().child(label));
+    if let Some(tip_text) = tip {
+        label_row = label_row.child(
+            div()
+                .id(gpui::ElementId::from(gpui::SharedString::from(format!("tip-{switch}"))))
+                .flex()
+                .items_center()
+                .cursor_default()
+                .child(
+                    crate::icons::icon("info", 14.0)
+                        .text_color(rgb(theme::text_muted())),
+                )
+                .tip(tip_text)
+                .e2e("span", "info-icon")
+                .attr("title", tip_text),
+        );
+    }
+    let mut text_col = div()
+        .flex()
+        .flex_col()
+        .gap(px(2.0))
+        .min_w_0()
+        .child(label_row);
+    if !hint.is_empty() {
+        text_col = text_col.child(
+            div()
+                .text_size(px(0.75 * theme::REM))
+                .text_color(rgb(theme::text_muted()))
+                .child(hint),
+        );
+    }
     div()
         .flex()
         .items_center()
         .justify_between()
         .gap(px(12.0))
         .mt(px(6.0))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.0))
-                .min_w_0()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(div().child(label))
-                        .child(
-                            div()
-                                .id(gpui::ElementId::from(gpui::SharedString::from(format!("tip-{switch}"))))
-                                .flex()
-                                .items_center()
-                                .cursor_default()
-                                .child(
-                                    crate::icons::icon("info", 14.0)
-                                        .text_color(rgb(theme::text_muted())),
-                                )
-                                .tip(hint)
-                                .e2e("span", "info-icon")
-                                .attr("title", hint),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_size(px(0.75 * theme::REM))
-                        .text_color(rgb(theme::text_muted()))
-                        .child(hint),
-                ),
-        )
+        .child(text_col)
         .child(toggle)
         .e2e("div", class)
-        .text(format!("{label} {hint}"))
+        .text(if hint.is_empty() {
+            label.to_string()
+        } else {
+            format!("{label} {hint}")
+        })
         .into_any_element()
 }
 

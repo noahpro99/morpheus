@@ -996,7 +996,7 @@ mod tests {
         }
         let mut found = Vec::new();
         for source in sources {
-            for call in ["section(", "section_classed("] {
+            for call in ["section(", "section_classed(", "section_with_tip(", "section_classed_with_tip("] {
                 for (at, _) in source.match_indices(call) {
                     let before = source[..at].chars().next_back().unwrap_or(' ');
                     if before.is_alphanumeric() || before == '_' {

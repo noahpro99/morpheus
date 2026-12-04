@@ -848,7 +848,7 @@
   "and %{count} more": "y %{count} más",
   "Add a message": "Añadir un mensaje",
   "%{count} files": "%{count} archivos",
-  "Steam games": "Juegos de Steam",
+  "Show Steam games": "Mostrar juegos de Steam",
   "Other apps and browser extensions": "Otras aplicaciones y extensiones del navegador",
   "Show \"Chatting on Morpheus\" in my Discord activity": "Mostrar «Chateando en Morpheus» en mi actividad de Discord",
   "Theme preview": "Vista previa del tema",

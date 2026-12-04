@@ -159,7 +159,7 @@ impl Sources {
 
 // ---- settings ----------------------------------------------------------------------------
 
-pub const STEAM_LABEL: &str = "Steam games";
+pub const STEAM_LABEL: &str = "Show Steam games";
 pub const STEAM_HINT: &str = "While a Steam game or app is running, your status says \"Playing <name>\" and goes back to what it was when it closes.";
 pub const EXTERNAL_LABEL: &str = "Other apps and browser extensions";
 pub const EXTERNAL_HINT: &str = "Programs on this computer can set your status (\"Listening to ...\") through a local socket, for example a browser extension for your music. See docs/activity-ipc.md.";
