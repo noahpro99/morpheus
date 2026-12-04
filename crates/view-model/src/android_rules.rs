@@ -704,3 +704,31 @@ fn push_setup_warning_and_sunup_onboarding() {
     assert!(signed_in.contains("Background notifications are off"), "warning: Background notifications are off");
     assert!(signed_in.contains("Tap to set up notifications"), "warning: Tap to set up notifications");
 }
+
+/// TalkBack reads a reverse-layout list bottom-up unless traversal order is set (#607): the room list's container
+/// is a traversal group (`isTraversalGroup = true`) and every item in it — room rows, section headers, invites —
+/// carries a `traversalIndex` in visual top-to-bottom order, which for `reverseLayout` counts down from the total.
+#[test]
+fn room_list_reads_top_to_bottom_for_talkback() {
+    let signed_in = kotlin_source("ui/SignedIn.kt");
+    let channel_list = {
+        let at = signed_in.find("fun ChannelList").expect("ChannelList composable");
+        let rest = &signed_in[at..];
+        let end = rest[1..].find("\n@Composable").map(|e| e + 1).unwrap_or(rest.len());
+        &rest[..end]
+    };
+    // The container is one traversal group, so TalkBack reads inside it in traversalIndex order, not layout order.
+    assert!(channel_list.contains("isTraversalGroup = true"), "room list container is a traversal group (#607)");
+    // Every item (row/header/invite) gets a traversalIndex ...
+    assert!(channel_list.contains("traversalIndex ="), "room list items set traversalIndex (#607)");
+    // ... in visual top-to-bottom order: a reverse-layout list counts down from the total number of items ...
+    assert!(channel_list.contains("reverseLayout"), "the room list still reverse-layouts; traversal order must compensate (#607)");
+    assert!(
+        channel_list.contains("traversalOrder(insertionIndex, totalItems, reverseLayout)")
+            || channel_list.contains("totalItems - 1 - insertionIndex"),
+        "reverse-layout items count traversalIndex from top to bottom (#607)"
+    );
+    // ... and the room rows are among the items that get one.
+    let room_row_at = channel_list.find("RoomRow(").expect("room rows in ChannelList");
+    assert!(channel_list[room_row_at..].contains("modifier = "), "room rows take a traversal-ordered modifier (#607)");
+}

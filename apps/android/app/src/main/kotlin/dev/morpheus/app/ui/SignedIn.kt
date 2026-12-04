@@ -70,6 +70,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -609,39 +611,47 @@ private fun ChannelList(
             // Every list is anchored at the bottom, near the thumb: the first room is the lowest, later ones go up, and a short list rests at the
             // bottom (#471, #503). The list is laid out from the bottom, so a section's rooms come before its heading (drawn above them), and the
             // invitations come last (they are at the top).
-            Box(Modifier.fillMaxSize().testTag("rooms-list")) {
-            LazyColumn(
-                Modifier.stretch(listState).fillMaxSize(),
-                state = listState,
-                reverseLayout = !topDown,
-                contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = Space.lg),
-            ) {
+            // TalkBack reads a reverse-layout list bottom-up unless told otherwise (#607): the list is one
+            // traversal group and every item carries a traversalIndex in visual top-to-bottom order.
+            val reverseLayout = !topDown
+            // One flat list of everything in insertion order; `key` keys Compose, `traversalIndex` is assigned separately.
+            val entries: List<ChannelEntry> = buildList {
                 if (topDown) {
                     if (invites.isNotEmpty()) {
-                        item(key = "invites-heading") { SectionHeader(t("Invites")) }
-                        items(invites, key = { "invite-${it.id}" }) { invite -> InviteCard(invite, model) }
+                        add(ChannelEntry.Header(t("Invites"), "invites-heading"))
+                        for (invite in invites) add(ChannelEntry.Invite(invite, "invite-${invite.id}"))
                     }
                     for ((index, section) in scope.sections.withIndex()) {
-                        section.title?.let { item(key = "section-$index-$it") { SectionHeader(it) } }
-                        items(section.rooms, key = { it.id }) { room ->
-                            RoomRow(
-                                room, room.id == selectedRoom,
-                                onOpen = { if (room.isVoice) model.startCall(room.id, room.name) else onOpenRoom(room) },
-                                onChat = { onOpenRoom(room) },
-                                onMenu = { model.openSheet(room.name) { model.menu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } } },
-                                onPress = { model.prefetchMenu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } },
-                                onHold = { if (!room.isVoice) model.warm(room) },
-                                callName = { id ->
-                                    val names by model.callNames.collectAsState()
-                                    LaunchedEffect(id) { model.wantName(id) }
-                                    model.nameOf(id, names)
-                                },
-                            )
-                        }
+                        section.title?.let { add(ChannelEntry.Header(it, "section-$index-$it")) }
+                        for (room in section.rooms) add(ChannelEntry.Room(room, room.id))
                     }
                 } else {
                     for ((index, section) in scope.sections.withIndex()) {
-                        items(section.rooms, key = { it.id }) { room ->
+                        for (room in section.rooms) add(ChannelEntry.Room(room, room.id))
+                        section.title?.let { add(ChannelEntry.Header(it, "section-$index-$it")) }
+                    }
+                    if (invites.isNotEmpty()) {
+                        for (invite in invites) add(ChannelEntry.Invite(invite, "invite-${invite.id}"))
+                        add(ChannelEntry.Header(t("Invites"), "invites-heading"))
+                    }
+                }
+            }
+            val totalItems = entries.size
+            Box(Modifier.fillMaxSize().testTag("rooms-list")) {
+            LazyColumn(
+                Modifier.stretch(listState).fillMaxSize().semantics { isTraversalGroup = true },
+                state = listState,
+                reverseLayout = reverseLayout,
+                contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = Space.lg),
+            ) {
+                items(totalItems, key = { entries[it].key }) { insertionIndex ->
+                    // Insertion order is drawing order; a reverse-layout list draws it bottom-up, so count down from the total for TalkBack (#607).
+                    val order = Modifier.semantics { traversalIndex = if (reverseLayout) (totalItems - 1 - insertionIndex).toFloat() else insertionIndex.toFloat() }
+                    when (val entry = entries[insertionIndex]) {
+                        is ChannelEntry.Header -> SectionHeader(entry.title, order)
+                        is ChannelEntry.Invite -> InviteCard(entry.invite, model, order)
+                        is ChannelEntry.Room -> {
+                            val room = entry.room
                             RoomRow(
                                 room, room.id == selectedRoom,
                                 onOpen = { if (room.isVoice) model.startCall(room.id, room.name) else onOpenRoom(room) },
@@ -649,6 +659,7 @@ private fun ChannelList(
                                 onMenu = { model.openSheet(room.name) { model.menu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } } },
                                 onPress = { model.prefetchMenu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } },
                                 onHold = { if (!room.isVoice) model.warm(room) },
+                                modifier = order,
                                 callName = { id ->
                                     val names by model.callNames.collectAsState()
                                     LaunchedEffect(id) { model.wantName(id) }
@@ -656,17 +667,20 @@ private fun ChannelList(
                                 },
                             )
                         }
-                        section.title?.let { item(key = "section-$index-$it") { SectionHeader(it) } }
-                    }
-                    if (invites.isNotEmpty()) {
-                        items(invites, key = { "invite-${it.id}" }) { invite -> InviteCard(invite, model) }
-                        item(key = "invites-heading") { SectionHeader(t("Invites")) }
                     }
                 }
             }
             }
         }
     }
+}
+
+/** One item of the room list (#607): insertion order picks the drawing order; `key` keys Compose; traversal order is assigned separately. */
+private sealed interface ChannelEntry {
+    val key: String
+    data class Header(val title: String, override val key: String) : ChannelEntry
+    data class Room(val room: RoomItem, override val key: String) : ChannelEntry
+    data class Invite(val invite: InviteItem, override val key: String) : ChannelEntry
 }
 
 /** Where the left icons of a row are centred, from the panel's edge: the line of the search bar's search icon (#566). */
