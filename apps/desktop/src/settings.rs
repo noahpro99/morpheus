@@ -180,7 +180,7 @@ pub struct SettingsView {
     /// The note after a finished flow has been scheduled to go.
     done_handled: bool,
     focus: FocusHandle,
-    scroll: ScrollHandle,
+    pub(crate) scroll: ScrollHandle,
     /// The search results' list, when it has more rows than fit.
     results_scroll: ScrollHandle,
     pages_scroll: ScrollHandle,
@@ -241,7 +241,7 @@ pub struct SettingsView {
     /// and what is wrong with the time typed.
     lock_custom_input: Entity<TextInput>,
     lock_unit: crate::view_model::locks::TimeUnit,
-    lock_custom_open: bool,
+    pub(crate) lock_custom_open: bool,
     lock_custom_error: Option<String>,
     data_dir: std::path::PathBuf,
     /// The devices to pick from (None while looking), what is chosen, and
@@ -251,6 +251,8 @@ pub struct SettingsView {
     /// Voice & Video → Screen Share: Discord left out of shared sound.
     leave_out_discord: bool,
     picker_open: Option<&'static str>,
+    /// Whether the devices section in Security is collapsed.
+    pub(crate) devices_collapsed: bool,
     /// Whether the noise suppression page's Advanced section is open.
     noise_advanced: bool,
     /// Settings' camera preview: what it shows (under which key), its
@@ -538,6 +540,7 @@ impl SettingsView {
             voice_prefs: Default::default(),
             leave_out_discord: true,
             picker_open: None,
+            devices_collapsed: true,
             noise_advanced: false,
             preview: None,
             preview_message: None,
@@ -1480,6 +1483,49 @@ impl SettingsView {
                     .into_any_element(),
             ],
         };
+        // Devices section: collapsible by default with an expand/collapse button.
+        let devices_section = if self.devices_collapsed {
+            // Collapsed: show a button to expand.
+            let expand_btn = div()
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .px(px(12.0))
+                .py(px(8.0))
+                .rounded(px(theme::RADIUS_SM))
+                .bg(theme::fill_input())
+                .cursor_pointer()
+                .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                    this.devices_collapsed = false;
+                    cx.notify();
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .text_size(px(0.85 * theme::REM))
+                                .text_color(rgb(theme::text_muted()))
+                                .child(t("Other devices")),
+                        )
+                        .child(
+                            div()
+                                .child(icon("chevron-down", 16.0).text_color(rgb(theme::text_muted()))),
+                        ),
+                );
+            section(
+                "Devices",
+                "sessions",
+                vec![expand_btn.into_any_element()],
+                self.hl("sessions"),
+            )
+            .into_any_element()
+        } else {
+            // Expanded: show the full device list.
+            section("Devices", "sessions", devices, self.hl("sessions")).into_any_element()
+        };
         vec![
             section(
                 "Encryption",
@@ -1488,7 +1534,7 @@ impl SettingsView {
                 self.hl("encryption"),
             )
             .into_any_element(),
-            section("Devices", "sessions", devices, self.hl("sessions")).into_any_element(),
+            devices_section,
             self.locked_chats_section(cx),
         ]
     }

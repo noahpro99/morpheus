@@ -22,12 +22,14 @@ use serde_json::{Value, json};
 pub const DEFAULT_TIMEOUT_SECS: u64 = 300;
 
 /// What the setting offers: seconds, and its words.
-pub const TIMEOUT_CHOICES: [(u64, &str); 5] = [
+pub const TIMEOUT_CHOICES: [(u64, &str); 7] = [
     (60, "1 minute"),
     (300, "5 minutes"),
     (900, "15 minutes"),
-    (1800, "30 minutes"),
     (3600, "1 hour"),
+    (14400, "4 hours"),
+    (28800, "8 hours"),
+    (86400, "1 day"),
 ];
 
 /// The shortest custom auto-lock time, in seconds.
@@ -102,7 +104,9 @@ pub fn parse_custom(number: &str, unit: TimeUnit) -> Result<u64, String> {
 /// A time in words, in the biggest unit that holds it whole.
 pub fn describe_secs(secs: u64) -> String {
     use crate::i18n::tn;
-    if secs >= 3600 && secs % 3600 == 0 {
+    if secs >= 86400 && secs % 86400 == 0 {
+        tn("1 day", "%{count} days", secs / 86400)
+    } else if secs >= 3600 && secs % 3600 == 0 {
         tn("1 hour", "%{count} hours", secs / 3600)
     } else if secs >= 60 && secs % 60 == 0 {
         tn("1 minute", "%{count} minutes", secs / 60)

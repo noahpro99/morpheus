@@ -531,10 +531,10 @@ impl SettingsView {
                 self.hl("theme"),
             )
             .into_any_element(),
+            self.glass_section(cx).into_any_element(),
             self.zoom_section(cx).into_any_element(),
             self.clock_section(cx).into_any_element(),
             self.language_section(cx).into_any_element(),
-            self.glass_section(cx).into_any_element(),
             self.share_section(cx).into_any_element(),
             keyboard.into_any_element(),
             previews_section.into_any_element(),
@@ -1351,7 +1351,7 @@ impl SettingsView {
     /// Security > Locked chats: how long an unlocked chat that is not looked
     /// at stays unlocked.
     pub(super) fn locked_chats_section(&self, cx: &mut Context<Self>) -> AnyElement {
-        use crate::view_model::locks::{AutoLock, TIMEOUT_CHOICES, TimeUnit, describe_secs};
+        use crate::view_model::locks::{AutoLock, TimeUnit, describe_secs};
         let now = crate::locks::auto_lock();
         let custom = self.lock_custom_open || now.is_custom();
         let mut children = vec![
@@ -1361,64 +1361,186 @@ impl SettingsView {
             )
             .into_any_element(),
         ];
-        let mut pick =
-            |id: String, value: String, label: &str, checked: bool, to: Option<AutoLock>| {
-                children.push(choice(
-                    id,
-                    "lock-timeout",
-                    &value,
-                    label,
-                    checked,
-                    false,
-                    false,
-                    cx.listener(move |this, _, _, cx| {
-                        this.lock_custom_open = to.is_none();
+        let open = self.picker_open == Some("locked-chats");
+        let shown = if custom {
+            match now {
+                AutoLock::After(secs) if now.is_custom() => {
+                    crate::view_model::i18n::tf(
+                        "Custom (%{time})",
+                        &[("time", &describe_secs(secs))],
+                    )
+                }
+                _ => t("Custom"),
+            }
+        } else {
+            match now {
+                AutoLock::Immediately => t("Immediately"),
+                AutoLock::After(secs) => describe_secs(secs),
+                AutoLock::Never => t("Never"),
+            }
+        };
+
+        let head = div()
+            .id("locked-chats-current")
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(8.0))
+            .px(px(12.0))
+            .py(px(8.0))
+            .rounded(px(theme::RADIUS_SM))
+            .bg(theme::fill_input())
+            .cursor_pointer()
+            .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.picker_open = if this.picker_open == Some("locked-chats") {
+                    None
+                } else {
+                    Some("locked-chats")
+                };
+                cx.notify();
+            }))
+            .child(div().child(shown.clone()).e2e("span", "").text(shown))
+            .child(icon("chevron-down", 16.0).text_color(rgb(theme::text_muted())))
+            .e2e(
+                "button",
+                if open {
+                    "locked-chats-current open"
+                } else {
+                    "locked-chats-current"
+                },
+            )
+            .attr("id", "locked-chats-current");
+
+        let mut dropdown = div().flex().flex_col().gap(px(6.0)).child(head);
+
+        if open {
+            let options: [(&str, String, Option<AutoLock>, bool); 10] = [
+                (
+                    "now",
+                    t("Immediately"),
+                    Some(AutoLock::Immediately),
+                    !custom && now == AutoLock::Immediately,
+                ),
+                (
+                    "60",
+                    describe_secs(60),
+                    Some(AutoLock::After(60)),
+                    !custom && now == AutoLock::After(60),
+                ),
+                (
+                    "300",
+                    describe_secs(300),
+                    Some(AutoLock::After(300)),
+                    !custom && now == AutoLock::After(300),
+                ),
+                (
+                    "900",
+                    describe_secs(900),
+                    Some(AutoLock::After(900)),
+                    !custom && now == AutoLock::After(900),
+                ),
+                (
+                    "3600",
+                    describe_secs(3600),
+                    Some(AutoLock::After(3600)),
+                    !custom && now == AutoLock::After(3600),
+                ),
+                (
+                    "14400",
+                    describe_secs(14400),
+                    Some(AutoLock::After(14400)),
+                    !custom && now == AutoLock::After(14400),
+                ),
+                (
+                    "28800",
+                    describe_secs(28800),
+                    Some(AutoLock::After(28800)),
+                    !custom && now == AutoLock::After(28800),
+                ),
+                (
+                    "86400",
+                    describe_secs(86400),
+                    Some(AutoLock::After(86400)),
+                    !custom && now == AutoLock::After(86400),
+                ),
+                (
+                    "never",
+                    t("Never"),
+                    Some(AutoLock::Never),
+                    !custom && now == AutoLock::Never,
+                ),
+                (
+                    "custom",
+                    t("Custom"),
+                    None,
+                    custom,
+                ),
+            ];
+
+            let option_elements = options.into_iter().map(|(key, label, target, selected)| {
+                div()
+                    .id(SharedString::from(format!("locked-chats-option-{key}")))
+                    .px(px(12.0))
+                    .py(px(8.0))
+                    .rounded(px(theme::RADIUS_SM))
+                    .cursor_pointer()
+                    .text_color(rgb(theme::text()))
+                    .when(selected, |d| d.bg(rgba(theme::bg_selected())))
+                    .hover(|s| s.bg(rgba(theme::bg_hover())))
+                    .child(label.clone())
+                    .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                        this.picker_open = None;
+                        this.lock_custom_open = target.is_none();
                         this.lock_custom_error = None;
-                        if let Some(to) = to {
+                        if let Some(to) = target {
                             crate::locks::set_auto_lock(to);
                         } else {
                             this.apply_lock_custom(cx);
                         }
                         cx.notify();
-                    }),
-                ));
-            };
-        pick(
-            "lock-timeout-now".into(),
-            "now".into(),
-            ts("Immediately (when you leave the chat)"),
-            !custom && now == AutoLock::Immediately,
-            Some(AutoLock::Immediately),
-        );
-        for (secs, _) in TIMEOUT_CHOICES {
-            pick(
-                format!("lock-timeout-{secs}"),
-                secs.to_string(),
-                &describe_secs(secs),
-                !custom && now == AutoLock::After(secs),
-                Some(AutoLock::After(secs)),
+                    }))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.picker_open = None;
+                        this.lock_custom_open = target.is_none();
+                        this.lock_custom_error = None;
+                        if let Some(to) = target {
+                            crate::locks::set_auto_lock(to);
+                        } else {
+                            this.apply_lock_custom(cx);
+                        }
+                        cx.notify();
+                    }))
+                    .e2e(
+                        "button",
+                        if selected {
+                            "locked-chats-option selected"
+                        } else {
+                            "locked-chats-option"
+                        },
+                    )
+                    .attr("id", format!("locked-chats-option-{key}"))
+                    .attr("data-value", key)
+                    .text(label)
+            });
+
+            dropdown = dropdown.child(
+                div()
+                    .id("locked-chats-options")
+                    .flex()
+                    .flex_col()
+                    .p(px(4.0))
+                    .rounded(px(theme::RADIUS_SM))
+                    .bg(theme::fill_elevated())
+                    .children(option_elements)
+                    .e2e("div", "locked-chats-options")
+                    .attr("id", "locked-chats-options")
+                    .attr("role", "listbox"),
             );
         }
-        pick(
-            "lock-timeout-never".into(),
-            "never".into(),
-            ts("Never (only on restart or Lock now)"),
-            !custom && now == AutoLock::Never,
-            Some(AutoLock::Never),
-        );
-        let label = match now {
-            AutoLock::After(secs) if now.is_custom() => {
-                crate::view_model::i18n::tf("Custom (%{time})", &[("time", &describe_secs(secs))])
-            }
-            _ => t("Custom"),
-        };
-        pick(
-            "lock-timeout-custom".into(),
-            "custom".into(),
-            &label,
-            custom,
-            None,
-        );
+
+        children.push(dropdown.into_any_element());
+
         if custom {
             let mut row = div().flex().items_center().gap(px(12.0)).child(
                 div()
@@ -2765,8 +2887,9 @@ impl SettingsView {
         div()
             .id("theme-history")
             .flex()
-            .flex_col()
-            .gap(px(4.0))
+            .flex_row()
+            .flex_wrap()
+            .gap(px(6.0))
             .max_h(px(104.0))
             .overflow_y_scroll()
             .children(items.into_iter().filter_map(|item| {
@@ -2784,7 +2907,6 @@ impl SettingsView {
                         ))))
                         .flex()
                         .items_center()
-                        .gap(px(8.0))
                         .p(px(4.0))
                         .rounded(px(theme::RADIUS_SM))
                         .cursor_pointer()
@@ -2794,11 +2916,6 @@ impl SettingsView {
                             Self::two_halves(p.bg_sidebar, p.bg_chat)
                                 .w(px(48.0))
                                 .h(px(28.0)),
-                        )
-                        .child(
-                            div()
-                                .text_color(rgb(theme::text()))
-                                .child(format!("#{key}")),
                         )
                         .on_click(
                             cx.listener(move |_, _, _, cx| cx.emit(super::HistoryRestore(look))),

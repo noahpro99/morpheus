@@ -2551,7 +2551,7 @@ mod widget_tests {
         );
         assert!(
             !actions.contains(&"Set Status".to_owned()),
-            "Set Status in {actions:?}"
+            "Set Status should not be in actions: {actions:?}"
         );
         assert!(
             actions.contains(&"Switch Account".to_owned()),
@@ -3074,5 +3074,93 @@ mod widget_tests {
             Some("true"),
             "toggling off updates immediately"
         );
+    }
+
+    fn redraw_h(cx: &mut VisualTestContext, h: f32) {
+        cx.simulate_resize(gpui::size(px(1100.0), px(h)));
+        cx.run_until_parked();
+        cx.draw(
+            point(px(0.0), px(0.0)),
+            gpui::size(px(1100.0), px(h)),
+            |_, _| div(),
+        );
+        cx.run_until_parked();
+    }
+
+    /// Issue #699: Settings polish (collapsed devices, locked chats dropdown,
+    /// horizontal theme history, transparency position, larger slider handles).
+    #[gpui::test]
+    fn settings_polish_issue_699(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, Vec::new());
+        shell.update(cx, |s, cx| {
+            let settings = cx.new(|cx| SettingsView::new(None, cx));
+            s.settings = Some(settings);
+            s.open_settings(SettingsFocus::Appearance, cx);
+        });
+        redraw(cx);
+
+        // 1. Transparency section is directly under Theme:
+        let theme_bounds = e2e::query_bounds("section[data-setting=theme]").expect("theme section");
+        let glass_bounds = e2e::query_bounds("section[data-setting=glass]").expect("glass section");
+        let zoom_bounds = e2e::query_bounds("section[data-setting=zoom]").expect("zoom section");
+        assert!(
+            glass_bounds.y >= theme_bounds.y + theme_bounds.h - 1.0,
+            "glass is under theme: theme {}, glass {}",
+            theme_bounds.y + theme_bounds.h,
+            glass_bounds.y
+        );
+        assert!(
+            zoom_bounds.y >= glass_bounds.y + glass_bounds.h - 1.0,
+            "zoom is under glass: glass {}, zoom {}",
+            glass_bounds.y + glass_bounds.h,
+            zoom_bounds.y
+        );
+
+        // 2. Security page: collapsed devices by default & locked chats dropdown:
+        shell.update(cx, |s, cx| {
+            s.open_settings(SettingsFocus::Security, cx);
+        });
+        redraw_h(cx, 1000.0);
+
+        // Devices collapsed by default:
+        assert!(shell.read_with(cx, |s, cx| s.settings.as_ref().unwrap().read(cx).devices_collapsed));
+        assert_eq!(query("section[data-setting=sessions]").len(), 1);
+
+        // Scroll so locked chats section is in view:
+        shell.update(cx, |s, cx| {
+            s.settings.as_ref().unwrap().update(cx, |this, cx| {
+                this.scroll.set_offset(point(px(0.0), px(-300.0)));
+                cx.notify();
+            });
+        });
+        redraw_h(cx, 1000.0);
+
+        // Locked chats dropdown:
+        assert_eq!(query("#locked-chats-current").len(), 1);
+        assert_eq!(query("#locked-chats-options").len(), 0);
+
+        // Clicking locked-chats-current opens options:
+        click(cx, "#locked-chats-current");
+        assert_eq!(query("#locked-chats-options").len(), 1);
+        assert_eq!(query(".locked-chats-option").len(), 10);
+
+        // Selecting 1 minute (60):
+        click(cx, "#locked-chats-option-60");
+        assert_eq!(query("#locked-chats-options").len(), 0);
+        assert_eq!(
+            crate::locks::auto_lock(),
+            crate::view_model::locks::AutoLock::After(60)
+        );
+
+        // When custom is selected, custom time input row is displayed:
+        shell.update(cx, |s, cx| {
+            s.settings.as_ref().unwrap().update(cx, |this, cx| {
+                this.lock_custom_open = true;
+                this.apply_lock_custom(cx);
+            });
+        });
+        redraw(cx);
+        assert_eq!(query(".lock-custom").len(), 1);
+        assert_eq!(query(".lock-custom-number").len(), 1);
     }
 }
