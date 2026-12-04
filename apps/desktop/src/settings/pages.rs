@@ -2028,9 +2028,12 @@ impl SettingsView {
             true,
             !supported,
             cx.listener(move |this, _, _, cx| {
+                // #296: flip local state and paint on this frame first…
                 this.glass.on = !this.glass.on;
-                cx.emit(super::GlassChosen(this.glass));
                 cx.notify();
+                // …then emit; slow work (window reconfigure, saving, contrast
+                // floor) runs after or in the background, never blocking it.
+                cx.emit(super::GlassChosen(this.glass));
             }),
         );
         let floor = glass::floor(&palette);

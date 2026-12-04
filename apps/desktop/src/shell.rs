@@ -420,12 +420,11 @@ impl Shell {
         cx.subscribe(
             &settings,
             |this, _, chosen: &crate::settings::GlassChosen, cx| {
-                crate::theme::set_glass(chosen.0);
-                crate::theme::sync_windows(cx);
-                cx.refresh_windows();
+                // #296: the setting's own state and paint update on this frame first…
                 this.prefs.set_glass(chosen.0);
-                this.save_prefs(cx);
                 cx.notify();
+                // …then anything slow runs after or in the background.
+                this.apply_glass(chosen.0, cx);
             },
         )
         .detach();
@@ -990,6 +989,26 @@ impl Shell {
     pub fn set_hover_account_flyout(&mut self, hovered: bool, cx: &mut Context<Self>) {
         self.hover_account_flyout = hovered;
         self.update_account_flyout(cx);
+    }
+
+    /// Applies a frosted-glass change after or in the background (#296): persisting
+    /// and reconfiguring the window background / swapchain plus the contrast floor
+    /// never block the frame that shows the toggle. Local state and painting have
+    /// already updated; this runs the slow part afterwards, off the click.
+    pub fn apply_glass(&mut self, glass: crate::view_model::glass::Glass, cx: &mut Context<Self>) {
+        // Saving is already handed to the background executor.
+        self.save_prefs(cx);
+        crate::theme::set_glass_slow_pending(true);
+        cx.spawn(async move |_, cx| {
+            // Run after the current frame has painted the toggle.
+            let _ = cx.update(|cx| {
+                crate::theme::set_glass(glass); // in-memory + contrast floor + background save
+                crate::theme::sync_windows(cx); // reconfigure window background / swapchain
+                cx.refresh_windows();
+            });
+            crate::theme::set_glass_slow_pending(false);
+        })
+        .detach();
     }
 
     /// Opens Settings, on the page `focus` asks for.
@@ -2615,5 +2634,48 @@ mod widget_tests {
                 Some("!invited:x")
             )
         });
+    }
+
+    /// Toggling Transparent updates the checkbox on the same frame (#296):
+    /// local state flips at once and anything slow runs after or in the background.
+    #[gpui::test]
+    fn transparent_toggle_updates_checkbox_immediately(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, Vec::new());
+        shell.update(cx, |s, cx| {
+            let settings = cx.new(|cx| SettingsView::new(None, cx));
+            // Wire the GlassChosen subscription as production's `Shell::new` does.
+            cx.subscribe(&settings, |this, _, chosen: &crate::settings::GlassChosen, cx| {
+                this.prefs.set_glass(chosen.0);
+                cx.notify();
+                this.apply_glass(chosen.0, cx);
+            })
+            .detach();
+            s.settings = Some(settings);
+            s.open_settings(SettingsFocus::Appearance, cx);
+        });
+        redraw(cx);
+
+        // Navigate to Appearance / Transparent.
+        assert!(
+            !query("input[name=glass][value=on]").is_empty(),
+            "the Transparent checkbox is on Appearance"
+        );
+        let checked = crate::e2e::query_attr("input[name=glass][value=on]", "checked");
+        assert_ne!(checked.as_deref(), Some("true"), "starts off");
+
+        // Same frame: checked at once, no extra wait for slow work.
+        click(cx, "input[name=glass][value=on]");
+        let checked = crate::e2e::query_attr("input[name=glass][value=on]", "checked");
+        assert_eq!(checked.as_deref(), Some("true"), "checkbox updates immediately");
+        assert!(shell.read_with(cx, |s, cx| s.settings.as_ref().unwrap().read(cx).glass.on));
+
+        // Slow work is not blocking the frame; once it has run, transparency applied.
+        assert!(!theme::glass_slow_pending());
+        assert!(theme::glass_setting().on, "transparency applied after the frame");
+
+        // Toggling off updates immediately too.
+        click(cx, "input[name=glass][value=on]");
+        let checked = crate::e2e::query_attr("input[name=glass][value=on]", "checked");
+        assert_ne!(checked.as_deref(), Some("true"), "toggling off updates immediately");
     }
 }

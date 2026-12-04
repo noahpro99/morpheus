@@ -62,16 +62,20 @@ fn ensure_loaded() {
     LOADED.call_once(|| install_cache(&crate::data_dir()));
 }
 
+/// Persist the theme cache (#296): writing to disk must never block the frame,
+/// so it runs on its own thread in the background.
 fn remember() {
     #[cfg(not(test))]
     {
         let text = cache_text(current(), custom());
         let dir = crate::data_dir();
         let path = dir.join(CACHE_FILE);
-        if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
-            std::fs::create_dir_all(&dir).ok();
-            std::fs::write(path, text).ok();
-        }
+        std::thread::spawn(move || {
+            if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
+                std::fs::create_dir_all(&dir).ok();
+                std::fs::write(&path, &text).ok();
+            }
+        });
     }
 }
 
@@ -198,6 +202,20 @@ pub fn set_glass(glass: Glass) {
     }
     refresh_glass();
     remember();
+}
+
+static GLASS_SLOW_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether slow frosted-glass application (window reconfiguration, contrast floor,
+/// saving) is still running after or in the background (#296); the toggle itself
+/// never waits for this.
+pub fn glass_slow_pending() -> bool {
+    GLASS_SLOW_PENDING.load(Ordering::Relaxed)
+}
+
+/// Mark slow frosted-glass work pending/done (#296).
+pub fn set_glass_slow_pending(pending: bool) {
+    GLASS_SLOW_PENDING.store(pending, Ordering::Relaxed);
 }
 
 /// The window's background for what is drawn: blurred where glass is on, else opaque.

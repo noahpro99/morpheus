@@ -160,8 +160,21 @@ pub fn first_failure(palette: &Palette, percent: u8) -> Option<(&'static str, u3
 }
 
 /// The least opacity (percent) at which the palette's text reads over any backdrop.
+///
+/// The scan is cached per palette (#296): it is pure, re-run on every render,
+/// and must not make a frame slow.
 pub fn readable_floor(palette: &Palette) -> u8 {
-    (0..=100u8).find(|p| reads_at(palette, *p)).unwrap_or(100)
+    thread_local! {
+        static CACHE: std::cell::RefCell<Option<(Palette, u8)>> = const { std::cell::RefCell::new(None) };
+    }
+    if let Some((cached, floor)) = CACHE.with(|c| *c.borrow())
+        && cached == *palette
+    {
+        return floor;
+    }
+    let floor = (0..=100u8).find(|p| reads_at(palette, *p)).unwrap_or(100);
+    CACHE.with(|c| *c.borrow_mut() = Some((*palette, floor)));
+    floor
 }
 
 /// The least opacity the slider offers (see [`MIN_OPACITY`]).
