@@ -3,6 +3,7 @@
   "A card under a message with a link: the site, title, description and picture. They come through your homeserver, so this device never contacts the site; you can close a card with its x.": "Una tarjeta bajo un mensaje con un enlace: el sitio, el título, la descripción y la imagen. Llegan a través de tu servidor, así que este dispositivo nunca contacta con el sitio; puedes cerrar una tarjeta con su x.",
   "Accept": "Aceptar",
   "Account": "Cuenta",
+  "Add Account": "Añadir cuenta",
   "A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:": "Un chat bloqueado con contraseña (en su menú, Bloquear con contraseña) solo se abre de nuevo con la contraseña. Mientras está desbloqueado, se bloquea solo cuando llevas sin mirarlo:",
   "Acknowledgements": "Agradecimientos",
   "Add an account": "Añadir una cuenta",
