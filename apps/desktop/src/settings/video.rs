@@ -308,7 +308,7 @@ impl SettingsView {
 
 /// A setting with a switch beside its name and what it does (`div.{class}`
 /// holding `button.{switch}[data-on]`).
-pub(super) fn switch_row(
+pub(crate) fn switch_row(
     class: &'static str,
     switch: &'static str,
     label: &'static str,
@@ -316,18 +316,19 @@ pub(super) fn switch_row(
     on: bool,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
-    switch_row_with_tip(
+    switch_row_ext(
         class,
         switch,
         label,
         hint,
         (!hint.is_empty()).then_some(hint),
         on,
+        false,
         on_click,
     )
 }
 
-pub(super) fn switch_row_with_tip(
+pub(crate) fn switch_row_with_tip(
     class: &'static str,
     switch: &'static str,
     label: &'static str,
@@ -336,6 +337,21 @@ pub(super) fn switch_row_with_tip(
     on: bool,
     on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
+    switch_row_ext(class, switch, label, hint, tip, on, false, on_click)
+}
+
+pub(crate) fn switch_row_ext(
+    class: &'static str,
+    switch: &'static str,
+    label: &'static str,
+    hint: &'static str,
+    tip: Option<&'static str>,
+    on: bool,
+    disabled: bool,
+    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+) -> AnyElement {
+    let on_click = std::rc::Rc::new(on_click);
+    let toggle_click = on_click.clone();
     let toggle = div()
         .id(switch)
         .flex_none()
@@ -350,20 +366,38 @@ pub(super) fn switch_row_with_tip(
         } else {
             theme::fill_input()
         })
-        .cursor_pointer()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(on_click)
+        .map(|d| {
+            if disabled {
+                d.opacity(0.5).cursor_not_allowed()
+            } else {
+                d.cursor_pointer()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_click(move |e, w, cx| toggle_click(e, w, cx))
+            }
+        })
         .child(div().size(px(16.0)).rounded_full().bg(rgb(theme::on(if on {
             theme::accent_solid()
         } else {
             theme::bg_input()
         }))))
         .e2e("button", switch)
-        .attr("data-on", on.to_string());
+        .attr("data-on", on.to_string())
+        .when(disabled, |d| d.attr("disabled", "true"));
+    let label_click = on_click.clone();
+    let label_id = gpui::ElementId::from(gpui::SharedString::from(format!("label-{switch}")));
     let mut label_row = div()
+        .id(label_id)
         .flex()
         .items_center()
         .gap(px(6.0))
+        .map(|d| {
+            if disabled {
+                d
+            } else {
+                d.cursor_pointer()
+                    .on_click(move |e, w, cx| label_click(e, w, cx))
+            }
+        })
         .child(div().child(label));
     if let Some(tip_text) = tip {
         label_row = label_row.child(
@@ -372,6 +406,7 @@ pub(super) fn switch_row_with_tip(
                 .flex()
                 .items_center()
                 .cursor_default()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(
                     crate::icons::icon("info", 14.0)
                         .text_color(rgb(theme::text_muted())),

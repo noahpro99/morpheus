@@ -14,7 +14,7 @@ use morpheus_core::NotifyMode;
 
 use super::{
     Kind, SettingsView, ThemeChosen, button, muted, note, section, section_classed_with_tip,
-    section_with_tip,
+    section_with_tip, switch_row, switch_row_ext,
 };
 use crate::crop_view::{cropped_png, picked_from};
 use crate::{
@@ -2386,14 +2386,12 @@ impl SettingsView {
     fn clock_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::view_model::format;
         let on = format::use_24_hour();
-        let toggle = choice(
-            "clock-24-hour".into(),
-            "clock",
-            "24-hour",
-            "24-hour time",
+        let toggle = switch_row(
+            "clock-row",
+            "clock-switch",
+            ts("24-hour time"),
+            "",
             on,
-            true,
-            false,
             cx.listener(move |this, _, window, cx| {
                 let now = !format::use_24_hour();
                 format::set_24_hour(now);
@@ -2470,13 +2468,13 @@ impl SettingsView {
             .unwrap_or_else(|| crate::view_model::theme::Palette::of(self.theme));
         let current = self.glass;
         let supported = support != glass::Support::None;
-        let on = choice(
-            "glass-on".into(),
-            "glass",
-            "on",
+        let on = switch_row_ext(
+            "glass-toggle",
+            "glass-switch",
             ts("Transparent"),
+            "",
+            None,
             current.on,
-            true,
             !supported,
             cx.listener(move |this, _, _, cx| {
                 // #296: flip local state and paint on this frame first…

@@ -28,6 +28,8 @@ pub(crate) mod colour_field;
 pub(crate) mod pages;
 mod video;
 
+pub(super) use video::{switch_row, switch_row_ext};
+
 use crate::tab::Tabbable as _;
 use crate::{
     call_ui::VideoFrame,
