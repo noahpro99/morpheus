@@ -934,17 +934,48 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         }
     }
 
-    /** Sign in through the homeserver's single sign-on page (#450): the browser opens it and comes back to the app. */
+    /** The homeserver a single sign-on is in progress with (`morpheus://sso` comes back to it; #686). */
+    @Volatile private var pendingSsoHomeserver: String? = null
+
+    /**
+     * Sign in through the homeserver's single sign-on page (#450, #686): the browser opens it and the homeserver
+     * redirects back to `morpheus://sso?loginToken=...`, which [onSsoRedirect] completes. A custom scheme, not a
+     * `http://127.0.0.1` loopback: Android freezes the app in the background while the browser is in front, which
+     * would stall the loopback redirect ("compat SSO login expired"). The pending homeserver is kept for the redirect.
+     */
     fun signInSso(homeserver: String) {
         if (_signingIn.value) return
         _signingIn.value = true
         _error.value = null
+        val server = homeserver.trim()
         viewModelScope.launch {
             try {
-                val opener = object : uniffi.morpheus_ffi.UrlLauncher {
-                    override fun openUrl(url: String) = morpheusApp?.openLink(url) == null
-                }
-                val account = morpheus.loginSso(homeserver.trim(), opener)
+                // The homeserver the sign-on started at; `morpheus://sso` carries no homeserver back.
+                pendingSsoHomeserver = server
+                // `morpheus://sso`, not a loopback address (Android would not wake us to answer it; #686).
+                val url = morpheus.ssoUrl(server, "morpheus://sso")
+                // The external browser (or a custom tab); `openLink` returns the message when no app can open it.
+                val problem = morpheusApp?.openLink(url)
+                if (problem != null) { pendingSsoHomeserver = null; _error.value = problem }
+                // Completion comes back as a `morpheus://sso` intent (see MainActivity); `onSsoRedirect` finishes.
+                _signingIn.value = false
+            } catch (e: Exception) {
+                pendingSsoHomeserver = null
+                _error.value = e.sentence()
+                _signingIn.value = false
+            }
+        }
+    }
+
+    /** Single sign-on came back to the app (`morpheus://sso?loginToken=...`; #686): `loginToken` completes account login. */
+    fun onSsoRedirect(loginToken: String) {
+        val homeserver = pendingSsoHomeserver ?: run { _error.value = "No single sign-on is in progress"; return }
+        _signingIn.value = true
+        _error.value = null
+        viewModelScope.launch {
+            try {
+                val account = morpheus.loginToken(homeserver, loginToken)
+                pendingSsoHomeserver = null
                 _adding.value = false
                 keep("account", listOf(account.userId, account.homeserver, account.deviceId).joinToString("\n"))
                 _screen.value = Screen.SignedIn(account)

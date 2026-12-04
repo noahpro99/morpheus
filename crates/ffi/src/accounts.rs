@@ -174,6 +174,20 @@ impl Morpheus {
         Ok(SignInFlows { password: flows.password, sso: flows.sso })
     }
 
+    /// The homeserver's single sign-on page URL for a custom `redirect_url` (e.g. `morpheus://sso` on mobile; `http://127.0.0.1:<port>` on
+    /// desktop), to open in a browser; it sends `loginToken` back to `redirect_url`, which finishes with `login_token`. No loopback server is
+    /// started, so a backgrounded app (Android freezes it) is not left holding a stalled `127.0.0.1` redirect (#686).
+    pub async fn sso_url(&self, homeserver: String, redirect_url: String) -> Result<String, FfiError> {
+        Ok(self.core.sso_url(homeserver, redirect_url).await?)
+    }
+
+    /// Finish a single sign-on started with `sso_url`: `token` is the `loginToken` that came back to `redirect_url`;
+    /// `homeserver` is the one the sign-on started at. Signs in and keeps the session.
+    pub async fn login_token(&self, homeserver: String, token: String) -> Result<Account, FfiError> {
+        let session = self.core.login_with_token(homeserver, token).await?;
+        Ok(self.keep(session))
+    }
+
     /// Sign in through the homeserver's single sign-on page: `opener` shows it in the browser, which sends the phone's own loopback address
     /// the login token; this returns once that came.
     pub async fn login_sso(&self, homeserver: String, opener: std::sync::Arc<dyn UrlLauncher>) -> Result<Account, FfiError> {

@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
             false
         }
         if (savedInstanceState == null) ShareInbox.receive(this, intent)
+        handleSsoRedirect(intent)
         openRoomOf(intent)
     }
 
@@ -130,8 +131,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         ShareInbox.receive(this, intent)
+        handleSsoRedirect(intent)
         openRoomOf(intent)
+    }
+
+    /**
+     * Single sign-on came back to us (#686): `morpheus://sso?loginToken=...`. The `loginToken` query parameter is
+     * extracted ([SsoRedirect.loginToken]) and completes account login ([AppModel.onSsoRedirect] ->
+     * `morpheus.loginToken`), restoring the app rather than sitting on a frozen loopback redirect.
+     */
+    private fun handleSsoRedirect(intent: android.content.Intent?) {
+        if (intent?.action != android.content.Intent.ACTION_VIEW) return
+        val url = intent.dataString ?: return
+        if (!SsoRedirect.isSsoRedirect(url)) return
+        val loginToken = SsoRedirect.loginToken(url) ?: return
+        model.onSsoRedirect(loginToken)
     }
 
     /** A tap on a notification names the room to show. */
@@ -143,6 +159,7 @@ class MainActivity : ComponentActivity() {
         }
         intent?.getStringExtra(Ringer.EXTRA_ANSWER)?.let { model.answerWhenSignedIn(it, intent.getStringExtra(Ringer.EXTRA_ANSWER_NAME).orEmpty()) }
         intent?.getStringExtra(dev.morpheus.app.push.Push.EXTRA_ROOM)?.let { model.openRoomWhenKnown(it) }
-        if (intent?.action == android.content.Intent.ACTION_VIEW) intent.dataString?.let { model.openLinkWhenSignedIn(it) }
+        // `morpheus://sso` is the single sign-on redirect ([handleSsoRedirect]), not a Matrix link to open.
+        if (intent?.action == android.content.Intent.ACTION_VIEW) intent.dataString?.takeIf { !SsoRedirect.isSsoRedirect(it) }?.let { model.openLinkWhenSignedIn(it) }
     }
 }

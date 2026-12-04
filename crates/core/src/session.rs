@@ -238,6 +238,25 @@ impl Core {
         })
     }
 
+    /// The homeserver's single sign-on page URL for a custom `redirect_url`
+    /// (e.g. `morpheus://sso` on mobile, or `http://127.0.0.1:<port>` on
+    /// desktop): open it in a browser; it sends `?loginToken=` back to
+    /// `redirect_url`, which finishes with [`Core::login_with_token`].
+    /// Unlike [`Core::login_sso`], no loopback server is started: Android
+    /// freezes a backgrounded app, which would stall a `127.0.0.1` redirect
+    /// (#686), so callers pick a redirect the app itself receives.
+    pub fn sso_url(&self, homeserver: String, redirect_url: String) -> CoreFuture<String> {
+        self.run(async move {
+            // No local store is made for the probe (see `login_flows`, #339).
+            let client = tls_roots(Client::builder())
+                .server_name_or_homeserver_url(&homeserver)
+                .build()
+                .await?;
+            let url = client.matrix_auth().get_sso_login_url(&redirect_url, None).await?;
+            Ok(url)
+        })
+    }
+
     /// In a browser: off to the homeserver's sign-on page, which sends the
     /// page back with `?loginToken=` (and the homeserver, kept here, in
     /// `?sso_homeserver=`) for [`Core::login_with_token`]. Never resolves:

@@ -70,6 +70,14 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="matrix" />
             </intent-filter>
+            <!-- Single sign-on redirect (#686): the homeserver sends `morpheus://sso?loginToken=...` back to the app
+                 instead of a `http://127.0.0.1` loopback Android would freeze; MainActivity completes the login. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="morpheus" android:host="sso" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
