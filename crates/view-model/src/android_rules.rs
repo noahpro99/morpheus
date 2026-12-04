@@ -937,7 +937,7 @@ fn skeleton_rows_match_the_real_row_shape_and_build_up_bottom_up() {
     assert!(!servers.contains("padding(top = Space.xl)"), "ServersPane's skeleton columns have no top padding offset (#694): {servers}");
 }
 
-/// #696: the inbox screen is bottom-first with clear buttons at the bottom, no top bar, and reverse layout.
+/// #696, #729: the inbox screen is bottom-first with clear buttons at the bottom, no top bar, and reverse layout.
 #[test]
 fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
     let switcher = kotlin_source("ui/Switcher.kt");
@@ -964,6 +964,16 @@ fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
     assert!(
         inbox_screen.contains("mark-read") || inbox_screen.contains("Mark read") || inbox_screen.contains("Clear all"),
         "InboxScreen should have a clear/mark read action"
+    );
+
+    // #729: unread items rest comfortably at the bottom above the action bar with BoxWithConstraints and weight
+    assert!(
+        inbox_screen.contains("BoxWithConstraints") && inbox_screen.contains("weight(1f)"),
+        "InboxScreen should wrap the list in BoxWithConstraints(Modifier.weight(1f)...) (#729)"
+    );
+    assert!(
+        inbox_screen.contains("contentPadding"),
+        "InboxScreen should have contentPadding for bottom reachability (#729)"
     );
 }
 

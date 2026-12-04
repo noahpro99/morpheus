@@ -2,6 +2,7 @@ package dev.morpheus.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -117,39 +118,42 @@ fun InboxScreen(model: AppModel, modifier: Modifier = Modifier) {
     val rooms = bar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.distinctBy { it.id }.orEmpty()
         .filter { !it.muted && (it.unread > 0UL || it.highlights > 0UL) }
         .sortedByDescending { it.highlights }
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().testTag("inbox-screen")) {
         val invites = bar?.invites.orEmpty()
         val mentions by model.mentions.collectAsState()
         if (rooms.isEmpty() && invites.isEmpty() && mentions.isEmpty()) {
             EmptyState(dev.morpheus.app.R.drawable.ic_ms_inbox, t("All caught up"), t("Mentions and unread rooms show here."))
         } else {
             val inboxList = androidx.compose.foundation.lazy.rememberLazyListState()
-            LazyColumn(
-                Modifier.stretch(inboxList).fillMaxSize().testTag("inbox-list"),
-                state = inboxList,
-                reverseLayout = true,
-            ) {
-                items(invites, key = { "invite-${it.id}" }) { invite ->
-                    InviteCard(invite, model)
-                }
-                if (mentions.isNotEmpty()) item(key = "mentions-header") { SectionHeader(t("Mentions")) }
-                items(mentions.size, key = { "mention-${mentions[it].eventId}" }) { index ->
-                    val mention = mentions[index]
-                    ListRow(mention.headline, "inbox-mention-$index", supporting = mention.body, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_alternate_email) }) { model.openMention(mention) }
-                }
-                items(rooms, key = { it.id }) { room ->
-                    ListRow(
-                        room.name, "inbox-room-${room.name}",
-                        supporting = if (room.highlights > 0UL) t("%{count} mentions", "count" to room.highlights.toString()) else t("%{count} unread", "count" to room.unread.toString()),
-                        leading = { if (room.isDm) Avatar(room.avatar, room.name, 40.dp, key = room.avatarKey) else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_tag) },
-                    ) { model.closeInbox(); model.open(room) }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                LazyColumn(
+                    Modifier.stretch(inboxList).fillMaxSize().testTag("inbox-list"),
+                    state = inboxList,
+                    reverseLayout = true,
+                    contentPadding = PaddingValues(top = maxHeight / 2),
+                ) {
+                    items(invites, key = { "invite-${it.id}" }) { invite ->
+                        InviteCard(invite, model)
+                    }
+                    if (mentions.isNotEmpty()) item(key = "mentions-header") { SectionHeader(t("Mentions")) }
+                    items(mentions.size, key = { "mention-${mentions[it].eventId}" }) { index ->
+                        val mention = mentions[index]
+                        ListRow(mention.headline, "inbox-mention-$index", supporting = mention.body, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_alternate_email) }) { model.openMention(mention) }
+                    }
+                    items(rooms, key = { it.id }) { room ->
+                        ListRow(
+                            room.name, "inbox-room-${room.name}",
+                            supporting = if (room.highlights > 0UL) t("%{count} mentions", "count" to room.highlights.toString()) else t("%{count} unread", "count" to room.unread.toString()),
+                            leading = { if (room.isDm) Avatar(room.avatar, room.name, 40.dp, key = room.avatarKey) else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_tag) },
+                        ) { model.closeInbox(); model.open(room) }
+                    }
                 }
             }
             // Bottom actions bar: Mark read button at the bottom
             if (rooms.isNotEmpty() || mentions.isNotEmpty() || invites.isNotEmpty()) {
                 androidx.compose.material3.FilledTonalButton(
                     onClick = { model.markRoomsRead(rooms.map { it.id }) },
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(16.dp).testTag("mark-read"),
                 ) {
                     Text(
                         t("Mark read"),
