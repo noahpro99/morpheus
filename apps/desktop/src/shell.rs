@@ -2520,7 +2520,7 @@ mod widget_tests {
             "View Profile in {actions:?}"
         );
         assert!(
-            actions.contains(&"Set Status".to_owned()),
+            !actions.contains(&"Set Status".to_owned()),
             "Set Status in {actions:?}"
         );
         assert!(
@@ -2597,6 +2597,46 @@ mod widget_tests {
         // Accounts can be picked directly; "Add Account" is a real option.
         assert_eq!(query(".account-flyout .account-option").len(), 2);
         assert_eq!(query(".account-flyout .account-add").len(), 1);
+    }
+
+    /// Issue #698: Profile popover flush anchoring, inline status pencil, Matrix ID copy, and pinned sign out.
+    #[gpui::test]
+    fn profile_popover_issue_698(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, seeded());
+        let chip_rest = e2e::query_bounds(".profile-chip").expect("profile chip");
+
+        click(cx, ".profile-chip");
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        assert_eq!(query(".user-panel-expanded").len(), 1);
+
+        // Anchoring: card sits flush above the bottom bar (#698)
+        let popover = e2e::query_bounds(".user-panel-expanded").expect("popover bounds");
+        let popover_bottom = popover.y + popover.h;
+        assert!(
+            popover_bottom <= chip_rest.y + 0.5,
+            "popover bottom {popover_bottom} flush above profile button top {}",
+            chip_rest.y
+        );
+
+        // Sign Out is pinned at bottom of card
+        let card = e2e::query_bounds(".user-panel-expanded").expect("card bounds");
+        let sign_out = e2e::query_bounds(".panel-sign-out").expect("sign out bounds");
+        assert!(
+            card.y + card.h >= sign_out.y + sign_out.h - 0.5,
+            "Sign Out enclosed: card {card:?}, sign out {sign_out:?}"
+        );
+
+        // Matrix ID copy
+        click(cx, ".user-panel-id");
+        assert_eq!(
+            cx.read_from_clipboard().and_then(|i| i.text()),
+            Some("@".to_string())
+        );
+
+        // Status row has pencil icon and click closes popover and triggers status editing
+        assert_eq!(query(".user-panel-status").len(), 1);
+        click(cx, ".user-panel-status");
+        assert!(!shell.read_with(cx, |s, _| s.user_panel_open));
     }
 
     /// Clicking an account in the hover flyout switches to it (#684).
@@ -2830,7 +2870,7 @@ mod widget_tests {
         // Check required quick actions are present
         let actions = texts(".user-panel-actions .action-label");
         assert!(actions.contains(&"View Profile".to_owned()));
-        assert!(actions.contains(&"Set Status".to_owned()));
+        assert!(!actions.contains(&"Set Status".to_owned()));
         assert!(actions.contains(&"Switch Account".to_owned()));
         assert!(actions.contains(&"Sign Out".to_owned()));
 

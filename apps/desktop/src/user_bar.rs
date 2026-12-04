@@ -382,6 +382,7 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .mt(px(-34.0))
         .ml(px(16.0))
         .rounded_full()
+        .bg(theme::solid_sidebar())
         .border_4()
         .border_color(theme::solid_sidebar())
         .cursor_pointer()
@@ -395,33 +396,51 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .e2e("button", "user-panel-avatar")
         .attr("title", ts("View Profile"));
 
-    let status_row = if let Some(ref st) = status_text.filter(|st| !st.trim().is_empty()) {
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.0))
-                .min_w_0()
-                .mt(px(4.0))
-                .px(px(8.0))
-                .py(px(4.0))
-                .rounded(px(theme::RADIUS_SM))
-                .bg(rgba(theme::bg_hover()))
-                .text_size(px(0.85 * theme::REM))
-                .text_color(rgb(theme::text()))
-                .child(icon("smile", 14.0).text_color(rgb(theme::text_muted())))
-                .child(
-                    div()
-                        .flex_1()
-                        .truncate()
-                        .child(st.clone())
-                        .e2e("span", "user-panel-status-text")
-                        .text(st.clone()),
-                )
-                .e2e("div", "user-panel-status"),
-        )
+    let (status_val, is_placeholder) =
+        match status_text.as_ref().filter(|st| !st.trim().is_empty()) {
+            Some(st) => (st.clone(), false),
+            None => (ts("Set status").to_owned(), true),
+        };
+    let status_row = Some(
+        div()
+            .id("user-panel-status")
+            .flex()
+            .items_center()
+            .gap(px(6.0))
+            .min_w_0()
+            .mt(px(4.0))
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(theme::RADIUS_SM))
+            .bg(rgba(theme::bg_hover()))
+            .text_size(px(0.85 * theme::REM))
+            .text_color(rgb(theme::text()))
+            .cursor_pointer()
+            .hover(|s| s.bg(gpui::rgba(theme::bg_selected())))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.user_panel_open = false;
+                this.open_room_dialog(
+                    crate::view_model::room_dialogs::RoomDialogKind::SetStatus,
+                    cx,
+                );
+            }))
+            .child(icon("pencil", 14.0).text_color(rgb(theme::text_muted())))
+            .child(
+                div()
+                    .flex_1()
+                    .truncate()
+                    .when(is_placeholder, |d| d.text_color(rgb(theme::text_muted())))
+                    .child(status_val.clone())
+                    .e2e("span", "user-panel-status-text")
+                    .text(status_val),
+            )
+            .e2e("div", "user-panel-status"),
+    );
+
+    let copy_id = if !display_user_id.is_empty() {
+        display_user_id.clone()
     } else {
-        None
+        format!("@{user_id}")
     };
 
     let user_info = div()
@@ -442,8 +461,18 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         )
         .child(
             div()
+                .id("user-panel-id")
                 .text_size(px(0.85 * theme::REM))
                 .text_color(rgb(theme::text_muted()))
+                .cursor_pointer()
+                .hover(|s| s.underline())
+                .on_click(cx.listener({
+                    let copy_id = copy_id.clone();
+                    move |this, _, _, cx| {
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_id.clone()));
+                        this.toast(ts("Copied to clipboard"), cx);
+                    }
+                }))
                 .child(if !display_user_id.is_empty() {
                     display_user_id.clone()
                 } else {
@@ -538,20 +567,6 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
             }
         })),
     );
-    let set_status = action_item(
-        "panel-set-status",
-        "smile",
-        ts("Set Status"),
-        false,
-        false,
-        Box::new(cx.listener(|this, _, _, cx| {
-            this.user_panel_open = false;
-            this.open_room_dialog(
-                crate::view_model::room_dialogs::RoomDialogKind::SetStatus,
-                cx,
-            );
-        })),
-    );
 
     // "Switch Account": hovering shows the account switcher flyout beside it
     // (#684); clicking only toggles/locks that flyout open — it never opens
@@ -615,12 +630,12 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
     let actions = div()
         .flex()
         .flex_col()
-        .flex_none()
+        .flex_1()
         .gap(px(2.0))
         .p(px(6.0))
         .child(view_profile)
-        .child(set_status)
         .child(switch_account)
+        .child(div().flex_1())
         .child(sign_out)
         .e2e("div", "user-panel-actions");
 
@@ -647,11 +662,11 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .child(actions)
         .e2e("div", "user-panel-expanded");
 
-    // Anchored so its bottom sits just above the profile button / user bar,
-    // above the pill, aligned to its left edge.
+    // Anchored so its bottom sits flush above the profile button / user bar,
+    // above the pill, aligned to its left edge (#698).
     let popover = div()
         .absolute()
-        .bottom(px(theme::BOTTOM_H + theme::BOTTOM_GAP + 8.0))
+        .bottom(px(theme::BOTTOM_H + theme::BOTTOM_GAP))
         .left(px(8.0))
         .w(px(USER_PANEL_W))
         .occlude()
