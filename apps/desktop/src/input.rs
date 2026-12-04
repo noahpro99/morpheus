@@ -671,7 +671,9 @@ impl TextInput {
                 "left" => self.buf.left(m.shift, true),
                 "right" => self.buf.right(m.shift, true),
                 "backspace" => {
-                    self.buf.backspace(true);
+                    if !self.delete_mention_at_caret() {
+                        self.buf.backspace(true);
+                    }
                 }
                 "delete" => {
                     self.buf.delete(true);
@@ -695,7 +697,9 @@ impl TextInput {
                 "backspace" => {
                     typing = true;
                     self.vim.backspaced();
-                    self.buf.backspace(m.alt);
+                    if !self.delete_mention_at_caret() {
+                        self.buf.backspace(m.alt);
+                    }
                 }
                 "delete" => {
                     typing = true;
@@ -825,6 +829,30 @@ impl TextInput {
             })
             .cloned()
             .collect()
+    }
+
+    /// Ranges of mentions in the buffer text (e.g. `@DisplayName`, `@username`).
+    pub fn mention_ranges(&self) -> Vec<Range<usize>> {
+        if self.password {
+            return Vec::new();
+        }
+        crate::input::mention_ranges(self.buf.text())
+    }
+
+    /// Deletes the mention token at or immediately before the caret, if any.
+    fn delete_mention_at_caret(&mut self) -> bool {
+        if self.buf.has_selection() {
+            return false;
+        }
+        let head = self.buf.head();
+        let mentions = self.mention_ranges();
+        for range in mentions {
+            if head > range.start && head <= range.end {
+                self.buf.replace_range(range, "");
+                return true;
+            }
+        }
+        false
     }
 
     /// A right click in a message box: the menu, with corrections when the
@@ -1272,6 +1300,7 @@ impl Render for TextInput {
             self.vim.enter_insert();
         }
         let marks = self.marks(cx);
+        let mentions = self.mention_ranges();
         let (shown, is_placeholder) = self.shown();
         // The placeholder is not part of the measured text: drawn beside it, cut off plainly (no
         // ellipsis: #372), it cannot hold the box wider than its row (#363: a narrow panel's box was
@@ -1282,16 +1311,37 @@ impl Render for TextInput {
         } else {
             shown.clone()
         });
-        if placeholder.is_none() && !marks.is_empty() {
-            let wavy = HighlightStyle {
-                underline: Some(gpui::UnderlineStyle {
-                    thickness: px(1.0),
-                    color: Some(rgb(theme::danger()).into()),
-                    wavy: true,
-                }),
-                ..HighlightStyle::default()
-            };
-            text = text.with_highlights(marks.iter().map(|r| (r.clone(), wavy)));
+        if placeholder.is_none() {
+            let mut highlights = Vec::new();
+            if !mentions.is_empty() {
+                let mention_style = HighlightStyle {
+                    color: Some(rgb(theme::accent()).into()),
+                    background_color: Some(rgba(theme::bg_selected()).into()),
+                    ..HighlightStyle::default()
+                };
+                for r in &mentions {
+                    highlights.push((r.clone(), mention_style));
+                }
+            }
+            if !marks.is_empty() {
+                let wavy = HighlightStyle {
+                    underline: Some(gpui::UnderlineStyle {
+                        thickness: px(1.0),
+                        color: Some(rgb(theme::danger()).into()),
+                        wavy: true,
+                    }),
+                    ..HighlightStyle::default()
+                };
+                for r in &marks {
+                    if !mentions.iter().any(|m| m.start < r.end && r.start < m.end) {
+                        highlights.push((r.clone(), wavy));
+                    }
+                }
+            }
+            if !highlights.is_empty() {
+                highlights.sort_by_key(|(r, _)| r.start);
+                text = text.with_highlights(highlights);
+            }
         }
         let chosen = self
             .vim_on()
@@ -1470,6 +1520,13 @@ impl Render for TextInput {
             let words: Vec<&str> = marks.iter().map(|r| &text[r.clone()]).collect();
             tagged = tagged.attr("data-misspelled", words.join(","));
         }
+        if !self.password {
+            let text = self.buf.text();
+            let mention_words: Vec<&str> = mentions.iter().map(|r| &text[r.clone()]).collect();
+            if !mention_words.is_empty() {
+                tagged = tagged.attr("data-mentions", mention_words.join(","));
+            }
+        }
         if focused {
             // Which field has the keyboard, for the test bridge.
             tagged = tagged.attr("data-focused", "");
@@ -1543,6 +1600,31 @@ mod tests {
         assert_eq!(value(&input, cx), "hél");
         cx.simulate_keystrokes("left delete");
         assert_eq!(value(&input, cx), "hé");
+    }
+
+    #[gpui::test]
+    fn mention_chips_and_atomic_backspace(cx: &mut TestAppContext) {
+        let (input, cx) = open(cx);
+        cx.simulate_input("hey @alice");
+        assert_eq!(value(&input, cx), "hey @alice");
+        redraw(cx);
+        assert_eq!(query("textarea.composer-input[data-mentions=\"@alice\"]").len(), 1);
+        cx.simulate_keystrokes("backspace");
+        assert_eq!(value(&input, cx), "hey ", "atomic backspace removes the entire mention");
+        redraw(cx);
+        assert_eq!(query("textarea.composer-input[data-mentions]").len(), 0);
+    }
+
+    #[gpui::test]
+    fn backspace_within_mention_deletes_atomically(cx: &mut TestAppContext) {
+        let (input, cx) = open(cx);
+        cx.simulate_input("@DisplayName");
+        redraw(cx);
+        assert_eq!(query("textarea.composer-input[data-mentions=\"@DisplayName\"]").len(), 1);
+        // Move caret left by 3 characters (inside the mention)
+        cx.simulate_keystrokes("left left left");
+        cx.simulate_keystrokes("backspace");
+        assert_eq!(value(&input, cx), "", "backspace inside mention deletes entire mention");
     }
 
     #[gpui::test]
@@ -1842,6 +1924,80 @@ fn types_with_modifiers(keystroke: &gpui::Keystroke) -> bool {
     let altgr = cfg!(target_os = "windows") && m.control && m.alt && !m.platform;
     let option = cfg!(target_os = "macos") && m.alt && !m.control && !m.platform;
     has_char && (altgr || option)
+}
+
+/// Detect mention ranges in a text (e.g. `@DisplayName` or `@username` or `@...` words starting with `@`).
+pub fn mention_ranges(text: &str) -> Vec<Range<usize>> {
+    let mut ranges = Vec::new();
+    let mut at = 0;
+
+    while let Some(rel) = text[at..].find('@') {
+        let start = at + rel;
+        at = start + 1;
+
+        // Must not be preceded by alphanumeric or underscore (e.g. not user@example.com)
+        if start > 0 {
+            let prev = text[..start].chars().next_back();
+            if prev.is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                continue;
+            }
+        }
+
+        let after = &text[start + 1..];
+        let word_len = after
+            .find(|c: char| c.is_whitespace())
+            .unwrap_or(after.len());
+
+        if word_len == 0 {
+            continue;
+        }
+
+        let candidate = &after[..word_len];
+        // Strip trailing punctuation that is not part of the mention name:
+        // e.g. '@bob,' or '@bob!' or '(@bob)' -> '@bob'
+        let mut trim_len = 0;
+        for c in candidate.chars().rev() {
+            if matches!(
+                c,
+                '.' | ',' | '!' | '?' | ':' | ';' | ')' | ']' | '}' | '>' | '"' | '\'' | '`'
+            ) {
+                trim_len += c.len_utf8();
+            } else {
+                break;
+            }
+        }
+
+        let name_len = candidate.len() - trim_len;
+        if name_len == 0 {
+            continue;
+        }
+
+        let end = start + 1 + name_len;
+        ranges.push(start..end);
+        at = end;
+    }
+
+    ranges
+}
+
+#[cfg(test)]
+mod mention_tests {
+    use super::*;
+
+    #[test]
+    fn mention_ranges_detection() {
+        assert_eq!(mention_ranges(""), Vec::<Range<usize>>::new());
+        assert_eq!(mention_ranges("@"), Vec::<Range<usize>>::new());
+        assert_eq!(mention_ranges("user@example.com"), Vec::<Range<usize>>::new());
+        assert_eq!(mention_ranges("@alice"), vec![0..6]);
+        assert_eq!(mention_ranges("hello @bob"), vec![6..10]);
+        assert_eq!(mention_ranges("hello @bob!"), vec![6..10]);
+        assert_eq!(mention_ranges("hello @bob, nice"), vec![6..10]);
+        assert_eq!(
+            mention_ranges("@DisplayName and @user:matrix.org"),
+            vec![0..12, 17..33]
+        );
+    }
 }
 
 #[cfg(test)]

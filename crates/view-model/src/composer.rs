@@ -53,7 +53,10 @@ impl Suggestion {
         match self {
             Self::Emoji { emoji, .. } => format!("{emoji} "),
             Self::Custom { shortcode, .. } => format!(":{shortcode}: "),
-            Self::Member { name, .. } => format!("@{name} "),
+            Self::Member { name, .. } => {
+                let clean = name.trim().strip_prefix('@').unwrap_or(name.trim());
+                format!("@{clean} ")
+            }
         }
     }
 }
@@ -161,11 +164,12 @@ pub fn with_emoji(draft: &str, glyph: &str) -> String {
 
 /// The draft with `@name ` added at the end ("Mention" from a member's menu).
 pub fn with_mention(draft: &str, name: &str) -> String {
+    let clean = name.trim().strip_prefix('@').unwrap_or(name.trim());
     let mut text = draft.to_owned();
     if !text.is_empty() && !text.ends_with(' ') {
         text.push(' ');
     }
-    text.push_str(&format!("@{name} "));
+    text.push_str(&format!("@{clean} "));
     text
 }
 
@@ -476,6 +480,7 @@ mod tests {
         assert_eq!(with_emoji("go ", "🚀"), "go 🚀 ");
         assert_eq!(with_mention("hi", "bob"), "hi @bob ");
         assert_eq!(with_mention("", "bob"), "@bob ");
+        assert_eq!(with_mention("hi", "@bob"), "hi @bob ");
     }
 
     #[test]

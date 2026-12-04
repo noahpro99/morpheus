@@ -366,9 +366,11 @@ impl Composer {
 
     /// "Mention" on a member: `@name ` goes at the end of the draft.
     pub fn mention(&mut self, name: &str, cx: &mut Context<Self>) {
-        let text = composer::with_mention(&self.draft(cx), name);
+        let clean = name.trim().strip_prefix('@').unwrap_or(name.trim());
+        let text = composer::with_mention(&self.draft(cx), clean);
         self.set_draft(&text, cx);
         self.pending_focus = true;
+        self.edited(cx);
         cx.notify();
     }
 
@@ -511,6 +513,7 @@ impl Composer {
         self.set_draft(&text, cx);
         self.suggestions.clear();
         self.sync_capture(cx);
+        self.edited(cx);
         cx.notify();
     }
 
@@ -1754,5 +1757,27 @@ mod tests {
         redraw(cx);
         assert_eq!(asked.borrow().len(), 1, "Up with text asks for nothing");
         assert_eq!(query(".composer-banner").len(), 0);
+    }
+
+    #[gpui::test]
+    fn composer_mention_and_backspace(cx: &mut TestAppContext) {
+        let (composer, cx) = open(cx);
+        focus(&composer, cx);
+        composer.update(cx, |c, cx| c.mention("bob", cx));
+        redraw(cx);
+        assert_eq!(draft(&composer, cx), "@bob ");
+        assert_eq!(
+            query(".composer .composer-input[data-mentions=\"@bob\"]").len(),
+            1
+        );
+        // Press backspace to delete trailing space
+        cx.simulate_keystrokes("backspace");
+        redraw(cx);
+        assert_eq!(draft(&composer, cx), "@bob");
+        // Press backspace immediately after mention deletes entire mention atomically
+        cx.simulate_keystrokes("backspace");
+        redraw(cx);
+        assert_eq!(draft(&composer, cx), "");
+        assert_eq!(query(".composer .composer-input[data-mentions]").len(), 0);
     }
 }
