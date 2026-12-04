@@ -544,12 +544,14 @@ private fun StatusPage(app: AppModel) {
         scope.launch { try { app.morpheus.setStatus(to); app.refreshStatus(); app.closePage() } catch (e: Exception) { error = e.sentence(); busy = false } }
     }
     PageFrame(app, "Set status", "page-status") {
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("status-input"), singleLine = true, label = { Text(t("What are you up to?")) })
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Button({ save(text) }, Modifier.testTag("status-save"), enabled = !busy) { Text(t("Save")) }
-            TextButton({ save("") }, Modifier.testTag("status-clear"), enabled = !busy) { Text(t("Clear status")) }
+        Column(verticalArrangement = Arrangement.Bottom) {
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("status-input"), singleLine = true, label = { Text(t("What are you up to?")) })
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Button({ save(text) }, Modifier.testTag("status-save"), enabled = !busy) { Text(t("Save")) }
+                TextButton({ save("") }, Modifier.testTag("status-clear"), enabled = !busy) { Text(t("Clear status")) }
+            }
+            Note(null, error)
         }
-        Note(null, error)
     }
 }
 
