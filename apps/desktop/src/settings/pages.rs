@@ -13,8 +13,8 @@ use gpui::{
 use morpheus_core::NotifyMode;
 
 use super::{
-    Kind, SettingsView, ThemeChosen, button, muted, note, section, section_classed,
-    section_classed_with_tip, section_with_tip,
+    Kind, SettingsView, ThemeChosen, button, muted, note, section, section_classed_with_tip,
+    section_with_tip,
 };
 use crate::crop_view::{cropped_png, picked_from};
 use crate::{
@@ -366,7 +366,7 @@ impl SettingsView {
                     cx.notify();
                 }),
             ),
-            choice(
+            choice_with_tip(
                 "message-sounds".into(),
                 "message-sounds",
                 "",
@@ -374,6 +374,7 @@ impl SettingsView {
                 sounds_here,
                 true,
                 false,
+                Some("Play an audible notification chime when new messages arrive."),
                 cx.listener(move |this, _, _, cx| {
                     let want = !this.sounds_here;
                     match vm::set_message_sounds_enabled(&this.data_dir, want) {
@@ -416,9 +417,10 @@ impl SettingsView {
             self.hl("notification-content"),
             shows,
         ));
-        let device = section(
+        let device = section_with_tip(
             "This device",
             "device-notifications",
+            Some("Configure desktop notifications and sound alerts on this computer."),
             device,
             self.hl("device-notifications") || self.hl("notification-content"),
         );
@@ -501,9 +503,10 @@ impl SettingsView {
                 cx.notify();
             }),
         );
-        let keyboard = section(
+        let keyboard = section_with_tip(
             "Keyboard",
             "keyboard",
+            Some("Text input and editing preferences for writing messages."),
             vec![vim, spell],
             self.hl("keyboard"),
         );
@@ -538,16 +541,18 @@ impl SettingsView {
                 cx.notify();
             }),
         );
-        let previews_section = section(
+        let previews_section = section_with_tip(
             ts("Link previews"),
             "link-previews-section",
+            Some("Rich link preview cards showing title, description, and thumbnail for URLs."),
             vec![previews, previews_encrypted],
             self.hl("link-previews-section"),
         );
         let sections = vec![
-            section(
+            section_with_tip(
                 "Theme",
                 "theme",
+                Some("Choose a color scheme or customize accent colors and backgrounds."),
                 vec![row.into_any_element()],
                 self.hl("theme"),
             )
@@ -577,6 +582,7 @@ impl SettingsView {
                     "microphone",
                     "mic",
                     ts("Microphone"),
+                    Some("Choose the microphone used for voice and video calls."),
                     &found.microphones,
                     self.voice_prefs.microphone.as_deref(),
                     cx,
@@ -593,6 +599,7 @@ impl SettingsView {
                     "speaker",
                     "volume-2",
                     ts("Speaker"),
+                    Some("Choose the speaker or headphones used for call audio."),
                     &found.speakers,
                     self.voice_prefs.speaker.as_deref(),
                     cx,
@@ -610,6 +617,7 @@ impl SettingsView {
                         "camera",
                         "video",
                         ts("Camera"),
+                        Some("Choose the camera used for video calls."),
                         &found.cameras,
                         self.voice_prefs.camera.as_deref(),
                         cx,
@@ -647,9 +655,10 @@ impl SettingsView {
                 "voice-devices",
             )
             .into_any_element(),
-            section_classed(
+            section_classed_with_tip(
                 "Noise suppression",
                 "noise-suppression",
+                Some("Filter out background noise, keyboard clicks, and echo from your microphone during calls."),
                 noise,
                 self.hl("noise-suppression"),
                 "voice-noise",
@@ -670,6 +679,7 @@ impl SettingsView {
         name: &'static str,
         glyph: &'static str,
         label: &'static str,
+        tip: Option<&'static str>,
         devices: &[(String, String)],
         current: Option<&str>,
         cx: &mut Context<Self>,
@@ -715,21 +725,37 @@ impl SettingsView {
                 },
             )
             .attr("data-id", current_id);
+        let mut label_row = div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .text_color(rgb(theme::text_muted()))
+            .child(icon(glyph, 16.0))
+            .child(div().child(label).e2e("span", "device-label").text(label));
+        if let Some(tip_text) = tip {
+            let text = t(tip_text);
+            label_row = label_row.child(
+                div()
+                    .id(ElementId::from(SharedString::from(format!("tip-device-{name}"))))
+                    .flex()
+                    .items_center()
+                    .cursor_default()
+                    .on_click(|_, _, cx| cx.stop_propagation())
+                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        icon("info", 14.0)
+                            .text_color(rgb(theme::text_muted())),
+                    )
+                    .tip(text.clone())
+                    .e2e("span", "info-icon")
+                    .attr("title", text),
+            );
+        }
         let mut choice = div()
             .flex()
             .flex_col()
             .gap(px(6.0))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .text_color(rgb(theme::text_muted()))
-                    .child(icon(glyph, 16.0))
-                    .child(label)
-                    .e2e("span", "device-label")
-                    .text(label),
-            )
+            .child(label_row)
             .child(head);
         if open {
             let options = rows.iter().map(|row| {
@@ -1979,9 +2005,10 @@ impl SettingsView {
             profile_children.push(note_el);
         }
 
-        let profile_section = section(
+        let profile_section = section_with_tip(
             "Profile",
             "profile-picture",
+            Some("Your display name and avatar picture shown to other users."),
             profile_children,
             self.hl("profile-picture") || self.hl("profile-name"),
         )

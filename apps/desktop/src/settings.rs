@@ -996,6 +996,7 @@ pub(super) fn section_with_tip(
 }
 
 /// [`section`] with more classes for the test bridge (`voice-devices`).
+#[allow(dead_code)]
 pub(super) fn section_classed(
     title: &str,
     anchor: &'static str,
@@ -1581,9 +1582,10 @@ impl SettingsView {
                 .e2e("button", "expand-devices")
                 .attr("id", "expand-devices")
                 .text(t("Other devices"));
-            section(
+            section_with_tip(
                 "Devices",
                 "sessions",
+                Some("Other devices signed in to your account. You can verify unverified sessions or sign out devices you no longer use."),
                 vec![expand_btn.into_any_element()],
                 self.hl("sessions"),
             )
@@ -1629,12 +1631,20 @@ impl SettingsView {
                 .text(t("Hide other devices"));
             let mut list = devices;
             list.push(collapse_btn.into_any_element());
-            section("Devices", "sessions", list, self.hl("sessions")).into_any_element()
+            section_with_tip(
+                "Devices",
+                "sessions",
+                Some("Other devices signed in to your account. You can verify unverified sessions or sign out devices you no longer use."),
+                list,
+                self.hl("sessions"),
+            )
+            .into_any_element()
         };
         vec![
-            section(
+            section_with_tip(
                 "Encryption",
                 "encryption",
+                Some("End-to-end encryption ensures messages and calls can only be read or heard by participants. Manage your recovery key and cross-signing status."),
                 encryption,
                 self.hl("encryption"),
             )
@@ -1667,7 +1677,29 @@ impl SettingsView {
                 "This device: %{id}",
                 &[("id", &crate::streamer::id(&device).to_string())],
             );
-            Some(muted(&text, "muted").into_any_element())
+            let device_tip = t("Unique cryptographic identifier for this device session used for encryption and verification.");
+            Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(muted(&text, "muted"))
+                    .child(
+                        div()
+                            .id("device-id-tip")
+                            .flex()
+                            .items_center()
+                            .cursor_default()
+                            .child(
+                                crate::icons::icon("info", 14.0)
+                                    .text_color(rgb(theme::text_muted())),
+                            )
+                            .tip(device_tip.clone())
+                            .e2e("span", "info-icon")
+                            .attr("title", device_tip),
+                    )
+                    .into_any_element(),
+            )
         });
         let info = div()
             .flex()
@@ -1676,13 +1708,34 @@ impl SettingsView {
             .child(user_el)
             .children(device_el);
         let manage = self.manage_url.clone().map(|url| {
-            button("manage-account", "Manage account", Kind::Secondary, "")
-                .flex_none()
-                .child(icon("link", 16.0).text_color(rgb(theme::text())))
-                .child(t("Manage account"))
-                .on_click(cx.listener(move |_, _, _, cx| crate::shell::open_external(&url, cx)))
-                .e2e("button", "secondary manage-account")
-                .text(t("Manage account"))
+            let manage_tip = t("Opens your homeserver account management page to update password, email, and authentication.");
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .child(
+                    button("manage-account", "Manage account", Kind::Secondary, "")
+                        .flex_none()
+                        .child(icon("link", 16.0).text_color(rgb(theme::text())))
+                        .child(t("Manage account"))
+                        .on_click(cx.listener(move |_, _, _, cx| crate::shell::open_external(&url, cx)))
+                        .e2e("button", "secondary manage-account")
+                        .text(t("Manage account")),
+                )
+                .child(
+                    div()
+                        .id("manage-account-tip")
+                        .flex()
+                        .items_center()
+                        .cursor_default()
+                        .child(
+                            crate::icons::icon("info", 14.0)
+                                .text_color(rgb(theme::text_muted())),
+                        )
+                        .tip(manage_tip.clone())
+                        .e2e("span", "info-icon")
+                        .attr("title", manage_tip),
+                )
         });
         let row = div()
             .flex()
@@ -1691,9 +1744,10 @@ impl SettingsView {
             .gap(px(12.0))
             .child(info)
             .children(manage);
-        let mut page = vec![section(
+        let mut page = vec![section_with_tip(
             "Account",
             "account",
+            Some("Your Matrix account identity and device details. Manage account opens your profile settings on your homeserver."),
             vec![row.into_any_element()],
             self.hl("account"),
         )

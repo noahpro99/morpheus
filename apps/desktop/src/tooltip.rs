@@ -8,7 +8,8 @@
 
 use gpui::{
     AnyView, App, Context, FontWeight, IntoElement, Render, SharedString,
-    StatefulInteractiveElement, TooltipSide, Window, canvas, div, point, prelude::*, px, rgb, rgba,
+    StatefulInteractiveElement, TooltipSide, Window, canvas, div, point, prelude::*, px, relative,
+    rgb, rgba,
 };
 
 use crate::{dialogs::key_cap, e2e::E2eExt as _, theme};
@@ -174,8 +175,14 @@ impl Render for Tip {
             .font_weight(FontWeight::MEDIUM)
             .text_size(px(0.85 * theme::REM))
             .text_color(rgb(theme::text()))
-            .max_w(px(300.0))
-            .child(self.label.clone());
+            .max_w(px(320.0))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .line_height(relative(1.35))
+                    .child(self.label.clone()),
+            );
         for key in &self.keys {
             bubble = bubble.child(key_cap(key.clone(), None));
         }
@@ -232,7 +239,7 @@ impl<T: StatefulInteractiveElement> TipExt for T {}
 
 #[cfg(test)]
 mod tests {
-    use super::split_shortcut;
+    use super::*;
 
     #[test]
     fn a_trailing_shortcut_becomes_keys() {
@@ -271,5 +278,53 @@ mod tests {
             split_shortcut("Streamer mode is on (click to turn off)"),
             ("Streamer mode is on (click to turn off)".into(), vec![])
         );
+    }
+
+    #[gpui::test]
+    fn multiline_tooltip_wrapping(cx: &mut gpui::TestAppContext) {
+        use gpui::{AppContext, ParentElement, Styled};
+
+        struct Harness(gpui::Entity<super::Tip>);
+
+        impl gpui::Render for Harness {
+            fn render(
+                &mut self,
+                _: &mut gpui::Window,
+                _: &mut gpui::Context<Self>,
+            ) -> impl gpui::IntoElement {
+                crate::e2e::frame(gpui::div().size_full().child(self.0.clone()))
+            }
+        }
+
+        let (_harness, cx) = cx.add_window_view(|_, cx| {
+            Harness(cx.new(|_| super::Tip {
+                label: "A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for a while.".into(),
+                keys: Vec::new(),
+                tip: None,
+                born: std::time::Instant::now(),
+            }))
+        });
+        cx.run_until_parked();
+        cx.draw(
+            gpui::point(gpui::px(0.0), gpui::px(0.0)),
+            gpui::size(gpui::px(800.0), gpui::px(600.0)),
+            |_, _| gpui::div(),
+        );
+        cx.run_until_parked();
+
+        #[cfg(feature = "e2e")]
+        {
+            let bounds = crate::e2e::query_bounds(".tooltip").expect("tooltip bounds");
+            assert!(
+                bounds.w <= 320.0,
+                "tooltip width should not exceed max width of 320px, got {}",
+                bounds.w
+            );
+            assert!(
+                bounds.h > 24.0,
+                "multi-line tooltip should expand vertically, got height {}",
+                bounds.h
+            );
+        }
     }
 }

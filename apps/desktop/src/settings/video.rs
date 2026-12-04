@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use gpui::{AnyElement, Context, MouseButton, div, prelude::*, px, rgb};
 
-use super::{SettingsView, section_classed};
-use crate::{call_ui::VideoFrame, e2e::E2eExt as _, theme};
+use super::{SettingsView, section_classed_with_tip};
+use crate::{call_ui::VideoFrame, e2e::E2eExt as _, theme, tooltip::TipExt as _};
 
 /// How wide the preview is drawn.
 const PREVIEW_WIDTH: f32 = 360.0;
@@ -97,9 +97,10 @@ impl SettingsView {
             .attr("data-camera", device)
             .attr("data-state", if running { "on" } else { "off" })
             .into_any_element();
-        section_classed(
+        section_classed_with_tip(
             "Video",
             "video-preview",
+            Some("Preview and test your camera video feed before joining calls."),
             vec![body, note],
             self.hl("video-preview"),
             "voice-video",
@@ -239,9 +240,10 @@ impl SettingsView {
                 }),
             ));
         }
-        section_classed(
+        section_classed_with_tip(
             "Graphics card",
             "graphics",
+            Some("Hardware video acceleration uses your GPU to encode and decode video smoothly with less CPU and battery usage."),
             rows,
             self.hl("graphics"),
             "voice-graphics",
@@ -263,9 +265,10 @@ impl SettingsView {
             on,
             cx.listener(move |this, _, _, cx| this.set_leave_out_discord(!on, cx)),
         );
-        section_classed(
+        section_classed_with_tip(
             "Screen Share",
             "screen-share-sound",
+            Some("Configure audio and window sharing options when streaming your screen in calls."),
             vec![row],
             self.hl("screen-share-sound"),
             "voice-screen-share",
@@ -349,7 +352,27 @@ pub(super) fn switch_row(
                 .flex_col()
                 .gap(px(2.0))
                 .min_w_0()
-                .child(div().child(label))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(div().child(label))
+                        .child(
+                            div()
+                                .id(gpui::ElementId::from(gpui::SharedString::from(format!("tip-{switch}"))))
+                                .flex()
+                                .items_center()
+                                .cursor_default()
+                                .child(
+                                    crate::icons::icon("info", 14.0)
+                                        .text_color(rgb(theme::text_muted())),
+                                )
+                                .tip(hint)
+                                .e2e("span", "info-icon")
+                                .attr("title", hint),
+                        ),
+                )
                 .child(
                     div()
                         .text_size(px(0.75 * theme::REM))
