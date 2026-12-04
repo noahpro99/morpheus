@@ -1434,12 +1434,7 @@ impl SettingsView {
                     Some("locked-chats")
                 };
                 if this.picker_open == Some("locked-chats") {
-                    let vp_height = f32::from(window.viewport_size().height);
-                    let scroll_offset = f32::from(this.scroll.offset().y);
-                    let content_y = if this.devices_collapsed { 360.0 } else { 620.0 };
-                    let y_in_vp = content_y + scroll_offset;
-                    let space_below = vp_height - y_in_vp - 40.0;
-                    this.locked_chats_upward = space_below < 380.0;
+                    this.locked_chats_upward = true;
                 }
                 cx.notify();
             }))
@@ -1594,13 +1589,11 @@ impl SettingsView {
                 .rounded(px(theme::RADIUS_SM))
                 .bg(theme::fill_elevated())
                 .children(option_elements)
-                .when(self.locked_chats_upward, |d| {
-                    d.absolute()
-                        .bottom(px(42.0))
-                        .left_0()
-                        .right_0()
-                        .shadow_lg()
-                })
+                .absolute()
+                .bottom(px(42.0))
+                .left_0()
+                .right_0()
+                .shadow_lg()
                 .border_1()
                 .border_color(rgba(theme::edge()))
                 .e2e("div", "locked-chats-options")
@@ -2131,6 +2124,7 @@ impl SettingsView {
                             .relative()
                             .w_full()
                             .h(px(10.0))
+                            .rounded_full()
                             .child(track)
                             .child(crate::menu::slider_handle(fraction, 1.0)),
                     )
@@ -2819,7 +2813,6 @@ impl SettingsView {
             )
             .e2e("div", "theme-import");
         let mut children = vec![
-            muted("Or paste a theme code, or open a theme file.", "muted").into_any_element(),
             import_row.into_any_element(),
         ];
         if let Some(Err(err)) = &self.import {
@@ -2955,12 +2948,6 @@ impl SettingsView {
                 .w(px(280.0))
                 .flex_none()
                 .children(self.import_block(cx))
-                .child(
-                    muted(
-                        "Custom in the theme row sets one colour for the whole app: type a hex colour or pick one. Text turns black on a light colour.",
-                        "muted",
-                    ),
-                )
                 .children(self.panel_preview(cx));
             let content = div()
                 .flex()
@@ -3043,7 +3030,10 @@ impl SettingsView {
             &self.history,
             false,
         );
-        div()
+        if items.is_empty() {
+            return div().into_any_element();
+        }
+        let swatches = div()
             .id("theme-history")
             .flex()
             .flex_row()
@@ -3102,7 +3092,22 @@ impl SettingsView {
                         .attr("data-base", item.theme.key()),
                 )
             }))
-            .e2e("div", "theme-history")
+            .e2e("div", "theme-history");
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.0))
+            .child(
+                div()
+                    .text_size(px(0.8 * theme::REM))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(theme::text_muted()))
+                    .child(t("History"))
+                    .e2e("div", "theme-history-label")
+                    .text(t("History")),
+            )
+            .child(swatches)
             .into_any_element()
     }
 }

@@ -1513,10 +1513,11 @@ impl SettingsView {
             encryption.push(block.e2e("div", "private-data").into_any_element());
         }
 
-        let devices: Vec<gpui::AnyElement> = match &self.devices {
-            None => vec![
-                // Waiting shows the shape of what is coming, not words.
-                div()
+        // Devices section: "Devices signed into Matrix", shows current device + first 2 other devices (up to 3)
+        // when collapsed, with an expand/collapse toggle if there are more devices.
+        let devices_section = match &self.devices {
+            None => {
+                let skeleton = div()
                     .flex()
                     .flex_col()
                     .gap(px(6.0))
@@ -1529,116 +1530,148 @@ impl SettingsView {
                             .e2e("div", "skeleton skeleton-line")
                     }))
                     .e2e("div", "skeleton-block")
-                    .into_any_element(),
-            ],
-            Some(Err(err)) => vec![note(err, "error", theme::danger()).into_any_element()],
-            Some(Ok(list)) => vec![
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.0))
-                    .children(list.iter().map(device_row))
-                    .e2e("ul", "device-list")
-                    .into_any_element(),
-            ],
-        };
-        // Devices section: collapsible by default with an expand/collapse button.
-        let devices_section = if self.devices_collapsed {
-            // Collapsed: show a button to expand.
-            let expand_btn = div()
-                .id("expand-devices")
-                .flex()
-                .items_center()
-                .gap(px(4.0))
-                .px(px(12.0))
-                .py(px(8.0))
-                .rounded(px(theme::RADIUS_SM))
-                .bg(theme::fill_input())
-                .cursor_pointer()
-                .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                    this.devices_collapsed = !this.devices_collapsed;
-                    cx.notify();
-                }))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.devices_collapsed = !this.devices_collapsed;
-                    cx.notify();
-                }))
-                .child(
+                    .into_any_element();
+                section_with_tip(
+                    "Devices signed into Matrix",
+                    "sessions",
+                    Some("Other devices signed in to your account. You can verify unverified sessions or sign out devices you no longer use."),
+                    vec![skeleton],
+                    self.hl("sessions"),
+                )
+                .into_any_element()
+            }
+            Some(Err(err)) => {
+                section_with_tip(
+                    "Devices signed into Matrix",
+                    "sessions",
+                    Some("Other devices signed in to your account. You can verify unverified sessions or sign out devices you no longer use."),
+                    vec![note(err, "error", theme::danger()).into_any_element()],
+                    self.hl("sessions"),
+                )
+                .into_any_element()
+            }
+            Some(Ok(list)) => {
+                const COLLAPSED_LIMIT: usize = 3;
+                let has_more = list.len() > COLLAPSED_LIMIT;
+                let mut section_children = Vec::new();
+
+                let visible_devices: Vec<_> = if self.devices_collapsed && has_more {
+                    list.iter().take(COLLAPSED_LIMIT).collect()
+                } else {
+                    list.iter().collect()
+                };
+
+                section_children.push(
                     div()
                         .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .child(
-                            div()
-                                .text_size(px(0.85 * theme::REM))
-                                .text_color(rgb(theme::text_muted()))
-                                .child(t("Other devices")),
-                        )
-                        .child(
-                            div()
-                                .child(icon("chevron-down", 16.0).text_color(rgb(theme::text_muted()))),
-                        ),
+                        .flex_col()
+                        .gap(px(6.0))
+                        .children(visible_devices.into_iter().map(device_row))
+                        .e2e("ul", "device-list")
+                        .into_any_element(),
+                );
+
+                if has_more {
+                    if self.devices_collapsed {
+                        let expand_btn = div()
+                            .id("expand-devices")
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .px(px(12.0))
+                            .py(px(8.0))
+                            .rounded(px(theme::RADIUS_SM))
+                            .bg(theme::fill_input())
+                            .cursor_pointer()
+                            .on_mouse_down(
+                                gpui::MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| {
+                                    this.devices_collapsed = false;
+                                    cx.notify();
+                                }),
+                            )
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.devices_collapsed = false;
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .child(
+                                        div()
+                                            .text_size(px(0.85 * theme::REM))
+                                            .text_color(rgb(theme::text_muted()))
+                                            .child(t("Show all devices")),
+                                    )
+                                    .child(
+                                        div().child(
+                                            icon("chevron-down", 16.0)
+                                                .text_color(rgb(theme::text_muted())),
+                                        ),
+                                    ),
+                            )
+                            .e2e("button", "expand-devices")
+                            .attr("id", "expand-devices")
+                            .text(t("Show all devices"));
+                        section_children.push(expand_btn.into_any_element());
+                    } else {
+                        let collapse_btn = div()
+                            .id("collapse-devices")
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .px(px(12.0))
+                            .py(px(8.0))
+                            .rounded(px(theme::RADIUS_SM))
+                            .bg(theme::fill_input())
+                            .cursor_pointer()
+                            .on_mouse_down(
+                                gpui::MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| {
+                                    this.devices_collapsed = true;
+                                    cx.notify();
+                                }),
+                            )
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.devices_collapsed = true;
+                                cx.notify();
+                            }))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .child(
+                                        div()
+                                            .text_size(px(0.85 * theme::REM))
+                                            .text_color(rgb(theme::text_muted()))
+                                            .child(t("Show fewer")),
+                                    )
+                                    .child(
+                                        div().child(
+                                            icon("chevron-up", 16.0)
+                                                .text_color(rgb(theme::text_muted())),
+                                        ),
+                                    ),
+                            )
+                            .e2e("button", "collapse-devices")
+                            .attr("id", "collapse-devices")
+                            .text(t("Show fewer"));
+                        section_children.push(collapse_btn.into_any_element());
+                    }
+                }
+
+                section_with_tip(
+                    "Devices signed into Matrix",
+                    "sessions",
+                    Some("Other devices signed in to your account. You can verify unverified sessions or sign out devices you no longer use."),
+                    section_children,
+                    self.hl("sessions"),
                 )
-                .e2e("button", "expand-devices")
-                .attr("id", "expand-devices")
-                .text(t("Other devices"));
-            section_with_tip(
-                "Devices",
-                "sessions",
-                Some("Other devices signed in to your account. You can verify unverified sessions or sign out devices you no longer use."),
-                vec![expand_btn.into_any_element()],
-                self.hl("sessions"),
-            )
-            .into_any_element()
-        } else {
-            // Expanded: show the full device list and collapse button.
-            let collapse_btn = div()
-                .id("collapse-devices")
-                .flex()
-                .items_center()
-                .gap(px(4.0))
-                .px(px(12.0))
-                .py(px(8.0))
-                .rounded(px(theme::RADIUS_SM))
-                .bg(theme::fill_input())
-                .cursor_pointer()
-                .on_mouse_down(gpui::MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                    this.devices_collapsed = !this.devices_collapsed;
-                    cx.notify();
-                }))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.devices_collapsed = !this.devices_collapsed;
-                    cx.notify();
-                }))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .child(
-                            div()
-                                .text_size(px(0.85 * theme::REM))
-                                .text_color(rgb(theme::text_muted()))
-                                .child(t("Hide other devices")),
-                        )
-                        .child(
-                            div()
-                                .child(icon("chevron-up", 16.0).text_color(rgb(theme::text_muted()))),
-                        ),
-                )
-                .e2e("button", "collapse-devices")
-                .attr("id", "collapse-devices")
-                .text(t("Hide other devices"));
-            let mut list = devices;
-            list.push(collapse_btn.into_any_element());
-            section_with_tip(
-                "Devices",
-                "sessions",
-                Some("Other devices signed in to your account. You can verify unverified sessions or sign out devices you no longer use."),
-                list,
-                self.hl("sessions"),
-            )
-            .into_any_element()
+                .into_any_element()
+            }
         };
         vec![
             section_with_tip(
@@ -2095,12 +2128,18 @@ impl Render for SettingsView {
             .border_color(theme::fill_elevated())
             .child(
                 div()
-                    .flex_1()
-                    .text_size(px(1.1 * theme::REM))
-                    .font_weight(FontWeight::BOLD)
-                    .child(t(page.label()))
-                    .e2e("h2", "")
-                    .text(t(page.label())),
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .child(icon(page.glyph(), 20.0).text_color(rgb(theme::text())))
+                    .child(
+                        div()
+                            .text_size(px(1.1 * theme::REM))
+                            .font_weight(FontWeight::BOLD)
+                            .child(t(page.label()))
+                            .e2e("h2", "")
+                            .text(t(page.label())),
+                    ),
             )
             .e2e("header", "settings-header");
         let content = div()
@@ -2127,6 +2166,25 @@ impl Render for SettingsView {
             .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
                 self.scroll.clone(),
             )));
+        let close_button = div()
+            .id("modal-close")
+            .absolute()
+            .top(px(16.0))
+            .right(px(16.0))
+            .size(px(32.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(theme::RADIUS_MD))
+            .cursor_pointer()
+            .text_color(rgb(theme::text_muted()))
+            .hover(|s| s.bg(rgba(theme::bg_hover())).text_color(rgb(theme::text())))
+            .child(icon("x", 16.0))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, _, cx| this.close(cx)))
+            .tip(t("Close (Esc)"))
+            .e2e("button", "modal-close ghost")
+            .attr("title", "Close");
         let panel = div()
             .id("settings")
             .track_focus(&self.focus)
@@ -2151,9 +2209,7 @@ impl Render for SettingsView {
             .shadow_lg()
             .child(nav)
             .child(content)
-            .child(crate::dialogs::modal_close(
-                cx.listener(|this, _, _, cx| this.close(cx)),
-            ))
+            .child(close_button)
             .e2e("div", "settings")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
         div()

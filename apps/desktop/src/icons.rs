@@ -100,6 +100,7 @@ pub const PLAY: &str = r#"<polygon points="6 3 20 12 6 21 6 3" fill="currentColo
 pub const PAUSE: &str = r#"<rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" /> <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />"#;
 pub const VOLUME_X: &str = r#"<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /> <line x1="22" x2="16" y1="9" y2="15" /> <line x1="16" x2="22" y1="9" y2="15" />"#;
 pub const DOWNLOAD: &str = r#"<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <polyline points="7 10 12 15 17 10" /> <line x1="12" x2="12" y1="15" y2="3" />"#;
+pub const ROCKET: &str = r#"<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z" /> <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z" /> <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0" /> <path d="M12 9v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />"#;
 
 /// The glyph named by an asset path `icons/<name>.svg`.
 fn glyph(name: &str) -> Option<&'static str> {
@@ -187,6 +188,7 @@ fn glyph(name: &str) -> Option<&'static str> {
         "pause" => PAUSE,
         "volume-x" => VOLUME_X,
         "download" => DOWNLOAD,
+        "rocket" => ROCKET,
         _ => return None,
     })
 }

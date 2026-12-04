@@ -62,7 +62,7 @@ impl SettingsPage {
             SettingsPage::VoiceVideo => "mic",
             SettingsPage::StreamerMode => "eye-off",
             SettingsPage::Bridges => "link",
-            SettingsPage::Startup => "square",
+            SettingsPage::Startup => "rocket",
             SettingsPage::Help => "circle-help",
         }
     }

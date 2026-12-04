@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<SecurityStatus?>(null) }
     var devices by remember { mutableStateOf<List<DeviceItem>?>(null) }
+    var devicesExpanded by remember { mutableStateOf(false) }
     var newKey by remember { mutableStateOf<String?>(null) }
     var asking by remember { mutableStateOf(Asking.NONE) }
     var password by remember { mutableStateOf("") }
@@ -141,13 +143,37 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     SmallHeading(t("Devices"), Modifier.padding(horizontal = Space.lg))
     Column(Modifier.testTag("device-list")) {
         val list = devices
-        if (list == null) SkeletonRows(count = 2, avatars = false) else for (device in list) {
-            ListRow(
-                device.name.ifBlank { device.id }, "device-row-${device.id}",
-                supporting = device.id + " · " + if (device.verified) t("verified") else t("unverified"),
-                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call) },
-                trailing = if (device.isCurrent) { { Text(t("this device"), Modifier.testTag("device-this"), style = MaterialTheme.typography.labelMedium) } } else null,
-            )
+        if (list == null) {
+            SkeletonRows(count = 2, avatars = false)
+        } else {
+            val currentDevice = list.firstOrNull { it.isCurrent }
+            val otherDevices = list.filter { !it.isCurrent }
+            val collapsedDevices = listOfNotNull(currentDevice) + otherDevices.take(2)
+            val hasMore = list.size > collapsedDevices.size
+            val shown = if (devicesExpanded) listOfNotNull(currentDevice) + otherDevices else collapsedDevices
+            for (device in shown) {
+                ListRow(
+                    device.name.ifBlank { device.id }, "device-row-${device.id}",
+                    supporting = device.id + " · " + if (device.verified) t("verified") else t("unverified"),
+                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call) },
+                    trailing = if (device.isCurrent) { { Text(t("this device"), Modifier.testTag("device-this"), style = MaterialTheme.typography.labelMedium) } } else null,
+                )
+            }
+            if (hasMore) {
+                TextButton(
+                    { devicesExpanded = !devicesExpanded },
+                    Modifier.padding(horizontal = Space.lg).testTag(if (devicesExpanded) "devices-collapse" else "devices-expand"),
+                ) {
+                    GlyphIcon(
+                        if (devicesExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
+                        size = 20.dp,
+                    )
+                    Text(
+                        if (devicesExpanded) t("Show fewer") else t("Show all devices"),
+                        Modifier.padding(start = Space.sm),
+                    )
+                }
+            }
         }
     }
 

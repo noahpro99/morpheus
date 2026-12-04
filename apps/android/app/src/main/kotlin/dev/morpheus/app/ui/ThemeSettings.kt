@@ -107,7 +107,7 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
     if (customOpen) CustomThemeDialog(app, t, look, attempt, { version++ }) { customOpen = false }
 }
 
-/** The Custom panel: a colour (or a pasted theme code, previewed first), what it would look like, and the looks used before, newest first. */
+/** The Custom panel: a colour (or a pasted theme code, previewed first), what it would look like, and recent colours. */
 @Composable
 private fun CustomThemeDialog(app: AppModel, t: (String) -> String, look: Appearance, attempt: (() -> Unit) -> Unit, changed: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
@@ -119,7 +119,6 @@ private fun CustomThemeDialog(app: AppModel, t: (String) -> String, look: Appear
     val typed = remember(colour) { if (colour.isBlank()) null else try { uniffi.morpheus_ffi.lookSwatch(look.theme, colour).let { ThemeLook(look.theme, colour.trim().trimStart('#')) } } catch (_: Exception) { null } }
     val pending = if (colour.isNotBlank()) typed else fromCode
     val swatch = remember(pending, look) { try { uniffi.morpheus_ffi.lookSwatch(pending?.theme ?: look.theme, pending?.colour ?: look.colour) } catch (_: Exception) { null } }
-    val history = remember(look, version, MaterialYou.enabled) { app.morpheus.themeHistoryNow(MaterialYou.enabled && MaterialYou.offered()) }
     ConfirmDialog(
         title = t("Custom theme"), confirm = t("Use"), confirmTag = "colour-apply", confirmEnabled = pending != null,
         dismiss = t("Close"),
@@ -136,19 +135,6 @@ private fun CustomThemeDialog(app: AppModel, t: (String) -> String, look: Appear
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     OutlinedTextField(code, { code = it }, Modifier.weight(1f).testTag("code-input"), placeholder = { Text(t("Paste a theme code.")) }, singleLine = true)
                     TextButton({ attempt { fromCode = app.morpheus.themeLookOfCode(code); colour = "" } }, Modifier.testTag("code-preview"), enabled = code.isNotBlank()) { Text(t("Preview")) }
-                }
-                for (entry in history) {
-                    val hex = entry.colour.orEmpty()
-                    Row(
-                        Modifier.fillMaxWidth().selectable(entry.selected, role = Role.RadioButton) {
-                            attempt { MaterialYou.set(context, false); app.useAppearance(app.morpheus.useThemeLook(entry.theme, entry.colour)); version++; changed() }
-                        }.padding(vertical = Space.xs).testTag("history-$hex"),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                    ) {
-                        Box(Modifier.height(24.dp).weight(1f).background(argb(entry.sidebar)))
-                        Box(Modifier.height(24.dp).weight(2f).background(argb(entry.chat)))
-                        Text("#$hex", Modifier.weight(2f), style = MaterialTheme.typography.bodyMedium, color = if (entry.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-                    }
                 }
             }
         },
