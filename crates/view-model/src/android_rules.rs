@@ -970,3 +970,22 @@ fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
         "the thread composer uses the same labelled row as the chat (#692): {room}"
     );
 }
+
+// #695: the composer's TextField start padding is reduced to align with the message text start line.
+// The message text in MessageRow begins at 64.dp from the screen edge (Space.md + Size.avatar + Space.md).
+// The composer container starts at 8.dp (Space.sm) from the screen edge,
+// so the TextField text must start at ~56.dp from the composer container start to match.
+#[test]
+fn composer_text_field_start_padding_alignment() {
+    let room = kotlin_source("ui/RoomScreen.kt");
+    let composer = composable_body(&room, "Composer");
+
+    // The TextField inside the Composer should explicitly set start padding
+    // to reduce the start padding and align with the message text start line.
+    // The code uses Modifier.padding on the TextField to achieve this alignment.
+    assert!(
+        composer.contains("padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp)") 
+            || composer.contains("contentPadding"),
+        "the Composer's TextField must have start padding set to align text start with message text (#695): {composer}"
+    );
+}

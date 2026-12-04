@@ -945,7 +945,8 @@ private fun Composer(
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, Modifier.padding(start = inset, bottom = inset), tint = hint)
         androidx.compose.material3.TextField(
             field, { field = it },
-            Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer"),
+            Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
+                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
             interactionSource = touches,
             // The chat's name is the placeholder, and floats above what is typed (#502, #692): a lock before it when encrypted, a # for a channel that is not.
             // The whole label is shifted left to align with where the text starts.
