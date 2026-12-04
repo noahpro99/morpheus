@@ -18,6 +18,8 @@
   "Apply": "Aplicar",
   "Apply this theme": "Aplicar este tema",
   "A room's alias, its room ID, or a matrix.to or matrix: link.": "El alias de una sala, su ID, o un enlace matrix.to o matrix:.",
+  "Auto-lock timeout": "Tiempo de bloqueo automático",
+  "Auto-lock timeout for locked chats": "Tiempo de bloqueo automático para chats bloqueados",
   "Back to %{account}": "Volver a %{account}",
   "Back to the call": "Volver a la llamada",
   "Ban": "Vetar",

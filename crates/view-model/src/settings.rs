@@ -287,8 +287,8 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
         "profile-picture",
     ),
     entry(
-        "Locked chats",
-        "security lock locked private pin passcode password hide protect chats rooms dms",
+        "Auto-lock timeout for locked chats",
+        "security lock locked private pin passcode password hide protect chats rooms dms timeout",
         SettingsPage::Security,
         "locked-chats",
     ),

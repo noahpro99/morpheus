@@ -214,7 +214,7 @@ impl SettingsView {
             "hw-video",
             "hw-video-switch",
             crate::view_model::calls::HARDWARE_VIDEO_LABEL,
-            crate::view_model::calls::HARDWARE_VIDEO_HINT,
+            "",
             on,
             cx.listener(move |this, _, _, cx| this.set_hardware_video(!on, cx)),
         )
@@ -232,7 +232,7 @@ impl SettingsView {
                 "dedicated-gpu",
                 "dedicated-gpu-switch",
                 dedicated_gpu_label(),
-                dedicated_gpu_hint(),
+                "",
                 on,
                 cx.listener(move |this, _, _, cx| {
                     crate::graphics::set(&this.data_dir, !on);
@@ -417,6 +417,7 @@ pub(super) fn switch_row_with_tip(
 pub fn dedicated_gpu_label() -> &'static str {
     ts("Use the dedicated graphics card")
 }
+#[allow(dead_code)]
 pub fn dedicated_gpu_hint() -> &'static str {
     ts(
         "On a computer with two graphics cards, draw with the dedicated one (faster, uses more power) rather than the one built into the processor. Takes effect the next time Morpheus starts.",

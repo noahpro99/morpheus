@@ -1455,11 +1455,25 @@ impl SettingsView {
             )
             .attr("id", "locked-chats-current");
 
+        let label_row = div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .text_color(rgb(theme::text_muted()))
+            .child(icon("lock", 16.0))
+            .child(
+                div()
+                    .child(t("Auto-lock timeout"))
+                    .e2e("span", "locked-chats-label")
+                    .text(t("Auto-lock timeout")),
+            );
+
         let mut dropdown = div()
             .relative()
             .flex()
             .flex_col()
             .gap(px(6.0))
+            .child(label_row)
             .child(head);
 
         if open {
@@ -1633,7 +1647,7 @@ impl SettingsView {
             children.push(block.e2e("div", "lock-custom").into_any_element());
         }
         section_with_tip(
-            "Locked chats",
+            "Auto-lock timeout for locked chats",
             "locked-chats",
             Some("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for a while."),
             children,

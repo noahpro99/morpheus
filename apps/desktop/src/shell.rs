@@ -3249,7 +3249,9 @@ mod widget_tests {
         });
         redraw_h(cx, 1000.0);
 
-        // Locked chats dropdown:
+        // Locked chats label & dropdown:
+        assert_eq!(query(".locked-chats-label").len(), 1);
+        assert_eq!(query(".locked-chats-label")[0].0, "Auto-lock timeout");
         assert_eq!(query("#locked-chats-current").len(), 1);
         assert_eq!(query("#locked-chats-options").len(), 0);
 
