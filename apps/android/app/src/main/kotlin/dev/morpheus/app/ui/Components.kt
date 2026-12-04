@@ -172,20 +172,17 @@ fun SkeletonBar(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.
     )
 }
 
-/** A few rows' worth of skeleton, for a list that has not come yet. */
+/** A few rows' worth of skeleton, for a list that has not come yet: each row is the real row's shape and size, so the grey bars stand in for exactly what is loading (#694). */
 @Composable
 fun SkeletonRows(count: Int = 6, avatars: Boolean = true, modifier: Modifier = Modifier) {
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.loadingSeen = true }
+    // A static column, not a lazy one: the skeletons are the list's own shape, laid out, not paged (#694).
     Column(modifier.fillMaxWidth().testTag("skeleton")) {
         repeat(count) { i ->
-            Row(
-                Modifier.height(RowHeight).fillMaxWidth().padding(horizontal = Space.lg),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (avatars) {
-                    SkeletonBar(Size.avatar, Size.avatar, round = true)
-                } else {
-                    SkeletonBar(RowGlyph, RowGlyph, round = false)
+            // The row is the real one: RowHeight tall (a Material 3 one-line list item, #570), its icon centred on the RowIconLine, one line of title (#694).
+            Row(Modifier.height(RowHeight).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = RowIconLine - Space.lg - (if (avatars) Size.avatar else RowGlyph) / 2), verticalAlignment = Alignment.CenterVertically) {
+                    if (avatars) SkeletonBar(Size.avatar, Size.avatar, round = true) else SkeletonBar(RowGlyph, RowGlyph, round = false)
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.width(Space.md))
                 SkeletonBar((100 + (i * 31) % 90).dp, 16.dp)

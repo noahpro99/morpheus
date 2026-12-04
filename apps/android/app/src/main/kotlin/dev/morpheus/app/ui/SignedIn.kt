@@ -687,7 +687,7 @@ private sealed interface ChannelEntry {
 }
 
 /** Where the left icons of a row are centred, from the panel's edge: the line of the search bar's search icon (#566). */
-private val RowIconLine = 40.dp
+val RowIconLine = 40.dp
 internal val RowGlyph = 24.dp
 /** A channel row is a Material 3 one-line list item: 56 dp tall (#570). */
 internal val RowHeight = 56.dp
