@@ -393,6 +393,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .bg(rgb(theme::danger()))
                 .text_color(rgb(theme::on_danger()))
                 .text_size(px(0.65 * theme::REM))
+                .line_height(px(16.0))
                 .font_weight(gpui::FontWeight::BOLD)
                 .text_align(gpui::TextAlign::Center)
                 .child(unread_dms.to_string())

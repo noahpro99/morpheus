@@ -270,6 +270,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 .bg(rgb(theme::danger()))
                 .text_color(rgb(theme::on_danger()))
                 .text_size(px(0.65 * theme::REM))
+                .line_height(px(16.0))
                 .font_weight(FontWeight::BOLD)
                 .text_align(gpui::TextAlign::Center)
                 .child(unread.to_string())
@@ -399,6 +400,8 @@ mod badge_tests {
         shell.update(cx, |s, cx| {
             let mut r = room("!r:x", "test");
             r.unread_messages = 5;
+            r.is_dm = true;
+            r.highlight_count = 1;
             s.rooms = vec![r];
             cx.notify();
         });
@@ -416,6 +419,17 @@ mod badge_tests {
         let (_, (tx, ty)) = &texts[0];
         assert_eq!(*tx, badge.x + badge.w / 2.0);
         assert_eq!(*ty, badge.y + badge.h / 2.0);
+        assert_eq!(badge.h, 16.0);
+        assert!(badge.w >= 16.0);
+
+        let rail_badge = crate::e2e::query_bounds(".rail-dms .rail-badge").expect("rail badge");
+        let rail_texts = crate::e2e::query(".rail-dms .rail-badge");
+        assert_eq!(rail_texts.len(), 1);
+        let (_, (rtx, rty)) = &rail_texts[0];
+        assert_eq!(*rtx, rail_badge.x + rail_badge.w / 2.0);
+        assert_eq!(*rty, rail_badge.y + rail_badge.h / 2.0);
+        assert_eq!(rail_badge.h, 16.0);
+        assert!(rail_badge.w >= 16.0);
     }
 }
 
