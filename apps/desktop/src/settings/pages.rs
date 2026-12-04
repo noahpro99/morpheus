@@ -3103,9 +3103,9 @@ impl SettingsView {
                     .text_size(px(0.8 * theme::REM))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(rgb(theme::text_muted()))
-                    .child(t("History"))
+                    .child(t("Recent colours"))
                     .e2e("div", "theme-history-label")
-                    .text(t("History")),
+                    .text(t("Recent colours")),
             )
             .child(swatches)
             .into_any_element()

@@ -140,7 +140,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         )
     }
 
-    SmallHeading(t("Devices"), Modifier.padding(horizontal = Space.lg))
+    SmallHeading(t("Devices signed into Matrix"), Modifier.padding(horizontal = Space.lg))
     Column(Modifier.testTag("device-list")) {
         val list = devices
         if (list == null) {
