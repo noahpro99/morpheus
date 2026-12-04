@@ -63,12 +63,13 @@ const KEY_LEN: usize = 32;
 const NONCE_LEN: usize = 12;
 
 /// Everything persisted across launches: where to reconnect, who we are, and
-/// the passphrase protecting the local sqlite store.
+/// the passphrase protecting the local sqlite store (if encrypted).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub(crate) struct StoredSession {
     pub homeserver: String,
     pub session: MatrixSession,
-    pub store_passphrase: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_passphrase: Option<String>,
 }
 
 /// Shape of the legacy, unencrypted `session.json`, kept only for migration.
@@ -462,6 +463,7 @@ fn root_of(dir: &Path) -> &Path {
 }
 
 /// Generate a random passphrase for the SDK's sqlite store.
+#[allow(dead_code)]
 pub(crate) fn generate_passphrase() -> String {
     let mut bytes = [0u8; KEY_LEN];
     rand::rng().fill_bytes(&mut bytes);
@@ -490,7 +492,7 @@ pub(crate) fn migrate_legacy_session(data_dir: &Path, store: &dyn SessionStore) 
     let stored = StoredSession {
         homeserver: legacy.homeserver,
         session: legacy.session,
-        store_passphrase: generate_passphrase(),
+        store_passphrase: None,
     };
     store.save(&stored)?;
     crate::fs::remove_file(&legacy_path)?;
@@ -633,7 +635,7 @@ fn self_test_session(n: usize) -> StoredSession {
                 refresh_token: None,
             },
         },
-        store_passphrase: "self-test-passphrase".into(),
+        store_passphrase: None,
     }
 }
 
@@ -745,7 +747,7 @@ mod tests {
                     refresh_token: Some("refresh-token-value".into()),
                 },
             },
-            store_passphrase: generate_passphrase(),
+            store_passphrase: None,
         }
     }
 
@@ -836,7 +838,7 @@ mod tests {
         let migrated = store.load().expect("load migrated").expect("some session");
         assert_eq!(migrated.homeserver, "https://example.org");
         assert_eq!(migrated.session.meta.user_id.as_str(), "@alice:example.org");
-        assert!(!migrated.store_passphrase.is_empty());
+        assert!(migrated.store_passphrase.is_none());
     }
 
     #[test]
@@ -915,8 +917,49 @@ mod tests {
     fn session_for(n: usize) -> StoredSession {
         let mut stored = sample();
         stored.homeserver = format!("https://example{n}.org");
-        stored.store_passphrase = format!("passphrase-{n}");
+        stored.store_passphrase = Some(format!("passphrase-{n}"));
         stored
+    }
+
+    #[test]
+    fn stored_session_deserializes_with_or_without_passphrase() {
+        let json_with_pass = serde_json::json!({
+            "homeserver": "https://example.org",
+            "session": {
+                "user_id": "@alice:example.org",
+                "device_id": "DEVICEID",
+                "access_token": "token",
+                "refresh_token": null,
+            },
+            "store_passphrase": "my-secret-passphrase",
+        });
+        let session: StoredSession = serde_json::from_value(json_with_pass).unwrap();
+        assert_eq!(session.store_passphrase.as_deref(), Some("my-secret-passphrase"));
+
+        let json_without_pass = serde_json::json!({
+            "homeserver": "https://example.org",
+            "session": {
+                "user_id": "@alice:example.org",
+                "device_id": "DEVICEID",
+                "access_token": "token",
+                "refresh_token": null,
+            },
+        });
+        let session: StoredSession = serde_json::from_value(json_without_pass).unwrap();
+        assert!(session.store_passphrase.is_none());
+
+        let json_with_null = serde_json::json!({
+            "homeserver": "https://example.org",
+            "session": {
+                "user_id": "@alice:example.org",
+                "device_id": "DEVICEID",
+                "access_token": "token",
+                "refresh_token": null,
+            },
+            "store_passphrase": null,
+        });
+        let session: StoredSession = serde_json::from_value(json_with_null).unwrap();
+        assert!(session.store_passphrase.is_none());
     }
 
     const ACCOUNTS: [&str; 3] = ["/data", "/data/accounts/1", "/data/accounts/2"];

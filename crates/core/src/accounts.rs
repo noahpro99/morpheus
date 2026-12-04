@@ -291,7 +291,7 @@ mod tests {
                 },
                 tokens: SessionTokens { access_token: token.into(), refresh_token: None },
             },
-            store_passphrase: format!("pass-{token}"),
+            store_passphrase: None,
         }
     }
 

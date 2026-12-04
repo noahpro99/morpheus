@@ -39,7 +39,7 @@ use matrix_sdk::ruma::{
 use rand::RngCore as _;
 use serde_json::{Value, json};
 
-use crate::{CoreFuture, Error, Result, Session, people::read_account_data};
+use crate::{CoreFuture, Error, Result, Session};
 
 /// The secret in secret storage that holds the account key (base64).
 pub const SECRET_NAME: &str = "dev.morpheus.account_key";

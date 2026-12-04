@@ -23,6 +23,7 @@ use crate::{
 };
 
 /// Throwaway store used only to query a server before logging in.
+#[cfg(target_arch = "wasm32")]
 const PROBE_STORE_DIR: &str = "probe-store";
 /// What other apps' device lists call a sign-in: the app and the system
 /// it runs on.
@@ -127,18 +128,13 @@ impl Core {
                 }));
             }
 
-            let client =
-                match build_client(&dir, &stored.homeserver, Some(&stored.store_passphrase)).await {
-                    Ok(client) => client,
-                    Err(err) if err.to_string().contains("store cipher") => {
-                        return Err(set_aside(&core, &dir, &stored, &err).await);
-                    }
-                    Err(err) => return Err(err),
-                };
-            client
-                .matrix_auth()
-                .restore_session(stored.session, RoomLoadSettings::default())
-                .await?;
+            let client = match restore_client(&dir, &stored).await {
+                Ok(client) => client,
+                Err(err) if is_store_unreadable(&err) => {
+                    return Err(set_aside(&core, &dir, &stored, &err).await);
+                }
+                Err(err) => return Err(err),
+            };
             info!(user = %client.user_id().map(ToString::to_string).unwrap_or_default(), "restored session");
 
             let session = Session::start(core.clone(), client.clone(), dir).await?;
@@ -338,10 +334,9 @@ fn is_email(username: &str) -> bool {
     !username.starts_with('@') && username.contains('@') && username.contains('.')
 }
 
-/// A client for an account that is not logged in yet, with a fresh store
-/// passphrase. Wipes any store left behind by a previous account so the SDK
-/// does not refuse the new one.
-async fn fresh_client(data_dir: &Path, homeserver: &str) -> Result<(Client, String)> {
+/// A client for an account that is not logged in yet. Wipes any store left
+/// behind by a previous account so the SDK does not refuse the new one.
+async fn fresh_client(data_dir: &Path, homeserver: &str) -> Result<(Client, Option<String>)> {
     let store = data_dir.join(STORE_DIR);
     if crate::fs::nonblocking::try_exists(&store)
         .await
@@ -349,9 +344,8 @@ async fn fresh_client(data_dir: &Path, homeserver: &str) -> Result<(Client, Stri
     {
         crate::fs::nonblocking::remove_dir_all(&store).await?;
     }
-    let passphrase = session_store::generate_passphrase();
-    let client = build_client(data_dir, homeserver, Some(&passphrase)).await?;
-    Ok((client, passphrase))
+    let client = build_client(data_dir, homeserver, None).await?;
+    Ok((client, None))
 }
 
 /// An account whose local store cannot be decrypted (its passphrase is not
@@ -415,7 +409,7 @@ async fn persist_and_start(
     core: Core,
     client: Client,
     homeserver: String,
-    store_passphrase: String,
+    store_passphrase: Option<String>,
     dir: PathBuf,
 ) -> Result<Session> {
     let session = client.matrix_auth().session().ok_or(Error::NoSession)?;
@@ -465,6 +459,46 @@ async fn build_client(
     })
     .build()
     .await?)
+}
+
+/// Try opening an existing account. Tries plaintext (no passphrase) first. If
+/// that fails and the account has a stored passphrase (from an encrypted legacy
+/// store), falls back to opening with the stored passphrase.
+async fn restore_client(dir: &Path, stored: &StoredSession) -> Result<Client> {
+    match try_restore_client(dir, &stored.homeserver, None, &stored.session).await {
+        Ok(client) => Ok(client),
+        Err(plain_err) => {
+            if let Some(passphrase) = stored.store_passphrase.as_deref().filter(|s| !s.is_empty()) {
+                tracing::debug!(%plain_err, "opening with plaintext failed; falling back to stored passphrase");
+                try_restore_client(dir, &stored.homeserver, Some(passphrase), &stored.session).await
+            } else {
+                Err(plain_err)
+            }
+        }
+    }
+}
+
+async fn try_restore_client(
+    dir: &Path,
+    homeserver: &str,
+    passphrase: Option<&str>,
+    session: &matrix_sdk::authentication::matrix::MatrixSession,
+) -> Result<Client> {
+    let client = build_client(dir, homeserver, passphrase).await?;
+    client
+        .matrix_auth()
+        .restore_session(session.clone(), RoomLoadSettings::default())
+        .await?;
+    Ok(client)
+}
+
+fn is_store_unreadable(err: &Error) -> bool {
+    let msg = err.to_string();
+    msg.contains("store cipher")
+        || msg.contains("MismatchedAccount")
+        || msg.contains("mismatched account")
+        || msg.contains("account loaded from the crypto store does not match")
+        || msg.contains("unpickl")
 }
 
 /// Longest wait between attempts to restart a failed sync.
@@ -708,12 +742,7 @@ impl Core {
             let Some(stored) = stored else {
                 return Ok(false);
             };
-            let client =
-                build_client(&dir, &stored.homeserver, Some(&stored.store_passphrase)).await?;
-            client
-                .matrix_auth()
-                .restore_session(stored.session, RoomLoadSettings::default())
-                .await?;
+            let client = restore_client(&dir, &stored).await?;
             let Some(room) = client.get_room(&room_id) else {
                 return Ok(false);
             };
@@ -760,12 +789,7 @@ impl Core {
             let Some(stored) = stored else {
                 return Ok(None);
             };
-            let client =
-                build_client(&dir, &stored.homeserver, Some(&stored.store_passphrase)).await?;
-            client
-                .matrix_auth()
-                .restore_session(stored.session, RoomLoadSettings::default())
-                .await?;
+            let client = restore_client(&dir, &stored).await?;
             let notifications = NotificationClient::new(
                 client.clone(),
                 NotificationProcessSetup::MultipleProcesses,
@@ -957,11 +981,7 @@ impl Core {
         let Some(stored) = stored else {
             return Err(Error::Other("nobody is signed in".into()));
         };
-        let client = build_client(&dir, &stored.homeserver, Some(&stored.store_passphrase)).await?;
-        client
-            .matrix_auth()
-            .restore_session(stored.session, RoomLoadSettings::default())
-            .await?;
+        let client = restore_client(&dir, &stored).await?;
         Ok((client, room_id))
     }
 }
@@ -993,9 +1013,8 @@ async fn rename_old_device(client: &Client) {
     }
 }
 
-/// Where a client keeps its state: SQLite (and an encrypted search index
-/// beside it) on desktops and phones, IndexedDB named after the folder in a
-/// browser.
+/// Where a client keeps its state: SQLite (and a search index beside it) on
+/// desktops and phones, IndexedDB named after the folder in a browser.
 #[cfg(not(target_arch = "wasm32"))]
 fn with_store(
     builder: matrix_sdk::ClientBuilder,
@@ -1008,14 +1027,16 @@ fn with_store(
         // disk, battery on a phone). Nothing here shares the store, so no lock.
         .cross_process_store_config(matrix_sdk::cross_process_lock::CrossProcessLockConfig::SingleProcess)
         .sqlite_store(store, passphrase)
-        // Local message search, decrypted messages included: encrypted on disk
-        // with the store's passphrase, next to the store.
+        // Local message search, decrypted messages included: plaintext directory on disk
+        // (or encrypted if falling back to an encrypted legacy store).
         .search_index_store(match passphrase {
             Some(secret) => matrix_sdk::search_index::SearchIndexStoreKind::EncryptedDirectory(
                 store.join("search"),
                 secret.to_owned(),
             ),
-            None => matrix_sdk::search_index::SearchIndexStoreKind::InMemory,
+            None => matrix_sdk::search_index::SearchIndexStoreKind::UnencryptedDirectory(
+                store.join("search"),
+            ),
         })
 }
 
@@ -1083,5 +1104,118 @@ impl Session {
             }
             Ok(())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use matrix_sdk::authentication::matrix::MatrixSession;
+    use matrix_sdk::ruma::{owned_device_id, owned_user_id};
+    use matrix_sdk::{SessionMeta, SessionTokens};
+
+    async fn mock_homeserver() -> (String, tokio::sync::oneshot::Sender<()>) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let (tx, mut rx) = tokio::sync::oneshot::channel();
+        let base_url = format!("http://{addr}");
+        let base_url_clone = base_url.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = &mut rx => break,
+                    Ok((mut stream, _)) = listener.accept() => {
+                        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                        let mut buf = [0u8; 1024];
+                        let _ = stream.read(&mut buf).await;
+                        let body = format!("{{\"m.homeserver\":{{\"base_url\":\"{base_url_clone}\"}}}}");
+                        let resp = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                            body.len(),
+                            body
+                        );
+                        let _ = stream.write_all(resp.as_bytes()).await;
+                        let _ = stream.shutdown().await;
+                    }
+                }
+            }
+        });
+        (base_url, tx)
+    }
+
+    #[tokio::test]
+    async fn build_client_with_none_creates_plaintext_sqlite_store() {
+        let (homeserver, _stop) = mock_homeserver().await;
+        let dir = tempfile::tempdir().expect("temp dir");
+        let client = build_client(dir.path(), &homeserver, None)
+            .await
+            .expect("build client");
+        assert!(dir.path().join(STORE_DIR).exists());
+        drop(client);
+    }
+
+    #[tokio::test]
+    async fn restore_client_opens_plaintext_account() {
+        let (homeserver, _stop) = mock_homeserver().await;
+        let dir = tempfile::tempdir().expect("temp dir");
+        let session = MatrixSession {
+            meta: SessionMeta {
+                user_id: owned_user_id!("@alice:example.org"),
+                device_id: owned_device_id!("DEV1"),
+            },
+            tokens: SessionTokens {
+                access_token: "token1".into(),
+                refresh_token: None,
+            },
+        };
+        let stored = StoredSession {
+            homeserver,
+            session,
+            store_passphrase: None,
+        };
+
+        let client = restore_client(dir.path(), &stored).await.expect("restore client");
+        assert_eq!(client.user_id().map(|u| u.as_str()), Some("@alice:example.org"));
+        assert_eq!(client.device_id().map(|d| d.as_str()), Some("DEV1"));
+    }
+
+    #[tokio::test]
+    async fn restore_client_falls_back_to_passphrase_for_encrypted_account() {
+        let (homeserver, _stop) = mock_homeserver().await;
+        let dir = tempfile::tempdir().expect("temp dir");
+        let passphrase = "legacy-encryption-passphrase";
+        let session = MatrixSession {
+            meta: SessionMeta {
+                user_id: owned_user_id!("@bob:example.org"),
+                device_id: owned_device_id!("DEV2"),
+            },
+            tokens: SessionTokens {
+                access_token: "token2".into(),
+                refresh_token: None,
+            },
+        };
+
+        // First create and initialize the store with a passphrase (simulating an existing encrypted store)
+        {
+            let client = build_client(dir.path(), &homeserver, Some(passphrase))
+                .await
+                .expect("build encrypted client");
+            client
+                .matrix_auth()
+                .restore_session(session.clone(), RoomLoadSettings::default())
+                .await
+                .expect("restore encrypted session");
+        }
+
+        let stored = StoredSession {
+            homeserver,
+            session,
+            store_passphrase: Some(passphrase.into()),
+        };
+
+        // restore_client should attempt None first, fail, and fall back to stored passphrase
+        let restored = restore_client(dir.path(), &stored).await.expect("restore fallback");
+        assert_eq!(restored.user_id().map(|u| u.as_str()), Some("@bob:example.org"));
+        assert_eq!(restored.device_id().map(|d| d.as_str()), Some("DEV2"));
     }
 }
