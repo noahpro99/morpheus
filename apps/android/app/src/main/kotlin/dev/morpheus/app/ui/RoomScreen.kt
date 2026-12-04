@@ -279,7 +279,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             if (selection.active) SelectionBar(selection, rows.filterIsInstance<TimelineRow.Message>().map { it.message })
             ComposerDock {
             Composer(
-                model, room.id + "|" + (threadRoot ?: ""), editing, composerFocus, title = if (threadRoot == null) title else null, dm = isDm, encrypted = encrypted, room = listed, server = serverOfRoom,
+                model, room.id + "|" + (threadRoot ?: ""), editing, composerFocus, title = title, dm = isDm, encrypted = encrypted, room = listed, server = serverOfRoom,
                 onComposing = { composing = it; pulled = false }, onEmpty = { boxEmpty = it }, onAttach = { picker.launch("*/*") },
                 staged = staged, onUnstage = { gone -> staged = staged.filterNot { it.id == gone.id } },
                 onToggleSpoiler = { file ->
@@ -946,8 +946,9 @@ private fun Composer(
             field, { field = it },
             Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer"),
             interactionSource = touches,
-            // The chat's name is the placeholder, and floats above what is typed (#502): a lock before it when encrypted, a # for a channel that is not.
-            label = { ChatLabel(title, dm, encrypted, hint, room, server) },
+            // The chat's picture and lock sit at the text's own start, empty or typed: as the field's placeholder rather than a
+            // floating label, whose separate inset and shrink pulled them off the input's left margin and baseline (#692).
+            placeholder = { ChatLabel(title, dm, encrypted, hint, room, server) },
             maxLines = 5,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { doSend() }),
@@ -986,9 +987,9 @@ private fun Composer(
     }
 }
 
-/** The chat's name as the composer's label: a picture or server icon, a lock (open when not encrypted), then the name. */
+/** The chat's name as the composer's placeholder: a picture or server icon, a lock (open when not encrypted), then the name. */
 @Composable
-private fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Color, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?) {
+internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Color, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?) {
     // (A node of its own: a text field merges what it holds into itself, except the parts that merge their own, so the tests and a screen reader find the name.)
     Row(Modifier.semantics(mergeDescendants = true) { }.testTag(if (title != null) "room-title" else "composer-label"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
         if (title != null) {

@@ -92,12 +92,13 @@ internal val speakingGreen = Color(0xFF3BA55D)
 @Composable
 fun CallScreen(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit = {}) {
     var progress by remember { mutableFloatStateOf(0f) }
+    var dismissed by remember { mutableStateOf(false) }
     val releasing by calls.releasing.collectAsState()
     Box(Modifier.fillMaxSize()) {
         // The scrim swallows touches while the call covers the screen, but the moment a swipe down is let go and the sheet slides
-        // away it stops intercepting pointers: buttons on the screen under it work at once, not after the floating window renders (#683).
-        Box(Modifier.fillMaxSize().testTag("call-scrim").then(if (releasing) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }).graphicsLayer { alpha = ScrimAlpha * (1f - progress) }.background(Color.Black))
-        CallPanel(calls, snapshot, onChat) { progress = it }
+        // away it stops intercepting pointers: buttons on the screen under it work at once, not after the floating window renders (#683, #691).
+        Box(Modifier.fillMaxSize().testTag("call-scrim").then(if (dismissed) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }).graphicsLayer { alpha = ScrimAlpha * (1f - progress) }.background(Color.Black))
+        CallPanel(calls, snapshot, onChat, onDismiss = { dismissed = true }) { progress = it }
     }
 }
 
@@ -105,7 +106,7 @@ private const val ScrimAlpha = 0.32f
 
 /** The call: a card for each person (and each shared screen), and the controls. */
 @Composable
-private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit, onProgress: (Float) -> Unit) {
+private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit, onDismiss: () -> Unit = {}, onProgress: (Float) -> Unit) {
     BackHandler { if (snapshot.phase == CallPhase.FAILED) calls.dismiss() else { calls.letGo(); calls.show(false) } }
     androidx.compose.runtime.DisposableEffect(Unit) {
         dev.morpheus.app.AppState.callPanelOpen = true
@@ -172,6 +173,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         if (goes && snapshot.phase != CallPhase.FAILED) {
             // Fast flick / long pull down: dismiss at once (#691): let go, hide, slide away fast; no spring-back, no blocked touches.
             dismissing = true
+            onDismiss()
             slide?.cancel()
             val began = android.os.SystemClock.elapsedRealtime()
             dev.morpheus.app.AppState.floatShownMs = -1
@@ -197,7 +199,6 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                     calls.releasing(false)
                     dismissing = false
                 }
-                drop.snapTo(0f)
             }
             return@release
         }
