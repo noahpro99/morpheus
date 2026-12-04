@@ -270,8 +270,7 @@ impl Shell {
             }
             // Escape closes the expanded user profile panel.
             if self.user_panel_open {
-                self.user_panel_open = false;
-                cx.notify();
+                self.close_user_panel(cx);
                 return true;
             }
             // Escape closes the noise suppression card.

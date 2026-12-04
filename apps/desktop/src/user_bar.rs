@@ -19,6 +19,11 @@ use crate::{
 /// The user pill's row is a rounded rectangle: the profile chip and the buttons are inset evenly in it (#505).
 const CHIP_H: f32 = 40.0;
 const GHOST: f32 = 32.0;
+/// Width of the floating user-profile popover (matches the sidebar / card width ~240-280px).
+const USER_PANEL_W: f32 = 240.0;
+/// Height of the floating user-profile popover (banner + profile header + menu); it
+/// floats above the pill and never pushes the bottom bar off-screen.
+const USER_PANEL_H: f32 = 340.0;
 /// Each button's background rounding matches the profile chip so hover highlights are consistent.
 const CHIP_R: f32 = theme::RADIUS_LG - (theme::BOTTOM_H - CHIP_H) / 2.0;
 const GHOST_R: f32 = CHIP_R;
@@ -269,7 +274,6 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| {
             cx.stop_propagation();
         })
-        .children(expanded)
         .children(join_error)
         .children(voice_panel)
         .child(row)
@@ -305,10 +309,13 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .child(div().h_full().flex_1().bg(theme::fill_sidebar())),
         )
         .child(pill)
+        // The profile popover floats above the pill; it does not push the
+        // bottom bar or anything above it.
+        .children(expanded)
         .e2e("footer", "sidebar-footer user-bar")
 }
 
-fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
+fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyElement {
     let user_id = shell
         .session
         .as_ref()
@@ -343,9 +350,10 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         .and_then(|image| crate::media::card_color_of(image));
     let banner = div()
         .relative()
-        .h(px(72.0))
+        .flex_none()
+        .h(px(64.0))
         .w_full()
-        .rounded_t(px(theme::BAR_R))
+        .rounded_t(px(theme::RADIUS_XL - 1.0))
         .when_some(tint, |d, color| d.bg(rgb(color)))
         .when(tint.is_none(), |d| {
             d.bg(gpui::linear_gradient(
@@ -356,7 +364,10 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         })
         .e2e("div", "user-panel-banner");
 
+    // Avatar circle overlapping the banner; clicking it opens the full profile
+    // (same as the thread-view profile card's avatar).
     let avatar_el = div()
+        .id("user-panel-avatar")
         .size(px(68.0))
         .flex_none()
         .flex()
@@ -367,8 +378,16 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         .rounded_full()
         .border_4()
         .border_color(theme::solid_sidebar())
+        .cursor_pointer()
+        .hover(|s| s.opacity(0.9))
+        .on_click(cx.listener(|this, _, _, cx| {
+            if let Some(own) = this.session.as_ref().and_then(|s| s.user_id()) {
+                this.open_profile(own, None, None, cx);
+            }
+        }))
         .child(avatar(picture, &display_name, 60.0, None))
-        .e2e("div", "user-panel-avatar");
+        .e2e("button", "user-panel-avatar")
+        .attr("title", ts("View Profile"));
 
     let status_row = if let Some(ref st) = status_text.filter(|st| !st.trim().is_empty()) {
         Some(
@@ -577,6 +596,7 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
     let actions = div()
         .flex()
         .flex_col()
+        .flex_none()
         .gap(px(2.0))
         .p(px(6.0))
         .child(view_profile)
@@ -585,19 +605,44 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoEle
         .child(sign_out)
         .e2e("div", "user-panel-actions");
 
-    div()
+    // Floating vertical card menu, like a right-click menu, not an inline
+    // expansion of the bottom pill.
+    let card = div()
         .occlude()
         .w_full()
         .flex()
         .flex_col()
-        .border_b_1()
-        .border_color(rgba(theme::bg_hover()))
+        .rounded(px(theme::RADIUS_XL))
+        .bg(theme::solid_sidebar())
+        .border_1()
+        .border_color(rgba(theme::edge()))
+        .shadow_lg()
+        .h(px(USER_PANEL_H))
+        .flex_none()
         .child(banner)
         .child(avatar_el)
         .child(user_info)
         .child(divider)
         .child(actions)
-        .e2e("div", "user-panel-expanded")
+        .e2e("div", "user-panel-expanded");
+
+    // Anchored so its bottom sits just above the profile button / user bar,
+    // above the pill, aligned to its left edge.
+    let popover = div()
+        .absolute()
+        .bottom(px(theme::BOTTOM_H + theme::BOTTOM_GAP + 8.0))
+        .left(px(8.0))
+        .w(px(USER_PANEL_W))
+        .occlude()
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+            cx.stop_propagation();
+        })
+        .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| {
+            cx.stop_propagation();
+        })
+        .child(card);
+
+    gpui::deferred(popover).with_priority(30).into_any_element()
 }
 
 impl Shell {

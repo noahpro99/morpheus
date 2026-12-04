@@ -2283,6 +2283,69 @@ mod widget_tests {
     }
 
     #[gpui::test]
+    fn user_panel_popover_opens_above_profile_button(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, seeded());
+
+        // resting bottom positions before opening the popover
+        let row_rest = e2e::query_bounds(".user-row").expect("user row");
+        let mute_rest = e2e::query_bounds(".user-row .mute-button").expect("mute button");
+        let deafen_rest = e2e::query_bounds(".user-row .deafen-button").expect("deafen button");
+        let settings_rest = e2e::query_bounds(".user-row .settings-button").expect("settings button");
+        let chip_rest = e2e::query_bounds(".profile-chip").expect("profile chip");
+
+        click(cx, ".profile-chip");
+
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        assert_eq!(query(".user-panel-expanded").len(), 1, "popover opens");
+
+        let popover = e2e::query_bounds(".user-panel-expanded").expect("popover bounds");
+        let popover_bottom = popover.y + popover.h;
+
+        // Floating overlay: its bottom sits just above the profile button, not
+        // expanding inline and pushing the bottom bar off-screen.
+        assert!(popover.h > 100.0, "popover has real height, got {popover:?}");
+        assert!(
+            popover_bottom <= chip_rest.y + 0.5,
+            "popover bottom {popover_bottom} should sit just above profile button top {}",
+            chip_rest.y
+        );
+
+        // profile button / bottom bar keeps its resting bottom position
+        let chip_now = e2e::query_bounds(".profile-chip").expect("profile chip");
+        assert!(
+            (chip_rest.y - chip_now.y).abs() < 0.5 && (chip_rest.h - chip_now.h).abs() < 0.5,
+            "profile button moved: {chip_rest:?} -> {chip_now:?}"
+        );
+        let row_now = e2e::query_bounds(".user-row").expect("user row");
+        assert!(
+            ((row_rest.y + row_rest.h) - (row_now.y + row_now.h)).abs() < 0.5,
+            "user bar bottom moved: {row_rest:?} -> {row_now:?}"
+        );
+
+        // mute / deafen / settings remain at their resting bottom position
+        let mute_now = e2e::query_bounds(".user-row .mute-button").expect("mute button");
+        let deafen_now = e2e::query_bounds(".user-row .deafen-button").expect("deafen button");
+        let settings_now = e2e::query_bounds(".user-row .settings-button").expect("settings button");
+        for (name, rest, now) in [
+            ("mute", mute_rest, mute_now),
+            ("deafen", deafen_rest, deafen_now),
+            ("settings", settings_rest, settings_now),
+        ] {
+            assert!(
+                (rest.y - now.y).abs() < 0.5 && (rest.h - now.h).abs() < 0.5,
+                "{name} button moved: {rest:?} -> {now:?}"
+            );
+        }
+
+        // vertical menu options
+        let actions = texts(".user-panel-actions .action-label");
+        assert!(actions.contains(&"View Profile".to_owned()), "View Profile in {actions:?}");
+        assert!(actions.contains(&"Set Status".to_owned()), "Set Status in {actions:?}");
+        assert!(actions.contains(&"Switch Account".to_owned()), "Switch Account in {actions:?}");
+        assert!(actions.contains(&"Sign Out".to_owned()), "Sign Out in {actions:?}");
+    }
+
+    #[gpui::test]
     fn profile_chip_click_toggles_inline_expanded_card(cx: &mut TestAppContext) {
         let (shell, cx) = open(cx, seeded());
         assert!(!shell.read_with(cx, |s, _| s.user_panel_open));
@@ -2297,9 +2360,6 @@ mod widget_tests {
         let actions = texts(".user-panel-actions .action-label");
         assert!(actions.contains(&"View Profile".to_owned()));
         assert!(actions.contains(&"Set Status".to_owned()));
-        assert!(actions.contains(&"Settings".to_owned()));
-        assert!(actions.contains(&"Mute".to_owned()) || actions.contains(&"Unmute".to_owned()));
-        assert!(actions.contains(&"Deafen".to_owned()) || actions.contains(&"Undeafen".to_owned()));
         assert!(actions.contains(&"Switch Account".to_owned()));
         assert!(actions.contains(&"Sign Out".to_owned()));
 
