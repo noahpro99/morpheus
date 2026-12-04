@@ -1022,5 +1022,16 @@
   "Set Status": "Definir estado",
   "Switch Account": "Cambiar de cuenta",
   "Sign Out": "Cerrar sesión",
-  "Focus": "Enfocar"
+  "Focus": "Enfocar",
+  "Add Sunup to Obtainium / ObtainX": "Añadir Sunup a Obtainium / ObtainX",
+  "Add to Obtainium / ObtainX": "Añadir a Obtainium / ObtainX",
+  "Background notifications are off": "Las notificaciones en segundo plano están desactivadas",
+  "Direct APK (GitHub)": "APK directo (GitHub)",
+  "Enable Background Notifications": "Activar notificaciones en segundo plano",
+  "I'll do this later": "Lo haré más tarde",
+  "Install via F-Droid": "Instalar vía F-Droid",
+  "Other Push Providers": "Otras aplicaciones de notificaciones",
+  "Recommended": "Recomendado",
+  "Tap to set up notifications": "Toca para configurar las notificaciones",
+  "To receive message and call alerts when Morpheus is closed, install a lightweight push companion. This keeps notifications instant without draining battery.": "Para recibir avisos de mensajes y llamadas cuando Morpheus está cerrado, instala una aplicación acompañante ligera. Así las notificaciones son instantáneas sin agotar la batería."
 }

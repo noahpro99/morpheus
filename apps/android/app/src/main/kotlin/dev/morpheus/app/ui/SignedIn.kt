@@ -108,6 +108,9 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
     }
     Box(Modifier.fillMaxSize().testTag("signed-in")) {
         Column(Modifier.fillMaxSize()) {
+            // Background notifications need a push app; warn once it is missing (#685).
+            androidx.compose.runtime.LaunchedEffect(Unit) { model.refreshPushSetup() }
+            PushSetupBanner(model)
             ListsPane(model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth())
             SecurityBanner(model)
         }
@@ -858,6 +861,32 @@ private fun SecurityBanner(model: AppModel) {
         leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_shield, tint = MaterialTheme.colorScheme.primary) },
         trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
     ) { model.openSecurity() }
+}
+
+/** Background notifications are off (#685): no push app is installed. Noticeable; a tap opens the setup sheet. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PushSetupBanner(model: AppModel) {
+    val needsSetup by model.needsPushSetup.collectAsState()
+    if (!needsSetup) return
+    var sheetOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
+    androidx.compose.material3.Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.xs).testTag("push-setup-warning"),
+        shape = RoundedCornerShape(Radius.lg),
+        colors = androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    ) {
+        ListRow(
+            t("Background notifications are off"), "push-setup-warning-row",
+            supporting = t("Tap to set up notifications"),
+            selected = true,
+            leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_notifications_off, tint = Palette.Warn) },
+            trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
+        ) { sheetOpen = true }
+    }
+    if (sheetOpen) PushSetupSheet(model = model, onDismiss = { sheetOpen = false; model.refreshPushSetup() })
 }
 
 /** An invitation: who asked, to what, and the two answers. */

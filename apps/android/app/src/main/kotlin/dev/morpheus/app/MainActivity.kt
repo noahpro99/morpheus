@@ -123,6 +123,8 @@ class MainActivity : ComponentActivity() {
         if (modelMade) {
             model.calls.appBack()
             model.ringModel.onScreen()
+            // A push app may have been installed while away (#685): re-check the background-notifications warning.
+            model.refreshPushSetup()
         }
     }
 

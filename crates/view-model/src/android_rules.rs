@@ -656,3 +656,51 @@ fn swipe_down_dismiss_is_quick_and_does_not_block_input() {
     assert!(root.contains("val callShown = going != null && (callOpen || releasing)"), "call screen stays composed while sliding away");
     assert!(root.contains("if (callShown && going != null)"), "call screen drawn while shown or sliding away");
 }
+
+/// Push setup onboarding (#685): a signed-in phone with no UnifiedPush distributor app is warned once, can dismiss it,
+/// and is offered a friendly setup screen whose default is Sunup, one tap to add it to Obtainium / ObtainX, F-Droid and
+/// direct-APK options, other push providers, and a "later" dismiss.
+#[test]
+fn push_setup_warning_and_sunup_onboarding() {
+    // `hasDistributor` asks UnifiedPush for installed distributor apps (#685).
+    let push = kotlin_source("push/Push.kt");
+    assert!(push.contains("fun hasDistributor(context: Context): Boolean"), "Push.hasDistributor(context) exists");
+    assert!(push.contains("UnifiedPush.getDistributors(context).isNotEmpty()"), "hasDistributor checks UnifiedPush.getDistributors(context).isNotEmpty()");
+
+    // The warning rule and the model state (#685).
+    let model = kotlin_source("AppModel.kt");
+    assert!(model.contains("val needsPushSetup"), "AppModel exposes needsPushSetup");
+    assert!(model.contains("hasDistributor"), "needsPushSetup reflects Push.hasDistributor");
+    assert!(model.contains("fun dismissPushSetup"), "the warning can be dismissed");
+
+    // The setup screen (#685).
+    let setup = kotlin_source("ui/PushSetup.kt");
+    // The rule: signed in, no distributor, not dismissed.
+    assert!(setup.contains("fun shouldShowPushSetup(signedIn: Boolean, hasDistributor: Boolean, dismissed: Boolean): Boolean"), "shouldShowPushSetup(signedIn, hasDistributor, dismissed)");
+    assert!(setup.contains("signedIn && !hasDistributor && !dismissed"), "warning only when signed in, no distributor, not dismissed");
+    // The friendly words.
+    assert!(setup.contains("Enable Background Notifications"), "title: Enable Background Notifications");
+    assert!(!setup.to_lowercase().contains("unifiedpush"), "no jargon: nobody needs to know what UnifiedPush is to set this up");
+    // Sunup is the default recommendation.
+    assert!(setup.contains("Sunup"), "Sunup is offered");
+    assert!(setup.contains("Recommended"), "Sunup is highlighted as recommended");
+    assert!(setup.contains("RECOMMENDED = PushProvider.SUNUP") || setup.contains("RECOMMENDED = SUNUP") || setup.contains("recommended = true"), "Sunup is the default recommendation");
+    // One-click add to Obtainium / ObtainX.
+    assert!(setup.contains("obtainium://app/https://github.com/the-capsoul/sunup"), "Add Sunup to Obtainium / ObtainX deep link");
+    assert!(setup.contains("Intent.ACTION_VIEW"), "launch an intent with ACTION_VIEW");
+    assert!(setup.contains("https://github.com/the-capsoul/sunup/releases"), "fallback to Sunup releases when no app-store app is installed");
+    // Secondary options.
+    assert!(setup.contains("fdroid.app:org.the_capsoul.sunup") || setup.contains("https://f-droid.org/packages/org.the_capsoul.sunup/"), "Install via F-Droid");
+    assert!(setup.contains("https://github.com/the-capsoul/sunup/releases/latest"), "Direct APK (GitHub)");
+    assert!(setup.contains("obtainium://app/https://github.com/binwiederhier/ntfy-android") || setup.contains("ntfy"), "Other push providers (e.g. ntfy)");
+    // Dismiss.
+    assert!(setup.contains("I'll do this later") || setup.contains("Dismiss"), "Dismiss / I'll do this later");
+    assert!(setup.contains("fun PushSetupSheet") || setup.contains("fun PushSetupScreen"), "a PushSetupSheet / PushSetupScreen");
+
+    // The banner: noticeable, on the signed-in lists, opens the setup screen (#685).
+    let signed_in = kotlin_source("ui/SignedIn.kt");
+    assert!(signed_in.contains("PushSetupBanner") || signed_in.contains("PushSetupSheet"), "SignedIn shows the push warning banner");
+    assert!(signed_in.contains("needsPushSetup"), "the banner follows AppModel.needsPushSetup");
+    assert!(signed_in.contains("Background notifications are off"), "warning: Background notifications are off");
+    assert!(signed_in.contains("Tap to set up notifications"), "warning: Tap to set up notifications");
+}

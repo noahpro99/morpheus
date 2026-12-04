@@ -24,6 +24,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="obtainium" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="fdroid.app" />
+        </intent>
+        <package android:name="org.fdroid.fdroid" />
     </queries>
 
     <application

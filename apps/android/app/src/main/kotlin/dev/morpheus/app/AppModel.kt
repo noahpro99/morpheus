@@ -129,6 +129,28 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     private val _screen = MutableStateFlow<Screen>(Screen.Loading)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
+    // Push setup onboarding (#685): no UnifiedPush distributor app installed -> background notifications are off.
+    private val _needsPushSetup = MutableStateFlow(false)
+
+    /** Signed in, no push distributor app installed, and the warning not dismissed: show the push-setup warning. */
+    val needsPushSetup: StateFlow<Boolean> = _needsPushSetup.asStateFlow()
+
+    /** Re-read whether a push distributor app is installed; re-checked on resume and after a distributor is added. */
+    fun refreshPushSetup() {
+        val app = morpheusApp ?: return
+        val signedIn = _screen.value is Screen.SignedIn || _screen.value is Screen.Restoring
+        val hasDistributor = dev.morpheus.app.push.Push.hasDistributor(app)
+        _needsPushSetup.value = dev.morpheus.app.ui.shouldShowPushSetup(signedIn, hasDistributor, pushSetupDismissed())
+    }
+
+    /** The person chose "I'll do this later": remember it, stop warning. */
+    fun dismissPushSetup() {
+        kept?.edit()?.putBoolean(PUSH_SETUP_DISMISSED, true)?.apply()
+        _needsPushSetup.value = false
+    }
+
+    private fun pushSetupDismissed(): Boolean = kept?.getBoolean(PUSH_SETUP_DISMISSED, false) ?: false
+
     /** Returns once the session is restored or signed in (a room opened from the cache waits for it). */
     suspend fun awaitSession() {
         _screen.first { it is Screen.SignedIn }
@@ -1157,6 +1179,9 @@ object People {
         }
     }
 }
+
+/** The kept-key remembering a dismissed push-setup warning (#685). */
+private const val PUSH_SETUP_DISMISSED = "push-setup-dismissed"
 
 /** What the e2e bridge reports as the app's state (debug builds read it; nothing else does). */
 object AppState {

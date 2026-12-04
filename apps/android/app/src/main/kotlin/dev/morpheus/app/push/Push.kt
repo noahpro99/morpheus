@@ -53,6 +53,15 @@ object Push {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("endpoint", url).apply()
     }
 
+    /** Whether a UnifiedPush distributor app (Sunup, ntfy, ...) is installed; without one no background notifications arrive. */
+    fun hasDistributor(context: Context): Boolean =
+        try {
+            UnifiedPush.getDistributors(context).isNotEmpty()
+        } catch (err: Throwable) {
+            Log.w("MorpheusPush", "could not check push distributors: $err")
+            false
+        }
+
     /** Ask for the notification permission and register with the phone's push app, once per start. */
     fun start(activity: Activity) {
         if (Build.VERSION.SDK_INT >= 33 &&
