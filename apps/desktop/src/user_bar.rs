@@ -21,9 +21,11 @@ const CHIP_H: f32 = 40.0;
 const GHOST: f32 = 32.0;
 /// Width of the floating user-profile popover (matches the sidebar / card width ~240-280px).
 const USER_PANEL_W: f32 = 240.0;
-/// Height of the floating user-profile popover (banner + profile header + menu); it
-/// floats above the pill and never pushes the bottom bar off-screen.
-const USER_PANEL_H: f32 = 340.0;
+/// Height of the floating user-profile popover. Not cramped: tall enough to hold
+/// the banner, avatar, user info, divider and every action button with padding
+/// so Sign Out is completely inside the card (#684); floats above the pill and
+/// never pushes the bottom bar off-screen.
+const USER_PANEL_H: f32 = 400.0;
 /// Each button's background rounding matches the profile chip so hover highlights are consistent.
 const CHIP_R: f32 = theme::RADIUS_LG - (theme::BOTTOM_H - CHIP_H) / 2.0;
 const GHOST_R: f32 = CHIP_R;
@@ -504,14 +506,19 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
             )
             .e2e(
                 "button",
-                if danger {
-                    "quick-action danger"
-                } else if active {
-                    "quick-action active"
-                } else {
-                    "quick-action"
-                },
+                &format!(
+                    "{} {}",
+                    if danger {
+                        "quick-action danger"
+                    } else if active {
+                        "quick-action active"
+                    } else {
+                        "quick-action"
+                    },
+                    id
+                ),
             )
+            .attr("id", id)
             .attr("title", label)
             .attr("radius", theme::radius_attr(theme::RADIUS))
     };
@@ -544,8 +551,11 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         })),
     );
 
+    // "Switch Account": hovering shows the account switcher flyout beside it
+    // (#684); clicking still opens the full account menu.
     let switch_account = div()
         .id("panel-switch-account")
+        .relative()
         .w_full()
         .h(px(32.0))
         .px(px(10.0))
@@ -555,6 +565,9 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .gap(px(10.0))
         .cursor_pointer()
         .hover(|s| s.bg(rgba(theme::bg_hover())))
+        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+            this.set_hover_switch_account(*hovered, cx);
+        }))
         .on_click(cx.listener(|this, event: &gpui::ClickEvent, _, cx| {
             this.user_panel_open = false;
             this.open_account_menu(event.position(), cx);
@@ -571,7 +584,9 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
                 .text(ts("Switch Account")),
         )
         .child(icon("chevron-right", 14.0).text_color(rgb(theme::text_muted())))
-        .e2e("button", "quick-action")
+        .when(shell.account_flyout_open, |d| d.child(render_account_flyout(shell, cx)))
+        .e2e("button", "quick-action panel-switch-account")
+        .attr("id", "panel-switch-account")
         .attr("title", ts("Switch Account"))
         .attr("radius", theme::radius_attr(theme::RADIUS));
 
@@ -617,8 +632,10 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
         .border_1()
         .border_color(rgba(theme::edge()))
         .shadow_lg()
+        // No cramped fixed height: the card is tall enough to hold the banner,
+        // avatar, user info, divider and every action button so Sign Out is
+        // never clipped (#684).
         .h(px(USER_PANEL_H))
-        .flex_none()
         .child(banner)
         .child(avatar_el)
         .child(user_info)
@@ -645,11 +662,157 @@ fn render_expanded_panel(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyEle
     gpui::deferred(popover).with_priority(30).into_any_element()
 }
 
+/// Width of the account-switcher flyout beside "Switch Account" (#684).
+const ACCOUNT_FLYOUT_W: f32 = 220.0;
+
+/// The hover flyout beside "Switch Account" (#684): every account stored on
+/// this device (name, handle, picture; click to switch) plus "Add Account".
+fn render_account_flyout(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyElement {
+    let own = shell
+        .session
+        .as_ref()
+        .and_then(|s| s.user_id())
+        .map(|id| id.to_string());
+    let mut col = div()
+        .id("account-flyout")
+        .occlude()
+        .absolute()
+        .left(px(USER_PANEL_W + 4.0))
+        .top(px(-2.0))
+        .w(px(ACCOUNT_FLYOUT_W))
+        .flex()
+        .flex_col()
+        .gap(px(2.0))
+        .p(px(6.0))
+        .rounded(px(theme::RADIUS_LG))
+        .bg(theme::solid_sidebar())
+        .border_1()
+        .border_color(rgba(theme::edge()))
+        .shadow_lg()
+        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(gpui::MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+            this.set_hover_account_flyout(*hovered, cx);
+        }));
+
+    for account in &shell.accounts {
+        let key = account.key.clone();
+        let click_key = key.clone();
+        let user_id = account.user_id.to_string();
+        let handle = crate::streamer::id(&user_id);
+        let name = crate::streamer::name(
+            user_id
+                .trim_start_matches('@')
+                .split(':')
+                .next()
+                .unwrap_or(user_id.as_str()),
+        );
+        let name = if name.trim().is_empty() { handle.clone() } else { name };
+        let active = account.active || own.as_deref() == Some(user_id.as_str());
+        let picture = looks::read(user_id.as_str()).picture;
+        let fallback = name.clone();
+        col = col.child(
+            div()
+                .id(gpui::SharedString::from(format!("account-option-{key}")))
+                .w_full()
+                .min_h(px(36.0))
+                .px(px(8.0))
+                .py(px(6.0))
+                .rounded(px(theme::RADIUS))
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .cursor_pointer()
+                .when(active, |d| d.bg(rgba(theme::bg_selected())))
+                .hover(|s| s.bg(rgba(theme::bg_hover())))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.user_panel_open = false;
+                    this.reset_account_flyout();
+                    cx.notify();
+                    cx.emit(crate::shell::AccountEvent::Switch(click_key.clone()));
+                }))
+                .child(avatar(picture, &fallback, 28.0, None))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(0.85 * theme::REM))
+                                .text_color(rgb(theme::text()))
+                                .child(name.clone())
+                                .e2e("span", "account-name")
+                                .text(name.clone()),
+                        )
+                        .child(
+                            div()
+                                .truncate()
+                                .text_size(px(0.78 * theme::REM))
+                                .text_color(rgb(theme::text_muted()))
+                                .child(handle.clone())
+                                .e2e("span", "account-handle")
+                                .text(handle.clone()),
+                        ),
+                )
+                .when(active, |d| d.child(icon("check", 14.0).text_color(rgb(theme::accent_strong()))))
+                .e2e("button", if active { "account-option active" } else { "account-option" })
+                .attr("id", format!("account-option-{key}"))
+                .attr("title", handle.clone())
+                .attr("data-key", key.clone()),
+        );
+    }
+
+    // A separator, then "Add Account".
+    col = col.child(div().w_full().h(px(1.0)).my(px(2.0)).bg(rgba(theme::bg_hover())));
+    col = col.child(
+        div()
+            .id("account-add")
+            .w_full()
+            .min_h(px(32.0))
+            .px(px(8.0))
+            .py(px(6.0))
+            .rounded(px(theme::RADIUS))
+            .flex()
+            .items_center()
+            .gap(px(10.0))
+            .cursor_pointer()
+            .hover(|s| s.bg(rgba(theme::bg_hover())))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.user_panel_open = false;
+                this.reset_account_flyout();
+                cx.notify();
+                cx.emit(crate::shell::AccountEvent::Add);
+            }))
+            .child(icon("user-plus", 16.0).text_color(rgb(theme::text_muted())))
+            .child(
+                div()
+                    .flex_1()
+                    .truncate()
+                    .text_size(px(0.85 * theme::REM))
+                    .text_color(rgb(theme::text()))
+                    .child(ts("Add Account"))
+                    .e2e("span", "action-label")
+                    .text(ts("Add Account")),
+            )
+            .e2e("button", "account-add")
+            .attr("id", "account-add")
+            .attr("title", ts("Add Account")),
+    );
+
+    col.e2e("div", "account-flyout")
+        .attr("id", "account-flyout")
+        .into_any_element()
+}
+
 impl Shell {
     /// The footer chip's menu: your profile and its editors, the accounts on
     /// this device, sign out.
     pub fn open_account_menu(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
         self.user_panel_open = false;
+        self.reset_account_flyout();
         use crate::view_model::menu::{MenuTarget, account_menu};
         let Some(own) = self.session.as_ref().and_then(|s| s.user_id()) else {
             return;

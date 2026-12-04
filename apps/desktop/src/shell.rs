@@ -185,6 +185,12 @@ pub struct Shell {
     pub card: Option<Entity<ProfileCard>>,
     /// Whether the bottom-left user profile pill is expanded inline into a taller card.
     pub user_panel_open: bool,
+    /// Whether the account-switcher flyout beside "Switch Account" is showing (hover, #684).
+    pub account_flyout_open: bool,
+    /// The pointer is over the "Switch Account" row (keeps the flyout open).
+    hover_switch_account: bool,
+    /// The pointer is over the account flyout itself (keeps the flyout open).
+    hover_account_flyout: bool,
     /// Where the last menu opened, for what it opens in its place.
     pub menu_at: gpui::Point<gpui::Pixels>,
     /// The open room's member list.
@@ -613,6 +619,9 @@ impl Shell {
             picker: None,
             card: None,
             user_panel_open: false,
+            account_flyout_open: false,
+            hover_switch_account: false,
+            hover_account_flyout: false,
             menu_at: gpui::Point::default(),
             members: None,
             members_open: true,
@@ -943,6 +952,9 @@ impl Shell {
         if self.user_panel_open {
             self.menu = None;
         }
+        if !self.user_panel_open {
+            self.reset_account_flyout();
+        }
         cx.notify();
     }
 
@@ -950,8 +962,34 @@ impl Shell {
     pub fn close_user_panel(&mut self, cx: &mut Context<Self>) {
         if self.user_panel_open {
             self.user_panel_open = false;
+            self.reset_account_flyout();
             cx.notify();
         }
+    }
+
+    /// Clears the account-switcher hover flyout (#684).
+    pub fn reset_account_flyout(&mut self) {
+        self.account_flyout_open = false;
+        self.hover_switch_account = false;
+        self.hover_account_flyout = false;
+    }
+
+    /// Recomputes whether the account flyout shows from pointer hover (#684).
+    pub fn update_account_flyout(&mut self, cx: &mut Context<Self>) {
+        self.account_flyout_open = self.hover_switch_account || self.hover_account_flyout;
+        cx.notify();
+    }
+
+    /// Pointer entered/left the "Switch Account" row.
+    pub fn set_hover_switch_account(&mut self, hovered: bool, cx: &mut Context<Self>) {
+        self.hover_switch_account = hovered;
+        self.update_account_flyout(cx);
+    }
+
+    /// Pointer entered/left the account flyout.
+    pub fn set_hover_account_flyout(&mut self, hovered: bool, cx: &mut Context<Self>) {
+        self.hover_account_flyout = hovered;
+        self.update_account_flyout(cx);
     }
 
     /// Opens Settings, on the page `focus` asks for.
@@ -2343,6 +2381,119 @@ mod widget_tests {
         assert!(actions.contains(&"Set Status".to_owned()), "Set Status in {actions:?}");
         assert!(actions.contains(&"Switch Account".to_owned()), "Switch Account in {actions:?}");
         assert!(actions.contains(&"Sign Out".to_owned()), "Sign Out in {actions:?}");
+    }
+
+    /// Issue #684: the popover card is tall enough to hold everything (Sign Out
+    /// not clipped), and hovering Switch Account shows the account switcher.
+    #[gpui::test]
+    fn user_panel_contains_sign_out_and_shows_accounts_on_hover(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, seeded());
+        shell.update(cx, |s, cx| {
+            s.accounts = vec![
+                morpheus_core::SavedAccount {
+                    key: String::new(),
+                    user_id: OwnedUserId::try_from("@alice:x").expect("user"),
+                    homeserver: "https://x".into(),
+                    active: true,
+                },
+                morpheus_core::SavedAccount {
+                    key: "accounts/1".into(),
+                    user_id: OwnedUserId::try_from("@bob:x").expect("user"),
+                    homeserver: "https://x".into(),
+                    active: false,
+                },
+            ];
+            cx.notify();
+        });
+        redraw(cx);
+
+        // Click `.profile-chip` to open the popover.
+        click(cx, ".profile-chip");
+        assert!(shell.read_with(cx, |s, _| s.user_panel_open));
+        assert_eq!(query(".user-panel-expanded").len(), 1, "popover opens");
+        redraw(cx);
+
+        // Issue A: `.user-panel-expanded` fully encloses `.panel-sign-out`
+        // (the card's bottom is at or below Sign Out's bottom).
+        let card = e2e::query_bounds(".user-panel-expanded").expect("card bounds");
+        let sign_out = e2e::query_bounds(".panel-sign-out").expect("sign out bounds");
+        assert!(
+            card.y + card.h >= sign_out.y + sign_out.h - 0.5,
+            "Sign Out clipped by card bottom: card {card:?}, sign out {sign_out:?}"
+        );
+
+        // Issue B: hover `#panel-switch-account`; account options appear.
+        let (_, (x, y)) = query("#panel-switch-account")
+            .into_iter()
+            .next()
+            .expect("switch account button");
+        cx.simulate_mouse_move(point(px(x), px(y)), None, Modifiers::none());
+        redraw(cx);
+
+        assert!(
+            !query(".account-flyout").is_empty(),
+            "account switcher flyout appears on hover"
+        );
+        let options = texts(".account-flyout");
+        let listed = options.join("\n");
+        assert!(listed.contains("alice"), "alice listed in {listed:?}");
+        assert!(listed.contains("@alice:x"), "handle listed in {listed:?}");
+        assert!(listed.contains("bob"), "bob listed in {listed:?}");
+        assert!(listed.contains("@bob:x"), "handle listed in {listed:?}");
+        assert!(
+            listed.contains("Add Account"),
+            "Add Account option in {listed:?}"
+        );
+        // Accounts can be picked directly; "Add Account" is a real option.
+        assert_eq!(query(".account-flyout .account-option").len(), 2);
+        assert_eq!(query(".account-flyout .account-add").len(), 1);
+    }
+
+    /// Clicking an account in the hover flyout switches to it (#684).
+    #[gpui::test]
+    fn user_panel_account_flyout_switches_account(cx: &mut TestAppContext) {
+        let (shell, cx) = open(cx, seeded());
+        shell.update(cx, |s, cx| {
+            s.accounts = vec![
+                morpheus_core::SavedAccount {
+                    key: String::new(),
+                    user_id: OwnedUserId::try_from("@alice:x").expect("user"),
+                    homeserver: "https://x".into(),
+                    active: true,
+                },
+                morpheus_core::SavedAccount {
+                    key: "accounts/1".into(),
+                    user_id: OwnedUserId::try_from("@bob:x").expect("user"),
+                    homeserver: "https://x".into(),
+                    active: false,
+                },
+            ];
+            cx.notify();
+        });
+        let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = events.clone();
+        let _sub = cx.update(|_, app| {
+            app.subscribe(&shell, move |_, event: &AccountEvent, _| {
+                seen.lock().expect("lock").push(event.clone());
+            })
+        });
+        redraw(cx);
+
+        click(cx, ".profile-chip");
+        let (_, (x, y)) = query("#panel-switch-account")
+            .into_iter()
+            .next()
+            .expect("switch account button");
+        cx.simulate_mouse_move(point(px(x), px(y)), None, Modifiers::none());
+        redraw(cx);
+        assert_eq!(query(".account-flyout .account-option").len(), 2);
+
+        click(cx, ".account-flyout .account-option[data-key=\"accounts/1\"]");
+        let events = events.lock().expect("lock").clone();
+        assert!(
+            events.iter().any(|e| matches!(e, AccountEvent::Switch(k) if k == "accounts/1")),
+            "switch to accounts/1 emitted, got {events:?}"
+        );
     }
 
     #[gpui::test]
