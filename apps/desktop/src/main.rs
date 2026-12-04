@@ -150,7 +150,7 @@ pub fn heap_now() -> (u64, u64) {
 }
 
 use gpui::{
-    App, Application, AssetSource, Bounds, Context, Entity, IntoElement, Render, SharedString,
+    App, Application, AssetSource, Bounds, Context, Div, Entity, IntoElement, Render, SharedString,
     Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size, svg,
 };
 use morpheus_core::Core;
@@ -319,6 +319,15 @@ impl Root {
             },
         )
         .detach();
+        let mut was_ready = shell.read(cx).ready;
+        cx.observe(&shell, move |_, shell, cx| {
+            let ready = shell.read(cx).ready;
+            if ready != was_ready {
+                was_ready = ready;
+                cx.notify();
+            }
+        })
+        .detach();
         // The accounts on this device, for the account menu.
         let listing = self.core.accounts();
         let target = shell.clone();
@@ -379,6 +388,24 @@ impl Root {
     }
 }
 impl Root {
+    fn splash(window: &mut Window, base: Div) -> Div {
+        base.child(chrome::window_bar(window)).child(
+            div()
+                .flex_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    svg()
+                        .path("logo.svg")
+                        .size(px(160.0))
+                        .text_color(rgb(theme::accent()))
+                        .e2e("svg", "splash-logo"),
+                )
+                .e2e("div", "splash"),
+        )
+    }
+
     /// Run `f` on the shell, when signed in.
     fn with_shell(
         &mut self,
@@ -427,25 +454,17 @@ impl Render for Root {
         e2e::frame(
             match &self.screen {
                 // The logo, no name.
-                Screen::Splash => base.child(chrome::window_bar(window)).child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            svg()
-                                .path("logo.svg")
-                                .size(px(160.0))
-                                .text_color(rgb(theme::accent()))
-                                .e2e("svg", "splash-logo"),
-                        )
-                        .e2e("div", "splash"),
-                ),
+                Screen::Splash => Self::splash(window, base),
                 Screen::Login(login) => base
                     .child(chrome::window_bar(window))
                     .child(div().flex_1().min_h_0().child(login.clone())),
-                Screen::Rooms(rooms) => base.child(div().flex_1().min_h_0().child(rooms.clone())),
+                Screen::Rooms(rooms) => {
+                    if !rooms.read(cx).ready {
+                        Self::splash(window, base)
+                    } else {
+                        base.child(div().flex_1().min_h_0().child(rooms.clone()))
+                    }
+                }
             }
             .child(chrome::resize_edges(window))
             .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, window, cx| {

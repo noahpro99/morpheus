@@ -99,6 +99,8 @@ pub(crate) fn open_external(url: &str, cx: &mut gpui::App) {
 pub struct Shell {
     /// Absent only in widget tests, which feed `rooms` themselves.
     pub session: Option<Session>,
+    /// Whether initial room sync is ready (initial rooms and servers populated).
+    pub ready: bool,
     /// The sync cannot reach the server: the offline bar is up (`offline.rs`).
     pub offline: bool,
     pub rooms: Vec<RoomSummary>,
@@ -326,6 +328,11 @@ impl Shell {
         let subscribed = session.room_list();
         cx.spawn(async move |this, cx| {
             let Ok(mut updates) = subscribed.await else {
+                this.update(cx, |this, cx| {
+                    this.ready = true;
+                    cx.notify();
+                })
+                .ok();
                 return;
             };
             while let Some(diffs) = updates.next().await {
@@ -334,6 +341,7 @@ impl Shell {
                         for diff in diffs {
                             apply(&mut this.rooms, diff);
                         }
+                        this.ready = true;
                         crate::model::adopt_children(&mut this.rooms);
                         this.forget_confirmed_leaves();
                         this.share_servers_with_card(cx);
@@ -352,6 +360,20 @@ impl Shell {
                     break;
                 }
             }
+        })
+        .detach();
+        // Fallback safety timeout so fresh accounts or empty room lists aren't stuck on splash.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(1500))
+                .await;
+            this.update(cx, |this, cx| {
+                if !this.ready {
+                    this.ready = true;
+                    cx.notify();
+                }
+            })
+            .ok();
         })
         .detach();
         let profile = session.own_profile();
@@ -582,8 +604,10 @@ impl Shell {
 
     /// A shell with no account behind it, for widget tests.
     pub fn bare(session: Option<Session>) -> Self {
+        let ready = session.is_none();
         Self {
             session,
+            ready,
             offline: false,
             rooms: Vec::new(),
             scope: Scope::default(),
@@ -2305,6 +2329,12 @@ mod tests {
         assert_eq!(names, ["c", "b"]);
         apply(&mut rooms, VectorDiff::Clear);
         assert!(rooms.is_empty());
+    }
+
+    #[test]
+    fn bare_shell_without_session_is_ready_immediately() {
+        let shell = Shell::bare(None);
+        assert!(shell.ready, "bare shell without session is marked ready for tests");
     }
 }
 

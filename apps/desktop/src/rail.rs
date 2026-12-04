@@ -210,8 +210,8 @@ impl Badge {
             let badge_bg = if self.in_call {
                 theme::green()
             } else {
-                0x000000
-            }; // fixed: a call is going on, no one in it
+                0x000000 // fixed: a call is going on, no one in it
+            };
             button = button.child(
                 div()
                     .absolute()
