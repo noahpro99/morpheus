@@ -1248,6 +1248,7 @@ fn tool_button(
         .hover(|s| s.bg(rgba(theme::bg_hover())).text_color(rgb(theme::text())))
         .child(glyph)
         .on_click(on_click)
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .tip(title.to_owned())
         .e2e("button", classes)
         .attr("title", title)
@@ -1366,6 +1367,13 @@ impl Render for Composer {
             .bg(theme::fill_elevated())
             .text_size(rem(1.0))
             .line_height(relative(theme::LINE_HEIGHT))
+            .cursor_text()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    this.input.read(cx).focus(window);
+                }),
+            )
             .child(slot(attach))
             .child(self.input_box(label_w.map_or(0.0, |w| w + 6.0)))
             .children(vim_label.map(|label| {
@@ -1408,7 +1416,8 @@ impl Render for Composer {
         }
         footer = footer.child(
             row.e2e("div", "composer-row")
-                .attr("radius", theme::radius_attr(theme::BAR_R)),
+                .attr("radius", theme::radius_attr(theme::BAR_R))
+                .attr("cursor", "text"),
         );
         if let Some(popup) = self.autocomplete_el(cx) {
             footer = footer.child(popup);
@@ -1520,6 +1529,34 @@ mod tests {
         let _ = cx;
         let placeholder = e2e::query_attr(".composer .composer-input", "placeholder");
         assert_eq!(placeholder.as_deref(), Some(ts("Message #general")));
+    }
+
+    #[gpui::test]
+    fn clicking_composer_row_has_cursor_text_and_focuses_input(cx: &mut TestAppContext) {
+        let (_composer, cx) = open(cx);
+        assert_eq!(
+            e2e::query_attr(".composer-row", "cursor").as_deref(),
+            Some("text"),
+            "composer row has cursor=text"
+        );
+        assert_eq!(
+            query(".composer-input[data-focused]").len(),
+            0,
+            "initially unfocused"
+        );
+
+        let row_bounds = e2e::query_bounds(".composer-row").expect("row bounds");
+        cx.simulate_click(
+            point(px(row_bounds.x + 2.0), px(row_bounds.y + 2.0)),
+            gpui::Modifiers::none(),
+        );
+        redraw(cx);
+
+        assert_eq!(
+            query(".composer-input[data-focused]").len(),
+            1,
+            "clicking in composer row focuses the input"
+        );
     }
 
     #[gpui::test]
