@@ -1,14 +1,18 @@
 package dev.morpheus.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +55,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     var busy by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var choices by remember { mutableStateOf(app.morpheus.lockTimeoutChoices()) }
+    var menuExpanded by remember { mutableStateOf(false) }
     var customOpen by remember { mutableStateOf(false) }
     var number by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("minutes") }
@@ -182,18 +187,71 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"),
         Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
     )
-    Column(Modifier.testTag("lock-timeouts")) {
-        for (choice in choices) {
-            val custom = choice.key == "custom"
-            ChoiceRow(choice.label, choice.selected || (custom && customOpen), "lock-timeout-${choice.key}") {
-                if (custom) customOpen = true else try {
-                    app.morpheus.setLockTimeout(choice.key); choices = app.morpheus.lockTimeoutChoices(); customOpen = false
-                } catch (e: Exception) { problem(e) }
+    val selectedChoice = choices.firstOrNull { it.selected }
+    val currentLabel = if (customOpen || selectedChoice?.key == "custom") {
+        choices.firstOrNull { it.key == "custom" }?.label ?: t("Custom")
+    } else {
+        selectedChoice?.label ?: t("Immediately")
+    }
+    Box(Modifier.padding(horizontal = Space.lg).padding(top = Space.sm).testTag("lock-timeouts")) {
+        OutlinedButton(
+            onClick = { menuExpanded = !menuExpanded },
+            modifier = Modifier.fillMaxWidth().testTag("lock-timeout-selector"),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    currentLabel,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                GlyphIcon(
+                    if (menuExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
+                    size = 20.dp,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            modifier = Modifier.testTag("lock-timeout-menu"),
+        ) {
+            for (choice in choices) {
+                val custom = choice.key == "custom"
+                val isSelected = if (custom) customOpen || choice.selected else (!customOpen && choice.selected)
+                DropdownMenuItem(
+                    text = { Text(choice.label) },
+                    onClick = {
+                        menuExpanded = false
+                        if (custom) {
+                            customOpen = true
+                        } else {
+                            try {
+                                app.morpheus.setLockTimeout(choice.key)
+                                choices = app.morpheus.lockTimeoutChoices()
+                                customOpen = false
+                            } catch (e: Exception) {
+                                problem(e)
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("lock-timeout-${choice.key}"),
+                    trailingIcon = if (isSelected) {
+                        { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check_fill, size = 20.dp) }
+                    } else null,
+                )
             }
         }
     }
     if (customOpen || choices.any { it.key == "custom" && it.selected }) {
-        Column(Modifier.padding(horizontal = Space.lg).testTag("lock-custom"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        Column(Modifier.padding(horizontal = Space.lg).padding(top = Space.sm).testTag("lock-custom"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             OutlinedTextField(number, { number = it }, Modifier.width(120.dp).testTag("lock-custom-number"), singleLine = true, label = { Text(t("Time")) })
             for (label in listOf("seconds", "minutes", "hours")) ChoiceRow(t(label), unit == label, "lock-unit-$label") { unit = label }
             Button({
