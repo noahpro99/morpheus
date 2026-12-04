@@ -994,7 +994,6 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
     // (A node of its own: a text field merges what it holds into itself, except the parts that merge their own, so the tests and a screen reader find the name.)
     Row(
         Modifier
-            .offset(x = (-6).dp)
             .semantics(mergeDescendants = true) { }
             .testTag(if (title != null) "room-title" else "composer-label"),
         verticalAlignment = Alignment.CenterVertically,

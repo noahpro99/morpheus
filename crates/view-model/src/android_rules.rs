@@ -934,8 +934,8 @@ fn skeleton_rows_match_the_real_row_shape_and_build_up_bottom_up() {
 }
 
 /// #692: the composer's picture and lock sit with the text's start. They live in the floating label,
-/// which floats up and gets small on the Material You motion curve (#502), and the whole label is offset
-/// slightly left so its icons align with where the input text begins. The same labelled field is used in a thread.
+/// which floats up and gets small on the Material You motion curve (#502), sitting directly above the
+/// input text with their left edges flush and aligned. The same labelled field is used in a thread.
 #[test]
 fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
     let room = kotlin_source("ui/RoomScreen.kt");
@@ -948,10 +948,10 @@ fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
         "the picture/lock/name row is the TextField's floating label (#502, #692): {composer}"
     );
 
-    // Offset left so the icons align with where the input text begins.
+    // No hand-written offsets pulling the label off the text's natural start alignment (#692).
     assert!(
-        label.contains(".offset(x = (-6).dp)") || label.contains("offset(x ="),
-        "the label is shifted left to align with the text start (#692): {label}"
+        !label.contains("Modifier.offset") && !label.contains(".offset("),
+        "no offset pulling the floating label away from the input text's start (#692): {label}"
     );
 
     // One row of icons on the text's line: centred vertically, spaced by the shared gap.
