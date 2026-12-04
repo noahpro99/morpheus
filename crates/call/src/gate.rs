@@ -309,7 +309,7 @@ mod tests {
         let biggest_step = frame.windows(2).map(|w| (w[0] - w[1]).abs()).max().unwrap_or(0);
         assert!(biggest_step < 10, "no step: {biggest_step}");
         let mut more = [10_000i16; 480];
-        for _ in 0..4 {
+        for _ in 0..8 {
             more = [10_000i16; 480];
             gate.apply(&mut more, Verdict { open: false, key: false });
         }

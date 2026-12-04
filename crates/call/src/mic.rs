@@ -1533,8 +1533,6 @@ const MAX_BEHIND: usize = 8 * FRAME;
 /// What the mic test's queue keeps at its lowest, against the microphone's
 /// frames and the speaker's callbacks not taking turns evenly (60 ms).
 const FLOOR: usize = 6 * FRAME;
-/// Callbacks over which the lowest is taken (about half a second).
-const WINDOW: usize = 50;
 
 /// The mic test's sound, 48 kHz mono, read out at a speaker's rate.
 struct Playback {
@@ -1547,14 +1545,12 @@ struct Playback {
     counters: Arc<Counters>,
     /// Playing (else waiting for [`PREFILL`]).
     playing: bool,
-    /// The least left in the queue after a callback, over the last [`WINDOW`]
-    /// callbacks: what it holds beyond [`FLOOR`] is only lateness.
-    low: usize,
-    pulls: usize,
     /// Last played sample, decayed during momentary underruns.
     last_sample: f32,
     /// Consecutive callbacks that ran out of samples.
     underrun_pulls: usize,
+    /// Fractional samples trimmed via clock drift.
+    trimmed_drift: f64,
 }
 
 impl Playback {
@@ -1566,10 +1562,9 @@ impl Playback {
             out: Vec::new(),
             counters: Arc::default(),
             playing: false,
-            low: usize::MAX,
-            pulls: 0,
             last_sample: 0.0,
             underrun_pulls: 0,
+            trimmed_drift: 0.0,
         }
     }
 
@@ -1598,8 +1593,26 @@ impl Playback {
             self.counters.loop_queue.fetch_add(queue.len() as u64, Ordering::Relaxed);
             self.counters.loop_pulls.fetch_add(1, Ordering::Relaxed);
         }
+        // Smooth clock drift resampling: if the queue is running high (over target),
+        // temporarily increase the step by a subtle factor (* 1.002) so the queue
+        // gently catches up without skipping audio samples. If running low,
+        // temporarily decrease the step (* 0.998) so it gently fills back up (#711).
+        let remaining = queue.len().saturating_sub(frames);
+        let drift = if remaining > MAX_BEHIND {
+            1.005
+        } else if remaining > FLOOR + FRAME / 2 {
+            1.002
+        } else if remaining < FRAME {
+            0.995
+        } else if remaining < 2 * FRAME {
+            0.998
+        } else {
+            1.0
+        };
+        let step = self.step * drift;
+
         // What this callback reads, and the sample after it.
-        let needed = (self.pos + frames as f64 * self.step).ceil() as usize + 1;
+        let needed = (self.pos + frames as f64 * step).ceil() as usize + 1;
         if !self.playing {
             if queue.len() < needed + PREFILL {
                 return &self.out;
@@ -1626,7 +1639,7 @@ impl Playback {
             let s = a + (b - a) * (self.pos - at as f64) as f32;
             *out = s;
             self.last_sample = s;
-            self.pos += self.step;
+            self.pos += step;
         }
         let used = (self.pos as usize).min(queue.len());
         queue.drain(..used);
@@ -1643,23 +1656,14 @@ impl Playback {
             self.pos -= used as f64;
             self.underrun_pulls = 0;
         }
-        // The queue stays at whatever it held when it started (the two
-        // clocks run alike): what it never needed is cut, at most once per
-        // window, gently trimming only if well over 60 ms behind.
-        // Rather than draining raw samples abruptly (which creates
-        // step-discontinuity clicks), gently advance the read position
-        // so the queue naturally re-balances on the next callback.
-        if self.playing {
-            self.low = self.low.min(queue.len());
-            self.pulls += 1;
-            if self.pulls >= WINDOW {
-                if self.low > FLOOR + FRAME / 2 {
-                    let late = (self.low - FLOOR).min(FRAME / 2);
-                    self.pos += late as f64;
-                    self.counters.trimmed.fetch_add(late as u64, Ordering::Relaxed);
-                }
-                self.low = usize::MAX;
-                self.pulls = 0;
+        if self.playing && drift > 1.0 {
+            self.trimmed_drift += (step - self.step) * frames as f64;
+            let whole = self.trimmed_drift as u64;
+            if whole > 0 {
+                self.counters
+                    .trimmed
+                    .fetch_add(whole, Ordering::Relaxed);
+                self.trimmed_drift -= whole as f64;
             }
         }
         self.counters
@@ -2627,9 +2631,97 @@ mod flow {
             }
             let _ = playback.pull(FRAME);
         }
-        // Over WINDOW callbacks, it should have gently trimmed FRAME / 2 (240 samples), NOT dumped down to 15 ms!
+        // Over callbacks with queue level high, it should have gently trimmed excess via clock drift
         let trimmed = counters.trimmed.load(Ordering::Relaxed);
-        assert_eq!(trimmed, (FRAME / 2) as u64, "gently trimmed exactly FRAME / 2");
+        assert!(trimmed > 0, "gently trimmed excess via clock drift: {trimmed}");
+    }
+
+    /// Tests that dynamic clock drift resampling does not produce step
+    /// discontinuities (clicks/pops) in the audio waveform (#711).
+    #[test]
+    fn queue_drift_does_not_produce_step_discontinuities() {
+        let queue: Arc<Mutex<VecDeque<f32>>> = Arc::default();
+        let counters = Arc::new(Counters::default());
+        let mut playback = Playback::new(queue.clone(), SAMPLE_RATE).counting(counters.clone());
+
+        // Fill queue with a continuous 440 Hz test tone at full scale
+        let mut phase = 0.0f32;
+        let tone_step = 440.0 * std::f32::consts::TAU / SAMPLE_RATE as f32;
+        let gen_tone = |phase: &mut f32, n: usize| -> Vec<f32> {
+            (0..n)
+                .map(|_| {
+                    *phase = (*phase + tone_step) % std::f32::consts::TAU;
+                    phase.sin() * 0.8
+                })
+                .collect()
+        };
+
+        // 1. Test high-queue drift: queue held at 80 ms (8 * FRAME)
+        {
+            let mut q = queue.lock().unwrap();
+            q.extend(gen_tone(&mut phase, 8 * FRAME));
+        }
+        let _ = playback.pull(FRAME);
+        assert!(playback.playing);
+
+        let mut prev_sample: Option<f32> = None;
+        let mut max_step_high = 0.0f32;
+        for _ in 0..60 {
+            {
+                let mut q = queue.lock().unwrap();
+                while q.len() < 8 * FRAME {
+                    q.extend(gen_tone(&mut phase, FRAME));
+                }
+            }
+            let out = playback.pull(FRAME);
+            for &s in out {
+                if let Some(prev) = prev_sample {
+                    let diff = (s - prev).abs();
+                    if diff > max_step_high {
+                        max_step_high = diff;
+                    }
+                }
+                prev_sample = Some(s);
+            }
+        }
+
+        // For a 440 Hz sine wave at amplitude 0.8 at 48 kHz, the maximum
+        // step between continuous samples is ~0.8 * 440 * TAU / 48000 ≈ 0.046.
+        // With clock drift (* 1.002 or * 1.005), the step is slightly scaled (~0.0463),
+        // completely free of step discontinuities (an abrupt sample jump would exceed 1.0).
+        eprintln!("max step during high-queue drift: {max_step_high:.5}");
+        assert!(
+            max_step_high < 0.06,
+            "step discontinuity detected during high-queue drift: {max_step_high}"
+        );
+        let trimmed = counters.trimmed.load(Ordering::Relaxed);
+        assert!(trimmed > 0, "trimmed excess via clock drift: {trimmed}");
+
+        // 2. Test low-queue drift: queue held below 2 * FRAME
+        let mut max_step_low = 0.0f32;
+        for _ in 0..60 {
+            {
+                let mut q = queue.lock().unwrap();
+                while q.len() < FRAME + FRAME / 2 {
+                    q.extend(gen_tone(&mut phase, FRAME / 2));
+                }
+            }
+            let out = playback.pull(FRAME / 2);
+            for &s in out {
+                if let Some(prev) = prev_sample {
+                    let diff = (s - prev).abs();
+                    if diff > max_step_low {
+                        max_step_low = diff;
+                    }
+                }
+                prev_sample = Some(s);
+            }
+        }
+        eprintln!("max step during low-queue drift: {max_step_low:.5}");
+        assert!(
+            max_step_low < 0.06,
+            "step discontinuity detected during low-queue drift: {max_step_low}"
+        );
     }
 
     /// The real microphone (and speaker, played silently) for 10 s, as the
