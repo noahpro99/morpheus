@@ -93,6 +93,7 @@ fun TopBar(
     onTitle: (() -> Unit)? = null,
     titleStyle: androidx.compose.ui.text.TextStyle? = null,
     container: Color = Color.Unspecified,
+    navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val fill = if (container == Color.Unspecified) MaterialTheme.colorScheme.background else container
@@ -112,6 +113,7 @@ fun TopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
             },
+            navigationIcon = navigationIcon,
             actions = actions,
             windowInsets = WindowInsets(0),
             colors = TopAppBarDefaults.topAppBarColors(

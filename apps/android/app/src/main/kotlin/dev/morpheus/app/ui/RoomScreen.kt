@@ -50,6 +50,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -177,8 +178,10 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
 
     // Opening a chat (a tap or a swipe) never focuses the message box or raises the keyboard (#480); a tap on the box does.
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    androidx.activity.compose.BackHandler(enabled = thread != null) { thread = null }
     BackHandler(enabled = active) {
         when {
+            thread != null -> thread = null
             searching -> searching = false
             info -> info = false
             selection.active -> selection.clear()
@@ -202,9 +205,23 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             if (id.isNotEmpty()) model.jumpTo(id)
         } }
         else if (info) SwipeBack(Modifier.fillMaxSize()) { RoomInfo(app, model, room, title) { info = false } }
-        else if (thread == null) RoomPages(app, room, threadRoot == null, isDm) { ScreenScaffold(if (threadRoot == null) "room-screen" else "thread-screen", {
+        else if (thread != null) {
+            Box(Modifier.fillMaxSize().testTag("thread-panel")) { RoomScreen(app, room, thread, onClose = { thread = null }) }
+        }
+        else RoomPages(app, room, threadRoot == null, isDm) { ScreenScaffold(if (threadRoot == null) "room-screen" else "thread-screen", {
             // A chat has no top bar (#502): its name is the composer's label and its buttons are the row above the composer. A thread keeps a title.
-            if (threadRoot != null) TopBar(t("Thread"), titleTag = "thread-title")
+            if (threadRoot != null) TopBar(
+                t("Thread"),
+                titleTag = "thread-title",
+                navigationIcon = {
+                    IconButton(onClick = {
+                        thread = null
+                        onClose()
+                    }) {
+                        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_arrow_back)
+                    }
+                },
+            )
         }) { inner -> Column(Modifier.fillMaxSize().padding(inner)) {
             androidx.compose.runtime.CompositionLocalProvider(LocalProfileRoom provides room.id, LocalSelection provides selection) {
             Timeline(
@@ -314,9 +331,6 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
         viewing?.let { shown ->
             val pictures = remember(rows) { rows.filterIsInstance<TimelineRow.Message>().mapNotNull { (it.message.body as? MessageBody.Image)?.image?.media } }
             PictureViewer(pictures.ifEmpty { listOf(shown) }, pictures.indexOfFirst { it.key() == shown.key() }.coerceAtLeast(0)) { viewing = null }
-        }
-        thread?.let { root ->
-            Box(Modifier.fillMaxSize().testTag("thread-panel")) { RoomScreen(app, room, root) { thread = null } }
         }
     }
 }
@@ -941,12 +955,12 @@ private fun Composer(
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
-        Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).testTag("composer-field"), verticalAlignment = Alignment.Bottom) {
-        IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, Modifier.padding(start = inset, bottom = inset), tint = hint)
+        Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
+        IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, Modifier.padding(start = inset), tint = hint)
         androidx.compose.material3.TextField(
             field, { field = it },
             Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
-                .padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                .padding(start = 8.dp, end = 4.dp),
             interactionSource = touches,
             // The chat's name is the placeholder, and floats above what is typed (#502, #692): a lock before it when encrypted, a # for a channel that is not.
             // The whole label is shifted left to align with where the text starts.
@@ -967,7 +981,7 @@ private fun Composer(
         androidx.compose.material3.IconButton(
             // The panel takes the keyboard's place (the keyboard goes, the panel is as tall as it was); the box again brings the keyboard back.
             { if (panel) { panel = false; keyboard?.show() } else { panel = true; keyboard?.hide() } },
-            Modifier.padding(end = inset, bottom = inset).size(Size.target).semantics { contentDescription = t("Emoji") }.testTag("emoji-button"),
+            Modifier.padding(end = inset).size(Size.target).semantics { contentDescription = t("Emoji") }.testTag("emoji-button"),
         ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood, tint = hint) }
         }
         }
