@@ -44,7 +44,7 @@ const GIVES_A_TEXT_STYLE: &[&str] = &[
 
 /// `Text(` calls right without a style anywhere else: (file, the line's code, why).
 const TEXT_WITHOUT_STYLE_IN: &[(&str, &str, &str)] = &[
-    ("ui/RoomScreen.kt", "Text(title ?: t(\"Message\")", "the composer's placeholder: the TextField gives it the field's text style, and an explicit style would stop it matching the input"),
+    ("ui/RoomScreen.kt", "Text(title ?: t(\"Message\")", "the composer's label: the TextField gives it a style that animates between the field text and the floating label, and an explicit style would stop the shrink"),
 ];
 
 /// Files where emoji or symbol characters are right: (file, the text, why).
@@ -933,28 +933,28 @@ fn skeleton_rows_match_the_real_row_shape_and_build_up_bottom_up() {
     assert!(!servers.contains("padding(top = Space.xl)"), "ServersPane's skeleton columns have no top padding offset (#694): {servers}");
 }
 
-/// #692: the composer's picture and lock start where the typed text starts. They live in the field's
-/// placeholder, which Material 3 places with the text's own padding, instead of in a floating label
-/// whose own inset and shrink move them off the input's left margin and baseline while typing. The
-/// same labelled field is used in a thread, so its placeholder aligns the same way as the chat's.
+/// #692: the composer's picture and lock sit with the text's start. They live in the floating label,
+/// which floats up and gets small on the Material You motion curve (#502), and the whole label is offset
+/// slightly left so its icons align with where the input text begins. The same labelled field is used in a thread.
 #[test]
 fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
     let room = kotlin_source("ui/RoomScreen.kt");
     let composer = composable_body(&room, "Composer");
     let label = composable_body(&room, "ChatLabel");
 
-    // The icon row is the field's placeholder: M3 gives the placeholder the text's exact start padding.
+    // The icon row is the field's floating label: moves up and shrinks on the Material You curve (#502, #692).
     assert!(
-        composer.contains("placeholder = { ChatLabel("),
-        "the picture/lock/name row must be the TextField's placeholder so it starts where the text starts (#692): {composer}"
-    );
-    assert!(
-        !composer.contains("label = { ChatLabel("),
-        "a floating M3 label offsets the icons from the input and jumps while typing (#692): {composer}"
+        composer.contains("label = { ChatLabel("),
+        "the picture/lock/name row is the TextField's floating label (#502, #692): {composer}"
     );
 
-    // One row of icons on the text's line: centred vertically, spaced by the shared gap, no hand-written
-    // offsets that would pull the icons away from the input's left margin (#692).
+    // Offset left so the icons align with where the input text begins.
+    assert!(
+        label.contains(".offset(x = (-6).dp)") || label.contains("offset(x ="),
+        "the label is shifted left to align with the text start (#692): {label}"
+    );
+
+    // One row of icons on the text's line: centred vertically, spaced by the shared gap.
     assert!(
         label.contains("verticalAlignment = Alignment.CenterVertically"),
         "the icons and the name share the input's vertical alignment (#692): {label}"
@@ -963,14 +963,10 @@ fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
         label.contains("horizontalArrangement = Arrangement.spacedBy(Space.xs)"),
         "the icon gaps use the shared Space.xs (#692): {label}"
     );
-    assert!(
-        !label.contains("Modifier.offset") && !label.contains("absoluteOffset"),
-        "no hand-written offsets pull the icons off the text start (#692): {label}"
-    );
 
-    // A thread passes the same title to the composer, so its placeholder/label is the chat's aligned row.
+    // A thread passes the same title to the composer, so its label is the chat's aligned row.
     assert!(
         room.contains("title = title, dm = isDm, encrypted = encrypted, room = listed, server = serverOfRoom"),
-        "the thread composer uses the same labelled placeholder as the chat (#692): {room}"
+        "the thread composer uses the same labelled row as the chat (#692): {room}"
     );
 }

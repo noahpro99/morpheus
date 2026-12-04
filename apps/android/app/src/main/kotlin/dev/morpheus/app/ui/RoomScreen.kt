@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -946,9 +947,9 @@ private fun Composer(
             field, { field = it },
             Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer"),
             interactionSource = touches,
-            // The chat's picture and lock sit at the text's own start, empty or typed: as the field's placeholder rather than a
-            // floating label, whose separate inset and shrink pulled them off the input's left margin and baseline (#692).
-            placeholder = { ChatLabel(title, dm, encrypted, hint, room, server) },
+            // The chat's name is the placeholder, and floats above what is typed (#502, #692): a lock before it when encrypted, a # for a channel that is not.
+            // The whole label is shifted left to align with where the text starts.
+            label = { ChatLabel(title, dm, encrypted, hint, room, server) },
             maxLines = 5,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { doSend() }),
@@ -987,11 +988,18 @@ private fun Composer(
     }
 }
 
-/** The chat's name as the composer's placeholder: a picture or server icon, a lock (open when not encrypted), then the name. */
+/** The chat's name as the composer's floating label (#502, #692): a picture or server icon, a lock (open when not encrypted), then the name. */
 @Composable
 internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Color, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?) {
     // (A node of its own: a text field merges what it holds into itself, except the parts that merge their own, so the tests and a screen reader find the name.)
-    Row(Modifier.semantics(mergeDescendants = true) { }.testTag(if (title != null) "room-title" else "composer-label"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+    Row(
+        Modifier
+            .offset(x = (-6).dp)
+            .semantics(mergeDescendants = true) { }
+            .testTag(if (title != null) "room-title" else "composer-label"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+    ) {
         if (title != null) {
             // The picture (a DM) or the server's squircle (a channel), then a lock or an open lock, then the name; no #.
             Box(Modifier.clearAndSetSemantics { }) {
