@@ -954,13 +954,12 @@ fn room_button(
         let id = room.id.clone();
         div()
             .id(gpui::SharedString::from(format!("room-chat-{}", room.id)))
-            .size(px(20.0))
+            .size(px(24.0))
             .flex_none()
             .flex()
             .items_center()
             .justify_center()
             .rounded(px(theme::RADIUS_SM))
-            .hover(|s| s.bg(gpui::rgba(theme::bg_selected())))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
@@ -968,7 +967,7 @@ fn room_button(
                 this.calls.voice_chat = true;
                 cx.notify();
             }))
-            .child(icon("message-circle", 14.0).text_color(rgb(theme::text())))
+            .child(icon("message-circle", 16.0).text_color(rgb(theme::text())))
             .tip(t("Open chat"))
             .e2e("button", "room-chat-button")
             .attr("title", "Open chat")
