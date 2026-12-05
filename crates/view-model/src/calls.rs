@@ -456,15 +456,23 @@ pub fn media_of(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Card {
     Video(VideoFeed),
-    Person(OwnedUserId),
+    Person {
+        /// The Matrix user ID for this person.
+        user: OwnedUserId,
+        /// A unique key distinguishing this card from other cards for the
+        /// same user (e.g. ``@alice:server#0`` when they have multiple
+        /// sessions in the call).
+        key: String,
+    },
 }
 
 impl Card {
-    /// What a card is known by while focused: its video feed, or its person.
+    /// What a card is known by while focused: its video feed key, or its
+    /// person key.
     pub fn key(&self) -> String {
         match self {
             Card::Video(feed) => feed.key.clone(),
-            Card::Person(user) => user.to_string(),
+            Card::Person { user: _, key } => key.clone(),
         }
     }
 }
@@ -513,10 +521,26 @@ pub fn tiles(
                 })
             }),
     );
-    cards.extend(people.iter().map(|user| match camera(user) {
-        Some(feed) => Card::Video(feed.clone()),
-        None => Card::Person(user.clone()),
-    }));
+    // Person cards with unique keys per participant so that multiple
+    // sessions of the same user are shown as distinct cards.
+    let mut user_count = std::collections::HashMap::new();
+    cards.extend(
+        people
+            .iter()
+            .map(|user| {
+                let n = user_count.entry(user.clone()).or_insert(0usize);
+                let key_str = format!("{user}#*{n}");
+                *n += 1;
+                let cam = camera(user);
+                match cam {
+                    Some(feed) => Card::Video(feed.clone()),
+                    None => Card::Person {
+                        user: user.clone(),
+                        key: key_str,
+                    },
+                }
+            }),
+    );
     // A camera from someone not (yet) listed in the call.
     cards.extend(
         call.video
@@ -1699,10 +1723,11 @@ mod tests {
         let cards = tiles(&c, &[user("bob"), user("carol")], Some(user("alice")));
         let keys: Vec<String> = cards.iter().map(Card::key).collect();
         // The screen, then alice (not listed yet), bob's camera, carol, and
-        // zed's camera (not listed in the call).
+        // zed's camera (not listed in the call). Keys include #*N suffix
+        // to distinguish multiple sessions of the same user.
         assert_eq!(
             keys,
-            ["b/screen", "@alice:x", "b/cam", "@carol:x", "z/cam"]
+            ["b/screen", "@alice:x#*0", "b/cam", "@carol:x#*0", "z/cam"]
         );
     }
 
@@ -1724,14 +1749,23 @@ mod tests {
 
     #[test]
     fn focus_toggles_and_forgets_cards_gone() {
-        let cards = vec![Card::Person(user("alice")), Card::Person(user("bob"))];
-        let focus = toggled_focus(&None, "@bob:x");
-        assert_eq!(focus.as_deref(), Some("@bob:x"));
-        assert_eq!(focused_card(&focus, &cards).as_deref(), Some("@bob:x"));
-        assert_eq!(toggled_focus(&focus, "@bob:x"), None);
+        let cards = vec![
+            Card::Person {
+                user: user("alice"),
+                key: "@alice:x#0".into(),
+            },
+            Card::Person {
+                user: user("bob"),
+                key: "@bob:x#0".into(),
+            },
+        ];
+        let focus = toggled_focus(&None, "@bob:x#0");
+        assert_eq!(focus.as_deref(), Some("@bob:x#0"));
+        assert_eq!(focused_card(&focus, &cards).as_deref(), Some("@bob:x#0"));
+        assert_eq!(toggled_focus(&focus, "@bob:x#0"), None);
         assert_eq!(
-            toggled_focus(&focus, "@alice:x").as_deref(),
-            Some("@alice:x")
+            toggled_focus(&focus, "@alice:x#0").as_deref(),
+            Some("@alice:x#0")
         );
         assert_eq!(focused_card(&Some("@gone:x".into()), &cards), None);
     }

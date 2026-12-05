@@ -268,15 +268,9 @@ fn member_state_key(user_id: OwnedUserId, device_id: &str) -> CallMemberStateKey
     CallMemberStateKey::new(user_id, Some(format!("{device_id}_m.call")), true)
 }
 
-/// Everyone in the room's call, oldest first, each person once.
+/// Everyone in the room's call, preserving multiple device sessions of the same user.
 pub(crate) fn call_participants(room: &matrix_sdk::Room) -> Vec<OwnedUserId> {
-    let mut seen = Vec::new();
-    for user in room.active_room_call_participants() {
-        if !seen.contains(&user) {
-            seen.push(user);
-        }
-    }
-    seen
+    room.active_room_call_participants().to_vec()
 }
 
 /// The LiveKit token services the homeserver points at: the MSC4143

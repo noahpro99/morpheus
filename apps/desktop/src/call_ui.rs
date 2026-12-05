@@ -1622,7 +1622,7 @@ fn cards(
     let focused = focused_card(&shell.calls.focus, &all);
     let mut draw = |card: &Card, fit: Fit, cx: &mut Context<Shell>| match card {
         Card::Video(feed) => video_card(shell, cx, room, feed, speaking.contains(&feed.user), fit),
-        Card::Person(user) => person_card(shell, cx, room, user, speaking.contains(user), fit),
+        Card::Person { user, .. } => person_card(shell, cx, room, user, speaking.contains(user), fit),
     };
     let Some(focused) = focused else {
         let mut out: Vec<AnyElement> = all.iter().map(|c| draw(c, Fit::Grid(card_w), cx)).collect();
@@ -1641,7 +1641,7 @@ fn cards(
         .first()
         .and_then(|card| match card {
             Card::Video(feed) => shell.calls.frames.get(&feed.key),
-            Card::Person(_) => None,
+            Card::Person { .. } => None,
         })
         .map(|frame| frame.read(cx).dim)
         .filter(|(w, h)| *w > 0 && *h > 0)
@@ -1707,7 +1707,7 @@ fn cards(
                         // the focused card's above).
                         let user = match c {
                             Card::Video(feed) => feed.user.clone(),
-                            Card::Person(user) => user.clone(),
+                            Card::Person { user, .. } => user.clone(),
                         };
                         let card = match c {
                             // A share: its icon, not the person's avatar.
@@ -1859,7 +1859,10 @@ fn stage_body(
         .into_iter()
         .map(|card| match card {
             Card::Video(feed) if !feed.screen && shell.calls.hidden_video.contains(&feed.user) => {
-                Card::Person(feed.user)
+                Card::Person {
+                    user: feed.user,
+                    key: feed.key.clone(),
+                }
             }
             other => other,
         })
@@ -1884,7 +1887,7 @@ fn stage_body(
     let alone = me.as_ref().is_some_and(|me| {
         all.iter().all(|card| match card {
             Card::Video(feed) => &feed.user == me,
-            Card::Person(user) => user == me,
+            Card::Person { user, .. } => user == me,
         })
     });
     let direct = shell.rooms.iter().any(|r| r.id == call.room_id && r.is_dm);

@@ -463,8 +463,8 @@ impl Model {
         let cards = calls::tiles(&self.state, &participants, me.clone())
             .into_iter()
             .map(|card| match card {
-                Card::Person(user) => CallCard {
-                    key: user.to_string(),
+                Card::Person { user, key } => CallCard {
+                    key,
                     kind: CardKind::Person,
                     name: self.name_of(&user),
                     avatar: self.avatar_of(&user),
