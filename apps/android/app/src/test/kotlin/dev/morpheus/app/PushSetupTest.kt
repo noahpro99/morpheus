@@ -20,11 +20,13 @@ import org.junit.Test
 class PushSetupTest {
     @Test
     fun warningShowsOnlyWhenSignedInWithoutADistributorAndNotDismissed() {
-        // The truth table of shouldShowPushSetup(signedIn, hasDistributor, dismissed).
+        // The truth table of shouldShowPushSetup(signedIn, hasDistributor).
+    // dismissed no longer controls visibility: the banner stays while signed in and without a distributor.
         assertTrue(shouldShowPushSetup(signedIn = true, hasDistributor = false, dismissed = false))
         assertFalse("not signed in", shouldShowPushSetup(signedIn = false, hasDistributor = false, dismissed = false))
         assertFalse("a distributor app is installed", shouldShowPushSetup(signedIn = true, hasDistributor = true, dismissed = false))
-        assertFalse("dismissed", shouldShowPushSetup(signedIn = true, hasDistributor = false, dismissed = true))
+        assertTrue("dismissed no longer matters (banner stays until distributor is present)",
+            shouldShowPushSetup(signedIn = true, hasDistributor = false, dismissed = true))
         assertFalse("not signed in, has distributor, dismissed", shouldShowPushSetup(signedIn = false, hasDistributor = true, dismissed = true))
     }
 

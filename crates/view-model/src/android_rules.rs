@@ -679,9 +679,9 @@ fn push_setup_warning_and_sunup_onboarding() {
 
     // The setup screen (#685).
     let setup = kotlin_source("ui/PushSetup.kt");
-    // The rule: signed in, no distributor, not dismissed.
-    assert!(setup.contains("fun shouldShowPushSetup(signedIn: Boolean, hasDistributor: Boolean, dismissed: Boolean): Boolean"), "shouldShowPushSetup(signedIn, hasDistributor, dismissed)");
-    assert!(setup.contains("signedIn && !hasDistributor && !dismissed"), "warning only when signed in, no distributor, not dismissed");
+    // The rule: signed in, no distributor. The banner stays until a distributor is configured.
+    assert!(setup.contains("fun shouldShowPushSetup(signedIn: Boolean, hasDistributor: Boolean, dismissed: Boolean = false): Boolean"), "shouldShowPushSetup(signedIn, hasDistributor, dismissed)");
+    assert!(setup.contains("signedIn && !hasDistributor"), "warning when signed in and no distributor");
     // The friendly words.
     assert!(setup.contains("Enable Background Notifications"), "title: Enable Background Notifications");
     assert!(!setup.to_lowercase().contains("unifiedpush"), "no jargon: nobody needs to know what UnifiedPush is to set this up");

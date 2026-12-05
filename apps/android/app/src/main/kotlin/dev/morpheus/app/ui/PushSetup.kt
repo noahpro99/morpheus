@@ -118,10 +118,11 @@ val RECOMMENDED = SUNUP
 fun pushProviders(): List<PushProvider> = listOf(RECOMMENDED, NTFY)
 
 /**
- * The warning rule (#685): warn only when signed in, no push distributor app is installed, and it was not dismissed.
+ * The warning rule (#685): warn when signed in and no push distributor app is installed.
+ * The setup banner stays visible until a distributor is configured, regardless of dismissal.
  */
-fun shouldShowPushSetup(signedIn: Boolean, hasDistributor: Boolean, dismissed: Boolean): Boolean =
-    signedIn && !hasDistributor && !dismissed
+fun shouldShowPushSetup(signedIn: Boolean, hasDistributor: Boolean, dismissed: Boolean = false): Boolean =
+    signedIn && !hasDistributor
 
 /**
  * Open `uri` (an `obtainium://`, `fdroid.app:` or `https:` link) with an app-store app or the phone's browser;
