@@ -448,7 +448,12 @@ private fun Timeline(
     Box(modifier) {
     // Nothing yet: placeholders where the messages will be.
     if (rows.isEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(bottom = Space.lg)) { SkeletonRows(7) }
-    LazyColumn(Modifier.stretch(state).fillMaxSize().nestedScroll(pullDown).testTag(listTag), state = state, reverseLayout = true) {
+    LazyColumn(
+        Modifier.stretch(state).fillMaxSize().nestedScroll(pullDown).testTag(listTag),
+        state = state,
+        reverseLayout = true,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.md, top = Space.sm),
+    ) {
         items(items, key = { rowKey(it) }) { row ->
             when (row) {
                 is TimelineRow.Message -> if (row.message.senderId in ignored && row.message.key !in revealed) {
