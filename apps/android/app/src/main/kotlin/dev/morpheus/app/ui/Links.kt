@@ -69,7 +69,16 @@ fun LinkedText(
         else -> emptyList()
     }
     var revealedSpoilers by androidx.compose.runtime.saveable.rememberSaveable(body.hashCode()) { mutableStateOf(setOf<Int>()) }
-    val text = rich?.text ?: remember(body, edited, revealedSpoilers) {
+    val editedStyle = SpanStyle(color = Palette.Muted.copy(alpha = 0.75f), fontSize = MaterialTheme.typography.labelSmall.fontSize)
+    val text = if (rich != null) {
+        if (!edited) rich.text else remember(rich, edited) {
+            buildAnnotatedString {
+                append(rich.text)
+                append("  ")
+                withStyle(editedStyle) { append("(edited)") }
+            }
+        }
+    } else remember(body, edited, revealedSpoilers) {
         buildAnnotatedString {
             var idx = 0
             for (segment in segments) {
@@ -91,7 +100,10 @@ fun LinkedText(
                 }
                 idx++
             }
-            if (edited) append("  (edited)")
+            if (edited) {
+                append("  ")
+                withStyle(editedStyle) { append("(edited)") }
+            }
         }
     }
     val linked = if (rich != null) text.getStringAnnotations(LINK, 0, text.length).isNotEmpty() else segments.any { it.url != null || it.spoiler }
