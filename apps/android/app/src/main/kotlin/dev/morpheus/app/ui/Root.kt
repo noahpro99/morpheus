@@ -170,7 +170,9 @@ private fun RootContent(model: AppModel) {
                         }
                     }
                     if (callShown && going != null) Box(Modifier.fillMaxSize()) {
-                        CallScreen(model.calls, going) { model.openRoomWhenKnown(going.roomId); model.calls.show(false) }
+                        SwipeBack(Modifier.fillMaxSize(), leftGoes = true) {
+                            CallScreen(model.calls, going) { model.openRoomWhenKnown(going.roomId); model.calls.show(false) }
+                        }
                     }
                     // The ONE floating window (#632): drawn over the call screen, so it is there from the moment the call is let go (the slide of the call screen
                     // under it cannot hide it, and it is not made again when the slide ends: its video does not restart), and over the lists once the call is closed.
