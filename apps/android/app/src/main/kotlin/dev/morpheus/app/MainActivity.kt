@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (videoCall && android.os.Build.VERSION.SDK_INT < 31) enterPip()
+        if (videoCall && !isInPictureInPictureMode) enterPip()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
