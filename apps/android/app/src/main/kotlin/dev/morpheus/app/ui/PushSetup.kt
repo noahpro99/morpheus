@@ -54,7 +54,7 @@ const val SUNUP_NAME = "Sunup"
 const val SUNUP_REPO_URL = "https://github.com/the-capsoul/sunup"
 
 /** One tap in Obtainium / ObtainX to add Sunup (it then keeps Sunup updated). */
-const val SUNUP_OBTAINIUM_URI = "obtainium://app/https://github.com/the-capsoul/sunup"
+const val SUNUP_OBTAINIUM_URI = "obtainium://add/https://github.com/the-capsoul/sunup"
 
 /** Sunup on F-Droid. */
 const val SUNUP_FDROID_PACKAGE = "org.the_capsoul.sunup"
@@ -69,7 +69,7 @@ const val SUNUP_RELEASES_URL = "https://github.com/the-capsoul/sunup/releases"
 
 /** ntfy: another push app people may already use; offered under "Other Push Providers". */
 const val NTFY_NAME = "ntfy"
-const val NTFY_OBTAINIUM_URI = "obtainium://app/https://github.com/binwiederhier/ntfy-android"
+const val NTFY_OBTAINIUM_URI = "obtainium://add/https://github.com/binwiederhier/ntfy-android"
 const val NTFY_FDROID_URL = "https://f-droid.org/packages/io.heckel.ntfy/"
 
 /** A push companion app the setup screen can point at. */

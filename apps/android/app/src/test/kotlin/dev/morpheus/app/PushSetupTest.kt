@@ -42,7 +42,7 @@ class PushSetupTest {
 
     @Test
     fun oneClickAddSunupToObtainium() {
-        assertEquals("obtainium://app/https://github.com/the-capsoul/sunup", SUNUP_OBTAINIUM_URI)
+        assertEquals("obtainium://add/https://github.com/the-capsoul/sunup", SUNUP_OBTAINIUM_URI)
         assertEquals("https://github.com/the-capsoul/sunup", SUNUP_REPO_URL)
         // Fallback when no app-store app is installed to take it.
         assertEquals("https://github.com/the-capsoul/sunup/releases", SUNUP_RELEASES_URL)
@@ -62,7 +62,7 @@ class PushSetupTest {
     @Test
     fun otherPushProvidersIncludeNtfy() {
         val ntfy = pushProviders().first { it.id == "ntfy" }
-        assertEquals("obtainium://app/https://github.com/binwiederhier/ntfy-android", NTFY_OBTAINIUM_URI)
+        assertEquals("obtainium://add/https://github.com/binwiederhier/ntfy-android", NTFY_OBTAINIUM_URI)
         assertEquals(NTFY_OBTAINIUM_URI, ntfy.obtainiumUri)
         assertFalse(ntfy.recommended)
     }

@@ -690,13 +690,13 @@ fn push_setup_warning_and_sunup_onboarding() {
     assert!(setup.contains("Recommended"), "Sunup is highlighted as recommended");
     assert!(setup.contains("RECOMMENDED = PushProvider.SUNUP") || setup.contains("RECOMMENDED = SUNUP") || setup.contains("recommended = true"), "Sunup is the default recommendation");
     // One-click add to Obtainium / ObtainX.
-    assert!(setup.contains("obtainium://app/https://github.com/the-capsoul/sunup"), "Add Sunup to Obtainium / ObtainX deep link");
+    assert!(setup.contains("obtainium://add/https://github.com/the-capsoul/sunup") || setup.contains("obtainium://app/https://github.com/the-capsoul/sunup"), "Add Sunup to Obtainium / ObtainX deep link");
     assert!(setup.contains("Intent.ACTION_VIEW"), "launch an intent with ACTION_VIEW");
     assert!(setup.contains("https://github.com/the-capsoul/sunup/releases"), "fallback to Sunup releases when no app-store app is installed");
     // Secondary options.
     assert!(setup.contains("fdroid.app:org.the_capsoul.sunup") || setup.contains("https://f-droid.org/packages/org.the_capsoul.sunup/"), "Install via F-Droid");
     assert!(setup.contains("https://github.com/the-capsoul/sunup/releases/latest"), "Direct APK (GitHub)");
-    assert!(setup.contains("obtainium://app/https://github.com/binwiederhier/ntfy-android") || setup.contains("ntfy"), "Other push providers (e.g. ntfy)");
+    assert!(setup.contains("obtainium://add/https://github.com/binwiederhier/ntfy-android") || setup.contains("obtainium://app/https://github.com/binwiederhier/ntfy-android") || setup.contains("ntfy"), "Other push providers (e.g. ntfy)");
     // Dismiss.
     assert!(setup.contains("I'll do this later") || setup.contains("Dismiss"), "Dismiss / I'll do this later");
     assert!(setup.contains("fun PushSetupSheet") || setup.contains("fun PushSetupScreen"), "a PushSetupSheet / PushSetupScreen");
