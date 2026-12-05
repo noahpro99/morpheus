@@ -584,7 +584,7 @@ private fun MessageRow(
                 )
             }
             .semantics { onClick("Message actions") { onActions(latest, true); true } }
-            .padding(horizontal = Space.md, vertical = if (compact) 2.dp else if (message.showHeader) Space.sm else 1.dp),
+            .padding(horizontal = Space.md, vertical = if (compact) 2.dp else if (message.showHeader) Space.sm else 2.dp),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         if (compact) {
@@ -593,7 +593,7 @@ private fun MessageRow(
         } else {
             Spacer(Modifier.size(Size.avatar))
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val isCall = message.call != null || message.state?.glyph == "phone"
             if (message.showHeader && !compact && !isCall) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -615,7 +615,6 @@ private fun MessageRow(
             message.replyTo?.let { reply ->
                 Row(
                     Modifier
-                        .padding(vertical = 2.dp)
                         .clip(RoundedCornerShape(Radius.sm))
                         .background(Palette.Raised)
                         .drawBehind { drawRect(Palette.Accent, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
@@ -743,7 +742,7 @@ private fun MessageRow(
                 is MessageBody.Image -> PictureBody(body.image, onImage) { onActions(latest, true) }
                 is MessageBody.File -> body.file.let { body -> if (body.kind == FileKind.VIDEO) VideoCard(body) { onActions(latest, true) } else Row(
                     Modifier
-                        .padding(vertical = 2.dp)
+                        .padding(top = 8.dp)
                         .background(Palette.Raised, RoundedCornerShape(8.dp))
                         .pointerInput(body) { detectTapGestures { onFile(body.media, body.name) } }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -761,7 +760,7 @@ private fun MessageRow(
                 Text(
                     chip.count + (chip.latest?.let { " $it" } ?: ""),
                     Modifier
-                        .padding(top = 4.dp)
+                        .padding(top = 8.dp)
                         .pointerInput(message.key) { detectTapGestures { message.eventId?.let(onThread) } }
                         .semantics { onClick("Open thread") { message.eventId?.let(onThread); true } }
                         .testTag("thread-chip"),
@@ -785,7 +784,7 @@ private fun MessageRow(
                         first = message.reactions.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
                     ) { reactionSheet = null }
                 }
-                Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (reaction in message.reactions) {
                         Row(
                             Modifier

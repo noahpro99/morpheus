@@ -85,7 +85,7 @@ fun VideoCard(body: FileBody, onLongPress: () -> Unit) {
     val length = body.durationMs?.let { uniffi.morpheus_ffi.durationLabel(it) }
     Box(
         Modifier
-            .padding(top = 4.dp)
+            .padding(top = 8.dp)
             .widthIn(max = 280.dp)
             .aspectRatio(ratio.coerceIn(0.4f, 3f))
             .background(Palette.Raised, RoundedCornerShape(8.dp))
