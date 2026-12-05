@@ -414,11 +414,14 @@ internal fun VideoPicture(calls: CallModel, card: CallCard, modifier: Modifier =
     LaunchedEffect(feed) {
         var seen = -1L
         while (true) {
-            val frame = withContext(Dispatchers.Default) { calls.frame(feed) }
-            if (frame != null && frame.seq.toLong() != seen) {
-                seen = frame.seq.toLong()
-                picture = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(frame.jpeg, 0, frame.jpeg.size)?.asImageBitmap() }
-            }
+            try {
+                val frame = withContext(Dispatchers.Default) { calls.frame(feed) }
+                if (frame != null && frame.seq.toLong() != seen) {
+                    seen = frame.seq.toLong()
+                    val decoded = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(frame.jpeg, 0, frame.jpeg.size)?.asImageBitmap() }
+                    if (decoded != null) picture = decoded
+                }
+            } catch (_: Throwable) {}
             delay(100)
         }
     }
@@ -848,7 +851,30 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
                                 }
                             }
                         }
-                } else Modifier,
+                } else {
+                    // Camera cards: allow tap and swipe down to unfocus, just like person cards
+                    Modifier
+                        .pointerInput(Unit) {
+                            detectTapGestures(onTap = { close() })
+                        }
+                        .pointerInput(Unit) {
+                            var totalDragY = 0f
+                            detectVerticalDragGestures(
+                                onDragStart = { totalDragY = 0f },
+                                onDragEnd = {
+                                    if (totalDragY > 80f) close()
+                                    totalDragY = 0f
+                                },
+                                onDragCancel = { totalDragY = 0f },
+                            ) { change, amount ->
+                                if (amount > 0f || totalDragY > 0f) {
+                                    change.consume()
+                                    totalDragY += amount
+                                    if (totalDragY > 160f) close()
+                                }
+                            }
+                        }
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
