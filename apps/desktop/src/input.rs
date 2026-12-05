@@ -1455,12 +1455,13 @@ impl Render for TextInput {
             .child(body);
         if self.bare {
             outer = if self.slim {
-                outer.flex_1().py(px(4.0))
+                outer.flex_1().w_full().py(px(4.0))
             } else {
                 // A line centred in a box of one line (the message box): equal space above and below,
                 // which is also the same for every line of a taller one (#519).
                 outer
                     .flex_1()
+                    .w_full()
                     .py(px((theme::BOTTOM_H - LINE_HEIGHT) / 2.0))
                     .pr(px(8.0))
             };

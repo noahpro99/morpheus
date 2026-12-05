@@ -272,7 +272,12 @@ impl Composer {
                 .w(px((row - tools_width() - label).max(40.0)))
                 .child(self.input.clone())
                 .into_any_element(),
-            None => self.input.clone().into_any_element(),
+            None => div()
+                .flex_1()
+                .w_full()
+                .min_w_0()
+                .child(self.input.clone())
+                .into_any_element(),
         }
     }
 
@@ -1363,6 +1368,7 @@ impl Render for Composer {
             _ => None,
         };
         let mut row = div()
+            .w_full()
             .flex()
             .px(px(side_pad()))
             .min_h(px(theme::BOTTOM_H))
@@ -1407,6 +1413,7 @@ impl Render for Composer {
         };
 
         let mut footer = div()
+            .w_full()
             .relative()
             .flex_none()
             .px(px(8.0))

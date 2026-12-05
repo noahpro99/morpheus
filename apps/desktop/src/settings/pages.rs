@@ -2059,12 +2059,17 @@ impl SettingsView {
     }
 }
 
-/// One colour of the picker grid: hue across, lightness down.
+/// One colour of the picker grid: hue across, lightness down (yellow column excluded).
 fn colour_grid() -> Vec<Vec<u32>> {
     use crate::view_model::theme::from_hsl;
     [0.25, 0.4, 0.55, 0.7, 0.85]
         .into_iter()
-        .map(|l| (0..12).map(|i| from_hsl(i as f32 * 30.0, 0.6, l)).collect())
+        .map(|l| {
+            (0..12)
+                .filter(|&i| i != 2)
+                .map(|i| from_hsl(i as f32 * 30.0, 0.6, l))
+                .collect()
+        })
         .collect()
 }
 
@@ -2967,7 +2972,7 @@ impl SettingsView {
                 .flex()
                 .flex_col()
                 .gap(px(10.0))
-                .w(px(340.0))
+                .w(px(304.0))
                 .flex_none()
                 .child(div().w(px(180.0)).child(self.colour_input.clone()))
                 .child(self.hsv_sliders(cx))

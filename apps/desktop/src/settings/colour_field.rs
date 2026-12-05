@@ -9,7 +9,7 @@ use gpui::{
     Window, anchored, deferred, div, prelude::*, px, rgba,
 };
 
-use crate::{e2e::E2eExt as _, theme};
+use crate::{e2e::E2eExt as _, theme, tooltip::TipExt as _};
 
 /// The tooltip of the Custom tile's palette icon.
 pub fn tip() -> &'static str {
@@ -25,12 +25,35 @@ pub fn popover(
     content: AnyElement,
     focus: &FocusHandle,
     pressed_outside: Rc<Cell<bool>>,
-    close: impl Fn(&mut Window, &mut App) + 'static,
+    close: impl Fn(&mut Window, &mut App) + 'static + Clone,
     click_outside: impl Fn(&MouseUpEvent, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
     let (outside, inside) = (pressed_outside.clone(), pressed_outside.clone());
+    let close_btn = close.clone();
+    let close_button = div()
+        .id("colour-popover-close")
+        .absolute()
+        .top(px(10.0))
+        .right(px(10.0))
+        .size(px(24.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(theme::RADIUS_SM))
+        .cursor_pointer()
+        .text_color(rgba(theme::text_muted()))
+        .hover(|s| s.bg(rgba(theme::bg_hover())).text_color(rgba(theme::text())))
+        .child(crate::icons::icon("x", 14.0))
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+            cx.stop_propagation();
+            close_btn(window, cx);
+        })
+        .tip(crate::view_model::i18n::ts("Close (Esc)"))
+        .e2e("button", "colour-popover-close")
+        .attr("title", "Close");
     let panel = div()
         .id("colour-popover")
+        .relative()
         .track_focus(focus)
         .on_key_down(move |event: &KeyDownEvent, window, cx| {
             if event.keystroke.key == "escape" {
@@ -50,12 +73,14 @@ pub fn popover(
         })
         .mt(px(6.0))
         .p(px(12.0))
+        .pr(px(36.0))
         .rounded(px(theme::RADIUS_LG))
         .bg(theme::solid_rail())
         .border_1()
         .border_color(rgba(theme::edge()))
         .shadow_lg()
         .child(content)
+        .child(close_button)
         .e2e("div", "colour-popover custom-colour")
         .focusable(focus);
     deferred(

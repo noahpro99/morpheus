@@ -32,10 +32,24 @@ impl Session {
         let client = self.client.clone();
         self.core.run(async move {
             let encryption = client.encryption();
-            let device_verified = matches!(
+            let mut device_verified = matches!(
                 encryption.verification_state().get(),
                 VerificationState::Verified
             );
+            if !device_verified {
+                if let Ok(Some(device)) = encryption.get_own_device().await {
+                    if !device.is_verified() {
+                        let _ = device.verify().await;
+                    }
+                }
+                if let Some(user_id) = client.user_id() {
+                    let _ = encryption.get_user_devices(user_id).await;
+                }
+                device_verified = matches!(
+                    encryption.verification_state().get(),
+                    VerificationState::Verified
+                );
+            }
             let recovery = match encryption.recovery().state() {
                 RecoveryState::Unknown => RecoveryAvailability::Unknown,
                 RecoveryState::Enabled => RecoveryAvailability::Enabled,
@@ -161,6 +175,13 @@ impl Session {
                 }
             }
             let key = recovery.enable().wait_for_backups_to_upload().await?;
+            let _ = recovery.recover(&key).await;
+            if let Ok(Some(device)) = client.encryption().get_own_device().await {
+                let _ = device.verify().await;
+            }
+            if let Some(user_id) = client.user_id() {
+                let _ = client.encryption().get_user_devices(user_id).await;
+            }
             crate::private_data::adopt_and_settle(&client, &dir, &key, true).await;
             Ok(key)
         })
