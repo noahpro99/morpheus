@@ -164,8 +164,8 @@ object Push {
             if (notice != null && notice.title != "Morpheus") {
                 // Reply from the shade: the typed words go through the saved session, without the app. Mark as read sends the receipt and clears it.
                 val input = android.app.RemoteInput.Builder(KEY_REPLY).setLabel(dev.morpheus.app.ui.t("Reply")).build()
-                builder.addAction(Notification.Action.Builder(null, dev.morpheus.app.ui.t("Reply"), actionIntent(context, payload.roomId, payload.eventId, ACTION_REPLY, mutable = true)).addRemoteInput(input).setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).build())
                 builder.addAction(Notification.Action.Builder(null, dev.morpheus.app.ui.t("Mark as read"), actionIntent(context, payload.roomId, payload.eventId, ACTION_READ, mutable = false)).setSemanticAction(Notification.Action.SEMANTIC_ACTION_MARK_AS_READ).build())
+                builder.addAction(Notification.Action.Builder(null, dev.morpheus.app.ui.t("Reply"), actionIntent(context, payload.roomId, payload.eventId, ACTION_REPLY, mutable = true)).addRemoteInput(input).setSemanticAction(Notification.Action.SEMANTIC_ACTION_REPLY).build())
             }
         } else {
             notice?.image?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.let { builder.setStyle(Notification.BigPictureStyle().bigPicture(it)) }

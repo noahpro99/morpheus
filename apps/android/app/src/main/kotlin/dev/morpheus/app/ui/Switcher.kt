@@ -2,6 +2,7 @@ package dev.morpheus.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -153,7 +154,7 @@ fun InboxScreen(model: AppModel, modifier: Modifier = Modifier) {
                 }
                 // Bottom actions bar: Mark read button at the bottom
                 if (rooms.isNotEmpty() || mentions.isNotEmpty() || invites.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm), horizontalArrangement = Arrangement.Start) {
                         androidx.compose.material3.FilledTonalButton(
                             onClick = { model.markRoomsRead(rooms.map { it.id }) },
                             modifier = Modifier.testTag("mark-read"),
