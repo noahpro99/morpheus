@@ -584,12 +584,12 @@ private fun MessageRow(
                 )
             }
             .semantics { onClick("Message actions") { onActions(latest, true); true } }
-            .padding(horizontal = Space.md, vertical = if (compact) 2.dp else if (message.showHeader) Space.sm else 2.dp),
+            .padding(horizontal = Space.md, vertical = if (compact) 2.dp else if (!message.showHeader) 0.dp else Space.sm),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
     ) {
         if (compact) {
         } else if (message.showHeader) {
-            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar"), key = message.senderAvatarKey, userId = message.senderId)
+            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = 2.dp), key = message.senderAvatarKey, userId = message.senderId)
         } else {
             Spacer(Modifier.size(Size.avatar))
         }
@@ -970,7 +970,7 @@ private fun Composer(
         androidx.compose.material3.TextField(
             field, { field = it },
             Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
-                .padding(start = 8.dp, end = 4.dp),
+                .padding(end = 4.dp).offset(x = (-12).dp),
             interactionSource = touches,
             // The chat's name is the placeholder, and floats above what is typed (#502, #692, #732): a lock before it when encrypted, a # for a channel that is not.
             // With attach at 48 dp and start padding of 8 dp, the text and floating label both start at 64 dp, aligning with the message text in the timeline.

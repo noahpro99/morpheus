@@ -1075,11 +1075,11 @@ fn composer_text_field_start_padding_alignment() {
     );
 
     // The TextField inside the Composer should explicitly set start padding
-    // to align with the message text start line.
-    // The code uses Modifier.padding on the TextField to achieve this alignment.
+    // to align with the message text start line (#732, #735).
     assert!(
         composer.contains("padding(start = 8.dp, end = 4.dp)") 
-            || composer.contains("contentPadding"),
-        "the Composer's TextField must have start padding set to align text start with message text (#695, #723, #732): {composer}"
+            || composer.contains("contentPadding")
+            || composer.contains("offset(x = (-12).dp)"),
+        "the Composer's TextField must have start padding set to align text start with message text (#695, #723, #732, #735): {composer}"
     );
 }
