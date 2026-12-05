@@ -62,7 +62,7 @@ pub struct Session {
     /// watchdog (`keep_syncing`) leaves a deliberate stop alone.
     pub(crate) syncing: Arc<AtomicBool>,
     /// The account's folder (see `accounts.rs`).
-    pub(crate) dir: PathBuf,
+    pub dir: PathBuf,
     /// This device can scan QR codes (a camera the app can read): verification
     /// offers to scan the other device's code. See `set_can_scan_qr`.
     pub(crate) can_scan_qr: Arc<std::sync::atomic::AtomicBool>,
@@ -577,6 +577,11 @@ impl Session {
 
     pub fn user_id(&self) -> Option<OwnedUserId> {
         self.client.user_id().map(ToOwned::to_owned)
+    }
+
+    /// The account's directory.
+    pub fn dir(&self) -> &std::path::Path {
+        &self.dir
     }
 
     /// This device's ID.

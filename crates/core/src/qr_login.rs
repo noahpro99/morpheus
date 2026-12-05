@@ -25,8 +25,14 @@ impl Core {
     /// Start a desktop QR login session against a homeserver (MSC4108 / Matrix OAuth QR login).
     pub fn start_desktop_qr_login(
         &self,
-        homeserver: String,
+        homeserver: impl Into<String>,
     ) -> (CoreFuture<Session>, mpsc::UnboundedReceiver<DesktopQrState>) {
+        let homeserver = homeserver.into();
+        let homeserver = if homeserver.trim().is_empty() {
+            "matrix.org".to_string()
+        } else {
+            homeserver
+        };
         let core = self.clone();
         let (tx, rx) = mpsc::unbounded_channel();
 

@@ -203,6 +203,54 @@ fn para_el(
     if !para.emotes().is_empty() {
         return emote_para_el(para, key, base, links);
     }
+    let has_edited = para
+        .spans
+        .last()
+        .is_some_and(|s| s.style.faint && s.range.end == para.text.len())
+        && (para.text.ends_with(" (edited)") || para.text.ends_with("(edited)"));
+
+    if has_edited {
+        let cut = if para.text.ends_with(" (edited)") {
+            para.text.len() - " (edited)".len()
+        } else {
+            para.text.len() - "(edited)".len()
+        };
+        let trimmed_spans: Vec<rich::Span> = para
+            .spans
+            .iter()
+            .filter(|s| s.range.start < cut)
+            .map(|s| rich::Span {
+                range: s.range.start..s.range.end.min(cut),
+                style: s.style.clone(),
+            })
+            .collect();
+        let trimmed_para = Para {
+            text: para.text[..cut].to_owned(),
+            spans: trimmed_spans,
+        };
+        let edited_tag = div()
+            .flex_none()
+            .relative()
+            .top(px(-theme::baseline_lift(1.0, 0.75)))
+            .text_size(rem(0.75))
+            .text_color(rgb(theme::text_faint()))
+            .child("(edited)")
+            .e2e("span", "edited")
+            .text("(edited)");
+
+        if trimmed_para.text.is_empty() {
+            return edited_tag.into_any_element();
+        }
+        let main_el = para_el(&trimmed_para, key, scope, base, links);
+        return div()
+            .flex()
+            .flex_wrap()
+            .items_baseline()
+            .gap(px(4.0))
+            .child(main_el)
+            .child(edited_tag)
+            .into_any_element();
+    }
     let found = para.links();
     if found.is_empty() {
         let source = SharedString::from(para.text.clone());

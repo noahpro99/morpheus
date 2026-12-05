@@ -227,6 +227,12 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
         "screen-share-sound",
     ),
     entry(
+        "Voice overlay",
+        "voice video overlay hud call floating window always on top",
+        SettingsPage::VoiceVideo,
+        "voice-overlay",
+    ),
+    entry(
         "Streamer mode",
         "streamer hide names privacy sharing screen share notifications ids obscure",
         SettingsPage::StreamerMode,

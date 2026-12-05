@@ -1,11 +1,11 @@
 //! Floating HUD overlay window for active calls.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use gpui::{
-    App, AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, Styled as _,
-    Window, WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, div, point,
-    px, rgb, rgba, size,
+    AnyWindowHandle, App, AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render,
+    Styled as _, Window, WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions,
+    div, point, px, rgb, rgba, size,
 };
 use morpheus_core::OwnedUserId;
 use morpheus_view_model::calls::CallState;
@@ -133,8 +133,22 @@ impl Render for OverlayView {
     }
 }
 
+/// Global handle tracking the active overlay window.
+pub static OVERLAY_WINDOW: Mutex<Option<AnyWindowHandle>> = Mutex::new(None);
+
 /// Open the desktop overlay window.
 pub fn open_overlay_window(cx: &mut App) {
+    if let Ok(lock) = OVERLAY_WINDOW.lock() {
+        if let Some(handle) = *lock {
+            if cx.windows().contains(&handle) {
+                let _ = handle.update(cx, |_, window, _| {
+                    window.refresh();
+                });
+                return;
+            }
+        }
+    }
+
     let bounds = Bounds::new(point(px(32.0), px(32.0)), size(px(240.0), px(120.0)));
     let options = WindowOptions {
         window_background: WindowBackgroundAppearance::Transparent,
@@ -148,19 +162,86 @@ pub fn open_overlay_window(cx: &mut App) {
         cx.new(|_cx| OverlayView::new(None))
     });
 
-    #[cfg(target_os = "windows")]
     if let Ok(handle) = opened {
-        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        handle
-            .update(cx, |_, window, _| {
-                if let Ok(handle) = window.window_handle() {
-                    if let RawWindowHandle::Win32(h) = handle.as_raw() {
-                        crate::win_sys::set_overlay_click_through(h.hwnd.get());
+        if let Ok(mut lock) = OVERLAY_WINDOW.lock() {
+            *lock = Some(handle.into());
+        }
+
+        #[cfg(target_os = "windows")]
+        {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            handle
+                .update(cx, |_, window, _| {
+                    if let Ok(handle) = window.window_handle() {
+                        if let RawWindowHandle::Win32(h) = handle.as_raw() {
+                            crate::win_sys::set_overlay_click_through(h.hwnd.get());
+                        }
                     }
-                }
-            })
-            .ok();
+                })
+                .ok();
+        }
     }
-    #[cfg(not(target_os = "windows"))]
-    let _ = opened;
+}
+
+/// Close the desktop overlay window if open.
+pub fn close_overlay_window(cx: &mut App) {
+    if let Ok(mut lock) = OVERLAY_WINDOW.lock() {
+        if let Some(handle) = lock.take() {
+            let _ = handle.update(cx, |_, window, _| {
+                window.remove_window();
+            });
+        }
+    }
+}
+
+/// Sync the overlay window with current call and enabled state.
+pub fn sync_overlay(cx: &mut App, in_call: bool, enabled: bool) {
+    if in_call && enabled {
+        open_overlay_window(cx);
+    } else {
+        close_overlay_window(cx);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn overlay_window_sync_and_lifecycle(cx: &mut TestAppContext) {
+        // Initial state: not in call, overlay disabled
+        cx.update(|cx| {
+            sync_overlay(cx, false, false);
+            assert!(OVERLAY_WINDOW.lock().unwrap().is_none());
+        });
+
+        // In call but overlay disabled -> should not open window
+        cx.update(|cx| {
+            sync_overlay(cx, true, false);
+            assert!(OVERLAY_WINDOW.lock().unwrap().is_none());
+        });
+
+        // In call and overlay enabled -> window opens
+        cx.update(|cx| {
+            sync_overlay(cx, true, true);
+            let handle = *OVERLAY_WINDOW.lock().unwrap();
+            assert!(handle.is_some());
+            assert!(cx.windows().contains(&handle.unwrap()));
+        });
+
+        // Sync again while in call and enabled -> should refresh, not open duplicate
+        let handle_before = *OVERLAY_WINDOW.lock().unwrap();
+        cx.update(|cx| {
+            sync_overlay(cx, true, true);
+            let handle_after = *OVERLAY_WINDOW.lock().unwrap();
+            assert!(handle_before == handle_after);
+        });
+
+        // Call ends -> window closes
+        cx.update(|cx| {
+            sync_overlay(cx, false, true);
+            assert!(OVERLAY_WINDOW.lock().unwrap().is_none());
+        });
+    }
 }

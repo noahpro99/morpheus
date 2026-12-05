@@ -8,10 +8,10 @@ use crate::view_model::i18n::ts;
 use std::time::Duration;
 
 use gpui::{
-    Context, Entity, EventEmitter, FontWeight, IntoElement, Render, SharedString, Window, div,
-    prelude::*, px, rgb, svg,
+    Context, Entity, EventEmitter, FontWeight, IntoElement, Render, SharedString, Task, Window,
+    div, prelude::*, px, rgb, svg,
 };
-use morpheus_core::{Core, LoginFlows, LoginRequest, Session};
+use morpheus_core::{Core, DesktopQrState, LoginFlows, LoginRequest, Session};
 
 use crate::e2e::E2eExt as _;
 use crate::input::{Changed, Submit, TextInput};
@@ -41,6 +41,9 @@ pub struct Login {
     /// An account already on this device (added another from its menu).
     stored: Option<String>,
     scroll: gpui::ScrollHandle,
+    qr_mode: bool,
+    qr_state: Option<DesktopQrState>,
+    qr_task: Option<Task<()>>,
 }
 
 impl Login {
@@ -76,10 +79,78 @@ impl Login {
             busy: None,
             stored: None,
             scroll: gpui::ScrollHandle::new(),
+            qr_mode: false,
+            qr_state: None,
+            qr_task: None,
         };
         this.probe(cx);
         this.load_stored(cx);
         this
+    }
+
+    pub fn set_qr_mode(&mut self, qr_mode: bool, cx: &mut Context<Self>) {
+        if self.qr_mode == qr_mode {
+            return;
+        }
+        self.qr_mode = qr_mode;
+        if qr_mode {
+            self.start_qr(cx);
+        } else {
+            self.qr_task = None;
+            self.qr_state = None;
+        }
+        cx.notify();
+    }
+
+    pub fn start_qr(&mut self, cx: &mut Context<Self>) {
+        self.qr_state = None;
+        self.error = None;
+        let (future, mut rx) = self
+            .core
+            .start_desktop_qr_login(self.homeserver.read(cx).text());
+        self.qr_task = Some(cx.spawn(async move |this, cx| {
+            let mut future = std::pin::pin!(future);
+            let mut rx_open = true;
+            loop {
+                tokio::select! {
+                    msg = rx.recv(), if rx_open => {
+                        match msg {
+                            Some(state) => {
+                                let alive = this.update(cx, |this, cx| {
+                                    if let DesktopQrState::Error(err) = &state {
+                                        this.error = Some(err.clone());
+                                    }
+                                    this.qr_state = Some(state);
+                                    cx.notify();
+                                }).is_ok();
+                                if !alive {
+                                    break;
+                                }
+                            }
+                            None => {
+                                rx_open = false;
+                            }
+                        }
+                    }
+                    res = &mut future => {
+                        this.update(cx, |this, cx| {
+                            match res {
+                                Ok(session) => {
+                                    this.busy = None;
+                                    cx.emit(SignedIn(session));
+                                }
+                                Err(err) => {
+                                    this.error = Some(err.to_string());
+                                }
+                            }
+                            cx.notify();
+                        }).ok();
+                        break;
+                    }
+                }
+            }
+        }));
+        cx.notify();
     }
 
     fn load_stored(&mut self, cx: &mut Context<Self>) {
@@ -137,6 +208,9 @@ impl Login {
                 if this.typed == stamp && this.probed != value {
                     this.probed = value;
                     this.probe(cx);
+                    if this.qr_mode {
+                        this.start_qr(cx);
+                    }
                 }
             })
             .ok();
@@ -268,6 +342,47 @@ impl Render for Login {
         let probing = self.flows.is_none();
         let busy = self.busy.is_some();
 
+        let mode_tab = |label: String, active: bool, id: &'static str| {
+            div()
+                .id(id)
+                .flex_1()
+                .flex()
+                .justify_center()
+                .py(px(8.0))
+                .rounded(px(theme::RADIUS))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(0.875 * theme::REM))
+                .cursor_pointer()
+                .when(active, |d| {
+                    d.bg(rgb(theme::accent_solid()))
+                        .text_color(rgb(theme::on_accent_solid()))
+                })
+                .when(!active, |d| {
+                    d.bg(rgb(theme::bg_input()))
+                        .text_color(rgb(theme::text_muted()))
+                })
+                .tabbable()
+                .child(label)
+        };
+
+        let mode_toggle = div()
+            .flex()
+            .flex_row()
+            .gap(px(8.0))
+            .w_full()
+            .child(
+                mode_tab(t("Password"), !self.qr_mode, "tab-password")
+                    .on_click(cx.listener(|this, _, _, cx| this.set_qr_mode(false, cx)))
+                    .e2e("button", "tab tab-password")
+                    .text(t("Password")),
+            )
+            .child(
+                mode_tab(t("QR Code"), self.qr_mode, "tab-qr")
+                    .on_click(cx.listener(|this, _, _, cx| this.set_qr_mode(true, cx)))
+                    .e2e("button", "tab tab-qr")
+                    .text(t("QR Code")),
+            );
+
         let mut form = div()
             .w(px(420.0))
             .p(px(32.0))
@@ -299,11 +414,198 @@ impl Render for Login {
                     .e2e("p", "muted")
                     .text(t("Sign in to your Matrix account")),
             )
+            .child(mode_toggle)
             .child(label("Homeserver", self.homeserver.clone()));
-        if flows.password {
+        if flows.password && !self.qr_mode {
             form = form
                 .child(label("Username or email", self.username.clone()))
                 .child(label("Password", self.password.clone()));
+        }
+        if self.qr_mode {
+            let qr_section = match &self.qr_state {
+                Some(DesktopQrState::QrReady {
+                    width,
+                    dark,
+                    check_code,
+                    ..
+                }) => {
+                    let w = *width;
+                    let dark_cells = dark.clone();
+                    let mut section = div()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(12.0))
+                        .my(px(8.0))
+                        .child(
+                            div()
+                                .size(px(200.0))
+                                .rounded(px(theme::RADIUS))
+                                .bg(rgb(0xffffff)) // fixed: QR background
+                                .overflow_hidden()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    gpui::canvas(
+                                        |_, _, _| {},
+                                        move |bounds, _, window, _| {
+                                            window.paint_quad(gpui::fill(
+                                                bounds,
+                                                gpui::rgb(0xffffff), // fixed: QR canvas background
+                                            ));
+                                            if w == 0 {
+                                                return;
+                                            }
+                                            let cell_w = bounds.size.width / (w as f32);
+                                            let cell_h = bounds.size.height / (w as f32);
+                                            for y in 0..w {
+                                                for x in 0..w {
+                                                    if dark_cells
+                                                        .get(y * w + x)
+                                                        .copied()
+                                                        .unwrap_or(false)
+                                                    {
+                                                        let cell_bounds = gpui::Bounds::new(
+                                                            gpui::point(
+                                                                bounds.origin.x + cell_w * (x as f32),
+                                                                bounds.origin.y + cell_h * (y as f32),
+                                                            ),
+                                                            gpui::size(cell_w, cell_h),
+                                                        );
+                                                        window.paint_quad(gpui::fill(
+                                                            cell_bounds,
+                                                            gpui::rgb(0x000000), // fixed: QR cell
+                                                        ));
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    )
+                                    .size_full(),
+                                )
+                                .e2e("card", "qr-code"),
+                        )
+                        .child(
+                            div()
+                                .text_color(rgb(theme::text_muted()))
+                                .text_size(px(0.9 * theme::REM))
+                                .child(t("Scan with your Morpheus phone app"))
+                                .e2e("p", "qr-caption")
+                                .text(t("Scan with your Morpheus phone app")),
+                        );
+                    if !check_code.is_empty() {
+                        section = section.child(
+                            div()
+                                .text_color(rgb(theme::text()))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(1.0 * theme::REM))
+                                .child(crate::view_model::i18n::tf(
+                                    "Confirm code on your phone: %{code}",
+                                    &[("code", check_code)],
+                                ))
+                                .e2e("p", "qr-check-code")
+                                .text(crate::view_model::i18n::tf(
+                                    "Confirm code on your phone: %{code}",
+                                    &[("code", check_code)],
+                                )),
+                        );
+                    }
+                    section.into_any_element()
+                }
+                Some(DesktopQrState::EstablishingSecureChannel { check_code }) => {
+                    let text = if check_code.is_empty() {
+                        t("Confirm code on your phone…")
+                    } else {
+                        crate::view_model::i18n::tf(
+                            "Confirm code on your phone: %{code}",
+                            &[("code", check_code)],
+                        )
+                    };
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap(px(12.0))
+                        .my(px(16.0))
+                        .child(
+                            div()
+                                .text_color(rgb(theme::text()))
+                                .font_weight(FontWeight::BOLD)
+                                .text_size(px(1.1 * theme::REM))
+                                .child(text.clone())
+                                .e2e("p", "qr-check-code")
+                                .text(text),
+                        )
+                        .into_any_element()
+                }
+                Some(DesktopQrState::Done) => div()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(8.0))
+                    .my(px(16.0))
+                    .child(
+                        div()
+                            .text_color(rgb(theme::text_muted()))
+                            .text_size(px(0.9 * theme::REM))
+                            .child(t("Signing in…"))
+                            .e2e("p", "muted status")
+                            .text(t("Signing in…")),
+                    )
+                    .into_any_element(),
+                Some(DesktopQrState::Error(_)) => div()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(8.0))
+                    .my(px(12.0))
+                    .child(
+                        button("Try again", true, false)
+                            .on_click(cx.listener(|this, _, _, cx| this.start_qr(cx)))
+                            .e2e("button", "retry")
+                            .attr("type", "button")
+                            .text(t("Try again")),
+                    )
+                    .into_any_element(),
+                None => div()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(12.0))
+                    .my(px(8.0))
+                    .child(
+                        div()
+                            .size(px(200.0))
+                            .rounded(px(theme::RADIUS))
+                            .bg(rgb(theme::bg_input()))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                div()
+                                    .text_color(rgb(theme::text_muted()))
+                                    .text_size(px(0.9 * theme::REM))
+                                    .child(t("Generating QR code…")),
+                            )
+                            .e2e("card", "qr-code-placeholder"),
+                    )
+                    .child(
+                        div()
+                            .text_color(rgb(theme::text_muted()))
+                            .text_size(px(0.9 * theme::REM))
+                            .child(t("Scan with your Morpheus phone app"))
+                            .e2e("p", "qr-caption")
+                            .text(t("Scan with your Morpheus phone app")),
+                    )
+                    .into_any_element(),
+            };
+            form = form.child(qr_section);
         }
         let message = self.error.clone().or(probe_error);
         if let Some(message) = message {
@@ -326,7 +628,7 @@ impl Render for Login {
                     .text(status),
             );
         }
-        if flows.password {
+        if flows.password && !self.qr_mode {
             form = form.child(
                 button("Sign in", true, busy)
                     .mt(px(8.0))
@@ -337,7 +639,7 @@ impl Render for Login {
                     .text(t("Sign in")),
             );
         }
-        if flows.sso {
+        if flows.sso && !self.qr_mode {
             form = form.child(
                 button("Sign in with single sign-on", false, busy)
                     .on_click(cx.listener(|this, _, _, cx| this.sso(cx)))
@@ -356,7 +658,7 @@ impl Render for Login {
                     .text(text),
             );
         }
-        if probing {
+        if probing && !self.qr_mode {
             form = form.child(
                 div()
                     .text_color(rgb(theme::text_muted()))
@@ -365,7 +667,7 @@ impl Render for Login {
                     .text(t("Checking sign-in options…")),
             );
         }
-        if !probing && !flows.password && !flows.sso {
+        if !probing && !flows.password && !flows.sso && !self.qr_mode {
             let text = t("This server offers no sign-in method Morpheus supports yet.");
             form = form.child(
                 div()
@@ -397,5 +699,101 @@ impl Render for Login {
             .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
                 self.scroll.clone(),
             )))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::{TestAppContext, point, size};
+
+    #[gpui::test]
+    fn login_qr_state_transitions_and_modes(cx: &mut TestAppContext) {
+        let test_dir = std::env::temp_dir().join(format!("morpheus-login-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&test_dir);
+        let core = Core::new(&test_dir).unwrap();
+        let (login, cx) = cx.add_window_view(|window, cx| {
+            Login::new(core, "matrix.org", None, window, cx)
+        });
+        cx.run_until_parked();
+
+        // 1. Initially qr_mode is false
+        login.read_with(cx, |this, _| {
+            assert!(!this.qr_mode);
+            assert!(this.qr_state.is_none());
+            assert!(this.qr_task.is_none());
+        });
+
+        // 2. Switch to QR mode
+        login.update(cx, |this, cx| {
+            this.set_qr_mode(true, cx);
+            assert!(this.qr_mode);
+            assert!(this.qr_task.is_some());
+        });
+
+        // 3. Test QrReady state
+        login.update(cx, |this, cx| {
+            this.qr_state = Some(DesktopQrState::QrReady {
+                width: 21,
+                dark: vec![true; 21 * 21],
+                data: vec![0; 10],
+                check_code: String::new(),
+            });
+            cx.notify();
+        });
+
+        cx.draw(
+            point(px(0.0), px(0.0)),
+            size(px(800.0), px(600.0)),
+            |_, _| div(),
+        );
+
+        // 4. Test EstablishingSecureChannel state
+        login.update(cx, |this, cx| {
+            this.qr_state = Some(DesktopQrState::EstablishingSecureChannel {
+                check_code: "123-456".to_string(),
+            });
+            cx.notify();
+        });
+
+        cx.draw(
+            point(px(0.0), px(0.0)),
+            size(px(800.0), px(600.0)),
+            |_, _| div(),
+        );
+
+        // 5. Test Done state
+        login.update(cx, |this, cx| {
+            this.qr_state = Some(DesktopQrState::Done);
+            cx.notify();
+        });
+
+        cx.draw(
+            point(px(0.0), px(0.0)),
+            size(px(800.0), px(600.0)),
+            |_, _| div(),
+        );
+
+        // 6. Test Error state
+        login.update(cx, |this, cx| {
+            this.qr_state = Some(DesktopQrState::Error("QR login failed".to_string()));
+            cx.notify();
+        });
+
+        cx.draw(
+            point(px(0.0), px(0.0)),
+            size(px(800.0), px(600.0)),
+            |_, _| div(),
+        );
+
+        // 7. Toggle back to Password mode
+        login.update(cx, |this, cx| {
+            this.set_qr_mode(false, cx);
+            assert!(!this.qr_mode);
+            assert!(this.qr_task.is_none());
+            assert!(this.qr_state.is_none());
+        });
+
+        let _ = std::fs::remove_dir_all(&test_dir);
     }
 }

@@ -86,6 +86,7 @@ const ALLOWED_IN: &[(&str, &str, &str)] = &[
     ("update_self_test.rs", "no update offered for this platform: {status:?}", "a self-test line, never shown"),
     ("update_self_test.rs", "updated from process {from}; now {}\\n", "a self-test line, never shown"),
     ("menu.rs", "React with {key}", "the test bridge's title attribute, never drawn"),
+    ("overlay.rs", "No active call", "compact overlay HUD message when not in a call"),
     ("settings/pages.rs", "USERPROFILE", "a Windows environment variable"),
 ];
 

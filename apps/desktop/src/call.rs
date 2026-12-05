@@ -45,6 +45,8 @@ pub struct Calls {
     pub row_click: crate::view_model::clicks::ClickGate,
     /// The call this account is in.
     pub state: Option<CallState>,
+    /// Whether the overlay has synced for the current call state.
+    pub overlay_in_call: Option<bool>,
     /// Mute and deafen, kept across calls.
     pub voice: VoiceFlags,
     /// The media connection, while there is one.
@@ -171,6 +173,17 @@ impl Calls {
 }
 
 impl Shell {
+    /// Sync the desktop overlay window according to call and overlay settings.
+    pub fn sync_overlay(&self, cx: &mut Context<Self>) {
+        let in_call = self.calls.state.is_some();
+        let enabled = if let Some(session) = &self.session {
+            morpheus_view_model::settings::load_overlay_settings(&session.dir).enabled
+        } else {
+            morpheus_view_model::settings::load_overlay_settings(&crate::data_dir()).enabled
+        };
+        crate::overlay::sync_overlay(cx, in_call, enabled);
+    }
+
     /// Who `room`'s call shows: the server's list, less this account right
     /// after it hung up there (the list, and the badges on the rail).
     /// How long the room's call has been going (`m:ss`), when someone is in it.
@@ -498,6 +511,8 @@ impl Shell {
             self.chime(Sound::Leave);
         }
         self.calls.state = Some(CallState::joining(room_id.clone(), room_name));
+        self.calls.overlay_in_call = Some(true);
+        self.sync_overlay(cx);
         // The channel's chat loads meanwhile, so its panel opens full.
         self.warm_timeline(room_id.clone(), cx);
         self.calls.joined_at_ms = now_ms();
@@ -526,6 +541,8 @@ impl Shell {
         self.calls.join_error = None;
         let call = self.calls.media.take();
         let room = self.calls.state.take().map(|state| state.room_id);
+        self.calls.overlay_in_call = Some(false);
+        self.sync_overlay(cx);
         self.calls.screen_audio.clear();
         self.calls.published = None;
         if let Some(room) = &room {
@@ -580,6 +597,7 @@ impl Shell {
             call.set_deafened(next.deafened);
         }
         self.sync_published(cx);
+        self.sync_overlay(cx);
         cx.notify();
     }
 
@@ -1231,6 +1249,8 @@ async fn run_call(
                     room_name,
                     message: crate::view_model::toast::failure_text(what, &err),
                 });
+                this.calls.overlay_in_call = Some(false);
+                this.sync_overlay(cx);
                 cx.notify();
             }
         })
@@ -1311,6 +1331,7 @@ async fn run_call(
         }
         this.chime(Sound::Join);
         this.sync_published(cx);
+        this.sync_overlay(cx);
         cx.notify();
     });
     if kept.is_err() {
@@ -1547,6 +1568,7 @@ async fn run_call(
                     this.update(cx, |this, cx| {
                         if let Some(state) = this.calls.state.as_mut() {
                             state.livekit_joined(&user);
+                            this.sync_overlay(cx);
                             cx.notify();
                         }
                     })
@@ -1572,6 +1594,7 @@ async fn run_call(
                         && state.speaking != speaking
                     {
                         state.speaking = speaking;
+                        this.sync_overlay(cx);
                         cx.notify();
                     }
                 })
@@ -1660,6 +1683,7 @@ async fn run_call(
                                 if let Some(state) = this.calls.state.as_mut()
                                     && state.grace_over(&user, ticket)
                                 {
+                                    this.sync_overlay(cx);
                                     cx.notify();
                                 }
                             })

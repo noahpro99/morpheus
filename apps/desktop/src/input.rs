@@ -276,6 +276,10 @@ impl TextInput {
         self.buf.text()
     }
 
+    pub fn text(&self) -> &str {
+        self.value()
+    }
+
     pub fn focus(&self, window: &mut Window) {
         window.focus(&self.focus);
     }

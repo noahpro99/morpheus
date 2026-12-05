@@ -556,6 +556,54 @@ impl SettingsView {
         sections
     }
 
+    pub(super) fn overlay_section(&self, cx: &mut Context<Self>) -> AnyElement {
+        let on = self.overlay_settings.enabled;
+        let row = switch_row_with_tip(
+            "voice-overlay",
+            "voice-overlay-switch",
+            ts("Voice Overlay"),
+            ts("Show a floating overlay window during active calls."),
+            None,
+            on,
+            cx.listener(move |this, _, _, cx| this.set_overlay_enabled(!on, cx)),
+        );
+        section_classed_with_tip(
+            "Voice Overlay",
+            "voice-overlay",
+            Some("Display an always-on-top overlay window of participants and speakers while in calls."),
+            vec![row],
+            self.hl("voice-overlay"),
+            "voice-overlay-section",
+        )
+        .into_any_element()
+    }
+
+    pub(crate) fn set_overlay_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.overlay_settings.enabled = enabled;
+        let dir = self.session.as_ref().map(|s| &s.dir).unwrap_or(&self.data_dir);
+        if let Err(err) = morpheus_view_model::settings::save_overlay_settings(dir, self.overlay_settings) {
+            eprintln!("morpheus-desktop: saving overlay settings: {err}");
+        }
+        if let Some(session) = &self.session {
+            if session.dir != self.data_dir {
+                let _ = morpheus_view_model::settings::save_overlay_settings(&self.data_dir, self.overlay_settings);
+            }
+        }
+        let in_call = cx
+            .try_global::<crate::MainRoot>()
+            .and_then(|root| {
+                let r = root.0.read(cx);
+                if let crate::Screen::Rooms(shell) = &r.screen {
+                    Some(shell.read(cx).calls.state.is_some())
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(false);
+        crate::overlay::sync_overlay(cx, in_call, enabled);
+        cx.notify();
+    }
+
     pub(super) fn voice_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         use crate::view_model::menu::DeviceKind;
         let mut children: Vec<AnyElement> = Vec::new();
@@ -633,6 +681,7 @@ impl SettingsView {
         let video = self.video_section(cx);
         let graphics = self.graphics_section(cx);
         let screen_share = self.screen_share_section(cx);
+        let overlay = self.overlay_section(cx);
         vec![
             section_classed_with_tip(
                 "Devices",
@@ -655,6 +704,7 @@ impl SettingsView {
             video,
             graphics,
             screen_share,
+            overlay,
         ]
     }
 

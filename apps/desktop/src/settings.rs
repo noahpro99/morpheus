@@ -279,6 +279,8 @@ pub struct SettingsView {
     pub own: (String, Option<std::sync::Arc<gpui::Image>>),
     /// Settings > Bridges.
     bridges: bridges::Bridges,
+    /// Settings > Voice Overlay.
+    pub overlay_settings: morpheus_view_model::settings::OverlaySettings,
 }
 
 impl SettingsView {
@@ -497,6 +499,10 @@ impl SettingsView {
             })
             .detach();
         }
+        let overlay_settings = session
+            .as_ref()
+            .map(|s| morpheus_view_model::settings::load_overlay_settings(&s.dir))
+            .unwrap_or_else(|| morpheus_view_model::settings::load_overlay_settings(&data_dir));
         Self {
             session,
             diag_timer: false,
@@ -570,6 +576,7 @@ impl SettingsView {
             manage_url: None,
             own: (String::new(), None),
             bridges: bridges::Bridges::new(&crate::data_dir(), cx),
+            overlay_settings,
         }
     }
 

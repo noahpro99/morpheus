@@ -1959,7 +1959,12 @@ impl Render for Shell {
         if crate::call_ui::set_background(background) {
             cx.notify();
         }
-        crate::awake::set_in_call(self.calls.state.is_some());
+        let in_call = self.calls.state.is_some();
+        crate::awake::set_in_call(in_call);
+        if self.calls.overlay_in_call != Some(in_call) {
+            self.calls.overlay_in_call = Some(in_call);
+            self.sync_overlay(cx);
+        }
         self.keep_mic_fresh(cx);
         if self.calls.audio_cache.is_none() && !self.calls.audio_reading && self.session.is_some() {
             self.refresh_audio_cache(cx);
@@ -3364,5 +3369,19 @@ mod widget_tests {
             shell.read_with(cx, |s, _| s.ready),
             "shell is ready once room list diffs arrive"
         );
+    }
+
+    #[gpui::test]
+    fn voice_overlay_setting_toggle_and_sync(cx: &mut TestAppContext) {
+        let (settings, cx) = cx.add_window_view(|_, cx| {
+            SettingsView::new(None, cx)
+        });
+        settings.update(cx, |this, cx| {
+            assert!(!this.overlay_settings.enabled);
+            this.set_overlay_enabled(true, cx);
+            assert!(this.overlay_settings.enabled);
+            this.set_overlay_enabled(false, cx);
+            assert!(!this.overlay_settings.enabled);
+        });
     }
 }
