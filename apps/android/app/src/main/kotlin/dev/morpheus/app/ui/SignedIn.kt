@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -299,31 +300,49 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         val drag = SwipeDrag(haptic)
         var startPlace = 0f
         var peeking = false
+        var peekStarted = false
+        var slideJob: kotlinx.coroutines.Job? = null
         val list = if (tab == Tab.Dms) uniffi.morpheus_ffi.SwipeList.DMS else uniffi.morpheus_ffi.SwipeList.SERVERS
         fun endPeek() {
-            if (!peeking) return
+            if (!peeking && !model.peeking.value && slide.f.value == 0f && !slide.dragging) return
             peeking = false
             model.closeRoom()
-            scope.launch { slide.f.snapTo(0f) }
+            slideJob?.cancel()
+            slideJob = null
+            runBlocking { slide.f.snapTo(0f) }
+            slide.dragging = false
         }
         detectHorizontalDragGestures(
-            onDragStart = { drag.start(); startPlace = place.value; dragging = true; peeking = false },
+            onDragStart = {
+                if (model.peeking.value || slide.f.value > 0f) endPeek()
+                drag.start()
+                startPlace = place.value
+                dragging = true
+                peeking = false
+                peekStarted = false
+            },
             onDragEnd = {
                 dragging = false
                 val commits = drag.commits(size.width.toFloat())
-                if (peeking) {
+                if (peeking && commits) {
                     // The chat came in under the finger: past a tenth it stays and comes the rest of the way, else it goes back out.
                     peeking = false
-                    if (!commits) model.closeRoom() else model.commitPeek()
+                    model.commitPeek()
+                    slide.dragging = false
+                } else if (peeking || peekStarted) {
+                    endPeek()
                 } else if (commits) {
                     (model.swipeStep(list, fingerLeft = drag.total < 0f) as? uniffi.morpheus_ffi.SwipeStep.Show)?.let {
                         model.selectTab(if (it.list == uniffi.morpheus_ffi.SwipeList.DMS) Tab.Dms else Tab.Servers)
                     }
+                    model.closeRoom()
+                } else {
+                    model.closeRoom()
                 }
                 slide.dragging = false
                 settle++
             },
-            onDragCancel = { dragging = false; endPeek(); slide.dragging = false; drag.cancel(); settle++ },
+            onDragCancel = { dragging = false; endPeek(); model.closeRoom(); slide.dragging = false; drag.cancel(); settle++ },
         ) { change, amount ->
             // A drag that reverses only comes back to its start; it never goes over into the opposite swipe (#525).
             drag.move(change, amount)
@@ -331,8 +350,11 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
             // What the finger is bringing in, a chat (it opens at once and follows the finger) or the other list.
             val step = if (total == 0f) null else model.swipeStep(list, fingerLeft = total < 0f)
             if (step is uniffi.morpheus_ffi.SwipeStep.Open) {
-                if (!peeking && model.peekChat(step.room)) { peeking = true; slide.dragging = true }
-                if (peeking) scope.launch { slide.f.snapTo((kotlin.math.abs(drag.total) / size.width).coerceIn(0f, 1f)) }
+                if (!peeking && model.peekChat(step.room)) { peeking = true; peekStarted = true; slide.dragging = true }
+                if (peeking) {
+                    slideJob?.cancel()
+                    slideJob = scope.launch { slide.f.snapTo((kotlin.math.abs(drag.total) / size.width).coerceIn(0f, 1f)) }
+                }
             } else endPeek()
             // The finger moves the lists (past the far edge of either there is nothing to show, so they stay).
             // (From where the drag began and the clamped distance, not step by step: at an edge with nothing to show, coming back must not start the other pane.)
