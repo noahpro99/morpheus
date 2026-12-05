@@ -343,7 +343,7 @@ mod tests {
     /// The functions whose first argument, when a string literal, is text the app shows
     /// (and so a key): `t` and `tf`, and the settings screens' helpers that translate
     /// what they are given.
-    const CALLS: &[&str] = &["t", "ts", "tf", "tn", "muted", "note", "section", "section_classed", "group", "label"];
+    const CALLS: &[&str] = &["t", "ts", "tf", "tn", "muted", "note", "section", "section_classed", "section_with_tip", "section_classed_with_tip", "group", "label"];
 
     /// The string literal whose text starts at `s` (just after its opening quote): its
     /// value, and what follows the closing quote.

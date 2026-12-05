@@ -11,7 +11,11 @@ use std::path::{Path, PathBuf};
 /// to translate here. `t(..)` and friends are keys (checked in `i18n::tests`); the rest are
 /// ids, classes, log lines, test-bridge attributes and the like.
 const NOT_SHOWN_OR_TRANSLATED: &[&str] = &[
-    "t", "ts", "tf", "tn", "muted", "note", "section", "section_classed", "group", "label", "attr", "e2e", "text", "expect",
+    "t", "ts", "tf", "tn", "muted", "note", "section", "section_classed",
+    "section_with_tip", "section_classed_with_tip",
+    "switch_row", "switch_row_ext", "switch_row_with_tip",
+    "device_picker",
+    "group", "label", "attr", "e2e", "text", "expect",
     "env", "var", "arg", "args", "join", "push_str", "name", "debug", "info", "warn", "error", "trace", "span",
     "panic", "unreachable", "assert", "assert_eq", "assert_ne", "debug_assert", "println", "eprintln", "print",
     "eprint", "write", "writeln", "include_str", "open", "get", "insert", "contains", "starts_with", "ends_with",
@@ -59,6 +63,8 @@ const ALLOWED_IN: &[(&str, &str, &str)] = &[
     ("profile.rs", "Open {}", "the test bridge's title attribute, never drawn"),
     ("status_feed.rs", "Morpheus closed the connection", "an error line for the activity client"),
     ("status_feed.rs", "Morpheus is not running", "an error line for the activity client"),
+    ("tray.rs", "ReadOne", "a log line"),
+    ("tray.rs", "Read", "a log line"),
     ("prefs.rs", "New folder", "stored as the folder's own name when it is made"),
     ("composer.rs", "Up in an empty box asks to edit", "a test name"),
     ("composer.rs", "Up with text asks for nothing", "a test name"),
@@ -164,7 +170,11 @@ fn enclosing_call(code: &[u8], at: usize) -> String {
                         start -= 1;
                     }
                     let name = std::str::from_utf8(&code[start..end]).unwrap_or_default().to_owned();
-                    return name.rsplit("::").next().unwrap_or_default().to_owned();
+                    let call = name.rsplit("::").next().unwrap_or_default().to_owned();
+                    if call == "Some" {
+                        continue;
+                    }
+                    return call;
                 }
                 depth -= 1;
             }
