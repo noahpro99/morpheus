@@ -482,7 +482,7 @@ private fun Timeline(
                 }
                 // The desktop's: a red line edge to edge with the NEW pill at its right end, centred on it.
                 TimelineRow.New -> Row(
-                    Modifier.fillMaxWidth().padding(top = Space.md, bottom = 2.dp, end = 8.dp).testTag("new-divider"),
+                    Modifier.fillMaxWidth().padding(vertical = Space.sm, end = 8.dp).testTag("new-divider"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.weight(1f).height(1.dp).background(Palette.Danger).testTag("new-line"))

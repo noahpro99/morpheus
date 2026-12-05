@@ -38,7 +38,14 @@ internal const val LINK_TAG = "URL"
 /** A formatted message (#405): the core's lines (bold, italic, code, quotes, lists, custom emoji) as one annotated string, and the pictures its custom emoji stand for. */
 internal class Rich(val text: AnnotatedString, val inline: Map<String, InlineTextContent>)
 
-internal fun richOf(lines: List<RichLine>, quoteColour: androidx.compose.ui.graphics.Color, codeBackground: androidx.compose.ui.graphics.Color, linkColour: androidx.compose.ui.graphics.Color, mutedColour: androidx.compose.ui.graphics.Color): Rich {
+internal fun richOf(
+    lines: List<RichLine>,
+    quoteColour: androidx.compose.ui.graphics.Color,
+    codeBackground: androidx.compose.ui.graphics.Color,
+    linkColour: androidx.compose.ui.graphics.Color,
+    mutedColour: androidx.compose.ui.graphics.Color,
+    faintSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+): Rich {
     val inline = mutableMapOf<String, InlineTextContent>()
     val text = buildAnnotatedString {
         lines.forEachIndexed { index, line ->
@@ -76,9 +83,10 @@ internal fun richOf(lines: List<RichLine>, quoteColour: androidx.compose.ui.grap
                     background = if (run.code || line.kind == RichKind.CODE) codeBackground else androidx.compose.ui.graphics.Color.Unspecified,
                     color = when {
                         run.link != null || run.mention -> linkColour
-                        run.faint -> mutedColour
+                        run.faint -> mutedColour.copy(alpha = 0.75f)
                         else -> androidx.compose.ui.graphics.Color.Unspecified
                     },
+                    fontSize = if (run.faint) faintSize else androidx.compose.ui.unit.TextUnit.Unspecified,
                 )
                 if (run.link != null && !run.mention) pushStringAnnotation(LINK_TAG, run.link!!)
                 withStyle(style) { append(run.text) }

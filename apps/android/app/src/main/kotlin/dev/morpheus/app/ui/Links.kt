@@ -61,7 +61,8 @@ fun LinkedText(
 ) {
     val context = LocalContext.current
     val scheme = Palette.scheme
-    val rich = remember(lines, scheme) { if (lines.isEmpty()) null else richOf(lines, Palette.Muted, Palette.Raised, Palette.Accent, Palette.Muted) }
+    val labelSmallSize = MaterialTheme.typography.labelSmall.fontSize
+    val rich = remember(lines, scheme, labelSmallSize) { if (lines.isEmpty()) null else richOf(lines, Palette.Muted, Palette.Raised, Palette.Accent, Palette.Muted, faintSize = labelSmallSize) }
     val segments = when (body) {
         is MessageBody.Text -> body.segments
         is MessageBody.Notice -> body.segments
@@ -69,16 +70,8 @@ fun LinkedText(
         else -> emptyList()
     }
     var revealedSpoilers by androidx.compose.runtime.saveable.rememberSaveable(body.hashCode()) { mutableStateOf(setOf<Int>()) }
-    val editedStyle = SpanStyle(color = Palette.Muted.copy(alpha = 0.75f), fontSize = MaterialTheme.typography.labelSmall.fontSize)
-    val text = if (rich != null) {
-        if (!edited) rich.text else remember(rich, edited) {
-            buildAnnotatedString {
-                append(rich.text)
-                append("  ")
-                withStyle(editedStyle) { append("(edited)") }
-            }
-        }
-    } else remember(body, edited, revealedSpoilers) {
+    val editedStyle = SpanStyle(color = Palette.Muted.copy(alpha = 0.75f), fontSize = labelSmallSize)
+    val text = rich?.text ?: remember(body, edited, revealedSpoilers) {
         buildAnnotatedString {
             var idx = 0
             for (segment in segments) {

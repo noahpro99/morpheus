@@ -2324,8 +2324,7 @@ pub fn other_row(row: &Row) -> AnyElement {
             .w_full()
             .flex()
             .items_center()
-            .mt(px(10.0))
-            .mb(px(2.0))
+            .py(px(8.0))
             .pr(px(8.0))
             .child(
                 div()

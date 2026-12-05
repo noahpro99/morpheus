@@ -1234,7 +1234,7 @@ impl TimelineView {
             menu_open: self.menu_message.as_deref() == Some(row.message.unique_id.as_str()),
             selected: self.vim_selected.as_deref() == Some(row.message.unique_id.as_str()),
             avatar_pressed: self.pressed_avatar.as_deref() == Some(row.message.unique_id.as_str()),
-            after_divider: ix > 0 && matches!(self.rows.get(ix - 1), Some(Row::Date(..))),
+            after_divider: ix > 0 && (matches!(self.rows.get(ix - 1), Some(Row::Date(..))) || matches!(self.rows.get(ix - 1), Some(Row::New))),
             ..Pictures::default()
         };
         *pictures.editor.borrow_mut() = self.edit_el(&row.message.unique_id);
