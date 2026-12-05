@@ -592,19 +592,19 @@ private fun MessageRow(
             .padding(
                 start = Space.lg,
                 end = Space.lg,
-                top = if (compact) 2.dp else if (message.showHeader) Space.sm else 1.dp,
-                bottom = 1.dp,
+                top = if (compact) 2.dp else if (message.showHeader) Space.sm else 2.dp,
+                bottom = 2.dp,
             ),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
         verticalAlignment = Alignment.Top,
     ) {
         if (compact) {
         } else if (message.showHeader) {
-            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = 1.dp), key = message.senderAvatarKey, userId = message.senderId)
+            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = Space.xs), key = message.senderAvatarKey, userId = message.senderId)
         } else {
             Spacer(Modifier.width(Size.avatar))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val isCall = message.call != null || message.state?.glyph == "phone"
             if (message.showHeader && !compact && !isCall) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
