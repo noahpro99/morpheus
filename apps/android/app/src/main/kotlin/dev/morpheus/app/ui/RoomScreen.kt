@@ -600,9 +600,9 @@ private fun MessageRow(
     ) {
         if (compact) {
         } else if (message.showHeader) {
-            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = 6.dp), key = message.senderAvatarKey, userId = message.senderId)
+            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = 1.dp), key = message.senderAvatarKey, userId = message.senderId)
         } else {
-            Spacer(Modifier.size(Size.avatar))
+            Spacer(Modifier.width(Size.avatar))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             val isCall = message.call != null || message.state?.glyph == "phone"
