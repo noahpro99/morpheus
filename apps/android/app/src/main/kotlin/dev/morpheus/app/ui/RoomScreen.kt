@@ -591,11 +591,11 @@ private fun MessageRow(
             .semantics { onClick("Message actions") { onActions(latest, true); true } }
             .padding(horizontal = Space.lg, vertical = if (compact) 2.dp else if (!message.showHeader) 0.dp else Space.sm),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
-        verticalAlignment = if (isMediaOrLong) Alignment.Top else Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         if (compact) {
         } else if (message.showHeader) {
-            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").then(if (isMediaOrLong) Modifier.padding(top = 4.dp) else Modifier), key = message.senderAvatarKey, userId = message.senderId)
+            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").then(Modifier.padding(top = 2.dp)), key = message.senderAvatarKey, userId = message.senderId)
         } else {
             Spacer(Modifier.size(Size.avatar))
         }
