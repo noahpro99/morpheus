@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -317,9 +318,9 @@ fun SearchField(
                     .semantics { contentDescription = hint }
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier),
                 placeholder = { Text(hint) },
-                leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, tint = muted) },
+                leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, Modifier.padding(start = 4.dp), tint = muted) },
                 trailingIcon = if (trailing != null) trailing else if (query.isEmpty()) null else ({
-                    IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Clear"), "$tag-clear", { onQuery("") }, tint = muted)
+                    IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Clear"), "$tag-clear", { onQuery("") }, modifier = Modifier.padding(end = 4.dp), tint = muted)
                 }),
                 colors = colours.inputFieldColors,
             )

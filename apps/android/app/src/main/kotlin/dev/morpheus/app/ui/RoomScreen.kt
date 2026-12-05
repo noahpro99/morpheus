@@ -557,7 +557,12 @@ private fun MessageRow(
     val selecting = selection?.active == true
     val picked = selecting && message.key in selection!!.keys
     // A join, a leave or another room event is one compact line (#559): its icon, the small avatar of the same size, the words.
-    val compact = message.state != null && message.body is MessageBody.Other
+    val body = message.body
+    val compact = message.state != null && body is MessageBody.Other
+    val isMediaOrLong = body is MessageBody.Image
+        || body is MessageBody.File
+        || (body is MessageBody.Text && (body.text.length > 120 || body.text.contains('\n')))
+        || message.previewUrl != null
     // A tap anywhere on a message offers its actions. (Not `clickable`: that
     // merges the message into one semantics node, and the tests, like a
     // screen reader, want the parts.)
@@ -584,12 +589,13 @@ private fun MessageRow(
                 )
             }
             .semantics { onClick("Message actions") { onActions(latest, true); true } }
-            .padding(horizontal = Space.md, vertical = if (compact) 2.dp else if (!message.showHeader) 0.dp else Space.sm),
+            .padding(horizontal = Space.lg, vertical = if (compact) 2.dp else if (!message.showHeader) 0.dp else Space.sm),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
+        verticalAlignment = if (isMediaOrLong) Alignment.Top else Alignment.CenterVertically,
     ) {
         if (compact) {
         } else if (message.showHeader) {
-            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = 2.dp), key = message.senderAvatarKey, userId = message.senderId)
+            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").then(if (isMediaOrLong) Modifier.padding(top = 4.dp) else Modifier), key = message.senderAvatarKey, userId = message.senderId)
         } else {
             Spacer(Modifier.size(Size.avatar))
         }
@@ -966,14 +972,14 @@ private fun Composer(
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, tint = hint)
+        IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
         androidx.compose.material3.TextField(
             field, { field = it },
             Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
-                .padding(end = 4.dp).offset(x = (-12).dp),
+                .padding(end = 4.dp).offset(x = (-8).dp),
             interactionSource = touches,
-            // The chat's name is the placeholder, and floats above what is typed (#502, #692, #732): a lock before it when encrypted, a # for a channel that is not.
-            // With attach at 48 dp and start padding of 8 dp, the text and floating label both start at 64 dp, aligning with the message text in the timeline.
+            // The chat's name is the placeholder, and floats above what is typed (#502, #692, #732, #737): a lock before it when encrypted, a # for a channel that is not.
+            // With attach at center 28 dp and start padding of 4 dp, the text and floating label both start at 68 dp, aligning with the message text in the timeline.
             label = { ChatLabel(title, dm, encrypted, hint, room, server) },
             maxLines = 5,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),

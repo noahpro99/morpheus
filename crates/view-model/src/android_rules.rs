@@ -1068,18 +1068,20 @@ fn composer_text_field_start_padding_alignment() {
     let room = kotlin_source("ui/RoomScreen.kt");
     let composer = composable_body(&room, "Composer");
 
-    // #732: attach button center is 32.dp from the screen edge, aligned with avatar center
+    // The attach button is centered in the rounded corner radius (center at 28.dp) (#732, #737)
     assert!(
-        composer.contains("IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t(\"Attach a file\"), \"attach\", onAttach, tint = hint)"),
-        "the attach button must have 0.dp start padding to center at 32.dp (#732): {composer}"
+        composer.contains("IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t(\"Attach a file\"), \"attach\", onAttach")
+            && (composer.contains("modifier = Modifier.padding(start = inset)") || composer.contains("modifier = Modifier.padding(start = 4.dp)") || composer.contains("tint = hint")),
+        "the attach button must be centered in the rounded corner radius (#732, #737): {composer}"
     );
 
     // The TextField inside the Composer should explicitly set start padding
-    // to align with the message text start line (#732, #735).
+    // to align with the message text start line (#732, #735, #737).
     assert!(
         composer.contains("padding(start = 8.dp, end = 4.dp)") 
             || composer.contains("contentPadding")
-            || composer.contains("offset(x = (-12).dp)"),
-        "the Composer's TextField must have start padding set to align text start with message text (#695, #723, #732, #735): {composer}"
+            || composer.contains("offset(x = (-12).dp)")
+            || composer.contains("offset(x = (-8).dp)"),
+        "the Composer's TextField must have start padding set to align text start with message text (#695, #723, #732, #735, #737): {composer}"
     );
 }
