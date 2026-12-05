@@ -25,7 +25,7 @@ mod download;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod qr_login;
 #[cfg(not(target_arch = "wasm32"))]
-pub use qr_login::DesktopQrState;
+pub use qr_login::{desktop_qr_check_code, DesktopQrState};
 mod error;
 pub mod fs;
 mod links;

@@ -59,6 +59,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     var customOpen by remember { mutableStateOf(false) }
     var number by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("minutes") }
+    var showQrScanner by remember { mutableStateOf(false) }
     fun problem(e: Exception) = Toasts.say(e.sentence(), "settings-error", long = true)
 
     // The state of this device and its backup changes by itself (verification and the first key backup finish after sign-in): look again now and then.
@@ -181,6 +182,10 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             }
         }
     }
+    OutlinedButton({ showQrScanner = true }, Modifier.padding(horizontal = Space.lg).testTag("scan-desktop-qr-security")) {
+        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login)
+        Text(t("Scan Desktop QR Code"), Modifier.padding(start = Space.sm))
+    }
 
     SmallHeading(t("Locked chats"), Modifier.padding(horizontal = Space.lg))
     Text(
@@ -258,5 +263,8 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
                 try { app.morpheus.setLockTimeoutCustom(number, unit); choices = app.morpheus.lockTimeoutChoices() } catch (e: Exception) { problem(e) }
             }, Modifier.testTag("lock-custom-apply"), enabled = number.isNotBlank()) { Text(t("Use")) }
         }
+    }
+    if (showQrScanner) {
+        QrLoginSheet(app) { showQrScanner = false }
     }
 }

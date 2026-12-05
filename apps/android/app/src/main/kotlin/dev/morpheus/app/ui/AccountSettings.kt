@@ -40,6 +40,7 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
     var name by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var manage by remember { mutableStateOf<String?>(null) }
+    var showQrScanner by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         app.refreshOwnProfile()
         manage = AppState.manageUrl ?: try { app.morpheus.ownManageUrl() } catch (_: Exception) { null }
@@ -62,6 +63,10 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
     account?.deviceId?.takeIf { it.isNotBlank() }?.let {
         Text(t("This device: %{id}").replace("%{id}", it), Modifier.padding(horizontal = Space.lg).testTag("settings-device"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
+    OutlinedButton({ showQrScanner = true }, Modifier.padding(horizontal = Space.lg).testTag("scan-desktop-qr")) {
+        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login)
+        Text(t("Scan Desktop QR Code"), Modifier.padding(start = Space.sm))
+    }
 
     SmallHeading(t("Edit profile"), Modifier.padding(horizontal = Space.lg))
     Row(Modifier.padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
@@ -80,4 +85,7 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
     }
     OutlinedButton({ app.openAccountSwitcher() }, Modifier.padding(horizontal = Space.lg).testTag("settings-switch-account")) { Text(t("Switch account")) }
     Button({ app.askSignOut() }, Modifier.padding(horizontal = Space.lg).testTag("settings-sign-out")) { Text(t("Sign out")) }
+    if (showQrScanner) {
+        QrLoginSheet(app) { showQrScanner = false }
+    }
 }
