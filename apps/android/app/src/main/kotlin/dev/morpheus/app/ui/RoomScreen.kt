@@ -949,8 +949,9 @@ private fun Composer(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        // The pill: a plus at its start, the text, the emoji button at its end. The buttons are 48 dp circles centred on the pill's end caps, inset by
-        // the concentric rule's R - r (#504, view_model::concentric through ffi), so the corner curves run parallel to the buttons.
+        // The pill: a plus at its start, the text, the emoji button at its end. The attach button has 0 dp start padding
+        // so its 48 dp circle is centred at 32 dp from the screen edge (outer 8 dp + 24 dp), aligning vertically with the message avatar
+        // (12 dp + 20 dp) (#732). The emoji button at its end is inset by the concentric rule's R - r (#504, view_model::concentric through ffi).
         val inset = remember { uniffi.morpheus_ffi.concentricEndCapInset(28f, Size.target.value).dp }
         val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val touches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -966,14 +967,14 @@ private fun Composer(
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, Modifier.padding(start = inset), tint = hint)
+        IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, tint = hint)
         androidx.compose.material3.TextField(
             field, { field = it },
             Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
                 .padding(start = 8.dp, end = 4.dp),
             interactionSource = touches,
-            // The chat's name is the placeholder, and floats above what is typed (#502, #692): a lock before it when encrypted, a # for a channel that is not.
-            // The whole label is shifted left to align with where the text starts.
+            // The chat's name is the placeholder, and floats above what is typed (#502, #692, #732): a lock before it when encrypted, a # for a channel that is not.
+            // With attach at 48 dp and start padding of 8 dp, the text and floating label both start at 64 dp, aligning with the message text in the timeline.
             label = { ChatLabel(title, dm, encrypted, hint, room, server) },
             maxLines = 5,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),

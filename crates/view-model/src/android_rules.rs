@@ -1057,21 +1057,29 @@ fn settings_list_is_bottom_first() {
     );
 }
 
-// #695: the composer's TextField start padding is reduced to align with the message text start line.
-// The message text in MessageRow begins at 64.dp from the screen edge (Space.md + Size.avatar + Space.md).
-// The composer container starts at 8.dp (Space.sm) from the screen edge,
-// so the TextField text must start at ~56.dp from the composer container start to match.
+// #695, #732: the composer's TextField start padding and attach icon alignment.
+// In MessageRow, the avatar center is at 32.dp from the screen edge (Space.md 12.dp + Size.avatar 40.dp / 2 = 32.dp),
+// and message text starts at 64.dp (Space.md 12.dp + Size.avatar 40.dp + Space.md 12.dp = 64.dp).
+// In Composer, outer row padding is Space.sm = 8.dp.
+// The attach icon button (Size.target = 48.dp) has start_padding = 0.dp so its center is 8.dp + 24.dp = 32.dp (#732).
+// The TextField text and floating label start at 8.dp + 48.dp + 8.dp = 64.dp (#695, #732).
 #[test]
 fn composer_text_field_start_padding_alignment() {
     let room = kotlin_source("ui/RoomScreen.kt");
     let composer = composable_body(&room, "Composer");
 
+    // #732: attach button center is 32.dp from the screen edge, aligned with avatar center
+    assert!(
+        composer.contains("IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t(\"Attach a file\"), \"attach\", onAttach, tint = hint)"),
+        "the attach button must have 0.dp start padding to center at 32.dp (#732): {composer}"
+    );
+
     // The TextField inside the Composer should explicitly set start padding
-    // to reduce the start padding and align with the message text start line.
+    // to align with the message text start line.
     // The code uses Modifier.padding on the TextField to achieve this alignment.
     assert!(
         composer.contains("padding(start = 8.dp, end = 4.dp)") 
             || composer.contains("contentPadding"),
-        "the Composer's TextField must have start padding set to align text start with message text (#695, #723): {composer}"
+        "the Composer's TextField must have start padding set to align text start with message text (#695, #723, #732): {composer}"
     );
 }
