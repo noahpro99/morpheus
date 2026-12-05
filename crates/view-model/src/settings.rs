@@ -548,6 +548,85 @@ fn remove_if_there(path: &Path) -> std::io::Result<()> {
     }
 }
 
+// ---- overlay ----------------------------------------------------------------------
+
+pub const OVERLAY_FILE: &str = "voice-overlay.json";
+
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct OverlaySettings {
+    pub enabled: bool,
+    pub opacity: f32,
+    pub click_through: bool,
+    pub x: f32,
+    pub y: f32,
+}
+
+impl Default for OverlaySettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            opacity: 0.85,
+            click_through: true,
+            x: 24.0,
+            y: 24.0,
+        }
+    }
+}
+
+/// Kept settings on this device for desktop / view-model.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Settings {
+    pub overlay: OverlaySettings,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            overlay: OverlaySettings::default(),
+        }
+    }
+}
+
+impl Settings {
+    pub fn new(overlay: OverlaySettings) -> Self {
+        Self { overlay }
+    }
+
+    pub fn overlay(&self) -> &OverlaySettings {
+        &self.overlay
+    }
+
+    pub fn overlay_mut(&mut self) -> &mut OverlaySettings {
+        &mut self.overlay
+    }
+
+    pub fn set_overlay(&mut self, overlay: OverlaySettings) {
+        self.overlay = overlay;
+    }
+
+    pub fn load(dir: &Path) -> Self {
+        std::fs::read_to_string(dir.join(OVERLAY_FILE))
+            .ok()
+            .and_then(|text| serde_json::from_str::<Self>(&text).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, dir: &Path) -> std::io::Result<()> {
+        let text = serde_json::to_string(self).map_err(std::io::Error::other)?;
+        std::fs::write(dir.join(OVERLAY_FILE), text)
+    }
+}
+
+pub fn load_overlay_settings(dir: &Path) -> OverlaySettings {
+    Settings::load(dir).overlay
+}
+
+pub fn save_overlay_settings(dir: &Path, overlay: OverlaySettings) -> std::io::Result<()> {
+    let mut s = Settings::load(dir);
+    s.overlay = overlay;
+    s.save(dir)
+}
+
 // ---- startup ----------------------------------------------------------------------
 
 /// What the autostart entry says, if this platform has one.
@@ -1201,5 +1280,41 @@ mod tests {
             );
         }
         assert!(find_settings("background", false).iter().all(|e| e.anchor != "background"));
+    }
+
+    #[test]
+    fn overlay_settings_round_trip_and_defaults() {
+        let dir = std::env::temp_dir().join(format!("morpheus-overlay-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+
+        let default_settings = Settings::default();
+        assert_eq!(default_settings.overlay, OverlaySettings::default());
+        assert!(!default_settings.overlay.enabled);
+        assert_eq!(default_settings.overlay.opacity, 0.85);
+        assert!(default_settings.overlay.click_through);
+        assert_eq!(default_settings.overlay.x, 24.0);
+        assert_eq!(default_settings.overlay.y, 24.0);
+
+        let custom_overlay = OverlaySettings {
+            enabled: true,
+            opacity: 0.5,
+            click_through: false,
+            x: 100.0,
+            y: 200.0,
+        };
+        let mut settings = Settings::new(custom_overlay);
+        assert_eq!(settings.overlay(), &custom_overlay);
+        settings.save(&dir).expect("save");
+
+        let loaded = Settings::load(&dir);
+        assert_eq!(loaded, settings);
+
+        settings.set_overlay(OverlaySettings {
+            enabled: false,
+            ..custom_overlay
+        });
+        assert_eq!(settings.overlay().enabled, false);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

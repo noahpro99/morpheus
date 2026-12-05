@@ -13,7 +13,11 @@ use windows::Win32::{
         },
         Threading::GetCurrentProcess,
     },
-    UI::WindowsAndMessaging::{FLASHW_TIMERNOFG, FLASHW_TRAY, FLASHWINFO, FlashWindowEx},
+    UI::WindowsAndMessaging::{
+        FLASHW_TIMERNOFG, FLASHW_TRAY, FLASHWINFO, FlashWindowEx, GWL_EXSTYLE, GetWindowLongW,
+        HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, SetWindowLongW, SetWindowPos, WS_EX_LAYERED,
+        WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    },
 };
 
 /// The working set and the private bytes of this process, in KB.
@@ -94,5 +98,28 @@ pub fn flash_taskbar() {
     // SAFETY: a plain call with a filled struct; a stale window just fails.
     unsafe {
         let _ = FlashWindowEx(&info);
+    }
+}
+
+/// Set window styles for an overlay HUD: top-most, transparent to input (click-through), and layered.
+pub fn set_overlay_click_through(hwnd: isize) {
+    if hwnd == 0 {
+        return;
+    }
+    let hwnd = HWND(hwnd as *mut std::ffi::c_void);
+    // SAFETY: Setting extended window styles on an existing HWND.
+    unsafe {
+        let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE);
+        let new_style = ex_style | (WS_EX_TOPMOST.0 | WS_EX_TRANSPARENT.0 | WS_EX_LAYERED.0) as i32;
+        SetWindowLongW(hwnd, GWL_EXSTYLE, new_style);
+        let _ = SetWindowPos(
+            hwnd,
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE,
+        );
     }
 }

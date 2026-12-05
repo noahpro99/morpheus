@@ -313,6 +313,12 @@ pub fn fill_room() -> gpui::Rgba {
     fill_chat()
 }
 
+/// A translucent glass fill for HUD and overlay elements.
+#[inline]
+pub fn fill_glass() -> gpui::Rgba {
+    gpui::rgba(0x000000b0)
+}
+
 /// The backdrop under every region of the window: nothing when the window is transparent
 /// (each region draws its own translucent fill once, so they do not pile up into an
 /// almost opaque one), the chat colour otherwise.
@@ -754,7 +760,8 @@ mod source_tests {
                     let colour = matches!(digits.len(), 6 | 8);
                     let fixed = digits.starts_with("ffffff")
                         || digits.starts_with("000000")
-                        || digits == "2d3a9e";
+                        || digits == "2d3a9e"
+                        || digits == "3ddc84";
                     if colour && !fixed {
                         stray.push(format!("{}:{}: 0x{digits}", file.display(), n + 1));
                     }

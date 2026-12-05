@@ -22,6 +22,10 @@ mod directory;
 mod emotes;
 #[cfg(not(target_arch = "wasm32"))]
 mod download;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod qr_login;
+#[cfg(not(target_arch = "wasm32"))]
+pub use qr_login::DesktopQrState;
 mod error;
 pub mod fs;
 mod links;

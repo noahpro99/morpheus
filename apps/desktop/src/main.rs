@@ -57,6 +57,7 @@ mod noise;
 mod noise_model;
 mod notify;
 mod offline;
+mod overlay;
 mod patch_notes;
 mod pictures;
 mod prefs;
@@ -202,17 +203,17 @@ impl AssetSource for Assets {
     }
 }
 
-enum Screen {
+pub(crate) enum Screen {
     /// The saved session is being restored.
     Splash,
     Login(Entity<Login>),
     Rooms(Entity<Shell>),
 }
 
-struct Root {
+pub(crate) struct Root {
     core: Core,
     homeserver: String,
-    screen: Screen,
+    pub(crate) screen: Screen,
     /// Matrix links handed over before anyone is signed in.
     pending_links: Vec<String>,
     /// Tray items that need the shell, asked for before it was there.
@@ -596,7 +597,7 @@ pub(crate) fn headless() -> bool {
 }
 
 /// The one root view of a window's run.
-struct MainRoot(Entity<Root>);
+pub(crate) struct MainRoot(pub(crate) Entity<Root>);
 impl gpui::Global for MainRoot {}
 
 fn window_options(cx: &App) -> WindowOptions {

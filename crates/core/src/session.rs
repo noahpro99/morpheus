@@ -400,12 +400,12 @@ async fn abandon(core: &Core, client: Client, dir: &Path) {
 }
 
 /// Blocking-safe: the folder a new sign-in goes into (see `accounts.rs`).
-async fn new_account_dir(core: &Core) -> Result<PathBuf> {
+pub(crate) async fn new_account_dir(core: &Core) -> Result<PathBuf> {
     let core = core.clone();
     crate::rt::spawn_blocking(move || core.free_account_dir()).await?
 }
 
-async fn persist_and_start(
+pub(crate) async fn persist_and_start(
     core: Core,
     client: Client,
     homeserver: String,
@@ -538,7 +538,7 @@ async fn keep_syncing(client: Client, sync: std::sync::Weak<SyncService>, syncin
 }
 
 impl Session {
-    async fn start(core: Core, client: Client, dir: PathBuf) -> Result<Self> {
+    pub(crate) async fn start(core: Core, client: Client, dir: PathBuf) -> Result<Self> {
         // Offline mode: a failed sync waits for the server to answer again
         // and carries on by itself.
         let sync = Arc::new(

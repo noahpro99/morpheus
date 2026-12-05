@@ -31,6 +31,7 @@ blurhash = "0.2"
 png = { workspace = true }
 zune-jpeg = "0.5"
 sha2 = "0.10"
+qrcode = { version = "0.14", default-features = false }
 
 # Desktops and phones: SQLite stores, the system keyring, a local server for
 # SSO, and tokio's runtime.
