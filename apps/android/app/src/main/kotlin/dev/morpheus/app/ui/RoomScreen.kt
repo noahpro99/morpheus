@@ -589,13 +589,18 @@ private fun MessageRow(
                 )
             }
             .semantics { onClick("Message actions") { onActions(latest, true); true } }
-            .padding(horizontal = Space.lg, vertical = if (compact) 2.dp else if (!message.showHeader) 0.dp else Space.sm),
+            .padding(
+                start = Space.lg,
+                end = Space.lg,
+                top = if (compact) 2.dp else if (message.showHeader) Space.sm else 1.dp,
+                bottom = 1.dp,
+            ),
         horizontalArrangement = Arrangement.spacedBy(Space.md),
         verticalAlignment = Alignment.Top,
     ) {
         if (compact) {
         } else if (message.showHeader) {
-            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").then(Modifier.padding(top = 2.dp)), key = message.senderAvatarKey, userId = message.senderId)
+            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = 6.dp), key = message.senderAvatarKey, userId = message.senderId)
         } else {
             Spacer(Modifier.size(Size.avatar))
         }
