@@ -1458,7 +1458,6 @@ impl Render for TextInput {
                 outer
                     .flex_1()
                     .py(px((theme::BOTTOM_H - LINE_HEIGHT) / 2.0))
-                    .pl(px(4.0))
                     .pr(px(8.0))
             };
         } else {

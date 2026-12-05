@@ -1206,7 +1206,7 @@ fn preview_src(_mime: &str, _bytes: &[u8]) -> String {
 }
 
 /// A button's place beside the box: as tall as a box of one line, with the button centred.
-fn slot(child: impl IntoElement) -> impl IntoElement {
+fn slot(child: impl IntoElement) -> gpui::Div {
     div()
         .flex_none()
         .h(px(theme::BOTTOM_H))
@@ -1218,14 +1218,14 @@ fn slot(child: impl IntoElement) -> impl IntoElement {
 /// A button beside the box is inset evenly (7 px) from the box's edges, rounded to match.
 const TOOL: f32 = 36.0;
 
-/// The box's side padding: what puts a tool button's centre on the end cap's.
+/// The box's side padding: what centers the attach plus icon with the sender avatar.
 fn side_pad() -> f32 {
-    theme::inset_in(theme::BOTTOM_H, TOOL)
+    10.0
 }
 
 /// The room the buttons, their gaps and the padding take from the row.
 fn tools_width() -> f32 {
-    2.0 * TOOL + 2.0 * 6.0 + 2.0 * side_pad()
+    2.0 * TOOL + 14.0 + 6.0 + 2.0 * side_pad()
 }
 
 /// A 36 px button beside the box (attach, emoji); `enabled` false marks it
@@ -1364,7 +1364,6 @@ impl Render for Composer {
         };
         let mut row = div()
             .flex()
-            .gap(px(6.0))
             .px(px(side_pad()))
             .min_h(px(theme::BOTTOM_H))
             .bg(theme::fill_elevated())
@@ -1377,9 +1376,9 @@ impl Render for Composer {
                     this.input.read(cx).focus(window);
                 }),
             )
-            .child(slot(attach))
+            .child(slot(attach).mr(px(14.0)))
             .child(self.input_box(label_w.map_or(0.0, |w| w + 6.0)))
-            .children(vim_label.map(|label| {
+            .children(vim_label.as_ref().map(|label| {
                 slot(
                     div()
                         .flex_none()
@@ -1391,10 +1390,11 @@ impl Render for Composer {
                         .text_color(rgb(theme::text_faint()))
                         .child(label.clone())
                         .e2e("span", "vim-mode")
-                        .text(label),
+                        .text(label.clone()),
                 )
+                .mr(px(6.0))
             }))
-            .child(slot(emoji));
+            .child(slot(emoji).ml(px(if vim_label.is_some() { 0.0 } else { 6.0 })));
         // The buttons sit at the bottom edge whatever the text does, each in a slot of
         // the one-line box's height: centred in a box of one line, and in a wrapped
         // placeholder or long text still beside its last line (#201: centred in the
@@ -1779,5 +1779,35 @@ mod tests {
         redraw(cx);
         assert_eq!(draft(&composer, cx), "");
         assert_eq!(query(".composer .composer-input[data-mentions]").len(), 0);
+    }
+
+    #[gpui::test]
+    fn composer_cursor_aligns_with_message_text_and_attach_centers_with_avatar(
+        cx: &mut TestAppContext,
+    ) {
+        let (_composer, cx) = open(cx);
+        // Center of avatar in message row: 16.0 (pad) + 40.0 / 2 = 36.0px.
+        // Center of attach button in composer: 8.0 (footer pad) + side_pad (10.0) + TOOL/2 (18.0) = 36.0px.
+        assert_eq!(side_pad(), 10.0, "side_pad must be 10.0px");
+
+        let attach_bounds = e2e::query_bounds(".composer .attach-button").expect("attach bounds");
+        let input_bounds = e2e::query_bounds(".composer .composer-input").expect("input bounds");
+
+        // Footer padding = 8.0, side_pad = 10.0 -> attach.x = 18.0.
+        // Attach center = 18.0 + 36.0 / 2 = 36.0px.
+        assert_eq!(attach_bounds.x, 18.0, "attach button x position");
+        assert_eq!(
+            attach_bounds.x + attach_bounds.w / 2.0,
+            36.0,
+            "attach button center vertically aligns with message avatar center at 36.0px"
+        );
+
+        // Attach right edge = 18.0 + 36.0 = 54.0px.
+        // Gap to text input = 14.0px -> input text / cursor starts at 68.0px.
+        // Message text start line = 16.0 (pad) + 40.0 (avatar) + 12.0 (gap) = 68.0px.
+        assert_eq!(
+            input_bounds.x, 68.0,
+            "text input and cursor line up with 68.0px message text line"
+        );
     }
 }
