@@ -657,7 +657,9 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
             // with no history and no such channel, a swipe left still opens a channel: the bottom one in the reversed list,
             // i.e. the first text channel, else the first channel (the top on desktop) (#688).
             if (list == uniffi.morpheus_ffi.SwipeList.SERVERS && fingerLeft) {
-                val server = sidebar.value?.scopes?.firstOrNull { it.key == _scopeKey.value && it.kind == uniffi.morpheus_ffi.ScopeKind.SERVER }
+                // (The rail entry shown: a server, or Rooms, Favorites, a network.)
+                val shown = sidebar.value?.scopes.orEmpty().filter { it.kind != uniffi.morpheus_ffi.ScopeKind.DMS }
+                val server = shown.firstOrNull { it.key == _scopeKey.value } ?: shown.firstOrNull()
                 val rooms = server?.sections?.flatMap { it.rooms }.orEmpty()
                 val pick = uniffi.morpheus_ffi.defaultChannel(rooms.map { it.isVoice })?.let { rooms[it.toInt()] } ?: rooms.firstOrNull { !it.isVoice } ?: rooms.firstOrNull()
                 pick?.let { return uniffi.morpheus_ffi.SwipeStep.Open(it.id) }
