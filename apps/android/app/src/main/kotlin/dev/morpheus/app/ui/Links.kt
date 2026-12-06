@@ -104,14 +104,15 @@ fun LinkedText(
         color = if (color != androidx.compose.ui.graphics.Color.Unspecified) color else androidx.compose.ui.graphics.Color.Unspecified,
         fontStyle = if (italic) FontStyle.Italic else null,
     )
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     if (!linked) {
-        Text(text, Modifier.semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Text(text, Modifier.blockBackdrop(text, { layout }, Palette.Raised, Palette.Muted).semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), onTextLayout = { layout = it }, style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         return
     }
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
         text,
         Modifier
+            .blockBackdrop(text, { layout }, Palette.Raised, Palette.Muted)
             .pointerInput(text) {
                 // Only a tap that lands on a link or spoiler is this text's: anything else is left for the message (a double tap, a long press).
                 awaitEachGesture {
