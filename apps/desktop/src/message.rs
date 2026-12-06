@@ -1157,6 +1157,21 @@ impl gpui::Element for Shape {
     }
 }
 
+/// Spoiler pictures uncovered this session, by row key.
+static UNCOVERED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+fn spoiler_revealed(key: &str) -> bool {
+    UNCOVERED
+        .lock()
+        .is_ok_and(|keys| keys.iter().any(|k| k == key))
+}
+
+fn reveal_spoiler(key: &str) {
+    if let Ok(mut keys) = UNCOVERED.lock() {
+        keys.push(key.to_owned());
+    }
+}
+
 fn image_el(
     body: &str,
     width: Option<u32>,
@@ -1185,12 +1200,22 @@ fn image_el(
                 .object_fit(ObjectFit::Fill)
         }));
     let is_spoiler = body.starts_with("SPOILER_");
+    // A spoiler picture is covered until clicked: that click uncovers it (#670), the next opens it.
+    let spoiler_key = open
+        .as_ref()
+        .map_or_else(|| body.to_owned(), |(_, key)| key.clone());
+    let covered = is_spoiler && !spoiler_revealed(&spoiler_key);
     let mut element = match picture {
         Some(image) => {
             let mut el = base
                 .cursor_pointer()
                 .when_some(open, |el, (actions, key)| {
                     el.on_click(move |_, window, cx| {
+                        if is_spoiler && !spoiler_revealed(&key) {
+                            reveal_spoiler(&key);
+                            window.refresh();
+                            return;
+                        }
                         actions(RowAction::OpenImage, &key, window, cx)
                     })
                 })
@@ -1203,7 +1228,7 @@ fn image_el(
                         .rounded(px(theme::RADIUS))
                         .object_fit(ObjectFit::Contain),
                 );
-            if is_spoiler {
+            if covered {
                 el = el.child(
                     div()
                         .id(SharedString::from(format!("spoiler-overlay-{body}")))
