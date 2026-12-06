@@ -33,7 +33,8 @@ struct RichText: View {
         case .para:
             HStack(alignment: .top, spacing: 6) {
                 ForEach(0..<Int(line.quote), id: \.self) { _ in
-                    Capsule().fill(model.theme.muted).frame(width: 3).accessibilityIdentifier("quote-bar")
+                    // Decoration: the bar marks the quote, it is no control (a 3 pt element failed the 44 pt hit-region audit).
+                    Capsule().fill(model.theme.muted).frame(width: 3).accessibilityHidden(true)
                 }
                 if line.indent > 0 { Color.clear.frame(width: CGFloat(line.indent) * 12, height: 1) }
                 if let marker = line.marker {

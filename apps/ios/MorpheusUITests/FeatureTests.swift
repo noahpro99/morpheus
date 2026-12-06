@@ -37,7 +37,7 @@ final class RichTextTests: MorpheusTestCase {
         let styled = app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label == 'bold and italic and code'")).firstMatch
         XCTAssertTrue(styled.waitForExistence(timeout: 60), "the text without the markdown characters")
         XCTAssertTrue(app.staticTexts["quoted line"].waitForExistence(timeout: 10), "the quote")
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "quote-bar").firstMatch.exists, "the quote has its bar")
+        // The quote's bar is decoration (hidden from accessibility: a 3 pt element failed the 44 pt hit-region audit).
         XCTAssertEqual(app.staticTexts.matching(identifier: "list-marker").count, 2, "two bullets")
         XCTAssertTrue(app.staticTexts["one"].exists && app.staticTexts["two"].exists)
         try audit(dynamicType: false)
