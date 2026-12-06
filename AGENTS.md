@@ -74,6 +74,7 @@
 - **Context menus**: every right-click menu (spell-check suggestions included) highlights the hovered item across the menu's full width. New menus use the shared menu-item component and are added to the full-width highlight e2e test.
 
 ## 5. Machine Resources
+- On the main machine, builds and tests go through the lane runners in `~/morpheus-agent-scratch/` (`local-run.sh --lane desktop|android|android2|phone2`, `envy-run.sh` for envy-15); read `~/morpheus-agent-scratch/agent-rules.md` for lanes and per-platform worktrees before starting.
 - Prefix heavy commands with `nice -n 19 ionice -c3`.
 - **Gaming pause**: while `~/morpheus-agent-scratch/PAUSED` exists, run nothing heavy on the main PC (cargo check/build, gradle, `nix develop`, adb, emulators). Remote test machines and CI may continue. Only the user removes the pause.
 - Never kill the user's own running `morpheus-desktop`.
