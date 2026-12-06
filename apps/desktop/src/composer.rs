@@ -1215,17 +1215,18 @@ fn slot(child: impl IntoElement) -> gpui::Div {
         .child(child)
 }
 
-/// A button beside the box is inset evenly (7 px) from the box's edges, rounded to match.
-const TOOL: f32 = 36.0;
+/// A button beside the box is inset evenly from the box's edges (`theme::tool_inset`), rounded to match.
+const TOOL: f32 = theme::TOOL_SIZE;
 
-/// The box's side padding: what centers the attach plus icon with the sender avatar.
-fn side_pad() -> f32 {
-    10.0
-}
+/// The gap between the box's text and the emoji button (and the vim label's after it).
+const EMOJI_GAP: f32 = 6.0;
+
+/// The narrowest the text field is kept when a long vim label is squeezed.
+const MIN_INPUT_W: f32 = 40.0;
 
 /// The room the buttons, their gaps and the padding take from the row.
 fn tools_width() -> f32 {
-    2.0 * TOOL + 14.0 + 6.0 + 2.0 * side_pad()
+    2.0 * TOOL + theme::attach_text_gap() + EMOJI_GAP + 2.0 * theme::tool_inset()
 }
 
 /// A 36 px button beside the box (attach, emoji); `enabled` false marks it
@@ -1245,7 +1246,7 @@ fn tool_button(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(theme::inner_radius(theme::BAR_R, side_pad())))
+        .rounded(px(theme::inner_radius(theme::BAR_R, theme::tool_inset())))
         .text_color(rgb(theme::text_muted()))
         .cursor_pointer()
         .hover(|s| s.bg(rgba(theme::bg_hover())).text_color(rgb(theme::text())))
@@ -1257,7 +1258,7 @@ fn tool_button(
         .attr("title", title)
         .attr(
             "radius",
-            theme::radius_attr(theme::inner_radius(theme::BAR_R, side_pad())),
+            theme::radius_attr(theme::inner_radius(theme::BAR_R, theme::tool_inset())),
         );
     if enabled {
         tagged
@@ -1357,7 +1358,7 @@ impl Render for Composer {
                     .width;
                 let width = f32::from(width).ceil() + 1.0;
                 Some(row.map_or(width, |row| {
-                    width.min((row - tools_width() - 6.0 - 40.0).max(0.0))
+                    width.min((row - tools_width() - EMOJI_GAP - MIN_INPUT_W).max(0.0))
                 }))
             }
             _ => None,
@@ -1365,7 +1366,7 @@ impl Render for Composer {
         let mut row = div()
             .w_full()
             .flex()
-            .px(px(side_pad()))
+            .px(px(theme::tool_inset()))
             .min_h(px(theme::BOTTOM_H))
             .bg(theme::fill_elevated())
             .text_size(rem(1.0))
@@ -1377,8 +1378,8 @@ impl Render for Composer {
                     this.input.read(cx).focus(window);
                 }),
             )
-            .child(slot(attach).mr(px(14.0)))
-            .child(self.input_box(label_w.map_or(0.0, |w| w + 6.0)))
+            .child(slot(attach).mr(px(theme::attach_text_gap())))
+            .child(self.input_box(label_w.map_or(0.0, |w| w + EMOJI_GAP)))
             .children(vim_label.as_ref().map(|label| {
                 slot(
                     div()
@@ -1393,9 +1394,9 @@ impl Render for Composer {
                         .e2e("span", "vim-mode")
                         .text(label.clone()),
                 )
-                .mr(px(6.0))
+                .mr(px(EMOJI_GAP))
             }))
-            .child(slot(emoji).ml(px(if vim_label.is_some() { 0.0 } else { 6.0 })));
+            .child(slot(emoji).ml(px(if vim_label.is_some() { 0.0 } else { EMOJI_GAP })));
         // The buttons sit at the bottom edge whatever the text does, each in a slot of
         // the one-line box's height: centred in a box of one line, and in a wrapped
         // placeholder or long text still beside its last line (#201: centred in the
@@ -1411,7 +1412,7 @@ impl Render for Composer {
             .w_full()
             .relative()
             .flex_none()
-            .px(px(8.0))
+            .px(px(theme::composer_side_margin()))
             .pb(px(theme::BOTTOM_GAP));
         if let Some(banner) = banner {
             footer = footer.child(banner);
@@ -1788,28 +1789,26 @@ mod tests {
         cx: &mut TestAppContext,
     ) {
         let (_composer, cx) = open(cx);
-        // Center of avatar in message row: 16.0 (pad) + 40.0 / 2 = 36.0px.
-        // Center of attach button in composer: 8.0 (footer pad) + side_pad (10.0) + TOOL/2 (18.0) = 36.0px.
-        assert_eq!(side_pad(), 10.0, "side_pad must be 10.0px");
+        // The columns a message row has: the avatar's centre and where its text starts.
+        let avatar_centre = theme::MESSAGE_PAD_X + theme::AVATAR_SIZE / 2.0;
+        let text_start = theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP;
 
         let attach_bounds = e2e::query_bounds(".composer .attach-button").expect("attach bounds");
         let input_bounds = e2e::query_bounds(".composer .composer-input").expect("input bounds");
+        let row_bounds = e2e::query_bounds(".composer .composer-row").expect("row bounds");
 
-        // Footer padding = 8.0, side_pad = 10.0 -> attach.x = 18.0.
-        // Attach center = 18.0 + 36.0 / 2 = 36.0px.
-        assert_eq!(attach_bounds.x, 18.0, "attach button x position");
         assert_eq!(
             attach_bounds.x + attach_bounds.w / 2.0,
-            36.0,
-            "attach button center vertically aligns with message avatar center at 36.0px"
+            avatar_centre,
+            "the attach button is centred on the message avatars' column"
         );
-
-        // Attach right edge = 18.0 + 36.0 = 54.0px.
-        // Gap to text input = 14.0px -> input text / cursor starts at 68.0px.
-        // Message text start line = 16.0 (pad) + 40.0 (avatar) + 12.0 (gap) = 68.0px.
         assert_eq!(
-            input_bounds.x, 68.0,
-            "text input and cursor line up with 68.0px message text line"
+            input_bounds.x, text_start,
+            "the text input and cursor line up with the message text line"
         );
+        // And the button is concentric in the box: the same gap at its side and at the bottom.
+        let side = attach_bounds.x - row_bounds.x;
+        let bottom = row_bounds.y + row_bounds.h - (attach_bounds.y + attach_bounds.h);
+        assert_eq!(side, bottom, "the attach button's gap is even at the side and the bottom");
     }
 }

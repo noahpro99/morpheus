@@ -429,6 +429,28 @@ pub const RADIUS_XL: f32 = 16.0;
 pub const RAIL_W: f32 = 72.0;
 pub const SIDEBAR_W: f32 = 248.0;
 pub const BOTTOM_H: f32 = 50.0;
+/// A message row's side padding, its avatar and the gap after it: the columns the message box
+/// below lines up with (its attach button is centred on the avatar, its text starts where a
+/// message's text does).
+pub const MESSAGE_PAD_X: f32 = 16.0;
+pub const AVATAR_SIZE: f32 = 40.0;
+pub const AVATAR_GAP: f32 = 12.0;
+/// A message-box button's size (attach, emoji).
+pub const TOOL_SIZE: f32 = 36.0;
+/// The space around a button in the message box (`inset_in(BOTTOM_H, TOOL_SIZE)`) all round, on the sides too,
+/// so the button is concentric with the box's corner (its radius is the corner's less this). The box's own
+/// side margin is then what lines the attach button up with the avatars.
+pub fn tool_inset() -> f32 {
+    inset_in(BOTTOM_H, TOOL_SIZE)
+}
+/// The message box's margin from the chat area's edge: puts the attach button's centre on the avatar's.
+pub fn composer_side_margin() -> f32 {
+    MESSAGE_PAD_X + AVATAR_SIZE / 2.0 - TOOL_SIZE / 2.0 - tool_inset()
+}
+/// The gap between the attach button and the box's text: the text starts where a message's text does.
+pub fn attach_text_gap() -> f32 {
+    MESSAGE_PAD_X + AVATAR_SIZE + AVATAR_GAP - (composer_side_margin() + tool_inset() + TOOL_SIZE)
+}
 /// The gap under the message box, the user panel and the member list: one
 /// shared bottom edge.
 pub const BOTTOM_GAP: f32 = 8.0;
