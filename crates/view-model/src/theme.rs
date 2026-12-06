@@ -97,6 +97,8 @@ pub const LIGHT: Palette = Palette {
     accent_strong: 0x3d4fe0,
     accent_solid: 0x4f5fe6,
     own: 0x3d4fe0,
+    danger: 0xd32f2f,
+    link: 0x3d4fe0,
     ..DARK
 };
 
