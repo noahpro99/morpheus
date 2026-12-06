@@ -52,6 +52,7 @@ final class EncryptionTests: MorpheusTestCase {
         XCTAssertFalse(room.isEmpty)
         signIn()
         app.swipeLeft()
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list")
         app.buttons["server-Test Server"].tap()
         let channel = app.buttons["room-\(name)"].firstMatch
         XCTAssertTrue(channel.waitForExistence(timeout: 30), "the encrypted channel")
@@ -74,6 +75,7 @@ final class EncryptionTests: MorpheusTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["list-picker"].exists || app.segmentedControls["list-picker"].waitForExistence(timeout: 60), "signed in again")
         app.swipeLeft()
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list again")
         app.buttons["server-Test Server"].tap()
         XCTAssertTrue(app.buttons["room-\(name)"].firstMatch.waitForExistence(timeout: 30))
         app.buttons["room-\(name)"].firstMatch.tap()

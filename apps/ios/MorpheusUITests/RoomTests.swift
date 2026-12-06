@@ -109,7 +109,11 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(quoted, "the reply quotes its message")
 
         longPressMessage(containing: "history 59")
-        app.buttons["\u{1F44D}"].tap()
+        let thumbs = app.buttons["\u{1F44D}"]
+        print("REACT menu: thumbs exists=\(thumbs.exists) hittable=\(thumbs.exists ? thumbs.isHittable : false) frame=\(thumbs.frame) keyboard=\(app.keyboards.count) buttons=\(app.buttons.allElementsBoundByIndex.prefix(12).map(\.label))")
+        thumbs.tap()
+        Thread.sleep(forTimeInterval: 2)
+        print("REACT after tap: menu gone=\(!app.buttons["Reply"].exists) chips=\(app.buttons.matching(identifier: "reaction").count) buttons=\(app.buttons.allElementsBoundByIndex.prefix(12).map(\.label))")
         let chip = app.buttons["reaction"].firstMatch.waitForExistence(timeout: 30)
         if !chip { print("REACT chip missing; marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")\nREACT messages: \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.map { $0.label + "@" + String(describing: $0.frame.minY) })") }
         XCTAssertTrue(chip, "the reaction is a chip under the message")
