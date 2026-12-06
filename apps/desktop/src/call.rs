@@ -1107,9 +1107,24 @@ async fn refresh_people(
     session: &Session,
     room_id: &OwnedRoomId,
     people: &mut HashMap<String, OwnedUserId>,
+    sessions: &mut HashMap<String, String>,
 ) -> Vec<String> {
     let mut learned = Vec::new();
     if let Ok(members) = session.call_members(room_id.clone()).await {
+        // Which session of its account each device is, as the cards key them (#764).
+        let devices: Vec<_> = members
+            .iter()
+            .map(|m| (m.user_id.clone(), m.device_id.clone()))
+            .collect();
+        let numbers = crate::view_model::calls::session_numbers(&devices);
+        for (member, n) in members.iter().zip(numbers) {
+            for identity in &member.livekit_identities {
+                sessions.insert(
+                    identity.clone(),
+                    crate::view_model::calls::session_key(&member.user_id, n),
+                );
+            }
+        }
         for member in members {
             for identity in member.livekit_identities {
                 if people.get(&identity) != Some(&member.user_id) {
@@ -1129,6 +1144,8 @@ async fn refresh_people(
 /// voice; what was said under it must show once it is known.
 #[derive(Default)]
 struct ByIdentity {
+    /// Each LiveKit name's session, as the cards key it.
+    sessions: HashMap<String, String>,
     /// Who is speaking, the last the call said.
     speaking: Vec<String>,
     /// Whose test tone is heard (true) or quiet.
@@ -1170,6 +1187,11 @@ fn show_learned(
         .iter()
         .filter_map(|id| people.get(id).cloned())
         .collect();
+    let speaking_sessions: Vec<String> = said
+        .speaking
+        .iter()
+        .filter_map(|id| said.sessions.get(id).cloned())
+        .collect();
     let heard: Vec<(OwnedUserId, bool)> = learned
         .iter()
         .filter_map(|id| Some((people.get(id)?.clone(), *said.heard.get(id)?)))
@@ -1199,6 +1221,7 @@ fn show_learned(
     this.update(cx, |this, cx| {
         if let Some(state) = this.calls.state.as_mut() {
             state.speaking = speaking;
+            state.speaking_sessions = speaking_sessions;
             for (user, heard) in heard {
                 state.heard_event(user, heard);
             }
@@ -1365,7 +1388,7 @@ async fn run_call(
         _ => share_key().await,
     }
 
-    let learned = refresh_people(&session, &room_id, &mut people).await;
+    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
     show_learned(&this, cx, &people, &mut said, &learned);
 
     // The devices in the call our key went to. Element Call takes keys only
@@ -1580,24 +1603,30 @@ async fn run_call(
                 }
                 this.update(cx, |this, _| this.chime(Sound::Join)).ok();
                 cx.background_executor().spawn(share_key()).detach();
-                let learned = refresh_people(&session, &room_id, &mut people).await;
+                let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
                 show_learned(&this, cx, &people, &mut said, &learned);
             }
             CallEvent::Speaking(identities) => {
                 said.speaking = identities.clone();
                 if identities.iter().any(|id| !people.contains_key(id)) {
-                    let learned = refresh_people(&session, &room_id, &mut people).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let speaking: Vec<OwnedUserId> = identities
                     .iter()
                     .filter_map(|id| people.get(id).cloned())
                     .collect();
+                let speaking_sessions: Vec<String> = identities
+                    .iter()
+                    .filter_map(|id| said.sessions.get(id).cloned())
+                    .collect();
                 this.update(cx, |this, cx| {
                     if let Some(state) = this.calls.state.as_mut()
-                        && state.speaking != speaking
+                        && (state.speaking != speaking
+                            || state.speaking_sessions != speaking_sessions)
                     {
                         state.speaking = speaking;
+                        state.speaking_sessions = speaking_sessions;
                         this.sync_overlay(cx);
                         cx.notify();
                     }
@@ -1609,7 +1638,7 @@ async fn run_call(
                 let heard = matches!(event, CallEvent::Heard(_));
                 said.heard.insert(identity.clone(), heard);
                 if !people.contains_key(identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 if let Some(user) = people.get(identity).cloned() {
@@ -1629,7 +1658,7 @@ async fn run_call(
                 on,
             } => {
                 if !people.contains_key(&identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let user = people.get(&identity).cloned();
@@ -1700,7 +1729,7 @@ async fn run_call(
 
             CallEvent::Screen { identity, on } => {
                 if !people.contains_key(&identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let Some(user) = people.get(&identity).cloned() else {
@@ -1742,7 +1771,7 @@ async fn run_call(
                 muted,
             } => {
                 if !people.contains_key(&identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let Some(user) = people.get(&identity).cloned() else {
@@ -1798,7 +1827,7 @@ async fn run_call(
             }
             CallEvent::ScreenAudio { identity, on } => {
                 if !people.contains_key(&identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let Some(user) = people.get(&identity).cloned() else {

@@ -24,7 +24,7 @@ use crate::{
     theme,
     view_model::{
         calls::{
-            CARD_RATIO, CallState, Card, Mark, VideoFeed, call_list, card_avatar_size,
+            CARD_RATIO, CallState, Card, Mark, VideoFeed, call_list, card_speaks, marks_for_viewer, session_key, card_avatar_size,
             card_picture_bucket, card_width, default_stage_height, focus_layout, focused_card,
             grid_card_size, grid_layout, is_unwatched, marks, media_of, tiles, toggled_focus,
         },
@@ -73,31 +73,28 @@ fn media(shell: &Shell, room: &OwnedRoomId, user: &OwnedUserId) -> morpheus_core
 
 /// A mark's icon colour: red for deafened and for the other voice states (muted by someone
 /// else), the muted grey for a self-mute and everything else.
-fn mark_colour(class: &str) -> u32 {
-    if class.starts_with("voice-state deafened") {
-        theme::danger()
-    } else if class.starts_with("voice-state muted") {
-        theme::text_muted()
-    } else if class.starts_with("voice-state") {
-        theme::danger()
-    } else {
-        theme::text_muted()
-    }
+fn mark_colour(mark: Mark) -> u32 {
+    if mark.alert { theme::danger() } else { theme::text_muted() }
 }
 
 /// Marks for someone in a call (muted, deafened, camera, LIVE), as elements
 /// tagged the way the Dioxus app's are.
-fn mark_elements(media: morpheus_core::CallMedia, video: bool, size: f32) -> Vec<AnyElement> {
-    marks(media, video)
+fn mark_elements(
+    media: morpheus_core::CallMedia,
+    muted_by_me: bool,
+    video: bool,
+    size: f32,
+) -> Vec<AnyElement> {
+    marks_for_viewer(media, video, muted_by_me)
         .into_iter()
         .map(|mark| match mark.glyph {
             Some(glyph) => div()
                 .flex_none()
                 .flex()
                 .items_center()
-                .child(icon(glyph, size).text_color(rgb(mark_colour(mark.class))))
+                .child(icon(glyph, size).text_color(rgb(mark_colour(mark))))
                 .e2e("span", mark.class)
-                .attr("data-color", format!("#{:06x}", mark_colour(mark.class)))
+                .attr("data-color", format!("#{:06x}", mark_colour(mark)))
                 .attr("title", mark.title)
                 .into_any_element(),
             None => div()
@@ -196,7 +193,7 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
                         .e2e("span", "call-participant-name")
                         .text(name.clone()),
                 );
-            for mark in mark_elements(flags, true, 14.0) {
+            for mark in mark_elements(flags, shell.calls.muted_for_me.contains(&user), true, 14.0) {
                 row = row.child(mark);
             }
             // Beside the row: the card opens to the right of the sidebar.
@@ -972,7 +969,14 @@ fn zoom_control(shell: &Shell, key: &str, zoom: f32) -> AnyElement {
 fn name_label(text: String, screen: bool, mic: Option<Mark>, corner: bool) -> AnyElement {
     // The bubble is dark whatever is behind it: the icon takes the colour that
     // reads on its fill.
-    let on_bubble = theme::on(theme::OVER_VIDEO);
+    // Grey for a mute of their own, red for deafened or muted by you (#763): each in the tone that
+    // reads on the bubble.
+    let mic_tone = |mark: Mark| {
+        crate::view_model::theme::readable_on(
+            if mark.alert { theme::danger() } else { 0xb5bac1 },
+            theme::OVER_VIDEO,
+        )
+    };
     let bubble = div()
         .min_w_0()
         .flex_shrink()
@@ -993,8 +997,9 @@ fn name_label(text: String, screen: bool, mic: Option<Mark>, corner: bool) -> An
                     .flex_none()
                     .flex()
                     .items_center()
-                    .child(icon(mark.glyph.unwrap_or("mic-off"), 13.0).text_color(rgb(on_bubble)))
+                    .child(icon(mark.glyph.unwrap_or("mic-off"), 13.0).text_color(rgb(mic_tone(mark))))
                     .e2e("span", mark.class)
+                    .attr("data-color", format!("#{:06x}", mic_tone(mark)))
                     .attr("title", mark.title),
             )
         })
@@ -1017,8 +1022,8 @@ fn name_label(text: String, screen: bool, mic: Option<Mark>, corner: bool) -> An
 }
 
 /// The one mic-state mark a person's card shows (muted or deafened), if any.
-fn mic_mark(media: morpheus_core::CallMedia) -> Option<Mark> {
-    marks(media, false)
+fn mic_mark(media: morpheus_core::CallMedia, muted_by_me: bool) -> Option<Mark> {
+    marks_for_viewer(media, false, muted_by_me)
         .into_iter()
         .find(|m| m.class.starts_with("voice-state"))
 }
@@ -1072,10 +1077,12 @@ fn person_card(
     cx: &mut Context<Shell>,
     room: &OwnedRoomId,
     user: &OwnedUserId,
+    key: &str,
     speaking: bool,
     fit: Fit,
 ) -> AnyElement {
-    let key = user.to_string();
+    // The card's own key (one per session of an account), which focusing it goes by.
+    let key = key.to_owned();
     let name = shown(shell, user);
     let group = format!("card-{key}");
     let flags = media(shell, room, user);
@@ -1134,12 +1141,13 @@ fn person_card(
         size,
         None,
     ))
-    .child(name_label(name, false, mic_mark(flags), flags.camera));
+    .child(name_label(name, false, mic_mark(flags, shell.calls.muted_for_me.contains(user)), flags.camera));
     if let Some(marks) = card_marks(flags, true) {
         tile = tile.child(marks);
     }
     tile.e2e("div", &classes)
         .attr("data-user", user.to_string())
+        .attr("data-key", key.clone())
         .attr(
             "data-voice-gain",
             format!(
@@ -1351,7 +1359,7 @@ fn video_card(
     tile = tile.child(name_label(
         label,
         feed.screen,
-        if feed.screen { None } else { mic_mark(flags) },
+        if feed.screen { None } else { mic_mark(flags, shell.calls.muted_for_me.contains(&feed.user)) },
         false,
     ));
     // Someone else's screen with sound: how it sounds here, and its volume.
@@ -1623,15 +1631,21 @@ fn cards(
     cx: &mut Context<Shell>,
     room: &OwnedRoomId,
     all: Vec<Card>,
-    speaking: &[OwnedUserId],
+    call: &CallState,
     card_w: f32,
     stage: (f32, f32),
     invite: Option<(&OwnedRoomId, bool)>,
 ) -> (Vec<AnyElement>, bool) {
     let focused = focused_card(&shell.calls.focus, &all);
     let mut draw = |card: &Card, fit: Fit, cx: &mut Context<Shell>| match card {
-        Card::Video(feed) => video_card(shell, cx, room, feed, speaking.contains(&feed.user), fit),
-        Card::Person { user, .. } => person_card(shell, cx, room, user, speaking.contains(user), fit),
+        Card::Video(feed) => {
+            // A camera is the account's, drawn on its first session's card (#737, #764).
+            let speaks = card_speaks(call, &feed.user, &session_key(&feed.user, 0));
+            video_card(shell, cx, room, feed, speaks, fit)
+        }
+        Card::Person { user, key } => {
+            person_card(shell, cx, room, user, key, card_speaks(call, user, key), fit)
+        }
     };
     let Some(focused) = focused else {
         let mut out: Vec<AnyElement> = all.iter().map(|c| draw(c, Fit::Grid(card_w), cx)).collect();
@@ -1745,7 +1759,7 @@ fn cards(
                                 .attr("data-user", feed.user.to_string())
                                 .into_any_element()
                             }
-                            _ => person_card(shell, cx, room, &user, false, Fit::Strip(strip_h)),
+                            _ => person_card(shell, cx, room, &user, &focused, false, Fit::Strip(strip_h)),
                         };
                         let key = focused.to_owned();
                         let is_share = matches!(c, Card::Video(feed) if feed.screen);
@@ -1912,7 +1926,7 @@ fn stage_body(
         cx,
         &call.room_id,
         all,
-        &call.speaking,
+        call,
         card_w,
         measured,
         invite,

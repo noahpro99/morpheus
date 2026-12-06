@@ -73,6 +73,8 @@ pub struct ScreenPicker {
     /// Whether the first list has come.
     listed: bool,
     thumbs: HashMap<String, Thumb>,
+    /// The card the keys act on (its source key): the first when it opens, then moved by the arrows (#762).
+    selected: Option<String>,
     quality: ScreenQuality,
     focus: FocusHandle,
     take_focus: bool,
@@ -92,6 +94,7 @@ impl ScreenPicker {
             sources: Vec::new(),
             listed: false,
             thumbs: HashMap::new(),
+            selected: None,
             quality,
             focus: cx.focus_handle(),
             take_focus: true,
@@ -150,6 +153,48 @@ impl ScreenPicker {
         }
         self.sources = sources;
         self.listed = true;
+        if !self.selected.as_ref().is_some_and(|key| self.sources.iter().any(|s| &s.key() == key)) {
+            self.selected = self.ordered().first().map(|s| s.key());
+        }
+        cx.notify();
+    }
+
+    /// The sources as drawn: the screens, then the windows.
+    fn ordered(&self) -> Vec<ScreenSource> {
+        let (mut screens, windows): (Vec<ScreenSource>, Vec<ScreenSource>) = self
+            .sources
+            .iter()
+            .cloned()
+            .partition(|s| s.kind == ScreenSourceKind::Screen);
+        screens.extend(windows);
+        screens
+    }
+
+    /// An arrow key moves the selection; Enter shares the selected source.
+    fn key(&mut self, key: &str, cx: &mut Context<Self>) {
+        use crate::view_model::calls::{PickerKey, screen_picker_step};
+        let ordered = self.ordered();
+        let at = self
+            .selected
+            .as_ref()
+            .and_then(|k| ordered.iter().position(|s| &s.key() == k))
+            .unwrap_or(0);
+        let moved = match key {
+            "left" => PickerKey::Left,
+            "right" => PickerKey::Right,
+            "up" => PickerKey::Up,
+            "down" => PickerKey::Down,
+            "enter" => {
+                if let Some(source) = ordered.get(at) {
+                    self.share(source.clone(), cx);
+                }
+                return;
+            }
+            _ => return,
+        };
+        let screens = ordered.iter().filter(|s| s.kind == ScreenSourceKind::Screen).count();
+        let next = screen_picker_step(&[screens, ordered.len() - screens], at, moved);
+        self.selected = ordered.get(next).map(|s| s.key());
         cx.notify();
     }
 
@@ -194,6 +239,7 @@ impl ScreenPicker {
             .attr("data-shown", shown.to_string())
             .attr("data-seq", thumb.map_or(0, |t| t.seq).to_string());
         let pick = source.clone();
+        let selected = self.selected.as_deref() == Some(key.as_str());
         div()
             .id(gpui::SharedString::from(format!("screen-source-{key}")))
             .flex()
@@ -203,7 +249,7 @@ impl ScreenPicker {
             .p(px(4.0))
             .rounded(px(theme::RADIUS))
             .border_2()
-            .border_color(rgba(0x00000000))
+            .border_color(if selected { rgba(theme::accent() << 8 | 0xff) } else { rgba(0x00000000) })
             .cursor_pointer()
             .hover(|s| {
                 s.bg(rgba(theme::bg_selected()))
@@ -220,6 +266,7 @@ impl ScreenPicker {
             )
             .on_click(cx.listener(move |this, _, _, cx| this.share(pick.clone(), cx)))
             .e2e("div", "screen-source")
+            .attr("data-selected", selected.to_string())
             .attr("data-source", key)
             .text(source.name.clone())
             .into_any_element()
@@ -304,10 +351,10 @@ impl Render for ScreenPicker {
         let boxed = dialog_box()
             .id("screen-picker")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 match event.keystroke.key.as_str() {
                     "escape" => cx.emit(Picked::Cancel),
-                    _ => {}
+                    other => this.key(other, cx),
                 }
             }))
             .w(px(640.0))

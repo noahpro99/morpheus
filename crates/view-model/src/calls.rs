@@ -38,6 +38,9 @@ pub struct CallState {
     pub connected: bool,
     /// Who is speaking now, this account included.
     pub speaking: Vec<OwnedUserId>,
+    /// The sessions (devices) of those speaking, as the cards key them ([`session_key`]): only the
+    /// device sending audio rings its card when one account is in the call twice (#764).
+    pub speaking_sessions: Vec<String>,
     /// Whose audio arrives, decrypted (test tones only).
     pub heard: Vec<OwnedUserId>,
     /// The video showing: screens, then cameras, this device's first of each.
@@ -87,6 +90,7 @@ impl CallState {
             room_name,
             connected: false,
             speaking: Vec::new(),
+            speaking_sessions: Vec::new(),
             heard: Vec::new(),
             video: Vec::new(),
             camera: false,
@@ -307,6 +311,9 @@ pub struct Mark {
     pub title: &'static str,
     /// The icon for it, or the text "LIVE" when there is none.
     pub glyph: Option<&'static str>,
+    /// Drawn in the alert red (someone deafened, or muted by you), not the quiet grey of a mute
+    /// someone chose for themselves (#763).
+    pub alert: bool,
 }
 
 /// The one microphone state a person shows, by precedence: deafened over
@@ -331,17 +338,32 @@ pub fn mic_state(media: CallMedia) -> MicState {
 /// Marks for someone in a call: deafened or muted, and with `video`, their
 /// camera and LIVE for a shared screen.
 pub fn marks(media: CallMedia, video: bool) -> Vec<Mark> {
+    marks_for_viewer(media, video, false)
+}
+
+/// [`marks`] as the viewer sees them: someone they muted for themselves shows muted in the alert
+/// red, as in Discord, unless they are deafened (that mark is red already); their own mute
+/// stays grey (#763).
+pub fn marks_for_viewer(media: CallMedia, video: bool, muted_by_viewer: bool) -> Vec<Mark> {
     let mut marks = Vec::new();
     match mic_state(media) {
         MicState::Deafened => marks.push(Mark {
             class: "voice-state deafened",
             title: "Deafened",
             glyph: Some("headphone-off"),
+            alert: true,
+        }),
+        _ if muted_by_viewer => marks.push(Mark {
+            class: "voice-state muted-for-me",
+            title: "Muted by you",
+            glyph: Some("mic-off"),
+            alert: true,
         }),
         MicState::Muted => marks.push(Mark {
             class: "voice-state muted",
             title: "Muted",
             glyph: Some("mic-off"),
+            alert: false,
         }),
         MicState::On => {}
     }
@@ -350,6 +372,7 @@ pub fn marks(media: CallMedia, video: bool) -> Vec<Mark> {
             class: "media-camera",
             title: "Camera on",
             glyph: Some("video"),
+            alert: false,
         });
     }
     if video && media.screen {
@@ -357,6 +380,7 @@ pub fn marks(media: CallMedia, video: bool) -> Vec<Mark> {
             class: "media-live",
             title: "Sharing their screen",
             glyph: None,
+            alert: false,
         });
     }
     marks
@@ -477,6 +501,32 @@ impl Card {
     }
 }
 
+/// The key of the card for an account's `n`th session in a call.
+pub fn session_key(user: &OwnedUserId, n: usize) -> String {
+    format!("{user}#*{n}")
+}
+
+/// Whether a card rings as speaking: its own session is, or (when no session of the account is
+/// known to speak, as before the call has matched devices to people) the account is (#764).
+pub fn card_speaks(call: &CallState, user: &OwnedUserId, key: &str) -> bool {
+    if call.speaking_sessions.iter().any(|k| k == key) {
+        return true;
+    }
+    let prefix = format!("{user}#*");
+    call.speaking.contains(user) && !call.speaking_sessions.iter().any(|k| k.starts_with(&prefix))
+}
+
+/// The session number of each of an account's devices in the call: their rank by device ID, which
+/// is how the cards tell one account's sessions apart (#764).
+pub fn session_numbers(devices: &[(OwnedUserId, String)]) -> Vec<usize> {
+    devices
+        .iter()
+        .map(|(user, device)| {
+            devices.iter().filter(|(u, d)| u == user && d < device).count()
+        })
+        .collect()
+}
+
 /// A call's cards: shared screens first, then everyone in it (this account
 /// first when not listed yet), each in their own card whether or not their
 /// camera is on.
@@ -529,7 +579,7 @@ pub fn tiles(
             .iter()
             .map(|user| {
                 let n = user_count.entry(user.clone()).or_insert(0usize);
-                let key_str = format!("{user}#*{n}");
+                let key_str = session_key(user, *n);
                 let first = *n == 0;
                 *n += 1;
                 // A camera is the account's, not a session's: one video card (the first), the
@@ -1657,6 +1707,46 @@ mod tests {
         assert_eq!(mic_state(CallMedia::default()), MicState::On);
     }
 
+
+    #[test]
+    fn a_mic_is_grey_for_a_mute_of_their_own_and_red_when_deafened_or_muted_by_you() {
+        let on = CallMedia::default();
+        let muted = CallMedia { muted: true, ..on };
+        let deafened = CallMedia { muted: true, deafened: true, ..on };
+        let mic = |media, by_me| marks_for_viewer(media, false, by_me).into_iter().next();
+        assert_eq!(mic(on, false), None);
+        let grey = mic(muted, false).expect("a mark");
+        assert_eq!((grey.class, grey.alert), ("voice-state muted", false));
+        let deaf = mic(deafened, false).expect("a mark");
+        assert_eq!((deaf.class, deaf.alert), ("voice-state deafened", true));
+        // Muted by you shows whether or not they are muted themselves; deafened keeps its own mark.
+        for media in [on, muted] {
+            let local = mic(media, true).expect("a mark");
+            assert_eq!((local.class, local.alert, local.glyph), ("voice-state muted-for-me", true, Some("mic-off")));
+        }
+        assert_eq!(mic(deafened, true).expect("a mark").class, "voice-state deafened");
+    }
+
+    #[test]
+    fn only_the_session_that_sends_audio_rings_its_card() {
+        let (alice, bob) = (user("alice"), user("bob"));
+        let mut call = call();
+        // Alice speaks from her second device only.
+        call.speaking = vec![alice.clone()];
+        call.speaking_sessions = vec![session_key(&alice, 1)];
+        assert!(!card_speaks(&call, &alice, &session_key(&alice, 0)));
+        assert!(card_speaks(&call, &alice, &session_key(&alice, 1)));
+        assert!(!card_speaks(&call, &bob, &session_key(&bob, 0)));
+        // Devices not matched to sessions yet: the account's cards ring, as before.
+        call.speaking_sessions.clear();
+        assert!(card_speaks(&call, &alice, &session_key(&alice, 0)));
+        // A tenth session is not mistaken for the first.
+        call.speaking_sessions = vec![session_key(&alice, 10)];
+        assert!(!card_speaks(&call, &alice, &session_key(&alice, 1)));
+        // Sessions rank by device id, per account.
+        let devices = vec![(alice.clone(), "B".to_owned()), (bob.clone(), "A".to_owned()), (alice.clone(), "A".to_owned())];
+        assert_eq!(session_numbers(&devices), [1, 0, 0]);
+    }
     #[test]
     fn marks_show_deafened_over_muted_and_video() {
         let media = CallMedia {
@@ -2094,6 +2184,96 @@ pub fn call_card_items(
         );
     }
     items
+}
+
+/// How many source cards sit in a row of the share picker (its width is fixed).
+pub const SCREEN_PICKER_COLUMNS: usize = 3;
+
+/// An arrow key in the share picker.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PickerKey {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+/// The source the arrow `key` moves the selection to. `groups` are the sizes of the card grids in
+/// the order drawn (screens, then windows) and `selected` counts across them; left and right step
+/// through the cards in that order, up and down move a row within a grid and on into the next
+/// grid's same column; at an end the selection stays (#762).
+pub fn screen_picker_step(groups: &[usize], selected: usize, key: PickerKey) -> usize {
+    let total: usize = groups.iter().sum();
+    if total == 0 {
+        return 0;
+    }
+    let selected = selected.min(total - 1);
+    let (vertical, down) = match key {
+        PickerKey::Left => return selected.saturating_sub(1),
+        PickerKey::Right => return (selected + 1).min(total - 1),
+        PickerKey::Up => (true, false),
+        PickerKey::Down => (true, true),
+    };
+    debug_assert!(vertical);
+    let columns = SCREEN_PICKER_COLUMNS;
+    let (mut group, mut start) = (0, 0);
+    for (i, len) in groups.iter().enumerate() {
+        if selected < start + len {
+            group = i;
+            break;
+        }
+        start += len;
+    }
+    let (index, column) = (selected - start, (selected - start) % columns);
+    if down {
+        if index + columns < groups[group] {
+            return start + index + columns;
+        }
+        let mut next = start + groups[group];
+        for len in &groups[group + 1..] {
+            if *len > 0 {
+                return next + column.min(len - 1);
+            }
+            next += len;
+        }
+    } else {
+        if index >= columns {
+            return start + index - columns;
+        }
+        let mut end = start;
+        for len in groups[..group].iter().rev() {
+            end -= len;
+            if *len > 0 {
+                let last_row = (len - 1) / columns * columns;
+                return end + (last_row + column).min(len - 1);
+            }
+        }
+    }
+    selected
+}
+
+#[cfg(test)]
+mod screen_picker_step_tests {
+    use super::*;
+    use PickerKey::*;
+
+    #[test]
+    fn arrows_walk_the_cards_by_row_and_by_grid() {
+        // Five screens (rows of 3 and 2), then four windows (3 and 1).
+        let groups = [5, 4];
+        let step = |at, key| screen_picker_step(&groups, at, key);
+        assert_eq!((step(0, Right), step(8, Right), step(0, Left), step(4, Left)), (1, 8, 0, 3));
+        assert_eq!((step(0, Down), step(1, Down), step(2, Down)), (3, 4, 7));
+        // Off the last screen row: into the windows, same column (or the last in its row); back up, onto the screens' last row.
+        assert_eq!((step(3, Down), step(4, Down)), (5, 6));
+        assert_eq!((step(5, Up), step(6, Up), step(8, Up)), (3, 4, 5));
+        assert_eq!(step(6, Down), 6, "no card below it");
+        assert_eq!((step(8, Down), step(0, Up)), (8, 0));
+        // Nothing to move on an empty list; one grid alone.
+        assert_eq!(screen_picker_step(&[0, 0], 0, Down), 0);
+        assert_eq!(screen_picker_step(&[0, 2], 0, Down), 0);
+        assert_eq!(screen_picker_step(&[2, 0], 1, Down), 1);
+    }
 }
 
 /// The hint under the share picker's sources: on Windows (where the picker
