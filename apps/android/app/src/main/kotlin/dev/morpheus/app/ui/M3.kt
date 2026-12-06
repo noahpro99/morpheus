@@ -449,8 +449,7 @@ fun ModalBottomSheet(
     ) {
         ScrimDragInterceptor(
             dragOffset = dragOffset,
-            // (The modifier above sits outside the sheet's own offset, so its position is the container's top; the sheet's top is the state's anchored offset, #656.)
-            getInitialSheetTop = { runCatching { sheetState.requireOffset() }.getOrDefault(Float.MAX_VALUE) },
+            sheetState = sheetState,
             getSheetHeight = { sheetHeight },
             touchSlop = touchSlop,
             dismissHaptic = dismissHaptic,
@@ -461,10 +460,11 @@ fun ModalBottomSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ScrimDragInterceptor(
     dragOffset: Animatable<Float, AnimationVector1D>,
-    getInitialSheetTop: () -> Float,
+    sheetState: SheetState,
     getSheetHeight: () -> Float,
     touchSlop: Float,
     dismissHaptic: Boolean,
@@ -472,8 +472,9 @@ private fun ScrimDragInterceptor(
     scope: CoroutineScope,
 ) {
     val latestOnDismiss = rememberUpdatedState(onDismissRequest)
-    val currentGetInitialSheetTop = rememberUpdatedState(getInitialSheetTop)
+    val currentGetInitialSheetTop = rememberUpdatedState({ runCatching { sheetState.requireOffset() }.getOrDefault(Float.MAX_VALUE) })
     val currentGetSheetHeight = rememberUpdatedState(getSheetHeight)
+    val currentSheetState = rememberUpdatedState(sheetState)
     var viewRef by remember { mutableStateOf<View?>(null) }
     var isDismissing by remember { mutableStateOf(false) }
 
@@ -505,6 +506,7 @@ private fun ScrimDragInterceptor(
                 getInitialSheetTop = { currentGetInitialSheetTop.value() },
                 getSheetHeight = { currentGetSheetHeight.value() },
                 getDragOffset = { dragOffset.value },
+                canExpand = { currentSheetState.value.currentValue == androidx.compose.material3.SheetValue.PartiallyExpanded },
                 touchSlop = touchSlop,
                 onDrag = { drag ->
                     scope.launch { dragOffset.snapTo(drag) }
@@ -519,9 +521,17 @@ private fun ScrimDragInterceptor(
                         latestOnDismiss.value()
                     }
                 },
+                onCommitExpand = { vy, currentOffset ->
+                    scope.launch {
+                        // Expand the sheet state, and animate the drag offset back to 0.
+                        // (The sheet state's own animation will take over once we call expand().)
+                        launch { currentSheetState.value.expand() }
+                        dragOffset.animateTo(0f, Motion.release(kotlin.math.abs(currentOffset), -vy))
+                    }
+                },
                 onCancelDrag = { vy, currentOffset ->
                     scope.launch {
-                        dragOffset.animateTo(0f, Motion.release(currentOffset, -vy))
+                        dragOffset.animateTo(0f, Motion.release(kotlin.math.abs(currentOffset), if (currentOffset > 0) -vy else vy))
                     }
                 },
                 isDismissing = { isDismissing },
@@ -572,14 +582,17 @@ private fun View.findDialogWindow(): Window? {
     return null
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 private class SheetWindowCallback(
     private val original: Window.Callback,
     private val getInitialSheetTop: () -> Float,
     private val getSheetHeight: () -> Float,
     private val getDragOffset: () -> Float,
+    private val canExpand: () -> Boolean,
     private val touchSlop: Float,
     private val onDrag: (Float) -> Unit,
     private val onCommitDismiss: (velocity: Float, currentOffset: Float) -> Unit,
+    private val onCommitExpand: (velocity: Float, currentOffset: Float) -> Unit,
     private val onCancelDrag: (velocity: Float, currentOffset: Float) -> Unit,
     private val isDismissing: () -> Boolean,
 ) : Window.Callback by original {
@@ -629,19 +642,21 @@ private class SheetWindowCallback(
                 val dx = currentX - downX
 
                 if (!isDraggingScrim) {
-                    if (dy > touchSlop && dy > kotlin.math.abs(dx)) {
-                        isDraggingScrim = true
-                        if (!hasSentCancel) {
-                            hasSentCancel = true
-                            val cancel = MotionEvent.obtain(
-                                event.downTime, event.eventTime,
-                                MotionEvent.ACTION_CANCEL,
-                                event.x, event.y, 0
-                            )
-                            original.dispatchTouchEvent(cancel)
-                            cancel.recycle()
+                    if (kotlin.math.abs(dy) > touchSlop && kotlin.math.abs(dy) > kotlin.math.abs(dx)) {
+                        if (dy > 0 || canExpand()) {
+                            isDraggingScrim = true
+                            if (!hasSentCancel) {
+                                hasSentCancel = true
+                                val cancel = MotionEvent.obtain(
+                                    event.downTime, event.eventTime,
+                                    MotionEvent.ACTION_CANCEL,
+                                    event.x, event.y, 0
+                                )
+                                original.dispatchTouchEvent(cancel)
+                                cancel.recycle()
+                            }
                         }
-                    } else if (kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > dy) {
+                    } else if (kotlin.math.abs(dx) > touchSlop && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
                         trackingScrim = false
                         return original.dispatchTouchEvent(event)
                     } else {
@@ -650,7 +665,7 @@ private class SheetWindowCallback(
                 }
 
                 if (isDraggingScrim) {
-                    val drag = (currentY - downY - touchSlop).coerceAtLeast(0f)
+                    val drag = if (dy > 0) (dy - touchSlop).coerceAtLeast(0f) else (dy + touchSlop).coerceAtMost(0f)
                     onDrag(drag)
                     return true
                 }
@@ -667,14 +682,24 @@ private class SheetWindowCallback(
                     val vy = velocityTracker?.getYVelocity(activePointerId) ?: 0f
                     val currentOffset = getDragOffset()
                     val height = getSheetHeight().coerceAtLeast(1f)
-                    val commits = uniffi.morpheus_ffi.swipeCommitsWithVelocity(currentOffset, vy, height) ||
-                        currentOffset > height * 0.35f ||
-                        (vy > 1000f && currentOffset > touchSlop)
-
-                    if (commits) {
-                        onCommitDismiss(vy, currentOffset)
+                    if (currentOffset > 0f) {
+                        val commits = uniffi.morpheus_ffi.swipeCommitsWithVelocity(currentOffset, vy, height) ||
+                            currentOffset > height * 0.35f ||
+                            (vy > 1000f && currentOffset > touchSlop)
+                        if (commits) {
+                            onCommitDismiss(vy, currentOffset)
+                        } else {
+                            onCancelDrag(vy, currentOffset)
+                        }
                     } else {
-                        onCancelDrag(vy, currentOffset)
+                        val commits = uniffi.morpheus_ffi.swipeCommitsWithVelocity(-currentOffset, -vy, height) ||
+                            -currentOffset > height * 0.15f ||
+                            (vy < -1000f && -currentOffset > touchSlop)
+                        if (commits) {
+                            onCommitExpand(vy, currentOffset)
+                        } else {
+                            onCancelDrag(vy, currentOffset)
+                        }
                     }
                     velocityTracker?.recycle()
                     velocityTracker = null
