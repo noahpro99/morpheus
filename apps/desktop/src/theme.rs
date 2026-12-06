@@ -401,6 +401,12 @@ on_fills!(
 /// the same on every theme, so not a theme fill. Their glyphs take `on(OVER_VIDEO)`.
 pub const OVER_VIDEO: u32 = 0x000000; // fixed: over video, not a theme fill
 
+/// The far end of a profile banner's gradient (it starts at `accent_strong`): the accent darkened,
+/// so the banner follows the theme and custom colour. Nothing is drawn on it.
+pub fn banner_end() -> u32 {
+    crate::view_model::theme::mix(accent_strong(), OVER_VIDEO, 0.45)
+}
+
 /// Black or white, whichever reads on any `fill` (a swatch, a user colour, a toggle's track).
 pub fn on(fill: u32) -> u32 {
     crate::view_model::theme::on_colour(fill)
@@ -525,7 +531,7 @@ mod tests {
 mod source_tests {
     use std::path::Path;
 
-    fn sources(dir: &Path, found: &mut Vec<std::path::PathBuf>) {
+    pub(super) fn sources(dir: &Path, found: &mut Vec<std::path::PathBuf>) {
         for entry in std::fs::read_dir(dir).expect("src dir").flatten() {
             let path = entry.path();
             if path.is_dir() {
@@ -759,9 +765,7 @@ mod source_tests {
                     rest = &rest[at + 2 + digits.len()..];
                     let colour = matches!(digits.len(), 6 | 8);
                     let fixed = digits.starts_with("ffffff")
-                        || digits.starts_with("000000")
-                        || digits == "2d3a9e"
-                        || digits == "3ddc84";
+                        || digits.starts_with("000000");
                     if colour && !fixed {
                         stray.push(format!("{}:{}: 0x{digits}", file.display(), n + 1));
                     }
@@ -868,12 +872,40 @@ pub fn baseline_lift(big_rem: f32, small_rem: f32) -> f32 {
 
 #[cfg(test)]
 mod baseline_tests {
+    use super::source_tests::sources;
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn a_smaller_time_is_lifted_onto_the_names_baseline() {
         let lift = baseline_lift(1.0, 0.75);
         assert!((lift - 1.26).abs() < 0.01, "{lift}");
         assert_eq!(baseline_lift(0.8, 0.8), 0.0);
+    }
+
+    /// A corner radius inside a rounded container is `theme::inner_radius(outer, padding)`, not
+    /// `theme::RADIUS_XL - 1.0` typed by hand (#757): the arithmetic drifts from the container.
+    #[test]
+    fn no_radius_is_a_token_minus_a_number() {
+        let mut files = Vec::new();
+        sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
+        let mut wrong = Vec::new();
+        for file in files {
+            let text = std::fs::read_to_string(&file).expect("source");
+            let code = text.split("#[cfg(test)]").next().unwrap_or_default();
+            for (n, line) in code.lines().enumerate() {
+                if let Some(at) = line.find("theme::RADIUS") {
+                    let rest: String = line[at..]
+                        .chars()
+                        .skip_while(|c| c.is_ascii_alphanumeric() || *c == ':' || *c == '_')
+                        .take(4)
+                        .collect();
+                    if rest.trim_start().strip_prefix('-').is_some_and(|r| r.trim_start().starts_with(|c: char| c.is_ascii_digit())) {
+                        wrong.push(format!("{}:{}: {}", file.display(), n + 1, line.trim()));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "radii as a token minus a number:\n{}", wrong.join("\n"));
     }
 }

@@ -520,8 +520,8 @@ impl Render for ProfileCard {
         let banner = div()
             .relative()
             .h(px(64.0))
-            .rounded_tl(px(theme::RADIUS_XL - 1.0))
-            .rounded_tr(px(theme::RADIUS_XL - 1.0))
+            .rounded_tl(px(theme::inner_radius(theme::RADIUS_XL, 1.0)))
+            .rounded_tr(px(theme::inner_radius(theme::RADIUS_XL, 1.0)))
             .w_full()
             .flex_none()
             .when_some(tint, |d, color| d.bg(rgb(color)))
@@ -529,7 +529,7 @@ impl Render for ProfileCard {
                 d.bg(linear_gradient(
                     135.0,
                     linear_color_stop(rgb(theme::accent_strong()), 0.0),
-                    linear_color_stop(rgb(0x2d3a9e), 1.0),
+                    linear_color_stop(rgb(theme::banner_end()), 1.0),
                 ))
             })
             .child(
@@ -1087,7 +1087,7 @@ impl ProfileCard {
                                 d.bg(linear_gradient(
                                     135.0,
                                     linear_color_stop(rgb(theme::accent_strong()), 0.0),
-                                    linear_color_stop(rgb(0x2d3a9e), 1.0),
+                                    linear_color_stop(rgb(theme::banner_end()), 1.0),
                                 ))
                             })
                             .e2e("div", "profile-banner")

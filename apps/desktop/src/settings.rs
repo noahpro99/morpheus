@@ -2175,25 +2175,10 @@ impl Render for SettingsView {
             .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
                 self.scroll.clone(),
             )));
-        let close_button = div()
-            .id("modal-close")
-            .absolute()
-            .top(px(16.0))
-            .right(px(16.0))
-            .size(px(32.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded(px(theme::RADIUS_MD))
-            .cursor_pointer()
-            .text_color(rgb(theme::text_muted()))
-            .hover(|s| s.bg(rgba(theme::bg_hover())).text_color(rgb(theme::text())))
-            .child(icon("x", 16.0))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_click(cx.listener(|this, _, _, cx| this.close(cx)))
-            .tip(t("Close (Esc)"))
-            .e2e("button", "modal-close ghost")
-            .attr("title", "Close");
+        let this = cx.entity();
+        let close_button = crate::dialogs::modal_close(move |_, _, cx| {
+            this.update(cx, |this, cx| this.close(cx))
+        });
         let panel = div()
             .id("settings")
             .track_focus(&self.focus)

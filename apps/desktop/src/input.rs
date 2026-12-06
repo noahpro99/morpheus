@@ -1318,8 +1318,9 @@ impl Render for TextInput {
         if placeholder.is_none() {
             let mut highlights = Vec::new();
             if !mentions.is_empty() {
+                let (chip_text, _) = mention_chip_colours();
                 let mention_style = HighlightStyle {
-                    color: Some(rgb(theme::accent()).into()),
+                    color: Some(rgb(chip_text).into()),
                     background_color: Some(rgba(theme::bg_selected()).into()),
                     ..HighlightStyle::default()
                 };
@@ -1529,6 +1530,10 @@ impl Render for TextInput {
             let mention_words: Vec<&str> = mentions.iter().map(|r| &text[r.clone()]).collect();
             if !mention_words.is_empty() {
                 tagged = tagged.attr("data-mentions", mention_words.join(","));
+                let (text_colour, fill) = mention_chip_colours();
+                tagged = tagged
+                    .attr("data-mention-color", format!("{text_colour:06x}"))
+                    .attr("data-mention-bg", format!("{fill:06x}"));
             }
         }
         if focused {
@@ -1909,6 +1914,13 @@ mod tests {
 /// The text a key types. gpui on Windows reports Space as the named key
 /// "space" with no `key_char` (Linux and macOS give " "), so a box built on
 /// `key_char` alone could not type a space there.
+/// A mention chip's text and the opaque fill it shows over the box (#757): the accent where it
+/// reads on the selection wash, else black or white by contrast, in every theme.
+fn mention_chip_colours() -> (u32, u32) {
+    let fill = crate::view_model::theme::over(theme::bg_selected(), theme::bg_input());
+    (crate::view_model::theme::readable_on(theme::accent(), fill), fill)
+}
+
 fn typed_text(keystroke: &gpui::Keystroke) -> Option<String> {
     keystroke
         .key_char

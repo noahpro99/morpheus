@@ -24,7 +24,10 @@ const GHOST: f32 = 32.0;
 const USER_PANEL_W: f32 = 240.0;
 /// Each button's background rounding matches the profile chip so hover highlights are consistent.
 const CHIP_R: f32 = theme::RADIUS_LG - (theme::BOTTOM_H - CHIP_H) / 2.0;
-const GHOST_R: f32 = CHIP_R;
+/// A button at the pill's end is inset evenly (as far from the end as from the bottom), rounded to match.
+fn ghost_r() -> f32 {
+    theme::inner_radius(theme::BAR_R, theme::inset_in(theme::BOTTOM_H, GHOST))
+}
 
 fn ghost(
     id: &'static str,
@@ -41,7 +44,7 @@ fn ghost(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(GHOST_R))
+        .rounded(px(ghost_r()))
         .text_color(rgb(theme::text_muted()))
         .cursor_pointer()
         .hover(|s| {
@@ -52,7 +55,7 @@ fn ghost(
         .tip(title.to_owned())
         .e2e("button", classes)
         .attr("title", title)
-        .attr("radius", theme::radius_attr(GHOST_R))
+        .attr("radius", theme::radius_attr(ghost_r()))
 }
 
 pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> impl IntoElement {
@@ -135,7 +138,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             .flex()
             .items_center()
             .justify_center()
-            .rounded_l(px(GHOST_R))
+            .rounded_l(px(ghost_r()))
             .cursor_pointer()
             .when(active, |d| d.bg(tint(0x2e)))
             .hover(|s| {
@@ -167,7 +170,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             .flex()
             .items_center()
             .justify_center()
-            .rounded_r(px(GHOST_R))
+            .rounded_r(px(ghost_r()))
             .cursor_pointer()
             .when(active, |d| d.bg(tint(0x2e)))
             .hover(|s| {
@@ -235,7 +238,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
         .gap(px(4.0))
         .h(px(theme::BOTTOM_H))
         .pl(px(theme::inset_in(theme::BOTTOM_H, CHIP_H)))
-        .pr(px(theme::inset_in(theme::BOTTOM_H, CHIP_H)))
+        .pr(px(theme::inset_in(theme::BOTTOM_H, GHOST)))
         .child(div().flex().flex_1().min_w_0().items_center().child(chip))
         .child(mute)
         .child(deafen)
@@ -354,13 +357,13 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
         .flex_none()
         .h(px(64.0))
         .w_full()
-        .rounded_t(px(theme::RADIUS_XL - 1.0))
+        .rounded_t(px(theme::inner_radius(theme::RADIUS_XL, 1.0)))
         .when_some(tint, |d, color| d.bg(rgb(color)))
         .when(tint.is_none(), |d| {
             d.bg(gpui::linear_gradient(
                 135.0,
                 gpui::linear_color_stop(rgb(theme::accent_strong()), 0.0),
-                gpui::linear_color_stop(rgb(0x2d3a9e), 1.0),
+                gpui::linear_color_stop(rgb(theme::banner_end()), 1.0),
             ))
         })
         .e2e("div", "user-panel-banner");
@@ -497,36 +500,21 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
             } else {
                 theme::text()
             };
-            let icon_color = if danger || active {
-                theme::danger()
-            } else {
-                theme::text_muted()
-            };
-            div()
-                .id(id)
+            // A row of the shared menu item (#757): the same base, padding and full-width
+            // highlight as every right-click menu.
+            crate::menu::item_base(id.into())
                 .w_full()
-                .h(px(36.0))
-                .px(px(12.0))
-                .rounded(px(theme::RADIUS))
-                .flex()
-                .items_center()
-                .gap(px(10.0))
+                .px(px(10.0))
                 .cursor_pointer()
-                .hover(move |s| {
-                    if danger {
-                        s.bg(rgba(theme::alpha(theme::danger(), 0x22)))
-                    } else {
-                        s.bg(rgba(theme::bg_hover()))
-                    }
-                })
+                .text_color(rgb(text_color))
+                .hover(move |s| crate::menu::lit(s, danger))
                 .on_click(on_click)
-                .child(icon(glyph, 16.0).text_color(rgb(icon_color)))
+                .child(crate::icons::icon_inherit(glyph, 16.0))
                 .child(
                     div()
                         .flex_1()
                         .truncate()
                         .text_size(px(0.9 * theme::REM))
-                        .text_color(rgb(text_color))
                         .child(label)
                         .e2e("span", "action-label")
                         .text(label),
@@ -536,18 +524,18 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
                     &format!(
                         "{} {}",
                         if danger {
-                            "quick-action danger"
+                            "quick-action context-item danger"
                         } else if active {
-                            "quick-action active"
+                            "quick-action context-item active"
                         } else {
-                            "quick-action"
+                            "quick-action context-item"
                         },
                         id
                     ),
                 )
                 .attr("id", id)
                 .attr("title", label)
-                .attr("radius", theme::radius_attr(theme::RADIUS))
+                .attr("radius", theme::radius_attr(theme::menu_item_radius()))
         };
 
     let view_profile = action_item(
@@ -567,43 +555,36 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
     // "Switch Account": hovering shows the account switcher flyout beside it
     // (#684); clicking only toggles/locks that flyout open — it never opens
     // the old account-switcher menu (#693).
-    let switch_account = div()
-        .id("panel-switch-account")
-        .relative()
+    let switch_account = crate::menu::item_base("panel-switch-account".into())
         .w_full()
-        .h(px(32.0))
         .px(px(10.0))
-        .rounded(px(theme::RADIUS))
-        .flex()
-        .items_center()
-        .gap(px(10.0))
         .cursor_pointer()
-        .hover(|s| s.bg(rgba(theme::bg_hover())))
+        .text_color(rgb(theme::text()))
+        .hover(|s| crate::menu::lit(s, false))
         .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
             this.set_hover_switch_account(*hovered, cx);
         }))
         .on_click(cx.listener(|this, _, _, cx| {
             this.toggle_account_flyout(cx);
         }))
-        .child(icon("users", 16.0).text_color(rgb(theme::text_muted())))
+        .child(crate::icons::icon_inherit("users", 16.0))
         .child(
             div()
                 .flex_1()
                 .truncate()
                 .text_size(px(0.85 * theme::REM))
-                .text_color(rgb(theme::text()))
                 .child(ts("Switch Account"))
                 .e2e("span", "action-label")
                 .text(ts("Switch Account")),
         )
-        .child(icon("chevron-right", 14.0).text_color(rgb(theme::text_muted())))
+        .child(crate::icons::icon_inherit("chevron-right", 14.0))
         .when(shell.account_flyout_open, |d| {
             d.child(render_account_flyout(shell, window, cx))
         })
-        .e2e("button", "quick-action panel-switch-account")
+        .e2e("button", "quick-action context-item panel-switch-account")
         .attr("id", "panel-switch-account")
         .attr("title", ts("Switch Account"))
-        .attr("radius", theme::radius_attr(theme::RADIUS));
+        .attr("radius", theme::radius_attr(theme::menu_item_radius()));
 
     let sign_out = action_item(
         "panel-sign-out",
@@ -770,19 +751,13 @@ fn render_account_flyout(shell: &Shell, window: &gpui::Window, cx: &mut Context<
         let picture = looks::read(user_id.as_str()).picture;
         let fallback = name.clone();
         col = col.child(
-            div()
-                .id(gpui::SharedString::from(format!("account-option-{key}")))
+            crate::menu::item_base(gpui::SharedString::from(format!("account-option-{key}")).into())
                 .w_full()
-                .min_h(px(36.0))
-                .px(px(8.0))
-                .py(px(6.0))
-                .rounded(px(theme::RADIUS))
-                .flex()
-                .items_center()
-                .gap(px(10.0))
+                .px(px(10.0))
                 .cursor_pointer()
+                .text_color(rgb(theme::text()))
                 .when(active, |d| d.bg(rgba(theme::bg_selected())))
-                .hover(|s| s.bg(rgba(theme::bg_hover())))
+                .hover(|s| crate::menu::lit(s, false))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.user_panel_open = false;
                     this.reset_account_flyout();
@@ -800,7 +775,6 @@ fn render_account_flyout(shell: &Shell, window: &gpui::Window, cx: &mut Context<
                             div()
                                 .truncate()
                                 .text_size(px(0.85 * theme::REM))
-                                .text_color(rgb(theme::text()))
                                 .child(name.clone())
                                 .e2e("span", "account-name")
                                 .text(name.clone()),
@@ -809,21 +783,21 @@ fn render_account_flyout(shell: &Shell, window: &gpui::Window, cx: &mut Context<
                             div()
                                 .truncate()
                                 .text_size(px(0.78 * theme::REM))
-                                .text_color(rgb(theme::text_muted()))
+                                .opacity(0.75)
                                 .child(handle.clone())
                                 .e2e("span", "account-handle")
                                 .text(handle.clone()),
                         ),
                 )
                 .when(active, |d| {
-                    d.child(icon("check", 14.0).text_color(rgb(theme::accent_strong())))
+                    d.child(crate::icons::icon_inherit("check", 14.0))
                 })
                 .e2e(
                     "button",
                     if active {
-                        "account-option active"
+                        "account-option context-item active"
                     } else {
-                        "account-option"
+                        "account-option context-item"
                     },
                 )
                 .attr("id", format!("account-option-{key}"))
@@ -841,36 +815,29 @@ fn render_account_flyout(shell: &Shell, window: &gpui::Window, cx: &mut Context<
             .bg(rgba(theme::bg_hover())),
     );
     col = col.child(
-        div()
-            .id("account-add")
+        crate::menu::item_base("account-add".into())
             .w_full()
-            .min_h(px(32.0))
-            .px(px(8.0))
-            .py(px(6.0))
-            .rounded(px(theme::RADIUS))
-            .flex()
-            .items_center()
-            .gap(px(10.0))
+            .px(px(10.0))
             .cursor_pointer()
-            .hover(|s| s.bg(rgba(theme::bg_hover())))
+            .text_color(rgb(theme::text()))
+            .hover(|s| crate::menu::lit(s, false))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.user_panel_open = false;
                 this.reset_account_flyout();
                 cx.notify();
                 cx.emit(crate::shell::AccountEvent::Add);
             }))
-            .child(icon("user-plus", 16.0).text_color(rgb(theme::text_muted())))
+            .child(crate::icons::icon_inherit("user-plus", 16.0))
             .child(
                 div()
                     .flex_1()
                     .truncate()
                     .text_size(px(0.85 * theme::REM))
-                    .text_color(rgb(theme::text()))
                     .child(ts("Add Account"))
                     .e2e("span", "action-label")
                     .text(ts("Add Account")),
             )
-            .e2e("button", "account-add")
+            .e2e("button", "account-add context-item")
             .attr("id", "account-add")
             .attr("title", ts("Add Account")),
     );

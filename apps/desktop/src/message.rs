@@ -1237,17 +1237,17 @@ fn image_el(
                         .flex()
                         .items_center()
                         .justify_center()
-                        .bg(rgba(0x000000a6))
+                        .bg(rgba(theme::alpha(theme::OVER_VIDEO, 0xa6)))
                         .rounded(px(theme::RADIUS))
                         .child(
                             div()
                                 .px(px(14.0))
                                 .py(px(6.0))
                                 .rounded(px(theme::RADIUS_LG))
-                                .bg(rgba(0x000000dd))
+                                .bg(rgba(theme::alpha(theme::OVER_VIDEO, 0xdd)))
                                 .border_1()
-                                .border_color(rgba(0xffffff33))
-                                .text_color(rgb(0xffffff)) // fixed: spoiler badge white text on dark pill
+                                .border_color(rgba(theme::alpha(theme::on(theme::OVER_VIDEO), 0x33)))
+                                .text_color(rgb(theme::on(theme::OVER_VIDEO)))
                                 .font_weight(FontWeight::BOLD)
                                 .text_size(rem(0.85))
                                 .child(t("SPOILER"))
@@ -1898,11 +1898,16 @@ pub fn message_el(
                     .unwrap_or_else(|| m.sender_name.clone()),
             );
             let time_str = when(&row);
-            let icon_tone = if is_ended {
-                theme::text_muted()
-            } else {
-                theme::ok()
-            };
+            // The icon sits on a wash of its own colour (a tint of ok), or on the hover wash:
+            // pick the tone that reads on what is under it, in every theme (#757).
+            let icon_fill = crate::view_model::theme::over(
+                if is_ended { theme::bg_hover() } else { theme::alpha(theme::ok(), 0x26) },
+                theme::bg_chat(),
+            );
+            let icon_tone = crate::view_model::theme::readable_on(
+                if is_ended { theme::text_muted() } else { theme::ok() },
+                icon_fill,
+            );
             let display_text = if let Some(call) = &m.call {
                 if call.ended {
                     if let Some(dur) = &call.duration {
@@ -1952,6 +1957,8 @@ pub fn message_el(
                                 })
                                 .child(icon(look.glyph, 18.0).text_color(rgb(icon_tone)))
                                 .e2e("span", &format!("state-icon {class}"))
+                                .attr("data-color", format!("{icon_tone:06x}"))
+                                .attr("data-bg", format!("{icon_fill:06x}"))
                                 .attr("data-icon", look.glyph)
                                 .attr(
                                     "data-tone",

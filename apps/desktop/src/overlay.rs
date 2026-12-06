@@ -8,7 +8,7 @@ use std::{
 use gpui::{
     AnyWindowHandle, App, AppContext as _, Bounds, Context, Entity, IntoElement,
     ParentElement as _, Render, Styled as _, Subscription, Window, WindowBackgroundAppearance,
-    WindowBounds, WindowDecorations, WindowOptions, div, point, px, rgb, rgba, size,
+    WindowBounds, WindowDecorations, WindowOptions, div, point, px, rgb, size,
 };
 use morpheus_core::OwnedUserId;
 use morpheus_view_model::calls::CallState;
@@ -88,7 +88,7 @@ impl Render for OverlayView {
             return capsule.child(
                 div()
                     .text_size(px(12.0))
-                    .text_color(rgb(theme::text_muted()))
+                    .text_color(rgb(theme::on(theme::OVER_VIDEO)))
                     .child("No active call"),
             );
         };
@@ -113,7 +113,7 @@ impl Render for OverlayView {
                 avatar_wrapper = avatar_wrapper
                     .rounded_full()
                     .border(px(4.0))
-                    .border_color(rgb(0x3ddc84));
+                    .border_color(rgb(theme::green()));
             }
 
             // Circular avatar or placeholder
@@ -130,7 +130,7 @@ impl Render for OverlayView {
                     .rounded_full()
                     .bg(rgb(theme::danger()))
                     .border(px(1.5))
-                    .border_color(rgba(0x000000b0)) // fixed: matches hud glass background
+                    .border_color(theme::fill_glass())
                     .flex()
                     .items_center()
                     .justify_center();

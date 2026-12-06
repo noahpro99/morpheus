@@ -325,6 +325,15 @@ fn menu_pic(menu: &OpenMenu, item: &MenuItem) -> MenuPic {
     }
 }
 
+/// What a hovered row of a menu looks like: the highlight fill (the danger red for a
+/// destructive row, else the accent) with its text and glyphs by contrast. Every menu-like
+/// list (the profile popover, the account flyout) hovers with this (#757).
+pub fn lit(s: gpui::StyleRefinement, danger: bool) -> gpui::StyleRefinement {
+    use gpui::Styled as _;
+    let fill = if danger { theme::danger() } else { theme::accent_strong() };
+    s.bg(rgb(fill)).text_color(rgb(theme::on(fill)))
+}
+
 /// The row every context menu is made of, the spell-check menu included: it
 /// fills the menu's inner width (no fixed width, so the column stretches it)
 /// and is highlighted across all of it. The caller adds the text, the
