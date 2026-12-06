@@ -48,7 +48,7 @@ struct SignInView: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
-            .foregroundStyle(model.theme.onAccent)
+            .foregroundStyle(model.theme.onAccentSolid)
             .disabled(model.signingIn)
             .accessibilityIdentifier("sign-in-submit")
         }
