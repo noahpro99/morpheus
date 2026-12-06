@@ -82,7 +82,11 @@ fn mark_elements(media: morpheus_core::CallMedia, video: bool, size: f32) -> Vec
                 .flex()
                 .items_center()
                 .child(icon(glyph, size).text_color(rgb(
-                    if mark.class.starts_with("voice-state") {
+                    if mark.class.starts_with("voice-state deafened") {
+                        theme::danger()
+                    } else if mark.class.starts_with("voice-state muted") {
+                        theme::text_muted()
+                    } else if mark.class.starts_with("voice-state") {
                         theme::danger()
                     } else {
                         theme::text_muted()
