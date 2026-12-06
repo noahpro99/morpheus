@@ -18,10 +18,10 @@ struct Avatar: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                model.theme.accent
+                model.theme.accentSolid
                 Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
                     .font(.footnote.bold())
-                    .foregroundStyle(model.theme.onAccent)
+                    .foregroundStyle(model.theme.onAccentSolid)
             }
         }
         .frame(width: size, height: size)

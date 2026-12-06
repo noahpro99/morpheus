@@ -1,13 +1,22 @@
 import SwiftUI
 
 extension Color {
-    /// A colour of the shared theme, `0xRRGGBB`.
+    /// A colour of the shared theme, `0xRRGGBB` or `0xRRGGBBAA`.
     init(rgb: UInt32) {
-        self.init(
-            red: Double((rgb >> 16) & 0xFF) / 255,
-            green: Double((rgb >> 8) & 0xFF) / 255,
-            blue: Double(rgb & 0xFF) / 255
-        )
+        if rgb > 0xFFFFFF {
+            self.init(
+                red: Double((rgb >> 24) & 0xFF) / 255,
+                green: Double((rgb >> 16) & 0xFF) / 255,
+                blue: Double((rgb >> 8) & 0xFF) / 255,
+                opacity: Double(rgb & 0xFF) / 255
+            )
+        } else {
+            self.init(
+                red: Double((rgb >> 16) & 0xFF) / 255,
+                green: Double((rgb >> 8) & 0xFF) / 255,
+                blue: Double(rgb & 0xFF) / 255
+            )
+        }
     }
 }
 
@@ -21,6 +30,8 @@ struct Theme {
     var muted = Color.secondary
     var accent = Color.accentColor
     var onAccent = Color.white
+    var accentSolid = Color.accentColor
+    var onAccentSolid = Color.white
     var danger = Color.red
     var onDanger = Color.white
 
@@ -34,6 +45,8 @@ struct Theme {
         muted = Color(rgb: palette.muted)
         accent = Color(rgb: palette.accent)
         onAccent = Color(rgb: palette.onAccent)
+        accentSolid = Color(rgb: palette.accentSolid)
+        onAccentSolid = Color(rgb: palette.onAccentSolid)
         danger = Color(rgb: palette.danger)
         onDanger = Color(rgb: palette.onDanger)
     }

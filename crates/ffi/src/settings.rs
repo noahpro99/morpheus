@@ -30,9 +30,14 @@ pub struct PaletteItem {
     pub raised: u32,
     pub text: u32,
     pub muted: u32,
+    /// The accent colour for text (mentions, links).
     pub accent: u32,
     /// Text on the accent.
     pub on_accent: u32,
+    /// The accent colour for fills (buttons, avatars).
+    pub accent_solid: u32,
+    /// Text on the accent fill.
+    pub on_accent_solid: u32,
     pub danger: u32,
     /// Text on the danger colour (a mention pill, an unread badge).
     pub on_danger: u32,
@@ -88,17 +93,20 @@ pub fn on_colour(rgb: u32) -> u32 {
 }
 
 fn palette_item(p: &Palette) -> PaletteItem {
+    let m = p.material();
     PaletteItem {
         background: p.bg_rail,
         surface: p.bg_chat,
         raised: p.bg_elevated,
-        text: p.text,
-        muted: p.text_muted,
-        accent: p.accent_solid,
-        on_accent: p.on_accent_solid(),
-        danger: p.danger,
+        text: m.on_surface,
+        muted: m.on_surface_variant,
+        accent: theme::readable_on(p.accent, p.bg_chat),
+        on_accent: p.on_accent(),
+        accent_solid: p.accent_solid,
+        on_accent_solid: p.on_accent_solid(),
+        danger: theme::readable_on(p.danger, p.bg_chat),
         on_danger: p.on_danger(),
-        material: material_item(&p.material()),
+        material: material_item(&m),
         is_light: theme::contrast(p.bg_chat, 0x000000) > theme::contrast(p.bg_chat, 0xffffff),
     }
 }
