@@ -78,7 +78,7 @@ jobs:
           cache-workspace-crates: true
           cache-on-failure: true
       - name: XCFramework (simulator) and Swift bindings
-        run: IOS_FAST=1 scripts/ios-ffi.sh aarch64-apple-ios-sim
+        run: scripts/ios-ffi.sh aarch64-apple-ios-sim
 
       - name: Xcode project
         run: |
