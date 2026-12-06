@@ -217,7 +217,7 @@ impl Session {
             let ring_room = room.clone();
             let ring_user = user_id.clone();
             crate::rt::spawn(async move {
-                if let Err(err) = ring_if_direct(&ring_room, &ring_user, others_in_call, event_id).await {
+                if let Err(err) = ring_if_direct(&ring_room, &ring_user, others_in_call, event_id, joined_at).await {
                     debug!(%err, "could not ring");
                 }
             });
@@ -949,6 +949,32 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_second_person_joining_at_once_does_not_ring_the_first_again() {
+        let alice = OwnedUserId::try_from("@alice:x").expect("id");
+        let bob = OwnedUserId::try_from("@bob:x").expect("id");
+        let member = |sender: &str, ts: u64, device: Option<&str>, expires: Option<u64>| {
+            let mut content = json!({});
+            if let Some(device) = device {
+                content["device_id"] = json!(device);
+            }
+            if let Some(expires) = expires {
+                content["expires"] = json!(expires);
+            }
+            json!({ "type": "org.matrix.msc3401.call.member", "sender": sender, "origin_server_ts": ts, "content": content })
+        };
+        // Bob joins at 2000 and alice was in since 1000: bob does not ring.
+        let events = [member("@alice:x", 1000, Some("A"), None), member("@bob:x", 2000, Some("B"), None)];
+        assert!(earlier_member_in_call(&events, &bob, 2000, 2500));
+        // Alice, the first: bob's membership is later, so she rings.
+        assert!(!earlier_member_in_call(&events, &alice, 1000, 2500));
+        // A person who left (empty membership) or whose membership ran out does not count.
+        assert!(!earlier_member_in_call(&[member("@alice:x", 1000, None, None)], &bob, 2000, 2500));
+        assert!(!earlier_member_in_call(&[member("@alice:x", 1000, Some("A"), Some(500))], &bob, 2000, 2500));
+        // Only this person's own membership: nobody else.
+        assert!(!earlier_member_in_call(&[member("@bob:x", 1500, Some("B"), None)], &bob, 2000, 2500));
+    }
+
+    #[test]
     fn livekit_identity_matches_the_token_service() {
         // The service's own derivation (lk-jwt-service `legacy_livekit_identity_for`),
         // checked against a token it issued on the dev server.
@@ -1632,6 +1658,53 @@ fn now_ms() -> u64 {
         .unwrap_or_default()
 }
 
+/// Whether somebody else was in the call before this device joined, from the room's call
+/// membership events as the homeserver has them (`events`, state events as JSON): a
+/// membership of another user that is not empty, not past its expiry, and written no
+/// later than `joined_at`. The local copy of the room's state can lag a second behind, so
+/// a second person joining at once must not ring the first again (#665).
+fn earlier_member_in_call(events: &[Value], me: &OwnedUserId, joined_at: u64, now: u64) -> bool {
+    events.iter().any(|event| {
+        let content = &event["content"];
+        // Left (an empty membership).
+        if content.get("device_id").and_then(Value::as_str).is_none() {
+            return false;
+        }
+        if event["sender"].as_str() == Some(me.as_str()) {
+            return false;
+        }
+        let written = event["origin_server_ts"].as_u64().unwrap_or(0);
+        if written > joined_at {
+            return false;
+        }
+        match content.get("expires").and_then(Value::as_u64) {
+            Some(expires) => written.saturating_add(expires) > now,
+            None => true,
+        }
+    })
+}
+
+/// [`earlier_member_in_call`] against the homeserver's own list of the room's state.
+async fn someone_was_in_call_before(room: &matrix_sdk::Room, me: &OwnedUserId, joined_at: u64) -> bool {
+    use matrix_sdk::ruma::api::client::state::get_state_events;
+    let Ok(response) = room
+        .client()
+        .send(get_state_events::v3::Request::new(room.room_id().to_owned()))
+        .await
+    else {
+        return false;
+    };
+    let call_member = StateEventType::CallMember.to_string();
+    let events: Vec<Value> = response
+        .room_state
+        .iter()
+        .filter_map(|raw| raw.deserialize_as::<Value>().ok())
+        .filter(|event| event["type"].as_str() == Some(call_member.as_str()))
+        .collect();
+    earlier_member_in_call(&events, me, joined_at, now_ms())
+}
+
+
 /// Ring the other person in a direct message, if nobody else is in its call
 /// yet. `membership` is the event that put this device in the call.
 async fn ring_if_direct(
@@ -1639,8 +1712,13 @@ async fn ring_if_direct(
     user_id: &OwnedUserId,
     others_in_call: bool,
     membership: OwnedEventId,
+    joined_at: u64,
 ) -> crate::Result<()> {
     if others_in_call || room.direct_targets_length() == 0 {
+        return Ok(());
+    }
+    // The local state can lag: ask the homeserver whether the other person is already in.
+    if someone_was_in_call_before(room, user_id, joined_at).await {
         return Ok(());
     }
     let callee: Vec<OwnedUserId> = room
