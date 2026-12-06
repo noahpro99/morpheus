@@ -149,9 +149,62 @@ fn dev_build_on_mac() -> bool {
 /// keyring cannot be used.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) trait Keychain: Send + Sync {
-    fn get(&self, account: &str) -> std::result::Result<Option<String>, String>;
-    fn set(&self, account: &str, value: &str) -> std::result::Result<(), String>;
-    fn delete(&self, account: &str) -> std::result::Result<(), String>;
+    fn get(&self, account: &str) -> std::result::Result<Option<String>, KeychainError>;
+    fn set(&self, account: &str, value: &str) -> std::result::Result<(), KeychainError>;
+    fn delete(&self, account: &str) -> std::result::Result<(), KeychainError>;
+}
+
+/// Why the keyring could not be used. Whether the platform has no keyring at all is a
+/// fact of the error, not something to find in its text (#759): that case is not a
+/// refusal, so the file store takes over even when the keyring was asked for by name.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct KeychainError {
+    pub(crate) why: String,
+    /// The platform has no keyring store registered.
+    pub(crate) no_store: bool,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl KeychainError {
+    pub(crate) fn other(why: impl Into<String>) -> Self {
+        Self {
+            why: why.into(),
+            no_store: false,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn no_store(why: impl Into<String>) -> Self {
+        Self {
+            why: why.into(),
+            no_store: true,
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl From<String> for KeychainError {
+    fn from(why: String) -> Self {
+        Self::other(why)
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl From<keyring::Error> for KeychainError {
+    fn from(err: keyring::Error) -> Self {
+        Self {
+            why: err.to_string(),
+            no_store: matches!(err, keyring::Error::NoDefaultStore),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl std::fmt::Display for KeychainError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -159,34 +212,34 @@ struct OsKeychain;
 
 #[cfg(not(target_arch = "wasm32"))]
 impl OsKeychain {
-    fn entry(account: &str) -> std::result::Result<Entry, String> {
+    fn entry(account: &str) -> std::result::Result<Entry, KeychainError> {
         // Debug builds say who asks (#159): any keychain access is a bug there.
         #[cfg(debug_assertions)]
         tracing::warn!(account, "keychain access from:\n{}", std::backtrace::Backtrace::force_capture());
-        Entry::new(SERVICE, account).map_err(|err| err.to_string())
+        Entry::new(SERVICE, account).map_err(KeychainError::from)
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Keychain for OsKeychain {
-    fn get(&self, account: &str) -> std::result::Result<Option<String>, String> {
+    fn get(&self, account: &str) -> std::result::Result<Option<String>, KeychainError> {
         match Self::entry(account)?.get_password() {
             Ok(value) => Ok(Some(value)),
             Err(keyring::Error::NoEntry) => Ok(None),
-            Err(err) => Err(err.to_string()),
+            Err(err) => Err(err.into()),
         }
     }
 
-    fn set(&self, account: &str, value: &str) -> std::result::Result<(), String> {
+    fn set(&self, account: &str, value: &str) -> std::result::Result<(), KeychainError> {
         Self::entry(account)?
             .set_password(value)
-            .map_err(|err| err.to_string())
+            .map_err(KeychainError::from)
     }
 
-    fn delete(&self, account: &str) -> std::result::Result<(), String> {
+    fn delete(&self, account: &str) -> std::result::Result<(), KeychainError> {
         match Self::entry(account)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(err) => Err(err.to_string()),
+            Err(err) => Err(err.into()),
         }
     }
 }
@@ -206,7 +259,7 @@ struct VaultState {
     /// Accounts whose old per-account item was looked for (once each).
     legacy_checked: std::collections::HashSet<String>,
     /// Why the keyring is given up on, for the rest of the process.
-    failed: Option<String>,
+    failed: Option<KeychainError>,
 }
 
 /// How many times the keyring was touched, for the tests and the
@@ -248,7 +301,7 @@ pub(crate) struct Vault {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-type VaultResult<T> = std::result::Result<T, String>;
+type VaultResult<T> = std::result::Result<T, KeychainError>;
 
 #[cfg(not(target_arch = "wasm32"))]
 impl Vault {
@@ -267,12 +320,12 @@ impl Vault {
     }
 
     /// Give up on the keyring; remember it if a marker is set.
-    fn fail(&self, state: &mut VaultState, why: String) -> String {
+    fn fail(&self, state: &mut VaultState, why: KeychainError) -> KeychainError {
         warn!(error = %why, "OS keyring unusable, using encrypted file storage from now on");
         if let Some(marker) = &self.marker {
-            let _ = std::fs::write(marker, &why);
+            let _ = std::fs::write(marker, &why.why);
         }
-        set_notice(&why);
+        set_notice(&why.why);
         state.failed = Some(why.clone());
         why
     }
@@ -287,10 +340,10 @@ impl Vault {
             && let Some(marker) = &self.marker
             && marker.exists()
         {
-            let why = format!(
+            let why = KeychainError::other(format!(
                 "refused earlier: {}",
                 std::fs::read_to_string(marker).unwrap_or_default()
-            );
+            ));
             state.failed = Some(why.clone());
             return Err(why);
         }
@@ -300,7 +353,12 @@ impl Vault {
                 Ok(None) => VaultData::default(),
                 Ok(Some(json)) => match serde_json::from_str(&json) {
                     Ok(data) => data,
-                    Err(err) => return Err(self.fail(state, format!("unreadable vault: {err}"))),
+                    Err(err) => {
+                        return Err(self.fail(
+                            state,
+                            KeychainError::other(format!("unreadable vault: {err}")),
+                        ));
+                    }
                 },
                 Err(why) => return Err(self.fail(state, why)),
             };
@@ -320,7 +378,7 @@ impl Vault {
             Self::count("write vault", &self.counts.writes);
             match serde_json::to_string(data) {
                 Ok(json) => self.keychain.set(VAULT_ACCOUNT, &json),
-                Err(err) => Err(err.to_string()),
+                Err(err) => Err(KeychainError::other(err.to_string())),
             }
         };
         result.map_err(|why| self.fail(state, why))
@@ -383,7 +441,7 @@ impl Vault {
         account: &str,
         ignore_marker: bool,
     ) -> VaultResult<Option<StoredSession>> {
-        let mut guard = self.state.lock().map_err(|_| "poisoned".to_owned())?;
+        let mut guard = self.state.lock().map_err(|_| KeychainError::other("poisoned"))?;
         self.load_locked(&mut guard, account, ignore_marker)
     }
 
@@ -393,7 +451,7 @@ impl Vault {
         stored: &StoredSession,
         ignore_marker: bool,
     ) -> VaultResult<()> {
-        let mut guard = self.state.lock().map_err(|_| "poisoned".to_owned())?;
+        let mut guard = self.state.lock().map_err(|_| KeychainError::other("poisoned"))?;
         let state = &mut *guard;
         self.ready(state, ignore_marker)?;
         if Self::accounts(state).get(account) == Some(stored) {
@@ -405,7 +463,7 @@ impl Vault {
     }
 
     pub(crate) fn clear(&self, account: &str, ignore_marker: bool) -> VaultResult<()> {
-        let mut guard = self.state.lock().map_err(|_| "poisoned".to_owned())?;
+        let mut guard = self.state.lock().map_err(|_| KeychainError::other("poisoned"))?;
         let state = &mut *guard;
         // An old item is moved in first, so that removing it here is real.
         self.load_locked(state, account, ignore_marker)?;
@@ -543,7 +601,7 @@ impl KeyringStore {
     ) -> Result<T> {
         match op(self.vault) {
             Ok(value) => Ok(value),
-            Err(why) if self.forced && !why.contains("no default store") && !why.contains("No default store") => {
+            Err(why) if self.forced && !why.no_store => {
                 Err(Error::Other(format!("OS keyring: {why}")))
             }
             Err(why) => {
@@ -878,13 +936,17 @@ mod tests {
         items: Mutex<HashMap<String, String>>,
         calls: AtomicUsize,
         deny: std::sync::atomic::AtomicBool,
+        /// Refuses the way a platform with no keyring store at all does.
+        no_store: std::sync::atomic::AtomicBool,
     }
 
     impl FakeKeychain {
-        fn touch(&self) -> std::result::Result<(), String> {
+        fn touch(&self) -> std::result::Result<(), KeychainError> {
             self.calls.fetch_add(1, Relaxed);
-            if self.deny.load(Relaxed) {
-                Err("User canceled the operation (errSecUserCanceled)".into())
+            if self.no_store.load(Relaxed) {
+                Err(KeychainError::no_store("the platform has no keyring"))
+            } else if self.deny.load(Relaxed) {
+                Err("User canceled the operation (errSecUserCanceled)".to_owned().into())
             } else {
                 Ok(())
             }
@@ -898,16 +960,16 @@ mod tests {
     }
 
     impl Keychain for Arc<FakeKeychain> {
-        fn get(&self, account: &str) -> std::result::Result<Option<String>, String> {
+        fn get(&self, account: &str) -> std::result::Result<Option<String>, KeychainError> {
             self.touch()?;
             Ok(self.items.lock().expect("items").get(account).cloned())
         }
-        fn set(&self, account: &str, value: &str) -> std::result::Result<(), String> {
+        fn set(&self, account: &str, value: &str) -> std::result::Result<(), KeychainError> {
             self.touch()?;
             self.put(account, value.into());
             Ok(())
         }
-        fn delete(&self, account: &str) -> std::result::Result<(), String> {
+        fn delete(&self, account: &str) -> std::result::Result<(), KeychainError> {
             self.touch()?;
             self.items.lock().expect("items").remove(account);
             Ok(())
@@ -1030,6 +1092,32 @@ mod tests {
         assert_eq!(store.load().expect("load").map(|s| s.homeserver), Some("https://example.org".into()));
         assert!(dir.path().join(ENC_FILE).exists());
         assert_eq!(fake.calls.load(Relaxed), 1);
+    }
+
+    /// A platform with no keyring at all (a typed fact, whatever the message says) uses the
+    /// file even when the keyring was asked for by name; a real refusal then shows its error.
+    #[test]
+    fn no_keyring_at_all_falls_back_to_the_file_when_forced_but_a_refusal_does_not() {
+        for (no_store, falls_back) in [(true, true), (false, false)] {
+            let dir = tempfile::tempdir().expect("dir");
+            let fake = Arc::new(FakeKeychain::default());
+            fake.no_store.store(no_store, Relaxed);
+            fake.deny.store(!no_store, Relaxed);
+            let vault: &'static Vault = Box::leak(Box::new(Vault::new(Box::new(fake.clone()), None)));
+            let store = KeyringStore {
+                account: account_id(dir.path()),
+                vault,
+                forced: true,
+                file: FileStore::new(dir.path()),
+            };
+            let saved = store.save(&sample());
+            assert_eq!(saved.is_ok(), falls_back, "no_store={no_store}: {saved:?}");
+            if falls_back {
+                assert!(dir.path().join(ENC_FILE).exists(), "the file took over");
+            } else {
+                assert!(saved.unwrap_err().to_string().contains("OS keyring"), "the refusal shows");
+            }
+        }
     }
 
     #[test]
