@@ -97,7 +97,7 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
                 }
             },
             modifier = Modifier.align(Alignment.TopEnd).padding(top = Space.md, end = Space.md).background(Color.Black.copy(alpha = 0.5f), CircleShape),
-            tint = Color.White,
+            tint = onColour(Color.Black),
         )
     }
 }

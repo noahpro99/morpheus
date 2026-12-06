@@ -68,7 +68,7 @@ fun AttachmentTiles(files: List<Staged>, onRemove: (Staged) -> Unit, onToggleSpo
                             Text(
                                 "SPOILER",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-                                color = androidx.compose.ui.graphics.Color.White,
+                                color = onColour(androidx.compose.ui.graphics.Color.Black),
                             )
                         }
                     }

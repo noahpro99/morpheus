@@ -862,7 +862,7 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
                         .testTag("hide-spoiler"),
                     contentAlignment = Alignment.Center,
                 ) {
-                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_visibility_off, tint = Color.White)
+                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_visibility_off, tint = onColour(Color.Black))
                 }
             }
         }
@@ -887,7 +887,7 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
                 Text(
                     "SPOILER",
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    color = Color.White,
+                    color = onColour(Color.Black),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 )
             }

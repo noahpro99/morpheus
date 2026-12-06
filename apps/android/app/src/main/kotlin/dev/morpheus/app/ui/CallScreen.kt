@@ -378,16 +378,16 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
             Text(
                 if (snapshot.watchers == 0u) t("Nobody is watching") else t("%{n} watching", "n" to snapshot.watchers.toString()),
                 Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp).testTag("watchers-note"),
-                color = Color.White, style = MaterialTheme.typography.bodySmall,
+                color = onColour(Color.Black), style = MaterialTheme.typography.bodySmall,
             )
         }
         if (card.kind == CardKind.SCREEN) {
-            IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Stop watching"), "stop-watching-${card.name}", { calls.watch(card.userId, false) }, Modifier.align(Alignment.TopEnd), tint = Color.White)
+            IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Stop watching"), "stop-watching-${card.name}", { calls.watch(card.userId, false) }, Modifier.align(Alignment.TopEnd), tint = onColour(cardColour))
             // The screen's own menu: its sound's volume and mute for me (#436).
-            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Stream volume"), "stream-menu-${card.name}", { openMenu() }, Modifier.align(Alignment.TopStart), tint = Color.White)
+            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Stream volume"), "stream-menu-${card.name}", { openMenu() }, Modifier.align(Alignment.TopStart), tint = onColour(cardColour))
         }
         if ((card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) && person != null && !person.me) {
-            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Volume"), "person-volume-${card.name}", { openMenu() }, Modifier.align(Alignment.TopEnd), tint = Color.White)
+            IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Volume"), "person-volume-${card.name}", { openMenu() }, Modifier.align(Alignment.TopEnd), tint = onColour(cardColour))
         }
         Row(
             Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
@@ -396,11 +396,11 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
         ) {
             Text(
                 if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
-                color = Color.White, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = onColour(Color.Black), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
-                if (person?.deafened == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_lucide_headphone_off, Modifier.testTag("deafened-${card.name}"), size = 16.dp, tint = Color.White)
-                else if (person?.muted == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off, Modifier.testTag("muted-${card.name}"), size = 16.dp, tint = Color.White)
+                if (person?.deafened == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_lucide_headphone_off, Modifier.testTag("deafened-${card.name}"), size = 16.dp, tint = onColour(Color.Black))
+                else if (person?.muted == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off, Modifier.testTag("muted-${card.name}"), size = 16.dp, tint = onColour(Color.Black))
             }
         }
     }
