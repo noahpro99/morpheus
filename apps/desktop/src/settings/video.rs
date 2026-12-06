@@ -381,6 +381,7 @@ pub(crate) fn switch_row_ext(
             theme::bg_input()
         }))))
         .e2e("button", switch)
+        .attr("id", switch)
         .attr("data-on", on.to_string())
         .when(disabled, |d| d.attr("disabled", "true"));
     let label_click = on_click.clone();
