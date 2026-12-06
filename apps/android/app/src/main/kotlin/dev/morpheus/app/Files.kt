@@ -55,6 +55,36 @@ suspend fun Context.open(media: MediaHandle, name: String): String? = withContex
     }
 }
 
+/** Download/save media file to device gallery or downloads folder. */
+suspend fun Context.downloadMedia(media: MediaHandle, name: String): String? = withContext(Dispatchers.IO) {
+    val bytes = media.file() ?: return@withContext dev.morpheus.app.ui.t("Could not download %{name}", "name" to name)
+    val filename = name.substringAfterLast('/').ifBlank { "image.png" }
+    try {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            val contentValues = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, contentResolver.getType(FileProvider.getUriForFile(this@downloadMedia, "$packageName.files", File(cacheDir, filename))) ?: "image/*")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Morpheus")
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+                ?: return@withContext dev.morpheus.app.ui.t("Could not save %{name}", "name" to filename)
+            contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                ?: return@withContext dev.morpheus.app.ui.t("Could not save %{name}", "name" to filename)
+            dev.morpheus.app.ui.t("Saved to Pictures/Morpheus")
+        } else {
+            val dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES)
+            val morpheusDir = File(dir, "Morpheus").apply { mkdirs() }
+            val file = File(morpheusDir, filename)
+            file.writeBytes(bytes)
+            val intent = Intent(Intent.ACTION_MEDIA_SCANNER_SCAN_FILE, Uri.fromFile(file))
+            sendBroadcast(intent)
+            dev.morpheus.app.ui.t("Saved to %{path}", "path" to file.absolutePath)
+        }
+    } catch (e: Exception) {
+        dev.morpheus.app.ui.t("Download failed: %{err}", "err" to (e.message ?: "unknown error"))
+    }
+}
+
 fun size(bytes: ULong?): String {
     val n = bytes?.toDouble() ?: return ""
     return when {

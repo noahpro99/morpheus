@@ -290,11 +290,41 @@ impl Lightbox {
         cx.notify();
     }
 
+    /// Download image: saves the picture shown.
+    fn download_image(&mut self, cx: &mut Context<Self>) {
+        self.menu = None;
+        let Some(image) = self.images.get(self.index) else {
+            return;
+        };
+        let session = self.session.clone();
+        let media_ref = image.media.clone();
+        let body = image.body.clone();
+        cx.spawn(async move |this, cx| {
+            let saving = session.download(media_ref, body);
+            let state = match saving.await {
+                Ok(path) => crate::view_model::i18n::tf(
+                    "Saved to %{path}",
+                    &[("path", &path.display().to_string())],
+                ),
+                Err(err) => crate::view_model::i18n::tf(
+                    "Download failed: %{err}",
+                    &[("err", &err.to_string())],
+                ),
+            };
+            this.update(cx, |_, cx| {
+                cx.emit(Say(state));
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
     /// The right-click menu, over a backdrop that closes it.
     fn menu_el(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let at = self.menu?;
-        let label = ts("Copy image");
-        let item = crate::menu::item_base("lightbox-copy-image".into())
+        let copy_label = ts("Copy image");
+        let copy_item = crate::menu::item_base("lightbox-copy-image".into())
             .w_full()
             .px(px(10.0))
             .cursor_pointer()
@@ -307,11 +337,32 @@ impl Lightbox {
             .child(crate::icons::icon_inherit("copy", 16.0))
             .child(
                 div()
-                    .child(label.clone())
+                    .child(copy_label.clone())
                     .e2e("span", "menu-label")
-                    .text(label),
+                    .text(copy_label),
             )
             .e2e("div", "context-item");
+
+        let download_label = ts("Download");
+        let download_item = crate::menu::item_base("lightbox-download-image".into())
+            .w_full()
+            .px(px(10.0))
+            .cursor_pointer()
+            .text_color(rgb(theme::text_muted()))
+            .hover(|s| {
+                s.bg(rgb(theme::accent_strong()))
+                    .text_color(rgb(theme::on(theme::accent_strong())))
+            })
+            .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.download_image(cx)))
+            .child(crate::icons::icon_inherit("download", 16.0))
+            .child(
+                div()
+                    .child(download_label.clone())
+                    .e2e("span", "menu-label")
+                    .text(download_label),
+            )
+            .e2e("div", "context-item");
+
         let panel = div()
             .id("lightbox-menu")
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -328,7 +379,8 @@ impl Lightbox {
             .border_color(rgba(theme::edge()))
             .shadow_lg()
             .text_size(px(0.9 * theme::REM))
-            .child(item)
+            .child(copy_item)
+            .child(download_item)
             .e2e("div", "context-menu");
         Some(
             gpui::anchored()

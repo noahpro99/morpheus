@@ -59,6 +59,8 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
     val pager = rememberPagerState(initialPage = start.coerceIn(0, (pictures.size - 1).coerceAtLeast(0))) { pictures.size }
     var zoomed by remember { mutableStateOf(false) }
     val position = "${pager.currentPage + 1}/${pictures.size}"
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Box(
         Modifier
             .fillMaxSize()
@@ -77,6 +79,22 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
                 style = MaterialTheme.typography.labelLarge,
             )
         }
+        IconAction(
+            dev.morpheus.app.R.drawable.ic_ms_download,
+            t("Download"),
+            "viewer-download",
+            onClick = {
+                val media = pictures.getOrNull(pager.currentPage)
+                if (media != null) {
+                    scope.launch {
+                        val msg = context.downloadMedia(media, "image.png")
+                        if (msg != null) Toasts.say(msg, "viewer-download-toast")
+                    }
+                }
+            },
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = Space.md, end = Space.md).background(Color.Black.copy(alpha = 0.5f), CircleShape),
+            tint = Color.White,
+        )
     }
 }
 
