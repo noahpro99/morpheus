@@ -1,8 +1,19 @@
 # Morpheus: Agent & Contributor Instructions
 
 ## 1. Development Workflow & Coordination
-- **Coordinator Pattern**: Primary agents act as coordinator: file or reference a GitHub issue first, and dispatch implementation subagents (using free models such as `opencode/deepseek-v4.1-flash-free`).
-- **Review & Verify**: Once subagents finish, verify the changes with tests and builds on the target platforms before pushing to `origin/main`.
+- **Issues are the backlog**: every request from the user gets a GitHub issue on `noahpro99/morpheus` (current milestone if there is one) before any work starts. Commits close them with `fixes #N`.
+- **Coordinator Pattern**: the primary agent coordinates: it files or references the issue, then dispatches the implementation to a cheaper subagent with a full brief (the issue, the cause if known, and the rules in this file):
+  - **Claude**: spawn a subagent on **Sonnet** (Agent tool, `model: "sonnet"`).
+  - **Any other agent**: use a free opencode model, e.g. `opencode run --auto -m opencode/deepseek-v4.1-flash-free "<brief>"`.
+- **Review & Verify**: once a subagent finishes, check its failing-test evidence, review the diff, and rerun the feature's tests and builds on the target platforms yourself.
+- **Push**: when a set of features or fixes passes its e2e tests, push `morpheus` and `morpheus-e2e` to `origin/main` without asking. Never push with failing tests.
+- **Commits**: commit only the files you changed; other agents work in the same tree.
+- **Keep lanes busy**: when several independent tasks are queued, run them in parallel lanes (Android, desktop, iOS on CI), except while the machine is paused (§5).
+
+## Architecture
+- One shared Rust core (`crates/core`) and UI-agnostic view-models (`crates/view-model`) hold all business logic, state, caching and networking.
+- GPUI is the desktop app (`apps/desktop`, binary `morpheus-desktop`). Mobile is native (Kotlin + Compose on Android, Swift on iOS) over UniFFI.
+- Logic two UIs would share (room scoping, timeline grouping, rich-text spans, unread state) goes in core/view-model with no gpui or platform types, never in a UI crate.
 
 ## 2. Test-Driven Development (TDD) Rule (Mandatory)
 - **Always write a failing test first**: For any functional change, feature, or bug fix (anything that is not purely visual/layout styling):
@@ -13,6 +24,10 @@
   - All end-to-end (e2e) tests belong strictly in the private sibling repository `morpheus-e2e` (`/home/noahpro/repos/morpheus-e2e/tests/`).
   - Do NOT commit e2e test files into the public `morpheus` repository; they must stay in `morpheus-e2e`.
   - To run e2e tests from `morpheus`: `just e2e <file> [test]` or `just e2e-android-native <file>`.
+- **The test must describe the user's report**: reproduce exactly the symptom they described and see it fail for that reason. No speculative, logging-only or "while I'm here" code without such a test. If it can't be reproduced in a test, say so and ask for data instead of changing code.
+- **What tests check**: behaviour, and the UI rules the app keeps (§4). Don't write a test that only checks one cosmetic detail; a purely cosmetic change needs no failing test.
+- **Targeted runs**: build only what you test (`-p <crate>`, one `--test` file, one platform) and run only the feature's tests (`just e2e <file> <name>`, `cargo test -p <crate> <name>`). The full suite runs only before a release.
+- E2E tests run against a shared, persistent seeded Synapse (`just hs-up hs-seed`), so they must be idempotent: normalise leftover state at the start. Never `hs-reset`.
 
 ## 3. Platform Verification & Testing
 
@@ -51,3 +66,20 @@
     ```bash
     adb -s 24231FDEE000ZM install -r apps/android/app/build/outputs/apk/debug/app-debug.apk
     ```
+  - The Pixel 8 Pro is the user's daily phone with the real app: hands off. Never install test builds or run tests on it unless the user asks.
+
+## 4. UI Rules (all platforms)
+- **Contrast**: all text, icons and glyphs on a filled or coloured background (selected buttons, chips, badges, toggles, accent buttons, hover/pressed fills) take their colour from the view-model theme contrast helpers (`on_colour`, `on_accent*`, `contrast`), in every theme, custom accent and transparency setting. Never hardcode a text colour on a fill.
+- **Concentric radii**: anything inside a rounded container is concentric with it. An icon or button at a pill's end is treated as a circle of radius r = size/2 and inset R − r; a rounded shape inside another has radius = outer radius − padding. Use the shared helper, never hand-picked padding.
+- **Context menus**: every right-click menu (spell-check suggestions included) highlights the hovered item across the menu's full width. New menus use the shared menu-item component and are added to the full-width highlight e2e test.
+
+## 5. Machine Resources
+- Prefix heavy commands with `nice -n 19 ionice -c3`.
+- **Gaming pause**: while `~/morpheus-agent-scratch/PAUSED` exists, run nothing heavy on the main PC (cargo check/build, gradle, `nix develop`, adb, emulators). Remote test machines and CI may continue. Only the user removes the pause.
+- Never kill the user's own running `morpheus-desktop`.
+- **Disk**: cargo never deletes old artifacts and `target/` has filled the disk before. Run `just sweep` after heavy build days; check `df -h /` and `free` when builds fail oddly. Deleting regenerable build cache is fine.
+- A second NixOS test machine (`ssh envy-15`) has the same layout (`~/repos/morpheus`, `~/repos/morpheus-e2e`, its own homeserver). Edit and commit only on the main machine, push, then `git pull --ff-only` both repos there before running tests. Never commit from it.
+
+## 6. CI & Releases
+- GitHub Actions builds must stay fast with a working Rust cache on Linux, Windows and macOS: whenever CI runs, check the cache restore line and per-platform build time, and fix a cold or slow platform.
+- Release steps are in `docs/releasing.md`; tag `morpheus` and `morpheus-e2e` together.
