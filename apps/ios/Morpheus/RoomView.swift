@@ -394,7 +394,10 @@ struct MessageView: View {
         if let id = message.eventId {
             Button { actions.reply(message) } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
             ForEach(quick, id: \.self) { key in
-                Button(key) { actions.react(id, key) }
+                Button(key) {
+                    Marks.mark("the menu's \(key) was tapped")
+                    actions.react(id, key)
+                }
             }
             Button { UIPasteboard.general.string = message.plainText } label: { Label("Copy", systemImage: "doc.on.doc") }
             if message.canEdit {

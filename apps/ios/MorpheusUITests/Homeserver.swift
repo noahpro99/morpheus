@@ -28,9 +28,9 @@ enum Homeserver {
     }
 
     /// The direct chat of alice and bob (seeded: `m.direct`).
-    static func directRoom(token: String, of user: String = "bob") -> String {
-        let data = call("GET", "/_matrix/client/v3/user/@\(user):localhost/account_data/m.direct", token: token)
-        return ((data["@alice:localhost"] as? [String])?.first) ?? ""
+    static func directRoom(token: String) -> String {
+        let data = call("GET", "/_matrix/client/v3/user/@alice:localhost/account_data/m.direct", token: token)
+        return ((data["@bob:localhost"] as? [String])?.first) ?? ""
     }
 
     /// A message, optionally with HTML (`formatted_body`), sent as `token`'s user.

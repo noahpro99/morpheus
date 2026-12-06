@@ -45,38 +45,44 @@ struct RichText: View {
         }
     }
 
+    @ViewBuilder
     private func text(_ line: RichLine, last: Bool) -> some View {
-        Text(attributed(line, last: last))
+        let shown = Text(attributed(line, last: last))
             .foregroundStyle(faint ? model.theme.muted : model.theme.text)
             .italic(italic)
             .accessibilityValue(sending ? "sending" : "sent")
             .accessibilityIdentifier("message")
-            .onTapGesture { if line.runs.contains(where: \.spoiler) { revealed.toggle() } }
+        if line.runs.contains(where: \.spoiler) {
+            // A spoiler shows when it is tapped.
+            shown.onTapGesture { revealed.toggle() }.accessibilityAddTraits(.isButton)
+        } else {
+            shown
+        }
     }
 
     private func attributed(_ line: RichLine, last: Bool) -> AttributedString {
         var out = AttributedString()
-        for run in line.runs {
-            var piece = AttributedString(run.spoiler && !revealed ? String(repeating: "\u{2022}", count: max(run.text.count, 3)) : run.text)
-            var intent: InlinePresentationIntent = []
-            if run.bold { intent.insert(.stronglyEmphasized) }
-            if run.italic { intent.insert(.emphasized) }
-            if run.code { intent.insert(.code) }
-            if !intent.isEmpty { piece.inlinePresentationIntent = intent }
-            if run.underline { piece.underlineStyle = .single }
-            if run.strike { piece.strikethroughStyle = .single }
-            if run.faint { piece.foregroundColor = model.theme.muted }
-            if run.mention {
-                piece.foregroundColor = model.theme.accent
-                piece.inlinePresentationIntent = (piece.inlinePresentationIntent ?? []).union(.stronglyEmphasized)
-            }
-            if let link = run.link, let url = URL(string: link) {
-                piece.link = url
-                piece.foregroundColor = model.theme.accent
-            }
-            out.append(piece)
-        }
+        for run in line.runs { out.append(piece(run)) }
         if last, !suffix.isEmpty { out.append(AttributedString(suffix)) }
         return out
+    }
+
+    private func piece(_ run: RichRun) -> AttributedString {
+        let hidden = run.spoiler && !revealed
+        var piece = AttributedString(hidden ? String(repeating: "\u{2022}", count: max(run.text.count, 3)) : run.text)
+        var intent: InlinePresentationIntent = []
+        if run.bold || run.mention { intent.insert(.stronglyEmphasized) }
+        if run.italic { intent.insert(.emphasized) }
+        if run.code { intent.insert(.code) }
+        if !intent.isEmpty { piece.inlinePresentationIntent = intent }
+        if run.underline { piece.underlineStyle = .single }
+        if run.strike { piece.strikethroughStyle = .single }
+        if run.faint { piece.foregroundColor = model.theme.muted }
+        if run.mention { piece.foregroundColor = model.theme.accent }
+        if let link = run.link, let url = URL(string: link) {
+            piece.link = url
+            piece.foregroundColor = model.theme.accent
+        }
+        return piece
     }
 }
