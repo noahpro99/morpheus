@@ -36,6 +36,13 @@ enum State {
 
 static NOTES: Mutex<State> = Mutex::new(State::Loading);
 
+/// The person asked for What's new (Help button, palette): show it even while the notes load or when they failed.
+static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn ask() {
+    ASKED.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 fn page() -> String {
     let url = match NOTES.lock().as_deref() {
         Ok(State::Ready { url: Some(url), .. }) => Some(url.clone()),
@@ -125,6 +132,7 @@ impl Shell {
             return;
         }
         self.whats_new = false;
+        ASKED.store(false, std::sync::atomic::Ordering::Relaxed);
         if let Err(err) = vm::mark_seen(&crate::data_dir(), VERSION) {
             eprintln!("morpheus-desktop: saving the shown version: {err}");
         }
@@ -140,8 +148,11 @@ impl Shell {
         if !self.whats_new {
             return None;
         }
+        let asked = ASKED.load(std::sync::atomic::Ordering::Relaxed);
         let text = match NOTES.lock().as_deref() {
             Ok(State::Ready { blocks, .. }) => rich::text_of(blocks),
+            Ok(State::Failed) if asked => t(vm::UNAVAILABLE),
+            _ if asked => t("Loading the patch notes…"),
             _ => return None,
         };
         let title = vm::popup_title(VERSION);

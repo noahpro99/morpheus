@@ -576,6 +576,7 @@ impl crate::shell::Shell {
             Action::CheckForUpdates => self.check_for_updates(true, cx),
             Action::Acknowledgements => self.open_about(cx),
             Action::WhatsNew => {
+                crate::patch_notes::ask();
                 self.whats_new = true;
                 cx.notify();
             }

@@ -455,6 +455,7 @@ impl Shell {
         cx.subscribe(
             &settings,
             |this, _, _: &crate::settings::WhatsNewRequested, cx| {
+                crate::patch_notes::ask();
                 this.whats_new = true;
                 cx.notify();
             },
