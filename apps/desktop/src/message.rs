@@ -14,7 +14,7 @@ use gpui::{
     StyledImage as _, StyledText, TextRun, UnderlineStyle, Window, div, font, img, prelude::*, px,
     relative, rgb, rgba,
 };
-use morpheus_core::{Message, MessageKind, Reaction, StateKind, ThreadSummary};
+use morpheus_core::{Message, MessageKind, Reaction, Shield, StateKind, ThreadSummary};
 
 use crate::hover_underline::underline_on_hover;
 use crate::{
@@ -1388,6 +1388,27 @@ fn video_el(
 }
 
 /// The body of a message, by what it is.
+fn msg_shield(shield: &Shield) -> impl IntoElement {
+    div()
+        .flex_none()
+        .text_color(rgb(if shield.red {
+            theme::danger()
+        } else {
+            theme::text_faint()
+        }))
+        .child(icon("shield", 14.0))
+        .e2e(
+            "span",
+            if shield.red {
+                "msg-shield red"
+            } else {
+                "msg-shield grey"
+            },
+        )
+        .attr("title", shield.reason.clone())
+        .attr("aria-label", shield.reason.clone())
+}
+
 fn body_el(
     row: &MessageRow,
     key: &str,
@@ -2138,35 +2159,8 @@ pub fn message_el(
                         .attr("title", full_time(row.message.timestamp_ms))
                         .text(when(&row)),
                 )
+                .children(m.shield.as_ref().map(msg_shield))
                 .e2e("div", "message-meta"),
-        );
-    }
-    // The shield sits at the right of the row (Dioxus floats it right), out of
-    // the flow so a message with one is no taller; the text keeps clear of it.
-    let mut shield_el = None;
-    if let Some(shield) = &m.shield {
-        main = main.pr(px(26.0));
-        shield_el = Some(
-            div()
-                .absolute()
-                .top(px(6.0))
-                .right(px(16.0))
-                .text_color(rgb(if shield.red {
-                    theme::danger()
-                } else {
-                    theme::text_faint()
-                }))
-                .child(icon("shield", 14.0))
-                .e2e(
-                    "span",
-                    if shield.red {
-                        "msg-shield red"
-                    } else {
-                        "msg-shield grey"
-                    },
-                )
-                .attr("title", shield.reason.clone())
-                .attr("aria-label", shield.reason.clone()),
         );
     }
     if let Some(reply) = &m.in_reply_to {
@@ -2248,15 +2242,21 @@ pub fn message_el(
                 .w(px(40.0))
                 .flex_none()
                 .flex()
+                .items_center()
                 .justify_end()
-                .text_size(rem(0.75))
-                .text_color(rgb(theme::text_faint()))
-                .opacity(0.0)
-                .group_hover(group.clone(), |s| s.opacity(1.0))
-                .child(clock_time(row.message.timestamp_ms))
-                .e2e("span", "time gutter")
-                .attr("title", full_time(row.message.timestamp_ms))
-                .text(clock_time(row.message.timestamp_ms)),
+                .gap(px(4.0))
+                .children(m.shield.as_ref().map(msg_shield))
+                .child(
+                    div()
+                        .text_size(rem(0.75))
+                        .text_color(rgb(theme::text_faint()))
+                        .opacity(0.0)
+                        .group_hover(group.clone(), |s| s.opacity(1.0))
+                        .child(clock_time(row.message.timestamp_ms))
+                        .e2e("span", "time gutter")
+                        .attr("title", full_time(row.message.timestamp_ms))
+                        .text(clock_time(row.message.timestamp_ms)),
+                ),
         )
     };
     let mut classes = String::from("message");
@@ -2287,9 +2287,6 @@ pub fn message_el(
         );
     }
     let mut line = line.child(main.e2e("div", "message-main"));
-    if let Some(shield) = shield_el {
-        line = line.child(shield);
-    }
     if let Some(actions) = actions {
         // Right click: the message menu.
         let (menu, unique_id) = (actions.clone(), m.unique_id.clone());
