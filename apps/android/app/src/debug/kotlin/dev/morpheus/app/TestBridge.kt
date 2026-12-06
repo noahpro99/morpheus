@@ -275,6 +275,15 @@ class TestBridge(private val app: Application) {
             (AppState.recheckUpdate ?: error("not signed in"))()
             true
         }
+        // The keyboard's own Send (Gboard's voice "send" is the editor action Send, not a key): performed on the focused text input's connection (#755, f21ac1d0).
+        "ime_send" -> {
+            onMain {
+                val view = activity?.currentFocus ?: root() ?: error("no window")
+                val connection = view.onCreateInputConnection(android.view.inputmethod.EditorInfo()) ?: error("no text input is open")
+                connection.performEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEND)
+            }
+            true
+        }
         "welcome" -> { AppState.welcome = request.getBoolean("on"); true }
         "manage_url" -> { AppState.manageUrl = request.getString("url"); true }
         "paste_image" -> {
