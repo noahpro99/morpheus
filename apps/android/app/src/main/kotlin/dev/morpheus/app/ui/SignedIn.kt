@@ -812,7 +812,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                                         if (member.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
                                         Modifier.testTag("in-call-muted-${room.name}-$name"),
                                         size = 16.dp,
-                                        tint = Palette.Muted,
+                                        tint = if (member.alert) Palette.Danger else Palette.Muted,
                                     )
                                 }
                                 CallMemberMarks(room.id, room.name, name, member.userId, member)

@@ -399,8 +399,14 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                 color = onColour(Color.Black), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
-                if (person?.deafened == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_lucide_headphone_off, Modifier.testTag("deafened-${card.name}"), size = 16.dp, tint = onColour(Color.Black))
-                else if (person?.muted == true) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off, Modifier.testTag("muted-${card.name}"), size = 16.dp, tint = onColour(Color.Black))
+                if (person?.deafened == true || person?.muted == true) {
+                    GlyphIcon(
+                        if (person.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
+                        Modifier.testTag("${if (person.deafened) "deafened" else "muted"}-${card.name}"),
+                        size = 16.dp,
+                        tint = if (card.alert) Palette.Danger else Palette.Muted,
+                    )
+                }
             }
         }
     }

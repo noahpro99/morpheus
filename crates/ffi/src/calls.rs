@@ -49,6 +49,9 @@ pub struct CallPerson {
     pub speaking: bool,
     pub muted: bool,
     pub deafened: bool,
+    /// Drawn in the alert red (someone deafened, or muted by you), not the quiet grey of a mute
+    /// someone chose for themselves (#763).
+    pub alert: bool,
     pub camera: bool,
     pub screen: bool,
     /// Joining, not connected yet (this account only).
@@ -77,6 +80,9 @@ pub struct CallCard {
     pub name: String,
     pub avatar: Option<Arc<MediaHandle>>,
     pub speaking: bool,
+    /// Drawn in the alert red (someone deafened, or muted by you), not the quiet grey of a mute
+    /// someone chose for themselves (#763).
+    pub alert: bool,
     /// For a camera or screen: ask [`CallHandle::frame`] with this.
     pub feed: Option<String>,
 }
@@ -141,6 +147,9 @@ pub struct CallListing {
     pub user_id: String,
     pub muted: bool,
     pub deafened: bool,
+    /// Drawn in the alert red (someone deafened, or muted by you), not the quiet grey of a mute
+    /// someone chose for themselves (#763).
+    pub alert: bool,
     /// Their camera is on.
     pub camera: bool,
     /// They share their screen (a LIVE mark).
@@ -149,7 +158,7 @@ pub struct CallListing {
     pub started_ms: Option<u64>,
 }
 
-pub(crate) fn listing(room: &RoomSummary) -> Vec<CallListing> {
+pub(crate) fn listing(room: &RoomSummary, me: Option<&OwnedUserId>) -> Vec<CallListing> {
     let started_ms = calls::call_start(now_ms(), &room.call_memberships);
     room.call_participants
         .iter()
@@ -160,10 +169,12 @@ pub(crate) fn listing(room: &RoomSummary) -> Vec<CallListing> {
                 .find(|(u, _)| u == user)
                 .map(|(_, m)| *m)
                 .unwrap_or_default();
+            let marks = calls::marks_for_viewer(media, false, media.muted && me != Some(user));
             CallListing {
                 user_id: user.to_string(),
                 muted: media.muted,
                 deafened: media.deafened,
+                alert: marks.iter().any(|m| m.alert),
                 camera: media.camera,
                 screen: media.screen,
                 started_ms,
@@ -446,6 +457,7 @@ impl Model {
             .iter()
             .map(|(user, connecting)| {
                 let media = media_of(user);
+                let marks = calls::marks_for_viewer(media, false, media.muted && me.as_ref() != Some(user));
                 CallPerson {
                     user_id: user.to_string(),
                     name: self.name_of(user),
@@ -454,6 +466,7 @@ impl Model {
                     speaking: self.state.speaking.contains(user),
                     muted: media.muted,
                     deafened: media.deafened,
+                    alert: marks.iter().any(|m| m.alert),
                     camera: media.camera,
                     screen: media.screen,
                     connecting: *connecting,
@@ -463,19 +476,27 @@ impl Model {
         let cards = calls::tiles(&self.state, &participants, me.clone())
             .into_iter()
             .map(|card| match card {
-                Card::Person { user, key } => CallCard {
-                    key,
-                    kind: CardKind::Person,
-                    name: self.name_of(&user),
-                    avatar: self.avatar_of(&user),
-                    speaking: self.state.speaking.contains(&user),
-                    user_id: user.to_string(),
-                    feed: None,
-                },
+                Card::Person { user, key } => {
+                    let media = media_of(&user);
+                    let marks = calls::marks_for_viewer(media, false, media.muted && me.as_ref() != Some(&user));
+                    CallCard {
+                        key: key.clone(),
+                        kind: CardKind::Person,
+                        name: self.name_of(&user),
+                        avatar: self.avatar_of(&user),
+                        speaking: calls::card_speaks(&self.state, &user, &key),
+                        alert: marks.iter().any(|m| m.alert),
+                        user_id: user.to_string(),
+                        feed: None,
+                    }
+                }
                 Card::Video(feed) => {
                     let unwatched = calls::is_unwatched(&feed);
+                    let key = feed.key.clone();
+                    let media = media_of(&feed.user);
+                    let marks = calls::marks_for_viewer(media, false, media.muted && me.as_ref() != Some(&feed.user));
                     CallCard {
-                        key: feed.key.clone(),
+                        key: key.clone(),
                         kind: match (unwatched, feed.screen) {
                             (true, _) => CardKind::UnwatchedScreen,
                             (false, true) => CardKind::Screen,
@@ -483,9 +504,10 @@ impl Model {
                         },
                         name: self.name_of(&feed.user),
                         avatar: self.avatar_of(&feed.user),
-                        speaking: self.state.speaking.contains(&feed.user),
+                        speaking: calls::card_speaks(&self.state, &feed.user, &key),
+                        alert: marks.iter().any(|m| m.alert),
                         user_id: feed.user.to_string(),
-                        feed: (!unwatched).then(|| feed.key.clone()),
+                        feed: (!unwatched).then(|| key),
                     }
                 }
             })
