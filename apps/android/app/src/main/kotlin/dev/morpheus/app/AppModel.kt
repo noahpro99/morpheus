@@ -644,7 +644,13 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
 
     /** What a swipe along `list` would do now (the last chats are kept across launches). */
     fun swipeStep(list: uniffi.morpheus_ffi.SwipeList, fingerLeft: Boolean): uniffi.morpheus_ffi.SwipeStep {
-        val step = uniffi.morpheus_ffi.listSwipe(_lastChats.value, list, fingerLeft, _scopeKey.value)
+        var step = uniffi.morpheus_ffi.listSwipe(_lastChats.value, list, fingerLeft, _scopeKey.value)
+        // The chat last opened can be one that is gone (left, deleted, another account's): a swipe to it would go nowhere, so it is as if there were none (#688).
+        if (step is uniffi.morpheus_ffi.SwipeStep.Open) {
+            val target = (step as uniffi.morpheus_ffi.SwipeStep.Open).room
+            val known = sidebar.value?.scopes.orEmpty().any { scope -> scope.sections.any { s -> s.rooms.any { it.id == target } } }
+            if (!known && sidebar.value != null) step = uniffi.morpheus_ffi.SwipeStep.Nothing
+        }
         if (step is uniffi.morpheus_ffi.SwipeStep.Nothing) {
             // A server nothing was opened in yet opens its default channel (#506), the desktop's pick (view-model default_channel);
             // with no history and no such channel, a swipe left still opens a channel: the bottom one in the reversed list,
