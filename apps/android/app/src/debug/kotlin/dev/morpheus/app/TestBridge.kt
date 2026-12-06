@@ -426,6 +426,7 @@ class TestBridge(private val app: Application) {
                 .put("noise_applied_key", dev.morpheus.app.CallModel.current?.noiseApplied() ?: JSONObject.NULL)
                 .put("last_link", AppState.lastLink)
                 .put("last_push_link", AppState.lastPushLink)
+                .put("last_swipe", AppState.lastSwipe)
                 .put("last_copy", AppState.lastCopy)
                 .put("last_share", AppState.lastShare)
                 .put("last_dismiss_ms", AppState.lastDismissMs)

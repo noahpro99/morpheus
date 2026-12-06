@@ -651,6 +651,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
             val known = sidebar.value?.scopes.orEmpty().any { scope -> scope.sections.any { s -> s.rooms.any { it.id == target } } }
             if (!known && sidebar.value != null) step = uniffi.morpheus_ffi.SwipeStep.Nothing
         }
+        AppState.lastSwipe = "$list left=$fingerLeft scope=${_scopeKey.value} last=${_lastChats.value} step=$step sidebar=${sidebar.value != null}"
         if (step is uniffi.morpheus_ffi.SwipeStep.Nothing) {
             // A server nothing was opened in yet opens its default channel (#506), the desktop's pick (view-model default_channel);
             // with no history and no such channel, a swipe left still opens a channel: the bottom one in the reversed list,
@@ -1319,6 +1320,9 @@ object AppState {
 
     /** The last link a push app was added through (an `obtainium://add/...` link, F-Droid link) before the phone was asked to open it (#743; the debug bridge reports it). */
     var lastPushLink: String = ""
+
+    /** What the last list swipe worked out (the debug bridge reports it; #688). */
+    @Volatile var lastSwipe: String = ""
 
     /** The call screen keeps the display on (video is being watched; the debug bridge reports it). */
     @Volatile
