@@ -1331,10 +1331,9 @@ impl TimelineView {
             .cloned();
         match seen_readers {
             Some(readers) => {
-                let max_visible = 5;
-                let visible_readers: Vec<_> = readers.iter().take(max_visible).cloned().collect();
-                let overflow_count = readers.len().saturating_sub(max_visible);
-                let overflow = overflow_count > 0;
+                let group = crate::view_model::read_receipts::group(&readers);
+                let visible_readers = group.visible.to_vec();
+                let overflow_label = crate::view_model::read_receipts::overflow_label(group.overflow);
 
                 let mut avatars_el = gpui::div().flex().items_center();
 
@@ -1361,15 +1360,15 @@ impl TimelineView {
                     avatars_el = avatars_el.child(av_div);
                 }
 
-                if overflow {
+                if let Some(label) = overflow_label {
                     avatars_el = avatars_el.child(
                         gpui::div()
                             .ml(gpui::px(4.0))
                             .text_size(gpui::px(0.75 * theme::REM))
                             .text_color(gpui::rgb(theme::text_faint()))
-                            .child(format!("+{}", overflow_count))
+                            .child(label.clone())
                             .e2e("span", "read-by-more")
-                            .text(format!("+{}", overflow_count)),
+                            .text(label),
                     );
                 }
 
@@ -1385,10 +1384,7 @@ impl TimelineView {
                         crate::streamer::name(&name_str)
                     })
                     .collect();
-                let line = crate::view_model::i18n::tf(
-                    "Seen by %{names}",
-                    &[("names", &all_names.join(", "))],
-                );
+                let line = crate::view_model::read_receipts::seen_by_line(&all_names);
 
                 gpui::div()
                     .w_full()
