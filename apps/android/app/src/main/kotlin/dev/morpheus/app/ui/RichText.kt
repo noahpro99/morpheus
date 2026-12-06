@@ -57,14 +57,14 @@ internal fun richOf(
         // paragraph of its own, indented to leave room for the bar or the box's padding on every line it wraps to. (A paragraph break is a line break: no "\n" beside one.)
         var previousIndented = false
         lines.forEachIndexed { index, line ->
-            val gap = if (line.kind == RichKind.CODE) 10 else if (line.quote > 0u) 14 * line.quote.toInt() else 0
-            if (index > 0 && !previousIndented && gap == 0) append("\n")
-            previousIndented = gap > 0
+            val gap = if (line.kind == RichKind.CODE) Space.sm.value else if (line.quote > 0u) Space.lg.value * line.quote.toInt() else 0f
+            if (index > 0 && !previousIndented && gap == 0f) append("\n")
+            previousIndented = gap > 0f
             if (line.kind == RichKind.RULE) {
                 append("———")
                 return@forEachIndexed
             }
-            if (gap > 0) pushStyle(androidx.compose.ui.text.ParagraphStyle(textIndent = androidx.compose.ui.text.style.TextIndent(gap.sp, gap.sp)))
+            if (gap > 0f) pushStyle(androidx.compose.ui.text.ParagraphStyle(textIndent = androidx.compose.ui.text.style.TextIndent(gap.sp, gap.sp)))
             val block = if (line.kind == RichKind.CODE) "code" else if (line.quote > 0u) "quote${line.quote}" else null
             if (block != null) pushStringAnnotation(BLOCK_TAG, block)
             if (line.quote > 0u) pushStyle(SpanStyle(color = quoteColour, fontStyle = FontStyle.Italic))
@@ -73,7 +73,7 @@ internal fun richOf(
             if (marker != null) append("$marker ") else if (line.indent > 0u) append("   ")
             if (line.kind == RichKind.CODE) pushStyle(SpanStyle(fontFamily = FontFamily.Monospace))
             // (A paragraph with nothing in it, an empty code line, would not be one.)
-            if (gap > 0 && line.runs.all { it.text.isEmpty() }) append("\u200B")
+            if (gap > 0f && line.runs.all { it.text.isEmpty() }) append("\u200B")
             for (run in line.runs) {
                 val emote = run.emote
                 if (emote != null) {
@@ -105,7 +105,7 @@ internal fun richOf(
             if (line.kind == RichKind.CODE) pop()
             if (line.quote > 0u) pop()
             if (block != null) pop()
-            if (gap > 0) pop()
+            if (gap > 0f) pop()
         }
     }
     return Rich(text, inline)
@@ -139,11 +139,11 @@ internal fun Modifier.blockBackdrop(text: AnnotatedString, layout: () -> android
             val top = l.getLineTop(first)
             val bottom = l.getLineBottom(last)
             if (kind == "code") {
-                drawRoundRect(boxColour, androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, bottom - top), androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+                drawRoundRect(boxColour, androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, bottom - top), androidx.compose.ui.geometry.CornerRadius(Radius.sm.toPx()))
             } else {
                 val depth = kind.removePrefix("quote").toIntOrNull() ?: 1
                 for (d in 0 until depth) {
-                    drawRoundRect(barColour, androidx.compose.ui.geometry.Offset(d * 14.sp.toPx(), top), androidx.compose.ui.geometry.Size(3.dp.toPx(), bottom - top), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
+                    drawRoundRect(barColour, androidx.compose.ui.geometry.Offset(d * Space.lg.toPx(), top), androidx.compose.ui.geometry.Size(Space.xs.toPx(), bottom - top), androidx.compose.ui.geometry.CornerRadius(Space.xs.toPx() / 2))
                 }
             }
         }
