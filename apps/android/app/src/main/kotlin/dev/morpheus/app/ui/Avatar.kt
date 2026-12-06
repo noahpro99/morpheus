@@ -44,6 +44,9 @@ import uniffi.morpheus_ffi.MediaHandle
 object Images {
     private val cache = LruCache<String, ImageBitmap>(160)
 
+    /** Pictures (key and size) that have been drawn: one of them drawn as its letter later is a flash (#659; the debug bridge counts them). */
+    val drawn: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
+
     /** The folder of the pictures kept (the app's cache), set at start. */
     @Volatile
     var dir: java.io.File? = null
@@ -116,14 +119,15 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
     val shown = bitmap
     if (shown != null) {
         androidx.compose.runtime.LaunchedEffect(shown) { AppState.avatarsDrawn++ }
+        if (cacheKey != null) androidx.compose.runtime.SideEffect { Images.drawn.add("$cacheKey@${px * 2}x${px * 2}") }
         Image(
             shown, name,
             modifier.size(size).clip(shape).then(tap).semantics { stateDescription = "avatar-loaded" },
             contentScale = ContentScale.Crop,
         )
     } else {
-        // A picture that is known (it has a key) drawn as its letter is a flash (#659).
-        if (cacheKey != null) androidx.compose.runtime.SideEffect { AppState.avatarPlaceholders++ }
+        // A picture that was drawn before (this key at this size) drawn as its letter now is a flash (#659).
+        if (cacheKey != null && Images.drawn.contains("$cacheKey@${px * 2}x${px * 2}")) androidx.compose.runtime.SideEffect { AppState.avatarPlaceholders++ }
         Box(
             modifier.size(size).clip(shape).background(colourOf(name)).then(tap),
             contentAlignment = Alignment.Center,
