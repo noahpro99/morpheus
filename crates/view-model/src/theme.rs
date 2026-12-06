@@ -99,6 +99,8 @@ pub const LIGHT: Palette = Palette {
     own: 0x3d4fe0,
     danger: 0xd32f2f,
     link: 0x3d4fe0,
+    ok: 0x2e7d32,
+    warn: 0xbf360c,
     ..DARK
 };
 
