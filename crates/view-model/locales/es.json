@@ -1,5 +1,6 @@
 {
   "_machine_translated": "Entries added by the #240 pass (the rest of the desktop UI) are machine-quality Spanish, not yet reviewed by a native speaker: fix them freely.",
+  "(edited)": "(editado)",
   "Accept": "Aceptar",
   "Account": "Cuenta",
   "Add Account": "Añadir cuenta",
@@ -490,6 +491,8 @@
   "Remove %{name}": "Quitar %{name}",
   "Open-source libraries (%{count})": "Bibliotecas de código abierto (%{count})",
   "Saved to %{path}": "Guardado en %{path}",
+  "Saved to Pictures/Morpheus": "Guardado en Pictures/Morpheus",
+  "Could not save %{name}": "No se pudo guardar %{name}",
   "Unsupported: %{what}": "No compatible: %{what}",
   "React with %{key}": "Reaccionar con %{key}",
   "Space, %{members}": "Espacio, %{members}",

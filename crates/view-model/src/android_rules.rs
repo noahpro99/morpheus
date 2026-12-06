@@ -690,13 +690,13 @@ fn push_setup_warning_and_sunup_onboarding() {
     assert!(setup.contains("Recommended"), "Sunup is highlighted as recommended");
     assert!(setup.contains("RECOMMENDED = PushProvider.SUNUP") || setup.contains("RECOMMENDED = SUNUP") || setup.contains("recommended = true"), "Sunup is the default recommendation");
     // One-click add to Obtainium / ObtainX.
-    assert!(setup.contains("obtainium://add/https://github.com/the-capsoul/sunup") || setup.contains("obtainium://app/https://github.com/the-capsoul/sunup"), "Add Sunup to Obtainium / ObtainX deep link");
+    assert!(setup.contains("obtainium://add/https://github.com/the-capsoul/sunup"), "Add Sunup to Obtainium / ObtainX deep link");
     assert!(setup.contains("Intent.ACTION_VIEW"), "launch an intent with ACTION_VIEW");
     assert!(setup.contains("https://github.com/the-capsoul/sunup/releases"), "fallback to Sunup releases when no app-store app is installed");
     // Secondary options.
     assert!(setup.contains("fdroid.app:org.the_capsoul.sunup") || setup.contains("https://f-droid.org/packages/org.the_capsoul.sunup/"), "Install via F-Droid");
     assert!(setup.contains("https://github.com/the-capsoul/sunup/releases/latest"), "Direct APK (GitHub)");
-    assert!(setup.contains("obtainium://add/https://github.com/binwiederhier/ntfy-android") || setup.contains("obtainium://app/https://github.com/binwiederhier/ntfy-android") || setup.contains("ntfy"), "Other push providers (e.g. ntfy)");
+    assert!(setup.contains("obtainium://add/https://github.com/binwiederhier/ntfy-android"), "Other push providers (e.g. ntfy)");
     // Dismiss.
     assert!(setup.contains("I'll do this later") || setup.contains("Dismiss"), "Dismiss / I'll do this later");
     assert!(setup.contains("fun PushSetupSheet") || setup.contains("fun PushSetupScreen"), "a PushSetupSheet / PushSetupScreen");
@@ -1015,24 +1015,7 @@ fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
     );
 }
 
-// #697: StatusPage and Settings list use bottom-first layout for one-handed thumb reach
-#[test]
-fn status_page_is_bottom_first() {
-    let room = kotlin_source("ui/RoomPages.kt");
-    let status_page = {
-        let at = room.find("fun StatusPage").expect("StatusPage composable");
-        let rest = &room[at..];
-        let end = rest[1..].find("\n@Composable").map(|e| e + 1).unwrap_or(rest.len());
-        &rest[..end]
-    };
-
-    // StatusPage arranges form elements bottom-first (Arrangement.Bottom)
-    // so "What are you up to?", Save, and Clear status sit at the bottom
-    assert!(
-        status_page.contains("verticalArrangement = Arrangement.Bottom"),
-        "StatusPage should use verticalArrangement = Arrangement.Bottom for bottom-first layout: {status_page}"
-    );
-}
+// #697: the Set status page rests at the bottom: measured by the e2e test the_set_status_page_rests_at_the_bottom (android_parity.rs); the source-grep rule that stood here passed while the page was at the top.
 
 #[test]
 fn settings_list_is_bottom_first() {
@@ -1071,17 +1054,10 @@ fn composer_text_field_start_padding_alignment() {
     // The attach button is centered in the rounded corner radius (center at 28.dp) (#732, #737)
     assert!(
         composer.contains("IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t(\"Attach a file\"), \"attach\", onAttach")
-            && (composer.contains("modifier = Modifier.padding(start = inset)") || composer.contains("modifier = Modifier.padding(start = 4.dp)") || composer.contains("tint = hint")),
+            && composer.contains("modifier = Modifier.padding(start = inset)"),
         "the attach button must be centered in the rounded corner radius (#732, #737): {composer}"
     );
 
-    // The TextField inside the Composer should explicitly set start padding
-    // to align with the message text start line (#732, #735, #737).
-    assert!(
-        composer.contains("padding(start = 8.dp, end = 4.dp)") 
-            || composer.contains("contentPadding")
-            || composer.contains("offset(x = (-12).dp)")
-            || composer.contains("offset(x = (-8).dp)"),
-        "the Composer's TextField must have start padding set to align text start with message text (#695, #723, #732, #735, #737): {composer}"
-    );
+    // Where the text starts is a rendered position, not a spelling: the e2e test `the_composer_lines_up_with_the_messages_the_attach_button_with_the_avatars_and_the_text_with_the_text` (android_chat.rs) measures it (#695, #723, #732, #735, #737).
 }
+
