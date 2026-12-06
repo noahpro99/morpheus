@@ -184,6 +184,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
         if (replyingTo != null) {
             androidx.compose.runtime.withFrameNanos { }
             runCatching { composerFocus.requestFocus() }
+            kotlinx.coroutines.delay(120)
             replyKeyboard?.show()
         }
     }
