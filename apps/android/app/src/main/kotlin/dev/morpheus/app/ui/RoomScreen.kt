@@ -178,6 +178,15 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
 
     // Opening a chat (a tap or a swipe) never focuses the message box or raises the keyboard (#480); a tap on the box does.
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    // Replying (a double tap on a message, or the menu) puts the cursor in the box and brings the keyboard up at once (#766).
+    val replyKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    androidx.compose.runtime.LaunchedEffect(replyingTo?.eventId) {
+        if (replyingTo != null) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { composerFocus.requestFocus() }
+            replyKeyboard?.show()
+        }
+    }
     androidx.activity.compose.BackHandler(enabled = thread != null) { thread = null }
     BackHandler(enabled = active) {
         when {
@@ -270,7 +279,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
             }
             replyingTo?.let { reply ->
-                ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, t("Replying to %{name}: %{text}", "name" to reply.senderName.toString(), "text" to summary(reply.body)), "reply-bar", "reply-banner", t("Cancel reply"), "reply-cancel") { model.replyTo(null) }
+                ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, if (isDm) summary(reply.body) else t("Replying to %{name}: %{text}", "name" to reply.senderName.toString(), "text" to summary(reply.body)), "reply-bar", "reply-banner", t("Cancel reply"), "reply-cancel") { model.replyTo(null) }
             }
             editing?.let {
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, t("Editing your message"), "edit-bar", "edit-banner", t("Cancel editing"), "edit-cancel") { model.edit(null) }
