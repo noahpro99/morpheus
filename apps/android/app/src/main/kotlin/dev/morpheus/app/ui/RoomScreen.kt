@@ -82,6 +82,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -919,6 +920,8 @@ private fun Composer(
     title: String?, dm: Boolean, encrypted: Boolean, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, onComposing: (Boolean) -> Unit, onEmpty: (Boolean) -> Unit, onAttach: () -> Unit,
     staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit, onSend: (String) -> Unit,
 ) {
+    val currentOnAttach by rememberUpdatedState(onAttach)
+    val onAttach = { currentOnAttach() }
     // What is typed is kept with its cursor or selected range for this chat or thread (#460), and comes back when it is opened again.
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("composer_composed") }
     Drafts.attach(androidx.compose.ui.platform.LocalContext.current)
@@ -946,11 +949,11 @@ private fun Composer(
         else if (keyboardWasUp) { keyboardWasUp = false; dismissed = focused }
         if (!focused) dismissed = false
     }
-    val composing = (focused && !dismissed) || text.isNotEmpty() || panel
-    val composingChanged by androidx.compose.runtime.rememberUpdatedState(onComposing)
-    LaunchedEffect(composing, text) { composingChanged(composing) }
-    val emptyChanged by androidx.compose.runtime.rememberUpdatedState(onEmpty)
-    LaunchedEffect(text.isEmpty()) { emptyChanged(text.isEmpty()) }
+    val composing = (focused && keyboardUp) || text.isNotEmpty() || panel
+    val currentOnComposing by rememberUpdatedState(onComposing)
+    LaunchedEffect(composing, text) { currentOnComposing(composing) }
+    val currentOnEmpty by rememberUpdatedState(onEmpty)
+    LaunchedEffect(text.isEmpty()) { currentOnEmpty(text.isEmpty()) }
     var suggestions by remember { mutableStateOf<List<SuggestionItem>>(emptyList()) }
     LaunchedEffect(text) { suggestions = model.suggest(text) }
     LaunchedEffect(text) { if (text.isNotBlank()) model.typing() }
@@ -959,7 +962,7 @@ private fun Composer(
     }
     Column(Modifier.background(Palette.Background)) {
     SuggestionStrip(suggestions) { setText(it.draftAfter); suggestions = emptyList() }
-    AttachmentTiles(staged, onUnstage, onToggleSpoiler)
+    AttachmentTiles(staged, onRemove = { gone -> onUnstage(gone) }, onToggleSpoiler = { file -> onToggleSpoiler(file) })
     // One rounded filled field (attach inside it on the left, emoji on the right) with the send button beside it, 8 dp from the
     // edges and from each other; every colour on the field is read against the field's fill (the contrast rule, #266).
     val scheme = MaterialTheme.colorScheme
@@ -978,22 +981,29 @@ private fun Composer(
         val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val touches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val touching by touches.collectIsPressedAsState()
+        val currentOnSend by rememberUpdatedState(onSend)
         val doSend = {
             if (text.isNotBlank() || (staged.isNotEmpty() && editing == null)) {
-                onSend(text.trim())
+                currentOnSend(text.trim())
                 setText("")
                 model.stopTyping()
             }
         }
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
-        ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
+        val currentOnAttach by rememberUpdatedState(onAttach)
+        val currentOnReceive by rememberUpdatedState(onReceive)
+        val onReceive = { name: String, mime: String, bytes: ByteArray -> currentOnReceive(name, mime, bytes) }
+        ReceivesFiles(LocalContext.current, onFile = { onReceive(it.name, it.mime, it.bytes) }) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
+        val composerModifier = remember(focus) {
+            Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
+                .padding(end = 4.dp)
+        }
         androidx.compose.material3.TextField(
             field, { field = it },
-            Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
-                .padding(end = 4.dp).offset(x = (-8).dp),
+            composerModifier,
             interactionSource = touches,
             // The chat's name is the placeholder, and floats above what is typed (#502, #692, #732, #737): a lock before it when encrypted, a # for a channel that is not.
             // With attach at center 28 dp and start padding of 4 dp, the text and floating label both start at 68 dp, aligning with the message text in the timeline.

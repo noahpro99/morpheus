@@ -309,7 +309,7 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
             model.closeRoom()
             slideJob?.cancel()
             slideJob = null
-            runBlocking { slide.f.snapTo(0f) }
+            scope.launch { slide.f.snapTo(0f) }
             slide.dragging = false
         }
         detectHorizontalDragGestures(
