@@ -28,6 +28,17 @@ pub fn save_snooze(dir: &Path, count: u32) -> std::io::Result<()> {
     )
 }
 
+/// At startup: whether the backup card is still snoozed ("Later" hides it for a few
+/// starts). Each start uses one up.
+pub fn take_snooze(dir: &Path) -> bool {
+    let snooze = load_snooze(dir);
+    if snooze == 0 {
+        return false;
+    }
+    let _ = save_snooze(dir, snooze - 1);
+    true
+}
+
 /// What the core reports about this device's keys.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct KeyAccess {
@@ -308,65 +319,14 @@ mod tests {
     }
 
     #[test]
-    fn test_snooze_persistence_and_decrement() {
-        let temp_dir = std::env::temp_dir().join(format!("morpheus-test-snooze-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos()));
-        let _ = std::fs::create_dir_all(&temp_dir);
-        let path = &temp_dir;
-
-        assert_eq!(load_snooze(path), 0);
-
-        save_snooze(path, 3).unwrap();
-        assert_eq!(load_snooze(path), 3);
-
-        // Simulate decrement on startup logic
-        let mut snooze = load_snooze(path);
-        let backup_later = if snooze > 0 {
-            snooze -= 1;
-            save_snooze(path, snooze).unwrap();
-            true
-        } else {
-            false
-        };
-        assert!(backup_later);
-        assert_eq!(load_snooze(path), 2);
-
-        // Next startup
-        let mut snooze = load_snooze(path);
-        let backup_later = if snooze > 0 {
-            snooze -= 1;
-            save_snooze(path, snooze).unwrap();
-            true
-        } else {
-            false
-        };
-        assert!(backup_later);
-        assert_eq!(load_snooze(path), 1);
-
-        // Next startup
-        let mut snooze = load_snooze(path);
-        let backup_later = if snooze > 0 {
-            snooze -= 1;
-            save_snooze(path, snooze).unwrap();
-            true
-        } else {
-            false
-        };
-        assert!(backup_later);
-        assert_eq!(load_snooze(path), 0);
-
-        // Next startup (snooze is 0, so should prompt again)
-        let mut snooze = load_snooze(path);
-        let backup_later = if snooze > 0 {
-            snooze -= 1;
-            save_snooze(path, snooze).unwrap();
-            true
-        } else {
-            false
-        };
-        assert!(!backup_later);
-        assert_eq!(load_snooze(path), 0);
-
-        let _ = std::fs::remove_dir_all(&temp_dir);
+    fn later_hides_the_backup_card_for_three_starts_then_it_returns() {
+        let dir = std::env::temp_dir().join(format!("morpheus-snooze-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(!take_snooze(&dir), "never snoozed: the card shows");
+        save_snooze(&dir, 3).unwrap();
+        let starts: Vec<bool> = (0..5).map(|_| take_snooze(&dir)).collect();
+        assert_eq!(starts, [true, true, true, false, false]);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

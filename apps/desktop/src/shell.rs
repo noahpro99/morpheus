@@ -41,7 +41,7 @@ use crate::{
     thread::{ThreadEvent, ThreadPanel},
     timeline::{LinkClicked, TimelineEvent, TimelineView},
     user_bar,
-    view_model::keys::{KeyAccess, SettingsFocus, load_snooze, save_snooze, show_backup_prompt},
+    view_model::keys::{KeyAccess, SettingsFocus, save_snooze, show_backup_prompt, take_snooze},
     view_model::{marks::Marks, nicknames::NickMap, toast::ToastList},
 };
 
@@ -629,15 +629,7 @@ impl Shell {
             help_scroll: ScrollHandle::new(),
             settings: None,
             keys: KeyAccess::default(),
-            backup_later: {
-                let mut snooze = load_snooze(&crate::data_dir());
-                let later = snooze > 0;
-                if later {
-                    snooze -= 1;
-                    let _ = save_snooze(&crate::data_dir(), snooze);
-                }
-                later
-            },
+            backup_later: take_snooze(&crate::data_dir()),
             menu: None,
             menu_focus: None,
             dialog: None,
