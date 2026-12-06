@@ -216,8 +216,9 @@ impl Session {
             // The ring goes out on its own: nothing waits for it.
             let ring_room = room.clone();
             let ring_user = user_id.clone();
+            let ring_device = device_id.to_string();
             crate::rt::spawn(async move {
-                if let Err(err) = ring_if_direct(&ring_room, &ring_user, others_in_call, event_id, joined_at).await {
+                if let Err(err) = ring_if_direct(&ring_room, &ring_user, others_in_call, event_id, &ring_device).await {
                     debug!(%err, "could not ring");
                 }
             });
@@ -952,26 +953,40 @@ mod tests {
     fn a_second_person_joining_at_once_does_not_ring_the_first_again() {
         let alice = OwnedUserId::try_from("@alice:x").expect("id");
         let bob = OwnedUserId::try_from("@bob:x").expect("id");
-        let member = |sender: &str, ts: u64, device: Option<&str>, expires: Option<u64>| {
+        // A membership event: who, the server's time, the device ("" = left), its own
+        // created_ts (the writer's clock) and expires.
+        let member = |sender: &str, ts: u64, device: &str, created: Option<u64>, expires: Option<u64>| {
             let mut content = json!({});
-            if let Some(device) = device {
+            if !device.is_empty() {
                 content["device_id"] = json!(device);
+            }
+            if let Some(created) = created {
+                content["created_ts"] = json!(created);
             }
             if let Some(expires) = expires {
                 content["expires"] = json!(expires);
             }
             json!({ "type": "org.matrix.msc3401.call.member", "sender": sender, "origin_server_ts": ts, "content": content })
         };
-        // Bob joins at 2000 and alice was in since 1000: bob does not ring.
-        let events = [member("@alice:x", 1000, Some("A"), None), member("@bob:x", 2000, Some("B"), None)];
-        assert!(earlier_member_in_call(&events, &bob, 2000, 2500));
-        // Alice, the first: bob's membership is later, so she rings.
-        assert!(!earlier_member_in_call(&events, &alice, 1000, 2500));
-        // A person who left (empty membership) or whose membership ran out does not count.
-        assert!(!earlier_member_in_call(&[member("@alice:x", 1000, None, None)], &bob, 2000, 2500));
-        assert!(!earlier_member_in_call(&[member("@alice:x", 1000, Some("A"), Some(500))], &bob, 2000, 2500));
-        // Only this person's own membership: nobody else.
-        assert!(!earlier_member_in_call(&[member("@bob:x", 1500, Some("B"), None)], &bob, 2000, 2500));
+        // Alice was in from 1000 (server time), bob joins at 2000: bob does not ring, alice does.
+        let both = [member("@alice:x", 1000, "A", Some(1000), None), member("@bob:x", 2000, "B", Some(2000), None)];
+        assert!(earlier_member_in_call(&both, &bob, "B"));
+        assert!(!earlier_member_in_call(&both, &alice, "A"));
+        // Bob's own clock is a minute slow (created_ts 60 s behind): only server times count.
+        let slow = [member("@alice:x", 61_000, "A", Some(61_000), None), member("@bob:x", 62_000, "B", Some(2_000), None)];
+        assert!(earlier_member_in_call(&slow, &bob, "B"), "a slow clock must not make bob ring again");
+        assert!(!earlier_member_in_call(&slow, &alice, "A"));
+        // Alice's membership was renewed (rewritten) a minute into her call, before bob joined: it still counts.
+        let renewed = [member("@alice:x", 70_000, "A", Some(1_000), Some(100_000)), member("@bob:x", 80_000, "B", Some(80_000), None)];
+        assert!(earlier_member_in_call(&renewed, &bob, "B"), "a renewed membership still counts");
+        // A person who left, or whose membership ran out, does not count.
+        let left = [member("@alice:x", 1000, "", None, None), member("@bob:x", 2000, "B", Some(2000), None)];
+        assert!(!earlier_member_in_call(&left, &bob, "B"));
+        let ran_out = [member("@alice:x", 1000, "A", Some(1000), Some(500)), member("@bob:x", 2000, "B", Some(2000), None)];
+        assert!(!earlier_member_in_call(&ran_out, &bob, "B"));
+        // Alone, or without this device's own membership in the list: ring.
+        assert!(!earlier_member_in_call(&[member("@bob:x", 1500, "B", Some(1500), None)], &bob, "B"));
+        assert!(!earlier_member_in_call(&[member("@alice:x", 1000, "A", Some(1000), None)], &bob, "B"));
     }
 
     #[test]
@@ -1659,11 +1674,23 @@ fn now_ms() -> u64 {
 }
 
 /// Whether somebody else was in the call before this device joined, from the room's call
-/// membership events as the homeserver has them (`events`, state events as JSON): a
-/// membership of another user that is not empty, not past its expiry, and written no
-/// later than `joined_at`. The local copy of the room's state can lag a second behind, so
-/// a second person joining at once must not ring the first again (#665).
-fn earlier_member_in_call(events: &[Value], me: &OwnedUserId, joined_at: u64, now: u64) -> bool {
+/// membership events as the homeserver has them (`events`, state events as JSON). Only the
+/// homeserver's clock is used (`origin_server_ts` of both memberships), never this
+/// device's own, so a laptop clock that is off does not matter: another user's membership
+/// that is not empty, not past its expiry, and written no later than this device's own
+/// membership (`me` and `device`). A membership rewritten after this device joined (a renewal,
+/// a mute) looks later and is missed, but only within the moments between this device's write and
+/// this check. The local copy of the room's state can lag, so a second person joining at once must not
+/// ring the first again (#665).
+fn earlier_member_in_call(events: &[Value], me: &OwnedUserId, device: &str) -> bool {
+    let mine = events.iter().find(|event| {
+        event["sender"].as_str() == Some(me.as_str())
+            && event["content"]["device_id"].as_str() == Some(device)
+    });
+    let Some(mine) = mine else {
+        return false;
+    };
+    let my_written = mine["origin_server_ts"].as_u64().unwrap_or(0);
     events.iter().any(|event| {
         let content = &event["content"];
         // Left (an empty membership).
@@ -1674,18 +1701,18 @@ fn earlier_member_in_call(events: &[Value], me: &OwnedUserId, joined_at: u64, no
             return false;
         }
         let written = event["origin_server_ts"].as_u64().unwrap_or(0);
-        if written > joined_at {
+        // Past its expiry, by the server's clock.
+        if let Some(expires) = content.get("expires").and_then(Value::as_u64)
+            && written.saturating_add(expires) <= my_written
+        {
             return false;
         }
-        match content.get("expires").and_then(Value::as_u64) {
-            Some(expires) => written.saturating_add(expires) > now,
-            None => true,
-        }
+        written <= my_written
     })
 }
 
 /// [`earlier_member_in_call`] against the homeserver's own list of the room's state.
-async fn someone_was_in_call_before(room: &matrix_sdk::Room, me: &OwnedUserId, joined_at: u64) -> bool {
+async fn someone_was_in_call_before(room: &matrix_sdk::Room, me: &OwnedUserId, device: &str) -> bool {
     use matrix_sdk::ruma::api::client::state::get_state_events;
     let Ok(response) = room
         .client()
@@ -1701,7 +1728,7 @@ async fn someone_was_in_call_before(room: &matrix_sdk::Room, me: &OwnedUserId, j
         .filter_map(|raw| raw.deserialize_as::<Value>().ok())
         .filter(|event| event["type"].as_str() == Some(call_member.as_str()))
         .collect();
-    earlier_member_in_call(&events, me, joined_at, now_ms())
+    earlier_member_in_call(&events, me, device)
 }
 
 
@@ -1712,13 +1739,13 @@ async fn ring_if_direct(
     user_id: &OwnedUserId,
     others_in_call: bool,
     membership: OwnedEventId,
-    joined_at: u64,
+    device: &str,
 ) -> crate::Result<()> {
     if others_in_call || room.direct_targets_length() == 0 {
         return Ok(());
     }
     // The local state can lag: ask the homeserver whether the other person is already in.
-    if someone_was_in_call_before(room, user_id, joined_at).await {
+    if someone_was_in_call_before(room, user_id, device).await {
         return Ok(());
     }
     let callee: Vec<OwnedUserId> = room
