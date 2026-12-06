@@ -13,6 +13,15 @@ pub const SHOWN_LINES: usize = 12;
 /// Characters to a line, for lines that wrap (a fixed estimate, not the
 /// window's measure).
 pub const WRAP_COLS: usize = 100;
+/// A wrap column count of this or fewer is a narrow screen (a phone): it
+/// collapses sooner and shows fewer lines.
+pub const NARROW_COLS_MAX: usize = 40;
+/// Narrow screens: a message of more than this many lines is collapsed.
+pub const NARROW_COLLAPSE_LINES: usize = 15;
+/// Narrow screens: lines of a collapsed message that stay in view.
+pub const NARROW_SHOWN_LINES: usize = 8;
+/// The wrap columns the phones pass (an estimate: they do not report their real width).
+pub const PHONE_WRAP_COLS: usize = 38;
 
 /// How a long message is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,8 +61,9 @@ pub fn collapse(blocks: &[Block]) -> Option<Collapse> {
 /// `Some` when a message made of `blocks` is drawn collapsed, with a custom wrap column count (e.g. for mobile).
 pub fn collapse_with_cols(blocks: &[Block], wrap_cols: usize) -> Option<Collapse> {
     let lines = estimated_lines_with_cols(blocks, wrap_cols);
-    let collapse_lines = if wrap_cols <= 40 { 15 } else { COLLAPSE_LINES };
-    let shown_lines = if wrap_cols <= 40 { 8 } else { SHOWN_LINES };
+    let narrow = wrap_cols <= NARROW_COLS_MAX;
+    let collapse_lines = if narrow { NARROW_COLLAPSE_LINES } else { COLLAPSE_LINES };
+    let shown_lines = if narrow { NARROW_SHOWN_LINES } else { SHOWN_LINES };
     (lines > collapse_lines).then_some(Collapse {
         lines,
         shown: shown_lines,
@@ -88,6 +98,17 @@ mod tests {
 
     fn lines(n: usize) -> String {
         (1..=n).map(|i| format!("line {i}")).collect::<Vec<_>>().join("\n")
+    }
+
+    #[test]
+    fn a_narrow_screen_collapses_sooner_and_shows_fewer_lines() {
+        let blocks = rich::plain(&lines(NARROW_COLLAPSE_LINES));
+        assert_eq!(collapse_with_cols(&blocks, PHONE_WRAP_COLS), None);
+        let blocks = rich::plain(&lines(NARROW_COLLAPSE_LINES + 1));
+        let narrow = collapse_with_cols(&blocks, PHONE_WRAP_COLS).expect("collapsed");
+        assert_eq!(narrow.shown, NARROW_SHOWN_LINES);
+        // The same text is no longer than the wide limit on a wide screen.
+        assert_eq!(collapse_with_cols(&blocks, NARROW_COLS_MAX + 1), None);
     }
 
     #[test]
