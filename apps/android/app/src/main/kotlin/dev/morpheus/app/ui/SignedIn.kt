@@ -474,7 +474,7 @@ private fun Rail(
     var openFolders by remember { mutableStateOf(setOf<String>()) }
     val entries = railEntries(scopes, rows, openFolders, selected)
     var opened by remember { mutableStateOf(false) }
-    Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background).testTag("rail")) {
+    BoxWithConstraints(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background).testTag("rail")) {
     val railList = androidx.compose.foundation.lazy.rememberLazyListState()
     if (!topDown) {
         KeepAtFoot(railList, entries.firstOrNull()?.key)
@@ -482,7 +482,8 @@ private fun Rail(
     LazyColumn(
         Modifier.stretch(railList).fillMaxSize(), state = railList, reverseLayout = !topDown,
         // The first server is at the bottom, near the thumb (#503); the same 16 dp under it as under the channel list, so its bottom item is level with the list's.
-        contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = Space.lg),
+        // Room above the first item (#612, #658, #771): the list scrolls down until its top item is around halfway down the page.
+        contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = maxHeight / 2),
         verticalArrangement = Arrangement.spacedBy(Space.lg, if (topDown) Alignment.Top else Alignment.Bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -662,12 +663,13 @@ private fun ChannelList(
                 }
             }
             val totalItems = entries.size
-            Box(Modifier.fillMaxSize().testTag("rooms-list")) {
+            BoxWithConstraints(Modifier.fillMaxSize().testTag("rooms-list")) {
             LazyColumn(
                 Modifier.stretch(listState).fillMaxSize().semantics { isTraversalGroup = true },
                 state = listState,
                 reverseLayout = reverseLayout,
-                contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = Space.lg),
+                // Room above the first item (#612, #658, #771): the list scrolls down until its top item is around halfway down the page.
+                contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = maxHeight / 2),
             ) {
                 items(totalItems, key = { entries[it].key }) { insertionIndex ->
                     // Insertion order is drawing order; a reverse-layout list draws it bottom-up, so count down from the total for TalkBack (#607).
