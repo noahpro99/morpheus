@@ -759,8 +759,8 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                     }
                 },
                 trailing = if (room.isVoice || room.highlights > 0UL || room.unread > 0UL) ({
-                    // Scoot the chat glyph and trailing controls to the right closer to the panel edge (#737)
-                    Row(Modifier.offset(x = 12.dp), horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                    // The chat glyph (24 dp in its 48 dp button) ends 28 dp from the panel's right edge, as the left icon (24 dp, centred 40 dp in) starts 28 dp from its left edge (#566).
+                    Row(Modifier, horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
                         if (room.isVoice && inCall.isNotEmpty()) CallRowTimer(room.name, inCall.firstOrNull()?.startedMs)
                         if (room.isVoice) IconAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "voice-chat-${room.name}", { if (!SwipeTouch.isSwipeTail()) onChat() })
                         if (room.highlights > 0UL) MentionPill(room.highlights, "mention-${room.name}")
