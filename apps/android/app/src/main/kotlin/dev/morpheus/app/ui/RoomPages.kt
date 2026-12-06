@@ -98,8 +98,13 @@ fun RoomPageHost(app: AppModel) {
 }
 
 @Composable
-internal fun PageFrame(app: AppModel, title: String, tag: String, content: @Composable () -> Unit) {
+internal fun PageFrame(app: AppModel, title: String, tag: String, bottomFirst: Boolean = false, content: @Composable () -> Unit) {
     ScreenScaffold(tag, { TopBar(t(title)) }) { inner ->
+        if (bottomFirst) {
+            // A short form rests at the bottom, near the thumb (#697).
+            Column(Modifier.fillMaxSize().padding(inner).testTag("page-list").padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.Bottom)) { content() }
+            return@ScreenScaffold
+        }
         val pageScroll = rememberScrollState()
         Column(Modifier.stretch(pageScroll).fillMaxSize().padding(inner).testTag("page-list").verticalScroll(pageScroll).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) { content() }
     }
@@ -543,8 +548,8 @@ private fun StatusPage(app: AppModel) {
         busy = true
         scope.launch { try { app.morpheus.setStatus(to); app.refreshStatus(); app.closePage() } catch (e: Exception) { error = e.sentence(); busy = false } }
     }
-    PageFrame(app, "Set status", "page-status") {
-        Column(verticalArrangement = Arrangement.Bottom) {
+    PageFrame(app, "Set status", "page-status", bottomFirst = true) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("status-input"), singleLine = true, label = { Text(t("What are you up to?")) })
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Button({ save(text) }, Modifier.testTag("status-save"), enabled = !busy) { Text(t("Save")) }
