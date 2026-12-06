@@ -343,6 +343,9 @@ mod tests {
     /// The functions whose first argument, when a string literal, is text the app shows
     /// (and so a key): `t` and `tf`, and the settings screens' helpers that translate
     /// what they are given.
+    /// Helpers whose tip (`Some("...")`) is translated.
+    const TIP_CALLS: &[&str] = &["section_with_tip", "section_classed_with_tip", "switch_row_with_tip", "device_picker"];
+
     const CALLS: &[&str] = &["t", "ts", "tf", "tn", "muted", "note", "section", "section_classed", "section_with_tip", "section_classed_with_tip", "group", "label"];
 
     /// The string literal whose text starts at `s` (just after its opening quote): its
@@ -425,6 +428,51 @@ mod tests {
                         && let Some((other, _)) = literal(rest)
                     {
                         keys.push((other, file.display().to_string()));
+                    }
+                }
+            }
+            // The `*_with_tip` helpers translate their tip too, passed as `Some("...")`
+            // after the first argument: those are keys as well (#756).
+            for name in TIP_CALLS {
+                let call = format!("{name}(");
+                let mut from = 0;
+                while let Some(found) = code[from..].find(&call) {
+                    let at = from + found;
+                    from = at + call.len();
+                    if code[..at].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_') {
+                        continue;
+                    }
+                    // The call's own text: up to its closing parenthesis (strings skipped).
+                    let (mut depth, mut end, mut in_str, mut escaped) = (1, from, false, false);
+                    for (n, c) in code[from..].char_indices() {
+                        end = from + n;
+                        if in_str {
+                            match (escaped, c) {
+                                (true, _) => escaped = false,
+                                (false, '\\') => escaped = true,
+                                (false, '"') => in_str = false,
+                                _ => {}
+                            }
+                        } else {
+                            match c {
+                                '"' => in_str = true,
+                                '(' => depth += 1,
+                                ')' => {
+                                    depth -= 1;
+                                    if depth == 0 {
+                                        break;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                    let body = &code[from..end];
+                    let mut rest = body;
+                    while let Some(some) = rest.find("Some(\"") {
+                        let Some((key, after)) = literal(&rest[some + 6..]) else { break };
+                        keys.push((key, file.display().to_string()));
+                        rest = after;
                     }
                 }
             }
