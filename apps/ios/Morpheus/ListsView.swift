@@ -30,12 +30,10 @@ struct ListsView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
-                    let across = drag.translation.width
-                    guard abs(across) > abs(drag.translation.height) * 2 else { return }
+                .accessibilityIdentifier("lists")
+                .modifier(ListsSwipeGesture(active: path.isEmpty) { across in
                     withAnimation { page = across < 0 ? .servers : .dms }
                 })
-                .accessibilityIdentifier("lists")
                 VStack(spacing: 8) {
                     Picker("List", selection: $page) {
                         ForEach(ListPage.allCases) { Text($0.rawValue).tag($0) }
@@ -213,5 +211,22 @@ struct ChannelsView: View {
         .navigationTitle(scope?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("channels")
+    }
+}
+
+private struct ListsSwipeGesture: ViewModifier {
+    let active: Bool
+    let action: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if active {
+            content.simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
+                let across = drag.translation.width
+                guard abs(across) > abs(drag.translation.height) * 2 else { return }
+                action(across)
+            })
+        } else {
+            content
+        }
     }
 }
