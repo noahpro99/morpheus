@@ -1072,8 +1072,6 @@
   "Used for calls on this device; a call going now switches over.": "Se usa para las llamadas en este dispositivo; una llamada en curso cambia a él.",
   "Your display name and avatar picture shown to other users.": "Tu nombre visible y foto de perfil mostrados a otros usuarios.",
   "Your Matrix account identity and device details. Manage account opens your profile settings on your homeserver.": "Tu identidad de cuenta de Matrix y detalles de dispositivo. Gestionar la cuenta abre tus configuraciones de perfil en tu homeserver.",
-  "Could not save %{name}": "No se pudo guardar %{name}",
-  "Saved to Pictures/Morpheus": "Guardado en Pictures/Morpheus",
   "Display an always-on-top overlay window of participants and speakers while in calls.": "Muestra una ventana superpuesta siempre visible con los participantes y quién habla durante las llamadas.",
   "End-to-end encryption ensures messages and calls can only be read or heard by participants. Manage your recovery key and cross-signing status.": "El cifrado de extremo a extremo garantiza que solo los participantes puedan leer los mensajes o escuchar las llamadas. Gestiona tu clave de recuperación y el estado de la firma cruzada.",
   "Modal editing as in vim. The message box starts in insert mode; Esc goes to normal mode, Enter sends from there.": "Edición modal como en vim. La caja de mensaje empieza en modo inserción; Esc pasa al modo normal y Enter envía desde ahí.",
