@@ -1362,7 +1362,9 @@ impl TimelineView {
                             .ml(gpui::px(4.0))
                             .text_size(gpui::px(0.75 * theme::REM))
                             .text_color(gpui::rgb(theme::text_faint()))
-                            .child(format!("+{}", overflow_count)),
+                            .child(format!("+{}", overflow_count))
+                            .e2e("span", "read-by-more")
+                            .text(format!("+{}", overflow_count)),
                     );
                 }
 
