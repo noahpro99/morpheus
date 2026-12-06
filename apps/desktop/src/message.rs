@@ -1916,6 +1916,8 @@ pub fn message_el(
                 if is_ended { theme::text_muted() } else { theme::ok() },
                 icon_fill,
             );
+            // The sender and time under the text sit on the card, not the chat: faint text can fall short there.
+            let meta_tone = crate::view_model::theme::readable_on(theme::text_faint(), theme::bg_elevated());
             let display_text = if let Some(call) = &m.call {
                 if call.ended {
                     if let Some(dur) = &call.duration {
@@ -1999,7 +2001,7 @@ pub fn message_el(
                                         .items_baseline()
                                         .gap(px(8.0))
                                         .text_size(rem(0.75))
-                                        .text_color(rgb(theme::text_faint()))
+                                        .text_color(rgb(meta_tone))
                                         .child(div().child(sender_name).e2e("span", "sender"))
                                         .child(
                                             div()
@@ -2014,6 +2016,9 @@ pub fn message_el(
                 .e2e("div", "message system call-card")
                 .attr("data-event-id", event_id)
                 .attr("data-call", if is_ended { "ended" } else { "active" })
+                .attr("data-fill", format!("{:06x}", theme::bg_elevated()))
+                .attr("data-text", format!("{:06x}", theme::text()))
+                .attr("data-meta", format!("{:06x}", meta_tone))
                 .into_any_element();
         }
         // As a message: the icon in the avatar's column, the text where a
