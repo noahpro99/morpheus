@@ -193,26 +193,11 @@ impl Session {
         let client = self.client.clone();
         let dir = self.dir.clone();
         self.core.run(async move {
-            let res = client
+            client
                 .encryption()
                 .recovery()
                 .recover(recovery_key.trim())
-                .await;
-            if let Err(err) = &res {
-                let err_str = err.to_string();
-                if err_str.contains("mismatched") || err_str.contains("MismatchedPublicKeys") || err_str.contains("match the public key") {
-                    // Stale or conflicting local crypto identity cache: reset local crypto state and retry once.
-                    let encryption = client.encryption();
-                    let _ = encryption.reset_cross_signing().await;
-                    client
-                        .encryption()
-                        .recovery()
-                        .recover(recovery_key.trim())
-                        .await?;
-                } else {
-                    return Err(crate::Error::Other(err_str));
-                }
-            }
+                .await?;
             // The key of the sealed account data comes with it, when there is one.
             // The account key comes with it (made when there is none), and the
             // data seals.
