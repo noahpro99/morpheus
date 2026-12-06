@@ -1306,6 +1306,9 @@ object AppState {
     @Volatile
     var lastLink: String = ""
 
+    /** The last link a push app was added through (an `obtainium://add/...` link, F-Droid link) before the phone was asked to open it (#743; the debug bridge reports it). */
+    var lastPushLink: String = ""
+
     /** The call screen keeps the display on (video is being watched; the debug bridge reports it). */
     @Volatile
     var keepScreenOn: Boolean = false

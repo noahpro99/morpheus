@@ -129,6 +129,7 @@ fun shouldShowPushSetup(signedIn: Boolean, hasDistributor: Boolean, dismissed: B
  * when nothing can handle it, open `fallbackUrl` on the web. Returns null on success, the message on failure.
  */
 fun Context.openPushApp(uri: String, fallbackUrl: String? = null): String? {
+    dev.morpheus.app.AppState.lastPushLink = uri
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return try {
         startActivity(intent)
