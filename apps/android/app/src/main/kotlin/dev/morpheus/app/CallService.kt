@@ -24,34 +24,47 @@ class CallService : Service() {
 
     override fun onDestroy() {
         // With no call going, the route it set goes back to the system.
-        if (CallModel.current == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { (getSystemService(AUDIO_SERVICE) as android.media.AudioManager).clearCommunicationDevice(); CallModel.communicationSet = null }
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        getSystemService(NotificationManager::class.java)?.cancel(ID)
-        super.onDestroy()
+        try {
+            if (CallModel.current == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val audioManager = getSystemService(AUDIO_SERVICE) as? android.media.AudioManager
+                audioManager?.clearCommunicationDevice()
+                CallModel.communicationSet = null
+            }
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            getSystemService(NotificationManager::class.java)?.cancel(ID)
+        } catch (e: Exception) {
+            android.util.Log.w("MorpheusCalls", "error in CallService onDestroy: $e")
+        } finally {
+            super.onDestroy()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            STOP -> {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
-            HANG_UP -> {
-                CallModel.current?.hangUp()
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            }
-            MUTE -> CallModel.current?.toggleMute()
-            DEAFEN -> CallModel.current?.toggleDeafen()
-            else -> {
-                val room = intent?.getStringExtra("room").orEmpty().ifEmpty { t("Call") }
-                val notification = build(room, intent?.getBooleanExtra("muted", false) == true, intent?.getBooleanExtra("deafened", false) == true)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-                } else {
-                    startForeground(ID, notification)
+        try {
+            when (intent?.action) {
+                STOP -> {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                HANG_UP -> {
+                    CallModel.current?.hangUp()
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                MUTE -> CallModel.current?.toggleMute()
+                DEAFEN -> CallModel.current?.toggleDeafen()
+                else -> {
+                    val room = intent?.getStringExtra("room").orEmpty().ifEmpty { t("Call") }
+                    val notification = build(room, intent?.getBooleanExtra("muted", false) == true, intent?.getBooleanExtra("deafened", false) == true)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        startForeground(ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                    } else {
+                        startForeground(ID, notification)
+                    }
                 }
             }
+        } catch (e: Exception) {
+            android.util.Log.w("MorpheusCalls", "error in CallService onStartCommand: $e")
         }
         return START_NOT_STICKY
     }

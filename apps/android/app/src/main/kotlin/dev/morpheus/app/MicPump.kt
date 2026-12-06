@@ -75,7 +75,9 @@ class MicPump {
     @Synchronized
     fun stop() {
         running = false
-        thread?.join(1500)
+        try {
+            thread?.join(1500)
+        } catch (_: Exception) {}
         thread = null
     }
 }

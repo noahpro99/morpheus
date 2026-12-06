@@ -226,7 +226,15 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
 
     /** The audio route the call set goes back to the system, once no call has audio (#599: a device set for the call, speaker, earpiece or headset, would stay chosen after it). */
     fun releaseRoute() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).clearCommunicationDevice(); communicationSet = null }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                audioManager?.clearCommunicationDevice()
+                communicationSet = null
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("MorpheusCalls", "error releasing audio route: $e")
+        }
     }
 
     private fun ended() {
