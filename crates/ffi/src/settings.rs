@@ -94,18 +94,20 @@ pub fn on_colour(rgb: u32) -> u32 {
 
 fn palette_item(p: &Palette) -> PaletteItem {
     let m = p.material();
+    let accent = theme::readable_on(p.accent, p.bg_chat);
+    let danger = theme::readable_on(p.danger, p.bg_chat);
     PaletteItem {
         background: p.bg_rail,
         surface: p.bg_chat,
         raised: p.bg_elevated,
         text: m.on_surface,
         muted: m.on_surface_variant,
-        accent: theme::readable_on(p.accent, p.bg_chat),
-        on_accent: p.on_accent(),
+        accent,
+        on_accent: theme::on_colour(accent),
         accent_solid: p.accent_solid,
         on_accent_solid: p.on_accent_solid(),
-        danger: theme::readable_on(p.danger, p.bg_chat),
-        on_danger: p.on_danger(),
+        danger,
+        on_danger: theme::on_colour(danger),
         material: material_item(&m),
         is_light: theme::contrast(p.bg_chat, 0x000000) > theme::contrast(p.bg_chat, 0xffffff),
     }
