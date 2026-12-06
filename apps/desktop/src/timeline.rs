@@ -1409,6 +1409,7 @@ impl TimelineView {
                                     .child(avatars_el)
                                     .tip(line.clone())
                                     .e2e("div", "read-by")
+                                    .text(line.clone())
                                     .attr("data-seen-by", line.clone()),
                             ),
                     )
