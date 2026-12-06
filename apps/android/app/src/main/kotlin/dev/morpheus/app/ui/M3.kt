@@ -396,7 +396,6 @@ fun ModalBottomSheet(
     val scope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
     val predictiveBackOffset = remember { Animatable(0f) }
-    var initialSheetTop by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     var sheetHeight by remember { mutableFloatStateOf(0f) }
     val density = LocalDensity.current
     val context = LocalContext.current
@@ -435,7 +434,6 @@ fun ModalBottomSheet(
         modifier = modifier
             .offset { IntOffset(0, (dragOffset.value + predictiveBackOffset.value).roundToInt()) }
             .onGloballyPositioned { coordinates ->
-                initialSheetTop = coordinates.positionInWindow().y - (dragOffset.value + predictiveBackOffset.value)
                 sheetHeight = coordinates.size.height.toFloat()
             },
         sheetState = sheetState,
@@ -451,7 +449,8 @@ fun ModalBottomSheet(
     ) {
         ScrimDragInterceptor(
             dragOffset = dragOffset,
-            getInitialSheetTop = { initialSheetTop },
+            // (The modifier above sits outside the sheet's own offset, so its position is the container's top; the sheet's top is the state's anchored offset, #656.)
+            getInitialSheetTop = { runCatching { sheetState.requireOffset() }.getOrDefault(Float.MAX_VALUE) },
             getSheetHeight = { sheetHeight },
             touchSlop = touchSlop,
             dismissHaptic = dismissHaptic,
