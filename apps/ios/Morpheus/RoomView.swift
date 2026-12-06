@@ -346,13 +346,17 @@ struct MessageView: View {
             let shown: String = message.edited ? message.plainText + " (edited)" : message.plainText
             let isNotice = if case .notice = message.body { true } else { false }
             let isEmote = if case .emote = message.body { true } else { false }
-            Text(shown)
-                .foregroundStyle(isNotice ? model.theme.muted : model.theme.text)
-                .italic(isEmote)
+            if !message.lines.isEmpty {
+                RichText(lines: message.lines, suffix: message.edited ? " (edited)" : "", sending: message.sending, faint: isNotice, italic: isEmote)
+            } else {
+                Text(shown)
+                    .foregroundStyle(isNotice ? model.theme.muted : model.theme.text)
+                    .italic(isEmote)
                 // The instant local echo is greyed until the server has it (#397).
                 .opacity(message.sending ? 0.5 : 1)
                 .accessibilityValue(message.sending ? "sending" : "sent")
                 .accessibilityIdentifier("message")
+            }
         }
     }
 
