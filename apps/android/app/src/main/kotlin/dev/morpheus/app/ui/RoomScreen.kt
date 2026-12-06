@@ -180,12 +180,14 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     val composerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     // Replying (a double tap on a message, or the menu) puts the cursor in the box and brings the keyboard up at once (#766).
     val replyKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val replyView = androidx.compose.ui.platform.LocalView.current
     androidx.compose.runtime.LaunchedEffect(replyingTo?.eventId) {
         if (replyingTo != null) {
             androidx.compose.runtime.withFrameNanos { }
             runCatching { composerFocus.requestFocus() }
             kotlinx.coroutines.delay(120)
             replyKeyboard?.show()
+            androidx.core.view.ViewCompat.getWindowInsetsController(replyView)?.show(androidx.core.view.WindowInsetsCompat.Type.ime())
         }
     }
     androidx.activity.compose.BackHandler(enabled = thread != null) { thread = null }
