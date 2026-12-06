@@ -840,23 +840,21 @@ impl TextInput {
         if self.password {
             return Vec::new();
         }
-        crate::input::mention_ranges(self.buf.text())
+        crate::view_model::mentions::mention_ranges(self.buf.text())
     }
 
     /// Deletes the mention token at or immediately before the caret, if any.
     fn delete_mention_at_caret(&mut self) -> bool {
-        if self.buf.has_selection() {
+        if self.buf.has_selection() || self.password {
             return false;
         }
-        let head = self.buf.head();
-        let mentions = self.mention_ranges();
-        for range in mentions {
-            if head > range.start && head <= range.end {
-                self.buf.replace_range(range, "");
-                return true;
-            }
-        }
-        false
+        let Some(range) =
+            crate::view_model::mentions::mention_before_caret(self.buf.text(), self.buf.head())
+        else {
+            return false;
+        };
+        self.buf.replace_range(range, "");
+        true
     }
 
     /// A right click in a message box: the menu, with corrections when the
@@ -1940,80 +1938,6 @@ fn types_with_modifiers(keystroke: &gpui::Keystroke) -> bool {
     let altgr = cfg!(target_os = "windows") && m.control && m.alt && !m.platform;
     let option = cfg!(target_os = "macos") && m.alt && !m.control && !m.platform;
     has_char && (altgr || option)
-}
-
-/// Detect mention ranges in a text (e.g. `@DisplayName` or `@username` or `@...` words starting with `@`).
-pub fn mention_ranges(text: &str) -> Vec<Range<usize>> {
-    let mut ranges = Vec::new();
-    let mut at = 0;
-
-    while let Some(rel) = text[at..].find('@') {
-        let start = at + rel;
-        at = start + 1;
-
-        // Must not be preceded by alphanumeric or underscore (e.g. not user@example.com)
-        if start > 0 {
-            let prev = text[..start].chars().next_back();
-            if prev.is_some_and(|c| c.is_alphanumeric() || c == '_') {
-                continue;
-            }
-        }
-
-        let after = &text[start + 1..];
-        let word_len = after
-            .find(|c: char| c.is_whitespace())
-            .unwrap_or(after.len());
-
-        if word_len == 0 {
-            continue;
-        }
-
-        let candidate = &after[..word_len];
-        // Strip trailing punctuation that is not part of the mention name:
-        // e.g. '@bob,' or '@bob!' or '(@bob)' -> '@bob'
-        let mut trim_len = 0;
-        for c in candidate.chars().rev() {
-            if matches!(
-                c,
-                '.' | ',' | '!' | '?' | ':' | ';' | ')' | ']' | '}' | '>' | '"' | '\'' | '`'
-            ) {
-                trim_len += c.len_utf8();
-            } else {
-                break;
-            }
-        }
-
-        let name_len = candidate.len() - trim_len;
-        if name_len == 0 {
-            continue;
-        }
-
-        let end = start + 1 + name_len;
-        ranges.push(start..end);
-        at = end;
-    }
-
-    ranges
-}
-
-#[cfg(test)]
-mod mention_tests {
-    use super::*;
-
-    #[test]
-    fn mention_ranges_detection() {
-        assert_eq!(mention_ranges(""), Vec::<Range<usize>>::new());
-        assert_eq!(mention_ranges("@"), Vec::<Range<usize>>::new());
-        assert_eq!(mention_ranges("user@example.com"), Vec::<Range<usize>>::new());
-        assert_eq!(mention_ranges("@alice"), vec![0..6]);
-        assert_eq!(mention_ranges("hello @bob"), vec![6..10]);
-        assert_eq!(mention_ranges("hello @bob!"), vec![6..10]);
-        assert_eq!(mention_ranges("hello @bob, nice"), vec![6..10]);
-        assert_eq!(
-            mention_ranges("@DisplayName and @user:matrix.org"),
-            vec![0..12, 17..33]
-        );
-    }
 }
 
 #[cfg(test)]

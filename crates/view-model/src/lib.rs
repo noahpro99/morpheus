@@ -14,6 +14,7 @@ pub mod permissions;
 pub mod spellcheck;
 pub mod activity;
 pub mod read_receipts;
+pub mod mentions;
 pub mod spoilers;
 pub mod steam;
 pub mod presence;
