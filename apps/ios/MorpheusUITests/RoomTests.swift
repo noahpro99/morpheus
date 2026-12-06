@@ -110,7 +110,9 @@ final class RoomTests: MorpheusTestCase {
 
         longPressMessage(containing: "history 59")
         app.buttons["\u{1F44D}"].tap()
-        XCTAssertTrue(app.buttons["reaction"].firstMatch.waitForExistence(timeout: 30), "the reaction is a chip under the message")
+        let chip = app.buttons["reaction"].firstMatch.waitForExistence(timeout: 30)
+        if !chip { print("REACT chip missing; marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")\nREACT messages: \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.map { $0.label + "@" + String(describing: $0.frame.minY) })") }
+        XCTAssertTrue(chip, "the reaction is a chip under the message")
         try audit(dynamicType: false)
     }
 

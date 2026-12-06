@@ -80,7 +80,13 @@ final class RoomModel {
     }
 
     func react(_ eventId: String, _ key: String) async {
-        try? await timeline?.toggleReaction(eventIdOf: eventId, key: key)
+        Marks.mark("react \(key) on \(eventId) asked")
+        do {
+            try await timeline?.toggleReaction(eventIdOf: eventId, key: key)
+            Marks.mark("react returned")
+        } catch {
+            Marks.mark("react failed: \(error)")
+        }
     }
 }
 
