@@ -214,7 +214,7 @@ class TestBridge(private val app: Application) {
                     val row = JSONArray()
                     for (i in 0 until tags.length()) {
                         val node = all.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tags.getString(i) }
-                        row.put(if (node == null) JSONObject.NULL else JSONObject().put("x", node.positionInWindow.x.toDouble()).put("w", node.boundsInWindow.width))
+                        row.put(if (node == null) JSONObject.NULL else JSONObject().put("x", node.positionInWindow.x.toDouble()).put("y", node.positionInWindow.y.toDouble()).put("w", node.boundsInWindow.width).put("h", node.boundsInWindow.height.toDouble()))
                     }
                     row
                 })
@@ -316,6 +316,7 @@ class TestBridge(private val app: Application) {
                 JSONObject()
                     .put("title", it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString())
                     .put("text", it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString())
+                    .put("actions", JSONArray((it.notification.actions ?: emptyArray()).map { a -> a.title.toString() }))
             })
         }
         // The ongoing call notification (#494): its action titles and importance; or fire the action with this title, as a tap in the shade would.
@@ -400,6 +401,8 @@ class TestBridge(private val app: Application) {
                 .put("pip", AppState.pip)
                 .put("keep_screen_on", AppState.keepScreenOn)
                 .put("pip_armed", AppState.pipArmed)
+                .put("call_phase", dev.morpheus.app.CallModel.current?.snapshot?.value?.phase?.name ?: JSONObject.NULL)
+                .put("call_room", dev.morpheus.app.CallModel.current?.snapshot?.value?.roomName ?: JSONObject.NULL)
                 .put("call_people", dev.morpheus.app.CallModel.current?.snapshot?.value?.people?.joinToString { "${it.userId}:${if (it.speaking) "S" else "-"}${if (it.muted) "m" else ""}" } ?: "none")
                 .put("voice_stats", uniffi.morpheus_ffi.callVoiceStats())
                 .put("call_speakers", dev.morpheus.app.CallModel.speakers.value.let { it.first + "=" + it.second.joinToString() })

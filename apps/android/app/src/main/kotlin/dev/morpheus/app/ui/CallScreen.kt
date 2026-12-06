@@ -457,6 +457,10 @@ private fun CallControls(
         }
     }
     val timerText = uniffi.morpheus_ffi.callTimer(nowMs.toULong(), snapshot.startedMs)
+    // The connection quality (#440) lives in the swipe-up section with the timer now the top bar is gone: bars, and a tap shows the round-trip delay.
+    var showPing by remember { mutableStateOf(false) }
+    var signal by remember { mutableStateOf(uniffi.morpheus_ffi.callConnectionSignal()) }
+    LaunchedEffect(snapshot.phase) { while (snapshot.phase == CallPhase.CONNECTED) { signal = uniffi.morpheus_ffi.callConnectionSignal(); delay(1000) } }
 
     if (snapshot.phase == CallPhase.FAILED) {
         Row(
@@ -527,6 +531,7 @@ private fun CallControls(
                         expandAnim.animateTo(target, Motion.slide())
                     }
                 }
+                .semantics { contentDescription = if (expandAnim.value > 0.5f) t("Minimise") else t("More") }
                 .testTag("call-controls-handle"),
             contentAlignment = Alignment.Center,
         ) {
@@ -602,6 +607,12 @@ private fun CallControls(
                         Control(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", inviteOpen, openInvite)
                     }
                     Control(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", settingsOpen, openSettings)
+                }
+                if (snapshot.phase == CallPhase.CONNECTED) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        SignalBars(signal) { showPing = !showPing }
+                        if (showPing && signal.quality != "unknown") Text(signal.tooltip, Modifier.padding(start = 8.dp).testTag("call-signal-detail"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 // The voice-call duration, in the swipe-up section below the buttons (#690): centred muted small text.
                 Text(
@@ -1044,3 +1055,25 @@ internal fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: St
 
 
 
+
+/** Three bars lit by how good the call's connection is (green good, yellow fair, red poor; #440); a tap shows the round-trip delay. */
+@Composable
+private fun SignalBars(signal: uniffi.morpheus_ffi.ConnectionSignal, onClick: () -> Unit) {
+    val lit = when (signal.quality) {
+        "good" -> Palette.Green
+        "fair" -> Palette.Warn
+        "poor" -> Palette.Danger
+        else -> Palette.Muted
+    }
+    Box(
+        Modifier.size(Size.target).clip(CircleShape).clickable(onClick = onClick)
+            .semantics { contentDescription = t("Connection"); stateDescription = signal.quality }.testTag("call-signal"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(Modifier.height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+            for (i in 0 until 3) {
+                Box(Modifier.width(4.dp).height((8 + 4 * i).dp).clip(RoundedCornerShape(1.dp)).background(if (i < signal.bars.toInt()) lit else Palette.Divider))
+            }
+        }
+    }
+}
