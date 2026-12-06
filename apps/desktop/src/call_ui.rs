@@ -71,6 +71,20 @@ fn media(shell: &Shell, room: &OwnedRoomId, user: &OwnedUserId) -> morpheus_core
     )
 }
 
+/// A mark's icon colour: red for deafened and for the other voice states (muted by someone
+/// else), the muted grey for a self-mute and everything else.
+fn mark_colour(class: &str) -> u32 {
+    if class.starts_with("voice-state deafened") {
+        theme::danger()
+    } else if class.starts_with("voice-state muted") {
+        theme::text_muted()
+    } else if class.starts_with("voice-state") {
+        theme::danger()
+    } else {
+        theme::text_muted()
+    }
+}
+
 /// Marks for someone in a call (muted, deafened, camera, LIVE), as elements
 /// tagged the way the Dioxus app's are.
 fn mark_elements(media: morpheus_core::CallMedia, video: bool, size: f32) -> Vec<AnyElement> {
@@ -81,18 +95,9 @@ fn mark_elements(media: morpheus_core::CallMedia, video: bool, size: f32) -> Vec
                 .flex_none()
                 .flex()
                 .items_center()
-                .child(icon(glyph, size).text_color(rgb(
-                    if mark.class.starts_with("voice-state deafened") {
-                        theme::danger()
-                    } else if mark.class.starts_with("voice-state muted") {
-                        theme::text_muted()
-                    } else if mark.class.starts_with("voice-state") {
-                        theme::danger()
-                    } else {
-                        theme::text_muted()
-                    },
-                )))
+                .child(icon(glyph, size).text_color(rgb(mark_colour(mark.class))))
                 .e2e("span", mark.class)
+                .attr("data-color", format!("#{:06x}", mark_colour(mark.class)))
                 .attr("title", mark.title)
                 .into_any_element(),
             None => div()

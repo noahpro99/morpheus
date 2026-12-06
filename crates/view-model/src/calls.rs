@@ -530,8 +530,11 @@ pub fn tiles(
             .map(|user| {
                 let n = user_count.entry(user.clone()).or_insert(0usize);
                 let key_str = format!("{user}#*{n}");
+                let first = *n == 0;
                 *n += 1;
-                let cam = camera(user);
+                // A camera is the account's, not a session's: one video card (the first), the
+                // other sessions stay person cards (#737).
+                let cam = if first { camera(user) } else { None };
                 match cam {
                     Some(feed) => Card::Video(feed.clone()),
                     None => Card::Person {
@@ -1712,6 +1715,15 @@ mod tests {
             call_list(&[bob.clone()], Some(&alice), false, false, false),
             [(bob, false)]
         );
+    }
+
+    #[test]
+    fn one_camera_of_an_account_with_two_sessions_is_one_video_card() {
+        let mut c = call();
+        c.video_event(Some(user("bob")), "b/cam".into(), false, true);
+        let cards = tiles(&c, &[user("bob"), user("bob"), user("carol")], None);
+        let keys: Vec<String> = cards.iter().map(Card::key).collect();
+        assert_eq!(keys, ["b/cam", "@bob:x#*1", "@carol:x#*0"]);
     }
 
     #[test]
