@@ -281,7 +281,7 @@
   "Confirm code on your phone: %{code}": "Confirma el código en tu teléfono: %{code}",
   "Scan Desktop QR Code": "Escanear código QR de escritorio",
   "Point your camera at the QR code shown on Morpheus Desktop.": "Apunta con la cámara al código QR que aparece en Morpheus Escritorio.",
-  "Camera active": "Cámara activa",
+  "The camera could not be opened. Paste the code below instead.": "No se pudo abrir la cámara. Pega el código de abajo.",
   "Enable camera": "Activar cámara",
   "Or paste QR code data": "O pega los datos del código QR",
   "Scan": "Escanear",

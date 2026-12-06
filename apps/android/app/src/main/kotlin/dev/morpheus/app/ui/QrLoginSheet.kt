@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +64,13 @@ fun QrLoginSheet(app: AppModel, onClose: () -> Unit) {
     var pendingQrBytes by remember { mutableStateOf<ByteArray?>(null) }
     var manualText by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+
+    // A code the camera sees (or the e2e bridge's frame) asks for the check code, unless one is being asked already.
+    DisposableEffect(Unit) {
+        QrScanBus.attach { bytes -> if (pendingQrBytes == null && !busy) pendingQrBytes = bytes }
+        onDispose { QrScanBus.attach(null) }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -98,22 +107,15 @@ fun QrLoginSheet(app: AppModel, onClose: () -> Unit) {
                     .testTag("qr-camera-viewfinder"),
                 contentAlignment = Alignment.Center,
             ) {
-                if (hasCameraPermission) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(Space.sm),
-                    ) {
-                        GlyphIcon(
-                            dev.morpheus.app.R.drawable.ic_ms_crop_square,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            t("Camera active"),
-                            Modifier.testTag("qr-camera-status"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                if (hasCameraPermission && cameraError == null) {
+                    QrCameraPreview(Modifier.fillMaxSize()) { cameraError = it }
+                } else if (cameraError != null) {
+                    Text(
+                        t("The camera could not be opened. Paste the code below instead."),
+                        Modifier.padding(Space.md).testTag("qr-camera-error"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 } else {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
