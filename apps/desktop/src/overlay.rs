@@ -1,67 +1,79 @@
 //! Floating HUD overlay window for active calls.
 
-use std::sync::{Arc, Mutex};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+};
 
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render,
-    Styled as _, Window, WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions,
-    div, point, px, rgb, rgba, size,
+    AnyWindowHandle, App, AppContext as _, Bounds, Context, Entity, IntoElement,
+    ParentElement as _, Render, Styled as _, Subscription, Window, WindowBackgroundAppearance,
+    WindowBounds, WindowDecorations, WindowOptions, div, point, px, rgb, rgba, size,
 };
 use morpheus_core::OwnedUserId;
 use morpheus_view_model::calls::CallState;
 
-use crate::{media::avatar, theme};
+use crate::{media::avatar, shell::Shell, theme};
 
 /// The compact HUD overlay view for ongoing calls.
 pub struct OverlayView {
-    /// Cached copy of the active call state, or retrieved from Shell when available.
+    /// The call as last seen. The shell pushes changes here (through the
+    /// observer): rendering never reads the shell, which may still be
+    /// borrowed by the update that changed it (#752).
     pub call: Option<CallState>,
+    /// Names and pictures for the people in [`Self::call`], cached with it.
+    people: HashMap<OwnedUserId, (Option<Arc<gpui::Image>>, String)>,
+    /// Kept alive so the overlay follows the shell's calls.
+    _shell: Option<Subscription>,
 }
 
 impl OverlayView {
-    pub fn new(call: Option<CallState>) -> Self {
-        Self { call }
+    pub fn new(shell: Option<Entity<Shell>>, cx: &mut Context<Self>) -> Self {
+        let mut this = Self {
+            call: None,
+            people: HashMap::new(),
+            _shell: None,
+        };
+        if let Some(shell) = shell {
+            this.refresh(&shell.read(cx));
+            this._shell = Some(cx.observe(&shell, |this, shell, cx| {
+                this.refresh(&shell.read(cx));
+                cx.notify();
+            }));
+        }
+        this
     }
 
-    /// Retrieve the current call state, checking the global Shell if needed.
-    fn current_call(&self, cx: &App) -> Option<CallState> {
+    /// Copies the shell's call state, names and pictures, so drawing needs
+    /// nothing from the shell.
+    fn refresh(&mut self, shell: &Shell) {
+        self.call = shell.calls.state.clone();
+        self.people.clear();
         if let Some(call) = &self.call {
-            return Some(call.clone());
-        }
-        let root = cx.try_global::<crate::MainRoot>()?.0.read(cx);
-        if let crate::Screen::Rooms(shell) = &root.screen {
-            shell.read(cx).calls.state.clone()
-        } else {
-            None
-        }
-    }
-
-    /// Retrieve display picture/name for a user if available from Shell.
-    fn user_info(
-        &self,
-        user: &OwnedUserId,
-        cx: &App,
-    ) -> (Option<Arc<gpui::Image>>, String) {
-        if let Some(root_entity) = cx.try_global::<crate::MainRoot>() {
-            let root = root_entity.0.read(cx);
-            if let crate::Screen::Rooms(shell_entity) = &root.screen {
-                let shell = shell_entity.read(cx);
+            for (user, _) in &call.members {
                 let name = shell.calls.name_of(user);
                 let pic = shell
                     .calls
                     .people
                     .get(user)
                     .and_then(|p| shell.picture(&p.avatar, 40));
-                return (pic, name);
+                self.people.insert(user.clone(), (pic, name));
             }
         }
-        (None, user.to_string())
+    }
+
+    /// Display picture and name for a user, as last seen.
+    fn user_info(&self, user: &OwnedUserId) -> (Option<Arc<gpui::Image>>, String) {
+        self.people
+            .get(user)
+            .cloned()
+            .unwrap_or_else(|| (None, user.to_string()))
     }
 }
 
 impl Render for OverlayView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let call = self.current_call(cx);
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        let call = self.call.clone();
 
         let mut capsule = div()
             .flex()
@@ -86,7 +98,7 @@ impl Render for OverlayView {
         for (user, media) in &call.members {
             let is_speaking = speaking.contains(user);
             let is_muted = media.muted;
-            let (picture, name) = self.user_info(user, cx);
+            let (picture, name) = self.user_info(user);
 
             let mut avatar_wrapper = div()
                 .relative()
@@ -158,8 +170,17 @@ pub fn open_overlay_window(cx: &mut App) {
         ..Default::default()
     };
 
+    // The overlay mirrors the shell's call, but reads it only here and through
+    // the observer, never on the shell's own update stack.
+    let shell = cx.try_global::<crate::MainRoot>().and_then(|root| {
+        let root = root.0.read(cx);
+        match &root.screen {
+            crate::Screen::Rooms(shell) => Some(shell.clone()),
+            _ => None,
+        }
+    });
     let opened = cx.open_window(options, |_window, cx| {
-        cx.new(|_cx| OverlayView::new(None))
+        cx.new(|cx| OverlayView::new(shell, cx))
     });
 
     if let Ok(handle) = opened {

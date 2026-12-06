@@ -181,7 +181,11 @@ impl Shell {
         } else {
             morpheus_view_model::settings::load_overlay_settings(&crate::data_dir()).enabled
         };
-        crate::overlay::sync_overlay(cx, in_call, enabled);
+        // Opening or closing the overlay window lays out its view, which reads
+        // the shell through the main root. Doing that on this update's stack
+        // would re-enter the shell while it is mutably borrowed (#752), so
+        // leave it to the end of the effect cycle.
+        cx.defer(move |cx| crate::overlay::sync_overlay(cx, in_call, enabled));
     }
 
     /// Who `room`'s call shows: the server's list, less this account right

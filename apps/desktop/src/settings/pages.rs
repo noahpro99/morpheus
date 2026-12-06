@@ -600,7 +600,9 @@ impl SettingsView {
                 }
             })
             .unwrap_or(false);
-        crate::overlay::sync_overlay(cx, in_call, enabled);
+        // After this update: opening the window lays out the overlay, which
+        // reads the shell (see `Shell::sync_overlay`, #752).
+        cx.defer(move |cx| crate::overlay::sync_overlay(cx, in_call, enabled));
         cx.notify();
     }
 
