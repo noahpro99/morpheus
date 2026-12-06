@@ -72,6 +72,8 @@ pub struct Pictures {
     pub video: Option<gpui::AnyView>,
     /// The link preview card under the message, when it has one.
     pub preview: Option<PreviewCard>,
+    /// The account and room the row is in: where a spoiler stays uncovered.
+    pub spoiler_scope: Option<SpoilerScope>,
 }
 
 /// A link's card and its picture, if fetched yet.
@@ -1157,18 +1159,22 @@ impl gpui::Element for Shape {
     }
 }
 
-/// Spoiler pictures uncovered this session, by row key.
-static UNCOVERED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// Spoiler pictures uncovered this session (the shared state, per account and room).
+static REVEALS: std::sync::Mutex<crate::view_model::spoilers::SpoilerReveals> =
+    std::sync::Mutex::new(crate::view_model::spoilers::SpoilerReveals::new());
 
-fn spoiler_revealed(key: &str) -> bool {
-    UNCOVERED
+/// Whose room a row is in: the account and the room, for the reveal state.
+pub type SpoilerScope = (String, String);
+
+fn spoiler_revealed(scope: &SpoilerScope, key: &str) -> bool {
+    REVEALS
         .lock()
-        .is_ok_and(|keys| keys.iter().any(|k| k == key))
+        .is_ok_and(|reveals| reveals.is_revealed(&scope.0, &scope.1, key))
 }
 
-fn reveal_spoiler(key: &str) {
-    if let Ok(mut keys) = UNCOVERED.lock() {
-        keys.push(key.to_owned());
+fn reveal_spoiler(scope: &SpoilerScope, key: &str) {
+    if let Ok(mut reveals) = REVEALS.lock() {
+        reveals.reveal(&scope.0, &scope.1, key);
     }
 }
 
@@ -1179,6 +1185,7 @@ fn image_el(
     blurhash: Option<&str>,
     picture: Option<Arc<Image>>,
     open: Option<(ActionHandler, String)>,
+    scope: SpoilerScope,
 ) -> AnyElement {
     let (w, h) = image_size(width, height);
     let blur = blurhash.and_then(blur_image);
@@ -1199,20 +1206,20 @@ fn image_el(
                 .rounded(px(theme::RADIUS))
                 .object_fit(ObjectFit::Fill)
         }));
-    let is_spoiler = body.starts_with("SPOILER_");
+    let is_spoiler = crate::view_model::spoilers::is_spoiler_name(body);
     // A spoiler picture is covered until clicked: that click uncovers it (#670), the next opens it.
     let spoiler_key = open
         .as_ref()
         .map_or_else(|| body.to_owned(), |(_, key)| key.clone());
-    let covered = is_spoiler && !spoiler_revealed(&spoiler_key);
+    let covered = is_spoiler && !spoiler_revealed(&scope, &spoiler_key);
     let mut element = match picture {
         Some(image) => {
             let mut el = base
                 .cursor_pointer()
                 .when_some(open, |el, (actions, key)| {
                     el.on_click(move |_, window, cx| {
-                        if is_spoiler && !spoiler_revealed(&key) {
-                            reveal_spoiler(&key);
+                        if is_spoiler && !spoiler_revealed(&scope, &key) {
+                            reveal_spoiler(&scope, &key);
                             window.refresh();
                             return;
                         }
@@ -1429,6 +1436,7 @@ fn body_el(
                 blurhash.as_deref(),
                 pics.media.clone(),
                 open,
+                pics.spoiler_scope.clone().unwrap_or_default(),
             );
         }
         MessageKind::File { body, size, .. } => {

@@ -630,7 +630,7 @@ impl Composer {
             String::new()
         };
         let id = self.state.attach(name.clone(), mime, bytes);
-        let spoiler = name.starts_with("SPOILER_");
+        let spoiler = crate::view_model::spoilers::is_spoiler_name(&name);
         self.tiles.push(Tile {
             id,
             name,
@@ -642,19 +642,14 @@ impl Composer {
     }
 
     pub fn toggle_spoiler(&mut self, id: u64, cx: &mut Context<Self>) {
-        if let Some(tile) = self.tiles.iter_mut().find(|t| t.id == id) {
-            tile.spoiler = !tile.spoiler;
-            if tile.spoiler && !tile.name.starts_with("SPOILER_") {
-                tile.name = format!("SPOILER_{}", tile.name);
-            } else if !tile.spoiler && tile.name.starts_with("SPOILER_") {
-                tile.name = tile
-                    .name
-                    .strip_prefix("SPOILER_")
-                    .unwrap_or(&tile.name)
-                    .to_string();
-            }
-        }
+        // The mark and the file name are the shared state's; the tile shows them.
         self.state.toggle_spoiler(id);
+        if let Some(attached) = self.state.attachments.iter().find(|a| a.id == id)
+            && let Some(tile) = self.tiles.iter_mut().find(|t| t.id == id)
+        {
+            tile.spoiler = attached.spoiler;
+            tile.name = attached.name.clone();
+        }
         cx.notify();
     }
 

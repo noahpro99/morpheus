@@ -1229,6 +1229,11 @@ impl TimelineView {
             });
         }
         let mut pictures = Pictures {
+            spoiler_scope: self
+                .session
+                .as_ref()
+                .and_then(|s| s.user_id())
+                .map(|me| (me.to_string(), self.room_id.to_string())),
             keys: self.keys,
             highlight: self.highlight.as_deref() == Some(row.message.unique_id.as_str()),
             menu_open: self.menu_message.as_deref() == Some(row.message.unique_id.as_str()),

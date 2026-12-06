@@ -269,7 +269,7 @@ impl ComposerState {
 
     /// A file waits on the next message. Its tile's ID.
     pub fn attach(&mut self, name: String, mime: String, bytes: Vec<u8>) -> u64 {
-        let spoiler = name.starts_with("SPOILER_");
+        let spoiler = crate::spoilers::is_spoiler_name(&name);
         self.attach_with_spoiler(name, mime, bytes, spoiler)
     }
 
@@ -289,11 +289,7 @@ impl ComposerState {
     pub fn toggle_spoiler(&mut self, id: u64) {
         if let Some(attached) = self.attachments.iter_mut().find(|a| a.id == id) {
             attached.spoiler = !attached.spoiler;
-            if attached.spoiler && !attached.name.starts_with("SPOILER_") {
-                attached.name = format!("SPOILER_{}", attached.name);
-            } else if !attached.spoiler && attached.name.starts_with("SPOILER_") {
-                attached.name = attached.name.strip_prefix("SPOILER_").unwrap_or(&attached.name).to_string();
-            }
+            attached.name = crate::spoilers::with_spoiler(&attached.name, attached.spoiler);
         }
     }
 

@@ -49,6 +49,7 @@ impl EventEmitter<ThreadEvent> for ThreadPanel {}
 pub struct ThreadPanel {
     session: Option<Session>,
     pub root: Message,
+    spoiler_scope: Option<crate::message::SpoilerScope>,
     row: Arc<MessageRow>,
     timeline: Entity<TimelineView>,
     composer: Entity<Composer>,
@@ -127,8 +128,13 @@ impl ThreadPanel {
         .detach();
         let shared = Arc::new(nicknames.clone());
         timeline.update(cx, |timeline, cx| timeline.set_nicknames(shared, cx));
+        let spoiler_scope = session
+            .as_ref()
+            .and_then(|s| s.user_id())
+            .map(|me| (me.to_string(), room_id.to_string()));
         Self {
             session,
+            spoiler_scope,
             nickname: nicknames.get(root.sender.as_str()).cloned(),
             row: Arc::new(MessageRow::new(root.clone())),
             root,
@@ -201,6 +207,7 @@ impl Render for ThreadPanel {
         let pictures = Pictures {
             avatar: self.avatar(cx),
             nickname: self.nickname.clone(),
+            spoiler_scope: self.spoiler_scope.clone(),
             ..Pictures::default()
         };
         let panel = cx.weak_entity();
