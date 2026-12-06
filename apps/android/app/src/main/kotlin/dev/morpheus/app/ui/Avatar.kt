@@ -122,6 +122,8 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
             contentScale = ContentScale.Crop,
         )
     } else {
+        // A picture that is known (it has a key) drawn as its letter is a flash (#659).
+        if (cacheKey != null) androidx.compose.runtime.SideEffect { AppState.avatarPlaceholders++ }
         Box(
             modifier.size(size).clip(shape).background(colourOf(name)).then(tap),
             contentAlignment = Alignment.Center,

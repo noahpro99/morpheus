@@ -446,6 +446,7 @@ class TestBridge(private val app: Application) {
                 .put("ime_visible", root()?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) } ?: false)
                 .put("slide_log", JSONArray(AppState.slideLog.map { JSONArray().put(it.first).put(it.second.toDouble()) }))
                 .put("avatars_drawn", AppState.avatarsDrawn)
+                .put("avatar_placeholders", AppState.avatarPlaceholders)
                 .put("security_polls", AppState.securityPolls)
                 .put("float_visible_ms", AppState.floatVisibleMs)
                 .put("float_note", AppState.floatNote)

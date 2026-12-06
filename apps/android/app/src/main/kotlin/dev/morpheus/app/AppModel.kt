@@ -1424,6 +1424,9 @@ object AppState {
     @Volatile
     var avatarsDrawn: Int = 0
 
+    /** How many times a picture that is known (it has a key) was drawn as its first-letter stand-in: a flash of the list's pictures (#659; the debug bridge reports it). */
+    @Volatile var avatarPlaceholders: Int = 0
+
     /** The app is on screen (set by the activity's start and stop): background work waits for it. */
     @Volatile
     var foreground: Boolean = true
