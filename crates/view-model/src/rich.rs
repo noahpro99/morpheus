@@ -576,6 +576,23 @@ mod tests {
     }
 
     #[test]
+    fn bare_domains_in_formatted_text_are_links_except_in_code() {
+        let blocks = html(
+            "<p>see matrix.org and <code>github.com/noahpro99/morpheus</code> but not <code>main.rs</code></p>",
+        );
+        let p = para(&blocks, 0);
+        let links = p.links();
+        assert_eq!(links.len(), 1, "{links:?}");
+        assert_eq!(&p.text[links[0].0.clone()], "matrix.org");
+        assert_eq!(&*links[0].1, "https://matrix.org");
+        assert!(
+            p.text.contains("github.com/noahpro99/morpheus"),
+            "a code span keeps its text: {}",
+            p.text
+        );
+    }
+
+    #[test]
     fn an_anchor_without_a_target_is_plain_text() {
         let p = &html("<a>nowhere</a>");
         assert!(para(p, 0).links().is_empty());

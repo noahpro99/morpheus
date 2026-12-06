@@ -132,6 +132,8 @@ class TestBridge(private val app: Application) {
 
     private fun handle(request: JSONObject): Any? = when (val op = request.getString("op")) {
         "ping" -> "pong"
+        // #760: a rendered greyscale frame handed to the QR scanner as the camera's analyser hands its frames (the emulator's camera cannot be aimed headless).
+        "qr_frame" -> JSONObject().put("decoded", dev.morpheus.app.ui.QrScanBus.offerFrame(android.util.Base64.decode(request.getString("luma"), android.util.Base64.DEFAULT), request.getInt("width"), request.getInt("height"), request.optInt("stride", request.getInt("width"))))
         // The sync held back and let go again (the answer to a send can then be seen before its echo through the sync, #397).
         "pause_sync" -> { kotlinx.coroutines.runBlocking { (app as MorpheusApp).morpheus.pauseSync() }; true }
         "continue_sync" -> { kotlinx.coroutines.runBlocking { (app as MorpheusApp).morpheus.continueSync() }; true }
