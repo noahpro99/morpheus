@@ -41,6 +41,7 @@ pub mod hotkeys;
 pub mod i18n;
 pub mod palette;
 pub mod join_address;
+pub mod sign_in;
 pub mod capture;
 pub mod instance;
 pub mod sidebar;

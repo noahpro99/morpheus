@@ -253,6 +253,25 @@ impl Morpheus {
         Ok(self.keep(session))
     }
 
+    /// Create an account with a username and password and sign in to it (#768). Fails with a message for people where registration is
+    /// disabled or needs more than a username and password.
+    pub async fn register(
+        &self,
+        homeserver: String,
+        username: String,
+        password: String,
+    ) -> Result<Account, FfiError> {
+        let session = self
+            .core
+            .register(morpheus_core::LoginRequest {
+                homeserver,
+                username,
+                password,
+            })
+            .await?;
+        Ok(self.keep(session))
+    }
+
     /// Sign out and forget the session and its local data.
     pub async fn logout(&self) -> Result<(), FfiError> {
         let session = self

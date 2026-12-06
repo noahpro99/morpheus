@@ -932,13 +932,18 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         }
     }
 
-    fun signIn(homeserver: String, username: String, password: String) {
+    fun signIn(homeserver: String, username: String, password: String) = enter { morpheus.login(homeserver.trim(), username.trim(), password) }
+
+    /** Create an account on the homeserver with a username and password, and sign in to it (#768); the error says when registration is disabled. */
+    fun createAccount(homeserver: String, username: String, password: String) = enter { morpheus.register(homeserver.trim(), username.trim(), password) }
+
+    private fun enter(open: suspend () -> uniffi.morpheus_ffi.Account) {
         if (_signingIn.value) return
         _signingIn.value = true
         _error.value = null
         viewModelScope.launch {
             try {
-                val account = morpheus.login(homeserver.trim(), username.trim(), password)
+                val account = open()
                 _adding.value = false
                 keep("account", listOf(account.userId, account.homeserver, account.deviceId).joinToString("\n"))
                 _screen.value = Screen.SignedIn(account)

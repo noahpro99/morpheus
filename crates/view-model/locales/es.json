@@ -1078,5 +1078,13 @@
   "Underlines misspelled words in the message box in red; right-click one for corrections, to add it to your dictionary or to ignore it. Checked locally, nothing sent.": "Subraya en rojo las palabras mal escritas en la caja de mensaje; haz clic derecho en una para ver correcciones, añadirla a tu diccionario o ignorarla. Se comprueba en local, no se envía nada.",
   "Choose the microphone used for voice and video calls.": "Elegir el micrófono usado para llamadas de voz y vídeo.",
   "Choose the speaker or headphones used for call audio.": "Elegir el altavoz o auriculares usados para el audio de llamada.",
-  "Choose the camera used for video calls.": "Elegir la cámara usada para llamadas de vídeo."
+  "Choose the camera used for video calls.": "Elegir la cámara usada para llamadas de vídeo.",
+  "Single sign-on": "Inicio de sesión único",
+  "Use username and password": "Usar nombre de usuario y contraseña",
+  "Create account": "Crear cuenta",
+  "Creating your account…": "Creando tu cuenta…",
+  "This server doesn't support single sign-on": "Este servidor no admite el inicio de sesión único",
+  "This server has registration disabled": "Este servidor tiene el registro desactivado",
+  "This server needs more than a username and password to create an account. Create it on the server's website, then sign in here.": "Este servidor necesita más que un nombre de usuario y una contraseña para crear una cuenta. Créala en el sitio web del servidor y luego inicia sesión aquí.",
+  "Type a username and password to create an account.": "Escribe un nombre de usuario y una contraseña para crear una cuenta."
 }

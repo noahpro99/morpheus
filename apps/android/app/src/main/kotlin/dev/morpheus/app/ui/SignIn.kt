@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package dev.morpheus.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -46,6 +50,12 @@ fun SignInScreen(model: AppModel) {
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     val submit = { model.signIn(homeserver, username, password) }
+    // The "Use username and password" row is open (#768); it matters only when the server also offers single sign-on.
+    var passwordOpen by rememberSaveable { mutableStateOf(false) }
+    // A single sign-on the server turned out not to support: say so (it is the error) and open the fields.
+    androidx.compose.runtime.LaunchedEffect(error) {
+        if (error?.let { uniffi.morpheus_ffi.signInIsSsoUnsupported(it) } == true) passwordOpen = true
+    }
     // What the homeserver offers, asked once the address has stopped changing: single sign-on gets its button.
     var flows by remember { mutableStateOf<uniffi.morpheus_ffi.SignInFlows?>(null) }
     androidx.compose.runtime.LaunchedEffect(homeserver) {
@@ -65,9 +75,8 @@ fun SignInScreen(model: AppModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(72.dp).clip(RoundedCornerShape(Radius.lg)).background(Palette.Accent), contentAlignment = Alignment.Center) {
-            Text("M", style = MaterialTheme.typography.headlineLarge, color = onColour(Palette.Accent))
-        }
+        // The Morpheus mark, the app's own logo (#768).
+        GlyphIcon(dev.morpheus.app.R.drawable.ic_morpheus_logo, Modifier.testTag("sign-in-logo"), size = 72.dp, tint = Palette.Accent)
         Text(t("Morpheus"), style = MaterialTheme.typography.headlineMedium)
         Text(t("Sign in with your Matrix account"), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(bottom = Space.md))
         val field = Modifier.fillMaxWidth().widthIn(max = 480.dp)
@@ -79,7 +88,39 @@ fun SignInScreen(model: AppModel) {
             shape = RoundedCornerShape(Radius.md),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         )
-        OutlinedTextField(
+        // Common servers (#768): the one that is typed is selected; tapping one fills the input.
+        val picked = uniffi.morpheus_ffi.signInSelectedServer(homeserver)?.toInt()
+        androidx.compose.foundation.layout.FlowRow(field.testTag("server-pills"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            uniffi.morpheus_ffi.signInServers().forEachIndexed { index, server ->
+                androidx.compose.material3.FilterChip(
+                    picked == index,
+                    { homeserver = server; passwordOpen = false },
+                    { Text(server) },
+                    Modifier.testTag("server-pill-$server").semantics { stateDescription = if (picked == index) "selected" else "not selected" },
+                )
+            }
+        }
+        val shown = uniffi.morpheus_ffi.signInLayout(flows?.password ?: true, flows?.sso ?: false, passwordOpen)
+        // Single sign-on is the one primary button when the server offers it; the password row and fields follow it.
+        if (shown.ssoButton) {
+            Button(
+                { model.signInSso(homeserver) },
+                field.height(52.dp).testTag("sign-in-sso"),
+                shape = RoundedCornerShape(Radius.md),
+                enabled = !signingIn,
+            ) { Text(t("Single sign-on")) }
+        }
+        if (shown.passwordToggle) {
+            androidx.compose.material3.TextButton(
+                { passwordOpen = !passwordOpen },
+                field.testTag("password-toggle").semantics { stateDescription = if (passwordOpen) "expanded" else "collapsed" },
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Palette.Muted),
+            ) {
+                Text(t("Use username and password"))
+                GlyphIcon(if (passwordOpen) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, size = 20.dp)
+            }
+        }
+        if (shown.passwordFields) OutlinedTextField(
             username, { username = it },
             field.testTag("username"),
             label = { Text(t("Username")) },
@@ -87,7 +128,7 @@ fun SignInScreen(model: AppModel) {
             shape = RoundedCornerShape(Radius.md),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
         )
-        OutlinedTextField(
+        if (shown.passwordFields) OutlinedTextField(
             password, { password = it },
             field.testTag("password"),
             label = { Text(t("Password")) },
@@ -98,21 +139,21 @@ fun SignInScreen(model: AppModel) {
             keyboardActions = KeyboardActions(onDone = { submit() }),
         )
         error?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("sign-in-error"), style = MaterialTheme.typography.bodyLarge)
+            Text(t(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("sign-in-error"), style = MaterialTheme.typography.bodyLarge)
         }
-        Button(
-            submit,
-            field.height(52.dp).testTag("sign-in-button"),
-            shape = RoundedCornerShape(Radius.md),
-            enabled = !signingIn && username.isNotBlank() && password.isNotEmpty(),
-        ) { Text(if (signingIn) "Signing in…" else "Sign in") }
-        if (flows?.sso == true) {
+        if (shown.passwordFields) {
+            val ready = !signingIn && username.isNotBlank() && password.isNotEmpty()
+            val label = if (signingIn) "Signing in…" else "Sign in"
+            // Primary only when single sign-on is not offered: it is the one primary button where it is.
+            if (shown.ssoButton) androidx.compose.material3.OutlinedButton(submit, field.height(52.dp).testTag("sign-in-button"), shape = RoundedCornerShape(Radius.md), enabled = ready) { Text(t(label)) }
+            else Button(submit, field.height(52.dp).testTag("sign-in-button"), shape = RoundedCornerShape(Radius.md), enabled = ready) { Text(label) }
+            // Registration on this server (#768); a server with it off says so (the error) when this is tapped.
             androidx.compose.material3.OutlinedButton(
-                { model.signInSso(homeserver) },
-                field.height(52.dp).testTag("sign-in-sso"),
+                { model.createAccount(homeserver, username, password) },
+                field.height(52.dp).testTag("create-account"),
                 shape = RoundedCornerShape(Radius.md),
-                enabled = !signingIn,
-            ) { Text(t("Continue with single sign-on")) }
+                enabled = ready,
+            ) { Text(t("Create account")) }
         }
     }
 }

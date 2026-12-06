@@ -64,6 +64,18 @@ pub enum Error {
     #[error("your friends, nicknames and notes are sealed and this device does not have the key yet: enter your recovery key in Settings")]
     PrivateDataLocked,
 
+    /// Single sign-on was asked for at a server whose sign-in options no longer include it (#768).
+    #[error("This server doesn't support single sign-on")]
+    SsoUnsupported,
+
+    /// Account creation was asked for at a server with registration turned off (#768).
+    #[error("This server has registration disabled")]
+    RegistrationDisabled,
+
+    /// The server wants more to create an account than a username and password (an email, a captcha, terms) (#768).
+    #[error("This server needs more than a username and password to create an account. Create it on the server's website, then sign in here.")]
+    RegistrationNeedsMore,
+
     #[error("{0}")]
     Other(String),
 }

@@ -9,8 +9,9 @@ use std::{
 use matrix_sdk::{
     Client, ThreadingSupport,
     ruma::api::client::{
+        account::register,
         session::get_login_types::v3::LoginType,
-        uiaa::{EmailUserIdentifier, UserIdentifier},
+        uiaa::{AuthData, AuthType, Dummy, EmailUserIdentifier, UserIdentifier},
     },
     store::RoomLoadSettings,
 };
@@ -208,6 +209,57 @@ impl Core {
         })
     }
 
+    /// Create an account on `request.homeserver` with `request.username` and `request.password`, and sign in to it (#768). Works
+    /// where registration needs nothing more than a username and password (the dummy stage); otherwise it fails with
+    /// [`Error::RegistrationNeedsMore`], and with [`Error::RegistrationDisabled`] where the server has registration off.
+    pub fn register(&self, request: LoginRequest) -> CoreFuture<Session> {
+        let core = self.clone();
+        self.run(async move {
+            let dir = new_account_dir(&core).await?;
+            let (client, passphrase) = fresh_client(&dir, &request.homeserver).await?;
+            let make = || {
+                let mut body = register::v3::Request::new();
+                body.username = Some(request.username.clone());
+                body.password = Some(request.password.clone());
+                body.initial_device_display_name = Some(device_name().to_owned());
+                body
+            };
+            let auth = client.matrix_auth();
+            let mut outcome = auth.register(make()).await;
+            if let Err(err) = &outcome
+                && let Some(info) = err.as_uiaa_response()
+            {
+                let simple = info
+                    .flows
+                    .iter()
+                    .any(|flow| flow.stages.iter().all(|stage| *stage == AuthType::Dummy));
+                if simple {
+                    let mut dummy = Dummy::new();
+                    dummy.session = info.session.clone();
+                    let mut body = make();
+                    body.auth = Some(AuthData::Dummy(dummy));
+                    outcome = auth.register(body).await;
+                } else {
+                    abandon(&core, client, &dir).await;
+                    return Err(Error::RegistrationNeedsMore);
+                }
+            }
+            if let Err(err) = outcome {
+                abandon(&core, client, &dir).await;
+                let disabled = err.client_api_error_kind().is_some_and(|kind| {
+                    matches!(kind, matrix_sdk::ruma::api::error::ErrorKind::Forbidden { .. })
+                });
+                return Err(if disabled { Error::RegistrationDisabled } else { err.into() });
+            }
+            info!(user = %request.username, "created an account");
+            let session =
+                persist_and_start(core.clone(), client.clone(), request.homeserver, passphrase, dir).await?;
+            let password = request.password;
+            core.spawn(async move { first_device(&client, Some(password)).await });
+            Ok(session)
+        })
+    }
+
     /// Finish a single sign-on that came back to the page with a login
     /// token (a browser's SSO is a redirect away and back; see
     /// [`Core::login_sso`] there).
@@ -248,6 +300,7 @@ impl Core {
                 .server_name_or_homeserver_url(&homeserver)
                 .build()
                 .await?;
+            ensure_sso(&client).await?;
             let url = client.matrix_auth().get_sso_login_url(&redirect_url, None).await?;
             Ok(url)
         })
@@ -303,6 +356,11 @@ impl Core {
         self.run(async move {
             let dir = new_account_dir(&core).await?;
             let (client, passphrase) = fresh_client(&dir, &homeserver).await?;
+            // A server that no longer offers it: say so now, not after a browser tab that never finishes (#768).
+            if let Err(err) = ensure_sso(&client).await {
+                abandon(&core, client, &dir).await;
+                return Err(err);
+            }
             let signed_in = client
                 .matrix_auth()
                 .login_sso(|url| async move {
@@ -327,6 +385,16 @@ impl Core {
             core.spawn(async move { first_device(&client, None).await });
             Ok(session)
         })
+    }
+}
+
+/// Fails with [`Error::SsoUnsupported`] unless the server's login types include single sign-on.
+async fn ensure_sso(client: &Client) -> Result<()> {
+    let types = client.matrix_auth().get_login_types().await?;
+    if types.flows.iter().any(|flow| matches!(flow, LoginType::Sso(_))) {
+        Ok(())
+    } else {
+        Err(Error::SsoUnsupported)
     }
 }
 

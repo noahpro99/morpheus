@@ -16,6 +16,7 @@ use morpheus_core::{Core, DesktopQrState, LoginFlows, LoginRequest, Session};
 use crate::e2e::E2eExt as _;
 use crate::input::{Changed, Submit, TextInput};
 use crate::tab::Tabbable as _;
+use crate::icons;
 use crate::theme;
 
 /// Quiet time after the last keystroke in the homeserver field before asking
@@ -44,6 +45,8 @@ pub struct Login {
     qr_mode: bool,
     qr_state: Option<DesktopQrState>,
     qr_task: Option<Task<()>>,
+    /// The "Use username and password" row is open (#768); only matters when the server also offers single sign-on.
+    password_open: bool,
 }
 
 impl Login {
@@ -82,6 +85,7 @@ impl Login {
             qr_mode: false,
             qr_state: None,
             qr_task: None,
+            password_open: false,
         };
         this.probe(cx);
         this.load_stored(cx);
@@ -247,6 +251,52 @@ impl Login {
         cx.notify();
     }
 
+    /// A server with single sign-on that turned out not to support it: say so and open the username and password section.
+    fn finish_sso(&mut self, result: Result<Session, String>, cx: &mut Context<Self>) {
+        if let Err(message) = &result
+            && crate::view_model::sign_in::is_sso_unsupported(message)
+        {
+            self.password_open = true;
+        }
+        self.finish(result, cx);
+    }
+
+    /// Pick a server pill: it fills the homeserver input and the server is asked for its sign-in options.
+    fn pick_server(&mut self, server: &str, cx: &mut Context<Self>) {
+        self.homeserver.update(cx, |input, cx| input.set_value(server, cx));
+        self.password_open = false;
+        self.error = None;
+        self.homeserver_typed(cx);
+        cx.notify();
+    }
+
+    /// Create an account with the typed username and password.
+    fn create_account(&mut self, cx: &mut Context<Self>) {
+        if self.busy.is_some() {
+            return;
+        }
+        let username = self.username.read(cx).value().to_owned();
+        let password = self.password.read(cx).value().to_owned();
+        if username.trim().is_empty() || password.is_empty() {
+            self.error = Some(ts("Type a username and password to create an account.").to_owned());
+            cx.notify();
+            return;
+        }
+        self.busy = Some(ts("Creating your account…"));
+        self.error = None;
+        let creating = self.core.register(LoginRequest {
+            homeserver: self.homeserver.read(cx).value().to_owned(),
+            username,
+            password,
+        });
+        cx.spawn(async move |this, cx| {
+            let result = creating.await.map_err(|err| err.to_string());
+            this.update(cx, |this, cx| this.finish(result, cx)).ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
     fn sso(&mut self, cx: &mut Context<Self>) {
         if self.busy.is_some() {
             return;
@@ -258,7 +308,7 @@ impl Login {
             .login_sso(self.homeserver.read(cx).value().to_owned(), None);
         cx.spawn(async move |this, cx| {
             let result = signing_in.await.map_err(|err| err.to_string());
-            this.update(cx, |this, cx| this.finish(result, cx)).ok();
+            this.update(cx, |this, cx| this.finish_sso(result, cx)).ok();
         })
         .detach();
         cx.notify();
@@ -301,6 +351,32 @@ fn button(label: impl Into<SharedString>, primary: bool, busy: bool) -> gpui::St
         }))
         .child(shown)
         .tabbable()
+}
+
+/// The server pills under the homeserver input (#768): the shared list, the one that is typed selected.
+fn server_pills(selected: Option<usize>, cx: &mut Context<Login>) -> impl IntoElement {
+    let mut row = div().w_full().flex().flex_row().flex_wrap().gap(px(8.0));
+    for (i, server) in crate::view_model::sign_in::SERVERS.iter().enumerate() {
+        let chosen = selected == Some(i);
+        let pill = div()
+            .id(("server-pill", i))
+            .px(px(12.0))
+            .py(px(6.0))
+            .rounded_full()
+            .text_size(px(0.8125 * theme::REM))
+            .font_weight(FontWeight::SEMIBOLD)
+            .cursor_pointer()
+            .bg(rgb(if chosen { theme::accent_solid() } else { theme::bg_input() }))
+            .text_color(rgb(if chosen { theme::on_accent_solid() } else { theme::text_muted() }))
+            .child(*server)
+            .on_click(cx.listener(move |this, _, _, cx| this.pick_server(server, cx)))
+            .tabbable()
+            .e2e("button", if chosen { "server-pill selected" } else { "server-pill" })
+            .attr("aria-pressed", chosen.to_string())
+            .text(*server);
+        row = row.child(pill);
+    }
+    row
 }
 
 fn label(text: &str, field: Entity<TextInput>) -> impl IntoElement {
@@ -391,11 +467,17 @@ impl Render for Login {
             .gap(px(16.0))
             .rounded(px(16.0))
             .bg(theme::fill_sidebar())
+            // The Morpheus mark (#768): the app's own logo, not a generic icon.
             .child(
-                svg()
-                    .path("logo.svg")
-                    .size(px(48.0))
-                    .text_color(rgb(theme::accent())),
+                div()
+                    .child(
+                        svg()
+                            .path("logo.svg")
+                            .size(px(48.0))
+                            .text_color(rgb(theme::accent())),
+                    )
+                    .e2e("img", "logo")
+                    .attr("data-asset", "logo.svg"),
             )
             .child(
                 div()
@@ -415,8 +497,13 @@ impl Render for Login {
                     .text(t("Sign in to your Matrix account")),
             )
             .child(mode_toggle)
-            .child(label("Homeserver", self.homeserver.clone()));
-        if flows.password && !self.qr_mode {
+            .child(label("Homeserver", self.homeserver.clone()))
+            .child(server_pills(
+                crate::view_model::sign_in::selected_server(self.homeserver.read(cx).value()),
+                cx,
+            ));
+        let shown = crate::view_model::sign_in::layout(flows.password, flows.sso, self.password_open);
+        if shown.password_fields && !self.qr_mode {
             form = form
                 .child(label("Username or email", self.username.clone()))
                 .child(label("Password", self.password.clone()));
@@ -607,7 +694,7 @@ impl Render for Login {
             };
             form = form.child(qr_section);
         }
-        let message = self.error.clone().or(probe_error);
+        let message = self.error.clone().or(probe_error).map(|m| t(&m));
         if let Some(message) = message {
             form = form.child(
                 div()
@@ -628,24 +715,58 @@ impl Render for Login {
                     .text(status),
             );
         }
-        if flows.password && !self.qr_mode {
+        // Single sign-on is the one primary button when the server offers it (#768); the password row and fields follow it.
+        if shown.sso_button && !self.qr_mode {
             form = form.child(
-                button("Sign in", true, busy)
+                button("Single sign-on", true, busy)
+                    .on_click(cx.listener(|this, _, _, cx| this.sso(cx)))
+                    .e2e("button", "primary sso")
+                    .attr("type", "button")
+                    .text(t("Single sign-on")),
+            );
+        }
+        if shown.password_toggle && !self.qr_mode {
+            let open = self.password_open;
+            form = form.child(
+                div()
+                    .id("password-toggle")
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(6.0))
+                    .py(px(6.0))
+                    .cursor_pointer()
+                    .text_color(rgb(theme::text_muted()))
+                    .child(t("Use username and password"))
+                    .child(icons::icon(if open { "chevron-up" } else { "chevron-down" }, 14.0))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.password_open = !this.password_open;
+                        cx.notify();
+                    }))
+                    .tabbable()
+                    .e2e("button", "password-toggle")
+                    .attr("aria-expanded", open.to_string())
+                    .text(t("Use username and password")),
+            );
+        }
+        if shown.password_fields && !self.qr_mode {
+            form = form.child(
+                button("Sign in", !shown.sso_button, busy)
                     .mt(px(8.0))
                     .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
-                    .e2e("button", "")
+                    .e2e("button", if shown.sso_button { "secondary" } else { "" })
                     .attr("type", "submit")
                     .attr("disabled", busy.to_string())
                     .text(t("Sign in")),
             );
-        }
-        if flows.sso && !self.qr_mode {
+            // Registration on this server (#768); a server with it off says so when this is pressed.
             form = form.child(
-                button("Sign in with single sign-on", false, busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.sso(cx)))
-                    .e2e("button", "secondary")
+                button("Create account", false, busy)
+                    .on_click(cx.listener(|this, _, _, cx| this.create_account(cx)))
+                    .e2e("button", "secondary create-account")
                     .attr("type", "button")
-                    .text(t("Sign in with single sign-on")),
+                    .text(t("Create account")),
             );
         }
         if let Some(account) = self.stored.clone() {

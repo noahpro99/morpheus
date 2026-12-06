@@ -198,3 +198,42 @@ impl Morpheus {
         Ok(self.keep(session))
     }
 }
+
+/// Which sign-in controls show for a homeserver (#768); the rules live in the view-model.
+#[derive(Clone, uniffi::Record)]
+pub struct SignInLayout {
+    pub sso_button: bool,
+    pub password_toggle: bool,
+    pub password_fields: bool,
+}
+
+/// The server pills under the homeserver input.
+#[uniffi::export]
+pub fn sign_in_servers() -> Vec<String> {
+    morpheus_view_model::sign_in::servers()
+}
+
+/// The server the sign-in screen starts on.
+#[uniffi::export]
+pub fn sign_in_default_server() -> String {
+    morpheus_view_model::sign_in::DEFAULT_SERVER.to_owned()
+}
+
+/// The pill's index for what the homeserver input holds, if any.
+#[uniffi::export]
+pub fn sign_in_selected_server(input: String) -> Option<u32> {
+    morpheus_view_model::sign_in::selected_server(&input).map(|i| i as u32)
+}
+
+/// What shows for a server that offers `password` and/or `sso`, with the password row `expanded` or not.
+#[uniffi::export]
+pub fn sign_in_layout(password: bool, sso: bool, expanded: bool) -> SignInLayout {
+    let layout = morpheus_view_model::sign_in::layout(password, sso, expanded);
+    SignInLayout { sso_button: layout.sso_button, password_toggle: layout.password_toggle, password_fields: layout.password_fields }
+}
+
+/// Whether a sign-in error message says the server does not support single sign-on (#768).
+#[uniffi::export]
+pub fn sign_in_is_sso_unsupported(message: String) -> bool {
+    morpheus_view_model::sign_in::is_sso_unsupported(&message)
+}
