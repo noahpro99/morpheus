@@ -95,7 +95,7 @@ fun LinkedText(
             }
             if (edited) {
                 append("  ")
-                withStyle(editedStyle) { append("(edited)") }
+                withStyle(editedStyle) { append(t("(edited)")) }
             }
         }
     }
