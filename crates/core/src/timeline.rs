@@ -575,6 +575,22 @@ impl CallEnds {
 }
 
 impl Message {
+    /// Whether the message can be edited now (#648). Ours, and either the
+    /// SDK says so or the send was answered (it has its event id) before the
+    /// sync echo came back, which would leave Edit greyed out for a text,
+    /// notice or emote we just sent.
+    pub fn can_edit_now(&self) -> bool {
+        edit_allowed(
+            self.is_own,
+            self.can_edit,
+            matches!(self.id, MessageId::Event(_)),
+            matches!(
+                self.kind,
+                MessageKind::Text { .. } | MessageKind::Notice { .. } | MessageKind::Emote { .. }
+            ),
+        )
+    }
+
     /// The send is still in flight (#397: greyed out until the server has it): a local echo that has only its transaction id. When the
     /// send was answered the item has its event id and is no longer sending, although it stays a local item until the sync echoes it back.
     pub fn is_sending(&self) -> bool {
@@ -1717,4 +1733,30 @@ fn subscribed_with(sync: &Arc<matrix_sdk_ui::sync_service::SyncService>, room: &
         }
     }
     opened.iter().rev().filter(|(who, _)| *who == account).map(|(_, id)| id.clone()).collect()
+}
+
+/// The edit rule, apart from the message: ours, and the SDK allows it or the
+/// send is acknowledged and is a text-like kind.
+fn edit_allowed(is_own: bool, sdk_can_edit: bool, has_event_id: bool, text_like: bool) -> bool {
+    is_own && (sdk_can_edit || (has_event_id && text_like))
+}
+
+#[cfg(test)]
+mod edit_rule_tests {
+    use super::edit_allowed;
+
+    #[test]
+    fn only_our_own_messages_can_be_edited() {
+        assert!(!edit_allowed(false, true, true, true));
+        assert!(edit_allowed(true, true, false, false));
+    }
+
+    #[test]
+    fn an_acknowledged_text_can_be_edited_before_the_sync_echo() {
+        // The SDK has not caught up (#648): an event id and a text-like kind are enough.
+        assert!(edit_allowed(true, false, true, true));
+        // Still sending (a transaction id), or not text-like (an image): not yet.
+        assert!(!edit_allowed(true, false, false, true));
+        assert!(!edit_allowed(true, false, true, false));
+    }
 }

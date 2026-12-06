@@ -440,15 +440,7 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
         sending: message.is_sending(),
         send_state: message.send_state().to_owned(),
         edited: message.is_edited,
-        can_edit: message.is_own
-            && (message.can_edit
-                || (matches!(message.id, MessageId::Event(_))
-                    && matches!(
-                        message.kind,
-                        MessageKind::Text { .. }
-                            | MessageKind::Notice { .. }
-                            | MessageKind::Emote { .. }
-                    ))),
+        can_edit: message.can_edit_now(),
         can_delete: message.is_own && matches!(message.id, MessageId::Event(_)),
         body,
         reply_to: message.in_reply_to.as_ref().map(|reply| ReplyItem {
@@ -479,7 +471,7 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
         }),
         mentions_me: message.mentions_me && !message.is_own,
         collapsed_lines: if matches!(message.kind, MessageKind::Text { .. } | MessageKind::Notice { .. } | MessageKind::Emote { .. }) {
-            morpheus_view_model::long_message::collapse_with_cols(&row.blocks, 38).map(|c| c.shown as u32)
+            morpheus_view_model::long_message::collapse_with_cols(&row.blocks, morpheus_view_model::long_message::PHONE_WRAP_COLS).map(|c| c.shown as u32)
         } else {
             None
         },
