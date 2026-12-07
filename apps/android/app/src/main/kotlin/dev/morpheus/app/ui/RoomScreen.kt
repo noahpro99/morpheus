@@ -172,7 +172,19 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // Files wait in the box as tiles and go with the next message, after its text (#418).
-    var staged by remember(room.id, threadRoot) { mutableStateOf(listOf<Staged>()) }
+    // Something another app shared and the person picked this chat for (#786): its text in the box, its files as tiles. Nothing is sent.
+    val shared = remember(room.id, threadRoot) { if (threadRoot == null) dev.morpheus.app.ShareInbox.consume(room.id) else null }
+    remember(shared) {
+        shared?.text?.takeIf { it.isNotBlank() }?.let { text ->
+            val key = room.id + "|"
+            val had = Drafts.get(key).text
+            val all = if (had.isBlank()) text else had + "\n" + text
+            Drafts.put(key, androidx.compose.ui.text.input.TextFieldValue(all, androidx.compose.ui.text.TextRange(all.length)))
+        }
+    }
+    var staged by remember(room.id, threadRoot) {
+        mutableStateOf(shared?.files.orEmpty().mapIndexed { i, f -> Staged(System.nanoTime() + i, f.name, f.mime, f.file.readBytes().also { f.file.delete() }) })
+    }
     val stage: (String, String, ByteArray) -> Unit = { name, mime, bytes -> staged = staged + Staged(System.nanoTime(), name, mime, bytes) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
         scope.launch { for (uri in uris) context.read(uri)?.let { stage(it.name, it.mime, it.bytes) } }

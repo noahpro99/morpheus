@@ -70,30 +70,28 @@ object ShareInbox {
 
     /** Give the share up. */
     fun cancel() {
+        _target.value = null
         val gone = _pending.value
         _pending.value = null
         gone?.files?.forEach { it.file.delete() }
     }
 
-    /**
-     * Send the share to a room (files first, then the message: for text alone, the text, then the message when there is one),
-     * and open the room. The sends are the room's own (its queue waits for the session and outlives the screen).
-     */
-    fun send(model: AppModel, roomId: String, message: String) {
-        val share = _pending.value ?: return
-        val room = model.sidebar.value?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == roomId } ?: return
-        _pending.value = null
-        model.viewModelScope.launch {
-            val queue = RoomModel(model.morpheus, room, null) { model.awaitSession() }
-            for (shared in share.files) {
-                val bytes = withContext(Dispatchers.IO) { shared.file.readBytes().also { shared.file.delete() } }
-                queue.sendFile(shared.name, shared.mime, bytes)
-            }
-            val body = if (share.files.isEmpty()) share.text else null
-            if (!body.isNullOrBlank()) queue.send(body)
-            if (message.isNotBlank()) queue.send(message.trim())
-            queue.close()
-        }
+    /** The room the person picked for it (#786): its chat opens with the share in the box; nothing is sent until they send. */
+    private val _target = MutableStateFlow<String?>(null)
+    val target: StateFlow<String?> = _target.asStateFlow()
+
+    fun pick(model: AppModel, roomId: String) {
+        if (_pending.value == null) return
+        _target.value = roomId
         model.openRoomWhenKnown(roomId)
+    }
+
+    /** The chat of `roomId` takes the share (text for its box, files for its tiles) if that is the room picked; the files are the chat's then. */
+    fun consume(roomId: String): Share? {
+        if (_target.value != roomId) return null
+        val share = _pending.value
+        _target.value = null
+        _pending.value = null
+        return share
     }
 }

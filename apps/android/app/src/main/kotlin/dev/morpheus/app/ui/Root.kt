@@ -65,9 +65,10 @@ private fun RootContent(model: AppModel) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalOpenProfile provides { id, name, media, room -> model.openProfile(id, name, media, room) }, LocalOpenMemberMenu provides { id, name, room -> model.openSheet(name, onOutcome = { o -> if (o is uniffi.morpheus_ffi.MenuOutcome.OpenRoom) model.openRoomWhenKnown(o.roomId) }) { model.morpheus.memberMenuRows(room, id) } }) {
         val rings by model.ringModel.rings.collectAsState()
             val sharing by ShareInbox.pending.collectAsState()
-            if (sharing != null && screen is Screen.SignedIn) ShareScreen(model, sharing!!)
+            val shareTarget by ShareInbox.target.collectAsState()
+            if (sharing != null && shareTarget == null && screen is Screen.SignedIn) ShareScreen(model, sharing!!)
             // A share waits for the session (restoring) and for signing in; it is not lost.
-            else if (sharing != null && screen !is Screen.SignedOut) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("share-waiting"))
+            else if (sharing != null && shareTarget == null && screen !is Screen.SignedOut) CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("share-waiting"))
             else when (val current = screen) {
                 Screen.Loading -> {
                     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.loadingSeen = true }
