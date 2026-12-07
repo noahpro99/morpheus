@@ -51,6 +51,11 @@ use crate::{
 
 /// How often the relative times (and the date dividers) are drawn again.
 const CLOCK_REFRESH: Duration = Duration::from_secs(15);
+/// A "Seen by" face: its outer size and the ring (border) round the picture, which fits inside the ring.
+const READ_FACE: f32 = 14.0;
+const READ_RING: f32 = 1.0;
+/// The padding under a message row (its `py(2)`): the faces start this far inside the row's bottom edge.
+const READ_ROW_PAD: f32 = 2.0;
 
 /// Start loading older history when the first row in view is this close to the top.
 /// The most pages a background fill asks for (a room flooded with hidden events).
@@ -1348,12 +1353,17 @@ impl TimelineView {
                         self.picture_of(Some((user.clone(), None)), &m, (32, 32), cx)
                     });
                     let av = div()
-                        .size(gpui::px(14.0))
+                        .size(gpui::px(READ_FACE))
                         .rounded_full()
                         .overflow_hidden()
                         .border_1()
                         .border_color(rgb(theme::bg_chat()))
-                        .child(crate::media::avatar(picture, &streamer_name, 14.0, None));
+                        .child(crate::media::avatar(
+                            picture,
+                            &streamer_name,
+                            READ_FACE - 2.0 * READ_RING,
+                            None,
+                        ));
 
                     let av_div = if i > 0 { av.ml(gpui::px(-4.0)) } else { av };
 
@@ -1387,17 +1397,17 @@ impl TimelineView {
                 let line = crate::view_model::read_receipts::seen_by_line(&all_names);
 
                 gpui::div()
+                    // The faces take no height (#790): they hang from the message's bottom edge into
+                    // the gap below it, right-aligned at the content inset, so the rows' spacing is the
+                    // same with and without readers. Deferred, so the next row never paints over them.
+                    .relative()
                     .w_full()
-                    .flex()
-                    .flex_col()
                     .child(el)
-                    .child(
+                    .child(gpui::deferred(
                         gpui::div()
-                            .w_full()
-                            .flex()
-                            .justify_end()
-                            .px(gpui::px(16.0))
-                            .mt(gpui::px(2.0))
+                            .absolute()
+                            .right(gpui::px(theme::MESSAGE_PAD_X))
+                            .bottom(gpui::px(READ_ROW_PAD - READ_FACE))
                             .child(
                                 gpui::div()
                                     .id(gpui::SharedString::from(format!(
@@ -1412,7 +1422,7 @@ impl TimelineView {
                                     .text(line.clone())
                                     .attr("data-seen-by", line.clone()),
                             ),
-                    )
+                    ))
                     .into_any_element()
             }
             None => el,
