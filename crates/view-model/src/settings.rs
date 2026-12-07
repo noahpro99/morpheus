@@ -358,6 +358,12 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
         SettingsPage::Help,
         "diagnostics",
     ),
+    entry(
+        "Get help",
+        "help community space matrix support room chat",
+        SettingsPage::Help,
+        "get-help",
+    ),
 ];
 
 /// The settings matching every word of `query`, in their name or the other
@@ -941,6 +947,7 @@ pub fn refresh_autostart() {
 // ---- help -------------------------------------------------------------------------
 
 pub const REPORT_BUG_BLURB: &str = "Opens a new issue on GitHub with your version, device and the end of this run's log filled in. Issues are public: read the log over and remove anything you'd rather not share before posting.";
+pub const HELP_SPACE_BLURB: &str = "Join the Morpheus community space to ask questions, report issues and get help from other users.";
 
 /// The settings texts above that the screens show through `t`, for the translation tests.
 pub fn translatable_labels() -> Vec<&'static str> {
@@ -953,6 +960,7 @@ pub fn translatable_labels() -> Vec<&'static str> {
         START_HIDDEN_NEEDS_BACKGROUND,
         STARTUP_UNAVAILABLE,
         REPORT_BUG_BLURB,
+        HELP_SPACE_BLURB,
         VOICE_NO_DEVICES,
     ]
 }
