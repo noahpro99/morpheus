@@ -74,6 +74,7 @@
 - **Concentric radii**: anything inside a rounded container is concentric with it. An icon or button at a pill's end is treated as a circle of radius r = size/2 and inset R − r; a rounded shape inside another has radius = outer radius − padding. Use the shared helper, never hand-picked padding.
 - **Escape closes every modal**: every dialog, sheet, popup, popover, menu, picker and overlay closes on Escape (desktop and any hardware keyboard on mobile; Android back does the same), returning focus to where it was. Only the topmost one closes per press. Build modals on the shared modal/sheet components so they get this for free, and add every new one to the Escape e2e test.
 - **Toggle rows**: a setting that is just a toggle flips when its row is clicked anywhere (label, description, empty space), with a pointer cursor and a full-width hover over the whole row; Space/Enter on the focused row toggles. Use the shared toggle-row component, never a bare switch beside a label.
+- **Settings are searchable**: every setting is registered in the shared settings index (label, keywords, page, row id) so settings search and the command palette find it and scroll to it; the "every settings row is in the index" test enforces this for new settings.
 - **Context menus**: every right-click menu (spell-check suggestions included) highlights the hovered item across the menu's full width. New menus use the shared menu-item component and are added to the full-width highlight e2e test.
 
 ## 5. Machine Resources
