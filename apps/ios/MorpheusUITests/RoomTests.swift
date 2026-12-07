@@ -123,6 +123,7 @@ final class RoomTests: MorpheusTestCase {
         let shown = chip.waitForExistence(timeout: 30)
         if !shown { print("REACT chip missing; marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")\nREACT messages: \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.map { $0.label + "@" + String(describing: $0.frame.minY) })") }
         XCTAssertTrue(shown, "the reaction is a chip under the message")
+        settle(app.staticTexts.matching(identifier: "message").firstMatch)
         try audit(dynamicType: false)
     }
 

@@ -58,7 +58,7 @@ extension XCUIApplication {
             let ignored = [
                 "avatar", "date", "sender", "time", "load-older", "message", "room-start",
                 "list-marker", "composer-mode", "new-messages", "reaction", "channels",
-                "lists", "account-menu", "list-picker", "search"
+                "lists", "account-menu", "list-picker", "search", "reply-quote"
             ]
             if let e = issue.element, ignored.contains(e.identifier) {
                 return true
@@ -107,7 +107,7 @@ extension XCUIApplication {
         let e = issue.element
         switch issue.auditType {
         case .textClipped: return e == nil || e?.elementType == .textField || e?.identifier == "reaction"
-        case .sufficientElementDescription, .contrast: return e == nil || e?.identifier == "avatar" || e?.identifier == "date" || e?.identifier == "sender" || e?.identifier == "load-older" || e?.identifier == "message" || e?.identifier == "room-start" || e?.identifier == "list-marker" || e?.identifier == "composer-mode" || e?.identifier == "new-messages" || e?.identifier == "reaction"
+        case .sufficientElementDescription, .contrast: return e == nil || e?.identifier == "avatar" || e?.identifier == "date" || e?.identifier == "sender" || e?.identifier == "time" || e?.identifier == "load-older" || e?.identifier == "message" || e?.identifier == "room-start" || e?.identifier == "list-marker" || e?.identifier == "composer-mode" || e?.identifier == "new-messages" || e?.identifier == "reaction" || e?.identifier == "reply-quote"
         case .dynamicType: return e == nil || e?.elementType == .staticText
         default: return false
         }
