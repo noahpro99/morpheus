@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -301,7 +302,9 @@ fun SearchField(
     val fill = ComposerColours.fill(scheme)
     val ink = ComposerColours.text(scheme)
     val muted = ComposerColours.hint(scheme)
-    val inset = remember { uniffi.morpheus_ffi.concentricEndCapInset(28f, Size.target.value).dp }
+    // Material 3 pads its leading and trailing slots by its own amounts: each icon is moved until its centre is on its end cap's centre, R (half the
+    // pill's height) from the pill's end (the concentric rule, #776), whatever the slot adds.
+    var pill by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val colours = androidx.compose.material3.SearchBarDefaults.colors(
         containerColor = fill,
         inputFieldColors = androidx.compose.material3.TextFieldDefaults.colors(
@@ -315,21 +318,21 @@ fun SearchField(
         inputField = {
             androidx.compose.material3.SearchBarDefaults.InputField(
                 query = query, onQueryChange = onQuery, onSearch = { onSearch() }, expanded = false, onExpandedChange = {},
-                modifier = Modifier
+                modifier = Modifier.testTag(tag)
                     .semantics { contentDescription = hint }
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier),
                 placeholder = { Text(hint) },
                 leadingIcon = {
-                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, Modifier.padding(start = inset).testTag("$tag-search"), tint = muted)
+                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, Modifier.onEndCap({ pill }, atStart = true).testTag("$tag-search"), tint = muted)
                 },
                 trailingIcon = if (trailing != null) trailing else if (query.isEmpty()) null else ({
-                    IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Clear"), "$tag-clear", { onQuery("") }, modifier = Modifier.padding(end = inset), tint = muted)
+                    IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Clear"), "$tag-clear", { onQuery("") }, modifier = Modifier.onEndCap({ pill }, atStart = false), tint = muted)
                 }),
                 colors = colours.inputFieldColors,
             )
         },
         expanded = false, onExpandedChange = {},
-        modifier = modifier.fillMaxWidth().testTag(tag),
+        modifier = modifier.fillMaxWidth().onGloballyPositioned { pill = it.boundsInRoot() }.testTag("$tag-pill"),
         shape = CircleShape,
         colors = colours,
         tonalElevation = 0.dp, shadowElevation = 0.dp,
@@ -778,4 +781,22 @@ object Motion {
      * pressing Back rather than a lingering 300 ms tween; it does not grow with distance or a fling, and touches are not held back for it.
      */
     fun <T> dismiss() = androidx.compose.animation.core.tween<T>(Dismiss, easing = Standard)
+}
+
+/**
+ * Moves an icon along the row until its centre is where an icon at the pill's end belongs by the concentric rule: R from the pill's end, R being half the pill's
+ * height (an icon of radius r inset R - r). It looks where the icon landed and corrects once, so it holds whatever padding the slot it sits in adds.
+ */
+@Composable
+internal fun Modifier.onEndCap(pill: () -> androidx.compose.ui.geometry.Rect?, atStart: Boolean): Modifier {
+    var shift by remember { mutableStateOf(0f) }
+    return this
+        .offset { IntOffset(shift.roundToInt(), 0) }
+        .onGloballyPositioned { at ->
+            val bar = pill() ?: return@onGloballyPositioned
+            val r = bar.height / 2f
+            val want = if (atStart) bar.left + r else bar.right - r
+            val off = want - at.boundsInRoot().center.x
+            if (kotlin.math.abs(off) > 0.5f) shift += off
+        }
 }
