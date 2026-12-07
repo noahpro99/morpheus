@@ -440,6 +440,10 @@ pub const BOTTOM_H: f32 = 50.0;
 pub const MESSAGE_PAD_X: f32 = 16.0;
 pub const AVATAR_SIZE: f32 = 40.0;
 pub const AVATAR_GAP: f32 = 12.0;
+/// The small gap between inline things on one line: a timestamp and the shield after it.
+pub const INLINE_GAP: f32 = 4.0;
+/// A message's encryption shield.
+pub const SHIELD_SIZE: f32 = 14.0;
 /// A message-box button's size (attach, emoji).
 pub const TOOL_SIZE: f32 = 36.0;
 /// The space around a button in the message box (`inset_in(BOTTOM_H, TOOL_SIZE)`) all round, on the sides too,

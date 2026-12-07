@@ -1396,7 +1396,7 @@ fn msg_shield(shield: &Shield) -> impl IntoElement {
         } else {
             theme::text_faint()
         }))
-        .child(icon("shield", 14.0))
+        .child(icon("shield", theme::SHIELD_SIZE))
         .e2e(
             "span",
             if shield.red {
@@ -2148,18 +2148,26 @@ pub fn message_el(
                     .attr("title", crate::streamer::id(m.sender.as_str()))
                     .text(name),
                 )
+                // The timestamp and the shield share one line box, the shield centred on the
+                // timestamp, an inline gap after it (#774).
                 .child(
                     div()
+                        .flex()
+                        .items_center()
+                        .gap(px(theme::INLINE_GAP))
                         .relative()
                         .top(px(-theme::baseline_lift(1.0, 0.75)))
-                        .text_size(rem(0.75))
-                        .text_color(rgb(theme::text_faint()))
-                        .child(when(&row))
-                        .e2e("span", "time")
-                        .attr("title", full_time(row.message.timestamp_ms))
-                        .text(when(&row)),
+                        .child(
+                            div()
+                                .text_size(rem(0.75))
+                                .text_color(rgb(theme::text_faint()))
+                                .child(when(&row))
+                                .e2e("span", "time")
+                                .attr("title", full_time(row.message.timestamp_ms))
+                                .text(when(&row)),
+                        )
+                        .children(m.shield.as_ref().map(msg_shield)),
                 )
-                .children(m.shield.as_ref().map(msg_shield))
                 .e2e("div", "message-meta"),
         );
     }
@@ -2238,15 +2246,23 @@ pub fn message_el(
         )
     } else {
         line.child(
+            // The shield takes the gutter (its left edge at the content inset, its centre on the first
+            // line); the hover time would not fit beside it, so a shielded row shows no time there.
             div()
-                .w(px(40.0))
+                .relative()
+                .w(px(theme::AVATAR_SIZE))
                 .flex_none()
                 .flex()
                 .items_center()
                 .justify_end()
-                .gap(px(4.0))
-                .children(m.shield.as_ref().map(msg_shield))
-                .child(
+                .children(m.shield.as_ref().map(|shield| {
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(px((theme::REM * theme::LINE_HEIGHT - theme::SHIELD_SIZE) / 2.0))
+                        .child(msg_shield(shield))
+                }))
+                .when(m.shield.is_none(), |gutter| gutter.child(
                     div()
                         .text_size(rem(0.75))
                         .text_color(rgb(theme::text_faint()))
@@ -2256,7 +2272,7 @@ pub fn message_el(
                         .e2e("span", "time gutter")
                         .attr("title", full_time(row.message.timestamp_ms))
                         .text(clock_time(row.message.timestamp_ms)),
-                ),
+                )),
         )
     };
     let mut classes = String::from("message");
