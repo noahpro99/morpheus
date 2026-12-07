@@ -444,6 +444,8 @@ pub const AVATAR_GAP: f32 = 12.0;
 pub const INLINE_GAP: f32 = 4.0;
 /// A message's encryption shield.
 pub const SHIELD_SIZE: f32 = 14.0;
+/// The least room (px) the bar's middle needs to show the room topic at all; under it the topic is left out.
+pub const TOPIC_MIN_W: f32 = 96.0;
 /// A message-box button's size (attach, emoji).
 pub const TOOL_SIZE: f32 = 36.0;
 /// The space around a button in the message box (`inset_in(BOTTOM_H, TOOL_SIZE)`) all round, on the sides too,

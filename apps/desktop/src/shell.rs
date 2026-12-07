@@ -131,6 +131,8 @@ pub struct Shell {
     pub bar_hover: Option<&'static str>,
     /// Where the open room's name sits in the top bar (its menu opens under it).
     pub title_bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    /// The width the header's free middle was laid out at last frame: the room topic is drawn only when it fits (#789).
+    pub topic_room: std::rc::Rc<std::cell::Cell<f32>>,
     pub profile: Option<Profile>,
     /// The accounts stored on this device (the account menu lists them).
     pub accounts: Vec<morpheus_core::SavedAccount>,
@@ -620,6 +622,7 @@ impl Shell {
             rail_hover: None,
             bar_hover: None,
             title_bounds: Default::default(),
+            topic_room: Default::default(),
             profile: None,
             accounts: Vec::new(),
             directory: Vec::new(),

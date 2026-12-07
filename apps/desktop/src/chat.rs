@@ -251,25 +251,56 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                     .attr("data-color", format!("{lock_colour:06x}"))
                     .attr("data-bg", ""),
             );
-            if let Some(topic) = room.topic.clone() {
-                header = header.child(
-                    div()
-                        .ml(px(8.0))
-                        .pl(px(12.0))
-                        .min_w_0()
-                        .truncate()
-                        .border_l_1()
-                        .border_color(theme::fill_elevated())
-                        .text_color(rgb(theme::text_muted()))
-                        .text_size(px(0.85 * theme::REM))
-                        .child(topic.clone())
-                        .e2e("span", "topic")
-                        .text(topic),
-                );
-            }
+            let topic_el = room.topic.clone().map(|topic| {
+                // One line whatever the topic holds (#789): its lines joined by spaces, ellipsised to the
+                // room left beside the name and the buttons, the whole text in a tooltip.
+                let one_line = topic.split_whitespace().collect::<Vec<_>>().join(" ");
+                div()
+                    .id("room-topic")
+                    .ml(px(8.0))
+                    .pl(px(12.0))
+                    .min_w_0()
+                    .truncate()
+                    .border_l_1()
+                    .border_color(theme::fill_elevated())
+                    .text_color(rgb(theme::text_muted()))
+                    .text_size(px(0.85 * theme::REM))
+                    .child(one_line.clone())
+                    .tip(topic.clone())
+                    .e2e("span", "topic")
+                    .text(one_line)
+            });
+            // The topic shares the bar's free middle with the spacer. The middle's width is measured
+            // as it is laid out; with too little room the topic is not drawn at all (no clipped
+            // sliver), and the name and the buttons stay where they are with or without one (#789).
+            let room_left = shell.topic_room.clone();
+            let shows_topic = room_left.get() >= theme::TOPIC_MIN_W;
+            header = header.child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .overflow_hidden()
+                    .child(
+                        gpui::canvas(
+                            move |bounds, window, _| {
+                                let width = f32::from(bounds.size.width);
+                                let was = room_left.replace(width) >= theme::TOPIC_MIN_W;
+                                if was != (width >= theme::TOPIC_MIN_W) {
+                                    window.refresh();
+                                }
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
+                    .children(topic_el.filter(|_| shows_topic)),
+            );
             // The rest of the header sits at the right: the room's menu, the
             // member list's toggle, the pinned messages.
-            header = header.child(div().flex_1());
             header = header.child(members_toggle(shell, cx));
             // Calls belong to DMs and voice channels, as in Discord.
             if room.is_dm {
