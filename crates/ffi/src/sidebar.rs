@@ -67,6 +67,7 @@ pub struct ScopeItem {
     pub avatar_key: Option<String>,
     pub has_unread: bool,
     pub highlights: u64,
+    pub unread_count: u64,
     pub sections: Vec<SectionItem>,
 }
 
@@ -142,6 +143,7 @@ fn scope_item(view: ScopeView, session: &morpheus_core::Session, marks: &Marks, 
         avatar_key,
         has_unread: view.has_unread,
         highlights: view.highlights,
+        unread_count: view.unread_count,
         sections,
     }
 }

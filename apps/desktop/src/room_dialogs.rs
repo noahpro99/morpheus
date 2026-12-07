@@ -2210,11 +2210,6 @@ impl Render for RoomDialog {
                     }
                 },
             ))
-            .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.emit(Closed);
-                }
-            }))
             .child(
                 // Taller than the window (Edit room with its permissions and emoji):
                 // the contents scroll, under the close button.

@@ -415,11 +415,6 @@ impl Render for ModView {
             .id("mod-view")
             .w(px(560.0))
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.emit(Closed);
-                }
-            }))
             .child(header)
             .child(reason)
             .child(

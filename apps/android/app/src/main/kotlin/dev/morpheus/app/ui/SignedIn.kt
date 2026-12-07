@@ -590,8 +590,8 @@ private fun Rail(
                         .clip(if (onLeft) RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp) else RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(Color.White) // fixed, as the desktop's mark: white on the rail
                         .then(if (on) Modifier.testTag("rail-pill-selected") else if (scope.hasUnread && scope.highlights == 0UL) Modifier.testTag("dot-${scope.title}") else Modifier),
                 )
-                if (scope.highlights > 0UL) {
-                    MentionPill(scope.highlights, "mentions-${scope.title}", Modifier.align(Alignment.BottomEnd).padding(end = Space.sm))
+                if (scope.unreadCount > 0UL) {
+                    BadgePill(scope.unreadCount, scope.highlights > 0UL, "mentions-${scope.title}", Modifier.align(Alignment.BottomEnd).padding(end = Space.sm))
                 }
             }
         }

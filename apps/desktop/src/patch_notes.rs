@@ -142,7 +142,7 @@ impl Shell {
     /// The "What's new in X" popup, while it is due.
     pub fn whats_new_popup(
         &mut self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         if !self.whats_new {
@@ -234,23 +234,10 @@ impl Shell {
             ))
             .e2e("div", "whats-new-modal")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
-        let overlay_el = div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(rgba(0x0000008c))
-            .occlude()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, _, cx| this.dismiss_whats_new(cx)),
-            )
-            .child(panel)
-            .e2e("div", "overlay whats-new-overlay")
-            .into_any_element();
-        Some(deferred(overlay_el).with_priority(20).into_any_element())
+
+        let shell = cx.weak_entity();
+        Some(crate::dialogs::overlay(window, cx, panel.into_any_element(), move |_, cx| {
+            shell.update(cx, |this, cx| this.dismiss_whats_new(cx)).ok();
+        }))
     }
 }

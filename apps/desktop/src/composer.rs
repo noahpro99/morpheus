@@ -1218,15 +1218,9 @@ fn slot(child: impl IntoElement) -> gpui::Div {
 /// A button beside the box is inset evenly from the box's edges (`theme::tool_inset`), rounded to match.
 const TOOL: f32 = theme::TOOL_SIZE;
 
-/// The gap between the box's text and the emoji button (and the vim label's after it).
-const EMOJI_GAP: f32 = 6.0;
-
-/// The narrowest the text field is kept when a long vim label is squeezed.
-const MIN_INPUT_W: f32 = 40.0;
-
 /// The room the buttons, their gaps and the padding take from the row.
 fn tools_width() -> f32 {
-    2.0 * TOOL + theme::attach_text_gap() + EMOJI_GAP + 2.0 * theme::tool_inset()
+    2.0 * TOOL + 2.0 * theme::attach_text_gap() + 2.0 * theme::tool_inset()
 }
 
 /// A 36 px button beside the box (attach, emoji); `enabled` false marks it
@@ -1358,7 +1352,7 @@ impl Render for Composer {
                     .width;
                 let width = f32::from(width).ceil() + 1.0;
                 Some(row.map_or(width, |row| {
-                    width.min((row - tools_width() - EMOJI_GAP - MIN_INPUT_W).max(0.0))
+                    width.min((row - tools_width() - theme::attach_text_gap() - 40.0).max(0.0))
                 }))
             }
             _ => None,
@@ -1379,7 +1373,7 @@ impl Render for Composer {
                 }),
             )
             .child(slot(attach).mr(px(theme::attach_text_gap())))
-            .child(self.input_box(label_w.map_or(0.0, |w| w + EMOJI_GAP)))
+            .child(self.input_box(label_w.map_or(0.0, |w| w + theme::attach_text_gap())))
             .children(vim_label.as_ref().map(|label| {
                 slot(
                     div()
@@ -1394,9 +1388,9 @@ impl Render for Composer {
                         .e2e("span", "vim-mode")
                         .text(label.clone()),
                 )
-                .mr(px(EMOJI_GAP))
+                .mr(px(theme::attach_text_gap()))
             }))
-            .child(slot(emoji).ml(px(if vim_label.is_some() { 0.0 } else { EMOJI_GAP })));
+            .child(slot(emoji).ml(px(if vim_label.is_some() { 0.0 } else { theme::attach_text_gap() })));
         // The buttons sit at the bottom edge whatever the text does, each in a slot of
         // the one-line box's height: centred in a box of one line, and in a wrapped
         // placeholder or long text still beside its last line (#201: centred in the
