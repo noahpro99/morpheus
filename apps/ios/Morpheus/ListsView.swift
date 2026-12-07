@@ -76,6 +76,7 @@ struct ListsView: View {
                 }
             }
         }
+        .background(model.theme.background)
         .onChange(of: page) { _, _ in Haptics.tap() }
     }
 
