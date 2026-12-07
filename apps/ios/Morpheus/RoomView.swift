@@ -181,6 +181,7 @@ struct RoomView: View {
                 .accessibilityIdentifier("room-start")
         case .new:
             Text("New").font(.caption.bold()).foregroundStyle(model.theme.danger)
+                .accessibilityIdentifier("new-messages")
         }
     }
 
