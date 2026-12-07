@@ -294,7 +294,8 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         before = tab
     }
     val haptic = androidx.compose.ui.platform.LocalView.current
-    BoxWithConstraints(modifier.clipToBounds().tracksSidewaysTouches().pointerInput(model, tab) {
+    val scrollWatch = remember { VerticalScrollWatch() }
+    BoxWithConstraints(modifier.clipToBounds().tracksSidewaysTouches().nestedScroll(scrollWatch).pointerInput(model, tab) {
         if (tab == Tab.Profile) return@pointerInput
         val drag = SwipeDrag(haptic)
         var startPlace = 0f
@@ -311,7 +312,7 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
             scope.launch { slide.f.snapTo(0f) }
             slide.dragging = false
         }
-        detectHorizontalDragGestures(
+        detectSidewaysDrags(scrollWatch,
             onDragStart = {
                 if (model.peeking.value || slide.f.value > 0f) endPeek()
                 drag.start()

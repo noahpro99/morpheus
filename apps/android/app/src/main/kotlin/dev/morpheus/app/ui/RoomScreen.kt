@@ -1049,7 +1049,7 @@ private fun Composer(
                         focusedPlaceholderColor = hint, unfocusedPlaceholderColor = hint, focusedLabelColor = hint, unfocusedLabelColor = hint,
                         focusedLeadingIconColor = hint, unfocusedLeadingIconColor = hint, focusedTrailingIconColor = hint, unfocusedTrailingIconColor = hint,
                     ),
-                    contentPadding = PaddingValues(start = Space.xs, end = Space.xs, top = 20.dp, bottom = 10.dp)
+                    contentPadding = PaddingValues(start = Space.xs, end = Space.xs, top = 8.dp, bottom = 8.dp)
                 )
             }
         )
@@ -1160,8 +1160,9 @@ private fun RoomPages(app: AppModel, room: RoomItem, panes: Boolean, isDm: Boole
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
-    Box(Modifier.fillMaxSize().testTag("room-pager").pointerInput(Unit) {
-        detectHorizontalDragGestures(
+    val scrollWatch = remember { VerticalScrollWatch() }
+    Box(Modifier.fillMaxSize().testTag("room-pager").nestedScroll(scrollWatch).pointerInput(Unit) {
+        detectSidewaysDrags(scrollWatch,
             onDragStart = { drag.start(); app.slide.dragging = true },
             onDragEnd = {
                 if (drag.commits(size.width.toFloat())) {

@@ -4,9 +4,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
@@ -15,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.activity.BackEventCompat
@@ -223,12 +228,14 @@ fun SwipeBack(
         pending = 1
         finish(if (side < 0f) -width else width, native)
     }
+    val scrollWatch = remember { VerticalScrollWatch() }
 
     Box(
         modifier
             .onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
+            .nestedScroll(scrollWatch)
             .pointerInput(next != null, leftGoes) {
-                detectHorizontalDragGestures(
+                detectSidewaysDrags(scrollWatch,
                     onDragStart = {
                         gestureActive = true
                         // A touch drag is not the system's back gesture: the next page may show again
@@ -448,6 +455,98 @@ fun Modifier.tracksSidewaysTouches(): Modifier = pointerInput(Unit) {
             }
         } finally {
             SwipeTouch.done()
+        }
+    }
+}
+
+/**
+ * Notes when something under it last scrolled up and down (a drag and the frames of a fling both pass here as nested scrolls): put on the
+ * container with `Modifier.nestedScroll(watch)` and handed to [detectSidewaysDrags] (#815).
+ */
+class VerticalScrollWatch : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+    @Volatile private var last = 0L
+
+    fun scrolling(): Boolean = android.os.SystemClock.uptimeMillis() - last < 200L
+
+    override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+        if (available.y != 0f) last = android.os.SystemClock.uptimeMillis()
+        return androidx.compose.ui.geometry.Offset.Zero
+    }
+
+    override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+        if (consumed.y != 0f) last = android.os.SystemClock.uptimeMillis()
+        return androidx.compose.ui.geometry.Offset.Zero
+    }
+}
+
+/**
+ * [detectHorizontalDragGestures] that also works while something scrolls up and down (#815). A vertical scroll or its fling takes every touch that
+ * lands on it (a new finger stops the fling and the scroller keeps the pointer), so a swipe made then never reached the plain handler, which gives
+ * up on a pointer something else consumed. When [watch] says the content has scrolled within the last moment, this watches the touch in the
+ * initial pass, before the content: the finger going sideways past the touch slop (more sideways than up and down) takes the drag (the scroller is
+ * cancelled, its fling stops) and reports it the same way. Otherwise it is the plain handler, so a slider, a horizontal list or a text selection
+ * still keeps its own drag.
+ */
+suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSidewaysDrags(
+    watch: VerticalScrollWatch,
+    onDragStart: (androidx.compose.ui.geometry.Offset) -> Unit = { },
+    onDragEnd: () -> Unit = { },
+    onDragCancel: () -> Unit = { },
+    onHorizontalDrag: (change: PointerInputChange, dragAmount: Float) -> Unit,
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        if (watch.scrolling() || down.isConsumed) {
+            // (the scroller has the touch already; the moves that follow are taken before it sees them)
+            var total = androidx.compose.ui.geometry.Offset.Zero
+            var started = false
+            var ended = false
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) {
+                    if (!started) {
+                        // A swipe that reaches the app as a down and a lift (its moves were held up by a busy frame) is still a swipe.
+                        val whole = total + change.positionChangeIgnoreConsumed()
+                        if (kotlin.math.abs(whole.x) > viewConfiguration.touchSlop && kotlin.math.abs(whole.x) > kotlin.math.abs(whole.y)) {
+                            started = true
+                            onDragStart(change.position)
+                            onHorizontalDrag(change, whole.x)
+                        }
+                    }
+                    if (started) { change.consume(); ended = true; onDragEnd() }
+                    break
+                }
+                val moved = change.positionChangeIgnoreConsumed()
+                if (!started) {
+                    total += moved
+                    val sideways = kotlin.math.abs(total.x)
+                    val updown = kotlin.math.abs(total.y)
+                    if (sideways > viewConfiguration.touchSlop && sideways > updown) {
+                        started = true
+                        onDragStart(change.position)
+                        change.consume()
+                        onHorizontalDrag(change, total.x)
+                    } else if (updown > viewConfiguration.touchSlop && updown > sideways) {
+                        break
+                    }
+                } else {
+                    change.consume()
+                    onHorizontalDrag(change, moved.x)
+                }
+            }
+            if (started && !ended) onDragCancel()
+            return@awaitEachGesture
+        }
+        var overSlop = 0f
+        val drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+            change.consume()
+            overSlop = over
+        }
+        if (drag != null) {
+            onDragStart(drag.position)
+            onHorizontalDrag(drag, overSlop)
+            if (horizontalDrag(drag.id) { onHorizontalDrag(it, it.positionChange().x); it.consume() }) onDragEnd() else onDragCancel()
         }
     }
 }
