@@ -51,7 +51,7 @@ hsport=${MORPHEUS_EMULATOR_HS_PORT:-8008}
 # A second AVD (anything but `morpheus`) is made on first use, like `just android-avd` makes the first.
 if [ "$avd" != morpheus ] && [ "$stop" = 0 ] && [ ! -d "$HOME/.android/avd/$avd.avd" ]; then
     echo "emulator: creating the AVD $avd"
-    echo no | avdmanager create avd --force -n "$avd" -d pixel_7 -k "system-images;android-34;google_apis;x86_64" >/dev/null
+    echo no | avdmanager create avd --force -n "$avd" -d pixel_7 -k "system-images;android-35;google_apis;x86_64" >/dev/null
     sed -i 's/^hw.ramSize=.*/hw.ramSize=4G/; s/^hw.cpu.ncore=.*/hw.cpu.ncore=8/; s/^vm.heapSize=.*/vm.heapSize=512M/; s/^hw.gpu.enabled=.*/hw.gpu.enabled=yes/; s/^hw.gpu.mode=.*/hw.gpu.mode=host/; s/^hw.keyboard=.*/hw.keyboard=yes/' "$HOME/.android/avd/$avd.avd/config.ini"
 fi
 
