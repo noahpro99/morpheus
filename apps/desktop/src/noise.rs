@@ -850,41 +850,33 @@ pub fn sensitivity(
                 .inset_0(),
         )
         .child(
-            div()
-                .relative()
-                .w_full()
-                .h(px(8.0))
-                .rounded(px(4.0))
-                .bg(theme::fill_input())
-                // The level: green while the gate lets the voice through.
-                .child(
+            crate::menu::slider_track(
+                8.0,
+                div().bg(theme::fill_input()).child(
                     div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
                         .h_full()
                         .w(gpui::relative(at(level)))
-                        .rounded(px(4.0))
                         .bg(if open {
                             rgb(theme::green())
                         } else {
                             rgb(theme::text_faint())
                         }),
-                )
-                // The threshold: a mark on the meter, a knob when it is set by hand.
-                .child(
-                    div()
-                        .absolute()
-                        .top(px(-4.0))
-                        .left(gpui::relative(at(shown_threshold)))
-                        .ml(px(-1.0))
-                        .w(px(2.0))
-                        .h(px(16.0))
-                        .bg(rgb(theme::accent_solid())),
-                )
-                .when(!auto, |d| {
-                    d.child(crate::menu::slider_handle(at(shown_threshold), 2.0))
-                }),
+                ),
+            )
+            // The threshold: a mark on the meter, a knob when it is set by hand.
+            .child(
+                div()
+                    .absolute()
+                    .top(px(-4.0))
+                    .left(gpui::relative(at(shown_threshold)))
+                    .ml(px(-1.0))
+                    .w(px(2.0))
+                    .h(px(16.0))
+                    .bg(rgb(theme::accent_solid())),
+            )
+            .when(!auto, |d| {
+                d.child(crate::menu::slider_handle(at(shown_threshold), 2.0))
+            }),
         )
         .e2e("div", "input-sensitivity")
         .attr("data-auto", auto.to_string())

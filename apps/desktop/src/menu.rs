@@ -736,23 +736,16 @@ fn menu_slider_el(
                         .inset_0(),
                 )
                 .child(
-                    div()
-                        .relative()
-                        .w_full()
-                        .h(px(4.0))
-                        .rounded_full()
-                        .bg(rgba(theme::bg_selected()))
-                        .child(
+                    slider_track(
+                        4.0,
+                        div().bg(rgba(theme::bg_selected())).child(
                             div()
-                                .absolute()
-                                .top_0()
-                                .left_0()
                                 .h_full()
                                 .w(gpui::relative((volume / max).clamp(0.0, 1.0)))
-                                .rounded_full()
                                 .bg(rgb(theme::accent())),
-                        )
-                        .child(slider_handle(volume / max, 4.0)),
+                        ),
+                    )
+                    .child(slider_handle(volume / max, 4.0)),
                 )
                 .e2e("div", &format!("menu-slider {id_prefix}"))
                 .attr("data-value", percent.to_string()),
@@ -776,4 +769,22 @@ pub(crate) fn slider_handle(fraction: f32, top: f32) -> impl IntoElement {
         .border_2()
         .border_color(rgb(theme::accent()))
         .e2e("div", "slider-handle")
+}
+
+/// The track of a slider: `h` px high, fully rounded, with `track` (usually a gradient or
+/// a fill) clipped to those ends.
+pub(crate) fn slider_track(h: f32, track: impl IntoElement) -> gpui::Div {
+    div()
+        .relative()
+        .w_full()
+        .h(px(h))
+        .rounded_full()
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded_full()
+                .overflow_hidden()
+                .child(track),
+        )
 }
