@@ -71,6 +71,7 @@
 ## 4. UI Rules (all platforms)
 - **Contrast**: all text, icons and glyphs on a filled or coloured background (selected buttons, chips, badges, toggles, accent buttons, hover/pressed fills) take their colour from the view-model theme contrast helpers (`on_colour`, `on_accent*`, `contrast`), in every theme, custom accent and transparency setting. Never hardcode a text colour on a fill.
 - **Concentric radii**: anything inside a rounded container is concentric with it. An icon or button at a pill's end is treated as a circle of radius r = size/2 and inset R − r; a rounded shape inside another has radius = outer radius − padding. Use the shared helper, never hand-picked padding.
+- **Escape closes every modal**: every dialog, sheet, popup, popover, menu, picker and overlay closes on Escape (desktop and any hardware keyboard on mobile; Android back does the same), returning focus to where it was. Only the topmost one closes per press. Build modals on the shared modal/sheet components so they get this for free, and add every new one to the Escape e2e test.
 - **Context menus**: every right-click menu (spell-check suggestions included) highlights the hovered item across the menu's full width. New menus use the shared menu-item component and are added to the full-width highlight e2e test.
 
 ## 5. Machine Resources
