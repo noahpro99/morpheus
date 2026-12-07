@@ -96,18 +96,19 @@ fn palette_item(p: &Palette) -> PaletteItem {
     let m = p.material();
     let accent = theme::readable_on(p.accent, p.bg_chat);
     let danger = theme::readable_on(p.danger, p.bg_chat);
+    let argb = |c: u32| if c > 0xFFFFFF { c } else { (c << 8) | 0xFF };
     PaletteItem {
-        background: p.bg_rail,
-        surface: p.bg_chat,
-        raised: p.bg_elevated,
-        text: m.on_surface,
-        muted: m.on_surface_variant,
-        accent,
-        on_accent: theme::on_colour(accent),
-        accent_solid: p.accent_solid,
-        on_accent_solid: p.on_accent_solid(),
-        danger,
-        on_danger: theme::on_colour(danger),
+        background: argb(p.bg_rail),
+        surface: argb(p.bg_chat),
+        raised: argb(p.bg_elevated),
+        text: argb(m.on_surface),
+        muted: argb(m.on_surface_variant),
+        accent: argb(accent),
+        on_accent: argb(theme::on_colour(accent)),
+        accent_solid: argb(p.accent_solid),
+        on_accent_solid: argb(p.on_accent_solid()),
+        danger: argb(danger),
+        on_danger: argb(theme::on_colour(danger)),
         material: material_item(&m),
         is_light: theme::contrast(p.bg_chat, 0x000000) > theme::contrast(p.bg_chat, 0xffffff),
     }
