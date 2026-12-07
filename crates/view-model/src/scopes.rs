@@ -554,37 +554,76 @@ pub mod tests {
     }
 
     #[test]
+    fn muted_rooms_are_not_unread() {
+        let mut r = room("!r:x", "r");
+        r.unread_messages = 3;
+        assert!(scope_has_unread(&[r.clone()], &Scope::Rooms));
+        r.muted = true;
+        assert!(!scope_has_unread(&[r], &Scope::Rooms));
+    }
+
+    /// #778: a rail entry counts every unmuted unread message in its rooms (a room marked unread counts one more) and is red when one of
+    /// them mentions you; a muted room counts nothing; nothing unread, no badge.
+    #[test]
     fn badge_counting_rules() {
         let mut dm = room("!dm:x", "bob");
         dm.is_dm = true;
         dm.unread_messages = 3;
-        
+
         let mut mention = room("!m:x", "carol");
         mention.is_dm = true;
+        // (The SDK may only know the highlight.)
         mention.highlight_count = 1;
-        
+
         let mut muted = room("!muted:x", "muted");
         muted.is_dm = true;
         muted.unread_messages = 5;
+        muted.highlight_count = 2;
         muted.muted = true;
-        
-        let mut invite = room("!i:x", "invite");
-        invite.invited = true;
-        
-        let all = [dm, mention, muted, invite];
-        let views = scope_views(&all);
-        
-        // Scope 0 is DMs.
-        let dm_view = &views[0];
-        assert_eq!(dm_view.scope, Scope::Dms);
-        // dm: 3 unread, 0 highlights
-        // mention: 0 unread (SDK might say 0 if only highlight is known), 1 highlight -> 1 unread, 1 highlight
-        // muted: ignored
-        // invite: 1 unread, 1 highlight
-        // Total: 3 + 1 + 1 = 5 unread.
-        // Highlights: 0 + 1 + 1 = 2 highlights.
-        assert_eq!(dm_view.unread_count, 5);
-        assert_eq!(dm_view.highlights, 2);
+
+        let mut flagged = room("!f:x", "dave");
+        flagged.is_dm = true;
+        flagged.marked_unread = true;
+
+        let views = scope_views(&[dm.clone(), mention.clone(), muted.clone(), flagged.clone()]);
+        let dms = &views[0];
+        assert_eq!(dms.scope, Scope::Dms);
+        // 3 plain + 1 mention + 1 flagged; the muted room's 5 and its mentions are not counted.
+        assert_eq!(dms.unread_count, 5);
+        assert_eq!(dms.highlights, 1);
+
+        // No mention among them: neutral (no highlights), still counted.
+        let views = scope_views(&[dm, flagged]);
+        assert_eq!((views[0].unread_count, views[0].highlights), (4, 0));
+        // Nothing unread, or only muted: no badge.
+        let views = scope_views(&[muted]);
+        assert_eq!((views[0].unread_count, views[0].highlights), (0, 0));
+        assert_eq!(views[1].unread_count, 0);
+    }
+
+    /// #778: the same count for a server: the unread messages of its channels, red when one mentions you.
+    #[test]
+    fn a_server_counts_its_channels_unmuted_unread_messages() {
+        let mut server = room("!s:x", "Projects");
+        server.is_space = true;
+        let mut news = room("!n:x", "news");
+        news.parent_spaces = vec![server.id.clone()];
+        news.unread_messages = 2;
+        let mut quiet = room("!q:x", "quiet");
+        quiet.parent_spaces = vec![server.id.clone()];
+        quiet.unread_messages = 9;
+        quiet.muted = true;
+        server.space_children = vec![news.id.clone(), quiet.id.clone()];
+        let scope = Scope::Space(server.id.clone());
+
+        let views = scope_views(&[server.clone(), news.clone(), quiet.clone()]);
+        let view = views.iter().find(|v| v.scope == scope).expect("the server");
+        assert_eq!((view.unread_count, view.highlights), (2, 0), "plain: counted, neutral");
+
+        news.highlight_count = 1;
+        let views = scope_views(&[server, news, quiet]);
+        let view = views.iter().find(|v| v.scope == scope).expect("the server");
+        assert_eq!((view.unread_count, view.highlights), (2, 1), "a mention: the same count, red");
     }
 
     #[test]
