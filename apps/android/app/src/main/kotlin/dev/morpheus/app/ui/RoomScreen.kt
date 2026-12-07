@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -631,7 +632,9 @@ private fun MessageRow(
         } else {
             Spacer(Modifier.width(Size.avatar))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // The read receipts hang below the content in a box of its own, so the column's 2 dp spacing is not added for them (#773: they take no height).
+        Box(Modifier.weight(1f)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val isCall = message.call != null || message.state?.glyph == "phone"
             if (message.showHeader && !compact && !isCall) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
@@ -860,7 +863,8 @@ private fun MessageRow(
                     }
                 }
             }
-            if (message.readBy.isNotEmpty()) ReadReceipts(message.readBy)
+        }
+        if (message.readBy.isNotEmpty()) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd))
         }
         if (selecting) SelectMark(picked)
         message.shield?.let { MessageShield(it) }
@@ -1228,7 +1232,7 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: 
  * (what a screen reader and the tests read). A tap lists the names, one under the other; another tap folds it.
  */
 @Composable
-private fun ReadReceipts(readers: List<String>) {
+private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier) {
     val names by People.names.collectAsState()
     val avatars by People.avatars.collectAsState()
     val room = LocalProfileRoom.current
@@ -1237,7 +1241,8 @@ private fun ReadReceipts(readers: List<String>) {
     val seen = t("Seen by %{names}", "names" to readers.joinToString(", ") { People.nameOf(it, names) })
     val face = Size.avatarSm
     val shown = readers.take(MAX_FACES)
-    Box(Modifier.fillMaxWidth().height(0.dp), contentAlignment = Alignment.TopEnd) {
+    // No height of its own (the faces hang over the gap below the message, #773), but the faces keep theirs: the space they are measured in has no height limit.
+    Box(modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true), contentAlignment = Alignment.TopEnd) {
         Row(
             Modifier.padding(vertical = 2.dp).clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
             verticalAlignment = Alignment.CenterVertically,
