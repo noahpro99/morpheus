@@ -501,6 +501,8 @@ pub fn inbox(
             }
         }))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        // Nothing under the popup reacts to the pointer (no hover, no tooltip) (#811).
+        .occlude()
         .w(px(320.0))
         .max_h(px(0.7 * f32::from(window.viewport_size().height)))
         .overflow_y_scroll()
