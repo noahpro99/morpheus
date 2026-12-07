@@ -958,7 +958,8 @@ impl SettingsView {
                                         .bg(rgb(theme::accent())),
                                 ),
                         )
-                        .child(crate::menu::slider_handle(volume / max, 3.0)),
+                        .child(crate::menu::slider_handle(volume / max, 3.0))
+                        .e2e("div", "slider-track"),
                     )
                     .e2e("div", &format!("volume-slider {class}"))
                     .attr("data-value", percent.to_string()),
@@ -2158,7 +2159,8 @@ impl SettingsView {
                     )
                     .child(
                         crate::menu::slider_track(6.0, track)
-                            .child(crate::menu::slider_handle(fraction, 3.0)),
+                            .child(crate::menu::slider_handle(fraction, 3.0))
+                            .e2e("div", "slider-track"),
                     )
                     .e2e("div", &format!("hsv-slider {name}"))
                     .attr("data-value", {
@@ -2603,7 +2605,8 @@ impl SettingsView {
                         .child(crate::menu::slider_handle(
                             Glass::fraction_of(drawn, floor),
                             3.0,
-                        )),
+                        ))
+                        .e2e("div", "slider-track"),
                     )
                     .e2e("div", "glass-slider")
                     .attr("data-value", drawn.to_string())
