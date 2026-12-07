@@ -109,8 +109,21 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(quoted, "the reply quotes its message")
 
         longPressMessage(containing: "history 59")
-        app.buttons["\u{1F44D}"].tap()
-        XCTAssertTrue(app.buttons["reaction"].firstMatch.waitForExistence(timeout: 30), "the reaction is a chip under the message")
+        let heart = app.buttons["\u{2764}\u{FE0F}"]
+        print("REACT menu: heart exists=\(heart.exists) hittable=\(heart.exists ? heart.isHittable : false) frame=\(heart.frame) keyboard=\(app.keyboards.count) buttons=\(app.buttons.allElementsBoundByIndex.prefix(12).map(\.label))")
+        heart.tap()
+        Thread.sleep(forTimeInterval: 2)
+        print("REACT after tap: menu gone=\(!app.buttons["Reply"].exists) chips=\(app.buttons.matching(identifier: "reaction").count) buttons=\(app.buttons.allElementsBoundByIndex.prefix(12).map(\.label))")
+        // The context menu can leave the timeline scrolled away from the message (the row it was opened on moves): a person scrolls back
+        // down to the message to see the chip, so the test does too, rather than expecting it in the first screenful.
+        let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\u{2764}\u{FE0F}")).firstMatch
+        for _ in 0..<12 where !chip.exists {
+            app.scrollViews["timeline"].swipeUp()
+        }
+        let shown = chip.waitForExistence(timeout: 30)
+        if !shown { print("REACT chip missing; marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")\nREACT messages: \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.map { $0.label + "@" + String(describing: $0.frame.minY) })") }
+        XCTAssertTrue(shown, "the reaction is a chip under the message")
+        settle(app.staticTexts.matching(identifier: "message").firstMatch)
         try audit(dynamicType: false)
     }
 

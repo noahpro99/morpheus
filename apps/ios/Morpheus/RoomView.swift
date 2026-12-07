@@ -80,7 +80,13 @@ final class RoomModel {
     }
 
     func react(_ eventId: String, _ key: String) async {
-        try? await timeline?.toggleReaction(eventIdOf: eventId, key: key)
+        Marks.mark("react \(key) on \(eventId) asked")
+        do {
+            try await timeline?.toggleReaction(eventIdOf: eventId, key: key)
+            Marks.mark("react returned")
+        } catch {
+            Marks.mark("react failed: \(error)")
+        }
     }
 }
 
@@ -134,6 +140,7 @@ struct RoomView: View {
             }
             .modifier(LoadsWhenNearTheTop(scrolled: $scrolled, typing: composing, rowCount: room.rows.count) { Task { await room.loadOlder() } })
             .coordinateSpace(name: "timeline")
+            .modifier(HardScrollEdges())
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("timeline")
@@ -168,12 +175,14 @@ struct RoomView: View {
         case let .date(label, _):
             Text(label).font(.caption).foregroundStyle(model.theme.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
+                .accessibilityIdentifier("date")
         case .start:
             Text("This is the beginning of the room.").font(.footnote).foregroundStyle(model.theme.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
                 .accessibilityIdentifier("room-start")
         case .new:
             Text("New").font(.caption.bold()).foregroundStyle(model.theme.danger)
+                .accessibilityIdentifier("new-messages")
         }
     }
 
@@ -312,7 +321,9 @@ struct MessageView: View {
             HStack(spacing: 8) {
                 Avatar(name: message.senderName, media: message.senderAvatar, size: 24)
                 Text(message.senderName).font(.subheadline.bold()).foregroundStyle(model.theme.accent)
+                    .accessibilityIdentifier("sender")
                 Text(message.time).font(.caption).foregroundStyle(model.theme.muted)
+                    .accessibilityIdentifier("time")
             }
             .padding(.top, 8)
         }
@@ -340,13 +351,18 @@ struct MessageView: View {
             let shown: String = message.edited ? message.plainText + " (edited)" : message.plainText
             let isNotice = if case .notice = message.body { true } else { false }
             let isEmote = if case .emote = message.body { true } else { false }
-            Text(shown)
-                .foregroundStyle(isNotice ? model.theme.muted : model.theme.text)
-                .italic(isEmote)
+            let faint = isNotice || message.isEvent
+            if !message.lines.isEmpty {
+                RichText(lines: message.lines, suffix: message.edited ? " (edited)" : "", sending: message.sending, faint: faint, italic: isEmote)
+            } else {
+                Text(shown)
+                    .foregroundStyle(faint ? model.theme.muted : model.theme.text)
+                    .italic(isEmote)
                 // The instant local echo is greyed until the server has it (#397).
                 .opacity(message.sending ? 0.5 : 1)
                 .accessibilityValue(message.sending ? "sending" : "sent")
                 .accessibilityIdentifier("message")
+            }
         }
     }
 
@@ -384,7 +400,10 @@ struct MessageView: View {
         if let id = message.eventId {
             Button { actions.reply(message) } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
             ForEach(quick, id: \.self) { key in
-                Button(key) { actions.react(id, key) }
+                Button(key) {
+                    Marks.mark("the menu's \(key) was tapped")
+                    actions.react(id, key)
+                }
             }
             Button { UIPasteboard.general.string = message.plainText } label: { Label("Copy", systemImage: "doc.on.doc") }
             if message.canEdit {
@@ -467,5 +486,17 @@ private struct LoadsWhenNearTheTop: ViewModifier {
             .onChange(of: scrolled) { _, _ in if wantsMore { load() } }
             .onChange(of: typing) { _, _ in if wantsMore { load() } }
             .onChange(of: rowCount) { _, _ in if wantsMore { load() } }
+    }
+}
+
+/// iOS 26 fades what scrolls under a bar (the navigation bar above, the composer below) into a blur, which washes the text under it
+/// out to near-white on the light theme (the contrast audit measured 1.0 to 4.0 there). A hard edge keeps the text drawn in its own colour.
+private struct HardScrollEdges: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .all)
+        } else {
+            content
+        }
     }
 }

@@ -18,14 +18,15 @@ struct Avatar: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                model.theme.accent
+                Circle().fill(model.theme.accentSolid)
                 Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
                     .font(.footnote.bold())
-                    .foregroundStyle(model.theme.onAccent)
+                    .foregroundStyle(model.theme.onAccentSolid)
             }
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .accessibilityIdentifier("avatar")
         .accessibilityHidden(true)
         .task(id: media?.key()) { await load() }
     }

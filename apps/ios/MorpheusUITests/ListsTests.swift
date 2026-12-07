@@ -42,7 +42,11 @@ extension ListsTests {
     func testSignOutReturnsToSignIn() throws {
         signIn()
         app.buttons["account-menu"].tap()
-        app.buttons["Sign out"].tap()
+        // The menu animates open: wait for the item before tapping (a tap before it is there is lost).
+        let signOut = app.buttons["Sign out"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 10), "the Sign out item in the account menu")
+        settle(signOut)
+        signOut.tap()
         XCTAssertTrue(app.textFields["sign-in-username"].waitForExistence(timeout: 30), "back at sign-in")
     }
 }

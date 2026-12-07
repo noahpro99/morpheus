@@ -1,12 +1,13 @@
 import SwiftUI
 
 extension Color {
-    /// A colour of the shared theme, `0xRRGGBB`.
+    /// A colour of the shared theme, `0xRRGGBBAA`.
     init(rgb: UInt32) {
         self.init(
-            red: Double((rgb >> 16) & 0xFF) / 255,
-            green: Double((rgb >> 8) & 0xFF) / 255,
-            blue: Double(rgb & 0xFF) / 255
+            red: Double((rgb >> 24) & 0xFF) / 255,
+            green: Double((rgb >> 16) & 0xFF) / 255,
+            blue: Double((rgb >> 8) & 0xFF) / 255,
+            opacity: Double(rgb & 0xFF) / 255
         )
     }
 }
@@ -14,15 +15,17 @@ extension Color {
 /// The colours a screen draws with: the core's palette (view-model `theme`), never made up here.
 /// Text on a fill uses the core's `on_*` colours.
 struct Theme {
-    var background = Color(rgb: 0x1E1F22)
-    var surface = Color(rgb: 0x313338)
-    var raised = Color(rgb: 0x2B2D31)
-    var text = Color.primary
-    var muted = Color.secondary
-    var accent = Color.accentColor
-    var onAccent = Color.white
-    var danger = Color.red
-    var onDanger = Color.white
+    var background = Color(rgb: 0x1E1F22FF)
+    var surface = Color(rgb: 0x313338FF)
+    var raised = Color(rgb: 0x2B2D31FF)
+    var text = Color(rgb: 0xE6E8EEFF)
+    var muted = Color(rgb: 0x8A90A2FF)
+    var accent = Color(rgb: 0x7C8CFFFF)
+    var onAccent = Color(rgb: 0xFFFFFFFF)
+    var accentSolid = Color(rgb: 0x4B5CE6FF)
+    var onAccentSolid = Color(rgb: 0xFFFFFFFF)
+    var danger = Color(rgb: 0xFF6B6BFF)
+    var onDanger = Color(rgb: 0xFFFFFFFF)
 
     init() {}
 
@@ -34,6 +37,8 @@ struct Theme {
         muted = Color(rgb: palette.muted)
         accent = Color(rgb: palette.accent)
         onAccent = Color(rgb: palette.onAccent)
+        accentSolid = Color(rgb: palette.accentSolid)
+        onAccentSolid = Color(rgb: palette.onAccentSolid)
         danger = Color(rgb: palette.danger)
         onDanger = Color(rgb: palette.onDanger)
     }

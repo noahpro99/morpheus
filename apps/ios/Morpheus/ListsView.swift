@@ -30,12 +30,10 @@ struct ListsView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
-                    let across = drag.translation.width
-                    guard abs(across) > abs(drag.translation.height) * 2 else { return }
+                .accessibilityIdentifier("lists")
+                .modifier(ListsSwipeGesture(active: path.isEmpty) { across in
                     withAnimation { page = across < 0 ? .servers : .dms }
                 })
-                .accessibilityIdentifier("lists")
                 VStack(spacing: 8) {
                     Picker("List", selection: $page) {
                         ForEach(ListPage.allCases) { Text($0.rawValue).tag($0) }
@@ -55,7 +53,7 @@ struct ListsView: View {
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-                .background(model.theme.background)
+                .background(model.theme.surface)
             }
             .navigationTitle(page.rawValue)
             .navigationBarTitleDisplayMode(.inline)
@@ -79,6 +77,7 @@ struct ListsView: View {
                 }
             }
         }
+        .background(model.theme.surface)
         .onChange(of: page) { _, _ in Haptics.tap() }
     }
 
@@ -89,7 +88,7 @@ struct ListsView: View {
     private var dmList: some View {
         BottomList {
             ForEach(model.directMessages.filter { matches($0.name) }, id: \.id) { room in
-                RoomRow(room: room) { path.append(.room(id: room.id, name: room.name)) }
+                RoomRow(room: room)
             }
         } empty: {
             "No direct messages yet"
@@ -99,7 +98,7 @@ struct ListsView: View {
     private var serverList: some View {
         BottomList {
             ForEach(model.servers.filter { matches($0.title) }, id: \.key) { server in
-                Button { path.append(.server(key: server.key)) } label: {
+                NavigationLink(value: Route.server(key: server.key)) {
                     HStack {
                         Image(systemName: "square.grid.2x2.fill").foregroundStyle(model.theme.accent)
                             .accessibilityHidden(true)
@@ -132,27 +131,24 @@ struct BottomList<Content: View>: View {
 
     var body: some View {
         // Rows rest at the bottom, where the thumb is: the content is at least as tall as the screen and starts with a spacer.
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    LazyVStack(alignment: .leading, spacing: 0) { content }
-                        .padding(.horizontal)
-                }
-                .frame(minHeight: geometry.size.height)
+        ScrollView {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LazyVStack(alignment: .leading, spacing: 0) { content }
+                    .padding(.horizontal)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
         }
+        .scrollBounceBehavior(.basedOnSize)
         .background(model.theme.surface)
     }
 }
 
 struct RoomRow: View {
     let room: RoomItem
-    let open: () -> Void
 
     var body: some View {
-        Button(action: open) { RoomRowContent(room: room) }
+        NavigationLink(value: Route.room(id: room.id, name: room.name)) { RoomRowContent(room: room) }
             .accessibilityIdentifier("room-\(room.name)")
     }
 }
@@ -213,5 +209,23 @@ struct ChannelsView: View {
         .navigationTitle(scope?.title ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("channels")
+    }
+}
+
+private struct ListsSwipeGesture: ViewModifier {
+    let active: Bool
+    let action: (CGFloat) -> Void
+
+    func body(content: Content) -> some View {
+        if active {
+            content
+                .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
+                    let across = drag.translation.width
+                    guard abs(across) > abs(drag.translation.height) * 2 else { return }
+                    action(across)
+                })
+        } else {
+            content
+        }
     }
 }

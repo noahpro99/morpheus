@@ -30,9 +30,14 @@ pub struct PaletteItem {
     pub raised: u32,
     pub text: u32,
     pub muted: u32,
+    /// The accent colour for text (mentions, links).
     pub accent: u32,
     /// Text on the accent.
     pub on_accent: u32,
+    /// The accent colour for fills (buttons, avatars).
+    pub accent_solid: u32,
+    /// Text on the accent fill.
+    pub on_accent_solid: u32,
     pub danger: u32,
     /// Text on the danger colour (a mention pill, an unread badge).
     pub on_danger: u32,
@@ -88,17 +93,23 @@ pub fn on_colour(rgb: u32) -> u32 {
 }
 
 fn palette_item(p: &Palette) -> PaletteItem {
+    let m = p.material();
+    let accent = theme::readable_on(p.accent, p.bg_chat);
+    let danger = theme::readable_on(p.danger, p.bg_chat);
+    let rgba = |c: u32| (c << 8) | 0xFF;
     PaletteItem {
-        background: p.bg_rail,
-        surface: p.bg_chat,
-        raised: p.bg_elevated,
-        text: p.text,
-        muted: p.text_muted,
-        accent: p.accent_solid,
-        on_accent: p.on_accent_solid(),
-        danger: p.danger,
-        on_danger: p.on_danger(),
-        material: material_item(&p.material()),
+        background: rgba(p.bg_rail),
+        surface: rgba(p.bg_chat),
+        raised: rgba(p.bg_elevated),
+        text: rgba(m.on_surface),
+        muted: rgba(m.on_surface_variant),
+        accent: rgba(accent),
+        on_accent: rgba(theme::on_colour(accent)),
+        accent_solid: rgba(p.accent_solid),
+        on_accent_solid: rgba(p.on_accent_solid()),
+        danger: rgba(danger),
+        on_danger: rgba(theme::on_colour(danger)),
+        material: material_item(&m),
         is_light: theme::contrast(p.bg_chat, 0x000000) > theme::contrast(p.bg_chat, 0xffffff),
     }
 }
@@ -142,40 +153,41 @@ pub struct MaterialItem {
 }
 
 fn material_item(m: &theme::MaterialScheme) -> MaterialItem {
+    let rgba = |c: u32| (c << 8) | 0xFF;
     MaterialItem {
-        primary: m.primary,
-        on_primary: m.on_primary,
-        primary_container: m.primary_container,
-        on_primary_container: m.on_primary_container,
-        secondary: m.secondary,
-        on_secondary: m.on_secondary,
-        secondary_container: m.secondary_container,
-        on_secondary_container: m.on_secondary_container,
-        tertiary: m.tertiary,
-        on_tertiary: m.on_tertiary,
-        tertiary_container: m.tertiary_container,
-        on_tertiary_container: m.on_tertiary_container,
-        error: m.error,
-        on_error: m.on_error,
-        error_container: m.error_container,
-        on_error_container: m.on_error_container,
-        background: m.background,
-        on_background: m.on_background,
-        surface: m.surface,
-        on_surface: m.on_surface,
-        surface_variant: m.surface_variant,
-        on_surface_variant: m.on_surface_variant,
-        surface_container_lowest: m.surface_container_lowest,
-        surface_container_low: m.surface_container_low,
-        surface_container: m.surface_container,
-        surface_container_high: m.surface_container_high,
-        surface_container_highest: m.surface_container_highest,
-        inverse_surface: m.inverse_surface,
-        inverse_on_surface: m.inverse_on_surface,
-        inverse_primary: m.inverse_primary,
-        outline: m.outline,
-        outline_variant: m.outline_variant,
-        scrim: m.scrim,
+        primary: rgba(m.primary),
+        on_primary: rgba(m.on_primary),
+        primary_container: rgba(m.primary_container),
+        on_primary_container: rgba(m.on_primary_container),
+        secondary: rgba(m.secondary),
+        on_secondary: rgba(m.on_secondary),
+        secondary_container: rgba(m.secondary_container),
+        on_secondary_container: rgba(m.on_secondary_container),
+        tertiary: rgba(m.tertiary),
+        on_tertiary: rgba(m.on_tertiary),
+        tertiary_container: rgba(m.tertiary_container),
+        on_tertiary_container: rgba(m.on_tertiary_container),
+        error: rgba(m.error),
+        on_error: rgba(m.on_error),
+        error_container: rgba(m.error_container),
+        on_error_container: rgba(m.on_error_container),
+        background: rgba(m.background),
+        on_background: rgba(m.on_background),
+        surface: rgba(m.surface),
+        on_surface: rgba(m.on_surface),
+        surface_variant: rgba(m.surface_variant),
+        on_surface_variant: rgba(m.on_surface_variant),
+        surface_container_lowest: rgba(m.surface_container_lowest),
+        surface_container_low: rgba(m.surface_container_low),
+        surface_container: rgba(m.surface_container),
+        surface_container_high: rgba(m.surface_container_high),
+        surface_container_highest: rgba(m.surface_container_highest),
+        inverse_surface: rgba(m.inverse_surface),
+        inverse_on_surface: rgba(m.inverse_on_surface),
+        inverse_primary: rgba(m.inverse_primary),
+        outline: rgba(m.outline),
+        outline_variant: rgba(m.outline_variant),
+        scrim: rgba(m.scrim),
     }
 }
 
