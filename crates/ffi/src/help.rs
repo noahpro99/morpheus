@@ -12,6 +12,8 @@ pub struct HelpInfo {
     pub version_line: String,
     /// This version's release notes on the web.
     pub release_page: String,
+    /// The Morpheus space (the "Get help" button opens it in the app).
+    pub space_link: String,
 }
 
 /// A newer release, as the notice words it.
@@ -26,7 +28,7 @@ pub struct UpdateOffer {
 
 #[uniffi::export]
 pub fn help_info() -> HelpInfo {
-    HelpInfo { version_line: settings::version_line(), release_page: release_notes::release_page(about::VERSION) }
+    HelpInfo { version_line: settings::version_line(), release_page: release_notes::release_page(about::VERSION), space_link: about::HELP_SPACE_LINK.to_owned() }
 }
 
 impl Morpheus {

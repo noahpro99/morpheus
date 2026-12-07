@@ -3,6 +3,9 @@
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The Morpheus community space (the link morpheuschat.org uses): the Help page's "Get help" button opens it in the app (#795).
+pub const HELP_SPACE_LINK: &str = "https://matrix.to/#/!EGhOl0Z36LRifhxeD23Fej5nlZNuS3bJm1u654NkWdc?via=matrix.org";
+
 /// The projects a user would recognise, ahead of the full crate list.
 pub const HEADLINERS: [(&str, &str); 5] = [
     (
@@ -59,6 +62,12 @@ mod tests {
     fn crates_come_from_the_lockfile_without_our_own() {
         let lock = "[[package]]\nname = \"morpheus-core\"\nversion = \"0.1.4\"\n\n[[package]]\nname = \"tokio\"\nversion = \"1.40.0\"\nsource = \"registry\"\n";
         assert_eq!(crates_in(lock), [("tokio", "1.40.0")]);
+    }
+
+    #[test]
+    fn the_help_space_is_a_matrix_to_link_to_a_room_id_with_a_server() {
+        assert!(HELP_SPACE_LINK.starts_with("https://matrix.to/#/!"));
+        assert!(HELP_SPACE_LINK.contains("?via="));
     }
 
     #[test]

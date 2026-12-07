@@ -842,6 +842,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** Open a Matrix link (matrix.to or matrix:): a person, a chat I am in, or a preview of a room with Join or Ask to join. Returns false when `url` is not one. */
     fun openMatrixLink(url: String): Boolean {
         if (_screen.value !is Screen.SignedIn || !morpheus.isMatrixLink(url)) return false
+        AppState.lastMatrixLink = url
         viewModelScope.launch {
             try {
                 val target = morpheus.resolveLink(url)
@@ -851,7 +852,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
                     "room" -> openRoomWhenKnown(target.id)
                     "preview" -> { _linkPreview.value = target; openPage(PageRequest("link-preview", target.id)) }
                 }
-            } catch (e: Exception) { _error.value = e.sentence() }
+            } catch (e: Exception) { _error.value = e.sentence(); dev.morpheus.app.ui.Toasts.say(e.sentence(), "link-error", long = true) }
         }
         return true
     }
@@ -1308,6 +1309,9 @@ object AppState {
 
     @Volatile
     var screen: String = "loading"
+
+    /** The last matrix.to or matrix: link the app opened itself (for the tests: it was handled in the app, not handed to a browser). */
+    @Volatile var lastMatrixLink: String? = null
 
     /** The Material 3 colour scheme in use as (role, fill, foreground) ARGB, and where it came from (`palette` or `dynamic`): the debug bridge reports them. */
     @Volatile
