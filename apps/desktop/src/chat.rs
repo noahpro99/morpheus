@@ -117,93 +117,10 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             // button, as tall as the bar and with a hover background, as in
             // Discord: any of it opens the room's menu, under the name.
             let head_colour = bar_colour(shell, "room-head", theme::text_muted());
-            // The lock state (#518): a lock when encrypted, an open lock when not,
-            // where Discord has the #; a DM keeps its picture and gets it by the name.
-            let lock_el = || {
-                let tip = if room.is_encrypted {
-                    ts("Encrypted")
-                } else {
-                    ts("Not encrypted")
-                };
-                div()
-                    .flex()
-                    .items_center()
-                    .child(
-                        icon(
-                            if room.is_encrypted {
-                                "lock"
-                            } else {
-                                "lock-open"
-                            },
-                            18.0,
-                        )
-                        .text_color(rgb(head_colour)),
-                    )
-                    .e2e(
-                        "span",
-                        if room.is_encrypted {
-                            "room-lock on"
-                        } else {
-                            "room-lock off"
-                        },
-                    )
-                    .attr("title", tip)
-            };
-            let icon_el = if room.is_dm {
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(avatar(shell.picture(&room.avatar, 24), &title, 24.0, None))
-                    .child(lock_el())
-                    .into_any_element()
-            } else {
-                lock_el().into_any_element()
-            };
-            let anchor = shell.title_bounds.clone();
-            let menu_room = room.clone();
-            header = header.child(
-                div()
-                    .id("room-head")
-                    .h(px(32.0))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(8.0))
-                    .px(px(10.0))
-                    .rounded(px(theme::RADIUS_SM))
-                    .cursor_pointer()
-                    .text_color(rgb(head_colour))
-                    .on_hover(bar_hover(cx, "room-head"))
-                    .child(icon_el)
-                    .child(
-                        div()
-                            .relative()
-                            .font_weight(FontWeight::BOLD)
-                            .child(title.clone())
-                            .child(
-                                gpui::canvas(
-                                    {
-                                        let anchor = anchor.clone();
-                                        move |bounds, _, _| anchor.set(bounds)
-                                    },
-                                    |_, _, _, _| {},
-                                )
-                                .absolute()
-                                .size_full(),
-                            )
-                            .e2e("h2", "room-title")
-                            .text(title.clone()),
-                    )
-                    .on_click(cx.listener(move |this, _: &gpui::ClickEvent, _, cx| {
-                        let b = anchor.get();
-                        let at = gpui::point(b.origin.x, b.origin.y + b.size.height + px(2.0));
-                        this.open_room_menu(menu_room.clone(), at, cx)
-                    }))
-                    .e2e("button", "ghost room-head")
-                    .attr("data-color", format!("{head_colour:06x}"))
-                    .attr("data-bg", ""),
-            );
+            // A DM keeps its picture in the name button; the lock (#518, #788) is its own button before it.
+            let icon_el = room
+                .is_dm
+                .then(|| avatar(shell.picture(&room.avatar, 24), &title, 24.0, None).into_any_element());
             let lock_colour = bar_colour(shell, "e2e-badge", theme::text_muted());
             header = header.child(
                 div()
@@ -232,6 +149,11 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                         )
                         .text_color(rgb(lock_colour)),
                     )
+                    .tip(if room.is_encrypted {
+                        ts("End-to-end encrypted")
+                    } else {
+                        ts("Not encrypted")
+                    })
                     .e2e(
                         "button",
                         if room.is_encrypted {
@@ -249,6 +171,50 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                         },
                     )
                     .attr("data-color", format!("{lock_colour:06x}"))
+                    .attr("data-bg", ""),
+            );
+            let anchor = shell.title_bounds.clone();
+            let menu_room = room.clone();
+            header = header.child(
+                div()
+                    .id("room-head")
+                    .h(px(32.0))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(8.0))
+                    .px(px(10.0))
+                    .rounded(px(theme::RADIUS_SM))
+                    .cursor_pointer()
+                    .text_color(rgb(head_colour))
+                    .on_hover(bar_hover(cx, "room-head"))
+                    .children(icon_el)
+                    .child(
+                        div()
+                            .relative()
+                            .font_weight(FontWeight::BOLD)
+                            .child(title.clone())
+                            .child(
+                                gpui::canvas(
+                                    {
+                                        let anchor = anchor.clone();
+                                        move |bounds, _, _| anchor.set(bounds)
+                                    },
+                                    |_, _, _, _| {},
+                                )
+                                .absolute()
+                                .size_full(),
+                            )
+                            .e2e("h2", "room-title")
+                            .text(title.clone()),
+                    )
+                    .on_click(cx.listener(move |this, _: &gpui::ClickEvent, _, cx| {
+                        let b = anchor.get();
+                        let at = gpui::point(b.origin.x, b.origin.y + b.size.height + px(2.0));
+                        this.open_room_menu(menu_room.clone(), at, cx)
+                    }))
+                    .e2e("button", "ghost room-head")
+                    .attr("data-color", format!("{head_colour:06x}"))
                     .attr("data-bg", ""),
             );
             let topic_el = room.topic.clone().map(|topic| {
