@@ -42,7 +42,6 @@ pub struct Login {
     /// An account already on this device (added another from its menu).
     stored: Option<String>,
     scroll: gpui::ScrollHandle,
-    qr_mode: bool,
     qr_state: Option<DesktopQrState>,
     qr_task: Option<Task<()>>,
     /// Where the typed check code (MSC4108) goes while a QR sign-in waits for it.
@@ -88,7 +87,6 @@ impl Login {
             busy: None,
             stored: None,
             scroll: gpui::ScrollHandle::new(),
-            qr_mode: false,
             qr_state: None,
             qr_task: None,
             qr_check_tx: None,
@@ -96,22 +94,9 @@ impl Login {
             password_open: false,
         };
         this.probe(cx);
+        this.start_qr(cx);
         this.load_stored(cx);
         this
-    }
-
-    pub fn set_qr_mode(&mut self, qr_mode: bool, cx: &mut Context<Self>) {
-        if self.qr_mode == qr_mode {
-            return;
-        }
-        self.qr_mode = qr_mode;
-        if qr_mode {
-            self.start_qr(cx);
-        } else {
-            self.qr_task = None;
-            self.qr_state = None;
-        }
-        cx.notify();
     }
 
     /// The person typed the check code the other device shows: it goes to the waiting QR sign-in.
@@ -127,9 +112,15 @@ impl Login {
         cx.notify();
     }
 
+    /// Show the QR code for the typed homeserver (#745, #812): always, beside the form. A server that cannot do it (no OAuth) leaves a note instead.
     pub fn start_qr(&mut self, cx: &mut Context<Self>) {
         self.qr_state = None;
-        self.error = None;
+        self.qr_task = None;
+        if self.homeserver.read(cx).text().trim().is_empty() {
+            self.qr_state = Some(DesktopQrState::Error(String::new()));
+            cx.notify();
+            return;
+        }
         let (future, mut rx, check_tx) = self
             .core
             .start_desktop_qr_login(self.homeserver.read(cx).text());
@@ -143,9 +134,6 @@ impl Login {
                         match msg {
                             Some(state) => {
                                 let alive = this.update(cx, |this, cx| {
-                                    if let DesktopQrState::Error(err) = &state {
-                                        this.error = Some(err.clone());
-                                    }
                                     this.qr_state = Some(state);
                                     cx.notify();
                                 }).is_ok();
@@ -166,7 +154,9 @@ impl Login {
                                     cx.emit(SignedIn(session));
                                 }
                                 Err(err) => {
-                                    this.error = Some(err.to_string());
+                                    if !matches!(this.qr_state, Some(DesktopQrState::Error(_))) {
+                                        this.qr_state = Some(DesktopQrState::Error(err.to_string()));
+                                    }
                                 }
                             }
                             cx.notify();
@@ -226,15 +216,22 @@ impl Login {
 
     fn homeserver_typed(&mut self, cx: &mut Context<Self>) {
         self.typed += 1;
+        // A different server: its flows are unknown until it answers, and the screen shows the single sign-on layout meanwhile (#812),
+        // not the previous server's fields.
+        if self.homeserver.read(cx).value() != self.probed {
+            self.flows = None;
+            cx.notify();
+        }
         let stamp = self.typed;
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PROBE_DEBOUNCE).await;
             this.update(cx, |this, cx| {
                 let value = this.homeserver.read(cx).value().to_owned();
-                if this.typed == stamp && this.probed != value {
+                if this.typed == stamp && (this.probed != value || this.flows.is_none()) {
+                    let changed = this.probed != value;
                     this.probed = value;
                     this.probe(cx);
-                    if this.qr_mode {
+                    if changed {
                         this.start_qr(cx);
                     }
                 }
@@ -285,7 +282,9 @@ impl Login {
 
     /// Pick a server pill: it fills the homeserver input and the server is asked for its sign-in options.
     fn pick_server(&mut self, server: &str, cx: &mut Context<Self>) {
-        self.homeserver.update(cx, |input, cx| input.set_value(server, cx));
+        // Clicking the selected pill again deselects it (#812).
+        let value = crate::view_model::sign_in::pill_clicked(self.homeserver.read(cx).value(), server);
+        self.homeserver.update(cx, |input, cx| input.set_value(&value, cx));
         self.password_open = false;
         self.error = None;
         self.homeserver_typed(cx);
@@ -320,7 +319,7 @@ impl Login {
     }
 
     fn sso(&mut self, cx: &mut Context<Self>) {
-        if self.busy.is_some() {
+        if self.busy.is_some() || self.flows.is_none() {
             return;
         }
         self.busy = Some(ts("Finish signing in in your browser…"));
@@ -355,12 +354,20 @@ impl Login {
 }
 
 fn button(label: impl Into<SharedString>, primary: bool, busy: bool) -> gpui::Stateful<gpui::Div> {
+    button_with_icon(label, None, primary, busy)
+}
+
+/// [`button`] with a glyph (a name of `icons`) before its label (#812); it takes the label's colour, so it keeps its contrast on the fill.
+fn button_with_icon(label: impl Into<SharedString>, glyph: Option<&str>, primary: bool, busy: bool) -> gpui::Stateful<gpui::Div> {
     let label: SharedString = label.into();
     let shown: SharedString = t(&label).into();
     div()
         .id(label.clone())
         .flex()
+        .flex_row()
+        .items_center()
         .justify_center()
+        .gap(px(8.0))
         .p(px(12.0))
         .rounded(px(theme::RADIUS))
         .font_weight(FontWeight::SEMIBOLD)
@@ -371,6 +378,7 @@ fn button(label: impl Into<SharedString>, primary: bool, busy: bool) -> gpui::St
         } else {
             theme::bg_input()
         }))
+        .children(glyph.map(|glyph| icons::icon_inherit(glyph, 16.0)))
         .child(shown)
         .tabbable()
 }
@@ -382,6 +390,10 @@ fn server_pills(selected: Option<usize>, cx: &mut Context<Login>) -> impl IntoEl
         let chosen = selected == Some(i);
         let pill = div()
             .id(("server-pill", i))
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(6.0))
             .px(px(12.0))
             .py(px(6.0))
             .rounded_full()
@@ -390,6 +402,7 @@ fn server_pills(selected: Option<usize>, cx: &mut Context<Login>) -> impl IntoEl
             .cursor_pointer()
             .bg(rgb(if chosen { theme::accent_solid() } else { theme::bg_input() }))
             .text_color(rgb(if chosen { theme::on_accent_solid() } else { theme::text_muted() }))
+            .child(icons::icon_inherit("globe", 14.0))
             .child(*server)
             .on_click(cx.listener(move |this, _, _, cx| this.pick_server(server, cx)))
             .tabbable()
@@ -401,7 +414,24 @@ fn server_pills(selected: Option<usize>, cx: &mut Context<Login>) -> impl IntoEl
     row
 }
 
-fn label(text: &str, field: Entity<TextInput>) -> impl IntoElement {
+/// The caption under the QR code, with the QR glyph (#812).
+fn qr_caption() -> impl IntoElement {
+    let text = t("Scan with your Morpheus phone app");
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(px(8.0))
+        .text_color(rgb(theme::text_muted()))
+        .text_size(px(0.9 * theme::REM))
+        .child(icons::icon("qr-code", 18.0))
+        .child(text.clone())
+        .e2e("p", "qr-caption")
+        .text(text)
+}
+
+/// A labelled field with its glyph (#812) before the box; `class` tags the row for tests.
+fn label(text: &str, glyph: &str, class: &str, field: Entity<TextInput>) -> impl IntoElement {
     let text = t(text);
     let text = text.as_str();
     div()
@@ -417,12 +447,15 @@ fn label(text: &str, field: Entity<TextInput>) -> impl IntoElement {
             div()
                 .w_full()
                 .flex()
-                .flex_col()
+                .flex_row()
+                .items_center()
+                .gap(px(10.0))
                 .text_size(px(theme::REM))
                 .text_color(rgb(theme::text()))
-                .child(field),
+                .child(icons::icon(glyph, 18.0))
+                .child(div().flex_1().child(field)),
         )
-        .e2e("label", "")
+        .e2e("label", class)
         .text(text)
 }
 
@@ -439,48 +472,6 @@ impl Render for Login {
         };
         let probing = self.flows.is_none();
         let busy = self.busy.is_some();
-
-        let mode_tab = |label: String, active: bool, id: &'static str| {
-            div()
-                .id(id)
-                .flex_1()
-                .flex()
-                .justify_center()
-                .py(px(8.0))
-                .rounded(px(theme::RADIUS))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(0.875 * theme::REM))
-                .cursor_pointer()
-                .when(active, |d| {
-                    d.bg(rgb(theme::accent_solid()))
-                        .text_color(rgb(theme::on_accent_solid()))
-                })
-                .when(!active, |d| {
-                    d.bg(rgb(theme::bg_input()))
-                        .text_color(rgb(theme::text_muted()))
-                })
-                .tabbable()
-                .child(label)
-        };
-
-        let mode_toggle = div()
-            .flex()
-            .flex_row()
-            .gap(px(8.0))
-            .w_full()
-            .child(
-                mode_tab(t("Password"), !self.qr_mode, "tab-password")
-                    .on_click(cx.listener(|this, _, _, cx| this.set_qr_mode(false, cx)))
-                    .e2e("button", "tab tab-password")
-                    .text(t("Password")),
-            )
-            .child(
-                mode_tab(t("QR Code"), self.qr_mode, "tab-qr")
-                    .on_click(cx.listener(|this, _, _, cx| this.set_qr_mode(true, cx)))
-                    .e2e("button", "tab tab-qr")
-                    .text(t("QR Code")),
-            );
-
         let mut form = div()
             .w(px(420.0))
             .p(px(32.0))
@@ -518,19 +509,35 @@ impl Render for Login {
                     .e2e("p", "muted")
                     .text(t("Sign in to your Matrix account")),
             )
-            .child(mode_toggle)
-            .child(label("Homeserver", self.homeserver.clone()))
+            .child(label("Homeserver", "globe", "field-homeserver", self.homeserver.clone()))
             .child(server_pills(
                 crate::view_model::sign_in::selected_server(self.homeserver.read(cx).value()),
                 cx,
             ));
-        let shown = crate::view_model::sign_in::layout(flows.password, flows.sso, self.password_open);
-        if shown.password_fields && !self.qr_mode {
+        // Until the server's flows are known the single sign-on layout shows, never the password fields (#812).
+        let known = self.flows.as_ref().map(|found| match found {
+            Ok(found) => (found.password, found.sso),
+            Err(_) => (true, false),
+        });
+        let server = self.homeserver.read(cx).value().to_owned();
+        let shown = crate::view_model::sign_in::flows_layout(&server, known, self.password_open);
+        if shown.password_fields {
             form = form
-                .child(label("Username or email", self.username.clone()))
-                .child(label("Password", self.password.clone()));
+                .child(label("Username or email", "user", "field-username", self.username.clone()))
+                .child(label("Password", "lock", "field-password", self.password.clone()));
         }
-        if self.qr_mode {
+        // The QR code (#745), always beside the form (below it when the window is narrow); a server without QR sign-in says so.
+        let mut qr_card = div()
+            .w(px(320.0))
+            .p(px(32.0))
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .gap(px(16.0))
+            .rounded(px(16.0))
+            .bg(theme::fill_sidebar());
+        {
             let qr_section = match &self.qr_state {
                 Some(DesktopQrState::QrReady {
                     width,
@@ -599,12 +606,7 @@ impl Render for Login {
                                 .attr("data-bytes", qr_hex),
                         )
                         .child(
-                            div()
-                                .text_color(rgb(theme::text_muted()))
-                                .text_size(px(0.9 * theme::REM))
-                                .child(t("Scan with your Morpheus phone app"))
-                                .e2e("p", "qr-caption")
-                                .text(t("Scan with your Morpheus phone app")),
+                            qr_caption(),
                         );
                     if !check_code.is_empty() {
                         section = section.child(
@@ -659,7 +661,7 @@ impl Render for Login {
                     .items_center()
                     .gap(px(12.0))
                     .my(px(16.0))
-                    .child(label("Enter the code shown on your other device", self.check_code.clone()))
+                    .child(label("Enter the code shown on your other device", "key", "field-check-code", self.check_code.clone()))
                     .e2e("div", "qr-check-code-entry")
                     .into_any_element(),
                 Some(DesktopQrState::Done) => div()
@@ -685,6 +687,19 @@ impl Render for Login {
                     .items_center()
                     .gap(px(8.0))
                     .my(px(12.0))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(8.0))
+                            .text_color(rgb(theme::text_muted()))
+                            .text_size(px(0.9 * theme::REM))
+                            .child(icons::icon("qr-code", 18.0))
+                            .child(t("QR sign-in is not available on this server"))
+                            .e2e("p", "qr-unavailable")
+                            .text(t("QR sign-in is not available on this server")),
+                    )
                     .child(
                         button("Try again", true, false)
                             .on_click(cx.listener(|this, _, _, cx| this.start_qr(cx)))
@@ -717,16 +732,11 @@ impl Render for Login {
                             .e2e("card", "qr-code-placeholder"),
                     )
                     .child(
-                        div()
-                            .text_color(rgb(theme::text_muted()))
-                            .text_size(px(0.9 * theme::REM))
-                            .child(t("Scan with your Morpheus phone app"))
-                            .e2e("p", "qr-caption")
-                            .text(t("Scan with your Morpheus phone app")),
+                        qr_caption(),
                     )
                     .into_any_element(),
             };
-            form = form.child(qr_section);
+            qr_card = qr_card.child(qr_section);
         }
         let message = self.error.clone().or(probe_error).map(|m| t(&m));
         if let Some(message) = message {
@@ -750,16 +760,17 @@ impl Render for Login {
             );
         }
         // Single sign-on is the one primary button when the server offers it (#768); the password row and fields follow it.
-        if shown.sso_button && !self.qr_mode {
+        if shown.sso_button {
             form = form.child(
-                button("Single sign-on", true, busy)
+                button_with_icon("Single sign-on", Some("key"), true, busy || shown.sso_loading)
                     .on_click(cx.listener(|this, _, _, cx| this.sso(cx)))
                     .e2e("button", "primary sso")
                     .attr("type", "button")
+                    .attr("disabled", (busy || shown.sso_loading).to_string())
                     .text(t("Single sign-on")),
             );
         }
-        if shown.password_toggle && !self.qr_mode {
+        if shown.password_toggle {
             let open = self.password_open;
             form = form.child(
                 div()
@@ -772,6 +783,7 @@ impl Render for Login {
                     .py(px(6.0))
                     .cursor_pointer()
                     .text_color(rgb(theme::text_muted()))
+                    .child(icons::icon("user", 14.0))
                     .child(t("Use username and password"))
                     .child(icons::icon(if open { "chevron-up" } else { "chevron-down" }, 14.0))
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -784,7 +796,7 @@ impl Render for Login {
                     .text(t("Use username and password")),
             );
         }
-        if shown.password_fields && !self.qr_mode {
+        if shown.password_fields {
             form = form.child(
                 button("Sign in", !shown.sso_button, busy)
                     .mt(px(8.0))
@@ -796,7 +808,7 @@ impl Render for Login {
             );
             // Registration on this server (#768); a server with it off says so when this is pressed.
             form = form.child(
-                button("Create account", false, busy)
+                button_with_icon("Create account", Some("user-plus"), false, busy)
                     .on_click(cx.listener(|this, _, _, cx| this.create_account(cx)))
                     .e2e("button", "secondary create-account")
                     .attr("type", "button")
@@ -813,7 +825,7 @@ impl Render for Login {
                     .text(text),
             );
         }
-        if probing && !self.qr_mode {
+        if probing {
             form = form.child(
                 div()
                     .text_color(rgb(theme::text_muted()))
@@ -822,7 +834,7 @@ impl Render for Login {
                     .text(t("Checking sign-in options…")),
             );
         }
-        if !probing && !flows.password && !flows.sso && !self.qr_mode {
+        if !probing && !flows.password && !flows.sso && !server.trim().is_empty() {
             let text = t("This server offers no sign-in method Morpheus supports yet.");
             form = form.child(
                 div()
@@ -848,7 +860,11 @@ impl Render for Login {
                     .items_center()
                     .justify_center()
                     .py(px(16.0))
-                    .child(form.flex_none().e2e("form", "card login")),
+                    .flex_row()
+                    .flex_wrap()
+                    .gap(px(16.0))
+                    .child(form.flex_none().e2e("form", "card login"))
+                    .child(qr_card.flex_none().e2e("div", "qr-card")),
             )
             .e2e("main", "centered")
             .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
@@ -872,17 +888,8 @@ mod tests {
         });
         cx.run_until_parked();
 
-        // 1. Initially qr_mode is false
+        // 1. The QR code is always on (#812): it starts with the screen.
         login.read_with(cx, |this, _| {
-            assert!(!this.qr_mode);
-            assert!(this.qr_state.is_none());
-            assert!(this.qr_task.is_none());
-        });
-
-        // 2. Switch to QR mode
-        login.update(cx, |this, cx| {
-            this.set_qr_mode(true, cx);
-            assert!(this.qr_mode);
             assert!(this.qr_task.is_some());
         });
 
@@ -940,14 +947,6 @@ mod tests {
             size(px(800.0), px(600.0)),
             |_, _| div(),
         );
-
-        // 7. Toggle back to Password mode
-        login.update(cx, |this, cx| {
-            this.set_qr_mode(false, cx);
-            assert!(!this.qr_mode);
-            assert!(this.qr_task.is_none());
-            assert!(this.qr_state.is_none());
-        });
 
         let _ = std::fs::remove_dir_all(&test_dir);
     }

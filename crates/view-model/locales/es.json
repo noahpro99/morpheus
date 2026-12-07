@@ -275,6 +275,7 @@
   "Voice Overlay": "Superposición de voz",
   "Voice overlay": "Superposición de voz",
   "QR Code": "Código QR",
+  "QR sign-in is not available on this server": "El inicio de sesión con QR no está disponible en este servidor",
   "Scan with your Morpheus phone app": "Escanea con tu aplicación de Morpheus en el teléfono",
   "Confirm code on your phone…": "Confirma el código en tu teléfono…",
   "Generating QR code…": "Generando código QR…",

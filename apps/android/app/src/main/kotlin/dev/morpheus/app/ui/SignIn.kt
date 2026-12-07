@@ -59,9 +59,11 @@ fun SignInScreen(model: AppModel) {
     // What the homeserver offers, asked once the address has stopped changing: single sign-on gets its button.
     var flows by remember { mutableStateOf<uniffi.morpheus_ffi.SignInFlows?>(null) }
     androidx.compose.runtime.LaunchedEffect(homeserver) {
+        // Unknown until the server answers: the screen shows the single sign-on layout meanwhile, never the password fields (#812).
         flows = null
+        if (homeserver.isBlank()) return@LaunchedEffect
         kotlinx.coroutines.delay(600)
-        flows = try { model.morpheus.loginFlows(homeserver.trim()) } catch (_: Exception) { null }
+        flows = try { model.morpheus.loginFlows(homeserver.trim()) } catch (_: Exception) { uniffi.morpheus_ffi.SignInFlows(password = true, sso = false) }
     }
 
     val formScroll = rememberScrollState()
@@ -85,6 +87,7 @@ fun SignInScreen(model: AppModel) {
             field.testTag("homeserver"),
             label = { Text(t("Homeserver")) },
             singleLine = true,
+            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_language, Modifier.testTag("homeserver-icon"), size = 20.dp, tint = Palette.Muted) },
             shape = RoundedCornerShape(Radius.md),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         )
@@ -94,21 +97,26 @@ fun SignInScreen(model: AppModel) {
             uniffi.morpheus_ffi.signInServers().forEachIndexed { index, server ->
                 androidx.compose.material3.FilterChip(
                     picked == index,
-                    { homeserver = server; passwordOpen = false },
+                    { homeserver = uniffi.morpheus_ffi.signInPillClicked(homeserver, server); passwordOpen = false },
                     { Text(server, style = MaterialTheme.typography.labelMedium) },
                     Modifier.testTag("server-pill-$server").semantics { stateDescription = if (picked == index) "selected" else "not selected" },
+                    leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_language, Modifier.testTag("server-pill-icon-$server"), size = 16.dp) },
                 )
             }
         }
-        val shown = uniffi.morpheus_ffi.signInLayout(flows?.password ?: true, flows?.sso ?: false, passwordOpen)
+        val shown = uniffi.morpheus_ffi.signInLayout(homeserver, flows, passwordOpen)
         // Single sign-on is the one primary button when the server offers it; the password row and fields follow it.
         if (shown.ssoButton) {
             Button(
                 { model.signInSso(homeserver) },
                 field.height(52.dp).testTag("sign-in-sso"),
                 shape = RoundedCornerShape(Radius.md),
-                enabled = !signingIn,
-            ) { Text(t("Single sign-on")) }
+                enabled = !signingIn && !shown.ssoLoading,
+            ) {
+                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key, Modifier.testTag("sign-in-sso-icon"), size = 20.dp)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                Text(t(if (shown.ssoLoading) "Checking sign-in options…" else "Single sign-on"))
+            }
         }
         if (shown.passwordToggle) {
             androidx.compose.material3.TextButton(
@@ -116,6 +124,8 @@ fun SignInScreen(model: AppModel) {
                 field.testTag("password-toggle").semantics { stateDescription = if (passwordOpen) "expanded" else "collapsed" },
                 colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Palette.Muted),
             ) {
+                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person, Modifier.testTag("password-toggle-icon"), size = 20.dp)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
                 Text(t("Use username and password"))
                 GlyphIcon(if (passwordOpen) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, size = 20.dp)
             }
@@ -124,6 +134,7 @@ fun SignInScreen(model: AppModel) {
             username, { username = it },
             field.testTag("username"),
             label = { Text(t("Username")) },
+            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person, Modifier.testTag("username-icon"), size = 20.dp, tint = Palette.Muted) },
             singleLine = true,
             shape = RoundedCornerShape(Radius.md),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -132,6 +143,7 @@ fun SignInScreen(model: AppModel) {
             password, { password = it },
             field.testTag("password"),
             label = { Text(t("Password")) },
+            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock, Modifier.testTag("password-icon"), size = 20.dp, tint = Palette.Muted) },
             singleLine = true,
             shape = RoundedCornerShape(Radius.md),
             visualTransformation = PasswordVisualTransformation(),
@@ -153,7 +165,11 @@ fun SignInScreen(model: AppModel) {
                 field.height(52.dp).testTag("create-account"),
                 shape = RoundedCornerShape(Radius.md),
                 enabled = ready,
-            ) { Text(t("Create account")) }
+            ) {
+                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person_add, Modifier.testTag("create-account-icon"), size = 20.dp)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                Text(t("Create account"))
+            }
         }
     }
 }

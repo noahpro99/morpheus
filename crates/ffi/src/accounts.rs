@@ -203,6 +203,8 @@ impl Morpheus {
 #[derive(Clone, uniffi::Record)]
 pub struct SignInLayout {
     pub sso_button: bool,
+    /// The flows are not known yet: the button shows disabled and nothing else does.
+    pub sso_loading: bool,
     pub password_toggle: bool,
     pub password_fields: bool,
 }
@@ -225,11 +227,17 @@ pub fn sign_in_selected_server(input: String) -> Option<u32> {
     morpheus_view_model::sign_in::selected_server(&input).map(|i| i as u32)
 }
 
-/// What shows for a server that offers `password` and/or `sso`, with the password row `expanded` or not.
+/// What shows for the typed `server` when its flows are `flows` (None while they are not known yet), with the password row `expanded` or not.
 #[uniffi::export]
-pub fn sign_in_layout(password: bool, sso: bool, expanded: bool) -> SignInLayout {
-    let layout = morpheus_view_model::sign_in::layout(password, sso, expanded);
-    SignInLayout { sso_button: layout.sso_button, password_toggle: layout.password_toggle, password_fields: layout.password_fields }
+pub fn sign_in_layout(server: String, flows: Option<SignInFlows>, expanded: bool) -> SignInLayout {
+    let layout = morpheus_view_model::sign_in::flows_layout(&server, flows.map(|f| (f.password, f.sso)), expanded);
+    SignInLayout { sso_button: layout.sso_button, sso_loading: layout.sso_loading, password_toggle: layout.password_toggle, password_fields: layout.password_fields }
+}
+
+/// The homeserver input after the pill for `picked` is clicked: that server, or empty when it was already the selected one (#812).
+#[uniffi::export]
+pub fn sign_in_pill_clicked(input: String, picked: String) -> String {
+    morpheus_view_model::sign_in::pill_clicked(&input, &picked)
 }
 
 /// Whether a sign-in error message says the server does not support single sign-on (#768).

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A globe (circle, meridian, equator), drawn in the Material Symbols style. Tinted by the Icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="70" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M480,100A380,380 0 1,0 480,860A380,380 0 1,0 480,100Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="70" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M480,100C340,250 340,710 480,860C620,710 620,250 480,100Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="70" android:strokeLineCap="round" android:pathData="M100,480L860,480" />
+</vector>
