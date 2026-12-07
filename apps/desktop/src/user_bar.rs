@@ -26,7 +26,11 @@ const USER_PANEL_W: f32 = 240.0;
 const CHIP_R: f32 = theme::RADIUS_LG - (theme::BOTTOM_H - CHIP_H) / 2.0;
 /// A button at the pill's end is inset evenly (as far from the end as from the bottom), rounded to match.
 fn ghost_r() -> f32 {
-    theme::inner_radius(theme::BAR_R, theme::inset_in(theme::BOTTOM_H, GHOST))
+    theme::inner_radius_at_least(
+        theme::BAR_R,
+        theme::inset_in(theme::BOTTOM_H, GHOST),
+        theme::RADIUS_SM,
+    )
 }
 
 fn ghost(
@@ -133,7 +137,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
         let tint = |alpha: u32| gpui::rgba((theme::danger() << 8) | alpha);
         let main = div()
             .id(id)
-            .size(px(32.0))
+            .size(px(GHOST))
             .flex_none()
             .flex()
             .items_center()
@@ -160,6 +164,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             .tip(title.to_owned())
             .e2e("button", classes)
             .attr("data-color", if active { "#ff6b6b" } else { "#8a90a2" })
+            .attr("radius", theme::radius_attr(ghost_r()))
             .attr("data-bg", if active { "#ff6b6b2e" } else { "" })
             .attr("title", title);
         let arrow = div()

@@ -43,6 +43,12 @@ pub fn inner_radius(outer: f32, inset: f32) -> f32 {
     (outer - inset).max(0.0)
 }
 
+/// `inner_radius`, but never rounder-looking than `floor`: a control in a bar whose padding is nearly the
+/// bar's radius would be a nick of a corner (the user bar's buttons, #791), so it takes the theme's small radius.
+pub fn inner_radius_at_least(outer: f32, inset: f32, floor: f32) -> f32 {
+    inner_radius(outer, inset).max(floor)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -67,6 +73,12 @@ mod tests {
         assert_eq!(inset_in(50.0, 36.0), 7.0);
         assert_eq!(inset_in(28.0, 22.0), 3.0);
         assert_eq!(inner_radius(12.0, inset_in(50.0, 36.0)), 5.0);
+    }
+
+    #[test]
+    fn a_control_in_a_tight_corner_keeps_the_floor_radius() {
+        assert_eq!(inner_radius_at_least(12.0, 9.0, 6.0), 6.0);
+        assert_eq!(inner_radius_at_least(12.0, 5.0, 6.0), 7.0);
     }
 
     #[test]

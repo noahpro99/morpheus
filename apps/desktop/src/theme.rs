@@ -466,7 +466,9 @@ pub const BOTTOM_GAP: f32 = 8.0;
 
 // Concentric shapes (#505): see view_model::concentric. A child at the end of a pill is a
 // circle centred on the end cap; a shape inside a rounded one has radius outer - padding.
-pub use crate::view_model::concentric::{end_cap_inset, inner_radius, inset_in, pill_radius};
+pub use crate::view_model::concentric::{
+    end_cap_inset, inner_radius, inner_radius_at_least, inset_in, pill_radius,
+};
 /// The message box and the user pill: the app's usual rounded rectangle, not a pill. What sits
 /// in them is inset evenly (`inset_in`) and is rounded `inner_radius(BAR_R, inset)`.
 pub const BAR_R: f32 = RADIUS_LG;
