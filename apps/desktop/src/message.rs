@@ -1792,17 +1792,6 @@ fn actions_bar(m: &Message, group: SharedString, actions: &ActionHandler) -> Any
             actions,
         ));
     }
-    if m.is_own && can_reply {
-        bar = bar.child(action_button(
-            format!("delete-{uid}").into(),
-            "action delete",
-            ts("Delete"),
-            icon("trash-2", 15.0).into_any_element(),
-            RowAction::Delete(false),
-            uid,
-            actions,
-        ));
-    }
     bar.e2e("div", "actions").into_any_element()
 }
 
