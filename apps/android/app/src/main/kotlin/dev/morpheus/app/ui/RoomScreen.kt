@@ -291,8 +291,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             replyingTo?.let { reply ->
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, "reply-bar", t("Cancel reply"), "reply-cancel", { model.replyTo(null) }) {
                     if (!isDm) {
-                        Avatar(null, reply.senderName ?: "", 16.dp, key = reply.senderAvatarKey, userId = reply.senderId)
-                        Text("${reply.senderName}: ", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                        Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("reply-bar-avatar"), key = reply.senderAvatarKey, userId = reply.senderId)
+                        Text("${reply.senderName}: ", Modifier.testTag("reply-bar-name"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
                     }
                     Text(summary(reply.body), Modifier.testTag("reply-banner"), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
                 }
@@ -663,11 +663,12 @@ private fun MessageRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.xs),
                 ) {
-                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, size = 20.dp, tint = readable(MaterialTheme.colorScheme.onSurfaceVariant, Palette.Raised))
+                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, Modifier.testTag("msg-reply-icon"), size = 20.dp, tint = readable(MaterialTheme.colorScheme.onSurfaceVariant, Palette.Raised))
                     if (!model.room.isDm) {
-                        Avatar(null, reply.senderName ?: "", 16.dp)
+                        Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("msg-reply-avatar"), key = reply.senderAvatarKey)
                         Text(
                             "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ",
+                            Modifier.testTag("msg-reply-name"),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1222,7 +1223,7 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        GlyphIcon(icon, size = 20.dp, tint = ink)
+        GlyphIcon(icon, Modifier.testTag("$barTag-icon"), size = 20.dp, tint = ink)
         content()
         Spacer(Modifier.weight(1f))
         IconAction(dev.morpheus.app.R.drawable.ic_ms_close, closeDescription, closeTag, onClose, tint = ink)

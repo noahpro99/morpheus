@@ -2649,6 +2649,8 @@ mod widget_tests {
         message.in_reply_to = Some(morpheus_core::ReplyPreview {
             event_id: OwnedEventId::try_from("$orig").expect("event id"),
             sender_name: Some("carol".into()),
+            sender: None,
+            sender_avatar: None,
             summary: Some("the original".into()),
         });
         feed(&view, cx, vec![TimelineEntry::Message(Box::new(message))]);

@@ -26,6 +26,10 @@ struct Segment {
 struct Reply {
     event_id: String,
     sender_name: Option<String>,
+    #[serde(default)]
+    sender_id: Option<String>,
+    #[serde(default)]
+    sender_avatar_key: Option<String>,
     summary: Option<String>,
 }
 
@@ -163,7 +167,7 @@ fn row_of(row: &TimelineRow) -> Row {
                 MessageBody::File { file } => Body::Other { summary: file.name.clone() },
                 MessageBody::Other { summary } => Body::Other { summary: summary.clone() },
             },
-            reply_to: m.reply_to.as_ref().map(|r| Reply { event_id: r.event_id.clone(), sender_name: r.sender_name.clone(), summary: r.summary.clone() }),
+            reply_to: m.reply_to.as_ref().map(|r| Reply { event_id: r.event_id.clone(), sender_name: r.sender_name.clone(), sender_id: r.sender_id.clone(), sender_avatar_key: r.sender_avatar_key.clone(), summary: r.summary.clone() }),
             reactions: m.reactions.iter().map(|r| Reaction { key: r.key.clone(), count: r.count, mine: r.mine }).collect(),
             thread: m.thread.as_ref().map(|t| Chip { count: t.count.clone(), latest: t.latest.clone() }),
             preview_url: m.preview_url.clone(),
@@ -211,7 +215,7 @@ fn back(row: Row) -> TimelineRow {
                     },
                     Body::Other { summary } => MessageBody::Other { summary },
                 },
-                reply_to: m.reply_to.map(|r| ReplyItem { event_id: r.event_id, sender_name: r.sender_name, summary: r.summary }),
+                reply_to: m.reply_to.map(|r| ReplyItem { event_id: r.event_id, sender_name: r.sender_name, sender_id: r.sender_id, sender_avatar_key: r.sender_avatar_key, sender_avatar: None, summary: r.summary }),
                 reactions: m.reactions.into_iter().map(|r| ReactionItem { key: r.key, count: r.count, mine: r.mine, senders: Vec::new(), emoji: None }).collect(),
                 thread: m.thread.map(|t| ThreadChip { count: t.count, latest: t.latest }),
                 preview_url: m.preview_url,
@@ -280,7 +284,7 @@ mod tests {
             message: MessageItem {
                 key: format!("k{n}"), event_id: Some(format!("$e{n}")), sender_id: "@a:s".into(), sender_name: "alice".into(), sender_avatar: None, sender_avatar_key: Some("mxc://s/b".into()),
                 time: "12:00".into(), timestamp_ms: n as u64, show_header: n == 0, is_own: false, sending: false, send_state: String::new(), edited: true, can_edit: false,
-                can_delete: false, body, reply_to: Some(ReplyItem { event_id: "$r".into(), sender_name: Some("bob".into()), summary: Some("hi".into()) }),
+                can_delete: false, body, reply_to: Some(ReplyItem { event_id: "$r".into(), sender_name: Some("bob".into()), sender_id: None, sender_avatar_key: None, sender_avatar: None, summary: Some("hi".into()) }),
                 reactions: vec![ReactionItem { key: "+1".into(), count: 2, mine: true, senders: Vec::new(), emoji: None }], thread: None, preview_url: None, read_by: vec!["@b:s".into()], mentions_me: false, collapsed_lines: None, is_event: false, lines: Vec::new(), state: None, shield: None, call: None,
             },
         }

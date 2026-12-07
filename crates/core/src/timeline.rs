@@ -160,6 +160,10 @@ pub struct ReplyPreview {
     pub event_id: OwnedEventId,
     /// `None` until the replied-to event has been fetched.
     pub sender_name: Option<String>,
+    /// Who wrote it (known with the name).
+    pub sender: Option<OwnedUserId>,
+    /// Their picture, once their profile has loaded.
+    pub sender_avatar: Option<MediaRef>,
     pub summary: Option<String>,
 }
 
@@ -692,6 +696,11 @@ impl Message {
                         _ => None,
                     }
                     .unwrap_or_else(|| e.sender.localpart().to_owned())
+                }),
+                sender: embedded.map(|e| e.sender.clone()),
+                sender_avatar: embedded.and_then(|e| match &e.sender_profile {
+                    TimelineDetails::Ready(profile) => profile.avatar_url.clone().map(MediaRef::from_mxc),
+                    _ => None,
                 }),
                 summary: embedded
                     .map(|e| MessageKind::from_content(&e.content, e.sender.localpart()).summary()),

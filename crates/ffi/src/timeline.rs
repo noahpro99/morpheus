@@ -17,6 +17,10 @@ use crate::{FfiError, MediaHandle, Morpheus, TaskHandle, runtime};
 pub struct ReplyItem {
     pub event_id: String,
     pub sender_name: Option<String>,
+    /// Who wrote it, for their profile and picture.
+    pub sender_id: Option<String>,
+    pub sender_avatar_key: Option<String>,
+    pub sender_avatar: Option<Arc<MediaHandle>>,
     pub summary: Option<String>,
 }
 
@@ -446,6 +450,9 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
         reply_to: message.in_reply_to.as_ref().map(|reply| ReplyItem {
             event_id: reply.event_id.to_string(),
             sender_name: reply.sender_name.clone(),
+            sender_id: reply.sender.as_ref().map(ToString::to_string),
+            sender_avatar_key: reply.sender_avatar.as_ref().map(|m| m.key().to_owned()),
+            sender_avatar: reply.sender_avatar.clone().map(|media| MediaHandle::new(media, session)),
             summary: reply.summary.clone(),
         }),
         reactions: message
