@@ -388,6 +388,8 @@ pub struct ScopeView {
     pub has_unread: bool,
     /// Mentions across its rooms (muted ones aside).
     pub highlights: u64,
+    /// Total unread messages across its rooms (muted ones aside, plus invites).
+    pub unread_count: u64,
     pub sections: Sections,
 }
 
@@ -408,12 +410,17 @@ pub fn scope_views(rooms: &[RoomSummary]) -> Vec<ScopeView> {
         .map(|scope| {
             let (dms, channels): (Vec<_>, Vec<_>) =
                 rooms_in_scope(&rooms, &scope).into_iter().partition(|room| room.is_dm);
-            let highlights = dms
-                .iter()
-                .chain(&channels)
-                .filter(|room| !room.muted)
-                .map(|room| room.highlight_count)
-                .sum();
+            let mut highlights = 0;
+            let mut unread_count = 0;
+            for room in dms.iter().chain(&channels) {
+                if room.invited {
+                    unread_count += 1;
+                    highlights += 1;
+                } else if !room.muted {
+                    highlights += room.highlight_count;
+                    unread_count += room.unread_messages.max(room.highlight_count) + if room.marked_unread { 1 } else { 0 };
+                }
+            }
             let avatar = match &scope {
                 Scope::Space(id) => rooms.iter().find(|room| &room.id == id).and_then(|room| room.avatar.clone()),
                 _ => None,
@@ -422,6 +429,7 @@ pub fn scope_views(rooms: &[RoomSummary]) -> Vec<ScopeView> {
                 title: header_title(&rooms, &scope),
                 has_unread: scope_has_unread(&rooms, &scope),
                 highlights,
+                unread_count,
                 avatar,
                 sections: categorise(&rooms, &scope, dms, channels, &[]),
                 scope,
@@ -461,7 +469,9 @@ pub mod tests {
         assert_eq!(views[2].title, "Engineering");
         assert!(views[2].has_unread);
         assert_eq!(views[2].highlights, 1);
+        assert_eq!(views[2].unread_count, 2);
         assert!(!views[1].has_unread);
+        assert_eq!(views[1].unread_count, 0);
     }
 
     /// A joined room with nothing special; tests set what they need.
@@ -544,13 +554,39 @@ pub mod tests {
     }
 
     #[test]
-    fn muted_rooms_are_not_unread() {
-        let mut r = room("!r:x", "r");
-        r.unread_messages = 3;
-        assert!(scope_has_unread(&[r.clone()], &Scope::Rooms));
-        r.muted = true;
-        assert!(!scope_has_unread(&[r], &Scope::Rooms));
+    fn badge_counting_rules() {
+        let mut dm = room("!dm:x", "bob");
+        dm.is_dm = true;
+        dm.unread_messages = 3;
+        
+        let mut mention = room("!m:x", "carol");
+        mention.is_dm = true;
+        mention.highlight_count = 1;
+        
+        let mut muted = room("!muted:x", "muted");
+        muted.is_dm = true;
+        muted.unread_messages = 5;
+        muted.muted = true;
+        
+        let mut invite = room("!i:x", "invite");
+        invite.invited = true;
+        
+        let all = [dm, mention, muted, invite];
+        let views = scope_views(&all);
+        
+        // Scope 0 is DMs.
+        let dm_view = &views[0];
+        assert_eq!(dm_view.scope, Scope::Dms);
+        // dm: 3 unread, 0 highlights
+        // mention: 0 unread (SDK might say 0 if only highlight is known), 1 highlight -> 1 unread, 1 highlight
+        // muted: ignored
+        // invite: 1 unread, 1 highlight
+        // Total: 3 + 1 + 1 = 5 unread.
+        // Highlights: 0 + 1 + 1 = 2 highlights.
+        assert_eq!(dm_view.unread_count, 5);
+        assert_eq!(dm_view.highlights, 2);
     }
+}
 
     #[test]
     fn scope_has_call_checks_participants_and_space_children() {

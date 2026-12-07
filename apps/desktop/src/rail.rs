@@ -36,6 +36,10 @@ struct Badge {
     size: f32,
     selected: bool,
     unread: bool,
+    /// The number of unread messages (muted aside).
+    unread_count: u64,
+    /// Whether any of the unreads is a highlight (mention).
+    highlight: bool,
     /// Someone is in a call here: a speaker badge at the top right.
     call: bool,
     /// Someone in a call here shares their screen: a screen badge in place of the speaker.
@@ -91,6 +95,8 @@ impl Badge {
             size,
             selected,
             unread: unread && !selected,
+            unread_count: 0,
+            highlight: false,
             call: false,
             screen: false,
             in_call: false,
@@ -206,6 +212,41 @@ impl Badge {
                     ),
             )
             .child(content);
+        if self.unread_count > 0 {
+            let bg = if self.highlight {
+                theme::danger()
+            } else {
+                theme::bg_elevated()
+            };
+            let fg = if self.highlight {
+                theme::on_danger()
+            } else {
+                theme::contrast(bg)
+            };
+            let badge = if self.unread_count < 10 {
+                div().size(px(16.0))
+            } else {
+                div().min_w(px(16.0)).h(px(16.0)).px(px(4.0))
+            };
+            button = button.child(
+                badge
+                    .absolute()
+                    .right(px(4.0))
+                    .bottom(px(4.0))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .bg(rgb(bg))
+                    .text_color(rgb(fg))
+                    .text_size(px(0.65 * theme::REM))
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .text_align(gpui::TextAlign::Center)
+                    .child(self.unread_count.to_string())
+                    .e2e("span", "rail-badge")
+                    .text(self.unread_count.to_string()),
+            );
+        }
         if self.call || self.in_call {
             let badge_bg = if self.in_call {
                 theme::green()
@@ -320,13 +361,15 @@ fn in_call_in_scope(shell: &Shell, scope: &Scope) -> bool {
 pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     let rooms = &shell.rooms;
     let current = &shell.scope;
-    let unread_in = |scope: &Scope| scope_has_unread(rooms, scope);
-    let unread_dms = rooms
-        .iter()
-        .filter(|r| {
-            r.invited || (r.is_dm && r.highlight_count > 0 && !crate::locks::is_locked(&r.id))
-        })
-        .count();
+    let views = crate::view_model::scopes::scope_views(rooms);
+    let view_for = |scope: &Scope| views.iter().find(|v| &v.scope == scope);
+
+    let mut unread_dms = 0;
+    let mut dm_highlight = false;
+    if let Some(view) = view_for(&Scope::Dms) {
+        unread_dms = view.unread_count;
+        dm_highlight = view.highlights > 0;
+    }
     let has_favorites = rooms.iter().any(|r| r.favorite && !r.invited);
     let spaces = top_spaces(rooms);
     let by_id = |id: &morpheus_core::OwnedRoomId| spaces.iter().find(|s| &s.id == id).cloned();
@@ -348,15 +391,17 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     } else {
         theme::text()
     };
-    let dms = Badge::new(
+    let mut dms = Badge::new(
         "rail-dms".into(),
         "Direct messages",
         "rail-dms",
         48.0,
         dms_selected,
-        !dms_selected && (unread_dms > 0 || unread_in(&Scope::Dms)),
-    )
-    .track(shell, cx);
+        !dms_selected && (unread_dms > 0 || view_for(&Scope::Dms).is_some_and(|v| v.has_unread)),
+    );
+    dms.unread_count = unread_dms as u64;
+    dms.highlight = dm_highlight;
+    let dms = dms.track(shell, cx);
     let in_call = in_call_in_scope(shell, &Scope::Dms);
     let dms = Badge {
         call: in_call || scope_has_call(rooms, &Scope::Dms, |r| shell.has_call_shown(r)),
@@ -377,69 +422,54 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .text_color(rgb(logo_color))
                 .e2e("svg", "logo"),
         );
-    if unread_dms > 0 {
-        let badge = if unread_dms < 10 {
-            div().size(px(16.0))
-        } else {
-            div().min_w(px(16.0)).h(px(16.0)).px(px(4.0))
-        };
-        dms_content = dms_content.child(
-            badge
-                .absolute()
-                .right(px(4.0))
-                .bottom(px(4.0))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .bg(rgb(theme::danger()))
-                .text_color(rgb(theme::on_danger()))
-                .text_size(px(0.65 * theme::REM))
-                .font_weight(gpui::FontWeight::BOLD)
-                .text_align(gpui::TextAlign::Center)
-                .child(unread_dms.to_string())
-                .e2e("span", "rail-badge")
-                .text(unread_dms.to_string()),
-        );
-    }
     rail = rail.child(dms.build(dms_content, false, {
         let view = cx.entity();
         move |_, cx| view.update(cx, |s, cx| s.pick_scope(Scope::Dms, cx))
     }));
 
     let rooms_selected = *current == Scope::Rooms;
+    let mut rooms_badge = Badge::new(
+        "rail-rooms".into(),
+        "Rooms",
+        "rail-rooms",
+        48.0,
+        rooms_selected,
+        !rooms_selected && view_for(&Scope::Rooms).is_some_and(|v| v.has_unread),
+    );
+    if let Some(view) = view_for(&Scope::Rooms) {
+        rooms_badge.unread_count = view.unread_count;
+        rooms_badge.highlight = view.highlights > 0;
+    }
     rail = rail.child(
-        Badge::new(
-            "rail-rooms".into(),
-            "Rooms",
-            "rail-rooms",
-            48.0,
-            rooms_selected,
-            !rooms_selected && unread_in(&Scope::Rooms),
-        )
-        .track(shell, cx)
-        .build(crate::icons::icon_inherit("hash", 22.0), false, {
-            let view = cx.entity();
-            move |_, cx| view.update(cx, |s, cx| s.pick_scope(Scope::Rooms, cx))
-        }),
+        rooms_badge
+            .track(shell, cx)
+            .build(crate::icons::icon_inherit("hash", 22.0), false, {
+                let view = cx.entity();
+                move |_, cx| view.update(cx, |s, cx| s.pick_scope(Scope::Rooms, cx))
+            }),
     );
 
     if has_favorites {
         let selected = *current == Scope::Favorites;
+        let mut fav_badge = Badge::new(
+            "rail-favorites".into(),
+            "Favorites",
+            "rail-favorites",
+            48.0,
+            selected,
+            !selected && view_for(&Scope::Favorites).is_some_and(|v| v.has_unread),
+        );
+        if let Some(view) = view_for(&Scope::Favorites) {
+            fav_badge.unread_count = view.unread_count;
+            fav_badge.highlight = view.highlights > 0;
+        }
         rail = rail.child(
-            Badge::new(
-                "rail-favorites".into(),
-                "Favorites",
-                "rail-favorites",
-                48.0,
-                selected,
-                !selected && unread_in(&Scope::Favorites),
-            )
-            .track(shell, cx)
-            .build(crate::icons::icon_inherit("star", 20.0), false, {
-                let view = cx.entity();
-                move |_, cx| view.update(cx, |s, cx| s.pick_scope(Scope::Favorites, cx))
-            }),
+            fav_badge
+                .track(shell, cx)
+                .build(crate::icons::icon_inherit("star", 20.0), false, {
+                    let view = cx.entity();
+                    move |_, cx| view.update(cx, |s, cx| s.pick_scope(Scope::Favorites, cx))
+                }),
         );
     }
 
@@ -454,9 +484,13 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             "rail-network",
             48.0,
             selected,
-            !selected && unread_in(&scope),
+            !selected && view_for(&scope).is_some_and(|v| v.has_unread),
         )
         .track(shell, cx);
+        if let Some(view) = view_for(&scope) {
+            badge.unread_count = view.unread_count;
+            badge.highlight = view.highlights > 0;
+        }
         badge.extra.push(("data-network", id.clone()));
         rail = rail.child(
             badge.build(crate::icons::icon_inherit("link", 20.0), false, {
@@ -482,13 +516,16 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             RailEntry::Space(id) => {
                 if let Some(space) = by_id(&id) {
                     let selected = current.space_id() == Some(&id);
+                    let scope = Scope::Space(id.clone());
+                    let view = view_for(&scope);
                     let badge = space_badge(
                         shell,
                         cx,
                         &space,
                         48.0,
                         selected,
-                        unread_in(&Scope::Space(id.clone())),
+                        view.is_some_and(|v| v.has_unread),
+                        view,
                         Some(index),
                     );
                     rail = rail.child(entry_slot(shell, cx, index, count, vec![id], badge));
@@ -501,9 +538,21 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             } => {
                 let open = shell.open_folders.contains(&id);
                 let members: Vec<RoomSummary> = members.iter().filter_map(by_id).collect();
-                let folder_unread = members
-                    .iter()
-                    .any(|s| unread_in(&Scope::Space(s.id.clone())));
+                let mut folder_unread = false;
+                let mut folder_count = 0;
+                let mut folder_highlight = false;
+                for s in &members {
+                    if let Some(view) = view_for(&Scope::Space(s.id.clone())) {
+                        if view.has_unread {
+                            folder_unread = true;
+                        }
+                        folder_count += view.unread_count;
+                        if view.highlights > 0 {
+                            folder_highlight = true;
+                        }
+                    }
+                }
+
                 let contains_current = members.iter().any(|s| current.space_id() == Some(&s.id));
                 let mut classes = String::from("rail-folder");
                 if open {
@@ -533,6 +582,8 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     !contains_current && folder_unread,
                 )
                 .track(shell, cx);
+                badge.unread_count = folder_count;
+                badge.highlight = folder_highlight;
                 badge.in_call = members
                     .iter()
                     .any(|s| in_call_in_scope(shell, &Scope::Space(s.id.clone())));
@@ -554,7 +605,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     })
                 });
                 let badge = badge.build(content, true, {
-                    let (view, id) = (cx.entity(), id.clone());
+                    let (view, id) = (view.clone(), id.clone());
                     move |_, cx| {
                         view.update(cx, |s, cx| {
                             if let Some(at) = s.open_folders.iter().position(|f| *f == id) {
@@ -578,13 +629,16 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     let mut items = div().flex().flex_col().gap(px(8.0));
                     for space in &members {
                         let selected = current.space_id() == Some(&space.id);
+                        let scope = Scope::Space(space.id.clone());
+                        let view = view_for(&scope);
                         items = items.child(space_badge(
                             shell,
                             cx,
                             space,
                             40.0,
                             selected,
-                            unread_in(&Scope::Space(space.id.clone())),
+                            view.is_some_and(|v| v.has_unread),
+                            view,
                             None,
                         ));
                     }
@@ -748,6 +802,7 @@ fn space_badge(
     size: f32,
     selected: bool,
     unread: bool,
+    view: Option<&crate::view_model::scopes::ScopeView>,
     index: Option<usize>,
 ) -> gpui::AnyElement {
     let picture = shell.picture(&space.avatar, if size > 40.0 { 48 } else { 40 });
@@ -758,8 +813,12 @@ fn space_badge(
         size,
         selected,
         unread,
-    )
-    .track(shell, cx);
+    );
+    if let Some(view) = view {
+        badge.unread_count = view.unread_count;
+        badge.highlight = view.highlights > 0;
+    }
+    let mut badge = badge.track(shell, cx);
     badge.in_call = in_call_in_scope(shell, &Scope::Space(space.id.clone()));
     badge.screen = scope_call_badge(&shell.rooms, &Scope::Space(space.id.clone()), |r| {
         shell.has_call_shown(r)
@@ -779,17 +838,17 @@ fn space_badge(
         size,
     });
     let id = space.id.clone();
-    let view = cx.entity();
+    let view_entity = cx.entity();
     // Right click: the server's menu.
     badge.context = Some({
-        let (view, id) = (view.clone(), id.clone());
+        let (view, id) = (view_entity.clone(), id.clone());
         Rc::new(move |at, _, cx| view.update(cx, |s, cx| s.open_space_menu(&id, at, cx)))
     });
     badge
         .build(
             avatar(picture, &space.name, size, Some(theme::RADIUS_XL)),
             false,
-            move |_, cx| view.update(cx, |s, cx| s.pick_scope(Scope::Space(id.clone()), cx)),
+            move |_, cx| view_entity.update(cx, |s, cx| s.pick_scope(Scope::Space(id.clone()), cx)),
         )
         .into_any_element()
 }

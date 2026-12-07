@@ -412,6 +412,11 @@ pub fn on(fill: u32) -> u32 {
     crate::view_model::theme::on_colour(fill)
 }
 
+/// Black or white, whichever reads on any `fill` (0xRRGGBBAA or 0xRRGGBB).
+pub fn contrast(fill: u32) -> u32 {
+    crate::view_model::theme::on_colour(fill)
+}
+
 /// `color` (0xRRGGBB) with alpha `a`, as 0xRRGGBBAA: a tint of a token.
 pub fn alpha(color: u32, a: u8) -> u32 {
     (color << 8) | u32::from(a)
