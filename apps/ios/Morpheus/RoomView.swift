@@ -174,6 +174,7 @@ struct RoomView: View {
         case let .date(label, _):
             Text(label).font(.caption).foregroundStyle(model.theme.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
+                .accessibilityIdentifier("date")
         case .start:
             Text("This is the beginning of the room.").font(.footnote).foregroundStyle(model.theme.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
@@ -318,6 +319,7 @@ struct MessageView: View {
             HStack(spacing: 8) {
                 Avatar(name: message.senderName, media: message.senderAvatar, size: 24)
                 Text(message.senderName).font(.subheadline.bold()).foregroundStyle(model.theme.accent)
+                    .accessibilityIdentifier("sender")
                 Text(message.time).font(.caption).foregroundStyle(model.theme.muted)
             }
             .padding(.top, 8)

@@ -18,7 +18,7 @@ struct Avatar: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                model.theme.accentSolid
+                Circle().fill(model.theme.accentSolid)
                 Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
                     .font(.footnote.bold())
                     .foregroundStyle(model.theme.onAccentSolid)
@@ -26,6 +26,7 @@ struct Avatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(Circle())
+        .accessibilityIdentifier("avatar")
         .accessibilityHidden(true)
         .task(id: media?.key()) { await load() }
     }
