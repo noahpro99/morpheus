@@ -49,6 +49,8 @@ pub struct Calls {
     pub overlay_in_call: Option<bool>,
     /// Mute and deafen, kept across calls.
     pub voice: VoiceFlags,
+    /// Push to talk (#804): the input mode, the talk key and its release delay.
+    pub ptt: crate::view_model::ptt::Ptt,
     /// The media connection, while there is one.
     media: Option<Call>,
     /// The card focused in the call view (a feed's key, or a person's id).
@@ -596,8 +598,8 @@ impl Shell {
             self.chime(sound);
         }
         self.calls.voice = next;
+        self.sync_mic();
         if let Some(call) = &self.calls.media {
-            call.set_muted(next.mic_off());
             call.set_deafened(next.deafened);
         }
         self.sync_published(cx);
@@ -1350,9 +1352,9 @@ async fn run_call(
     }
     let kept = this.update(cx, |this, cx| {
         let flags = this.calls.voice;
-        call.set_muted(flags.mic_off());
         call.set_deafened(flags.deafened);
         this.calls.media = Some(call);
+        this.sync_mic();
         if let Some(state) = this.calls.state.as_mut() {
             state.connected = true;
         }
@@ -2030,6 +2032,69 @@ impl Shell {
         if let Some(call) = &self.calls.media {
             call.hide_video(user.as_str(), hidden);
         }
+        cx.notify();
+    }
+}
+
+/// Milliseconds on a clock that only runs forward, for the push-to-talk machine.
+pub(crate) fn ptt_now_ms() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
+}
+
+impl Shell {
+    /// Open or close the microphone as mute, deafen and push to talk say.
+    pub fn sync_mic(&mut self) {
+        let open = self.calls.ptt.mic_open(self.calls.voice, ptt_now_ms());
+        if let Some(call) = &self.calls.media {
+            call.set_muted(!open);
+        }
+    }
+
+    /// The talk key (the shortcut, `morpheus ptt ...`, the button) was pressed,
+    /// let go or toggled. Does nothing outside push to talk.
+    pub fn ptt_action(&mut self, action: crate::view_model::ptt::Action, cx: &mut Context<Self>) {
+        use crate::view_model::ptt::InputMode;
+        if self.calls.ptt.mode != InputMode::PushToTalk {
+            return;
+        }
+        if action != crate::view_model::ptt::Action::Release {
+            crate::global_shortcut::note_press(ptt_now_ms());
+        }
+        self.calls.ptt.apply(action, ptt_now_ms());
+        self.sync_mic();
+        // Close the microphone when the release delay ends.
+        if let Some(end) = self.calls.ptt.closes_at() {
+            let wait = end.saturating_sub(ptt_now_ms()) + 5;
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(wait))
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.sync_mic();
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }
+        cx.notify();
+    }
+
+    /// The settings changed (mode, delay, shortcut): read them again.
+    pub fn reload_ptt(&mut self, cx: &mut Context<Self>) {
+        let prefs = crate::view_model::ptt::read_prefs(&crate::data_dir());
+        self.calls.ptt.mode = prefs.mode;
+        self.calls.ptt.release_delay_ms = prefs.release_delay_ms;
+        if prefs.mode == crate::view_model::ptt::InputMode::PushToTalk {
+            crate::global_shortcut::start_once();
+        } else {
+            self.calls.ptt.reset();
+        }
+        self.sync_mic();
         cx.notify();
     }
 }

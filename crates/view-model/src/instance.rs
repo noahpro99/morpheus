@@ -6,6 +6,8 @@
 pub enum Request {
     Show,
     Open(String),
+    /// `morpheus ptt press|release|toggle` (#804).
+    Ptt(crate::ptt::Action),
 }
 
 impl Request {
@@ -14,12 +16,17 @@ impl Request {
         match self {
             Request::Show => "show\n".to_owned(),
             Request::Open(link) => format!("open {link}\n"),
+            Request::Ptt(action) => format!("ptt {}\n", action.word()),
         }
     }
 
     pub fn parse(line: &str) -> Request {
-        match line.trim().strip_prefix("open ") {
-            Some(link) => Request::Open(link.to_owned()),
+        let line = line.trim();
+        if let Some(link) = line.strip_prefix("open ") {
+            return Request::Open(link.to_owned());
+        }
+        match line.strip_prefix("ptt ").and_then(crate::ptt::Action::parse) {
+            Some(action) => Request::Ptt(action),
             None => Request::Show,
         }
     }
@@ -44,6 +51,8 @@ mod tests {
         let open = Request::Open("matrix:u/bob:localhost".into());
         assert_eq!(Request::parse(&open.line()), open);
         assert_eq!(Request::parse(""), Request::Show);
+        let ptt = Request::Ptt(crate::ptt::Action::Release);
+        assert_eq!(Request::parse(&ptt.line()), ptt);
     }
 
     #[test]

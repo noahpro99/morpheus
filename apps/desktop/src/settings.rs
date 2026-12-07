@@ -26,6 +26,7 @@ mod activity;
 mod bridges;
 pub(crate) mod colour_field;
 pub(crate) mod pages;
+mod ptt;
 mod video;
 
 pub(super) use video::{switch_row, switch_row_ext, switch_row_with_tip};
@@ -103,6 +104,12 @@ impl EventEmitter<StreamerChanged> for SettingsView {}
 pub struct DevicesChosen(pub crate::view_model::menu::DeviceKind);
 
 impl EventEmitter<DevicesChosen> for SettingsView {}
+
+/// Push to talk (#804): the mode or delay was changed on the Voice page (kept
+/// already); the shell reads it again.
+pub struct PttChanged;
+
+impl EventEmitter<PttChanged> for SettingsView {}
 
 /// The signed-in user's name or picture was changed on the Edit Profile page: the
 /// shell reads it again and redraws what shows it.

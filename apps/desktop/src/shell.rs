@@ -516,6 +516,10 @@ impl Shell {
             }
         })
         .detach();
+        cx.subscribe(&settings, |this, _, _: &super::settings::PttChanged, cx| {
+            this.reload_ptt(cx);
+        })
+        .detach();
         cx.subscribe(&settings, |this, _, vol: &InputVolumeChanged, cx| {
             this.set_input_volume(vol.0, cx);
         })
@@ -706,6 +710,9 @@ impl Shell {
             calls: {
                 let mut calls = crate::call::Calls::default();
                 calls.chat_w = crate::view_model::voice_panel::load(&crate::data_dir());
+                let ptt = crate::view_model::ptt::read_prefs(&crate::data_dir());
+                calls.ptt.mode = ptt.mode;
+                calls.ptt.release_delay_ms = ptt.release_delay_ms;
                 calls
             },
             switcher: None,

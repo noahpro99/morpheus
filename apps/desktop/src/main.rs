@@ -28,6 +28,7 @@ mod emoji_picker;
 mod fd_limit;
 mod friend_picker;
 mod friends;
+mod global_shortcut;
 mod graphics;
 mod hotkeys;
 mod hover_underline;
@@ -560,6 +561,8 @@ pub(crate) enum Command {
     Show,
     /// Open a Matrix link in the app.
     Open(String),
+    /// Push to talk: `morpheus ptt press|release|toggle`, the shortcut (#804).
+    Ptt(view_model::ptt::Action),
     Tray(tray::TrayAction),
     /// The notifier logged something: an open window shows it.
     Redraw,
@@ -703,6 +706,11 @@ fn run_command(command: Command, cx: &mut App) {
             }
         }
         Command::Restart => restart(cx),
+        Command::Ptt(action) => {
+            root.update(cx, |root, cx| {
+                root.with_shell(cx, |shell, cx| shell.ptt_action(action, cx))
+            });
+        }
         Command::Redraw => {
             root.update(cx, |root, cx| {
                 root.with_shell(cx, |shell, cx| shell.sync_notices(cx))
@@ -921,6 +929,11 @@ fn init_logging() {
 }
 
 fn main() {
+    // `morpheus-desktop ptt press|release|toggle` (#804): tell the running app
+    // and end, before anything else starts (a key press must be quick).
+    if let Some(code) = ptt_command(std::env::args().skip(1)) {
+        std::process::exit(code);
+    }
     fd_limit::raise();
     if status_feed::native_messaging_requested() {
         status_feed::run_native_host();
@@ -1093,11 +1106,15 @@ fn main() {
     };
     let (tx, rx) = futures::channel::mpsc::unbounded::<Command>();
     let _ = COMMANDS.set(tx);
+    if view_model::ptt::read_prefs(&data_dir()).mode == view_model::ptt::InputMode::PushToTalk {
+        global_shortcut::start_once();
+    }
     let commands: Commands = Arc::new(Mutex::new(rx));
     instance::listen(|request| {
         send_command(match request {
             view_model::instance::Request::Show => Command::Show,
             view_model::instance::Request::Open(link) => Command::Open(link),
+            view_model::instance::Request::Ptt(action) => Command::Ptt(action),
         });
     });
     tray::install(Arc::new(|action| send_command(Command::Tray(action))));
@@ -1345,5 +1362,24 @@ fn set_up_windows_shell() {
         std::thread::spawn(move || {
             let _ = win_shell::ensure_start_menu_shortcut(&front, &shortcut);
         });
+    }
+}
+
+/// `ptt press|release|toggle` as the program's arguments: the exit code after
+/// handing it to the running app (1: none runs, 2: not a ptt command), or
+/// `None` when the arguments are not a `ptt` command at all.
+fn ptt_command(mut args: impl Iterator<Item = String>) -> Option<i32> {
+    if args.next().as_deref() != Some("ptt") {
+        return None;
+    }
+    let Some(action) = args.next().as_deref().and_then(view_model::ptt::Action::parse) else {
+        eprintln!("usage: morpheus ptt press|release|toggle");
+        return Some(2);
+    };
+    if instance::send(&data_dir(), &view_model::instance::Request::Ptt(action)) {
+        Some(0)
+    } else {
+        eprintln!("morpheus: no running Morpheus to send ptt {} to", action.word());
+        Some(1)
     }
 }

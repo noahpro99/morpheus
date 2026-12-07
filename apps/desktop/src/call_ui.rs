@@ -403,6 +403,44 @@ fn stage_controls(shell: &Shell, cx: &mut Context<Shell>, call: &CallState) -> A
         cx.listener(|this, _, _, cx| this.toggle_deafen(cx)),
         Some(audio_right_click(true, cx)),
     ));
+    // Push to talk (#804): hold the button to talk.
+    if shell.calls.ptt.mode == crate::view_model::ptt::InputMode::PushToTalk {
+        use crate::view_model::ptt::Action;
+        let talking = shell.calls.ptt.transmitting(crate::call::ptt_now_ms());
+        let button = control_button(
+            Control {
+                id: "stage-ptt",
+                classes: if talking {
+                    "call-control ptt-button active".into()
+                } else {
+                    "call-control ptt-button".into()
+                },
+                title: ts("Hold to talk").into(),
+                glyph: "mic",
+                size: 20.0,
+                enabled: call.connected,
+                pending: false,
+            },
+            |_, _, _| {},
+            None,
+        );
+        row = row.child(
+            div()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| this.ptt_action(Action::Press, cx)),
+                )
+                .on_mouse_up(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| this.ptt_action(Action::Release, cx)),
+                )
+                .on_mouse_up_out(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| this.ptt_action(Action::Release, cx)),
+                )
+                .child(button),
+        );
+    }
     if morpheus_call::can_send_video() {
         let on = !call.camera;
         row = row.child(control_button(

@@ -680,6 +680,7 @@ impl SettingsView {
                 cx.notify();
             },
         ));
+        let input_mode = self.input_mode_section(cx);
         let video = self.video_section(cx);
         let graphics = self.graphics_section(cx);
         let screen_share = self.screen_share_section(cx);
@@ -694,6 +695,7 @@ impl SettingsView {
                 "voice-devices",
             )
             .into_any_element(),
+            input_mode,
             section_classed_with_tip(
                 "Noise suppression",
                 "noise-suppression",

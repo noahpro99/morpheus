@@ -1086,5 +1086,15 @@
   "This server doesn't support single sign-on": "Este servidor no admite el inicio de sesión único",
   "This server has registration disabled": "Este servidor tiene el registro desactivado",
   "This server needs more than a username and password to create an account. Create it on the server's website, then sign in here.": "Este servidor necesita más que un nombre de usuario y una contraseña para crear una cuenta. Créala en el sitio web del servidor y luego inicia sesión aquí.",
-  "Type a username and password to create an account.": "Escribe un nombre de usuario y una contraseña para crear una cuenta."
+  "Type a username and password to create an account.": "Escribe un nombre de usuario y una contraseña para crear una cuenta.",
+  "Hold to talk": "Mantén para hablar",
+  "Input Mode": "Modo de entrada",
+  "Push to talk": "Pulsar para hablar",
+  "Release delay": "Retardo al soltar",
+  "Shortcut": "Atajo",
+  "Your desktop delivers the shortcut: bind it where it asks, or in its keyboard settings.": "Tu escritorio entrega el atajo: asígnalo donde lo pida o en su configuración de teclado.",
+  "Bind a key in your system or compositor to run \"morpheus ptt press\" when pressed and \"morpheus ptt release\" when let go.": "Asigna una tecla en tu sistema o compositor para ejecutar \"morpheus ptt press\" al pulsarla y \"morpheus ptt release\" al soltarla.",
+  "Hyprland: add this to hyprland.conf (use any key in place of mouse:276).": "Hyprland: añade esto a hyprland.conf (usa cualquier tecla en lugar de mouse:276).",
+  "The shortcut works: a press reached Morpheus.": "El atajo funciona: una pulsación llegó a Morpheus.",
+  "Press your shortcut to check that it reaches Morpheus.": "Pulsa tu atajo para comprobar que llega a Morpheus."
 }

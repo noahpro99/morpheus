@@ -24,6 +24,7 @@ pub mod drafts;
 pub mod notice_stack;
 pub mod avatar_color;
 pub mod calls;
+pub mod ptt;
 pub mod connection_quality;
 pub mod composer;
 pub mod concentric;

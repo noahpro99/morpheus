@@ -51,6 +51,15 @@ mod imp {
         true
     }
 
+    /// Ask the running Morpheus on `data_dir` for `request` (`morpheus ptt ...`);
+    /// `false` when none runs.
+    pub fn send(data_dir: &Path, request: &Request) -> bool {
+        use std::io::Write;
+        UnixStream::connect(socket_path(data_dir))
+            .and_then(|mut running| running.write_all(request.line().as_bytes()))
+            .is_ok()
+    }
+
     /// Call `handle` for every later launch that asks.
     pub fn listen(handle: impl Fn(Request) + Send + 'static) {
         let Some(listener) = LISTENER.get() else {
@@ -147,6 +156,17 @@ mod imp {
         true
     }
 
+    /// Ask the running Morpheus on `data_dir` for `request` (`morpheus ptt ...`);
+    /// `false` when none runs.
+    pub fn send(data_dir: &Path, request: &Request) -> bool {
+        use std::io::Write;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(pipe_name(data_dir))
+            .and_then(|mut running| running.write_all(request.line().as_bytes()))
+            .is_ok()
+    }
+
     /// Call `handle` for every later launch that asks.
     pub fn listen(handle: impl Fn(Request) + Send + 'static) {
         let Some(&raw) = PIPE.get() else {
@@ -198,6 +218,10 @@ mod imp {
     }
 
     pub fn listen(_: impl Fn(Request) + Send + 'static) {}
+
+    pub fn send(_: &Path, _: &Request) -> bool {
+        false
+    }
 }
 
-pub use imp::{claim, listen};
+pub use imp::{claim, listen, send};
