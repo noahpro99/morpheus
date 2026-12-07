@@ -947,23 +947,18 @@ impl SettingsView {
                             .inset_0(),
                     )
                     .child(
-                        div()
-                            .relative()
-                            .w_full()
-                            .h(px(6.0))
-                            .rounded_full()
-                            .bg(rgba(theme::bg_selected()))
-                            .child(
-                                div()
-                                    .absolute()
-                                    .top_0()
-                                    .left_0()
-                                    .h_full()
-                                    .w(gpui::relative((volume / max).clamp(0.0, 1.0)))
-                                    .rounded_full()
-                                    .bg(rgb(theme::accent())),
-                            )
-                            .child(crate::menu::slider_handle(volume / max, 3.0)),
+                        crate::menu::slider_track(
+                            6.0,
+                            div()
+                                .bg(rgba(theme::bg_selected()))
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(gpui::relative((volume / max).clamp(0.0, 1.0)))
+                                        .bg(rgb(theme::accent())),
+                                ),
+                        )
+                        .child(crate::menu::slider_handle(volume / max, 3.0)),
                     )
                     .e2e("div", &format!("volume-slider {class}"))
                     .attr("data-value", percent.to_string()),
@@ -2162,13 +2157,8 @@ impl SettingsView {
                             .inset_0(),
                     )
                     .child(
-                        div()
-                            .relative()
-                            .w_full()
-                            .h(px(10.0))
-                            .rounded_full()
-                            .child(track)
-                            .child(crate::menu::slider_handle(fraction, 1.0)),
+                        crate::menu::slider_track(6.0, track)
+                            .child(crate::menu::slider_handle(fraction, 3.0)),
                     )
                     .e2e("div", &format!("hsv-slider {name}"))
                     .attr("data-value", {
@@ -2188,8 +2178,6 @@ impl SettingsView {
                 .absolute()
                 .inset_0()
                 .flex()
-                .rounded_full()
-                .overflow_hidden()
                 .children(stops.into_iter().map(|(from, to)| {
                     div().h_full().flex_1().bg(gpui::linear_gradient(
                         90.0,
@@ -2601,26 +2589,21 @@ impl SettingsView {
                             .inset_0(),
                     )
                     .child(
-                        div()
-                            .relative()
-                            .w_full()
-                            .h(px(6.0))
-                            .rounded_full()
-                            .bg(rgba(theme::bg_selected()))
-                            .child(
-                                div()
-                                    .absolute()
-                                    .top_0()
-                                    .left_0()
-                                    .h_full()
-                                    .w(gpui::relative(Glass::fraction_of(drawn, floor)))
-                                    .rounded_full()
-                                    .bg(rgb(theme::accent())),
-                            )
-                            .child(crate::menu::slider_handle(
-                                Glass::fraction_of(drawn, floor),
-                                3.0,
-                            )),
+                        crate::menu::slider_track(
+                            6.0,
+                            div()
+                                .bg(rgba(theme::bg_selected()))
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(gpui::relative(Glass::fraction_of(drawn, floor)))
+                                        .bg(rgb(theme::accent())),
+                                ),
+                        )
+                        .child(crate::menu::slider_handle(
+                            Glass::fraction_of(drawn, floor),
+                            3.0,
+                        )),
                     )
                     .e2e("div", "glass-slider")
                     .attr("data-value", drawn.to_string())

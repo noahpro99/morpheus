@@ -208,23 +208,16 @@ pub(crate) fn crop_view<T: 'static>(
                 .inset_0(),
         )
         .child(
-            div()
-                .relative()
-                .w_full()
-                .h(px(4.0))
-                .rounded_full()
-                .bg(rgba(theme::bg_selected()))
-                .child(
+            crate::menu::slider_track(
+                4.0,
+                div().bg(rgba(theme::bg_selected())).child(
                     div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
                         .h_full()
                         .w(gpui::relative(fraction))
-                        .rounded_full()
                         .bg(rgb(theme::accent())),
-                )
-                .child(crate::menu::slider_handle(fraction, 4.0)),
+                ),
+            )
+            .child(crate::menu::slider_handle(fraction, 4.0)),
         )
         .e2e("div", "crop-zoom")
         .attr("data-value", format!("{:.2}", crop.zoom()));
