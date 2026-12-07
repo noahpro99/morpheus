@@ -95,7 +95,7 @@ fun SignInScreen(model: AppModel) {
                 androidx.compose.material3.FilterChip(
                     picked == index,
                     { homeserver = server; passwordOpen = false },
-                    { Text(server) },
+                    { Text(server, style = MaterialTheme.typography.labelMedium) },
                     Modifier.testTag("server-pill-$server").semantics { stateDescription = if (picked == index) "selected" else "not selected" },
                 )
             }

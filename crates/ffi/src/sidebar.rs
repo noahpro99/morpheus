@@ -100,7 +100,7 @@ fn room_item(room: &RoomSummary, session: &morpheus_core::Session, marks: &Marks
         highlights: room.highlight_count,
         muted: marks.is_muted(room),
         pinned: marks.is_pinned(room),
-        call: crate::calls::listing(room),
+        call: crate::calls::listing(room, session.user_id().as_ref()),
         dm_user: room.dm_user.as_ref().map(ToString::to_string),
     }
 }

@@ -125,10 +125,10 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         val ownName = own?.name ?: ownUserId.trimStart('@').substringBefore(':')
         val ownAvatar = own?.avatar
         val initialCards = if (ownUserId.isNotEmpty()) {
-            listOf(uniffi.morpheus_ffi.CallCard(ownUserId, uniffi.morpheus_ffi.CardKind.PERSON, ownUserId, ownName, ownAvatar, false, null))
+            listOf(uniffi.morpheus_ffi.CallCard(ownUserId, uniffi.morpheus_ffi.CardKind.PERSON, ownUserId, ownName, ownAvatar, false, false, null))
         } else emptyList()
         val initialPeople = if (ownUserId.isNotEmpty()) {
-            listOf(uniffi.morpheus_ffi.CallPerson(ownUserId, ownName, ownAvatar, true, false, false, false, false, false, true))
+            listOf(uniffi.morpheus_ffi.CallPerson(ownUserId, ownName, ownAvatar, true, false, false, false, false, false, false, true))
         } else emptyList()
         _snapshot.value = CallSnapshot(roomId, roomName, CallPhase.JOINING, null, false, false, false, false, false, initialPeople, initialCards, 0u, null)
         _open.value = true
@@ -167,12 +167,12 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         val enriched = if (snapshot.phase == CallPhase.JOINING && own != null) {
             val cards = snapshot.cards.map { card ->
                 if (card.userId == own.userId && card.avatar == null && own.avatar != null) {
-                    uniffi.morpheus_ffi.CallCard(card.key, card.kind, card.userId, if (card.name == card.userId.trimStart('@').substringBefore(':')) own.name else card.name, own.avatar, card.speaking, card.feed)
+                    uniffi.morpheus_ffi.CallCard(card.key, card.kind, card.userId, if (card.name == card.userId.trimStart('@').substringBefore(':')) own.name else card.name, own.avatar, card.speaking, card.alert, card.feed)
                 } else card
             }
             val people = snapshot.people.map { person ->
                 if (person.me && person.avatar == null && own.avatar != null) {
-                    uniffi.morpheus_ffi.CallPerson(person.userId, if (person.name == person.userId.trimStart('@').substringBefore(':')) own.name else person.name, own.avatar, person.me, person.speaking, person.muted, person.deafened, person.camera, person.screen, person.connecting)
+                    uniffi.morpheus_ffi.CallPerson(person.userId, if (person.name == person.userId.trimStart('@').substringBefore(':')) own.name else person.name, own.avatar, person.me, person.speaking, person.muted, person.deafened, person.alert, person.camera, person.screen, person.connecting)
                 } else person
             }
             CallSnapshot(snapshot.roomId, snapshot.roomName, snapshot.phase, snapshot.error, snapshot.muted, snapshot.deafened, snapshot.camera, snapshot.canSendVideo, snapshot.canShareScreen, people, cards, snapshot.watchers, snapshot.startedMs)
