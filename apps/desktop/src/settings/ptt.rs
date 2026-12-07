@@ -146,7 +146,7 @@ impl SettingsView {
                     }),
             );
         if is_hyprland(std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok().as_deref()) {
-            let snippet = hyprland_snippet(portal_ok, "mouse:276");
+            let snippet = hyprland_snippet(portal_ok, "mouse:276", &std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "morpheus-desktop".into()));
             let copy = snippet.clone();
             column = column
                 .child(

@@ -130,15 +130,16 @@ pub fn is_hyprland(signature: Option<&str>) -> bool {
 
 /// The lines for `hyprland.conf` that bind `key` (a key name, or `mouse:276`)
 /// to push to talk: through the portal when it is there, else the command,
-/// which needs both lines (`bindr` fires on release).
-pub fn hyprland_snippet(portal: bool, key: &str) -> String {
+/// which needs both lines (`bindr` fires on release). `command` is the program to run: the
+/// path of the running binary, since it is `morpheus-desktop` and not always on PATH.
+pub fn hyprland_snippet(portal: bool, key: &str, command: &str) -> String {
     if portal {
         format!(
             "# via the portal (Morpheus registers the \"push-to-talk\" shortcut):\nbind  = , {key}, global, morpheus:push-to-talk\n"
         )
     } else {
         format!(
-            "# via the command (works with any portal setup):\nbind  = , {key}, exec, morpheus ptt press\nbindr = , {key}, exec, morpheus ptt release\n"
+            "# via the command (works with any portal setup):\nbind  = , {key}, exec, {command} ptt press\nbindr = , {key}, exec, {command} ptt release\n"
         )
     }
 }
@@ -282,12 +283,12 @@ mod tests {
     #[test]
     fn the_hyprland_instructions_match_the_way_chosen() {
         assert!(is_hyprland(Some("abc")) && !is_hyprland(Some("")) && !is_hyprland(None));
-        let portal = hyprland_snippet(true, "mouse:276");
+        let portal = hyprland_snippet(true, "mouse:276", "morpheus-desktop");
         assert!(portal.contains("bind  = , mouse:276, global, morpheus:push-to-talk"));
         assert!(!portal.contains("exec"));
-        let cli = hyprland_snippet(false, "F13");
-        assert!(cli.contains("bind  = , F13, exec, morpheus ptt press"));
-        assert!(cli.contains("bindr = , F13, exec, morpheus ptt release"));
+        let cli = hyprland_snippet(false, "F13", "/nix/store/x/bin/morpheus-desktop");
+        assert!(cli.contains("bind  = , F13, exec, /nix/store/x/bin/morpheus-desktop ptt press"));
+        assert!(cli.contains("bindr = , F13, exec, /nix/store/x/bin/morpheus-desktop ptt release"));
     }
 
     #[test]
