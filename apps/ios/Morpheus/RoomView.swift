@@ -322,6 +322,7 @@ struct MessageView: View {
                 Text(message.senderName).font(.subheadline.bold()).foregroundStyle(model.theme.accent)
                     .accessibilityIdentifier("sender")
                 Text(message.time).font(.caption).foregroundStyle(model.theme.muted)
+                    .accessibilityIdentifier("time")
             }
             .padding(.top, 8)
         }

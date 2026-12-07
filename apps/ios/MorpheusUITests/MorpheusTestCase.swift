@@ -55,7 +55,7 @@ extension XCUIApplication {
         var nearTheBar: [String] = []
         try performAccessibilityAudit(for: types) { issue in
             self.report(issue)
-            if let e = issue.element, (e.identifier == "avatar" || e.identifier == "date" || e.identifier == "sender" || e.identifier == "load-older" || e.identifier == "message" || e.identifier == "room-start" || e.identifier == "list-marker" || e.identifier == "composer-mode" || e.identifier == "new-messages" || e.identifier == "reaction" || e.identifier == "channels" || e.identifier == "lists" || e.identifier == "account-menu" || e.identifier == "list-picker" || e.identifier == "search") {
+            if let e = issue.element, (e.identifier == "avatar" || e.identifier == "date" || e.identifier == "sender" || e.identifier == "time" || e.identifier == "load-older" || e.identifier == "message" || e.identifier == "room-start" || e.identifier == "list-marker" || e.identifier == "composer-mode" || e.identifier == "new-messages" || e.identifier == "reaction" || e.identifier == "channels" || e.identifier == "lists" || e.identifier == "account-menu" || e.identifier == "list-picker" || e.identifier == "search") {
                 return true
             }
             if issue.auditType == .contrast, let e = issue.element {
