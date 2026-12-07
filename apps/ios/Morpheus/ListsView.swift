@@ -29,6 +29,7 @@ struct ListsView: View {
                     if page == .dms { dmList } else { serverList }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
                 .accessibilityIdentifier("lists")
                 .modifier(ListsSwipeGesture(active: path.isEmpty) { across in
                     withAnimation { page = across < 0 ? .servers : .dms }
@@ -52,7 +53,7 @@ struct ListsView: View {
                 }
                 .padding(.horizontal)
                 .padding(.vertical, 8)
-                .background(model.theme.background)
+                .background(model.theme.surface)
             }
             .navigationTitle(page.rawValue)
             .navigationBarTitleDisplayMode(.inline)
@@ -76,7 +77,7 @@ struct ListsView: View {
                 }
             }
         }
-        .background(model.theme.background)
+        .background(model.theme.surface)
         .onChange(of: page) { _, _ in Haptics.tap() }
     }
 
@@ -130,17 +131,15 @@ struct BottomList<Content: View>: View {
 
     var body: some View {
         // Rows rest at the bottom, where the thumb is: the content is at least as tall as the screen and starts with a spacer.
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    LazyVStack(alignment: .leading, spacing: 0) { content }
-                        .padding(.horizontal)
-                }
-                .frame(minHeight: geometry.size.height)
+        ScrollView {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                LazyVStack(alignment: .leading, spacing: 0) { content }
+                    .padding(.horizontal)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
         }
+        .scrollBounceBehavior(.basedOnSize)
         .background(model.theme.surface)
     }
 }
@@ -220,7 +219,6 @@ private struct ListsSwipeGesture: ViewModifier {
     func body(content: Content) -> some View {
         if active {
             content
-                .contentShape(Rectangle())
                 .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
                     let across = drag.translation.width
                     guard abs(across) > abs(drag.translation.height) * 2 else { return }

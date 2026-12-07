@@ -168,7 +168,7 @@ extension MorpheusTestCase {
     func settle(_ element: XCUIElement) {
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: element)
         _ = XCTWaiter().wait(for: [ready], timeout: 20)
-        Thread.sleep(forTimeInterval: 0.8)
+        Thread.sleep(forTimeInterval: 2.0)
     }
 }
 
