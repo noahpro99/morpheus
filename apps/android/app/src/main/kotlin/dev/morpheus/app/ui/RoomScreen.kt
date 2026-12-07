@@ -665,7 +665,7 @@ private fun MessageRow(
                 ) {
                     GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, size = 20.dp, tint = readable(MaterialTheme.colorScheme.onSurfaceVariant, Palette.Raised))
                     if (!model.room.isDm) {
-                        Avatar(null, reply.senderName ?: "", 16.dp, key = reply.senderAvatarKey, userId = reply.senderId)
+                        Avatar(null, reply.senderName ?: "", 16.dp)
                         Text(
                             "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ",
                             style = MaterialTheme.typography.bodyMedium,
