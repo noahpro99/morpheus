@@ -174,6 +174,12 @@ h=$(say "$M" "$LOBBY" "yes, give me 5 min")
 react "$L" "$LOBBY" "$h" "👍"
 say "$L" "$LOBBY" "same, I'll bring tea" >/dev/null
 
+# The voice channel's own chat, beside the call.
+say "$M" "$HANGOUT" "working on the poster, shout if you need me" >/dev/null
+say "$K" "$HANGOUT" "here's the playlist from last time" >/dev/null
+k=$(say "$L" "$HANGOUT" "tea's ready 🍵")
+react "$M" "$HANGOUT" "$k" "🙌"
+
 echo "direct messages:"
 DM=$(api "$M" POST /_matrix/client/v3/createRoom "$(jq -nc \
   '{preset:"trusted_private_chat", is_direct:true, invite:["@luna:localhost"]}')" | jq -r .room_id)
