@@ -301,6 +301,7 @@ fun SearchField(
     val fill = ComposerColours.fill(scheme)
     val ink = ComposerColours.text(scheme)
     val muted = ComposerColours.hint(scheme)
+    val inset = remember { uniffi.morpheus_ffi.concentricEndCapInset(28f, Size.target.value).dp }
     val colours = androidx.compose.material3.SearchBarDefaults.colors(
         containerColor = fill,
         inputFieldColors = androidx.compose.material3.TextFieldDefaults.colors(
@@ -314,19 +315,21 @@ fun SearchField(
         inputField = {
             androidx.compose.material3.SearchBarDefaults.InputField(
                 query = query, onQueryChange = onQuery, onSearch = { onSearch() }, expanded = false, onExpandedChange = {},
-                modifier = Modifier.testTag(tag)
+                modifier = Modifier
                     .semantics { contentDescription = hint }
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier),
                 placeholder = { Text(hint) },
-                leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, Modifier.padding(start = 4.dp), tint = muted) },
+                leadingIcon = {
+                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, Modifier.padding(start = inset).testTag("$tag-search"), tint = muted)
+                },
                 trailingIcon = if (trailing != null) trailing else if (query.isEmpty()) null else ({
-                    IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Clear"), "$tag-clear", { onQuery("") }, modifier = Modifier.padding(end = 4.dp), tint = muted)
+                    IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Clear"), "$tag-clear", { onQuery("") }, modifier = Modifier.padding(end = inset), tint = muted)
                 }),
                 colors = colours.inputFieldColors,
             )
         },
         expanded = false, onExpandedChange = {},
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testTag(tag),
         shape = CircleShape,
         colors = colours,
         tonalElevation = 0.dp, shadowElevation = 0.dp,

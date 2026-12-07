@@ -1,5 +1,7 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.input.pointer.positionChange
@@ -82,6 +84,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -283,10 +289,18 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
             }
             replyingTo?.let { reply ->
-                ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, if (isDm) summary(reply.body) else t("Replying to %{name}: %{text}", "name" to reply.senderName.toString(), "text" to summary(reply.body)), "reply-bar", "reply-banner", t("Cancel reply"), "reply-cancel") { model.replyTo(null) }
+                ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, "reply-bar", t("Cancel reply"), "reply-cancel", { model.replyTo(null) }) {
+                    if (!isDm) {
+                        Avatar(null, reply.senderName ?: "", 16.dp, key = reply.senderAvatarKey, userId = reply.senderId)
+                        Text("${reply.senderName}: ", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text(summary(reply.body), Modifier.testTag("reply-banner"), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
+                }
             }
             editing?.let {
-                ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, t("Editing your message"), "edit-bar", "edit-banner", t("Cancel editing"), "edit-cancel") { model.edit(null) }
+                ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, "edit-bar", t("Cancel editing"), "edit-cancel", { model.edit(null) }) {
+                    Text(t("Editing your message"), Modifier.testTag("edit-banner"), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
+                }
             }
             // Messages that did not go stay here, to send again or drop (the text is not lost with the composer).
             val unsent by model.failed.collectAsState()
@@ -639,17 +653,27 @@ private fun MessageRow(
             message.replyTo?.let { reply ->
                 Row(
                     Modifier
+                        .padding(top = 4.dp, bottom = 4.dp)
                         .clip(RoundedCornerShape(Radius.sm))
                         .background(Palette.Raised)
                         .drawBehind { drawRect(Palette.Accent, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
-                        .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                        .clickable { model.jumpTo(reply.eventId) }
+                        .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+                        .testTag("msg-reply"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.xs),
                 ) {
                     GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, size = 20.dp, tint = readable(MaterialTheme.colorScheme.onSurfaceVariant, Palette.Raised))
+                    if (!model.room.isDm) {
+                        Avatar(null, reply.senderName ?: "", 16.dp, key = reply.senderAvatarKey, userId = reply.senderId)
+                        Text(
+                            "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ${reply.summary ?: "…"}",
-                        Modifier.testTag("msg-reply"),
+                        reply.summary ?: "…",
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -792,7 +816,6 @@ private fun MessageRow(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            if (message.readBy.isNotEmpty()) ReadReceipts(message.readBy)
             val dismissed by model.dismissed.collectAsState()
             val url = message.previewUrl
             val eventId = message.eventId
@@ -836,6 +859,7 @@ private fun MessageRow(
                     }
                 }
             }
+            if (message.readBy.isNotEmpty()) ReadReceipts(message.readBy)
         }
         if (selecting) SelectMark(picked)
         message.shield?.let { MessageShield(it) }
@@ -999,27 +1023,37 @@ private fun Composer(
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
         val composerModifier = remember(focus) {
             Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
-                .padding(end = 4.dp)
         }
-        androidx.compose.material3.TextField(
+        BasicTextField(
             field, { field = it },
             composerModifier,
             interactionSource = touches,
-            // The chat's name is the placeholder, and floats above what is typed (#502, #692, #732, #737): a lock before it when encrypted, a # for a channel that is not.
-            // With attach at center 28 dp and start padding of 4 dp, the text and floating label both start at 68 dp, aligning with the message text in the timeline.
-            label = { ChatLabel(title, dm, encrypted, hint, room, server) },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink),
+            cursorBrush = SolidColor(scheme.primary),
             maxLines = 5,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { doSend() }),
-            shape = RoundedCornerShape(28.dp),
-            textStyle = MaterialTheme.typography.bodyLarge,
-            colors = androidx.compose.material3.TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-                focusedTextColor = ink, unfocusedTextColor = ink, cursorColor = scheme.primary,
-                focusedPlaceholderColor = hint, unfocusedPlaceholderColor = hint, focusedLabelColor = hint, unfocusedLabelColor = hint,
-                focusedLeadingIconColor = hint, unfocusedLeadingIconColor = hint, focusedTrailingIconColor = hint, unfocusedTrailingIconColor = hint,
-            ),
+            decorationBox = { innerTextField ->
+                @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+                TextFieldDefaults.DecorationBox(
+                    value = field.text,
+                    innerTextField = innerTextField,
+                    enabled = true,
+                    singleLine = false,
+                    visualTransformation = VisualTransformation.None,
+                    interactionSource = touches,
+                    label = { ChatLabel(title, dm, encrypted, hint, room, server) },
+                    shape = RoundedCornerShape(28.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
+                        focusedTextColor = ink, unfocusedTextColor = ink, cursorColor = scheme.primary,
+                        focusedPlaceholderColor = hint, unfocusedPlaceholderColor = hint, focusedLabelColor = hint, unfocusedLabelColor = hint,
+                        focusedLeadingIconColor = hint, unfocusedLeadingIconColor = hint, focusedTrailingIconColor = hint, unfocusedTrailingIconColor = hint,
+                    ),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp)
+                )
+            }
         )
         androidx.compose.material3.IconButton(
             // The panel takes the keyboard's place (the keyboard goes, the panel is as tall as it was); the box again brings the keyboard back.
@@ -1180,7 +1214,7 @@ private object Drafts {
 
 /** The bar over the message box that says what it is for (a reply, an edit): the screen's width, an icon, one line, a close button. */
 @Composable
-internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, text: String, barTag: String, textTag: String, closeDescription: String, closeTag: String, onClose: () -> Unit) {
+internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: String, closeDescription: String, closeTag: String, onClose: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val fill = ComposerColours.fill(MaterialTheme.colorScheme)
     val ink = ComposerColours.hint(MaterialTheme.colorScheme)
     Row(
@@ -1189,7 +1223,8 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, text: St
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         GlyphIcon(icon, size = 20.dp, tint = ink)
-        Text(text, Modifier.weight(1f).testTag(textTag), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink, style = MaterialTheme.typography.bodyMedium)
+        content()
+        Spacer(Modifier.weight(1f))
         IconAction(dev.morpheus.app.R.drawable.ic_ms_close, closeDescription, closeTag, onClose, tint = ink)
     }
 }
@@ -1208,9 +1243,9 @@ private fun ReadReceipts(readers: List<String>) {
     val seen = t("Seen by %{names}", "names" to readers.joinToString(", ") { People.nameOf(it, names) })
     val face = Size.avatarSm
     val shown = readers.take(MAX_FACES)
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalAlignment = Alignment.End) {
+    Box(Modifier.fillMaxWidth().height(0.dp), contentAlignment = Alignment.TopEnd) {
         Row(
-            Modifier.clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
+            Modifier.padding(vertical = 2.dp).clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(-Space.xs),
         ) {
