@@ -330,6 +330,8 @@
                   pkgs.jdk17
                   # apps/android (Kotlin, Compose): gradle from nix, its plugins from Maven.
                   pkgs.gradle
+                  # scripts/android-e2e-run.sh reads the APK's metadata: not every host has unzip (WSL Ubuntu didn't).
+                  pkgs.unzip
                 ];
                 buildInputs = desktopLibs ++ [ pkgs.glib ];
                 ANDROID_HOME = androidHome;
