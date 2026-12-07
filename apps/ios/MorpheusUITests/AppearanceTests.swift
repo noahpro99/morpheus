@@ -39,6 +39,8 @@ final class AppearanceTests: XCTestCase {
             keep(app, "sign-in-\(configuration.name)")
             try app.auditing()
 
+            let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: user)
+            _ = XCTWaiter().wait(for: [ready], timeout: 20)
             user.tap()
             user.typeText("alice")
             app.secureTextFields["sign-in-password"].tap()

@@ -29,7 +29,6 @@ struct ListsView: View {
                     if page == .dms { dmList } else { serverList }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
                 .accessibilityIdentifier("lists")
                 .modifier(ListsSwipeGesture(active: path.isEmpty) { across in
                     withAnimation { page = across < 0 ? .servers : .dms }
@@ -220,11 +219,13 @@ private struct ListsSwipeGesture: ViewModifier {
 
     func body(content: Content) -> some View {
         if active {
-            content.simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
-                let across = drag.translation.width
-                guard abs(across) > abs(drag.translation.height) * 2 else { return }
-                action(across)
-            })
+            content
+                .contentShape(Rectangle())
+                .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
+                    let across = drag.translation.width
+                    guard abs(across) > abs(drag.translation.height) * 2 else { return }
+                    action(across)
+                })
         } else {
             content
         }
