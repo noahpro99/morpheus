@@ -1,14 +1,23 @@
 import SwiftUI
 
 extension Color {
-    /// A colour of the shared theme, `0xRRGGBBAA`.
+    /// A colour of the shared theme: `0xRRGGBB` (what ffi sends, as Android reads it) or `0xRRGGBBAA`
+    /// (literals here that need alpha). A value above 0xFFFFFF carries its alpha in the low byte.
     init(rgb: UInt32) {
-        self.init(
-            red: Double((rgb >> 24) & 0xFF) / 255,
-            green: Double((rgb >> 16) & 0xFF) / 255,
-            blue: Double((rgb >> 8) & 0xFF) / 255,
-            opacity: Double(rgb & 0xFF) / 255
-        )
+        if rgb > 0xFFFFFF {
+            self.init(
+                red: Double((rgb >> 24) & 0xFF) / 255,
+                green: Double((rgb >> 16) & 0xFF) / 255,
+                blue: Double((rgb >> 8) & 0xFF) / 255,
+                opacity: Double(rgb & 0xFF) / 255
+            )
+        } else {
+            self.init(
+                red: Double((rgb >> 16) & 0xFF) / 255,
+                green: Double((rgb >> 8) & 0xFF) / 255,
+                blue: Double(rgb & 0xFF) / 255
+            )
+        }
     }
 }
 

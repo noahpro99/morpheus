@@ -174,7 +174,7 @@ mod tests {
         };
         let sidebar = Sidebar {
             scopes: vec![ScopeItem {
-                key: "space:!x:s".into(), kind: ScopeKind::Server, title: "Eng".into(), avatar: None, avatar_key: None, has_unread: true, highlights: 1,
+                key: "space:!x:s".into(), kind: ScopeKind::Server, title: "Eng".into(), avatar: None, avatar_key: None, has_unread: true, highlights: 1, unread_count: 0,
                 sections: vec![SectionItem { title: Some("Text".into()), rooms: vec![room] }],
             }],
             invites: Vec::new(),

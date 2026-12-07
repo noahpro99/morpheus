@@ -96,7 +96,8 @@ fn palette_item(p: &Palette) -> PaletteItem {
     let m = p.material();
     let accent = theme::readable_on(p.accent, p.bg_chat);
     let danger = theme::readable_on(p.danger, p.bg_chat);
-    let rgba = |c: u32| (c << 8) | 0xFF;
+    // Plain 0xRRGGBB, as Android reads them (it adds the alpha); Swift reads both 0xRRGGBB and 0xRRGGBBAA.
+    let rgba = |c: u32| c;
     PaletteItem {
         background: rgba(p.bg_rail),
         surface: rgba(p.bg_chat),
@@ -153,7 +154,8 @@ pub struct MaterialItem {
 }
 
 fn material_item(m: &theme::MaterialScheme) -> MaterialItem {
-    let rgba = |c: u32| (c << 8) | 0xFF;
+    // Plain 0xRRGGBB, as Android reads them (it adds the alpha); Swift reads both 0xRRGGBB and 0xRRGGBBAA.
+    let rgba = |c: u32| c;
     MaterialItem {
         primary: rgba(m.primary),
         on_primary: rgba(m.on_primary),
@@ -407,6 +409,20 @@ mod search_tests {
         let hits = search_settings("theme".into());
         assert!(hits.iter().any(|h| h.group == "Appearance" && h.anchor == "theme"), "{}", hits.len());
         assert!(search_settings("   ".into()).is_empty());
+    }
+
+    /// Android reads every theme colour as 0xRRGGBB and adds the alpha itself; a colour moved to
+    /// 0xRRGGBBAA (as an iOS change once did) shifts every channel and makes the app's theme wrong.
+    #[test]
+    fn theme_colours_reach_the_apps_as_plain_rrggbb() {
+        let p = theme::DARK;
+        let item = palette_item(&p);
+        for c in [item.background, item.surface, item.raised, item.text, item.muted, item.accent, item.on_accent] {
+            assert!(c <= 0xFFFFFF, "{c:#x} is not 0xRRGGBB");
+        }
+        assert_eq!(item.background, p.bg_rail, "the background is the palette's colour unchanged");
+        let m = material_item(&p.material());
+        assert!(m.primary <= 0xFFFFFF && m.on_primary <= 0xFFFFFF);
     }
 }
 
