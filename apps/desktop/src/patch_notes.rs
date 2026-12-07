@@ -235,11 +235,9 @@ impl Shell {
             .e2e("div", "whats-new-modal")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
 
-        Some(crate::dialogs::overlay(window, cx, panel.into_any_element(), {
-            let shell = cx.weak_entity();
-            move |_, cx| {
-                shell.update(cx, |this, cx| this.dismiss_whats_new(cx)).ok();
-            }
+        let shell = cx.weak_entity();
+        Some(crate::dialogs::overlay(window, cx, panel.into_any_element(), move |_, cx| {
+            shell.update(cx, |this, cx| this.dismiss_whats_new(cx)).ok();
         }))
     }
 }

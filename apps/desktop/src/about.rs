@@ -29,11 +29,6 @@ pub fn render(
     let boxed = dialog_box()
         .id("about-dialog")
         .track_focus(focus)
-        .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-            if event.keystroke.key == "escape" {
-                this.dialog_close(cx);
-            }
-        }))
         .w(px(560.0))
         .child(heading(ts("Acknowledgements")))
         .child(

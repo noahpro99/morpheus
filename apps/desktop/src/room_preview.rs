@@ -114,11 +114,6 @@ impl Render for RoomPreview {
         let mut boxed = dialog_box()
             .id("room-preview")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.emit(Closed);
-                }
-            }))
             .child(
                 div()
                     .flex()

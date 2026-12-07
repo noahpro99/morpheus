@@ -586,7 +586,6 @@ pub mod tests {
         assert_eq!(dm_view.unread_count, 5);
         assert_eq!(dm_view.highlights, 2);
     }
-}
 
     #[test]
     fn scope_has_call_checks_participants_and_space_children() {
@@ -605,7 +604,6 @@ pub mod tests {
         assert!(scope_has_call(&[space, channel], &scope, has_call));
     }
 }
-
 #[cfg(test)]
 mod call_badge_tests {
     use super::*;

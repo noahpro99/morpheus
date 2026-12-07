@@ -605,7 +605,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     })
                 });
                 let badge = badge.build(content, true, {
-                    let (view, id) = (view.clone(), id.clone());
+                    let (view, id) = (cx.entity(), id.clone());
                     move |_, cx| {
                         view.update(cx, |s, cx| {
                             if let Some(at) = s.open_folders.iter().position(|f| *f == id) {

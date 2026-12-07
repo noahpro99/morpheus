@@ -27,7 +27,7 @@ sealed interface RailEntry {
     }
 
     /** A folder; `selected` when the scope shown is inside it while it is closed, `unread` when a closed folder has something new. */
-    data class Folder(val id: String, val name: String, val open: Boolean, val selected: Boolean, val unread: Boolean, val servers: List<ScopeItem>) : RailEntry {
+    data class Folder(val id: String, val name: String, val open: Boolean, val selected: Boolean, val unread: Boolean, val count: ULong, val highlight: Boolean, val servers: List<ScopeItem>) : RailEntry {
         override val key get() = "folder:$id"
     }
 }
@@ -45,7 +45,9 @@ fun railEntries(scopes: List<ScopeItem>, rows: List<RailRowItem>, open: Set<Stri
         if (!done.add(id)) continue
         val members = scopes.filter { folderOf[it.key]?.folderId == id }
         val isOpen = id in open
-        out += RailEntry.Folder(id, folder.name, isOpen, !isOpen && members.any { it.key == selected }, !isOpen && members.any { it.hasUnread }, members)
+        val count = members.sumOf { it.unreadCount }
+        val highlight = members.any { it.highlights > 0UL }
+        out += RailEntry.Folder(id, folder.name, isOpen, !isOpen && members.any { it.key == selected }, !isOpen && members.any { it.hasUnread }, count, highlight, members)
         if (isOpen) members.forEach { out += RailEntry.Scope(it, true) }
     }
     return out
@@ -75,6 +77,9 @@ internal fun RailFolderBadge(folder: RailEntry.Folder, manage: () -> Unit, onLef
                     .clip(if (onLeft) androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp) else androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(androidx.compose.ui.graphics.Color.White)
                     .testTag("dot-folder-${folder.name}"),
             )
+        }
+        if (folder.count > 0UL) {
+            BadgePill(folder.count, folder.highlight, "mentions-folder-${folder.name}", Modifier.align(Alignment.BottomEnd).padding(end = Space.sm))
         }
     }
 }

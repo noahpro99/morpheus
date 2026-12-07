@@ -804,7 +804,6 @@ pub fn render_dialog(
                         .as_str()
                     {
                         "enter" => this.confirmed(action.clone(), cx),
-                        "escape" => this.dialog_close(cx),
                         _ => {}
                     }
                 }))
@@ -858,11 +857,6 @@ pub fn render_dialog(
                 .track_focus(&focus)
                 .w(px(900.0))
                 .h(relative(1.0))
-                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                    if event.keystroke.key == "escape" {
-                        this.dialog_close(cx);
-                    }
-                }))
                 .child(
                     div()
                         .flex()
@@ -905,11 +899,6 @@ pub fn render_dialog(
             let boxed = dialog_box()
                 .id("reactions-dialog")
                 .track_focus(&focus)
-                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
-                    if event.keystroke.key == "escape" {
-                        this.dialog_close(cx);
-                    }
-                }))
                 .child(heading(ts("Reactions")))
                 .when(message.reactions.is_empty(), |d| {
                     d.child(muted("No reactions yet.", "muted"))
@@ -965,10 +954,6 @@ pub fn render_dialog(
                 .track_focus(&focus)
                 .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                     let key = event.keystroke.key.as_str();
-                    if key == "escape" {
-                        this.dialog_close(cx);
-                        return;
-                    }
                     let vim = crate::vim::enabled() && !event.keystroke.modifiers.modified();
                     let page = f32::from(this.help_scroll.bounds().size.height) * 0.9;
                     let by = match key {
@@ -1272,11 +1257,6 @@ impl Render for ReportDialog {
         let boxed = dialog_box()
             .id("report-dialog")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.emit(Closed);
-                }
-            }))
             .child(heading(ts("Report message")))
             .child(muted(
                 "Tell the homeserver admins what is wrong with this message.",
@@ -1433,11 +1413,6 @@ impl Render for PinnedDialog {
         let mut boxed = dialog_box()
             .id("pinned-dialog")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.emit(Closed);
-                }
-            }))
             .child(heading(ts("Pinned messages")));
         match &self.list {
             None => {}

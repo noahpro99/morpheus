@@ -110,11 +110,6 @@ impl Render for JoinAddress {
         let mut boxed = dialog_box()
             .id("join-address")
             .track_focus(&self.focus)
-            .on_key_down(cx.listener(|_, event: &gpui::KeyDownEvent, _, cx| {
-                if event.keystroke.key == "escape" {
-                    cx.emit(Closed);
-                }
-            }))
             .child(
                 div()
                     .text_size(px(1.1 * theme::REM))

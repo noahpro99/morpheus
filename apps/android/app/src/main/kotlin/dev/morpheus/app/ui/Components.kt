@@ -59,8 +59,15 @@ fun UnreadBadge(count: ULong, tag: String, muted: Boolean = false, modifier: Mod
 
 /** A mention count: the danger fill, so it reads before an unread one. */
 @Composable
+fun BadgePill(count: ULong, highlight: Boolean, tag: String, modifier: Modifier = Modifier) {
+    val fill = if (highlight) Palette.Danger else Palette.Raised
+    val content = if (highlight) Palette.OnDanger else Palette.Text
+    Pill(count.toString(), fill, content, tag, modifier)
+}
+
+@Composable
 fun MentionPill(count: ULong, tag: String, modifier: Modifier = Modifier) {
-    Pill(count.toString(), Palette.Danger, Palette.OnDanger, tag, modifier)
+    BadgePill(count, true, tag, modifier)
 }
 
 @Composable
