@@ -92,7 +92,7 @@ pub const LIGHT: Palette = Palette {
     edge: 0x0000000f,
     text: 0x1c1f29,
     text_muted: 0x5b6172,
-    text_faint: 0x717785,
+    text_faint: 0x6e7480,
     accent: 0x4857e0,
     accent_strong: 0x3d4fe0,
     accent_solid: 0x4f5fe6,
