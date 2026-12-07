@@ -491,6 +491,11 @@ impl Session {
                 let mut listened: std::collections::HashSet<OwnedRoomId> = Default::default();
                 let mut in_calls: HashMap<OwnedRoomId, Vec<OwnedUserId>> = HashMap::new();
                 let mut next_check = crate::rt::Instant::now() + CALL_EXPIRY_CHECK;
+                // A mute (or any push rule) changed by another device or by this one is not a change of any room: it is watched for, and every
+                // room's entry is redone then, so the badges follow a mute at once.
+                // (The settings object keeps the push-rule listener alive: it is held for as long as the task runs.)
+                let watched_settings = client.notification_settings().await;
+                let mut changes = Some(watched_settings.subscribe_to_changes());
 
                 loop {
                     let wait = next_check.saturating_duration_since(crate::rt::Instant::now());
@@ -499,6 +504,26 @@ impl Session {
                             Some(diffs) => diffs,
                             None => break,
                         },
+                        changed = async {
+                            match changes.as_mut() {
+                                Some(rx) => Some(rx.recv().await),
+                                None => std::future::pending().await,
+                            }
+                        } => {
+                            if matches!(changed, Some(Err(tokio::sync::broadcast::error::RecvError::Closed))) {
+                                changes = None;
+                            }
+                            // The watched object's own rules are updated before it announces a change; a new object reads stored data that may lag.
+                            let mut redone = Vec::new();
+                            for (index, room) in shown.iter().enumerate() {
+                                let value = RoomSummary::from_room(room.clone(), &watched_settings).await;
+                                redone.push(VectorDiff::Set { index, value });
+                            }
+                            if !redone.is_empty() && tx.send(redone).is_err() {
+                                break;
+                            }
+                            continue;
+                        }
                         () = crate::rt::sleep(wait) => {
                             next_check = crate::rt::Instant::now() + CALL_EXPIRY_CHECK;
                             let mut redone = Vec::new();

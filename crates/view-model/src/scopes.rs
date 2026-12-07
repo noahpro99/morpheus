@@ -388,7 +388,7 @@ pub struct ScopeView {
     pub has_unread: bool,
     /// Mentions across its rooms (muted ones aside).
     pub highlights: u64,
-    /// Total unread messages across its rooms (muted ones aside, plus invites).
+    /// Total unread messages across its rooms (muted ones aside, plus invites), for the direct messages entry only: the others are a dot (0 here).
     pub unread_count: u64,
     pub sections: Sections,
 }
@@ -429,7 +429,8 @@ pub fn scope_views(rooms: &[RoomSummary]) -> Vec<ScopeView> {
                 title: header_title(&rooms, &scope),
                 has_unread: scope_has_unread(&rooms, &scope),
                 highlights,
-                unread_count,
+                // Only the direct messages entry shows a count; everything else is the dot (`has_unread`), red when `highlights > 0` (#778).
+                unread_count: if scope == Scope::Dms { unread_count } else { 0 },
                 avatar,
                 sections: categorise(&rooms, &scope, dms, channels, &[]),
                 scope,
@@ -469,7 +470,7 @@ pub mod tests {
         assert_eq!(views[2].title, "Engineering");
         assert!(views[2].has_unread);
         assert_eq!(views[2].highlights, 1);
-        assert_eq!(views[2].unread_count, 2);
+        assert_eq!(views[2].unread_count, 0, "a server shows a dot (red for a mention), never a count");
         assert!(!views[1].has_unread);
         assert_eq!(views[1].unread_count, 0);
     }
@@ -601,9 +602,24 @@ pub mod tests {
         assert_eq!(views[1].unread_count, 0);
     }
 
-    /// #778: the same count for a server: the unread messages of its channels, red when one mentions you.
+    /// #778 (changed): only the direct messages entry counts; every other entry (rooms, favourites, networks, servers) is a dot.
     #[test]
-    fn a_server_counts_its_channels_unmuted_unread_messages() {
+    fn only_the_direct_messages_entry_has_a_count() {
+        let mut dm = room("!dm:x", "bob");
+        dm.is_dm = true;
+        dm.unread_messages = 3;
+        let mut general = room("!g:x", "general");
+        general.unread_messages = 4;
+        general.highlight_count = 1;
+        let views = scope_views(&[dm, general]);
+        assert_eq!((views[0].scope.clone(), views[0].unread_count), (Scope::Dms, 3));
+        assert_eq!((views[1].scope.clone(), views[1].unread_count, views[1].has_unread, views[1].highlights), (Scope::Rooms, 0, true, 1));
+    }
+
+    /// #778 (changed): a server has no count. Unread in it is the dot (`has_unread`), red when an unmuted unread message mentions you
+    /// (`highlights > 0`); muted channels give neither, and unmuting brings it back.
+    #[test]
+    fn a_server_shows_a_dot_and_a_red_one_for_a_mention_never_a_count() {
         let mut server = room("!s:x", "Projects");
         server.is_space = true;
         let mut news = room("!n:x", "news");
@@ -612,18 +628,27 @@ pub mod tests {
         let mut quiet = room("!q:x", "quiet");
         quiet.parent_spaces = vec![server.id.clone()];
         quiet.unread_messages = 9;
+        quiet.highlight_count = 3;
         quiet.muted = true;
         server.space_children = vec![news.id.clone(), quiet.id.clone()];
         let scope = Scope::Space(server.id.clone());
+        let view_of = |rooms: &[RoomSummary]| {
+            let v = scope_views(rooms).into_iter().find(|v| v.scope == scope).expect("the server");
+            (v.has_unread, v.highlights > 0, v.unread_count)
+        };
 
-        let views = scope_views(&[server.clone(), news.clone(), quiet.clone()]);
-        let view = views.iter().find(|v| v.scope == scope).expect("the server");
-        assert_eq!((view.unread_count, view.highlights), (2, 0), "plain: counted, neutral");
+        assert_eq!(view_of(&[server.clone(), news.clone(), quiet.clone()]), (true, false, 0), "plain: a dot, neutral, no count");
 
         news.highlight_count = 1;
-        let views = scope_views(&[server, news, quiet]);
-        let view = views.iter().find(|v| v.scope == scope).expect("the server");
-        assert_eq!((view.unread_count, view.highlights), (2, 1), "a mention: the same count, red");
+        assert_eq!(view_of(&[server.clone(), news.clone(), quiet.clone()]), (true, true, 0), "a mention: the dot, red, no count");
+
+        // Only the muted channel has news (and mentions): no dot at all.
+        news.unread_messages = 0;
+        news.highlight_count = 0;
+        assert_eq!(view_of(&[server.clone(), news.clone(), quiet.clone()]), (false, false, 0), "muted: nothing");
+        // Unmuted again: the dot is back, red for its mention.
+        quiet.muted = false;
+        assert_eq!(view_of(&[server, news, quiet]), (true, true, 0), "unmuted: back");
     }
 
     #[test]

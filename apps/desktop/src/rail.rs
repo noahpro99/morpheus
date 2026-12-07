@@ -146,6 +146,8 @@ impl Badge {
         } else {
             0.0
         };
+        // The mark is white (fixed, as tested), and red for news that mentions you (#778).
+        let pill_colour = if self.unread && self.highlight { theme::danger() } else { 0xffffff };
         let (bg, fg) = match (folder, self.selected) {
             (_, true) => (theme::accent_strong(), theme::on_accent_strong()),
             (true, false) => (theme::alpha(theme::accent(), 0x1f), theme::accent()),
@@ -206,9 +208,9 @@ impl Badge {
                             .w(px(4.0))
                             .h(px(pill_height))
                             .rounded_r(px(4.0))
-                            .bg(rgb(0xffffff)) // fixed: the rail's selection mark (white, as tested)
+                            .bg(rgb(pill_colour))
                             .e2e("span", "rail-pill")
-                            .attr("data-bg", "#ffffff"),
+                            .attr("data-bg", format!("#{pill_colour:06x}")),
                     ),
             )
             .child(content);
@@ -244,6 +246,8 @@ impl Badge {
                     .text_align(gpui::TextAlign::Center)
                     .child(self.unread_count.to_string())
                     .e2e("span", "rail-badge")
+                    .attr("data-bg", format!("#{bg:06x}"))
+                    .attr("data-color", format!("#{fg:06x}"))
                     .text(self.unread_count.to_string()),
             );
         }

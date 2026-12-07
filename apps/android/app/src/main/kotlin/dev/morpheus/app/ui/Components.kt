@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,7 +63,7 @@ fun UnreadBadge(count: ULong, tag: String, muted: Boolean = false, modifier: Mod
 fun BadgePill(count: ULong, highlight: Boolean, tag: String, modifier: Modifier = Modifier) {
     val fill = if (highlight) Palette.Danger else Palette.Raised
     val content = if (highlight) Palette.OnDanger else Palette.Text
-    Pill(count.toString(), fill, content, tag, modifier)
+    Pill(count.toString(), fill, content, tag, modifier, if (highlight) "mentions" else "unread")
 }
 
 @Composable
@@ -71,12 +72,12 @@ fun MentionPill(count: ULong, tag: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Pill(text: String, fill: Color, content: Color, tag: String, modifier: Modifier) {
+private fun Pill(text: String, fill: Color, content: Color, tag: String, modifier: Modifier, kind: String? = null) {
     Box(
         modifier.defaultMinSize(minWidth = 20.dp, minHeight = 20.dp).clip(CircleShape).background(fill).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, Modifier.testTag(tag), color = content, style = MaterialTheme.typography.labelMedium)
+        Text(text, Modifier.testTag(tag).then(if (kind != null) Modifier.semantics { stateDescription = kind } else Modifier), color = content, style = MaterialTheme.typography.labelMedium)
     }
 }
 

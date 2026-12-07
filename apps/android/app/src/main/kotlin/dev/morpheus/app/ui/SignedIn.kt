@@ -586,10 +586,10 @@ private fun Rail(
                 Box(
                     Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(4.dp)
                         .height(if (on) 40.dp else if (scope.hasUnread) 8.dp else 0.dp)
-                        .clip(if (onLeft) RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp) else RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(Color.White) // fixed, as the desktop's mark: white on the rail
-                        .then(if (on) Modifier.testTag("rail-pill-selected") else if (scope.hasUnread && scope.highlights == 0UL) Modifier.testTag("dot-${scope.title}") else Modifier),
+                        .clip(if (onLeft) RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp) else RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(if (!on && scope.highlights > 0UL) Palette.Danger else Color.White) // white on the rail, as the desktop mark; red for news that mentions you (#778)
+                        .then(if (on) Modifier.testTag("rail-pill-selected") else if (scope.hasUnread) Modifier.testTag("dot-${scope.title}").semantics { stateDescription = if (scope.highlights > 0UL) "mentions" else "unread" } else Modifier),
                 )
-                if (scope.unreadCount > 0UL) {
+                if (scope.kind == ScopeKind.DMS && scope.unreadCount > 0UL) { // only the direct messages count; the rest are the dot (#778)
                     BadgePill(scope.unreadCount, scope.highlights > 0UL, "mentions-${scope.title}", Modifier.align(Alignment.BottomEnd).padding(end = Space.sm))
                 }
             }
