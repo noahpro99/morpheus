@@ -216,6 +216,33 @@ impl Selection {
     }
 }
 
+/// The unit (a word, or a line up to its `\n`) at `offset` in a text box's text: what a double (a word) or triple (a line) click selects.
+pub fn unit_at(text: &str, unit: Unit, offset: usize) -> Range<usize> {
+    debug_assert!(unit != Unit::Char);
+    match unit {
+        Unit::Char => offset..offset,
+        Unit::Word => crate::text_buffer::TextBuffer::new(text).word_at(offset),
+        Unit::Para => {
+            let at = clamp(text, offset);
+            let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+            let end = text[at..].find('\n').map_or(text.len(), |i| at + i);
+            start..end
+        }
+    }
+}
+
+/// The selection while a drag follows a double or triple click: the whole `anchor` unit (what the click selected) joined with the
+/// unit at the drag's `to`, as `(anchor, head)` offsets. Dragging before the anchor keeps the anchor's end fixed and puts the head
+/// at the start of the unit there; dragging after keeps its start and ends at the unit's end.
+pub fn extend_by_unit(text: &str, unit: Unit, anchor: &Range<usize>, to: usize) -> (usize, usize) {
+    let there = unit_at(text, unit, to);
+    if there.start < anchor.start {
+        (anchor.end, there.start)
+    } else {
+        (anchor.start, there.end.max(anchor.end))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,5 +322,45 @@ mod tests {
         let mut s = Selection::caret(Pos::new(2, 0));
         s.extend_to(Pos::new(2, 8)); // inside the two bytes of é
         assert_eq!(s.text(&PARAS), "third, ");
+    }
+}
+
+#[cfg(test)]
+mod unit_drag_tests {
+    use super::*;
+
+    const T: &str = "alpha beta gamma delta";
+
+    fn picked(text: &str, unit: Unit, at: usize, to: usize) -> String {
+        let anchor = unit_at(text, unit, at);
+        let (a, h) = extend_by_unit(text, unit, &anchor, to);
+        text[a.min(h)..a.max(h)].to_owned()
+    }
+
+    #[test]
+    fn dragging_forward_from_a_word_takes_whole_words() {
+        assert_eq!(picked(T, Unit::Word, 7, 19), "beta gamma delta");
+        assert_eq!(picked(T, Unit::Word, 7, 7), "beta");
+    }
+
+    #[test]
+    fn dragging_back_from_a_word_keeps_it_and_grows_left() {
+        assert_eq!(picked(T, Unit::Word, 13, 2), "alpha beta gamma");
+        assert_eq!(picked(T, Unit::Word, 13, 8), "beta gamma");
+    }
+
+    #[test]
+    fn the_head_is_on_the_side_dragged_to() {
+        let anchor = unit_at(T, Unit::Word, 13);
+        assert_eq!(extend_by_unit(T, Unit::Word, &anchor, 2), (anchor.end, 0));
+        assert_eq!(extend_by_unit(T, Unit::Word, &anchor, 19), (anchor.start, T.len()));
+    }
+
+    #[test]
+    fn dragging_by_lines_takes_whole_lines() {
+        let t = "one two\nthree four\nfive six";
+        assert_eq!(picked(t, Unit::Para, 10, 22), "three four\nfive six");
+        assert_eq!(picked(t, Unit::Para, 10, 1), "one two\nthree four");
+        assert_eq!(picked(t, Unit::Para, 10, 12), "three four");
     }
 }

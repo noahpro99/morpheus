@@ -103,6 +103,8 @@ pub struct TextInput {
     /// Navigation keys go to the owner (suggestions are open).
     capture_nav: bool,
     selecting: bool,
+    /// After a double or triple click, the word or line it took: a drag extends by that unit from it.
+    by_unit: Option<(crate::view_model::text_selection::Unit, Range<usize>)>,
     /// The wanted x of Up and Down, kept while moving by lines.
     goal_x: Option<Pixels>,
     layout: Rc<RefCell<Option<TextLayout>>>,
@@ -157,6 +159,7 @@ impl TextInput {
             buf: TextBuffer::new(value),
             capture_nav: false,
             selecting: false,
+            by_unit: None,
             goal_x: None,
             layout: Rc::default(),
             drawn_colour: Rc::default(),
@@ -387,18 +390,22 @@ impl TextInput {
             return;
         };
         self.goal_x = None;
+        use crate::view_model::text_selection::{Unit, unit_at};
+        self.by_unit = None;
         match event.click_count {
             0 | 1 => self.buf.move_to(index, event.modifiers.shift),
             2 => {
                 let word = self.buf.word_at(index);
-                self.buf.select_range(word);
+                self.buf.select_range(word.clone());
+                self.by_unit = Some((Unit::Word, word));
             }
             _ => {
-                let line = self.buf.line_start(index)..self.buf.line_end(index);
-                self.buf.select_range(line);
+                let line = unit_at(self.buf.text(), Unit::Para, index);
+                self.buf.select_range(line.clone());
+                self.by_unit = Some((Unit::Para, line));
             }
         }
-        self.selecting = event.click_count <= 1;
+        self.selecting = true;
         self.vim.history.break_run();
         if self.vim_on() && self.vim.mode() == VimMode::Normal {
             self.vim.settle(&mut self.buf);
@@ -415,7 +422,18 @@ impl TextInput {
             return;
         }
         if let Some(index) = self.index_at(event.position) {
-            self.buf.move_to(index, true);
+            if let Some((unit, anchor)) = &self.by_unit {
+                let (from, head) = crate::view_model::text_selection::extend_by_unit(
+                    self.buf.text(),
+                    *unit,
+                    anchor,
+                    index,
+                );
+                self.buf.move_to(from, false);
+                self.buf.move_to(head, true);
+            } else {
+                self.buf.move_to(index, true);
+            }
             cx.notify();
         }
     }
