@@ -30,6 +30,8 @@ pub enum DesktopQrState {
     EstablishingSecureChannel {
         check_code: String,
     },
+    /// The other device scanned the code and shows a check code (MSC4108): the person types it here to prove the channel is secure.
+    CheckCodeNeeded,
     Done,
     Error(String),
 }
@@ -39,7 +41,8 @@ impl Core {
     pub fn start_desktop_qr_login(
         &self,
         homeserver: impl Into<String>,
-    ) -> (CoreFuture<Session>, mpsc::UnboundedReceiver<DesktopQrState>) {
+    ) -> (CoreFuture<Session>, mpsc::UnboundedReceiver<DesktopQrState>, mpsc::UnboundedSender<u8>) {
+        let (check_tx, mut check_rx) = mpsc::unbounded_channel::<u8>();
         let homeserver = homeserver.into();
         let homeserver = if homeserver.trim().is_empty() {
             "matrix.org".to_string()
@@ -58,7 +61,17 @@ impl Core {
                 .await?;
             let oauth = client.oauth();
 
-            let login_builder = oauth.login_with_qr_code(None);
+            // The new device registers itself with the authorization service (a native client signing in by device code).
+            let metadata = matrix_sdk::authentication::oauth::registration::ClientMetadata::new(
+                matrix_sdk::authentication::oauth::registration::ApplicationType::Native,
+                vec![matrix_sdk::authentication::oauth::registration::OAuthGrantType::DeviceCode],
+                matrix_sdk::authentication::oauth::registration::Localized::new(
+                    url::Url::parse("https://github.com/noahpro99/morpheus").expect("a valid URL"),
+                    [],
+                ),
+            );
+            let registration = matrix_sdk::ruma::serde::Raw::new(&metadata)?.into();
+            let login_builder = oauth.login_with_qr_code(Some(&registration));
             let generated = login_builder.generate();
             let mut progress = generated.subscribe_to_progress();
 
@@ -89,11 +102,13 @@ impl Core {
                             }
                         }
                         matrix_sdk::authentication::oauth::qrcode::LoginProgress::EstablishingSecureChannel(
-                            matrix_sdk::authentication::oauth::qrcode::GeneratedQrProgress::QrScanned(_cctx),
+                            matrix_sdk::authentication::oauth::qrcode::GeneratedQrProgress::QrScanned(cctx),
                         ) => {
-                            let _ = tx_clone.send(DesktopQrState::EstablishingSecureChannel {
-                                check_code: String::new(),
-                            });
+                            let _ = tx_clone.send(DesktopQrState::CheckCodeNeeded);
+                            // The person types the code the other device shows; it goes to the channel.
+                            if let Some(code) = check_rx.recv().await {
+                                let _ = cctx.send(code).await;
+                            }
                         }
                         matrix_sdk::authentication::oauth::qrcode::LoginProgress::WaitingForToken { user_code } => {
                             let _ = tx_clone.send(DesktopQrState::EstablishingSecureChannel {
@@ -123,13 +138,25 @@ impl Core {
             }
         });
 
-        (future, rx)
+        (future, rx, check_tx)
     }
 }
 
 impl Session {
     /// Authorize a desktop login session using the scanned QR code bytes.
     pub async fn grant_desktop_login(&self, qr_bytes: Vec<u8>) -> Result<(), Error> {
+        self.grant_desktop_login_with(qr_bytes, |_| {}, |_| Box::pin(async {})).await
+    }
+
+    /// Like `grant_desktop_login`, with the two person-facing steps handed to the app: `on_check_code` gets the check code (MSC4108) to show
+    /// the person (they type it on the desktop), `on_authorize` the verification link the person opens in a browser to approve the new
+    /// device with the authorization service; the login goes on when the future it returns completes.
+    pub async fn grant_desktop_login_with(
+        &self,
+        qr_bytes: Vec<u8>,
+        on_check_code: impl Fn(u8) + Send + 'static,
+        on_authorize: impl Fn(String) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> + Send + 'static,
+    ) -> Result<(), Error> {
         let qr_code_data = match matrix_sdk::authentication::oauth::qrcode::QrCodeData::from_bytes(&qr_bytes) {
             Ok(data) => data,
             Err(e) => {
@@ -144,10 +171,14 @@ impl Session {
         let progress_task = crate::rt::spawn(async move {
             while let Some(state) = progress.next().await {
                 match state {
+                    matrix_sdk::authentication::oauth::qrcode::GrantLoginProgress::EstablishingSecureChannel(
+                        matrix_sdk::authentication::oauth::qrcode::QrProgress { check_code },
+                    ) => on_check_code(check_code),
                     matrix_sdk::authentication::oauth::qrcode::GrantLoginProgress::WaitingForAuth {
                         continuation_sender,
-                        ..
+                        verification_uri,
                     } => {
+                        on_authorize(verification_uri.to_string()).await;
                         let _ = continuation_sender.confirm().await;
                     }
                     matrix_sdk::authentication::oauth::qrcode::GrantLoginProgress::Done => break,

@@ -1,0 +1,63 @@
+# The OAuth (MAS) homeserver, for the QR sign-in e2e only (#760): Synapse delegating auth to the Matrix Authentication Service, MAS and its
+# Postgres, a Caddy in front that routes like a real deployment (login/logout/refresh to MAS, the rest to Synapse). Not part of the normal
+# stack: `just hs-mas-up` / `just hs-mas-down`. Clients use http://localhost:8018 (the issuer MAS tells them is http://localhost:8019).
+# Ports: 8018 homeserver, 8019 MAS; Synapse's own 8008 stays inside the compose network.
+name: morpheus-mas
+services:
+  postgres:
+    image: postgres:latest
+    container_name: morpheus-mas-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mas
+      POSTGRES_PASSWORD: mas
+      POSTGRES_DB: mas
+    volumes:
+      - ./data-mas/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mas"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  synapse:
+    image: matrixdotorg/synapse:latest
+    container_name: morpheus-mas-synapse
+    restart: unless-stopped
+    volumes:
+      - ./data-mas/synapse:/data
+    environment:
+      SYNAPSE_SERVER_NAME: localhost
+      SYNAPSE_REPORT_STATS: "no"
+      UID: ${MORPHEUS_UID:-1000}
+      GID: ${MORPHEUS_GID:-100}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8008/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  mas:
+    image: ghcr.io/element-hq/matrix-authentication-service:latest
+    container_name: morpheus-mas
+    restart: unless-stopped
+    command: ["server", "--config", "/config/config.yaml", "--config", "/config/overrides.yaml"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8019:8080"
+    volumes:
+      - ./data-mas/mas:/config:ro
+
+  front:
+    image: caddy:2
+    container_name: morpheus-mas-front
+    restart: unless-stopped
+    depends_on:
+      - synapse
+      - mas
+    ports:
+      - "8018:8018"
+    volumes:
+      - ./mas/Caddyfile:/etc/caddy/Caddyfile:ro

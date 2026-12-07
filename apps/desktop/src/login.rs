@@ -45,6 +45,9 @@ pub struct Login {
     qr_mode: bool,
     qr_state: Option<DesktopQrState>,
     qr_task: Option<Task<()>>,
+    /// Where the typed check code (MSC4108) goes while a QR sign-in waits for it.
+    qr_check_tx: Option<tokio::sync::mpsc::UnboundedSender<u8>>,
+    check_code: Entity<TextInput>,
     /// The "Use username and password" row is open (#768); only matters when the server also offers single sign-on.
     password_open: bool,
 }
@@ -61,6 +64,7 @@ impl Login {
             cx.new(|cx| TextInput::new("homeserver", "matrix.org", false, default_homeserver, cx));
         let username = cx.new(|cx| TextInput::new("username", "", false, "", cx));
         let password = cx.new(|cx| TextInput::new("password", "", true, "", cx));
+        let check_code = cx.new(|cx| TextInput::new("check-code", "", false, "", cx));
         username.read(cx).focus(window);
         cx.subscribe(&homeserver, |this, _, _: &Changed, cx| {
             this.homeserver_typed(cx)
@@ -70,6 +74,8 @@ impl Login {
             cx.subscribe(input, |this, _, _: &Submit, cx| this.submit(cx))
                 .detach();
         }
+        cx.subscribe(&check_code, |this, _, _: &Submit, cx| this.submit_check_code(cx))
+            .detach();
         let mut this = Self {
             core,
             homeserver,
@@ -85,6 +91,8 @@ impl Login {
             qr_mode: false,
             qr_state: None,
             qr_task: None,
+            qr_check_tx: None,
+            check_code,
             password_open: false,
         };
         this.probe(cx);
@@ -106,12 +114,26 @@ impl Login {
         cx.notify();
     }
 
+    /// The person typed the check code the other device shows: it goes to the waiting QR sign-in.
+    fn submit_check_code(&mut self, cx: &mut Context<Self>) {
+        let typed = self.check_code.read(cx).value().trim().to_owned();
+        match (typed.parse::<u8>(), &self.qr_check_tx) {
+            (Ok(code), Some(tx)) => {
+                let _ = tx.send(code);
+                self.qr_state = Some(DesktopQrState::EstablishingSecureChannel { check_code: String::new() });
+            }
+            _ => self.error = Some(t("Enter the code shown on your other device")),
+        }
+        cx.notify();
+    }
+
     pub fn start_qr(&mut self, cx: &mut Context<Self>) {
         self.qr_state = None;
         self.error = None;
-        let (future, mut rx) = self
+        let (future, mut rx, check_tx) = self
             .core
             .start_desktop_qr_login(self.homeserver.read(cx).text());
+        self.qr_check_tx = Some(check_tx);
         self.qr_task = Some(cx.spawn(async move |this, cx| {
             let mut future = std::pin::pin!(future);
             let mut rx_open = true;
@@ -514,9 +536,10 @@ impl Render for Login {
                     width,
                     dark,
                     check_code,
-                    ..
+                    data,
                 }) => {
                     let w = *width;
+                    let qr_hex: String = data.iter().map(|b| format!("{b:02x}")).collect(); // what the test scans
                     let dark_cells = dark.clone();
                     let mut section = div()
                         .w_full()
@@ -572,7 +595,8 @@ impl Render for Login {
                                     )
                                     .size_full(),
                                 )
-                                .e2e("card", "qr-code"),
+                                .e2e("card", "qr-code")
+                                .attr("data-bytes", qr_hex),
                         )
                         .child(
                             div()
@@ -628,6 +652,16 @@ impl Render for Login {
                         )
                         .into_any_element()
                 }
+                Some(DesktopQrState::CheckCodeNeeded) => div()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(12.0))
+                    .my(px(16.0))
+                    .child(label("Enter the code shown on your other device", self.check_code.clone()))
+                    .e2e("div", "qr-check-code-entry")
+                    .into_any_element(),
                 Some(DesktopQrState::Done) => div()
                     .w_full()
                     .flex()

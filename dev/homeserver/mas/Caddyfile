@@ -1,0 +1,14 @@
+{
+	auto_https off
+	admin off
+}
+
+:8018 {
+	@mas path_regexp mas ^/_matrix/client/(r0|v3|v1)/(login|logout|refresh)
+	handle @mas {
+		reverse_proxy mas:8080
+	}
+	handle {
+		reverse_proxy synapse:8008
+	}
+}

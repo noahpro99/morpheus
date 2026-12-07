@@ -1,0 +1,16 @@
+
+# ---- morpheus MAS overrides ----
+enable_registration: false
+matrix_authentication_service:
+  enabled: true
+  endpoint: http://mas:8080/
+  secret: morpheus-dev-mas-shared-secret
+experimental_features:
+  msc4108_enabled: true
+rc_message: { per_second: 1000, burst_count: 1000 }
+rc_login:
+  address: { per_second: 1000, burst_count: 1000 }
+  account: { per_second: 1000, burst_count: 1000 }
+  failed_attempts: { per_second: 1000, burst_count: 1000 }
+# The rendezvous URL Synapse hands out (QR login) is built from this: the client must reach it.
+public_baseurl: http://localhost:8018/

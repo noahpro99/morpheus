@@ -204,6 +204,18 @@ hs-down:
 hs-logs:
     cd dev/homeserver && docker compose logs -f
 
+# The OAuth (MAS) homeserver for the QR sign-in e2e (#760): Synapse + MAS + Postgres + Caddy on http://localhost:8018, alice/bob registered.
+# Not part of the normal stack: only `just e2e-mas` needs it.
+hs-mas-up:
+    dev/homeserver/mas-up.sh up
+
+hs-mas-down:
+    dev/homeserver/mas-up.sh down
+
+# The full QR sign-in e2e against the MAS homeserver (opt-in: ignored by the normal e2e runs): `just hs-mas-up` first
+e2e-mas: e2e-build
+    user=qr$(date +%s) && dev/homeserver/mas-up.sh user $user && env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE MORPHEUS_E2E_HEADLESS=1 MORPHEUS_E2E_BIN=$PWD/target/debug/morpheus-desktop-e2e MORPHEUS_MAS_HOMESERVER=http://localhost:8018 MORPHEUS_MAS_USER=$user scripts/e2e-cargo.sh --test qr_login_mas -- --ignored --nocapture --test-threads=1
+
 # Destroy the local Synapse and all its data
 hs-reset: hs-down
     rm -rf dev/homeserver/data dev/homeserver/.seeded

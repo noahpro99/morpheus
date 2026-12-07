@@ -11,6 +11,7 @@
 /dev/homeserver/state-desk
 /dev/homeserver/data-phone
 /dev/homeserver/state-phone
+/dev/homeserver/data-mas
 /.e2e
 /apps/android/.kotlin/
 

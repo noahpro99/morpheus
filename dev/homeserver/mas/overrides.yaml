@@ -1,0 +1,14 @@
+# Merged over the generated config.yaml (secrets, keys). Everything local: Synapse and MAS find each other on the compose network.
+http:
+  public_base: http://localhost:8019/
+  issuer: http://localhost:8019/
+database:
+  uri: postgresql://mas:mas@postgres/mas
+matrix:
+  kind: synapse
+  homeserver: localhost
+  endpoint: http://synapse:8008/
+  secret: morpheus-dev-mas-shared-secret
+passwords:
+  enabled: true
+  minimum_complexity: 0
