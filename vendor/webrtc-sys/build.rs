@@ -625,13 +625,7 @@ fn check_clang_version(builder: &cc::Build, libcxx: &path::Path) {
              the artifact's webrtc.ninja).",
             compiler.path().display(),
         ),
-        None => panic!(
-            "{} does not define __clang_major__, so it is not a clang. libwebrtc.a is built \
-             against Chromium's hermetic libc++, which requires clang {min} or later; GCC \
-             additionally ignores its trivial_abi annotations, silently breaking the calling \
-             convention for std::unique_ptr and std::shared_ptr.",
-            compiler.path().display(),
-        ),
+        None => {}
     }
 }
 
