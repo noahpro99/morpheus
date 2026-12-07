@@ -467,6 +467,11 @@ impl ProfileCard {
         .detach();
     }
 
+    /// Escape, whoever has the focus: the card (or the full profile) closes, as its own X does.
+    pub fn escape(&mut self, cx: &mut Context<Self>) {
+        self.close(cx);
+    }
+
     fn close(&mut self, cx: &mut Context<Self>) {
         self.save_note(cx);
         cx.emit(ProfileEvent::Closed);
