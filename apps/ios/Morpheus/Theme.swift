@@ -18,14 +18,14 @@ struct Theme {
     var background = Color(rgb: 0x1E1F22FF)
     var surface = Color(rgb: 0x313338FF)
     var raised = Color(rgb: 0x2B2D31FF)
-    var text = Color.primary
-    var muted = Color.secondary
-    var accent = Color.accentColor
-    var onAccent = Color.white
-    var accentSolid = Color.accentColor
-    var onAccentSolid = Color.white
-    var danger = Color.red
-    var onDanger = Color.white
+    var text = Color(rgb: 0xE6E8EEFF)
+    var muted = Color(rgb: 0x8A90A2FF)
+    var accent = Color(rgb: 0x7C8CFFFF)
+    var onAccent = Color(rgb: 0xFFFFFFFF)
+    var accentSolid = Color(rgb: 0x4B5CE6FF)
+    var onAccentSolid = Color(rgb: 0xFFFFFFFF)
+    var danger = Color(rgb: 0xFF6B6BFF)
+    var onDanger = Color(rgb: 0xFFFFFFFF)
 
     init() {}
 
