@@ -204,18 +204,18 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // UniFFI's Kotlin calls the library through JNA.
-    implementation("net.java.dev.jna:jna:5.14.0@aar")
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
     implementation("org.unifiedpush.android:connector:3.0.10")
     // The QR scanner (#760): CameraX for the preview and frames, ZXing (pure Java) to read the code: no Google Play services.
-    implementation("androidx.camera:camera-core:1.3.4")
-    implementation("androidx.camera:camera-camera2:1.3.4")
-    implementation("androidx.camera:camera-lifecycle:1.3.4")
-    implementation("androidx.camera:camera-view:1.3.4")
+    implementation("androidx.camera:camera-core:1.4.2")
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.google.zxing:core:3.5.3")
     // WebRTC's Java half (calls): built with crates/call, copied out by scripts/android-ffi.sh.
     implementation(files(rustOut.map { it.file("libs/libwebrtc.jar") }).let { if (rustPrebuilt == null) it.builtBy(buildRust) else it })
     testImplementation("junit:junit:4.13.2")
-    testImplementation("net.java.dev.jna:jna:5.14.0")
+    testImplementation("net.java.dev.jna:jna:5.17.0")
     testImplementation("org.json:json:20231013")
     // Screenshot and accessibility tests on the JVM (#468): Robolectric renders Compose, Roborazzi records and
     // compares the pictures and runs the Accessibility Test Framework over the same screen.

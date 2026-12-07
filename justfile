@@ -238,6 +238,11 @@ e2e-android-native-release signing="debug": _android-emulator-up
     nix develop .#android-emulator -c scripts/check-no-test-hooks.sh apps/android/app/build/outputs/apk/release/app-release.apk
     nix develop .#android-emulator -c env MORPHEUS_E2E_ANDROID_RELEASE=1 ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5554}" scripts/e2e-cargo.sh --test android_release -- --nocapture
 
+# Android 15's 16 KB page size (#783): builds the debug APK (arm64-v8a and x86_64) and the release APK, and fails when any
+# lib/*/*.so has an ELF LOAD alignment below 0x4000 or `zipalign -c -P 16 -v 4` fails.
+android-16k:
+    nix develop .#android -c bash -c 'set -euo pipefail; cd apps/android; gradle assembleDebug -PrustAbis=arm64-v8a,x86_64; gradle assembleRelease -PrustAbis=arm64-v8a,x86_64 -PrustProfile=release -PreleaseSigning=debug; cd ../..; rc=0; scripts/check-16k.sh apps/android/app/build/outputs/apk/debug/app-debug.apk || rc=1; scripts/check-16k.sh apps/android/app/build/outputs/apk/release/app-release.apk || rc=1; exit $rc'
+
 # Android spec checks that never run the app (#468): Android Lint (with the Compose and Material 3
 # checks), compose-rules through detekt, and our own source rules. Prepares the Kotlin bindings from
 # the host build first (scripts/android-check-prep.sh), so no Android cross-build is needed.
