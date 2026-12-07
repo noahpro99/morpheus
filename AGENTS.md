@@ -81,6 +81,7 @@
 - Never kill the user's own running `morpheus-desktop`.
 - **Disk**: cargo never deletes old artifacts and `target/` has filled the disk before. Run `just sweep` after heavy build days; check `df -h /` and `free` when builds fail oddly. Deleting regenerable build cache is fine.
 - A second NixOS test machine (`ssh envy-15`) has the same layout (`~/repos/morpheus`, `~/repos/morpheus-e2e`, its own homeserver). Edit and commit only on the main machine, push, then `git pull --ff-only` both repos there before running tests. Never commit from it.
+- A third test machine, Gwen's laptop (Ubuntu in WSL2, user gswan, over Tailscale SSH), is used through `~/morpheus-agent-scratch/gwen-run.sh` (same interface and layout as `envy-run.sh`, its own queue lock, one job at a time, nice, 3 cores; it is someone else's laptop, so stay gentle).
 
 ## 6. CI & Releases
 - GitHub Actions builds must stay fast with a working Rust cache on Linux, Windows and macOS: whenever CI runs, check the cache restore line and per-platform build time, and fix a cold or slow platform.
