@@ -87,7 +87,7 @@ struct ListsView: View {
     private var dmList: some View {
         BottomList {
             ForEach(model.directMessages.filter { matches($0.name) }, id: \.id) { room in
-                RoomRow(room: room) { path.append(.room(id: room.id, name: room.name)) }
+                RoomRow(room: room)
             }
         } empty: {
             "No direct messages yet"
@@ -97,7 +97,7 @@ struct ListsView: View {
     private var serverList: some View {
         BottomList {
             ForEach(model.servers.filter { matches($0.title) }, id: \.key) { server in
-                Button { path.append(.server(key: server.key)) } label: {
+                NavigationLink(value: Route.server(key: server.key)) {
                     HStack {
                         Image(systemName: "square.grid.2x2.fill").foregroundStyle(model.theme.accent)
                             .accessibilityHidden(true)
@@ -147,10 +147,9 @@ struct BottomList<Content: View>: View {
 
 struct RoomRow: View {
     let room: RoomItem
-    let open: () -> Void
 
     var body: some View {
-        Button(action: open) { RoomRowContent(room: room) }
+        NavigationLink(value: Route.room(id: room.id, name: room.name)) { RoomRowContent(room: room) }
             .accessibilityIdentifier("room-\(room.name)")
     }
 }
