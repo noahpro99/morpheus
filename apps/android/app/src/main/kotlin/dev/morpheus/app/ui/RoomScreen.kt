@@ -1,6 +1,7 @@
 package dev.morpheus.app.ui
 
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.graphics.SolidColor
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
@@ -88,7 +89,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -939,24 +939,23 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
 }
 
 @Composable
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun Composer(
     model: RoomModel, draftKey: String, editing: MessageItem?, focus: androidx.compose.ui.focus.FocusRequester,
     title: String?, dm: Boolean, encrypted: Boolean, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, onComposing: (Boolean) -> Unit, onEmpty: (Boolean) -> Unit, onAttach: () -> Unit,
     staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit, onSend: (String) -> Unit,
 ) {
-    val currentOnAttach by rememberUpdatedState(onAttach)
-    val onAttach = { currentOnAttach() }
     // What is typed is kept with its cursor or selected range for this chat or thread (#460), and comes back when it is opened again.
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("composer_composed") }
     Drafts.attach(androidx.compose.ui.platform.LocalContext.current)
-    var field by remember(draftKey) { mutableStateOf(Drafts.get(draftKey)) }
-    val current by androidx.compose.runtime.rememberUpdatedState(field)
-    DisposableEffect(draftKey) { onDispose { Drafts.put(draftKey, current) } }
+    // The box is the state-based text field: only it selects a word on a double tap and shows the handles and the toolbar (the value-based one of Compose 1.7 has no touch double tap, #770).
+    val field = remember(draftKey) { Drafts.get(draftKey).let { androidx.compose.foundation.text.input.TextFieldState(it.text, it.selection) } }
+    fun kept() = androidx.compose.ui.text.input.TextFieldValue(field.text.toString(), field.selection)
+    DisposableEffect(draftKey) { onDispose { Drafts.put(draftKey, kept()) } }
     // Every change is kept on the disk as it is typed: the process may be killed in the background without a goodbye.
-    LaunchedEffect(draftKey, field.text) { Drafts.put(draftKey, field) }
-    val text = field.text
-    fun setText(value: String) { field = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length)) }
+    val text = field.text.toString()
+    LaunchedEffect(draftKey, text) { Drafts.put(draftKey, kept()) }
+    fun setText(value: String) { field.setTextAndPlaceCursorAtEnd(value) }
     var panel by remember { mutableStateOf(false) }
     // Focused or with text: the button row is out of the way (#502). The keyboard closing (back) while the box keeps its focus lets the row return
     // (the focus stays, so a selection in the draft is kept); the keyboard coming up again, or a change of focus, takes it away again.
@@ -974,11 +973,11 @@ private fun Composer(
         else if (keyboardWasUp) { keyboardWasUp = false; dismissed = focused }
         if (!focused) dismissed = false
     }
-    val composing = (focused && keyboardUp) || text.isNotEmpty() || panel
-    val currentOnComposing by rememberUpdatedState(onComposing)
-    LaunchedEffect(composing, text) { currentOnComposing(composing) }
-    val currentOnEmpty by rememberUpdatedState(onEmpty)
-    LaunchedEffect(text.isEmpty()) { currentOnEmpty(text.isEmpty()) }
+    val composing = (focused && !dismissed) || text.isNotEmpty() || panel
+    val composingChanged by androidx.compose.runtime.rememberUpdatedState(onComposing)
+    LaunchedEffect(composing, text) { composingChanged(composing) }
+    val emptyChanged by androidx.compose.runtime.rememberUpdatedState(onEmpty)
+    LaunchedEffect(text.isEmpty()) { emptyChanged(text.isEmpty()) }
     var suggestions by remember { mutableStateOf<List<SuggestionItem>>(emptyList()) }
     LaunchedEffect(text) { suggestions = model.suggest(text) }
     LaunchedEffect(text) { if (text.isNotBlank()) model.typing() }
@@ -987,7 +986,7 @@ private fun Composer(
     }
     Column(Modifier.background(Palette.Background)) {
     SuggestionStrip(suggestions) { setText(it.draftAfter); suggestions = emptyList() }
-    AttachmentTiles(staged, onRemove = { gone -> onUnstage(gone) }, onToggleSpoiler = { file -> onToggleSpoiler(file) })
+    AttachmentTiles(staged, onUnstage, onToggleSpoiler)
     // One rounded filled field (attach inside it on the left, emoji on the right) with the send button beside it, 8 dp from the
     // edges and from each other; every colour on the field is read against the field's fill (the contrast rule, #266).
     val scheme = MaterialTheme.colorScheme
@@ -1006,38 +1005,32 @@ private fun Composer(
         val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val touches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val touching by touches.collectIsPressedAsState()
-        val currentOnSend by rememberUpdatedState(onSend)
         val doSend = {
             if (text.isNotBlank() || (staged.isNotEmpty() && editing == null)) {
-                currentOnSend(text.trim())
+                onSend(text.trim())
                 setText("")
                 model.stopTyping()
             }
         }
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
-        val currentOnAttach by rememberUpdatedState(onAttach)
-        val currentOnReceive by rememberUpdatedState(onReceive)
-        val onReceive = { name: String, mime: String, bytes: ByteArray -> currentOnReceive(name, mime, bytes) }
-        ReceivesFiles(LocalContext.current, onFile = { onReceive(it.name, it.mime, it.bytes) }) {
+        ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
-        val composerModifier = remember(focus) {
-            Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
-        }
+        val composerModifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
         BasicTextField(
-            field, { field = it },
+            field,
             composerModifier,
             interactionSource = touches,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink),
             cursorBrush = SolidColor(scheme.primary),
-            maxLines = 5,
+            lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { doSend() }),
-            decorationBox = { innerTextField ->
+            onKeyboardAction = androidx.compose.foundation.text.input.KeyboardActionHandler { doSend() },
+            decorator = androidx.compose.foundation.text.input.TextFieldDecorator { innerTextField ->
                 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
                 TextFieldDefaults.DecorationBox(
-                    value = field.text,
+                    value = text,
                     innerTextField = innerTextField,
                     enabled = true,
                     singleLine = false,
