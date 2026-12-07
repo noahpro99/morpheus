@@ -1051,7 +1051,7 @@ private fun Composer(
                         focusedPlaceholderColor = hint, unfocusedPlaceholderColor = hint, focusedLabelColor = hint, unfocusedLabelColor = hint,
                         focusedLeadingIconColor = hint, unfocusedLeadingIconColor = hint, focusedTrailingIconColor = hint, unfocusedTrailingIconColor = hint,
                     ),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 10.dp)
+                    contentPadding = PaddingValues(start = Space.xs, end = Space.xs, top = 20.dp, bottom = 10.dp)
                 )
             }
         )

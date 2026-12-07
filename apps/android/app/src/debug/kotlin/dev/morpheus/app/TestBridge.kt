@@ -534,6 +534,13 @@ class TestBridge(private val app: Application) {
         return node.boundsInWindow.translate(at[0].toFloat(), at[1].toFloat())
     }
 
+    /** The width a text field wraps its text at, in px (the text layout's width: where its lines end), for the tests of the composer's gaps. */
+    private fun textWidthOf(node: SemanticsNode): Any? {
+        val action = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action ?: return JSONObject.NULL
+        val results = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+        return if (action(results)) results.firstOrNull()?.size?.width ?: JSONObject.NULL else JSONObject.NULL
+    }
+
     private fun textOf(node: SemanticsNode): String {
         val config = node.config
         config.getOrNull(SemanticsProperties.EditableText)?.let { return it.text }
@@ -560,6 +567,7 @@ class TestBridge(private val app: Application) {
             .put("send_state", config.getOrNull(dev.morpheus.app.ui.SendState))
             .put("enabled", !config.contains(SemanticsProperties.Disabled))
             .put("password", config.contains(SemanticsProperties.Password))
+            .put("text_width", textWidthOf(node))
             .put("spans", spansOf(node))
     }
 
