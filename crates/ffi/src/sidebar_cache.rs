@@ -39,6 +39,8 @@ struct Scope {
     avatar_key: Option<String>,
     has_unread: bool,
     highlights: u64,
+    #[serde(default)]
+    unread_count: u64,
     sections: Vec<Section>,
 }
 
@@ -74,6 +76,7 @@ pub(crate) fn encode(sidebar: &Sidebar) -> String {
             avatar_key: scope.avatar_key.clone(),
             has_unread: scope.has_unread,
             highlights: scope.highlights,
+            unread_count: scope.unread_count,
             sections: scope
                 .sections
                 .iter()
@@ -116,6 +119,7 @@ pub(crate) fn decode(text: &str) -> Option<Sidebar> {
                 avatar_key: scope.avatar_key,
                 has_unread: scope.has_unread,
                 highlights: scope.highlights,
+                unread_count: scope.unread_count,
                 sections: scope
                     .sections
                     .into_iter()
