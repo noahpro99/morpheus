@@ -745,7 +745,8 @@ fn menu_slider_el(
                                 .bg(rgb(theme::accent())),
                         ),
                     )
-                    .child(slider_handle(volume / max, 4.0)),
+                    .child(slider_handle(volume / max, 4.0))
+                    .e2e("div", "slider-track"),
                 )
                 .e2e("div", &format!("menu-slider {id_prefix}"))
                 .attr("data-value", percent.to_string()),
