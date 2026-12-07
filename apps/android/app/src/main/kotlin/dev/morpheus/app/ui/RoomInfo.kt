@@ -164,6 +164,9 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
     val latestNote by androidx.compose.runtime.rememberUpdatedState(note)
     val latestKept by androidx.compose.runtime.rememberUpdatedState(kept)
     val mine = card?.isMe == true
+    // A tap on the name or the id copies it (#810).
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    fun copy(text: String) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)); Toasts.say(t("Copied"), "profile-copied") }
     LaunchedEffect(userId, card != null) {
         if (card != null && !mine) try { app.morpheus.noteOf(userId).let { note = it; kept = it } } catch (_: Exception) {}
     }
@@ -193,8 +196,8 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(card?.avatar ?: request.avatar, card?.name ?: request.name, 56.dp)
                 Column {
-                    Text(dev.morpheus.app.Streamer.name(card?.name ?: request.name), Modifier.testTag("card-name"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(dev.morpheus.app.Streamer.id(userId), Modifier.testTag("card-id"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(dev.morpheus.app.Streamer.name(card?.name ?: request.name), Modifier.clickable { copy(card?.name ?: request.name) }.testTag("card-name"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(dev.morpheus.app.Streamer.id(userId), Modifier.clickable { copy(userId) }.testTag("card-id"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             if (card == null) {
@@ -209,6 +212,7 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
                     }
                 }
             } else {
+                if (card.isMe) OwnProfileEdit(app, card, request, onClose) { loaded = it }
                 if (!card.isMe) IconAction(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "card-more", { app.openSheet(card.name) { app.morpheus.profileMoreRows(card.userId) } }, Modifier.align(Alignment.End))
                 card.role?.let { Text(it, Modifier.testTag("card-role"), color = Palette.Accent, style = MaterialTheme.typography.bodyMedium) }
                 card.status?.let { Text(it, color = Palette.Muted, style = MaterialTheme.typography.bodyLarge) }
@@ -262,4 +266,35 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
 @Composable
 fun Skeleton(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(8.dp)) {
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)).testTag("profile-skeleton"))
+}
+
+/** My own profile, opened in full (#808): the name to change in place, the picture to change, and the way to the account's settings. Others' profiles have none of it. */
+@Composable
+private fun OwnProfileEdit(app: AppModel, card: ProfileCard, request: dev.morpheus.app.ProfileRequest, onClose: () -> Unit, reloaded: (ProfileCard) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var name by remember(card.userId) { mutableStateOf(card.name) }
+    var busy by remember { mutableStateOf(false) }
+    fun run(done: String, call: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                call()
+                app.refreshOwnProfile()
+                reloaded(app.morpheus.profileCard(request.roomId, card.userId))
+                Toasts.say(done, "profile-saved")
+            } catch (e: Exception) { Toasts.say(e.sentence(), "profile-error", long = true) }
+            busy = false
+        }
+    }
+    val picker = rememberPicturePicker { square -> run(t("Picture updated.")) { app.morpheus.setOwnPicture("picture.png", square) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.OutlinedTextField(name, { name = it }, Modifier.weight(1f).testTag("card-own-name"), singleLine = true, label = { Text(t("Display name")) })
+        Button({ run(t("Saved.")) { app.morpheus.setOwnName(name) } }, Modifier.testTag("card-own-name-save"), enabled = !busy && name.isNotBlank() && name != card.name) { Text(t("Save")) }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.material3.OutlinedButton({ picker.pick() }, Modifier.testTag("card-own-picture")) { Text(t("Change picture")) }
+        androidx.compose.material3.OutlinedButton({ onClose(); app.closeRoom(); app.openSettings(); app.openSettingsPage("Account") }, Modifier.testTag("card-manage-account")) { Text(t("Manage account")) }
+    }
+    picker.Show()
 }
