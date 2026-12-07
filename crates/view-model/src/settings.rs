@@ -215,6 +215,12 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
         "graphics",
     ),
     entry(
+        "Push to talk",
+        "push to talk ptt talk key shortcut hotkey hold walkie input mode voice activity microphone mic transmit global hyprland wayland portal release delay",
+        SettingsPage::VoiceVideo,
+        "input-mode",
+    ),
+    entry(
         "Microphone and speaker",
         "voice video audio input output devices calls",
         SettingsPage::VoiceVideo,

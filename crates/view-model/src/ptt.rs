@@ -9,6 +9,10 @@ use crate::calls::VoiceFlags;
 
 /// File in the data directory with the mode, delay and shortcut.
 pub const PTT_PREFS: &str = "ptt.json";
+/// The app id the shortcut portal knows Morpheus by (what `Registry.Register`
+/// is given, and what precedes `:push-to-talk` in `hyprland.conf`): reverse-DNS,
+/// as the portal requires, and the data directory's name.
+pub const PORTAL_APP_ID: &str = "dev.morpheus.Morpheus";
 /// How long the microphone stays open after the key is let go.
 pub const DEFAULT_RELEASE_DELAY_MS: u64 = 200;
 /// The delay slider's range.
@@ -135,7 +139,7 @@ pub fn is_hyprland(signature: Option<&str>) -> bool {
 pub fn hyprland_snippet(portal: bool, key: &str, command: &str) -> String {
     if portal {
         format!(
-            "# via the portal (Morpheus registers the \"push-to-talk\" shortcut):\nbind  = , {key}, global, morpheus:push-to-talk\n"
+            "# via the portal (Morpheus registers the \"{PORTAL_APP_ID}:push-to-talk\" shortcut):\nbind  = , {key}, global, {PORTAL_APP_ID}:push-to-talk\n"
         )
     } else {
         format!(
@@ -284,7 +288,7 @@ mod tests {
     fn the_hyprland_instructions_match_the_way_chosen() {
         assert!(is_hyprland(Some("abc")) && !is_hyprland(Some("")) && !is_hyprland(None));
         let portal = hyprland_snippet(true, "mouse:276", "morpheus-desktop");
-        assert!(portal.contains("bind  = , mouse:276, global, morpheus:push-to-talk"));
+        assert!(portal.contains("bind  = , mouse:276, global, dev.morpheus.Morpheus:push-to-talk"));
         assert!(!portal.contains("exec"));
         let cli = hyprland_snippet(false, "F13", "/nix/store/x/bin/morpheus-desktop");
         assert!(cli.contains("bind  = , F13, exec, /nix/store/x/bin/morpheus-desktop ptt press"));

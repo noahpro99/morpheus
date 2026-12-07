@@ -181,6 +181,27 @@ impl SettingsView {
                         .e2e("button", "ptt-copy-snippet"),
                 );
         }
+        if cfg!(target_os = "linux") {
+            let (kind, text) = match portal() {
+                Portal::Unknown => ("starting", "Shortcut portal: connecting\u{2026}".to_owned()),
+                Portal::Registered => (
+                    "registered",
+                    format!(
+                        "Shortcut portal: registered as {}:push-to-talk",
+                        crate::view_model::ptt::PORTAL_APP_ID
+                    ),
+                ),
+                Portal::Failed(why) => ("failed", format!("Shortcut portal not available: {why}")),
+            };
+            column = column.child(
+                div()
+                    .text_color(rgb(theme::text_muted()))
+                    .child(text.clone())
+                    .e2e("div", "ptt-portal-status")
+                    .attr("data-status", kind)
+                    .text(text),
+            );
+        }
         column
             .child(
                 div()
