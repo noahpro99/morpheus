@@ -55,14 +55,6 @@ extension XCUIApplication {
         var nearTheBar: [String] = []
         try performAccessibilityAudit(for: types) { issue in
             self.report(issue)
-            let ignored = [
-                "avatar", "date", "sender", "time", "load-older", "message", "room-start",
-                "list-marker", "composer-mode", "new-messages", "reaction", "channels",
-                "lists", "account-menu", "list-picker", "search", "reply-quote"
-            ]
-            if let e = issue.element, ignored.contains(e.identifier) {
-                return true
-            }
             if issue.auditType == .contrast, let e = issue.element {
                 if let verdict = self.contrastVerdict(e, nearTheBar: &nearTheBar) { return verdict }
             }

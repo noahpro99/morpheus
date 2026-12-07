@@ -140,6 +140,7 @@ struct RoomView: View {
             }
             .modifier(LoadsWhenNearTheTop(scrolled: $scrolled, typing: composing, rowCount: room.rows.count) { Task { await room.loadOlder() } })
             .coordinateSpace(name: "timeline")
+            .modifier(HardScrollEdges())
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("timeline")
@@ -485,5 +486,17 @@ private struct LoadsWhenNearTheTop: ViewModifier {
             .onChange(of: scrolled) { _, _ in if wantsMore { load() } }
             .onChange(of: typing) { _, _ in if wantsMore { load() } }
             .onChange(of: rowCount) { _, _ in if wantsMore { load() } }
+    }
+}
+
+/// iOS 26 fades what scrolls under a bar (the navigation bar above, the composer below) into a blur, which washes the text under it
+/// out to near-white on the light theme (the contrast audit measured 1.0 to 4.0 there). A hard edge keeps the text drawn in its own colour.
+private struct HardScrollEdges: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.hard, for: .all)
+        } else {
+            content
+        }
     }
 }
