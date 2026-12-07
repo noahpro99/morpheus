@@ -1303,7 +1303,25 @@ impl SettingsView {
         }))
         .e2e("a", "button secondary patch-notes-link")
         .text(t("View release on GitHub"));
+        let get_help_btn = button("help-get-help", "Get help", Kind::Primary, "help-get-help")
+            .child(icon("message-circle", 16.0).text_color(rgb(theme::on_accent_solid())))
+            .child(t("Get help"))
+            .on_click(cx.listener(|_, _, _, cx| {
+                cx.emit(super::LinkClicked(crate::view_model::about::HELP_SPACE_LINK.to_owned()));
+            }))
+            .e2e("button", "primary help-get-help")
+            .text(t("Get help"));
         vec![
+            section(
+                "Get help",
+                "get-help",
+                vec![
+                    muted(vm::HELP_SPACE_BLURB, "muted").into_any_element(),
+                    div().flex().child(get_help_btn).into_any_element(),
+                ],
+                self.hl("get-help"),
+            )
+            .into_any_element(),
             section(
                 "Report a bug",
                 "report-bug",

@@ -464,6 +464,10 @@ impl Shell {
             },
         )
         .detach();
+        cx.subscribe(&settings, |this, _, event: &crate::settings::LinkClicked, cx| {
+            this.link_clicked(&event.0, cx)
+        })
+        .detach();
         cx.subscribe(
             &settings,
             |this, _, imported: &crate::settings::ThemeImported, cx| {

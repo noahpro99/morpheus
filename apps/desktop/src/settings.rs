@@ -145,6 +145,11 @@ pub struct WhatsNewRequested;
 
 impl EventEmitter<WhatsNewRequested> for SettingsView {}
 
+/// A link was clicked on a settings page (#795).
+pub struct LinkClicked(pub String);
+
+impl EventEmitter<LinkClicked> for SettingsView {}
+
 /// The Voice & Video page's Mic Test was started (true) or stopped; it
 /// also stops when the settings close.
 pub struct MicTest(pub bool);

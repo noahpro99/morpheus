@@ -5,6 +5,7 @@
 
 use std::time::Duration;
 
+use crate::view_model::i18n::t;
 use gpui::{AppContext as _, Context};
 use morpheus_core::{MatrixLink, OwnedRoomId, UpdateStatus};
 
@@ -20,6 +21,9 @@ impl Shell {
     /// A Matrix link from a message or from outside the app.
     pub fn open_link(&mut self, url: &str, cx: &mut Context<Self>) {
         let Some(link) = morpheus_core::parse_matrix_link(url) else {
+            if url.starts_with("matrix:") || url.contains("matrix.to/") {
+                self.toast(t("Could not open the link"), cx);
+            }
             return;
         };
         match link {
