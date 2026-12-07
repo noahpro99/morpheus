@@ -1495,6 +1495,7 @@ impl Render for PinnedDialog {
 
 /// One group of the shortcuts dialog: its name, then a row per shortcut.
 fn help_group(group: &str, rows: &[(&str, &str)]) -> impl IntoElement {
+    let is_vim = group.starts_with("Vim");
     div()
         .flex()
         .flex_col()
@@ -1517,10 +1518,7 @@ fn help_group(group: &str, rows: &[(&str, &str)]) -> impl IntoElement {
                     div()
                         .w(px(200.0))
                         .flex_none()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(keys.to_string())
-                        .e2e("kbd", "")
-                        .text(keys.to_string()),
+                        .child(keys_el(keys, is_vim)),
                 )
                 .child(
                     div()
@@ -1532,6 +1530,42 @@ fn help_group(group: &str, rows: &[(&str, &str)]) -> impl IntoElement {
                 .e2e("div", "help-row")
         }))
         .e2e("section", "help-group")
+}
+
+/// The key caps for `text` (a shortcut like "Ctrl+Shift+L" or "j k"): variants separated
+/// by ` / `, alternatives by ` or `, and keys by `+` or space.
+fn keys_el(text: &str, is_vim: bool) -> impl IntoElement {
+    let variants: Vec<String> = text.split(" / ").map(|s| s.to_owned()).collect();
+    div()
+        .flex()
+        .flex_wrap()
+        .gap_x(px(8.0))
+        .gap_y(px(4.0))
+        .children(variants.into_iter().enumerate().map(|(i, v)| {
+            let mut el = div().flex().items_center().gap(px(2.0));
+            if i > 0 {
+                el = el.child(div().text_color(rgb(theme::text_faint())).child("/"));
+            }
+            let alternatives: Vec<String> = v.split(" or ").map(|s| s.to_owned()).collect();
+            el.children(alternatives.into_iter().enumerate().map(move |(j, alt)| {
+                let mut ael = div().flex().items_center().gap(px(2.0));
+                if j > 0 {
+                    ael = ael.child(div().text_color(rgb(theme::text_faint())).child("or"));
+                }
+                // Vim keys are always space-separated; others use + (but + itself can be a key).
+                let keys: Vec<String> = if is_vim {
+                    alt.split(' ')
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.to_owned())
+                        .collect()
+                } else if alt.contains('+') && alt != "+" {
+                    alt.split('+').map(|s| s.to_owned()).collect()
+                } else {
+                    vec![alt.to_owned()]
+                };
+                ael.children(keys.into_iter().map(|k| key_cap(SharedString::from(k), None)))
+            }))
+        }))
 }
 
 /// A shortcut as a small key cap (the Jump to present pill's, the open
