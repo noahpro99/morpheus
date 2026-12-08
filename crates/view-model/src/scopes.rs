@@ -743,9 +743,7 @@ mod call_badge_tests {
 
     #[test]
     fn room_icon_applies_only_to_avatar_rooms_without_a_server() {
-        let avatar = Some(morpheus_core::MediaRef::from_mxc(
-            morpheus_core::OwnedMxcUri::from("mxc://x/pic"),
-        ));
+        let avatar = Some(morpheus_core::MediaRef::from_mxc_uri("mxc://x/pic"));
         let mut standalone = room("!a:x", "picroom");
         standalone.avatar = avatar.clone();
         assert!(room_has_icon(&standalone));
