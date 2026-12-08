@@ -468,16 +468,8 @@ private fun CallControls(
     var signal by remember { mutableStateOf(uniffi.morpheus_ffi.callConnectionSignal()) }
     LaunchedEffect(snapshot.phase) { while (snapshot.phase == CallPhase.CONNECTED) { signal = uniffi.morpheus_ffi.callConnectionSignal(); delay(1000) } }
 
-    if (snapshot.phase == CallPhase.FAILED) {
-        Row(
-            Modifier.fillMaxWidth().background(Palette.Background).padding(16.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button({ calls.dismiss() }, Modifier.testTag("call-dismiss")) { Text(t("Close")) }
-        }
-        return
-    }
+    // (A call that failed keeps its controls, the hang-up included: the reason is shown above, and the red end-call
+    // control ends it where it always is, whether the join never got a handle or the call failed after (#843).)
 
     val expandAnim = remember { androidx.compose.animation.core.Animatable(0f) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
