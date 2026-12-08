@@ -14,7 +14,7 @@ use morpheus_core::NotifyMode;
 
 use super::{
     Kind, SettingsView, ThemeChosen, button, muted, note, section, section_classed_with_tip,
-    section_with_tip, switch_row, switch_row_ext, switch_row_with_tip,
+    section_with_tip, toggle_row, toggle_row_ext, toggle_row_with_tip,
 };
 use crate::crop_view::{cropped_png, picked_from};
 use crate::{
@@ -346,7 +346,7 @@ impl SettingsView {
         let on_here = self.on_here;
         let sounds_here = self.sounds_here;
         let mut device = vec![
-            switch_row_with_tip(
+            toggle_row_with_tip(self, cx,
                 "device-notifications",
                 "device-notifications-switch",
                 ts("Notifications on this device"),
@@ -364,7 +364,7 @@ impl SettingsView {
                     cx.notify();
                 }),
             ),
-            switch_row_with_tip(
+            toggle_row_with_tip(self, cx,
                 "message-sounds",
                 "message-sounds-switch",
                 ts("Message sounds"),
@@ -469,7 +469,7 @@ impl SettingsView {
                     .child(popover)
             }));
         let vim_on = crate::vim::enabled();
-        let vim = switch_row_with_tip(
+        let vim = toggle_row_with_tip(self, cx,
             "vim-mode",
             "vim-mode-switch",
             ts("Vim mode"),
@@ -483,7 +483,7 @@ impl SettingsView {
             }),
         );
         let spell_on = crate::spell::enabled();
-        let spell = switch_row_with_tip(
+        let spell = toggle_row_with_tip(self, cx,
             "spell-check",
             "spell-check-switch",
             ts("Spell check"),
@@ -503,7 +503,7 @@ impl SettingsView {
             self.hl("keyboard"),
         );
         let previews_now = crate::link_previews::settings();
-        let previews = switch_row_with_tip(
+        let previews = toggle_row_with_tip(self, cx,
             "link-previews",
             "link-previews-switch",
             ts("Link previews"),
@@ -515,7 +515,7 @@ impl SettingsView {
                 cx.notify();
             }),
         );
-        let previews_encrypted = switch_row_with_tip(
+        let previews_encrypted = toggle_row_with_tip(self, cx,
             "link-previews-encrypted",
             "link-previews-encrypted-switch",
             ts("Also in encrypted rooms"),
@@ -558,7 +558,7 @@ impl SettingsView {
 
     pub(super) fn overlay_section(&self, cx: &mut Context<Self>) -> AnyElement {
         let on = self.overlay_settings.enabled;
-        let row = switch_row_with_tip(
+        let row = toggle_row_with_tip(self, cx,
             "voice-overlay",
             "voice-overlay-switch",
             ts("Voice Overlay"),
@@ -671,8 +671,9 @@ impl SettingsView {
         noise.push(crate::noise_model::picker(cx, |_: &mut Self, model, cx| {
             cx.emit(super::NoiseModelChosen(model))
         }));
-        noise.extend(crate::noise::sensitivity(cx));
+        noise.extend(crate::noise::sensitivity(self, cx));
         noise.extend(crate::noise::advanced(
+            self,
             cx,
             self.noise_advanced,
             |this: &mut Self, cx| {
@@ -1045,7 +1046,7 @@ impl SettingsView {
         match self.autostart {
             None => children.push(muted(vm::STARTUP_UNAVAILABLE, "muted").into_any_element()),
             Some(state) => {
-                children.push(switch_row_with_tip(
+                children.push(toggle_row_with_tip(self, cx,
                     "autostart",
                     "autostart-switch",
                     ts("Open Morpheus"),
@@ -1063,7 +1064,7 @@ impl SettingsView {
                     }),
                 ));
                 let start_hidden_tip = (!keep).then_some(vm::START_HIDDEN_NEEDS_BACKGROUND);
-                children.push(switch_row_ext(
+                children.push(toggle_row_ext(self, cx,
                     "start-hidden",
                     "start-hidden-switch",
                     ts("Start hidden in the tray"),
@@ -1080,7 +1081,8 @@ impl SettingsView {
                             cx,
                         )
                     }),
-                ));
+                )
+                .into_any_element());
             }
         }
         if let Some(text) = &self.startup_note {
@@ -1363,7 +1365,7 @@ impl SettingsView {
         let s = crate::streamer::settings();
         let switch =
             |class: &'static str, switch_id: &'static str, label: &'static str, checked: bool, change: fn(&mut StreamerSettings)| {
-                switch_row(
+                toggle_row(self, cx,
                     class,
                     switch_id,
                     label,
@@ -1378,7 +1380,7 @@ impl SettingsView {
             };
         let children = vec![
             switch("streamer-auto", "streamer-auto-switch", ts("Turn on by itself while I share my screen"), s.auto, |s| s.auto = !s.auto),
-            switch_row(
+            toggle_row(self, cx,
                 "streamer-now",
                 "streamer-now-switch",
                 ts("Turn on now"),
@@ -2428,7 +2430,7 @@ impl SettingsView {
     fn clock_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::view_model::format;
         let on = format::use_24_hour();
-        let toggle = switch_row(
+        let toggle = toggle_row(self, cx,
             "clock-row",
             "clock-switch",
             ts("24-hour time"),
@@ -2510,7 +2512,7 @@ impl SettingsView {
             .unwrap_or_else(|| crate::view_model::theme::Palette::of(self.theme));
         let current = self.glass;
         let supported = support != glass::Support::None;
-        let on = switch_row_ext(
+        let on = toggle_row_ext(self, cx,
             "glass-toggle",
             "glass-switch",
             ts("Transparent"),
@@ -2526,7 +2528,8 @@ impl SettingsView {
                 // floor) runs after or in the background, never blocking it.
                 cx.emit(super::GlassChosen(this.glass));
             }),
-        );
+        )
+        .into_any_element();
         let floor = glass::floor(&palette);
         let drawn = current.opacity_for(&palette);
         let readable = glass::readable_floor(&palette);

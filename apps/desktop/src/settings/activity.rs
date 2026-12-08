@@ -7,7 +7,7 @@ use super::{
     SettingsView,
     pages::choice,
     section,
-    video::{switch_row, switch_row_with_tip},
+    toggle_row::{toggle_row, toggle_row_with_tip},
 };
 use crate::view_model::{activity as vm, presence, steam};
 
@@ -42,7 +42,7 @@ impl SettingsView {
             );
         }
         children.extend([
-            switch_row_with_tip(
+            toggle_row_with_tip(self, cx,
                 "activity-steam",
                 "activity-steam-switch",
                 vm::STEAM_LABEL,
@@ -53,7 +53,7 @@ impl SettingsView {
                     this.set_activity_group(steam::SOURCE, !steam_on, cx)
                 }),
             ),
-            switch_row(
+            toggle_row(self, cx,
                 "activity-external",
                 "activity-external-switch",
                 vm::EXTERNAL_LABEL,
@@ -73,7 +73,7 @@ impl SettingsView {
         .into_any_element();
 
         let prefs = presence::load(&self.data_dir);
-        let mut rows = vec![switch_row(
+        let mut rows = vec![toggle_row(self, cx,
             "discord-presence",
             "discord-presence-switch",
             presence::SETTING_LABEL,
