@@ -603,6 +603,24 @@ private fun MessageRow(
     val picked = selecting && message.key in selection!!.keys
     // A join, a leave or another room event is one compact line (#559): its icon, the small avatar of the same size, the words.
     val body = message.body
+    // #821: the faces never cover the text. They sit at the row's bottom edge beside a last line that leaves room for
+    // them; a last line that fills the width moves them to their own line under it (the row grows only then).
+    val textual = body is MessageBody.Text || body is MessageBody.Notice || body is MessageBody.Emote
+    var bodyLayout by remember(message.key) { mutableStateOf<Pair<Float, Float>?>(null) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val facesWidth = receiptsWidth(message.readBy) + Space.xs
+    val receiptsBelow = message.readBy.isNotEmpty() && textual && bodyLayout?.let { (available, lastLine) ->
+        lastLine + with(density) { facesWidth.toPx() } > available
+    } ?: false
+    val onBodyLayout: (androidx.compose.ui.text.TextLayoutResult?) -> Unit = { result ->
+        val metrics: Pair<Float, Float>? = result
+            ?.takeIf { it.lineCount > 0 && it.layoutInput.constraints.hasBoundedWidth }
+            ?.let {
+                val last = it.lineCount - 1
+                it.layoutInput.constraints.maxWidth.toFloat() to (it.getLineRight(last) - it.getLineLeft(last))
+            }
+        if (metrics != null && metrics != bodyLayout) bodyLayout = metrics
+    }
     val compact = message.state != null && body is MessageBody.Other
     val isMediaOrLong = body is MessageBody.Image
         || body is MessageBody.File
@@ -706,21 +724,21 @@ private fun MessageRow(
                 is MessageBody.Text -> {
                     // A very long message shows its first lines and a bar that opens the whole text on a page (#408).
                     val shown = message.collapsedLines
-                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines)
+                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, onLayout = onBodyLayout)
                     if (shown != null) {
                         TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
                     }
                 }
                 is MessageBody.Notice -> {
                     val shown = message.collapsedLines
-                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, color = MaterialTheme.colorScheme.onSurfaceVariant, onLayout = onBodyLayout)
                     if (shown != null) {
                         TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
                     }
                 }
                 is MessageBody.Emote -> {
                     val shown = message.collapsedLines
-                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, italic = true)
+                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, italic = true, onLayout = onBodyLayout)
                     if (shown != null) {
                         TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
                     }
@@ -825,6 +843,8 @@ private fun MessageRow(
                     Text(body.name + (size(body.size).let { if (it.isEmpty()) "" else " ($it)" }), Modifier.testTag("msg-file"), style = MaterialTheme.typography.bodyLarge)
                 } }
             }
+            // A last line that fills the width: the faces take their own line under the text, and the row grows.
+            if (receiptsBelow) ReadReceiptsBelow(message.readBy, Modifier.align(Alignment.End).padding(top = 2.dp))
             message.thread?.let { chip ->
                 Text(
                     chip.count + (chip.latest?.let { " $it" } ?: ""),
@@ -881,7 +901,7 @@ private fun MessageRow(
                 }
             }
         }
-        if (message.readBy.isNotEmpty()) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd))
+        if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd))
         }
         if (selecting) SelectMark(picked)
         message.shield?.let { MessageShield(it) }
@@ -1318,6 +1338,49 @@ private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier) {
         }
         if (open) PeopleSheet("read-by-sheet", t("Seen by"), "read-by", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
     }
+}
+
+/** The faces on their own line under a message whose last line leaves no room (#821). */
+@Composable
+private fun ReadReceiptsBelow(readers: List<String>, modifier: Modifier = Modifier) {
+    val names by People.names.collectAsState()
+    val avatars by People.avatars.collectAsState()
+    val room = LocalProfileRoom.current
+    readers.forEach { People.want(it, room) }
+    var open by remember { mutableStateOf(false) }
+    val seen = t("Seen by %{names}", "names" to readers.joinToString(", ") { People.nameOf(it, names) })
+    val face = uniffi.morpheus_ffi.stateRowHeight().dp
+    val faceScale = face.value / Size.avatarSm.value
+    val countStyle = MaterialTheme.typography.labelSmall
+    val shown = readers.take(MAX_FACES)
+    Box(modifier) {
+        Row(
+            Modifier.clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(-(Space.xs * faceScale)),
+        ) {
+            shown.forEach { id ->
+                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp * faceScale, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
+            }
+            if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = Palette.Muted, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
+        }
+        if (open) PeopleSheet("read-by-sheet", t("Seen by"), "read-by", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
+    }
+}
+
+/** How wide the faces are (their overlap and the "+N" included), for the space they must not take from the text. */
+@Composable
+private fun receiptsWidth(readers: List<String>): androidx.compose.ui.unit.Dp {
+    if (readers.isEmpty()) return 0.dp
+    val face = uniffi.morpheus_ffi.stateRowHeight().dp
+    val faceScale = face.value / Size.avatarSm.value
+    val shown = minOf(readers.size, MAX_FACES)
+    var width = face + (-(face - Space.xs * faceScale)) * (shown - 1).toFloat()
+    if (readers.size > shown) {
+        val count = MaterialTheme.typography.labelSmall.fontSize.value * faceScale
+        width += Space.xs * faceScale + (count * 2.5f).dp
+    }
+    return width
 }
 
 private const val MAX_FACES = 5

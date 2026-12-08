@@ -58,6 +58,7 @@ fun LinkedText(
     lines: List<uniffi.morpheus_ffi.RichLine> = emptyList(),
     color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
     italic: Boolean = false,
+    onLayout: ((TextLayoutResult?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scheme = Palette.scheme
@@ -106,7 +107,7 @@ fun LinkedText(
     )
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     if (!linked) {
-        Text(text, Modifier.blockBackdrop(text, { layout }, Palette.Raised, Palette.Muted).semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), onTextLayout = { layout = it }, style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Text(text, Modifier.blockBackdrop(text, { layout }, Palette.Raised, Palette.Muted).semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), onTextLayout = { layout = it; onLayout?.invoke(it) }, style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         return
     }
     Text(
@@ -142,7 +143,7 @@ fun LinkedText(
             .semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }
             .testTag("msg-body"),
         inlineContent = rich?.inline ?: emptyMap(),
-        onTextLayout = { layout = it },
+        onTextLayout = { layout = it; onLayout?.invoke(it) },
         style = baseStyle,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
