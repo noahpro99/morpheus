@@ -9,8 +9,8 @@ import uniffi.morpheus_ffi.ScopeItem
 import uniffi.morpheus_ffi.ScopeKind
 
 class RailFoldersTest {
-    private fun scope(id: String, unread: Boolean = false) = ScopeItem("space:$id", ScopeKind.SERVER, id, null, null, unread, 0uL, emptyList())
-    private val scopes = listOf(ScopeItem("rooms", ScopeKind.ROOMS, "Rooms", null, null, false, 0uL, emptyList()), scope("a"), scope("b", unread = true), scope("c"))
+    private fun scope(id: String, unread: Boolean = false) = ScopeItem("space:$id", ScopeKind.SERVER, id, null, null, unread, 0uL, 0uL, emptyList())
+    private val scopes = listOf(ScopeItem("rooms", ScopeKind.ROOMS, "Rooms", null, null, false, 0uL, 0uL, emptyList()), scope("a"), scope("b", unread = true), scope("c"))
     private val rows = listOf(RailRowItem("a", null, "", listOf("a")), RailRowItem("folder:f", "f", "Work", listOf("b", "c")))
 
     @Test

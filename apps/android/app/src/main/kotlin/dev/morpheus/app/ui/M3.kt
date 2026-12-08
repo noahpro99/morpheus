@@ -13,7 +13,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +49,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,8 +59,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -92,13 +98,82 @@ import kotlin.math.roundToInt
 /** The colours of a row on the screen's surface: nothing behind it (or the raised surface while it is the one open), text and icons that read. */
 @Composable
 private fun rowColours(danger: Boolean, selected: Boolean, quiet: Boolean = false) = ListItemDefaults.colors(
-    containerColor = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+    // Inside a settings group the row is one part of the group's container (#838); selected, it is raised above it.
+    containerColor = when {
+        selected -> MaterialTheme.colorScheme.surfaceContainerHigh
+        LocalSettingsGroup.current != null -> MaterialTheme.colorScheme.surfaceContainer
+        else -> Color.Transparent
+    },
     headlineColor = if (danger) MaterialTheme.colorScheme.error else if (quiet) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
     leadingIconColor = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
     supportingColor = MaterialTheme.colorScheme.onSurfaceVariant,
     overlineColor = MaterialTheme.colorScheme.onSurfaceVariant,
 )
+
+/** Where the rows of a [SettingsGroup] are drawn, so each can tell whether it is the group's first or last (#838). */
+@Stable
+private class SettingsGroupBounds {
+    var area: androidx.compose.ui.geometry.Rect? by mutableStateOf(null)
+}
+
+private val LocalSettingsGroup = staticCompositionLocalOf<SettingsGroupBounds?> { null }
+
+/** The group's corners at its ends, and the small ones where a row meets the row above or below (Material 3's settings list). */
+private val SettingsGroupCorner = Radius.sheet
+private val SettingsGroupInnerCorner = Space.xs
+
+/**
+ * A settings section, drawn as Android 12+ settings draw them (#838): its heading above one rounded container of rows, the
+ * first row's top corners and the last row's bottom corners large (24 dp), the rows between small (4 dp), 2 dp apart, a
+ * single row rounded all round. It sits 16 dp in from the screen's edges, its heading 12 dp below the section above (plus the
+ * page's own gap). `tag` names the container, which the Android rule and the e2e test check.
+ */
+@Composable
+fun SettingsGroup(title: String?, tag: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val bounds = remember { SettingsGroupBounds() }
+    Column(modifier.fillMaxWidth().padding(horizontal = Space.lg)) {
+        if (title != null) {
+            Text(
+                title,
+                Modifier.padding(start = Space.xs, top = Space.md, bottom = Space.sm).testTag("settings-section-title-$tag"),
+                style = MaterialTheme.typography.titleSmall,
+                color = readable(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.surface),
+            )
+        } else {
+            Box(Modifier.padding(top = Space.md))
+        }
+        CompositionLocalProvider(LocalSettingsGroup provides bounds) {
+            Column(
+                Modifier.fillMaxWidth().onGloballyPositioned { bounds.area = it.boundsInRoot() }.testTag("settings-section-$tag"),
+                verticalArrangement = Arrangement.spacedBy(SettingsGroupGap),
+            ) { content() }
+        }
+    }
+}
+
+/** The 2 dp the rows of a settings group leave between each other (a hairline of the page's surface shows through). */
+private val SettingsGroupGap = 2.dp
+
+/**
+ * A settings row's shape inside its [SettingsGroup] (#838): its corners follow its place — the group's large radius at the
+ * section's top and bottom, the small one against the row above or below — and the row reports that radius to the bridge
+ * (`cornerDp`), so the e2e test and the concentric rule read what is drawn. A row outside a group is untouched.
+ */
+@Composable
+internal fun Modifier.settingsRow(): Modifier {
+    val group = LocalSettingsGroup.current ?: return this
+    var here by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val area = group.area
+    val first = area != null && here != null && kotlin.math.abs(here!!.top - area.top) < 1f
+    val last = area != null && here != null && kotlin.math.abs(here!!.bottom - area.bottom) < 1f
+    val top = if (first) SettingsGroupCorner else SettingsGroupInnerCorner
+    val bottom = if (last) SettingsGroupCorner else SettingsGroupInnerCorner
+    return this
+        .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
+        .semantics { cornerDp = if (first || last) SettingsGroupCorner.value else SettingsGroupInnerCorner.value }
+        .onGloballyPositioned { here = it.boundsInRoot() }
+}
 
 /**
  * A list row: a Material 3 ListItem (headline, supporting line, leading and trailing slots) that takes a tap and a long press
@@ -132,6 +207,7 @@ fun ListRow(
                     Modifier.combinedClickable(enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick ?: {})
                 } else Modifier,
             )
+            .settingsRow()
             .testTag(tag),
         supportingContent = supporting?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
         leadingContent = leading,
@@ -145,7 +221,7 @@ fun ListRow(
 fun ChoiceRow(label: String, chosen: Boolean, tag: String, modifier: Modifier = Modifier, supporting: String? = null, onPick: () -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
-        modifier = modifier.fillMaxWidth().selectable(selected = chosen, role = Role.RadioButton, onClick = onPick).testTag(tag),
+        modifier = modifier.fillMaxWidth().selectable(selected = chosen, role = Role.RadioButton, onClick = onPick).settingsRow().testTag(tag),
         supportingContent = supporting?.let { { Text(it) } },
         leadingContent = { RadioButton(selected = chosen, onClick = null) },
         colors = rowColours(false, false),
@@ -157,7 +233,7 @@ fun ChoiceRow(label: String, chosen: Boolean, tag: String, modifier: Modifier = 
 fun ToggleRow(label: String, checked: Boolean, tag: String, modifier: Modifier = Modifier, supporting: String? = null, onToggle: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
-        modifier = modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onToggle).testTag(tag),
+        modifier = modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onToggle).settingsRow().testTag(tag),
         supportingContent = supporting?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors()) },
         colors = rowColours(false, false),
@@ -169,7 +245,7 @@ fun ToggleRow(label: String, checked: Boolean, tag: String, modifier: Modifier =
 fun CheckRow(label: String, checked: Boolean, tag: String, modifier: Modifier = Modifier, supporting: String? = null, leading: (@Composable () -> Unit)? = null, onToggle: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onToggle).testTag(tag),
+        modifier = modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onToggle).settingsRow().testTag(tag),
         supportingContent = supporting?.let { { Text(it) } },
         leadingContent = leading,
         trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },

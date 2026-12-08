@@ -43,12 +43,13 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
 
     SmallHeading(t("Help & Feedback"), Modifier.padding(horizontal = Space.lg))
     Text(info.versionLine, Modifier.padding(horizontal = Space.lg).testTag("help-version"), style = MaterialTheme.typography.titleMedium)
-    update?.let { offer ->
-        ListRow(offer.headline, "update-notice", supporting = offer.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { open(offer.link) }
-    }
     var showNotes by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf<uniffi.morpheus_ffi.WhatsNew?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    SettingsGroup(null, "help") {
+    update?.let { offer ->
+        ListRow(offer.headline, "update-notice", supporting = offer.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { open(offer.link) }
+    }
     ListRow(
         t("What's new"),
         "help-whats-new",
@@ -64,14 +65,15 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
             }
         }
     }
+    ListRow(t("Report a bug"), "help-report-bug", supporting = t("Opens a report with the diagnostics below filled in"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_bug_report) }) {
+        app.reportBug(osName, deviceName) { open(it) }
+    }
+    }
     if (showNotes && notes != null) {
         WhatsNewSheet(notes!!, onDismiss = { showNotes = false })
     }
     // The Morpheus community space, opened in the app as any matrix.to link is (#795).
     androidx.compose.material3.Button({ app.openMatrixLink(info.spaceLink) }, Modifier.padding(horizontal = Space.lg).fillMaxWidth().testTag("help-get-help")) { Text(t("Get help")) }
-    ListRow(t("Report a bug"), "help-report-bug", supporting = t("Opens a report with the diagnostics below filled in"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_bug_report) }) {
-        app.reportBug(osName, deviceName) { open(it) }
-    }
     SmallHeading(t("Diagnostics"), Modifier.padding(horizontal = Space.lg))
     Column(Modifier.padding(horizontal = Space.lg).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         Text(diagnostics, Modifier.testTag("help-diagnostics"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

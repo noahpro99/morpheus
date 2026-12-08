@@ -216,7 +216,7 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
     ),
     entry(
         "Push to talk",
-        "push to talk ptt talk key shortcut hotkey hold walkie input mode voice activity transmit global hyprland wayland portal release delay",
+        "push to talk ptt talk key shortcut hotkey hold walkie input mode voice activity microphone mic transmit global hyprland wayland portal release delay",
         SettingsPage::VoiceVideo,
         "input-mode",
     ),
@@ -367,14 +367,22 @@ pub fn find_settings(query: &str, has_window: bool) -> Vec<&'static SettingEntry
     if needle.is_empty() {
         return Vec::new();
     }
-    SETTINGS_INDEX
+    let words: Vec<&str> = needle.split_whitespace().collect();
+    let mut found: Vec<&'static SettingEntry> = SETTINGS_INDEX
         .iter()
         .filter(|setting| has_window || setting.page != SettingsPage::Startup)
         .filter(|setting| {
-            let words = format!("{} {}", setting.label, setting.keywords).to_lowercase();
-            needle.split_whitespace().all(|word| words.contains(word))
+            let haystack = format!("{} {}", setting.label, setting.keywords).to_lowercase();
+            words.iter().all(|word| haystack.contains(word))
         })
-        .collect()
+        .collect();
+    // A setting called what was typed comes before one that only answers to
+    // it through its keywords; the index order stays within each group.
+    found.sort_by_key(|setting| {
+        let label = setting.label.to_lowercase();
+        !words.iter().all(|word| label.contains(word))
+    });
+    found
 }
 
 // ---- themes -----------------------------------------------------------------------
@@ -1020,10 +1028,29 @@ mod tests {
         );
     }
 
+    /// A setting named for what was typed leads the settings that only answer
+    /// to it through their keywords (people search "microphone" for Push to
+    /// talk too, but the one called "Microphone and speaker" comes first).
+    #[test]
+    fn the_search_puts_a_name_match_before_a_keyword_only_one() {
+        let found = find_settings("microphone", true);
+        assert!(!found.is_empty(), "microphone finds something");
+        assert_eq!(
+            (found[0].label, found[0].anchor),
+            ("Microphone and speaker", "audio-devices"),
+            "the setting named for the query leads"
+        );
+        assert!(
+            found
+                .iter()
+                .any(|s| s.label == "Push to talk" && s.anchor == "input-mode"),
+            "Push to talk still answers to microphone/mic through its keywords"
+        );
+    }
+
     #[test]
     fn the_search_wants_every_word_in_the_name_or_keywords() {
         let found = find_settings("microphone", true);
-        assert_eq!(found.len(), 1);
         assert_eq!(found[0].page, SettingsPage::VoiceVideo);
         assert_eq!(found[0].anchor, "audio-devices");
         assert!(find_settings("  ", true).is_empty());

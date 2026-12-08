@@ -419,7 +419,13 @@ fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
         let mut s = s.borrow_mut();
         s.dragging = false;
         let Some(hit) = s.entries.iter().rposition(|e| e.hitbox.is_hovered(window)) else {
-            return s.active.take().is_some();
+            // A press on something drawn over the timeline (the Secure Backup
+            // offer, a toast, a menu: `.occlude()`) is that thing's, not the
+            // text's under it, so it does not let go of the selection.
+            if !window.mouse_is_blocked() {
+                return s.active.take().is_some();
+            }
+            return false;
         };
         let group = SharedString::from(group_of(&s.entries[hit].scope).to_owned());
         let entries = scope_entries(&s.entries, &group);

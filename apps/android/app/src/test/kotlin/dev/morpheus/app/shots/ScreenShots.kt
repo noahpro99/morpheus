@@ -8,12 +8,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -37,6 +39,7 @@ import dev.morpheus.app.ui.Palette
 import dev.morpheus.app.ui.ScreenScaffold
 import dev.morpheus.app.ui.SearchField
 import dev.morpheus.app.ui.SectionHeader
+import dev.morpheus.app.ui.SettingsGroup
 import dev.morpheus.app.ui.SkeletonRows
 import dev.morpheus.app.ui.ToggleRow
 import dev.morpheus.app.ui.TopBar
@@ -113,15 +116,17 @@ class ScreenShots(private val light: Boolean) {
     fun settings_rows() = shoot("settings-rows") {
         ScreenScaffold("settings", topBar = { TopBar("Settings") }) { pad ->
             Column(Modifier.padding(pad).fillMaxWidth()) {
-                SectionHeader("Look")
-                ChoiceRow("System", chosen = true, tag = "a", onPick = {})
-                ChoiceRow("Light", chosen = false, tag = "b", onPick = {})
-                ChoiceRow("Dark", chosen = false, tag = "c", supporting = "Easier on the eyes at night", onPick = {})
-                SectionHeader("Notifications")
-                ToggleRow("Messages", checked = true, tag = "d", onToggle = {})
-                ToggleRow("Mentions only", checked = false, tag = "e", supporting = "Quiet unless someone names you", onToggle = {})
-                CheckRow("Sound", checked = true, tag = "f", onToggle = {})
-                CheckRow("Vibrate", checked = false, tag = "g", onToggle = {})
+                SettingsGroup("Look", "look") {
+                    ChoiceRow("System", chosen = true, tag = "a", onPick = {})
+                    ChoiceRow("Light", chosen = false, tag = "b", onPick = {})
+                    ChoiceRow("Dark", chosen = false, tag = "c", supporting = "Easier on the eyes at night", onPick = {})
+                }
+                SettingsGroup("Notifications", "notifications") {
+                    ToggleRow("Messages", checked = true, tag = "d", onToggle = {})
+                    ToggleRow("Mentions only", checked = false, tag = "e", supporting = "Quiet unless someone names you", onToggle = {})
+                    CheckRow("Sound", checked = true, tag = "f", onToggle = {})
+                    CheckRow("Vibrate", checked = false, tag = "g", onToggle = {})
+                }
             }
         }
     }
@@ -213,7 +218,10 @@ class ScreenShots(private val light: Boolean) {
     fun reply_banner() = shoot("reply-banner") {
         ScreenScaffold("reply", topBar = {}) { pad ->
             Column(Modifier.padding(pad).fillMaxWidth()) {
-                dev.morpheus.app.ui.ComposerBanner(R.drawable.ic_ms_reply, "Replying to bob: see you at five", "reply-bar", "reply-banner", "Cancel reply", "reply-cancel") {}
+                dev.morpheus.app.ui.ComposerBanner(R.drawable.ic_ms_reply, "reply-bar", "Cancel reply", "reply-cancel", {}) {
+                    // The text takes the space left, as the real reply bar's does (#833): the close stays at the bar's end instead of hugging the text.
+                    Text("bob: see you at five", Modifier.testTag("reply-banner").weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyMedium, color = dev.morpheus.app.ui.ComposerColours.hint(MaterialTheme.colorScheme))
+                }
             }
         }
     }
