@@ -199,6 +199,23 @@ impl SettingsView {
         self.highlight == Some(anchor)
     }
 
+    /// How many settings the search finds now.
+    pub(super) fn result_count(&self, cx: &gpui::App) -> usize {
+        crate::view_model::settings::find_settings(&self.search.read(cx).value(), true).len()
+    }
+
+    /// Opens the result at `cursor` (clamped to the list), as Enter does (#830).
+    pub(super) fn open_result(&mut self, cursor: usize, cx: &mut Context<Self>) {
+        let query = self.search.read(cx).value().to_owned();
+        let results = crate::view_model::settings::find_settings(&query, true);
+        if let Some(entry) = results
+            .get(cursor.min(results.len().saturating_sub(1)))
+            .copied()
+        {
+            self.show_setting(entry, cx);
+        }
+    }
+
     /// Shows one page.
     pub(crate) fn show_page(
         &mut self,
@@ -235,6 +252,11 @@ impl SettingsView {
         }
         self.page = entry.page;
         self.highlight = Some(entry.anchor);
+        // Its section is scrolled to on the next frame, once its page has
+        // been laid out (#800).
+        self.scroll_to_highlight = true;
+        self.scroll_attempts = 0;
+        self.result_cursor = 0;
         self.search.update(cx, |input, cx| input.set_value("", cx));
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(HIGHLIGHT).await;
