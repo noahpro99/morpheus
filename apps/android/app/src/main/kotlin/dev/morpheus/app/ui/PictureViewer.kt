@@ -1,5 +1,6 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -7,12 +8,15 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import dev.morpheus.app.downloadMedia
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -33,13 +37,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 import uniffi.morpheus_ffi.MediaHandle
 
 /** The biggest a picture is zoomed to. */
@@ -50,7 +58,8 @@ private const val TAP_ZOOM = 2.5f
 
 /**
  * The room's pictures full screen (#411): a swipe goes to the next or the one before, a pinch zooms, a drag moves a zoomed
- * picture, a double tap zooms in and out, a tap closes. `state` of the viewer says which one it is ("2/3"), of the picture how far it is zoomed.
+ * picture, a double tap zooms in and out, a tap closes, and a committed swipe down or past either end closes (#820).
+ * `state` of the viewer says which one it is ("2/3"), of the picture how far it is zoomed.
  */
 @Composable
 fun PictureViewer(pictures: List<MediaHandle>, start: Int, onClose: () -> Unit) {
@@ -65,6 +74,16 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
     val position = "${pager.currentPage + 1}/${pictures.size}"
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val haptic = LocalView.current
+    val drag = remember { SwipeDrag(haptic) }
+    val offsetX = remember { Animatable(0f) }
+    val offsetY = remember { Animatable(0f) }
+    var width by remember { mutableFloatStateOf(1f) }
+    var height by remember { mutableFloatStateOf(1f) }
+    var closing by remember { mutableStateOf(false) }
+    val isZoomed by rememberUpdatedState(zoomed)
+    val pageCount by rememberUpdatedState(pictures.size)
+    val closeViewer by rememberUpdatedState(onClose)
     Box(
         Modifier
             .fillMaxSize()
@@ -72,8 +91,123 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
             .semantics { stateDescription = position }
             .testTag("image-viewer"),
     ) {
-        HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !zoomed) { page ->
-            ZoomablePicture(pictures[page], current = page == pager.currentPage, onZoomed = { zoomed = it }, onClose = onClose)
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onSizeChanged {
+                    width = it.width.toFloat().coerceAtLeast(1f)
+                    height = it.height.toFloat().coerceAtLeast(1f)
+                }
+                .pointerInput(Unit) {
+                    fun leastFor(mode: Int): Float =
+                        if (mode == 1 || (pager.currentPage == 0 && pageCount > 1)) 0f else Float.NEGATIVE_INFINITY
+
+                    fun finish(mode: Int, commit: Boolean) {
+                        val anim = if (mode == 1) offsetY else offsetX
+                        if (commit) {
+                            closing = true
+                            val target = if (mode == 1) height else if (drag.total < 0f) -width else width
+                            scope.launch {
+                                anim.animateTo(target, Motion.dismiss())
+                                closeViewer()
+                            }
+                        } else {
+                            scope.launch { anim.animateTo(0f, Motion.release()) }
+                        }
+                    }
+
+                    fun tryStart(delta: Offset, change: androidx.compose.ui.input.pointer.PointerInputChange): Int {
+                        val absX = abs(delta.x)
+                        val absY = abs(delta.y)
+                        if (absY > viewConfiguration.touchSlop && absY > absX) {
+                            if (delta.y <= 0f) return -1
+                            drag.start(offsetY.value)
+                            drag.move(change, delta.y, least = 0f)
+                            return 1
+                        }
+                        if (absX > viewConfiguration.touchSlop && absX >= absY) {
+                            val pastFirst = pager.currentPage == 0 && delta.x > 0f
+                            val pastLast = pager.currentPage == pageCount - 1 && delta.x < 0f
+                            if ((pastFirst || pastLast) && abs(pager.currentPageOffsetFraction) < 0.05f) {
+                                drag.start(offsetX.value)
+                                drag.move(change, delta.x, least = leastFor(2))
+                                return 2
+                            }
+                            return -1
+                        }
+                        return 0
+                    }
+
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        if (isZoomed || closing) return@awaitEachGesture
+                        var total = Offset.Zero
+                        // mode: 0 = undecided, 1 = swipe down, 2 = swipe past a gallery edge, -1 = leave to the pager/picture
+                        var mode = 0
+                        var settled = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.changes.count { it.pressed } > 1) {
+                                if (mode == 1 || mode == 2) {
+                                    drag.cancel()
+                                    finish(mode, commit = false)
+                                }
+                                settled = true
+                                break
+                            }
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val moved = change.positionChangeIgnoreConsumed()
+                            if (!change.pressed) {
+                                settled = true
+                                if (mode == 0 && !isZoomed) {
+                                    val started = tryStart(total + moved, change)
+                                    if (started > 0) mode = started
+                                }
+                                if (mode == 1 || mode == 2) {
+                                    change.consume()
+                                    val span = if (mode == 1) height else width
+                                    finish(mode, commit = drag.commits(span))
+                                }
+                                break
+                            }
+                            if (mode == -1) continue
+                            if (mode == 0) {
+                                if (isZoomed) {
+                                    mode = -1
+                                    continue
+                                }
+                                total += moved
+                                mode = tryStart(total, change)
+                                if (mode > 0) {
+                                    change.consume()
+                                    val anim = if (mode == 1) offsetY else offsetX
+                                    scope.launch { anim.snapTo(drag.total) }
+                                }
+                            } else {
+                                change.consume()
+                                val delta = if (mode == 1) moved.y else moved.x
+                                drag.move(change, delta, least = leastFor(mode))
+                                val anim = if (mode == 1) offsetY else offsetX
+                                scope.launch { anim.snapTo(drag.total) }
+                            }
+                        }
+                        if (!settled && !closing && (mode == 1 || mode == 2)) {
+                            drag.cancel()
+                            finish(mode, commit = false)
+                        }
+                    }
+                },
+        ) {
+            HorizontalPager(
+                pager,
+                Modifier.fillMaxSize().graphicsLayer {
+                    translationX = offsetX.value
+                    translationY = offsetY.value
+                },
+                userScrollEnabled = !zoomed,
+            ) { page ->
+                ZoomablePicture(pictures[page], current = page == pager.currentPage, onZoomed = { zoomed = it }, onClose = onClose)
+            }
         }
         if (pictures.size > 1) {
             Text(
@@ -96,7 +230,7 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
                     }
                 }
             },
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = Space.md, end = Space.md).background(Color.Black.copy(alpha = 0.5f), CircleShape),
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = Space.md, end = Space.md).background(Color.Black.copy(alpha = 0.5f), CircleShape),
             tint = onColour(Color.Black),
         )
     }
