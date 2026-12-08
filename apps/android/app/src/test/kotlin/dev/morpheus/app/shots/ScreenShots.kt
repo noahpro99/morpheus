@@ -240,4 +240,26 @@ class ScreenShots(private val light: Boolean) {
             }
         }
     }
+
+    /** Letter avatars across every size in light and dark (#847). */
+    @Test
+    fun avatars() = shoot("avatars") {
+        ScreenScaffold("avatars", topBar = { TopBar("Avatars") }) { pad ->
+            Column(Modifier.padding(pad).padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                for (name in listOf("alice", "bob", "carol", "dave", "erin", "frank")) {
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        dev.morpheus.app.ui.Avatar(null, name, 16.dp)
+                        dev.morpheus.app.ui.Avatar(null, name, 19.dp)
+                        dev.morpheus.app.ui.Avatar(null, name, dev.morpheus.app.ui.Size.avatarSm)
+                        dev.morpheus.app.ui.Avatar(null, name, dev.morpheus.app.ui.Size.avatarLg)
+                        dev.morpheus.app.ui.Avatar(null, name, dev.morpheus.app.ui.Size.avatar)
+                        dev.morpheus.app.ui.Avatar(null, name, dev.morpheus.app.ui.Size.avatarXl)
+                    }
+                }
+            }
+        }
+    }
 }

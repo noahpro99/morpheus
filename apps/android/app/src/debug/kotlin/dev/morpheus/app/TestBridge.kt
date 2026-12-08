@@ -132,6 +132,7 @@ class TestBridge(private val app: Application) {
 
     private fun handle(request: JSONObject): Any? = when (val op = request.getString("op")) {
         "ping" -> "pong"
+        "avatar_letters_reset" -> { AppState.avatarLetters.clear(); true }
         // #760: a rendered greyscale frame handed to the QR scanner as the camera's analyser hands its frames (the emulator's camera cannot be aimed headless).
         "qr_frame" -> JSONObject().put("decoded", dev.morpheus.app.ui.QrScanBus.offerFrame(android.util.Base64.decode(request.getString("luma"), android.util.Base64.DEFAULT), request.getInt("width"), request.getInt("height"), request.optInt("stride", request.getInt("width"))))
         // The sync held back and let go again (the answer to a send can then be seen before its echo through the sync, #397).
@@ -461,6 +462,17 @@ class TestBridge(private val app: Application) {
                 .put("slide_log", JSONArray(AppState.slideLog.map { JSONArray().put(it.first).put(it.second.toDouble()) }))
                 .put("avatars_drawn", AppState.avatarsDrawn)
                 .put("avatar_placeholders", AppState.avatarPlaceholders)
+                .put("avatar_letters", JSONArray(synchronized(AppState.avatarLetters) { AppState.avatarLetters.toList() }.map {
+                    JSONObject()
+                        .put("text", it.text)
+                        .put("size", it.size.toDouble())
+                        .put("fill", it.fill.toLong() and 0xFFFFFF)
+                        .put("ink", it.ink.toLong() and 0xFFFFFF)
+                        .put("left", it.left.toDouble())
+                        .put("top", it.top.toDouble())
+                        .put("right", it.right.toDouble())
+                        .put("bottom", it.bottom.toDouble())
+                }))
                 .put("security_polls", AppState.securityPolls)
                 .put("float_visible_ms", AppState.floatVisibleMs)
                 .put("float_note", AppState.floatNote)
