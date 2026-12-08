@@ -34,10 +34,7 @@ pub struct PersonVolumeItem {
 impl Morpheus {
     /// The noise suppression kept (the desktop keeps it in the same file): Strong when nothing was chosen.
     fn noise_mode(&self) -> morpheus_call::NoiseSuppression {
-        std::fs::read_to_string(self.dir.join(NOISE_FILE))
-            .map(|json| morpheus_call::NoiseSuppression::from_json(&json))
-            // A phone starts on Standard: Strong (DeepFilterNet) is a choice, until a phone has measured how it runs (#531).
-            .unwrap_or(morpheus_call::NoiseSuppression::Standard)
+        noise_mode_in(&self.dir)
     }
 
     fn account_id(&self) -> String {
@@ -329,8 +326,38 @@ mod share_tests {
 
 const SENSITIVITY_FILE: &str = "input-sensitivity.json";
 
+/// The noise suppression kept in `dir`: Strong when nothing was chosen, on a phone as on the desktop.
+fn noise_mode_in(dir: &std::path::Path) -> morpheus_call::NoiseSuppression {
+    std::fs::read_to_string(dir.join(NOISE_FILE))
+        .map(|json| morpheus_call::NoiseSuppression::from_json(&json))
+        .unwrap_or(morpheus_call::NoiseSuppression::Strong)
+}
+
+/// The input sensitivity kept in `dir`: (automatic, manual threshold dBFS). Automatic when nothing was chosen, as on the desktop.
+fn sensitivity_in(dir: &std::path::Path) -> (bool, f32) {
+    let kept: serde_json::Value = std::fs::read_to_string(dir.join(SENSITIVITY_FILE)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(serde_json::Value::Null);
+    (kept.get("auto").and_then(|v| v.as_bool()).unwrap_or(true), kept.get("db").and_then(|v| v.as_f64()).map_or(-100.0, |v| v as f32))
+}
+
+#[cfg(test)]
+mod default_tests {
+    use super::*;
+
+    #[test]
+    fn a_phone_starts_on_strong_noise_suppression_and_automatic_sensitivity() {
+        let dir = tempfile::tempdir().expect("dir");
+        assert_eq!(noise_mode_in(dir.path()), morpheus_call::NoiseSuppression::Strong);
+        assert_eq!(sensitivity_in(dir.path()), (true, -100.0));
+        // A choice made is kept.
+        std::fs::write(dir.path().join(NOISE_FILE), morpheus_call::NoiseSuppression::Standard.to_json()).expect("write");
+        std::fs::write(dir.path().join(SENSITIVITY_FILE), r#"{"auto":false,"db":-40.0}"#).expect("write");
+        assert_eq!(noise_mode_in(dir.path()), morpheus_call::NoiseSuppression::Standard);
+        assert_eq!(sensitivity_in(dir.path()), (false, -40.0));
+    }
+}
+
 /// Input sensitivity (#545): the voice gate of Voice & Video, as the desktop has it: the threshold is found automatically, or is set, and the
-/// mic is let through above it. A phone starts with it off.
+/// mic is let through above it. A phone starts with it automatic.
 #[derive(Clone, uniffi::Record)]
 pub struct InputSensitivity {
     pub auto: bool,
@@ -350,8 +377,7 @@ pub struct GateReading {
 
 impl Morpheus {
     fn sensitivity(&self) -> (bool, f32) {
-        let kept: serde_json::Value = std::fs::read_to_string(self.dir.join(SENSITIVITY_FILE)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(serde_json::Value::Null);
-        (kept.get("auto").and_then(|v| v.as_bool()).unwrap_or(false), kept.get("db").and_then(|v| v.as_f64()).map_or(-100.0, |v| v as f32))
+        sensitivity_in(&self.dir)
     }
 
     /// Make the kept sensitivity the one calls use (at the start of a call).
