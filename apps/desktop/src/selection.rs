@@ -411,6 +411,25 @@ fn position_in(entries: &[(usize, &Entry)], at: gpui::Point<Pixels>) -> Option<P
     ))
 }
 
+/// The area the group's paragraphs take: a press there is about the text even
+/// when something is drawn over it.
+fn area_of(entries: &[(usize, &Entry)]) -> Option<Bounds<Pixels>> {
+    let first = entries.first()?.1.layout.bounds();
+    let (mut left, mut top) = (f32::from(first.left()), f32::from(first.top()));
+    let (mut right, mut bottom) = (f32::from(first.right()), f32::from(first.bottom()));
+    for (_, e) in entries.iter().skip(1) {
+        let b = e.layout.bounds();
+        left = left.min(f32::from(b.left()));
+        top = top.min(f32::from(b.top()));
+        right = right.max(f32::from(b.right()));
+        bottom = bottom.max(f32::from(b.bottom()));
+    }
+    Some(Bounds::new(
+        point(px(left), px(top)),
+        size(px(right - left), px(bottom - top)),
+    ))
+}
+
 fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
     if event.button != MouseButton::Left {
         return;
@@ -419,7 +438,41 @@ fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
         let mut s = s.borrow_mut();
         s.dragging = false;
         let Some(hit) = s.entries.iter().rposition(|e| e.hitbox.is_hovered(window)) else {
-            return s.active.take().is_some();
+            // A press on something drawn over the timeline (the Secure Backup
+            // offer, a toast, a menu: `.occlude()`) is that thing's, not the
+            // text's under it, so it does not let go of the selection. Shift
+            // still extends: its moving end goes to the nearest text of the
+            // group under the overlay, as a shift-click near the messages does.
+            if !window.mouse_is_blocked() {
+                return s.active.take().is_some();
+            }
+            let Some(active) = s.active.as_ref() else {
+                return false;
+            };
+            let (group, mut selection) = (active.group.clone(), active.selection);
+            let entries = scope_entries(&s.entries, &group);
+            let Some(area) = area_of(&entries) else {
+                return false;
+            };
+            if !event.modifiers.shift || !area.contains(&event.position) {
+                return false;
+            }
+            let Some(at) = position_in(&entries, event.position) else {
+                return false;
+            };
+            let texts: Vec<String> = entries.iter().map(|(_, e)| e.text.to_string()).collect();
+            let inlines: Vec<bool> = entries.iter().map(|(_, e)| e.inline).collect();
+            let scopes = entries.iter().map(|(_, e)| e.scope.clone()).collect();
+            selection.extend_to(at);
+            s.active = Some(Active {
+                group,
+                selection,
+                texts,
+                scopes,
+                inlines,
+            });
+            s.dragging = true;
+            return true;
         };
         let group = SharedString::from(group_of(&s.entries[hit].scope).to_owned());
         let entries = scope_entries(&s.entries, &group);
