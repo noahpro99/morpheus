@@ -473,8 +473,11 @@ fun ModalBottomSheet(
         PredictiveBackHandler(enabled = properties.shouldDismissOnBackPress) { progress: kotlinx.coroutines.flow.Flow<BackEventCompat> ->
             try {
                 progress.collect { backEvent ->
-                    val maxPreview = (sheetHeight * 0.35f).coerceAtLeast(180f)
-                    predictiveBackOffset.snapTo(backEvent.progress * maxPreview)
+                    // The preview tracks the gesture across the whole remaining travel to
+                    // off-screen (#822): a cap part-way down parks the sheet at half-open for
+                    // the rest of the swipe, until the finger lifts.
+                    val top = runCatching { sheetState.requireOffset() }.getOrDefault(0f)
+                    predictiveBackOffset.snapTo(backEvent.progress * (sheetHeight - top).coerceAtLeast(1f))
                 }
                 if (dismissHaptic) {
                     (context as? android.app.Activity)?.window?.decorView?.let { Haptics.commit(it) }
