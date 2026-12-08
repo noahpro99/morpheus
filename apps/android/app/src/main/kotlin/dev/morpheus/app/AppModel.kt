@@ -185,6 +185,9 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
 
     fun openUnlocked(room: RoomItem) {
         slide.leaveSign = 0
+        // A chat that opens (a tap or a peek) is not the one that was leaving: no keyboard space is kept for it (#835).
+        slide.leavingInset = 0
+        slide.leaving = false
         _room.value = room
         keep("room", room.id)
         rememberRecent(room.id)
@@ -1571,4 +1574,18 @@ class ChatSlide {
     var leaveSign by androidx.compose.runtime.mutableIntStateOf(0)
     val f = androidx.compose.animation.core.Animatable(0f)
     var dragging by androidx.compose.runtime.mutableStateOf(false)
+    /**
+     * How far the window's safe drawing area came above the bottom edge when the chat's swipe began (px): the chat keeps
+     * that space for as long as it is leaving, so it is laid out at its final size before it moves and nothing in it
+     * re-lays-out as the keyboard goes and the list behind it grows (#835).
+     */
+    var leavingInset by androidx.compose.runtime.mutableIntStateOf(0)
+    /** The same bottom without the keyboard (the window's own bars): what the chat keeps is the difference, the keyboard (#835). */
+    var leavingBase by androidx.compose.runtime.mutableIntStateOf(0)
+    /**
+     * The chat's own pane swipe has begun (#835): the chat keeps its size and its composer buttons as they were while it
+     * leaves, so nothing in it re-lays-out as the keyboard goes and the list behind it takes the whole height. Cleared when
+     * the swipe springs back or another chat opens.
+     */
+    var leaving by androidx.compose.runtime.mutableStateOf(false)
 }

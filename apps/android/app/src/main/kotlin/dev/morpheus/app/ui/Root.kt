@@ -6,7 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
@@ -48,11 +54,15 @@ private fun RootContent(model: AppModel) {
     dev.morpheus.app.AppState.mark("root: composing")
     val screen by model.screen.collectAsState()
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.mark("root composed: ${screen.name()}") }
+    // A chat that is being swiped away takes the keyboard's room with it, at once: the app is laid out as if the keyboard were
+    // already gone, so the list coming in has its full height before it shows and the chat (which keeps that room, below)
+    // never re-lays-out mid-swipe (#835). Otherwise the keyboard's inset is the window's as always.
+    val insets = if (model.slide.leaving) WindowInsets.systemBars.union(WindowInsets.displayCutout) else WindowInsets.safeDrawing
     Box(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
+            .windowInsetsPadding(insets)
             // Test tags are resource ids to uiautomator as well.
             .semantics { testTagsAsResourceId = true },
     ) {
@@ -130,6 +140,9 @@ private fun RootContent(model: AppModel) {
                                     // from the slide's 300 ms and the pane seems to jump (the curve is fast at its start).
                                     if (open != null && slide.f.value < 0.001f && warm?.id != open.id) { androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { } }
                                     slide.f.animateTo(if (open != null) 1f else 0f, Motion.slide())
+                                    // The chat is gone: the keyboard's room it kept is the window's again (the list may fall back to
+                                    // its own keyboard padding from here), and a swipe that springs back never got this far (#835).
+                                    if (model.openRoom.value == null && slide.f.value < 0.001f) { slide.leaving = false; slide.leavingInset = 0; slide.leavingBase = 0 }
                                 }
                             }
                             val at = slide.f.value
@@ -158,13 +171,21 @@ private fun RootContent(model: AppModel) {
                             val shownRoom = lastRoom
                             if (shownRoom != null && (open != null || at > 0.001f || warm != null)) {
                                 val sign = if (slide.leaveSign != 0) slide.leaveSign else if (uniffi.morpheus_ffi.chatEdgeIsLeft(shownRoom.isDm)) -1 else 1
+                                // The keyboard's room the chat had when its swipe began: the app is laid out as if the keyboard were
+                                // already gone (above), and the chat keeps exactly that room, so neither pane re-lays-out as the
+                                // keyboard slides away and the list behind shows at its full height (#835).
+                                val leaving = slide.leaving || (open == null && at > 0.001f)
+                                val keep = if (leaving) (slide.leavingInset - slide.leavingBase).coerceAtLeast(0) else 0
+                                val keepDp = with(androidx.compose.ui.platform.LocalDensity.current) { keep.toDp() }
                                 Box(
                                     Modifier.fillMaxSize()
                                         .layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { p.place((sign * (1f - at) * p.width).toInt(), 0) } }
                                         .testTag("chat-page")
                                         .background(MaterialTheme.colorScheme.background)
                                         .onGloballyPositioned { dev.morpheus.app.AppState.slide(1, it.positionInWindow().x) },
-                                ) { RoomScreen(model, shownRoom) }
+                                ) {
+                                    Box(Modifier.fillMaxSize().then(if (keep > 0) Modifier.padding(bottom = keepDp) else Modifier)) { RoomScreen(model, shownRoom) }
+                                }
                             }
                             RoomPageHost(model)
                             if (switcherOpen) SwipeBack(Modifier.fillMaxSize()) { QuickFind(model) }

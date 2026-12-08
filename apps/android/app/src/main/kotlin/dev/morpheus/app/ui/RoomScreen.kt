@@ -341,7 +341,9 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             ComposerDock {
             Composer(
                 model, room.id + "|" + (threadRoot ?: ""), editing, composerFocus, title = title, dm = isDm, encrypted = encrypted, room = listed, server = serverOfRoom,
-                onComposing = { composing = it; pulled = false }, onEmpty = { boxEmpty = it }, onAttach = { picker.launch("*/*") },
+                // (A chat that is leaving keeps its buttons as they were: the focus going with the keyboard must not bring
+                // the row back and move the composer while the chat slides away, #835.)
+                onComposing = { if (!app.slide.leaving) { composing = it; pulled = false } }, onEmpty = { boxEmpty = it }, onAttach = { picker.launch("*/*") },
                 staged = staged, onUnstage = { gone -> staged = staged.filterNot { it.id == gone.id } },
                 onToggleSpoiler = { file ->
                     val updated = !file.spoiler
@@ -1186,27 +1188,53 @@ private fun RoomPages(app: AppModel, room: RoomItem, panes: Boolean, isDm: Boole
         chat()
         return
     }
-    val haptic = androidx.compose.ui.platform.LocalView.current
-    val drag = remember { SwipeDrag(haptic) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val drag = remember { SwipeDrag(view) }
     val dragScope = androidx.compose.runtime.rememberCoroutineScope()
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scrollWatch = remember { VerticalScrollWatch() }
+    // The chat's own inset reading, taken when the swipe begins: the composition's copy would be the one from when this
+    // gesture handler was made (it does not restart with every keyboard frame), so the window is asked at the moment (#835).
+    fun safeBottomNow(): Int {
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(view) ?: return 0
+        val mask = androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+            androidx.core.view.WindowInsetsCompat.Type.displayCutout() or
+            androidx.core.view.WindowInsetsCompat.Type.ime()
+        return insets.getInsets(mask).bottom
+    }
+    fun barsBottomNow(): Int {
+        val insets = androidx.core.view.ViewCompat.getRootWindowInsets(view) ?: return 0
+        val mask = androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+        return insets.getInsets(mask).bottom
+    }
     Box(Modifier.fillMaxSize().testTag("room-pager").onGloballyPositioned { SwipeTouch.setPaneOrigin(it.positionInRoot()) }.nestedScroll(scrollWatch).pointerInput(Unit) {
         detectSidewaysDrags(scrollWatch,
-            onDragStart = { drag.start(); app.slide.dragging = true },
+            onDragStart = {
+                drag.start()
+                app.slide.dragging = true
+                // The keyboard goes as the swipe begins, not when it ends: the list coming in is laid out at its full height
+                // before it shows, and the chat keeps that space (Root), so neither pane re-lays-out during the swipe (#835).
+                app.slide.leavingInset = safeBottomNow()
+                app.slide.leavingBase = barsBottomNow()
+                app.slide.leaving = true
+                // Only the keyboard goes: the box keeps the focus, or the label floats back inside it and the whole composer
+                // (and the list above it) re-lays-out while the chat is on its way out (#835).
+                keyboard?.hide()
+                dev.morpheus.app.AppState.imeHiddenAt = android.os.SystemClock.uptimeMillis()
+                dev.morpheus.app.AppState.imeHidden++
+            },
             onDragEnd = {
                 if (drag.commits(size.width.toFloat())) {
-                    // Put the keyboard away as the chat goes.
-                    focusManager.clearFocus()
-                    keyboard?.hide()
-                    dev.morpheus.app.AppState.imeHiddenAt = android.os.SystemClock.uptimeMillis()
-                    dev.morpheus.app.AppState.imeHidden++
+                    // (The keyboard went with the start of the swipe.)
                     app.selectTab(if (uniffi.morpheus_ffi.chatListIsDms(isDm)) dev.morpheus.app.Tab.Dms else dev.morpheus.app.Tab.Servers)
-                } else app.slide.leaveSign = 0
+                } else {
+                    app.slide.leaveSign = 0
+                    // It came back: the chat is not leaving after all (#835).
+                    app.slide.leaving = false
+                }
                 app.slide.dragging = false
             },
-            onDragCancel = { drag.cancel(); app.slide.leaveSign = 0; app.slide.dragging = false },
+            onDragCancel = { drag.cancel(); app.slide.leaveSign = 0; app.slide.dragging = false; app.slide.leaving = false },
         ) { change, amount ->
             drag.move(change, amount)
             // The chat goes the way the finger goes, whichever that is.
