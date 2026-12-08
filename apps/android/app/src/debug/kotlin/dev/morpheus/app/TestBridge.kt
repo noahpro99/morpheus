@@ -193,6 +193,15 @@ class TestBridge(private val app: Application) {
             tapAt(x, y)
             true
         }
+        // A double tap whose second finger stays down and drags to (x2, y2): Android's double-tap-drag, which extends a text selection.
+        "double_tap_drag" -> {
+            doubleTapDrag(
+                request.getDouble("x1").toFloat(), request.getDouble("y1").toFloat(),
+                request.getDouble("x2").toFloat(), request.getDouble("y2").toFloat(),
+                request.optLong("gap", 70), request.optLong("hold", 60), request.optLong("ms", 400),
+            )
+            true
+        }
         "sample" -> {
             // A quick tap (when `x` and `y` are given), then every 10 ms for `ms` where these tags are: [x, width] or null.
             if (request.has("x")) tapAt(request.getDouble("x").toFloat(), request.getDouble("y").toFloat())
@@ -747,6 +756,25 @@ class TestBridge(private val app: Application) {
         touch(MotionEvent.ACTION_DOWN, down, x, y)
         Thread.sleep(30)
         touch(MotionEvent.ACTION_UP, down, x, y)
+    }
+
+    /**
+     * A double tap (down and up, then a second down within `gap` ms) whose second finger stays down and drags to the last
+     * point: Android's double-tap-drag, which selects the word under the finger and extends the selection while it moves.
+     */
+    private fun doubleTapDrag(x1: Float, y1: Float, x2: Float, y2: Float, gap: Long, hold: Long, ms: Long) {
+        tapAt(x1, y1)
+        Thread.sleep(gap)
+        val down = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, down, x1, y1)
+        Thread.sleep(hold)
+        val steps = 12
+        for (i in 1..steps) {
+            Thread.sleep(ms / steps)
+            touch(MotionEvent.ACTION_MOVE, down, x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)
+        }
+        Thread.sleep(150)
+        touch(MotionEvent.ACTION_UP, down, x2, y2)
     }
 
     /** One touch that goes through the points in turn (down at the first, up at the last), settling a moment at each turn. */
