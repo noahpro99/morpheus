@@ -750,9 +750,12 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                 strong = unread, quiet = !unread,
                 leading = {
                     // The left icon stands on the line of the search bar's search icon (#566): 40 dp from the panel's edge to its centre.
+                    val showRoomIcon = !room.isDm && !room.isVoice && !room.inServer && (room.avatar != null || room.avatarKey != null)
                     Row(Modifier.padding(start = RowIconLine - Space.lg - (if (room.isDm) Size.avatar else RowGlyph) / 2), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
                         if (room.isDm) {
                             Avatar(room.avatar, room.name, Size.avatar, Modifier.testTag("dm-avatar-${room.name}"), key = room.avatarKey, userId = room.dmUser)
+                        } else if (showRoomIcon) {
+                            Avatar(room.avatar, room.name, RowGlyph, Modifier.testTag("room-icon-${room.name}"), key = room.avatarKey)
                         } else {
                             GlyphIcon(if (room.isVoice) (if (selected) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_volume_up) else (if (selected) dev.morpheus.app.R.drawable.ic_ms_tag_fill else dev.morpheus.app.R.drawable.ic_ms_tag), Modifier.testTag(if (room.isVoice) "voice-icon-${room.name}" else "text-icon-${room.name}"), size = RowGlyph, tint = if (room.isVoice && inCall.isNotEmpty()) Palette.Green else if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         }

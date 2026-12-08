@@ -923,6 +923,20 @@ fn room_button(
     let title = crate::streamer::room_title(&shell.nicknames, room);
     button = if room.is_dm {
         button.child(avatar(shell.picture(&room.avatar, 32), &title, 32.0, None))
+    } else if crate::view_model::scopes::room_has_icon(room) {
+        let picture = room
+            .avatar
+            .as_ref()
+            .and_then(|m| shell.avatars.get_or_stand_in(m, 32));
+        button.child(
+            div()
+                .w(px(20.0))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(avatar(picture, &title, 18.0, None)),
+        )
     } else {
         let live =
             crate::view_model::calls::speaker_is_live(room, &shell.call_shown(room)).then(|| {

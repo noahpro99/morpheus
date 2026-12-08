@@ -25,6 +25,8 @@ pub struct RoomItem {
     pub is_dm: bool,
     pub is_voice: bool,
     pub is_encrypted: bool,
+    /// Whether this channel belongs to a server (space).
+    pub in_server: bool,
     /// Unread messages (0 for a muted room's too: the app greys it).
     pub unread: u64,
     /// Unread mentions.
@@ -97,6 +99,7 @@ fn room_item(room: &RoomSummary, session: &morpheus_core::Session, marks: &Marks
         is_dm: room.is_dm,
         is_voice: room.is_voice,
         is_encrypted: room.is_encrypted,
+        in_server: morpheus_view_model::scopes::in_server(room),
         unread: room.unread_messages,
         highlights: room.highlight_count,
         muted: marks.is_muted(room),

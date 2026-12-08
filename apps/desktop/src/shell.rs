@@ -354,6 +354,7 @@ impl Shell {
                         this.restore_place(cx);
                         this.sync_members(cx);
                         this.refresh_switcher(cx);
+                        this.refresh_composer(cx);
                         crate::badge::set(crate::badge::count_of(&this.rooms), cx);
                         cx.notify();
                     })
@@ -1399,6 +1400,7 @@ impl Shell {
             let resumed = (!fresh).then(|| timeline.clone());
             self.timeline = Some((id.clone(), timeline));
             self.composer = Some((id.clone(), composer));
+            self.refresh_composer(cx);
             let session = self.session.clone();
             let room = id.clone();
             self.typing = Some((
@@ -1763,12 +1765,35 @@ impl Shell {
                     this.avatars.finish(&media, size, image);
                     // An open palette shows the picture that has just come.
                     this.refresh_switcher(cx);
+                    this.refresh_composer(cx);
                     cx.notify();
                 })
                 .ok();
             })
             .detach();
         }
+    }
+
+    fn refresh_composer(&mut self, cx: &mut Context<Self>) {
+        let Some((id, composer)) = &self.composer else {
+            return;
+        };
+        let Some(room) = self.rooms.iter().find(|r| &r.id == id) else {
+            return;
+        };
+        let name = room.name.clone();
+        let is_dm = room.is_dm;
+        let has_icon = crate::view_model::scopes::room_has_icon(room);
+        let icon = has_icon
+            .then(|| {
+                room.avatar
+                    .as_ref()
+                    .and_then(|m| self.avatars.get_or_stand_in(m, 32))
+            })
+            .flatten();
+        composer.update(cx, |composer, cx| {
+            composer.sync_room(name, is_dm, has_icon, icon, cx);
+        });
     }
 
     /// The picture for `media` at `size`, if fetched.

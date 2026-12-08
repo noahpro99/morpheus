@@ -87,6 +87,8 @@ pub struct TextInput {
     tag: &'static str,
     class: &'static str,
     placeholder: SharedString,
+    /// Optional room icon drawn directly in front of the room name in the placeholder (#819).
+    placeholder_icon: Option<PlaceholderIcon>,
     password: bool,
     /// Most lines it grows to before it scrolls; 1 for a single-line field.
     max_lines: usize,
@@ -128,6 +130,14 @@ pub struct TextInput {
     spell_polling: bool,
 }
 
+/// A room icon placed inside the placeholder directly in front of its name (#819).
+struct PlaceholderIcon {
+    prefix: SharedString,
+    name: SharedString,
+    suffix: SharedString,
+    image: Option<std::sync::Arc<gpui::Image>>,
+}
+
 /// The right-click menu of a message box.
 struct SpellMenu {
     at: gpui::Point<Pixels>,
@@ -149,6 +159,7 @@ impl TextInput {
             tag: "input",
             class: "",
             placeholder: placeholder.to_owned().into(),
+            placeholder_icon: None,
             password,
             max_lines: 1,
             bare: false,
@@ -297,8 +308,37 @@ impl TextInput {
     }
 
     pub fn set_placeholder(&mut self, text: &str, cx: &mut Context<Self>) {
-        if self.placeholder.as_ref() != text {
+        if self.placeholder.as_ref() != text || self.placeholder_icon.is_some() {
             self.placeholder = text.to_owned().into();
+            self.placeholder_icon = None;
+            cx.notify();
+        }
+    }
+
+    pub fn set_placeholder_with_icon(
+        &mut self,
+        prefix: &str,
+        name: &str,
+        suffix: &str,
+        image: Option<std::sync::Arc<gpui::Image>>,
+        cx: &mut Context<Self>,
+    ) {
+        let full = format!("{prefix}{name}{suffix}");
+        let unchanged = self.placeholder.as_ref() == full
+            && self.placeholder_icon.as_ref().is_some_and(|had| {
+                had.prefix.as_ref() == prefix
+                    && had.name.as_ref() == name
+                    && had.suffix.as_ref() == suffix
+                    && had.image.as_ref().map(|i| i.id()) == image.as_ref().map(|i| i.id())
+            });
+        if !unchanged {
+            self.placeholder = full.into();
+            self.placeholder_icon = Some(PlaceholderIcon {
+                prefix: prefix.to_owned().into(),
+                name: name.to_owned().into(),
+                suffix: suffix.to_owned().into(),
+                image,
+            });
             cx.notify();
         }
     }
@@ -1415,16 +1455,43 @@ impl Render for TextInput {
             body.overflow_hidden().whitespace_nowrap()
         };
         let body = body.child(editor).children(placeholder.map(|text| {
-            div()
+            let ph = div()
                 .absolute()
                 .top_0()
                 .left_0()
                 .right_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
-                .text_color(rgb(theme::text_faint()))
-                .child(text)
-                .e2e("div", "input-placeholder")
+                .text_color(rgb(theme::text_faint()));
+            let ph = if let Some(icon) = &self.placeholder_icon {
+                ph.flex()
+                    .items_center()
+                    .h(px(LINE_HEIGHT))
+                    .when(!icon.prefix.is_empty(), |d| {
+                        d.child(div().flex_none().child(icon.prefix.clone()))
+                    })
+                    .child(
+                        div()
+                            .mr(px(4.0))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .child(crate::media::avatar(
+                                icon.image.clone(),
+                                &icon.name,
+                                16.0,
+                                None,
+                            ))
+                            .e2e("span", "composer-room-icon"),
+                    )
+                    .child(div().min_w_0().truncate().child(icon.name.clone()))
+                    .when(!icon.suffix.is_empty(), |d| {
+                        d.child(div().flex_none().child(icon.suffix.clone()))
+                    })
+            } else {
+                ph.child(text)
+            };
+            ph.e2e("div", "input-placeholder")
                 .attr("data-overflow", "clip")
         }));
         let mut outer = div()

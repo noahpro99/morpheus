@@ -61,6 +61,22 @@ impl Suggestion {
     }
 }
 
+/// Splits the localized `"Message #%{name}"` template into `(before, name, after)`
+/// with `#` removed, so a UI can place a room's icon directly in front of its
+/// name inside the composer placeholder (#819).
+pub fn placeholder_parts(room_name: &str) -> (String, String, String) {
+    const SENTINEL: &str = "\x00";
+    let pattern = crate::i18n::tf("Message #%{name}", &[("name", SENTINEL)]);
+    if let Some((before, after)) = pattern.split_once(&format!("#{SENTINEL}")) {
+        return (before.to_owned(), room_name.to_owned(), after.to_owned());
+    }
+    if let Some((before, after)) = pattern.split_once(SENTINEL) {
+        let before = before.strip_suffix('#').unwrap_or(before);
+        return (before.to_owned(), room_name.to_owned(), after.to_owned());
+    }
+    ("Message ".to_owned(), room_name.to_owned(), String::new())
+}
+
 /// The word the caret sits in, taken as the draft's last word.
 pub fn last_word(draft: &str) -> &str {
     draft.rsplit(char::is_whitespace).next().unwrap_or("")
@@ -553,5 +569,14 @@ mod tests {
         assert_eq!(mime_of("Photo.JPG"), "image/jpeg");
         assert_eq!(mime_of("notes.txt"), "text/plain");
         assert_eq!(mime_of("noext"), "application/octet-stream");
+    }
+
+    #[test]
+    fn placeholder_parts_omits_hash_around_room_name() {
+        let (before, name, after) = placeholder_parts("picroom");
+        assert_eq!(before, "Message ");
+        assert_eq!(name, "picroom");
+        assert_eq!(after, "");
+        assert_eq!(format!("{before}{name}{after}"), "Message picroom");
     }
 }

@@ -56,6 +56,18 @@ impl Scope {
     }
 }
 
+/// Whether a room belongs to any server (space).
+pub fn in_server(room: &RoomSummary) -> bool {
+    !room.parent_spaces.is_empty()
+}
+
+/// Whether a room shows its own Matrix icon (`m.room.avatar`) instead of `#`
+/// in the channel list and composer: a non-DM, non-voice channel outside any
+/// server that has an avatar (#819).
+pub fn room_has_icon(room: &RoomSummary) -> bool {
+    !room.is_space && !room.is_dm && !room.is_voice && !in_server(room) && room.avatar.is_some()
+}
+
 /// The rail scope a room belongs to: DMs, Rooms, or its top-level space.
 /// Used when something other than the rail opens a room (the inbox), so the
 /// sidebar follows instead of bouncing the selection back.
@@ -727,5 +739,34 @@ mod call_badge_tests {
         // Back in the call, his share counts.
         channel.call_participants.push(bob);
         assert_eq!(scope_call_badge(&[space, channel], &scope, in_call), CallBadge::Screen);
+    }
+
+    #[test]
+    fn room_icon_applies_only_to_avatar_rooms_without_a_server() {
+        let avatar = Some(morpheus_core::MediaRef::from_mxc(
+            morpheus_core::OwnedMxcUri::from("mxc://x/pic"),
+        ));
+        let mut standalone = room("!a:x", "picroom");
+        standalone.avatar = avatar.clone();
+        assert!(room_has_icon(&standalone));
+
+        let plain = room("!b:x", "plain");
+        assert!(!room_has_icon(&plain));
+
+        let mut in_space = room("!c:x", "srvchan");
+        in_space.avatar = avatar.clone();
+        in_space.parent_spaces = vec![OwnedRoomId::try_from("!s:x").expect("id")];
+        assert!(in_server(&in_space));
+        assert!(!room_has_icon(&in_space));
+
+        let mut dm = room("!d:x", "bob");
+        dm.is_dm = true;
+        dm.avatar = avatar.clone();
+        assert!(!room_has_icon(&dm));
+
+        let mut voice = room("!v:x", "hangout");
+        voice.is_voice = true;
+        voice.avatar = avatar;
+        assert!(!room_has_icon(&voice));
     }
 }

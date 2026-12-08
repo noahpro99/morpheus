@@ -1102,10 +1102,16 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
         if (title != null) {
-            // The picture (a DM) or the server's squircle (a channel), then a lock or an open lock, then the name; no #.
-            Box(Modifier.clearAndSetSemantics { }) {
-                if (dm) Avatar(room.avatar, title, 16.dp, key = room.avatarKey)
-                else if (server != null) ServerIcon(server.avatar, server.title, 16.dp, key = server.avatarKey)
+            // The picture (a DM), the server's squircle (a channel in a server), or a standalone room's icon (#819), then a lock or an open lock, then the name; no #.
+            val showRoomIcon = !dm && server == null && !room.isVoice && !room.inServer && (room.avatar != null || room.avatarKey != null)
+            if (dm || server != null || showRoomIcon) {
+                Box(if (showRoomIcon) Modifier.testTag("room-title-icon") else Modifier) {
+                    Box(Modifier.clearAndSetSemantics { }) {
+                        if (dm) Avatar(room.avatar, title, 16.dp, key = room.avatarKey)
+                        else if (server != null) ServerIcon(server.avatar, server.title, 16.dp, key = server.avatarKey)
+                        else Avatar(room.avatar, title, 16.dp, key = room.avatarKey)
+                    }
+                }
             }
             GlyphIcon(
                 if (encrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_lock_open,
