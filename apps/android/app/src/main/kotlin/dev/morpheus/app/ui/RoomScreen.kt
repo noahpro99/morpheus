@@ -93,7 +93,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -966,8 +968,16 @@ private fun Composer(
     Drafts.attach(androidx.compose.ui.platform.LocalContext.current)
     // The box is the state-based text field: only it selects a word on a double tap and shows the handles and the toolbar (the value-based one of Compose 1.7 has no touch double tap, #770).
     val field = remember(draftKey) { Drafts.get(draftKey).let { androidx.compose.foundation.text.input.TextFieldState(it.text, it.selection) } }
+    val textSelectionActive = !field.selection.collapsed
     fun kept() = androidx.compose.ui.text.input.TextFieldValue(field.text.toString(), field.selection)
-    DisposableEffect(draftKey) { onDispose { Drafts.put(draftKey, kept()) } }
+    DisposableEffect(draftKey) {
+        onDispose {
+            Drafts.put(draftKey, kept())
+            SwipeTouch.setTextSelectionActive(false)
+            SwipeTouch.setTextFieldBounds(null)
+        }
+    }
+    androidx.compose.runtime.SideEffect { SwipeTouch.setTextSelectionActive(textSelectionActive) }
     // Every change is kept on the disk as it is typed: the process may be killed in the background without a goodbye.
     val text = field.text.toString()
     LaunchedEffect(draftKey, text) { Drafts.put(draftKey, kept()) }
@@ -1033,7 +1043,9 @@ private fun Composer(
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
         Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
-        val composerModifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }.testTag("composer")
+        val composerModifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }
+            .onGloballyPositioned { SwipeTouch.setTextFieldBounds(it.boundsInRoot()) }
+            .tracksTextSelectionTouches().testTag("composer")
         BasicTextField(
             field,
             composerModifier,
@@ -1179,7 +1191,7 @@ private fun RoomPages(app: AppModel, room: RoomItem, panes: Boolean, isDm: Boole
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val scrollWatch = remember { VerticalScrollWatch() }
-    Box(Modifier.fillMaxSize().testTag("room-pager").nestedScroll(scrollWatch).pointerInput(Unit) {
+    Box(Modifier.fillMaxSize().testTag("room-pager").onGloballyPositioned { SwipeTouch.setPaneOrigin(it.positionInRoot()) }.nestedScroll(scrollWatch).pointerInput(Unit) {
         detectSidewaysDrags(scrollWatch,
             onDragStart = { drag.start(); app.slide.dragging = true },
             onDragEnd = {

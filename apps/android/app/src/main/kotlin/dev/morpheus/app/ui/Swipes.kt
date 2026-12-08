@@ -415,6 +415,10 @@ private class BackSwipeCallback : androidx.activity.OnBackPressedCallback(true) 
 object SwipeTouch {
     @Volatile private var current: Long = 0L
     @Volatile private var swipe: Long = 0L
+    @Volatile private var textFieldTouch: Long = 0L
+    @Volatile private var textSelectionActive = false
+    @Volatile private var textFieldBounds: androidx.compose.ui.geometry.Rect? = null
+    @Volatile private var paneOrigin = androidx.compose.ui.geometry.Offset.Zero
 
     private fun key(id: Long, downAt: Long) = id * 1_000_003L + downAt
 
@@ -432,6 +436,32 @@ object SwipeTouch {
 
     /** The click being handled is of a touch that went sideways. */
     fun isSwipeTail(): Boolean = current != 0L && current == swipe
+
+    fun beginTextFieldTouch(id: Long, downAt: Long) {
+        textFieldTouch = key(id, downAt)
+    }
+
+    fun finishTextFieldTouch(id: Long, downAt: Long) {
+        if (textFieldTouch == key(id, downAt)) textFieldTouch = 0L
+    }
+
+    fun setTextSelectionActive(active: Boolean) {
+        textSelectionActive = active
+    }
+
+    fun setTextFieldBounds(bounds: androidx.compose.ui.geometry.Rect?) {
+        textFieldBounds = bounds
+    }
+
+    fun setPaneOrigin(origin: androidx.compose.ui.geometry.Offset) {
+        paneOrigin = origin
+    }
+
+    fun protectsTextGesture(id: Long, downAt: Long, position: androidx.compose.ui.geometry.Offset): Boolean {
+        if (textFieldTouch == key(id, downAt)) return true
+        val bounds = textFieldBounds
+        return textSelectionActive && bounds != null && bounds.contains(paneOrigin + position)
+    }
 }
 
 /** Tells [SwipeTouch] which touch each event is of and when one has gone sideways. Above the rows whose clicks look at it. */
@@ -455,6 +485,24 @@ fun Modifier.tracksSidewaysTouches(): Modifier = pointerInput(Unit) {
             }
         } finally {
             SwipeTouch.done()
+        }
+    }
+}
+
+/** Marks composer touches so the parent pane gesture leaves text selection to the text field. */
+fun Modifier.tracksTextSelectionTouches(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+        val id = down.id.value
+        val at = down.uptimeMillis
+        SwipeTouch.beginTextFieldTouch(id, at)
+        try {
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (event.changes.none { it.pressed }) break
+            }
+        } finally {
+            SwipeTouch.finishTextFieldTouch(id, at)
         }
     }
 }
@@ -496,6 +544,7 @@ suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSidewaysDr
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        if (SwipeTouch.protectsTextGesture(down.id.value, down.uptimeMillis, down.position)) return@awaitEachGesture
         if (watch.scrolling() || down.isConsumed) {
             // (the scroller has the touch already; the moves that follow are taken before it sees them)
             var total = androidx.compose.ui.geometry.Offset.Zero
