@@ -65,7 +65,10 @@ const BACK_ALLOWED: &[(&str, &str, &str)] = &[
 const BACK_MARKS: &[&str] = &["ic_ms_chevron_left", "ic_ms_arrow_back", "ArrowBack", "navigationIcon", "t(\"Back\")", "backTag", "onBack =", "onBack:", "-back\"", "testTag(\"back\")"];
 
 /// Where a hand-made control is right: (file, the pattern, why).
-const HAND_MADE_ALLOWED: &[(&str, &str, &str)] = &[];
+const HAND_MADE_ALLOWED: &[(&str, &str, &str)] = &[
+    ("ui/RoomScreen.kt", "BasicTextField", "the composer: the state-based BasicTextField wrapped in Material 3's TextFieldDefaults.DecorationBox (its text style, floating label and colours), since material3 1.3 has no state-based TextField and the String one cannot take a TextFieldState (#770)"),
+    ("ui/RoomScreen.kt", "Row( clickable+background", "the reply quote: a tappable quote that jumps to the replied message (msg-reply), not a button"),
+];
 
 fn kotlin_files() -> Vec<(String, String)> {
     fn walk(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {

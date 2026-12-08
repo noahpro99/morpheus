@@ -771,8 +771,12 @@ mod tests {
         // The hover wash is black on light, white on dark.
         assert_eq!(LIGHT.bg_hover >> 8, 0x000000);
         assert_eq!(DARK.bg_hover >> 8, 0xffffff);
-        assert_eq!(LIGHT.danger, DARK.danger);
-        assert_eq!(LIGHT.link, DARK.link);
+        // Danger and links are darker on light than on dark, so they read on white (#521);
+        // their 4.5 contrast on every surface is checked in text_pairs.
+        assert!(luminance(LIGHT.danger) < luminance(DARK.danger));
+        assert!(luminance(LIGHT.link) < luminance(DARK.link));
+        assert!(contrast(LIGHT.danger, LIGHT.bg_chat) >= 4.5);
+        assert!(contrast(LIGHT.link, LIGHT.bg_chat) >= 4.5);
     }
 
     #[test]

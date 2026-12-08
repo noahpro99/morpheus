@@ -3,7 +3,7 @@
 //! itself is bound outside the app or by the platform's global shortcut.
 
 use crate::view_model::{
-    i18n::ts,
+    i18n::{t, tf, ts},
     ptt::{InputMode, MAX_RELEASE_DELAY_MS, PttPrefs, read_prefs, write_prefs},
 };
 use gpui::{AnyElement, Context, MouseButton, div, prelude::*, px, rgb};
@@ -183,15 +183,18 @@ impl SettingsView {
         }
         if cfg!(target_os = "linux") {
             let (kind, text) = match portal() {
-                Portal::Unknown => ("starting", "Shortcut portal: connecting\u{2026}".to_owned()),
+                Portal::Unknown => ("starting", t("Shortcut portal: connecting\u{2026}")),
                 Portal::Registered => (
                     "registered",
-                    format!(
-                        "Shortcut portal: registered as {}:push-to-talk",
-                        crate::view_model::ptt::PORTAL_APP_ID
+                    tf(
+                        "Shortcut portal: registered as %{app}:push-to-talk",
+                        &[("app", crate::view_model::ptt::PORTAL_APP_ID)],
                     ),
                 ),
-                Portal::Failed(why) => ("failed", format!("Shortcut portal not available: {why}")),
+                Portal::Failed(why) => (
+                    "failed",
+                    tf("Shortcut portal not available: %{reason}", &[("reason", &why)]),
+                ),
             };
             column = column.child(
                 div()

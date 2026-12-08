@@ -23,6 +23,10 @@ const NOT_SHOWN_OR_TRANSLATED: &[&str] = &[
     "rename", "json", "from_str", "parse", "Command::new", "button", "ElementId", "new", "from", "with_context",
     "context", "unwrap_or", "unwrap_or_else", "log", "format_args", "todo", "env!", "concat", "stringify",
     "map_err", "ok_or", "ok_or_else", "set_var", "remove_var", "from_name", "named", "eq", "ne",
+    // The login screen's icon buttons translate their label themselves.
+    "button_with_icon",
+    // The shared settings toggle row translates its label, hint and tip.
+    "toggle_row", "toggle_row_with_tip", "toggle_row_ext",
 ];
 
 /// Files whose text is shown another way or is not for people: diagnostics (translated on screen
@@ -88,6 +92,13 @@ const ALLOWED_IN: &[(&str, &str, &str)] = &[
     ("menu.rs", "React with {key}", "the test bridge's title attribute, never drawn"),
     ("overlay.rs", "No active call", "compact overlay HUD message when not in a call"),
     ("settings/pages.rs", "USERPROFILE", "a Windows environment variable"),
+    ("global_shortcut.rs", "Activated", "a D-Bus signal name (GlobalShortcuts.Activated), never drawn"),
+    ("global_shortcut.rs", "Deactivated", "a D-Bus signal name (GlobalShortcuts.Deactivated), never drawn"),
+    ("global_shortcut.rs", "Register", "a D-Bus method name (host.portal.Registry.Register), never drawn"),
+    ("global_shortcut.rs", "Response", "a D-Bus signal name (Request.Response), never drawn"),
+    ("global_shortcut.rs", "CreateSession", "a D-Bus method name (GlobalShortcuts.CreateSession), never drawn"),
+    ("global_shortcut.rs", "BindShortcuts", "a D-Bus method name (GlobalShortcuts.BindShortcuts), never drawn"),
+    ("global_shortcut.rs", "the portal said {code}", "a diagnostic detail inside the translated portal status line"),
 ];
 
 /// Whether `lit` reads as text for people.
