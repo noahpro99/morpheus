@@ -176,6 +176,7 @@ class TestBridge(private val app: Application) {
                 request.getDouble("x1").toFloat(), request.getDouble("y1").toFloat(),
                 request.getDouble("x2").toFloat(), request.getDouble("y2").toFloat(),
                 request.optLong("ms", 300), request.optBoolean("fling", false), request.optLong("hold", 0), request.optLong("rest", 150),
+                request.optBoolean("exact_timestamps", false),
             )
             true
         }
@@ -627,13 +628,13 @@ class TestBridge(private val app: Application) {
     /** The window a gesture's DOWN went to: the rest of the finger's events go there too, as on a phone, even when a sheet opens over it mid-press. */
     private var gestureWindow: View? = null
 
-    private fun touch(action: Int, down: Long, x: Float, y: Float) = onMain { dispatchTouch(action, down, x, y) }
+    private fun touch(action: Int, down: Long, x: Float, y: Float, eventAt: Long? = null) = onMain { dispatchTouch(action, down, x, y, eventAt) }
 
     /** One touch event, on the main thread (several in one block reach the app inside one frame, as a 120 Hz screen's do). */
-    private fun dispatchTouch(action: Int, down: Long, x: Float, y: Float) {
+    private fun dispatchTouch(action: Int, down: Long, x: Float, y: Float, eventAt: Long? = null) {
         val view = if (action == MotionEvent.ACTION_DOWN || gestureWindow?.isAttachedToWindow != true) windowAt(x, y).also { gestureWindow = it } else gestureWindow!!
         val at = IntArray(2).also { view.getLocationOnScreen(it) }
-        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x - at[0], y - at[1], 0)
+        val event = MotionEvent.obtain(down, eventAt ?: SystemClock.uptimeMillis(), action, x - at[0], y - at[1], 0)
         event.source = android.view.InputDevice.SOURCE_TOUCHSCREEN
         view.dispatchTouchEvent(event)
         event.recycle()
@@ -764,7 +765,7 @@ class TestBridge(private val app: Application) {
         touch(MotionEvent.ACTION_UP, down, points.last().first, points.last().second)
     }
 
-    private fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long, fling: Boolean, hold: Long, rest: Long = 150) {
+    private fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long, fling: Boolean, hold: Long, rest: Long = 150, exactTimestamps: Boolean = false) {
         val down = SystemClock.uptimeMillis()
         val steps = 12
         AppState.touchDownAt = down
@@ -775,13 +776,14 @@ class TestBridge(private val app: Application) {
         if (hold > 0) Thread.sleep(hold)
         for (i in 1..steps) {
             Thread.sleep(ms / steps)
-            touch(MotionEvent.ACTION_MOVE, down, x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps)
+            val eventAt = if (exactTimestamps) down + ms * i / steps else null
+            touch(MotionEvent.ACTION_MOVE, down, x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps, eventAt)
         }
         // Held still a moment before lifting: no fling, so a drag moves the
         // content by what it covers and no more.
         // A flick (`fling`) lifts while still moving, so the content gets the finger's velocity.
         if (!fling) Thread.sleep(rest)
-        touch(MotionEvent.ACTION_UP, down, x2, y2)
+        touch(MotionEvent.ACTION_UP, down, x2, y2, if (exactTimestamps) down + ms else null)
     }
 
     companion object {
