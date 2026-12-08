@@ -20,3 +20,5 @@
 # What the screenshot tests draw when a picture differs (not the approved ones): they change the build id of every checkout they turn up in.
 /apps/android/app/src/test/screenshots/*_actual.png
 /apps/android/app/src/test/screenshots/*_compare.png
+# Local secrets (e.g. ARC_API_KEY) — never committed.
+.env
