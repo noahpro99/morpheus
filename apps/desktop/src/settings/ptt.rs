@@ -8,7 +8,7 @@ use crate::view_model::{
 };
 use gpui::{AnyElement, Context, MouseButton, div, prelude::*, px, rgb};
 
-use super::{SettingsView, section_classed_with_tip, switch_row};
+use super::{SettingsView, section_classed_with_tip, toggle_row};
 use crate::{e2e::E2eExt as _, theme};
 
 /// What one press of the delay's buttons changes it by.
@@ -18,7 +18,7 @@ impl SettingsView {
     pub(super) fn input_mode_section(&self, cx: &mut Context<Self>) -> AnyElement {
         let prefs = read_prefs(&self.data_dir);
         let on = prefs.mode == InputMode::PushToTalk;
-        let mut rows = vec![switch_row(
+        let mut rows = vec![toggle_row(self, cx,
             "ptt-mode",
             "ptt-mode-switch",
             "Push to talk",

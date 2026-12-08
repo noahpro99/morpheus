@@ -27,9 +27,10 @@ mod bridges;
 pub(crate) mod colour_field;
 pub(crate) mod pages;
 mod ptt;
+mod toggle_row;
 mod video;
 
-pub(super) use video::{switch_row, switch_row_ext, switch_row_with_tip};
+pub(super) use toggle_row::{toggle_row, toggle_row_ext, toggle_row_with_tip};
 
 use crate::tab::Tabbable as _;
 use crate::{
@@ -55,6 +56,10 @@ use crate::{
 /// This device's keys may have changed (a recovery or a verification
 /// finished): the shell reads them again at once.
 pub struct KeysChanged;
+
+/// The side padding of a settings section. The toggle rows' hover fill is
+/// concentric with the card around them (#797), which needs this.
+pub(super) const SECTION_PAD: f32 = 20.0;
 
 impl EventEmitter<KeysChanged> for SettingsView {}
 
@@ -267,6 +272,10 @@ pub struct SettingsView {
     pub(crate) locked_chats_upward: bool,
     /// Whether the noise suppression page's Advanced section is open.
     noise_advanced: bool,
+    /// The toggle row the pointer is over (its switch id), and each row's one
+    /// keyboard focus stop (#797).
+    toggle_hovered: Option<&'static str>,
+    toggle_focus: std::cell::RefCell<std::collections::HashMap<&'static str, FocusHandle>>,
     /// Settings' camera preview: what it shows (under which key), its
     /// message, and whether the camera is opening.
     preview: Option<(&'static str, gpui::Entity<VideoFrame>)>,
@@ -571,6 +580,8 @@ impl SettingsView {
             devices_collapsed: true,
             locked_chats_upward: true,
             noise_advanced: false,
+            toggle_hovered: None,
+            toggle_focus: std::cell::RefCell::new(std::collections::HashMap::new()),
             preview: None,
             preview_message: None,
             preview_starting: false,
@@ -596,6 +607,7 @@ impl SettingsView {
     pub fn open(&mut self, focus: SettingsFocus, cx: &mut Context<Self>) {
         self.open = true;
         self.confirming = None;
+        self.toggle_hovered = None;
         self.form = RecoveryForm::default();
         self.key_input
             .update(cx, |input, cx| input.set_value("", cx));
@@ -635,6 +647,7 @@ impl SettingsView {
         if self.open {
             self.open = false;
             self.diag_open = false;
+            self.toggle_hovered = None;
             if morpheus_call::mic_test_running() {
                 cx.emit(MicTest(false));
             }
@@ -1076,7 +1089,7 @@ pub(super) fn section_classed_with_tip(
         .flex()
         .flex_col()
         .gap(px(4.0))
-        .px(px(20.0))
+        .px(px(SECTION_PAD))
         .py(px(16.0))
         .border_b_1()
         .border_color(theme::fill_elevated())
@@ -2102,6 +2115,8 @@ impl Render for SettingsView {
                                             this.stop_video(cx);
                                         }
                                         this.page = item;
+                                        // A row can't stay hovered when its page goes.
+                                        this.toggle_hovered = None;
                                         cx.notify();
                                     }))
                                     .e2e(

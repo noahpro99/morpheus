@@ -19,7 +19,10 @@ use gpui::{
 };
 use morpheus_call::{NoiseSuppression, NoiseTuning};
 
-use crate::{e2e::E2eExt as _, icons::icon, shell::Shell, theme, view_model::calls::VoiceFlags};
+use crate::{
+    e2e::E2eExt as _, icons::icon, settings::SettingsView, shell::Shell, theme,
+    view_model::calls::VoiceFlags,
+};
 
 const FILE: &str = "noise-suppression.json";
 
@@ -593,55 +596,31 @@ fn number_row<V: 'static>(cx: &mut Context<V>, param: morpheus_call::NoiseParam)
         .into_any_element()
 }
 
-/// One on/off setting.
-fn switch_row<V: 'static>(cx: &mut Context<V>, switch: morpheus_call::NoiseSwitch) -> AnyElement {
+/// One on/off setting, in the shared toggle row (#797): its name, its
+/// explanation, and a switch the whole row flips.
+fn switch_row(
+    owner: &SettingsView,
+    cx: &Context<SettingsView>,
+    switch: morpheus_call::NoiseSwitch,
+) -> AnyElement {
     let on = (switch.get)(&morpheus_call::noise_tuning());
     let key = switch.key;
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(12.0))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.0))
-                .min_w_0()
-                .child(div().child(switch.label))
-                .child(about_line(switch.about)),
-        )
-        .child(
-            div()
-                .id(gpui::SharedString::from(format!("noise-switch-{key}")))
-                .flex_none()
-                .w(px(38.0))
-                .h(px(20.0))
-                .rounded_full()
-                .p(px(2.0))
-                .flex()
-                .when(on, |d| d.justify_end())
-                .bg(if on {
-                    rgb(theme::accent_solid())
-                } else {
-                    theme::fill_input()
-                })
-                .cursor_pointer()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |_: &mut V, _, _, cx| {
-                    tune(|t| t.with_switch(key, !(switch.get)(&t)));
-                    cx.notify();
-                }))
-                .child(div().size(px(16.0)).rounded_full().bg(rgb(theme::on(if on {
-                    theme::accent_solid()
-                } else {
-                    theme::bg_input()
-                }))))
-                .e2e("button", "noise-switch")
-                .attr("data-key", key)
-                .attr("data-on", on.to_string()),
-        )
-        .into_any_element()
+    crate::settings::toggle_row_ext(
+        owner,
+        cx,
+        "noise-switch",
+        key,
+        switch.label,
+        switch.about,
+        None,
+        on,
+        false,
+        cx.listener(move |_: &mut SettingsView, _, _, cx| {
+            tune(|t| t.with_switch(key, !(switch.get)(&t)));
+            cx.notify();
+        }),
+    )
+    .into_any_element()
 }
 
 fn heading(text: &str) -> AnyElement {
@@ -659,10 +638,11 @@ fn heading(text: &str) -> AnyElement {
 /// setting with its explanation, the latency the current setting adds, and
 /// Reset to defaults. A change is kept and used at once, by a running mic
 /// test or call too.
-pub fn advanced<V: 'static>(
-    cx: &mut Context<V>,
+pub fn advanced(
+    owner: &SettingsView,
+    cx: &mut Context<SettingsView>,
     open: bool,
-    toggle: impl Fn(&mut V, &mut Context<V>) + 'static,
+    toggle: impl Fn(&mut SettingsView, &mut Context<SettingsView>) + 'static,
 ) -> Vec<AnyElement> {
     let header = div()
         .id("noise-advanced-toggle")
@@ -733,14 +713,14 @@ pub fn advanced<V: 'static>(
     ] {
         rows.push(number_row(cx, param(key)));
     }
-    rows.push(switch_row(cx, switch("post_filter")));
+    rows.push(switch_row(owner, cx, switch("post_filter")));
     rows.push(number_row(cx, param("post_filter_beta")));
     rows.push(heading(ts("Smoothing on top")));
     rows.push(number_row(cx, param("floor_margin_db")));
     rows.push(number_row(cx, param("max_fall_db")));
     rows.push(heading(ts("Standard (WebRTC), in every mode")));
     for key in ["echo_cancellation", "auto_gain", "high_pass"] {
-        rows.push(switch_row(cx, switch(key)));
+        rows.push(switch_row(owner, cx, switch(key)));
     }
     rows.push(about_line(ts(
         "WebRTC's noise suppression level is fixed by the library and cannot be changed here.",
@@ -768,7 +748,7 @@ pub fn advanced<V: 'static>(
         .cursor_pointer()
         .hover(|s| s.opacity(0.85))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .on_click(cx.listener(|_: &mut V, _, _, cx| {
+        .on_click(cx.listener(|_: &mut SettingsView, _, _, cx| {
             tune(|_| NoiseTuning::default());
             cx.notify();
         }))
@@ -793,7 +773,10 @@ pub fn advanced<V: 'static>(
 /// when it is off, a threshold set by dragging over a live meter of the
 /// microphone (what is under the threshold between words is kept out: keys,
 /// a fan). The meter moves while the mic test runs or in a call.
-pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
+pub fn sensitivity(
+    owner: &SettingsView,
+    cx: &mut Context<SettingsView>,
+) -> Vec<AnyElement> {
     use std::rc::Rc;
     let tuning = morpheus_call::noise_tuning();
     let (level, threshold, open) = if morpheus_call::applied_noise_suppression().is_some() {
@@ -840,7 +823,7 @@ pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
         .when(!auto, |d| d.cursor_pointer())
         .on_mouse_down(
             MouseButton::Left,
-            cx.listener(move |_: &mut V, event: &gpui::MouseDownEvent, _, cx| {
+            cx.listener(move |_: &mut SettingsView, event: &gpui::MouseDownEvent, _, cx| {
                 cx.stop_propagation();
                 if !morpheus_call::noise_tuning().gate_auto
                     && let Some(db) = down_set(event.position.x)
@@ -851,7 +834,7 @@ pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
             }),
         )
         .on_mouse_move(
-            cx.listener(move |_: &mut V, event: &gpui::MouseMoveEvent, _, cx| {
+            cx.listener(move |_: &mut SettingsView, event: &gpui::MouseMoveEvent, _, cx| {
                 if event.pressed_button == Some(MouseButton::Left)
                     && !morpheus_call::noise_tuning().gate_auto
                     && let Some(db) = move_set(event.position.x)
@@ -910,7 +893,7 @@ pub fn sensitivity<V: 'static>(cx: &mut Context<V>) -> Vec<AnyElement> {
         .attr("data-open", open.to_string());
     vec![
         heading(ts("Input Sensitivity")),
-        switch_row(cx, switch),
+        switch_row(owner, cx, switch),
         meter.into_any_element(),
         div()
             .flex()
