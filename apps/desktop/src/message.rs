@@ -230,14 +230,36 @@ fn para_el(
             text: para.text[..cut].to_owned(),
             spans: trimmed_spans,
         };
+        let inline = !trimmed_para.text.is_empty();
+        let label = SharedString::from("(edited)");
+        let styled = StyledText::new(label.clone());
+        let selected = scope.is_some_and(crate::selection::edited_selected);
+        let edited_content = match scope {
+            Some(scope) if inline => {
+                crate::selection::SelectableText::inline(scope, &label, styled).into_any_element()
+            }
+            Some(scope) => {
+                crate::selection::SelectableText::new(scope, &label, styled).into_any_element()
+            }
+            None => styled.into_any_element(),
+        };
         let edited_tag = div()
             .flex_none()
             .relative()
             .top(px(-theme::baseline_lift(1.0, 0.75)))
             .text_size(rem(0.75))
             .text_color(rgb(theme::text_faint()))
-            .child("(edited)")
+            .child(edited_content)
             .e2e("span", "edited")
+            .attr("data-selected", if selected { "true" } else { "false" })
+            .attr(
+                "data-bg",
+                if selected {
+                    format!("{:08x}", crate::selection::highlight_tint())
+                } else {
+                    String::new()
+                },
+            )
             .text("(edited)");
 
         if trimmed_para.text.is_empty() {
