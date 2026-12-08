@@ -1338,6 +1338,11 @@ object AppState {
     @Volatile
     var colourSource: String = "palette"
 
+    /** One letter avatar drawn on screen: glyph, circle size (dp), fill/ink ARGB, and ink bounds inside the circle (dp; #847). */
+    data class AvatarLetter(val text: String, val size: Float, val fill: Int, val ink: Int, val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+    val avatarLetters = java.util.Collections.synchronizedList(mutableListOf<AvatarLetter>())
+
     /** The last web link opened from a message (the debug bridge reports it). */
     @Volatile
     var lastLink: String = ""

@@ -749,7 +749,7 @@ private fun MessageRow(
                     Text(
                         dev.morpheus.app.Streamer.name(message.senderName),
                         Modifier.alignByBaseline().testTag("msg-sender").senderTaps(message),
-                        color = colourOf(message.senderId),
+                        color = readable(colourOf(message.senderId, MaterialTheme.colorScheme), Palette.Background),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.bodyLarge,
                     )

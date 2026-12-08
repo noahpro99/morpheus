@@ -1,38 +1,43 @@
 package dev.morpheus.app.ui
 
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import android.graphics.BitmapFactory
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
 import android.util.LruCache
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import dev.morpheus.app.AppState
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
+import dev.morpheus.app.AppState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uniffi.morpheus_ffi.MediaHandle
@@ -128,21 +133,64 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
     } else {
         // A picture that was drawn before (this key at this size) drawn as its letter now is a flash (#659).
         if (cacheKey != null && Images.drawn.contains("$cacheKey@${px * 2}x${px * 2}")) androidx.compose.runtime.SideEffect { AppState.avatarPlaceholders++ }
+        val scheme = MaterialTheme.colorScheme
+        val (fill, ink) = avatarColours(name, scheme)
+        val glyph = name.trimStart('#', '@', ' ').take(1).uppercase()
+        val density = LocalDensity.current
+        val sizePx = with(density) { size.toPx() }
+        val paint = remember(ink, sizePx) {
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ink.toArgb()
+                textSize = sizePx * 0.42f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+        }
+        val bounds = remember(glyph, sizePx) {
+            Rect().also { if (glyph.isNotEmpty()) paint.getTextBounds(glyph, 0, glyph.length, it) }
+        }
+        val x = sizePx / 2f - bounds.exactCenterX()
+        val y = sizePx / 2f - bounds.exactCenterY()
+        if (glyph.isNotEmpty()) {
+            androidx.compose.runtime.SideEffect {
+                val d = density.density
+                AppState.avatarLetters.add(
+                    AppState.AvatarLetter(
+                        text = glyph,
+                        size = size.value,
+                        fill = fill.toArgb(),
+                        ink = ink.toArgb(),
+                        left = (x + bounds.left) / d,
+                        top = (y + bounds.top) / d,
+                        right = (x + bounds.right) / d,
+                        bottom = (y + bounds.bottom) / d,
+                    ),
+                )
+            }
+        }
         Box(
-            modifier.size(size).clip(shape).background(colourOf(name)).then(tap),
+            modifier.size(size).clip(shape).background(fill).then(tap),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                name.trimStart('#', '@', ' ').take(1).uppercase(),
-                color = onColour(colourOf(name)),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                fontSize = (size.value * 0.42f).sp,
-           style = MaterialTheme.typography.bodyLarge,
-       )
+            if (glyph.isNotEmpty()) {
+                Canvas(Modifier.size(size)) {
+                    drawContext.canvas.nativeCanvas.drawText(glyph, this.size.width / 2f - bounds.exactCenterX(), this.size.height / 2f - bounds.exactCenterY(), paint)
+                }
+            }
         }
     }
 }
 
-private val hues = listOf(0xFF5865F2, 0xFF3BA55D, 0xFFED4245, 0xFFFAA61A, 0xFFEB459E, 0xFF9B59B6, 0xFF1ABC9C)
+/** The themed (fill, ink) pair for a name: one function of the person across every place and theme (#847). */
+fun avatarColours(name: String, scheme: ColorScheme): Pair<Color, Color> {
+    val pairs = arrayOf(
+        scheme.primary to scheme.onPrimary,
+        scheme.primaryContainer to scheme.onPrimaryContainer,
+        scheme.secondary to scheme.onSecondary,
+        scheme.secondaryContainer to scheme.onSecondaryContainer,
+        scheme.tertiary to scheme.onTertiary,
+        scheme.tertiaryContainer to scheme.onTertiaryContainer,
+    )
+    return pairs[(name.trim().hashCode() and 0x7fffffff) % pairs.size]
+}
 
-fun colourOf(name: String): Color = Color(hues[(name.hashCode() and 0x7fffffff) % hues.size])
+fun colourOf(name: String, scheme: ColorScheme): Color = avatarColours(name, scheme).first

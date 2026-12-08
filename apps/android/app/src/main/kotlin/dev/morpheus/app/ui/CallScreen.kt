@@ -1040,8 +1040,9 @@ internal fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: St
             }
         }
     }
-    val fallback = remember(name) {
-        val c = colourOf(name)
+    val scheme = MaterialTheme.colorScheme
+    val fallback = remember(name, scheme) {
+        val c = colourOf(name, scheme)
         val r = (c.red * 255f).toInt().toByte()
         val g = (c.green * 255f).toInt().toByte()
         val b = (c.blue * 255f).toInt().toByte()
