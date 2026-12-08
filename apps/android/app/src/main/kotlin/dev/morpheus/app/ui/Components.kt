@@ -216,6 +216,6 @@ var androidx.compose.ui.semantics.SemanticsPropertyReceiver.iconName by IconName
 val SendState = androidx.compose.ui.semantics.SemanticsPropertyKey<String>("SendState")
 var androidx.compose.ui.semantics.SemanticsPropertyReceiver.sendState by SendState
 
-/** The corner radius, in dp, of a rounded icon (the bridge reads it for the concentric check). */
+/** The corner radius, in dp, of a rounded icon or a settings row's outer corners in its group (the bridge reads it for the concentric and settings-group checks). */
 val CornerDp = androidx.compose.ui.semantics.SemanticsPropertyKey<Float>("CornerDp")
 var androidx.compose.ui.semantics.SemanticsPropertyReceiver.cornerDp by CornerDp

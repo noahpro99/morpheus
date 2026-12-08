@@ -38,7 +38,7 @@ fun PermissionsSection(app: AppModel, roomId: String) {
     SectionHeader(t("Permissions"), Modifier.testTag("perm-section"))
     shown.note?.let { Text(it, Modifier.testTag("perm-note"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
     for (row in shown.rows) {
-        Text(row.label, style = MaterialTheme.typography.titleSmall)
+        SettingsGroup(row.label, "perm-${row.id}") {
         for (choice in row.choices) {
             ChoiceRow(choice.label, choice.selected, "perm-${row.id}-${choice.power}") {
                 if (!shown.canChange) return@ChoiceRow
@@ -46,6 +46,7 @@ fun PermissionsSection(app: AppModel, roomId: String) {
                     try { info = app.morpheus.setRoomPermission(roomId, row.id, choice.power); error = null } catch (e: Exception) { error = e.sentence(); info = try { app.morpheus.roomPermissions(roomId) } catch (_: Exception) { info } }
                 }
             }
+        }
         }
     }
     Note(null, error)

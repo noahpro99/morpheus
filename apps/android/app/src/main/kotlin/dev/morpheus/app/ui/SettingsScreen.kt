@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -120,10 +119,11 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             Heading(t("Appearance"))
             ThemeSettings(app, t, look, ::attempt)
 
-            Heading(t("Layout"))
+            SettingsGroup(t("Layout"), "layout") {
             val leftRail by app.leftRail.collectAsState()
             ToggleRow(t("Left rail and top-down lists"), leftRail, "left-rail") { _ ->
                 attempt { app.setLeftRail(!leftRail) }
+            }
             }
 
             Heading(t("Zoom"))
@@ -135,24 +135,27 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
                 TextButton({ app.stepZoom(0) }, Modifier.testTag("zoom-reset")) { Text(t("Reset")) }
             }
 
-            Heading(t("Time format"))
+            SettingsGroup(t("Time format"), "time") {
             var clock24 by remember { mutableStateOf(app.morpheus.clock24Hour()) }
             ToggleRow(t("24-hour time"), clock24, "clock-24-hour") { _ ->
                 attempt { app.morpheus.setClock24Hour(!clock24); clock24 = app.morpheus.clock24Hour(); dev.morpheus.app.ui.Words.changed() }
             }
+            }
 
-            Heading(t("Language"))
+            SettingsGroup(t("Language"), "language") {
             for (choice in app.morpheus.languages()) {
                 ChoiceRow(choice.name, app.morpheus.languageChoice() == choice.code, "language-${choice.code}") {
                     attempt { app.useLanguage(choice.code) }
                 }
             }
             }
+            }
 
             if (page == "Notifications") {
-            Heading(t("Notifications"))
             // What notifications do on this device (#449).
             var device by remember { mutableStateOf(app.morpheus.notifyDevice()) }
+            val context = androidx.compose.ui.platform.LocalContext.current
+            SettingsGroup(t("Notifications"), "notifications") {
             ToggleRow(t("Notifications on this device"), device.enabled, "notify-device") { _ ->
                 attempt { app.morpheus.setNotifyEnabled(!device.enabled); device = app.morpheus.notifyDevice() }
             }
@@ -160,15 +163,16 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
                 attempt { app.morpheus.setNotifySounds(!device.sounds); device = app.morpheus.notifyDevice() }
             }
             // The system's own page for this app's notification channels (their sound, importance and lock-screen look).
-            val context = androidx.compose.ui.platform.LocalContext.current
             ListRow(t("System notification settings"), "notify-system", onClick = {
                 context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             })
-            Text(t("What a notification shows"), Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            }
+            SettingsGroup(t("What a notification shows"), "notify-content") {
             for (choice in remember { app.morpheus.notifyContentChoices() }) {
                 ChoiceRow(choice.label, device.content == choice.key, "notify-content-${choice.key}") {
                     attempt { app.morpheus.setNotifyContent(choice.key); device = app.morpheus.notifyDevice() }
                 }
+            }
             }
             var defaults by remember { mutableStateOf<NotifyDefaults?>(null) }
             LaunchedEffect(Unit) { try { defaults = app.morpheus.notifyDefaults() } catch (_: Exception) {} }
@@ -176,7 +180,7 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             val shown = defaults
             if (shown != null) {
                 for ((dm, label, current) in listOf(Triple(true, "Direct messages", shown.dms), Triple(false, "Group rooms", shown.rooms))) {
-                    Text(t(label), Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    SettingsGroup(t(label), if (dm) "notify-dms" else "notify-rooms") {
                     for ((mode, words) in listOf("all" to "All messages", "mentions" to "Only mentions")) {
                         ChoiceRow(t(words), current == mode, "notify-${if (dm) "dms" else "rooms"}-$mode") {
                             scope.launch {
@@ -189,16 +193,18 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
                             }
                         }
                     }
+                    }
                 }
             }
 
-            Heading(t("Link previews"))
+            SettingsGroup(t("Link previews"), "previews") {
             var previews by remember { mutableStateOf(app.morpheus.previewSettings()) }
             ToggleRow(t("Show a card under messages with a link"), previews.enabled, "previews-enabled") { _ ->
                 attempt { app.morpheus.setPreviewSettings(!previews.enabled, previews.inEncrypted); previews = app.morpheus.previewSettings() }
             }
             ToggleRow(t("Also in encrypted rooms (the homeserver is told the link)"), previews.inEncrypted, "previews-encrypted") { _ ->
                 attempt { app.morpheus.setPreviewSettings(previews.enabled, !previews.inEncrypted); previews = app.morpheus.previewSettings() }
+            }
             }
             }
 
@@ -240,7 +246,11 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         // Room above the first group (#612, #658): scrolled down, the top group comes to around halfway down the page.
         androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(groupList).fillMaxSize(), state = groupList, reverseLayout = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2)) {
-            items(groups, key = { it.key }) { group ->
+            item(key = "settings-home-groups") {
+                // One container of the group rows, like the phone's settings (#838); the list stays bottom-first (#482): the
+                // group opened last (the first one) is the lowest, next to the hand.
+                SettingsGroup(null, "home") {
+                for (group in groups.asReversed()) {
                 val icon = glyphDrawable(group.glyph)
                 ListRow(
                     t(group.label), "settings-group-${group.key.lowercase()}",
@@ -249,6 +259,8 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
                     leading = icon?.let { { GlyphIcon(it) } },
                     trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
                 ) { app.openSettingsPage(group.key) }
+                }
+                }
             }
         }
         }
