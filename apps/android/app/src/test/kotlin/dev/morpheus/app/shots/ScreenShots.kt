@@ -142,8 +142,8 @@ class ScreenShots(private val light: Boolean) {
         }
     }
 
-    private fun room(name: String, dm: Boolean = false, unread: ULong = 0UL, highlights: ULong = 0UL, muted: Boolean = false) = uniffi.morpheus_ffi.RoomItem(
-        id = name, name = name, topic = null, avatar = null, avatarKey = null, isDm = dm, isVoice = false, isEncrypted = false,
+    private fun room(name: String, dm: Boolean = false, unread: ULong = 0UL, highlights: ULong = 0UL, muted: Boolean = false, inServer: Boolean = false) = uniffi.morpheus_ffi.RoomItem(
+        id = name, name = name, topic = null, avatar = null, avatarKey = null, isDm = dm, isVoice = false, isEncrypted = false, inServer = inServer,
         unread = unread, highlights = highlights, muted = muted, pinned = false, call = emptyList(), dmUser = null,
     )
 

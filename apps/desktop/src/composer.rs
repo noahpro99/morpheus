@@ -55,6 +55,8 @@ pub struct Composer {
     room_id: OwnedRoomId,
     room_name: String,
     is_dm: bool,
+    room_has_icon: bool,
+    room_icon: Option<Arc<Image>>,
     /// Your nicknames for people, which the `@` finder matches too.
     nicknames: HashMap<String, String>,
     /// Custom emoji in reach (`:name` finds them, sending turns them into pictures).
@@ -154,6 +156,8 @@ impl Composer {
             nicknames: HashMap::new(),
             emotes: Vec::new(),
             is_dm,
+            room_has_icon: false,
+            room_icon: None,
             session,
             handle: None,
             input,
@@ -243,7 +247,42 @@ impl Composer {
         self
     }
 
+    /// Updates the room's name, DM flag, and optional Matrix icon (#819).
+    pub fn sync_room(
+        &mut self,
+        room_name: String,
+        is_dm: bool,
+        has_icon: bool,
+        icon: Option<Arc<Image>>,
+        cx: &mut Context<Self>,
+    ) {
+        let icon_changed =
+            self.room_icon.as_ref().map(|i| i.id()) != icon.as_ref().map(|i| i.id());
+        if self.room_name == room_name
+            && self.is_dm == is_dm
+            && self.room_has_icon == has_icon
+            && !icon_changed
+        {
+            return;
+        }
+        self.room_name = room_name;
+        self.is_dm = is_dm;
+        self.room_has_icon = has_icon;
+        self.room_icon = icon;
+        self.refresh_placeholder(cx);
+        cx.notify();
+    }
+
     fn refresh_placeholder(&mut self, cx: &mut Context<Self>) {
+        if self.placeholder.is_none() && !self.is_dm && self.room_has_icon {
+            let (before, name, after) =
+                crate::view_model::composer::placeholder_parts(&self.room_name);
+            let icon = self.room_icon.clone();
+            self.input.update(cx, |input, cx| {
+                input.set_placeholder_with_icon(&before, &name, &after, icon, cx)
+            });
+            return;
+        }
         let text = if let Some(text) = &self.placeholder {
             text.clone()
         } else if self.is_dm {
@@ -1804,5 +1843,28 @@ mod tests {
         let side = attach_bounds.x - row_bounds.x;
         let bottom = row_bounds.y + row_bounds.h - (attach_bounds.y + attach_bounds.h);
         assert_eq!(side, bottom, "the attach button's gap is even at the side and the bottom");
+    }
+
+    #[gpui::test]
+    fn composer_room_icon_replaces_hash_in_placeholder(cx: &mut TestAppContext) {
+        let (composer, cx) = open(cx);
+        composer.update(cx, |c, cx| {
+            c.sync_room("picroom".into(), false, true, None, cx);
+        });
+        redraw(cx);
+        assert_eq!(
+            e2e::query_attr(".composer .composer-input", "placeholder").as_deref(),
+            Some("Message picroom")
+        );
+        assert_eq!(query(".composer .composer-room-icon").len(), 1);
+        composer.update(cx, |c, cx| {
+            c.sync_room("plain".into(), false, false, None, cx);
+        });
+        redraw(cx);
+        assert_eq!(
+            e2e::query_attr(".composer .composer-input", "placeholder").as_deref(),
+            Some(ts("Message #plain"))
+        );
+        assert_eq!(query(".composer .composer-room-icon").len(), 0);
     }
 }
