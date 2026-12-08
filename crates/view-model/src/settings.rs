@@ -216,7 +216,7 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
     ),
     entry(
         "Push to talk",
-        "push to talk ptt talk key shortcut hotkey hold walkie input mode voice activity microphone mic transmit global hyprland wayland portal release delay",
+        "push to talk ptt talk key shortcut hotkey hold walkie input mode voice activity transmit global hyprland wayland portal release delay",
         SettingsPage::VoiceVideo,
         "input-mode",
     ),

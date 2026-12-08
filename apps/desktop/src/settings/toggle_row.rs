@@ -16,6 +16,7 @@ use gpui::{
 
 use super::{SECTION_PAD, SettingsView};
 use crate::tab::Tabbable as _;
+use crate::view_model::i18n::t;
 use crate::{e2e::E2eExt as _, theme, tooltip::TipExt as _};
 
 /// How far the hover fill reaches past the row's text, into the section's
@@ -82,6 +83,11 @@ pub(crate) fn toggle_row_ext(
     disabled: bool,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
 ) -> crate::e2e::Tagged<Stateful<Div>> {
+    // The label, the hint under it and the tip are the row's own text: translate
+    // them here, as `switch_row` did, so no page passes a translated label twice.
+    let label = t(label);
+    let hint = t(hint);
+    let tip = tip.map(t);
     let on_click = Rc::new(on_click);
     let focus = owner.toggle_row_focus(switch, cx);
     let hovered = !disabled && owner.toggle_row_hovered(switch);
@@ -130,9 +136,9 @@ pub(crate) fn toggle_row_ext(
         .gap(px(6.0))
         .child(
             div()
-                .child(label)
+                .child(label.clone())
                 .e2e("span", "toggle-row-label")
-                .text(label),
+                .text(label.clone()),
         );
     if let Some(tip_text) = tip {
         label_row = label_row.child(
@@ -148,7 +154,7 @@ pub(crate) fn toggle_row_ext(
                     crate::icons::icon("info", 14.0)
                         .text_color(rgb(theme::text_muted())),
                 )
-                .tip(tip_text)
+                .tip(tip_text.clone())
                 .e2e("span", "info-icon")
                 .attr("title", tip_text),
         );
@@ -164,9 +170,9 @@ pub(crate) fn toggle_row_ext(
             div()
                 .text_size(px(0.75 * theme::REM))
                 .text_color(rgb(theme::text_muted()))
-                .child(hint)
+                .child(hint.clone())
                 .e2e("span", "toggle-row-hint")
-                .text(hint),
+                .text(hint.clone()),
         );
     }
 

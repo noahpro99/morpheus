@@ -344,9 +344,9 @@ mod tests {
     /// (and so a key): `t` and `tf`, and the settings screens' helpers that translate
     /// what they are given.
     /// Helpers whose tip (`Some("...")`) is translated.
-    const TIP_CALLS: &[&str] = &["section_with_tip", "section_classed_with_tip", "switch_row_with_tip", "device_picker"];
+    const TIP_CALLS: &[&str] = &["section_with_tip", "section_classed_with_tip", "switch_row_with_tip", "device_picker", "toggle_row_with_tip", "toggle_row_ext"];
 
-    const CALLS: &[&str] = &["t", "ts", "tf", "tn", "muted", "note", "section", "section_classed", "section_with_tip", "section_classed_with_tip", "group", "label"];
+    const CALLS: &[&str] = &["t", "ts", "tf", "tn", "muted", "note", "section", "section_classed", "section_with_tip", "section_classed_with_tip", "group", "label", "button_with_icon"];
 
     /// The string literal whose text starts at `s` (just after its opening quote): its
     /// value, and what follows the closing quote.
