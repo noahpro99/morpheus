@@ -49,21 +49,21 @@ import dev.morpheus.app.openLink
 const val SUNUP_NAME = "Sunup"
 
 /** Sunup's source repository. */
-const val SUNUP_REPO_URL = "https://github.com/the-capsoul/sunup"
+const val SUNUP_REPO_URL = "https://codeberg.org/Sunup/android"
 
 /** One tap in Obtainium / ObtainX to add Sunup (it then keeps Sunup updated). */
-const val SUNUP_OBTAINIUM_URI = "obtainium://add/https://github.com/the-capsoul/sunup"
+const val SUNUP_OBTAINIUM_URI = "obtainium://add/https://codeberg.org/Sunup/android"
 
 /** Sunup on F-Droid. */
-const val SUNUP_FDROID_PACKAGE = "org.the_capsoul.sunup"
-const val SUNUP_FDROID_URI = "fdroid.app:org.the_capsoul.sunup"
-const val SUNUP_FDROID_URL = "https://f-droid.org/packages/org.the_capsoul.sunup/"
+const val SUNUP_FDROID_PACKAGE = "org.unifiedpush.distributor.sunup"
+const val SUNUP_FDROID_URI = "fdroid.app:org.unifiedpush.distributor.sunup"
+const val SUNUP_FDROID_URL = "https://f-droid.org/packages/org.unifiedpush.distributor.sunup/"
 
 /** Sunup's latest release APK, downloaded directly. */
-const val SUNUP_APK_URL = "https://github.com/the-capsoul/sunup/releases/latest"
+const val SUNUP_APK_URL = "https://codeberg.org/Sunup/android/releases/latest"
 
 /** Where to go when nothing is installed that can add Sunup (no Obtainium / ObtainX). */
-const val SUNUP_RELEASES_URL = "https://github.com/the-capsoul/sunup/releases"
+const val SUNUP_RELEASES_URL = "https://codeberg.org/Sunup/android/releases"
 
 /** ntfy: another push app people may already use; offered under "Other Push Providers". */
 const val NTFY_NAME = "ntfy"
@@ -251,7 +251,7 @@ private fun SunupCard(context: Context) {
                     OutlinedButton(
                         onClick = { context.openLink(url) },
                         modifier = Modifier.weight(1f).testTag("push-add-sunup-apk"),
-                    ) { Text(t("Direct APK (GitHub)")) }
+                    ) { Text(t("Direct APK (Codeberg)")) }
                 }
             }
             Spacer(Modifier.height(Space.xs))
