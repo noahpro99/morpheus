@@ -1066,9 +1066,13 @@ private fun Composer(
     val field = remember(draftKey) { Drafts.get(draftKey).let { androidx.compose.foundation.text.input.TextFieldState(it.text, it.selection) } }
     val textSelectionActive = !field.selection.collapsed
     fun kept() = androidx.compose.ui.text.input.TextFieldValue(field.text.toString(), field.selection)
+    // (A selected range collapses to its end when the field goes with the screen: this state-based field reads that way
+    // in onDispose (#770, before it the value-based field kept the range). Keep the value as it was last composed, so a draft
+    // comes back with the range the person selected, #460.)
+    val lastKept by androidx.compose.runtime.rememberUpdatedState(kept())
     DisposableEffect(draftKey) {
         onDispose {
-            Drafts.put(draftKey, kept())
+            Drafts.put(draftKey, lastKept)
             SwipeTouch.setTextSelectionActive(false)
             SwipeTouch.setTextFieldBounds(null)
         }
