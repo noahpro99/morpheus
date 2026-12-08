@@ -42,18 +42,18 @@ class PushSetupTest {
 
     @Test
     fun oneClickAddSunupToObtainium() {
-        assertEquals("obtainium://add/https://github.com/the-capsoul/sunup", SUNUP_OBTAINIUM_URI)
-        assertEquals("https://github.com/the-capsoul/sunup", SUNUP_REPO_URL)
+        assertEquals("obtainium://add/https://codeberg.org/Sunup/android", SUNUP_OBTAINIUM_URI)
+        assertEquals("https://codeberg.org/Sunup/android", SUNUP_REPO_URL)
         // Fallback when no app-store app is installed to take it.
-        assertEquals("https://github.com/the-capsoul/sunup/releases", SUNUP_RELEASES_URL)
+        assertEquals("https://codeberg.org/Sunup/android/releases", SUNUP_RELEASES_URL)
         assertEquals(SUNUP_OBTAINIUM_URI, SUNUP.obtainiumUri)
     }
 
     @Test
     fun fdroidAndDirectApkOptions() {
-        assertEquals("fdroid.app:org.the_capsoul.sunup", SUNUP_FDROID_URI)
-        assertEquals("https://f-droid.org/packages/org.the_capsoul.sunup/", SUNUP_FDROID_URL)
-        assertEquals("https://github.com/the-capsoul/sunup/releases/latest", SUNUP_APK_URL)
+        assertEquals("fdroid.app:org.unifiedpush.distributor.sunup", SUNUP_FDROID_URI)
+        assertEquals("https://f-droid.org/packages/org.unifiedpush.distributor.sunup/", SUNUP_FDROID_URL)
+        assertEquals("https://codeberg.org/Sunup/android/releases/latest", SUNUP_APK_URL)
         assertEquals(SUNUP_FDROID_URL, SUNUP.fdroidUrl)
         assertEquals(SUNUP_FDROID_URI, SUNUP.fdroidUri)
         assertEquals(SUNUP_APK_URL, SUNUP.apkUrl)

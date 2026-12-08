@@ -687,18 +687,22 @@ fn push_setup_warning_and_sunup_onboarding() {
     assert!(setup.contains("signedIn && !hasDistributor"), "warning when signed in and no distributor");
     // The friendly words.
     assert!(setup.contains("Enable Background Notifications"), "title: Enable Background Notifications");
-    assert!(!setup.to_lowercase().contains("unifiedpush"), "no jargon: nobody needs to know what UnifiedPush is to set this up");
+    // (Sunup's package id, org.unifiedpush.distributor.sunup, is never shown: only the words people read count.)
+    assert!(
+        !setup.to_lowercase().replace("org.unifiedpush.distributor.sunup", "").contains("unifiedpush"),
+        "no jargon: nobody needs to know what UnifiedPush is to set this up"
+    );
     // Sunup is the default recommendation.
     assert!(setup.contains("Sunup"), "Sunup is offered");
     assert!(setup.contains("Recommended"), "Sunup is highlighted as recommended");
     assert!(setup.contains("RECOMMENDED = PushProvider.SUNUP") || setup.contains("RECOMMENDED = SUNUP") || setup.contains("recommended = true"), "Sunup is the default recommendation");
     // One-click add to Obtainium / ObtainX.
-    assert!(setup.contains("obtainium://add/https://github.com/the-capsoul/sunup"), "Add Sunup to Obtainium / ObtainX deep link");
+    assert!(setup.contains("obtainium://add/https://codeberg.org/Sunup/android"), "Add Sunup to Obtainium / ObtainX deep link");
     assert!(setup.contains("Intent.ACTION_VIEW"), "launch an intent with ACTION_VIEW");
-    assert!(setup.contains("https://github.com/the-capsoul/sunup/releases"), "fallback to Sunup releases when no app-store app is installed");
+    assert!(setup.contains("https://codeberg.org/Sunup/android/releases"), "fallback to Sunup releases when no app-store app is installed");
     // Secondary options.
-    assert!(setup.contains("fdroid.app:org.the_capsoul.sunup") || setup.contains("https://f-droid.org/packages/org.the_capsoul.sunup/"), "Install via F-Droid");
-    assert!(setup.contains("https://github.com/the-capsoul/sunup/releases/latest"), "Direct APK (GitHub)");
+    assert!(setup.contains("fdroid.app:org.unifiedpush.distributor.sunup") || setup.contains("https://f-droid.org/packages/org.unifiedpush.distributor.sunup/"), "Install via F-Droid");
+    assert!(setup.contains("https://codeberg.org/Sunup/android/releases/latest"), "Direct APK (Codeberg)");
     assert!(setup.contains("obtainium://add/https://github.com/binwiederhier/ntfy-android"), "Other push providers (e.g. ntfy)");
     // Dismiss.
     assert!(setup.contains("I'll do this later") || setup.contains("Dismiss"), "Dismiss / I'll do this later");
