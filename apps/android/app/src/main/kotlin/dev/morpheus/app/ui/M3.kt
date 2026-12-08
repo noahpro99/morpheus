@@ -339,6 +339,9 @@ fun SearchField(
     ) {}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+private val autoCloseDismissers = java.util.WeakHashMap<SheetState, () -> Unit>()
+
 /**
  * A bottom sheet state that remembers if it has been expanded.
  * If the user swipes up to reveal more, swiping back down always closes the sheet
@@ -357,9 +360,15 @@ fun rememberModalBottomSheetState(
     val state = androidx.compose.material3.rememberModalBottomSheetState(
         skipPartiallyExpanded = skipPartiallyExpanded,
         confirmValueChange = { target ->
-            if (autoCloseWhenExpanded && wasExpanded.value && target == androidx.compose.material3.SheetValue.PartiallyExpanded) {
+            val expanded = wasExpanded.value || stateRef?.currentValue == androidx.compose.material3.SheetValue.Expanded
+            if (autoCloseWhenExpanded && expanded && target == androidx.compose.material3.SheetValue.PartiallyExpanded) {
                 stateRef?.let { s ->
-                    scope.launch { s.hide() }
+                    scope.launch {
+                        s.hide()
+                        if (!s.isVisible) {
+                            autoCloseDismissers[s]?.invoke()
+                        }
+                    }
                 }
                 false
             } else {
@@ -379,7 +388,7 @@ fun rememberModalBottomSheetState(
 /**
  * A bottom sheet: a Material 3 ModalBottomSheet that follows the finger when dragged down starting on the scrim
  * above the sheet (#656), snapping back if let go early or finishing the dismissal with the commit haptic.
- * Supports native predictive back gesture with real-time translation and scrim dimming.
+ * Supports native predictive back gesture and back button dismissal in one continuous motion from any height.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -407,41 +416,44 @@ fun ModalBottomSheet(
     val context = LocalContext.current
     val touchSlop = remember(density) { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
 
-    val currentOffset = dragOffset.value + predictiveBackOffset.value
-    val effectiveScrimColor = if (currentOffset > 0f && sheetHeight > 0f) {
-        val fraction = (1f - (currentOffset / sheetHeight)).coerceIn(0f, 1f)
-        scrimColor.copy(alpha = scrimColor.alpha * fraction)
+    var dismissed by remember { mutableStateOf(false) }
+    val latestOnDismiss by rememberUpdatedState(onDismissRequest)
+    val dismissOnce: () -> Unit = {
+        if (!dismissed) {
+            dismissed = true
+            latestOnDismiss()
+        }
+    }
+    val latestDismissOnce = rememberUpdatedState(dismissOnce)
+    androidx.compose.runtime.LaunchedEffect(sheetState.currentValue) {
+        if (sheetState.currentValue != androidx.compose.material3.SheetValue.Hidden) {
+            dismissed = false
+        }
+    }
+    DisposableEffect(sheetState) {
+        autoCloseDismissers[sheetState] = { latestDismissOnce.value() }
+        onDispose { autoCloseDismissers.remove(sheetState) }
+    }
+
+    val sheetTop = runCatching { sheetState.requireOffset() }.getOrDefault(0f)
+    val backTarget = (sheetHeight - sheetTop).coerceAtLeast(1f)
+    val dragFraction = if (sheetHeight > 0f) (dragOffset.value / sheetHeight).coerceIn(0f, 1f) else 0f
+    val backFraction = if (sheetHeight > 0f && backTarget > 0f) (predictiveBackOffset.value / backTarget).coerceIn(0f, 1f) else 0f
+    val totalFraction = (dragFraction + backFraction).coerceIn(0f, 1f)
+    val effectiveScrimColor = if (totalFraction > 0f) {
+        scrimColor.copy(alpha = scrimColor.alpha * (1f - totalFraction))
     } else {
         scrimColor
     }
 
-    PredictiveBackHandler(enabled = true) { progress: kotlinx.coroutines.flow.Flow<BackEventCompat> ->
-        try {
-            progress.collect { backEvent ->
-                val maxPreview = (sheetHeight * 0.35f).coerceAtLeast(180f)
-                predictiveBackOffset.snapTo(backEvent.progress * maxPreview)
-            }
-            if (dismissHaptic) {
-                (context as? android.app.Activity)?.window?.decorView?.let { Haptics.commit(it) }
-            }
-            val remaining = (sheetHeight - currentOffset).coerceAtLeast(0f)
-            scope.launch {
-                predictiveBackOffset.animateTo(sheetHeight, Motion.release(remaining, 1200f))
-            }
-            sheetState.hide()
-            onDismissRequest()
-        } catch (_: kotlinx.coroutines.CancellationException) {
-            predictiveBackOffset.animateTo(0f, Motion.release(predictiveBackOffset.value, 0f))
-        }
-    }
-
     androidx.compose.material3.ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        modifier = modifier
+        onDismissRequest = dismissOnce,
+        modifier = Modifier
             .offset { IntOffset(0, (dragOffset.value + predictiveBackOffset.value).roundToInt()) }
             .onGloballyPositioned { coordinates ->
                 sheetHeight = coordinates.size.height.toFloat()
-            },
+            }
+            .then(modifier),
         sheetState = sheetState,
         sheetMaxWidth = sheetMaxWidth,
         shape = shape,
@@ -451,15 +463,45 @@ fun ModalBottomSheet(
         scrimColor = effectiveScrimColor,
         dragHandle = dragHandle,
         contentWindowInsets = contentWindowInsets,
-        properties = properties,
+        properties = ModalBottomSheetProperties(
+            securePolicy = properties.securePolicy,
+            shouldDismissOnBackPress = false,
+        ),
     ) {
+        // Registered inside the dialog window (before content's BackHandlers, e.g. ActionSheet submenus)
+        // and with Material 3's own back callback disabled so native back closes in one motion from any height (#822).
+        PredictiveBackHandler(enabled = properties.shouldDismissOnBackPress) { progress: kotlinx.coroutines.flow.Flow<BackEventCompat> ->
+            try {
+                progress.collect { backEvent ->
+                    val maxPreview = (sheetHeight * 0.35f).coerceAtLeast(180f)
+                    predictiveBackOffset.snapTo(backEvent.progress * maxPreview)
+                }
+                if (dismissHaptic) {
+                    (context as? android.app.Activity)?.window?.decorView?.let { Haptics.commit(it) }
+                }
+                val currentTop = runCatching { sheetState.requireOffset() }.getOrDefault(0f)
+                val targetOffset = (sheetHeight - currentTop).coerceAtLeast(1f)
+                val remaining = (targetOffset - predictiveBackOffset.value).coerceAtLeast(0f)
+                val spec = if (predictiveBackOffset.value > 0f) {
+                    Motion.release<Float>(remaining, 1200f)
+                } else {
+                    Motion.dismiss<Float>()
+                }
+                predictiveBackOffset.animateTo(targetOffset, spec)
+                latestDismissOnce.value()
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                scope.launch {
+                    predictiveBackOffset.animateTo(0f, Motion.release(predictiveBackOffset.value, 0f))
+                }
+            }
+        }
         ScrimDragInterceptor(
             dragOffset = dragOffset,
             sheetState = sheetState,
             getSheetHeight = { sheetHeight },
             touchSlop = touchSlop,
             dismissHaptic = dismissHaptic,
-            onDismissRequest = onDismissRequest,
+            onDismissRequest = dismissOnce,
             scope = scope,
         )
         content()
