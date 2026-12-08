@@ -644,7 +644,7 @@ private fun MessageRow(
         } else {
             Spacer(Modifier.width(Size.avatar))
         }
-        // The read receipts hang below the content in a box of its own, so the column's 2 dp spacing is not added for them (#773: they take no height).
+        // The receipts overlay the content's bottom edge without adding height.
         Box(Modifier.weight(1f)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val isCall = message.call != null || message.state?.glyph == "phone"
@@ -1247,7 +1247,7 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: 
 }
 
 /**
- * Who has read up to a message (#483): a row of small pictures under it, overlapping, at the right, with "+N" past a few. Its description says "Seen by ..."
+ * Who has read up to a message (#483): a row of small pictures at its bottom edge, overlapping, at the right, with "+N" past a few. Its description says "Seen by ..."
  * (what a screen reader and the tests read). A tap lists the names, one under the other; another tap folds it.
  */
 @Composable
@@ -1258,20 +1258,22 @@ private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier) {
     readers.forEach { People.want(it, room) }
     var open by remember { mutableStateOf(false) }
     val seen = t("Seen by %{names}", "names" to readers.joinToString(", ") { People.nameOf(it, names) })
-    val face = Size.avatarSm
+    val face = uniffi.morpheus_ffi.stateRowHeight().dp
+    val faceScale = face.value / Size.avatarSm.value
+    val countStyle = MaterialTheme.typography.labelSmall
     val shown = readers.take(MAX_FACES)
-    // No height of its own (the faces hang over the gap below the message, #773), but the faces keep theirs: the space they are measured in has no height limit.
-    Box(modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Top, unbounded = true), contentAlignment = Alignment.TopEnd) {
+    // No height of its own: the faces end at the message's bottom edge.
+    Box(modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Bottom, unbounded = true), contentAlignment = Alignment.BottomEnd) {
         Row(
-            Modifier.padding(vertical = 2.dp).clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
+            Modifier.clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(-Space.xs),
+            horizontalArrangement = Arrangement.spacedBy(-(Space.xs * faceScale)),
         ) {
-            // Overlapping by 4 dp; a ring in the page's colour parts them.
+            // The overlap and ring scale with the faces.
             shown.forEach { id ->
-                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
+                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp * faceScale, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
             }
-            if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs), color = Palette.Muted, style = MaterialTheme.typography.labelSmall)
+            if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = Palette.Muted, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
         }
         if (open) PeopleSheet("read-by-sheet", t("Seen by"), "read-by", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
     }

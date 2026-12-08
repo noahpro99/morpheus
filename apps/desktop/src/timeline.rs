@@ -52,10 +52,9 @@ use crate::{
 /// How often the relative times (and the date dividers) are drawn again.
 const CLOCK_REFRESH: Duration = Duration::from_secs(15);
 /// A "Seen by" face: its outer size and the ring (border) round the picture, which fits inside the ring.
-const READ_FACE: f32 = 14.0;
-const READ_RING: f32 = 1.0;
-/// The padding under a message row (its `py(2)`): the faces start this far inside the row's bottom edge.
-const READ_ROW_PAD: f32 = 2.0;
+const READ_FACE: f32 = crate::view_model::theme::STATE_ROW_HEIGHT;
+const READ_RING: f32 = READ_FACE / 14.0;
+const READ_FACE_OVERLAP: f32 = READ_FACE * 0.2;
 
 /// Start loading older history when the first row in view is this close to the top.
 /// The most pages a background fill asks for (a room flooded with hidden events).
@@ -1328,7 +1327,7 @@ impl TimelineView {
             &self.links,
             Some(&self.actions),
         );
-        // Who has read up to this message (#609), under it.
+        // Who has read up to this message (#609), at its bottom edge.
         let seen_readers = self
             .seen
             .get(&row.message.unique_id)
@@ -1365,7 +1364,7 @@ impl TimelineView {
                             None,
                         ));
 
-                    let av_div = if i > 0 { av.ml(gpui::px(-4.0)) } else { av };
+                    let av_div = if i > 0 { av.ml(gpui::px(-READ_FACE_OVERLAP)) } else { av };
 
                     avatars_el = avatars_el.child(av_div);
                 }
@@ -1373,8 +1372,8 @@ impl TimelineView {
                 if let Some(label) = overflow_label {
                     avatars_el = avatars_el.child(
                         gpui::div()
-                            .ml(gpui::px(4.0))
-                            .text_size(gpui::px(0.75 * theme::REM))
+                            .ml(gpui::px(READ_FACE_OVERLAP))
+                            .text_size(gpui::px(READ_FACE * 0.75))
                             .text_color(gpui::rgb(theme::text_faint()))
                             .child(label.clone())
                             .e2e("span", "read-by-more")
@@ -1397,9 +1396,7 @@ impl TimelineView {
                 let line = crate::view_model::read_receipts::seen_by_line(&all_names);
 
                 gpui::div()
-                    // The faces take no height (#790): they hang from the message's bottom edge into
-                    // the gap below it, right-aligned at the content inset, so the rows' spacing is the
-                    // same with and without readers. Deferred, so the next row never paints over them.
+                    // The faces overlay the message's bottom edge without changing row height. Deferred so the next row never paints over them.
                     .relative()
                     .w_full()
                     .child(el)
@@ -1407,7 +1404,7 @@ impl TimelineView {
                         gpui::div()
                             .absolute()
                             .right(gpui::px(theme::MESSAGE_PAD_X))
-                            .bottom(gpui::px(READ_ROW_PAD - READ_FACE))
+                            .bottom(gpui::px(0.0))
                             .child(
                                 gpui::div()
                                     .id(gpui::SharedString::from(format!(

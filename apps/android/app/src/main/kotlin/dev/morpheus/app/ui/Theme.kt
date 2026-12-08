@@ -238,7 +238,7 @@ object ComposerColours {
     fun hint(s: ColorScheme): Color = readable(s.onSurfaceVariant, fill(s))
 }
 
-/** Text styles the Material roles do not have: the desktop's room event line, 13.6 sp on a 19 dp line (#569). */
+/** Text styles the Material roles do not have: the desktop's room event line, on the shared state-row height (#569). */
 object Lines {
-    val stateLine: androidx.compose.ui.text.TextStyle @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.6.sp, lineHeight = 19.sp)
+    val stateLine: androidx.compose.ui.text.TextStyle @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.6.sp, lineHeight = uniffi.morpheus_ffi.stateRowHeight().sp)
 }
