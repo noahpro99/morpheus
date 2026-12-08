@@ -134,7 +134,7 @@ private val MentionGold = Color(0xFFFAA81A)
 
 /** A room: its messages (newest at the bottom), a composer, and what a tap on a message offers. */
 @Composable
-fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClose: () -> Unit = { app.closeRoom() }) {
+fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClose: () -> Unit = { app.closeRoom() }, covered: Boolean = false) {
     val model = remember(room.id, threadRoot) { RoomModel(app.morpheus, room, threadRoot, ready = { app.awaitSession() }) }
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("room_screen") }
     var thread by remember(room.id) { mutableStateOf<String?>(null) }
@@ -212,8 +212,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             androidx.core.view.ViewCompat.getWindowInsetsController(replyView)?.show(androidx.core.view.WindowInsetsCompat.Type.ime())
         }
     }
-    androidx.activity.compose.BackHandler(enabled = thread != null) { thread = null }
-    BackHandler(enabled = active) {
+    androidx.activity.compose.BackHandler(enabled = thread != null && !covered) { thread = null }
+    BackHandler(enabled = active && !covered) {
         when {
             thread != null -> thread = null
             searching -> searching = false

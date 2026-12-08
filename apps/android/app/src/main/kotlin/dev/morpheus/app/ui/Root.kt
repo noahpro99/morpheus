@@ -147,9 +147,11 @@ private fun RootContent(model: AppModel) {
                             }
                             val at = slide.f.value
                             val listsDrawn = open == null || at < 0.999f
+                            // A pushed screen (Settings and its pages, the inbox, new, reorder, security) is drawn over the lists; while it is,
+                            // it owns Back — a room left open under it (the session restored one, say) must not take the press (#843).
+                            val pushed = settingsOpen || reorderOpen || newOpen || inboxOpen || (securityOpen && shown != null)
                             if (listsDrawn) {
                                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onGloballyPositioned { dev.morpheus.app.AppState.slide(0, it.positionInWindow().x) }) {
-                                    val pushed = settingsOpen || reorderOpen || newOpen || inboxOpen || (securityOpen && shown != null)
                                     // The pushed screens stay over the signed-in screen, which stays composed under them (#657): swiping back or Back
                                     // reveals it already sitting still, without re-animating You or resetting list scroll.
                                     Box(Modifier.fillMaxSize().then(if (pushed) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier)) {
@@ -184,7 +186,7 @@ private fun RootContent(model: AppModel) {
                                         .background(MaterialTheme.colorScheme.background)
                                         .onGloballyPositioned { dev.morpheus.app.AppState.slide(1, it.positionInWindow().x) },
                                 ) {
-                                    Box(Modifier.fillMaxSize().then(if (keep > 0) Modifier.padding(bottom = keepDp) else Modifier)) { RoomScreen(model, shownRoom) }
+                                    Box(Modifier.fillMaxSize().then(if (keep > 0) Modifier.padding(bottom = keepDp) else Modifier)) { RoomScreen(model, shownRoom, covered = pushed && listsDrawn) }
                                 }
                             }
                             RoomPageHost(model)
