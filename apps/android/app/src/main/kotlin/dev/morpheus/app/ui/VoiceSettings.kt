@@ -192,6 +192,8 @@ private fun KeptPeople(app: AppModel, t: (String) -> String) {
         Column(Modifier.padding(horizontal = Space.lg).testTag("kept-person-$local")) {
             Text(dev.morpheus.app.People.nameOf(person.userId, names), style = MaterialTheme.typography.bodyLarge)
             VolumeRow(t("Volume"), "kept-voice-$local", person.volume) { volume = it; app.calls.setPersonVolume(person.userId, it, muted) }
+        }
+        SettingsGroup(null, "kept-$local") {
             ToggleRow(t("Muted for me"), muted, "kept-mute-$local") { _ -> muted = !muted; app.calls.setPersonVolume(person.userId, volume, muted) }
         }
     }
@@ -205,12 +207,13 @@ private fun KeptPeople(app: AppModel, t: (String) -> String) {
 private fun NoiseSuppression(app: AppModel, t: (String) -> String) {
     var choices by remember { mutableStateOf(app.calls.noiseChoices()) }
     val inCall = app.calls.snapshot.collectAsState().value != null
-    SectionHeader(t("Noise suppression"))
+    SettingsGroup(t("Noise suppression"), "noise") {
     for (choice in choices) {
         ChoiceRow(choice.label, choice.selected, "noise-${choice.key}", supporting = choice.about) {
             app.calls.setNoiseChoice(choice.key)
             choices = app.calls.noiseChoices()
         }
+    }
     }
     // A call going made its microphone before this changed: say so (what it uses is what the call began with).
     val applied = if (inCall) app.calls.noiseApplied() else null
@@ -222,9 +225,10 @@ private fun NoiseSuppression(app: AppModel, t: (String) -> String) {
 private fun ScreenShareQuality(app: AppModel, t: (String) -> String) {
     var sizes by remember { mutableStateOf(app.morpheus.shareResolutions()) }
     var rates by remember { mutableStateOf(app.morpheus.shareFrameRates()) }
-    SectionHeader(t("Screen share quality"))
+    SettingsGroup(t("Screen share quality"), "share") {
     for (size in sizes) ChoiceRow(size.label, size.selected, "share-size-${size.key}") { app.morpheus.setShareResolution(size.key); sizes = app.morpheus.shareResolutions() }
     for (rate in rates) ChoiceRow(rate.label, rate.selected, "share-fps-${rate.key}") { app.morpheus.setShareFrameRate(rate.key.toUInt()); rates = app.morpheus.shareFrameRates() }
+    }
 }
 
 /**
@@ -243,9 +247,10 @@ private fun InputSensitivity(app: AppModel, t: (String) -> String) {
         }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        SectionHeader(t("Input sensitivity"))
+        SettingsGroup(t("Input sensitivity"), "sensitivity") {
         ToggleRow(t("Automatically determine sensitivity"), kept.auto, "gate-auto", supporting = t("Your voice is let through above the room's noise.")) { on ->
             app.morpheus.setInputSensitivity(on, db); kept = app.morpheus.inputSensitivity()
+        }
         }
         if (!kept.auto) {
             Row(Modifier.padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {

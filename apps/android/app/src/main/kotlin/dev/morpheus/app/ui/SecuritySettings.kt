@@ -108,7 +108,9 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             }
         }
         if (!current.deviceVerified || current.recovery == RecoveryKind.NEEDS_KEY) {
-            ListRow(t("Verify or unlock this device"), "security-open-encryption", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_verified_user) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }) { app.openSecurity() }
+            SettingsGroup(null, "security-state") {
+                ListRow(t("Verify or unlock this device"), "security-open-encryption", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_verified_user) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }) { app.openSecurity() }
+            }
         }
         val key = newKey
         if (key != null) {
@@ -146,40 +148,41 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         )
     }
 
-    SmallHeading(t("Devices signed into Matrix"), Modifier.padding(horizontal = Space.lg))
-    Column(Modifier.testTag("device-list")) {
-        val list = devices
-        if (list == null) {
-            SkeletonRows(count = 2, avatars = false)
-        } else {
-            val currentDevice = list.firstOrNull { it.isCurrent }
-            val otherDevices = list.filter { !it.isCurrent }
-            val collapsedDevices = listOfNotNull(currentDevice) + otherDevices.take(2)
-            val hasMore = list.size > collapsedDevices.size
-            val shown = if (devicesExpanded) listOfNotNull(currentDevice) + otherDevices else collapsedDevices
-            for (device in shown) {
-                ListRow(
-                    device.name.ifBlank { device.id }, "device-row-${device.id}",
-                    supporting = device.id + " · " + if (device.verified) t("verified") else t("unverified"),
-                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call) },
-                    trailing = if (device.isCurrent) { { Text(t("this device"), Modifier.testTag("device-this"), style = MaterialTheme.typography.labelMedium) } } else null,
-                )
-            }
-            if (hasMore) {
-                TextButton(
-                    { devicesExpanded = !devicesExpanded },
-                    Modifier.padding(horizontal = Space.lg).testTag(if (devicesExpanded) "devices-collapse" else "devices-expand"),
-                ) {
-                    GlyphIcon(
-                        if (devicesExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
-                        size = 20.dp,
-                    )
-                    Text(
-                        if (devicesExpanded) t("Show fewer") else t("Show all devices"),
-                        Modifier.padding(start = Space.sm),
+    val list = devices
+    val currentDevice = list?.firstOrNull { it.isCurrent }
+    val otherDevices = list?.filter { !it.isCurrent }.orEmpty()
+    val collapsedDevices = listOfNotNull(currentDevice) + otherDevices.take(2)
+    val hasMore = list != null && list.size > collapsedDevices.size
+    val shown = if (list == null) emptyList() else if (devicesExpanded) listOfNotNull(currentDevice) + otherDevices else collapsedDevices
+    SettingsGroup(t("Devices signed into Matrix"), "devices") {
+        Column(Modifier.testTag("device-list")) {
+            if (list == null) {
+                SkeletonRows(count = 2, avatars = false)
+            } else {
+                for (device in shown) {
+                    ListRow(
+                        device.name.ifBlank { device.id }, "device-row-${device.id}",
+                        supporting = device.id + " · " + if (device.verified) t("verified") else t("unverified"),
+                        leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call) },
+                        trailing = if (device.isCurrent) { { Text(t("this device"), Modifier.testTag("device-this"), style = MaterialTheme.typography.labelMedium) } } else null,
                     )
                 }
             }
+        }
+    }
+    if (hasMore) {
+        TextButton(
+            { devicesExpanded = !devicesExpanded },
+            Modifier.padding(horizontal = Space.lg).testTag(if (devicesExpanded) "devices-collapse" else "devices-expand"),
+        ) {
+            GlyphIcon(
+                if (devicesExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
+                size = 20.dp,
+            )
+            Text(
+                if (devicesExpanded) t("Show fewer") else t("Show all devices"),
+                Modifier.padding(start = Space.sm),
+            )
         }
     }
     OutlinedButton({ showQrScanner = true }, Modifier.padding(horizontal = Space.lg).testTag("scan-desktop-qr-security")) {
@@ -258,7 +261,9 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     if (customOpen || choices.any { it.key == "custom" && it.selected }) {
         Column(Modifier.padding(horizontal = Space.lg).padding(top = Space.sm).testTag("lock-custom"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             OutlinedTextField(number, { number = it }, Modifier.width(120.dp).testTag("lock-custom-number"), singleLine = true, label = { Text(t("Time")) })
-            for (label in listOf("seconds", "minutes", "hours")) ChoiceRow(t(label), unit == label, "lock-unit-$label") { unit = label }
+            SettingsGroup(null, "lock-units") {
+                for (label in listOf("seconds", "minutes", "hours")) ChoiceRow(t(label), unit == label, "lock-unit-$label") { unit = label }
+            }
             Button({
                 try { app.morpheus.setLockTimeoutCustom(number, unit); choices = app.morpheus.lockTimeoutChoices() } catch (e: Exception) { problem(e) }
             }, Modifier.testTag("lock-custom-apply"), enabled = number.isNotBlank()) { Text(t("Use")) }

@@ -1020,6 +1020,138 @@ fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
 
 // #697: the Set status page rests at the bottom: measured by the e2e test the_set_status_page_rests_at_the_bottom (android_parity.rs); the source-grep rule that stood here passed while the page was at the top.
 
+/// The settings pages whose rows are one rounded container per section (#838).
+const SETTINGS_PAGE_FILES: &[&str] = &[
+    "ui/SettingsScreen.kt",
+    "ui/AccountSettings.kt",
+    "ui/SecuritySettings.kt",
+    "ui/ThemeSettings.kt",
+    "ui/VoiceSettings.kt",
+    "ui/StreamerSettings.kt",
+    "ui/HelpSettings.kt",
+    "ui/RoomSettingsSections.kt",
+];
+
+/// What a settings row is: the shared Material 3 rows of ui/M3.kt.
+const SETTINGS_ROW_CALLS: &[&str] = &["ListRow(", "ToggleRow(", "ChoiceRow(", "CheckRow("];
+
+/// The source with comments and string literals blanked (braces and names stay where they are), so a rule reads code, not prose.
+fn code_only(src: &str) -> String {
+    let chars: Vec<char> = src.chars().collect();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
+            while i < chars.len() && chars[i] != '\n' {
+                i += 1;
+            }
+        } else if c == '/' && i + 1 < chars.len() && chars[i + 1] == '*' {
+            i += 2;
+            while i + 1 < chars.len() && !(chars[i] == '*' && chars[i + 1] == '/') {
+                if chars[i] == '\n' {
+                    out.push('\n');
+                }
+                i += 1;
+            }
+            i = (i + 2).min(chars.len());
+        } else if c == '"' {
+            let raw = i + 2 < chars.len() && chars[i + 1] == '"' && chars[i + 2] == '"';
+            i += if raw { 3 } else { 1 };
+            while i < chars.len() {
+                if raw {
+                    if chars[i] == '"' && i + 2 < chars.len() && chars[i + 1] == '"' && chars[i + 2] == '"' {
+                        i += 3;
+                        break;
+                    }
+                } else if chars[i] == '\\' {
+                    i += 2;
+                    continue;
+                } else if chars[i] == '"' || chars[i] == '\n' {
+                    i += 1;
+                    break;
+                }
+                if chars[i] == '\n' {
+                    out.push('\n');
+                }
+                i += 1;
+            }
+            out.push(' ');
+        } else {
+            out.push(c);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// #838: the settings pages draw their rows in the shared rounded Material 3 containers: every settings row (`ListRow`,
+/// `ToggleRow`, `ChoiceRow`, `CheckRow`) of a settings page is inside a `SettingsGroup(title, tag) { rows }`, and the group
+/// itself is the one component that gives the rows the Material 3 settings shape (the group's large corners at its ends,
+/// the small ones between, 2 dp apart on the surface container colour). A new setting on a page that lays its own rows out
+/// flat fails here, so every page keeps the Pixel/Android 12+ look.
+#[test]
+fn settings_page_rows_sit_in_a_settings_group() {
+    // The shared component does the work once.
+    let m3 = kotlin_source("ui/M3.kt");
+    let group = composable_body(&m3, "SettingsGroup");
+    assert!(group.contains("Arrangement.spacedBy(SettingsGroupGap)"), "the group's rows are 2 dp apart: {group}");
+    assert!(group.contains("SettingsGroupBounds"), "the group lets its rows find their place at its ends: {group}");
+    assert!(group.contains("MaterialTheme.typography.titleSmall"), "the group's heading is Material 3's titleSmall: {group}");
+    assert!(m3.contains("containerColor = when {") && m3.contains("MaterialTheme.colorScheme.surfaceContainer"), "a grouped row sits on the surface container colour: {m3}");
+    assert!(m3.contains("if (first) SettingsGroupCorner else SettingsGroupInnerCorner"), "the first row's corners are the group's: {m3}");
+    assert!(m3.contains("if (last) SettingsGroupCorner else SettingsGroupInnerCorner"), "the last row's corners are the group's: {m3}");
+    for row in SETTINGS_ROW_CALLS {
+        let name = row.trim_end_matches('(');
+        let body = composable_body(&m3, name);
+        assert!(body.contains(".settingsRow()"), "{name} takes the group's corner shape by its place: {body}");
+    }
+
+    for file in SETTINGS_PAGE_FILES {
+        let code = code_only(&kotlin_source(file));
+        let bytes = code.as_bytes();
+        let mut line_starts = vec![0usize];
+        for (at, b) in bytes.iter().enumerate() {
+            if *b == b'\n' {
+                line_starts.push(at + 1);
+            }
+        }
+        // Walk the braces: inside a SettingsGroup's braces (and anything nested in them) a row is one of its rows.
+        let mut depth: Vec<bool> = vec![false];
+        let mut segment = 0usize;
+        let mut at = 0usize;
+        while at < bytes.len() {
+            match bytes[at] {
+                b'{' => {
+                    let inside = depth.last().copied().unwrap_or(false) || code[segment..at].contains("SettingsGroup(");
+                    depth.push(inside);
+                    segment = at + 1;
+                }
+                b'}' => {
+                    if depth.len() > 1 {
+                        depth.pop();
+                    }
+                    segment = at + 1;
+                }
+                b';' => segment = at + 1,
+                _ => {}
+            }
+            for row in SETTINGS_ROW_CALLS {
+                if bytes[at].is_ascii() && code[at..].starts_with(row) {
+                    let inside = depth.last().copied().unwrap_or(false);
+                    assert!(
+                        inside,
+                        "{file}:{}: a settings row outside a SettingsGroup (#838): {}",
+                        line_starts.iter().take_while(|s| **s <= at).count(),
+                        row,
+                    );
+                }
+            }
+            at += 1;
+        }
+    }
+}
+
 #[test]
 fn settings_list_is_bottom_first() {
     let settings = kotlin_source("ui/SettingsScreen.kt");
