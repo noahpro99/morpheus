@@ -487,7 +487,9 @@ fun ModalBottomSheet(
                 } else {
                     Motion.dismiss<Float>()
                 }
+                val hide = scope.launch { sheetState.hide() }
                 predictiveBackOffset.animateTo(targetOffset, spec)
+                hide.join()
                 latestDismissOnce.value()
             } catch (_: kotlinx.coroutines.CancellationException) {
                 scope.launch {
