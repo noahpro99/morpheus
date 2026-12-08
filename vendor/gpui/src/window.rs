@@ -472,6 +472,9 @@ pub(crate) struct CursorStyleRequest {
 pub(crate) struct HitTest {
     pub(crate) ids: SmallVec<[HitboxId; 8]>,
     pub(crate) hover_hitbox_count: usize,
+    /// A hitbox that stops the mouse (`HitboxBehavior::BlockMouse`) is in front,
+    /// so a press here is that element's, not what lies behind it.
+    pub(crate) blocked: bool,
 }
 
 /// A type of window control area that corresponds to the platform window.
@@ -805,6 +808,7 @@ impl Frame {
                     set_hover_hitbox_count = true;
                 }
                 if hitbox.behavior == HitboxBehavior::BlockMouse {
+                    hit_test.blocked = true;
                     break;
                 }
             }
@@ -2513,6 +2517,14 @@ impl Window {
         self.rendered_frame
             .cursor_style(self)
             .unwrap_or(CursorStyle::Arrow)
+    }
+
+    /// Whether the pointer is over something that stops the mouse before it
+    /// reaches what is behind it (`InteractiveElement::occlude`: a menu, a
+    /// notice card, a toast), so a press there is that element's, not the
+    /// text's under it.
+    pub fn mouse_is_blocked(&self) -> bool {
+        self.mouse_hit_test.blocked
     }
 
     /// Called by a tooltip builder: the side its tooltip prefers.
