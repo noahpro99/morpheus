@@ -15,6 +15,10 @@ pub enum PaletteAction {
     /// Settings on one page.
     SettingsPage(SettingsPage),
     StartDm,
+    /// Lists the accounts signed in on this device, to switch to one.
+    SwitchAccount,
+    /// Signs another account in without signing out of this one.
+    AddAccount,
     /// Join by address: a room alias, ID or link.
     Join,
     ToggleTheme,
@@ -48,6 +52,9 @@ pub struct PaletteState {
     pub no_window: bool,
     /// There is a tray to go on running in: Close to background is offered.
     pub background: bool,
+    /// The accounts signed in on this device; with one, the palette offers
+    /// adding another instead of switching.
+    pub accounts: usize,
 }
 
 /// One row of the palette.
@@ -75,9 +82,17 @@ pub fn actions(state: PaletteState) -> Vec<PaletteEntry> {
         entry(PaletteAction::CreateServer, "Create a server", "plus", &["Ctrl", "Shift", "N"], "new community space add make guild"),
         entry(PaletteAction::Discover, "Discover servers", "compass", &[], "browse explore public directory find search"),
         entry(PaletteAction::StartDm, "Start a DM", "message-circle", &[], "dm direct message chat friend person talk"),
+    ];
+    // One account has nothing to switch to: offer signing another one in.
+    list.push(if state.accounts > 1 {
+        entry(PaletteAction::SwitchAccount, "Switch account", "users", &[], "switch account accounts profiles users change signed in")
+    } else {
+        entry(PaletteAction::AddAccount, "Add account", "user-plus", &[], "add account switch accounts profiles users sign in another login")
+    });
+    list.extend([
         entry(PaletteAction::Join, "Join by address", "log-in", &[], "join room server alias link matrix.to id knock invite enter"),
         entry(PaletteAction::Settings, "Settings", "settings", &["Ctrl", ","], "preferences options"),
-    ];
+    ]);
     list.extend(SettingsPage::listed(!state.no_window).into_iter().map(|page| PaletteEntry {
         action: PaletteAction::SettingsPage(page),
         label: crate::i18n::tf("Settings: %{page}", &[("page", &crate::i18n::t(page.label()))]),
@@ -248,12 +263,31 @@ mod tests {
     }
 
     #[test]
+    fn one_account_offers_adding_and_several_offer_switching() {
+        let one = actions(PaletteState { accounts: 1, ..PaletteState::default() });
+        let add = one.iter().find(|e| e.action == PaletteAction::AddAccount).expect("Add account");
+        assert_eq!(add.label, "Add account");
+        assert!(!one.iter().any(|e| e.action == PaletteAction::SwitchAccount));
+        let several = actions(PaletteState { accounts: 2, ..PaletteState::default() });
+        assert!(several.iter().any(|e| e.action == PaletteAction::SwitchAccount));
+        assert!(!several.iter().any(|e| e.action == PaletteAction::AddAccount));
+        // "switch" and "account" both find it first.
+        for word in ["switch", "account"] {
+            let found = search(several.clone(), word);
+            assert_eq!(found.first().map(|e| e.action), Some(PaletteAction::SwitchAccount), "{word}");
+        }
+        // With one account, "switch" still finds the offer to add another.
+        let found = search(one, "switch");
+        assert!(found.iter().any(|e| e.action == PaletteAction::AddAccount), "{:?}", labels(&found));
+    }
+
+    #[test]
     fn leave_call_is_offered_only_in_a_call_and_labels_follow_the_state() {
         let idle = actions(PaletteState::default());
         assert!(!idle.iter().any(|e| e.action == PaletteAction::LeaveCall));
         assert!(labels(&idle).contains(&"Mute"));
         assert!(labels(&idle).contains(&"Deafen"));
-        let busy = actions(PaletteState { in_call: true, muted: true, deafened: true, streamer: true, light: true, no_window: false, background: false });
+        let busy = actions(PaletteState { in_call: true, muted: true, deafened: true, streamer: true, light: true, no_window: false, background: false, accounts: 2 });
         assert!(busy.iter().any(|e| e.action == PaletteAction::LeaveCall));
         assert!(labels(&busy).contains(&"Unmute"));
         assert!(labels(&busy).contains(&"Undeafen"));

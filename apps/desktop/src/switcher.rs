@@ -29,6 +29,10 @@ pub enum SwitcherEvent {
     Setting(&'static crate::view_model::settings::SettingEntry),
     Room(OwnedRoomId),
     Action(Action),
+    /// Switch to the stored account with this key.
+    SwitchAccount(String),
+    /// Sign another account in.
+    AddAccount,
     /// A right-click menu action for where you are.
     Menu(crate::view_model::menu::MenuAction),
     Close,
@@ -54,6 +58,25 @@ pub struct SwitchRoom {
     pub real_name: String,
 }
 
+/// One account signed in on this device, listed under "Switch account".
+pub struct SwitchAccount {
+    pub key: String,
+    pub user_id: String,
+    /// The person's name, as streamer mode may show it.
+    pub name: String,
+    /// The server they are signed in to, without the scheme.
+    pub server: String,
+    pub picture: Option<Arc<gpui::Image>>,
+    pub active: bool,
+}
+
+/// What the palette shows: the commands, or the accounts of "Switch account".
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Commands,
+    Accounts,
+}
+
 #[derive(Clone)]
 enum Entry {
     /// An action of the open room's or server's right-click menu.
@@ -61,6 +84,7 @@ enum Entry {
     Setting(&'static crate::view_model::settings::SettingEntry),
     Room(usize),
     Action(PaletteEntry),
+    Account(usize),
 }
 
 pub struct Switcher {
@@ -75,6 +99,9 @@ pub struct Switcher {
     /// The rooms last opened, newest first, and the one open now (#375).
     pub recent: Vec<String>,
     pub current: Option<String>,
+    /// The accounts "Switch account" lists (#836).
+    accounts: Vec<SwitchAccount>,
+    mode: Mode,
 }
 
 impl Switcher {
@@ -84,6 +111,7 @@ impl Switcher {
         context: Vec<crate::view_model::palette::ContextEntry>,
         recent: Vec<String>,
         current: Option<String>,
+        accounts: Vec<SwitchAccount>,
         cx: &mut Context<Self>,
     ) -> Self {
         let input = cx.new(|cx| {
@@ -129,11 +157,28 @@ impl Switcher {
             context,
             recent,
             current,
+            accounts,
+            mode: Mode::Commands,
         }
     }
 
     fn entries(&self, cx: &gpui::App) -> Vec<Entry> {
         let needle = self.input.read(cx).value().to_lowercase();
+        if self.mode == Mode::Accounts {
+            let needle = needle.trim();
+            return self
+                .accounts
+                .iter()
+                .enumerate()
+                .filter(|(_, account)| {
+                    needle.is_empty()
+                        || account.name.to_lowercase().contains(needle)
+                        || account.user_id.to_lowercase().contains(needle)
+                        || account.server.to_lowercase().contains(needle)
+                })
+                .map(|(index, _)| Entry::Account(index))
+                .collect();
+        }
         let mut list: Vec<Entry> = if needle.is_empty() {
             // The last rooms opened lead, then the usual list.
             let ids: Vec<&str> = self.rooms.iter().map(|room| room.id.as_str()).collect();
@@ -198,7 +243,24 @@ impl Switcher {
                 let id = self.rooms[*room].id.clone();
                 cx.emit(SwitcherEvent::Room(id));
             }
+            // "Switch account" turns the palette into the account list, still open.
+            Some(Entry::Action(action)) if action.action == Action::SwitchAccount => {
+                self.mode = Mode::Accounts;
+                self.cursor = 0;
+                self.input
+                    .update(cx, |input, cx| input.set_value("", cx));
+                self.scroll.scroll_to_item(0);
+                cx.notify();
+            }
+            // With one account, the palette signs another one in instead.
+            Some(Entry::Action(action)) if action.action == Action::AddAccount => {
+                cx.emit(SwitcherEvent::AddAccount)
+            }
             Some(Entry::Action(action)) => cx.emit(SwitcherEvent::Action(action.action)),
+            Some(Entry::Account(at)) => {
+                let key = self.accounts[*at].key.clone();
+                cx.emit(SwitcherEvent::SwitchAccount(key));
+            }
             Some(Entry::Context(at)) => {
                 cx.emit(SwitcherEvent::Menu(self.context[*at].action.clone()))
             }
@@ -265,6 +327,7 @@ impl Render for Switcher {
                     self.context[*at].label.clone(),
                 ),
                 Entry::Setting(setting) => ("switcher-item", setting.label.to_owned()),
+                Entry::Account(at) => ("switcher-item account", self.accounts[*at].name.clone()),
             };
             let classes = if active {
                 format!("{classes} active")
@@ -358,6 +421,43 @@ impl Render for Switcher {
                                 .map(|key| crate::dialogs::key_cap(*key, None)),
                         ),
                     ),
+                // One account listed under "Switch account": its picture, name
+                // and server, the one signed in marked (#836).
+                Entry::Account(at) => {
+                    let account = &self.accounts[*at];
+                    row.child(avatar(account.picture.clone(), &account.name, 24.0, None))
+                        .child(
+                            div()
+                                .ml(px(8.0))
+                                .min_w_0()
+                                .flex_1()
+                                .flex()
+                                .flex_col()
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .child(account.name.clone())
+                                        .e2e("span", "account-name")
+                                        .text(account.name.clone()),
+                                )
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(0.8 * theme::REM))
+                                        .text_color(rgb(theme::text_faint()))
+                                        .child(account.server.clone())
+                                        .e2e("span", "account-server")
+                                        .text(account.server.clone()),
+                                ),
+                        )
+                        .when(account.active, |d| {
+                            d.child(
+                                div()
+                                    .ml_auto()
+                                    .child(icon("check", 14.0).text_color(rgb(theme::text_muted()))),
+                            )
+                        })
+                }
             };
             let key = match entry {
                 Entry::Room(room) => Some(self.rooms[*room].id.to_string()),
@@ -463,6 +563,48 @@ impl crate::shell::Shell {
         })
     }
 
+    /// The accounts "Switch account" lists (#836): every account stored on
+    /// this device with the name and picture it remembers for it.
+    fn switch_accounts(&self) -> Vec<SwitchAccount> {
+        let own = self
+            .session
+            .as_ref()
+            .and_then(|s| s.user_id())
+            .map(|id| id.to_string());
+        self.accounts
+            .iter()
+            .map(|account| {
+                let user_id = account.user_id.to_string();
+                let name = crate::streamer::name(
+                    user_id
+                        .trim_start_matches('@')
+                        .split(':')
+                        .next()
+                        .unwrap_or(user_id.as_str()),
+                );
+                let name = if name.trim().is_empty() {
+                    crate::streamer::id(&user_id)
+                } else {
+                    name
+                };
+                SwitchAccount {
+                    key: account.key.clone(),
+                    user_id: crate::streamer::id(&user_id),
+                    name,
+                    // Without its scheme, as people say a server's name.
+                    server: account
+                        .homeserver
+                        .trim_start_matches("https://")
+                        .trim_start_matches("http://")
+                        .trim_end_matches('/')
+                        .to_owned(),
+                    picture: crate::user_bar::looks::read(&user_id).picture,
+                    active: account.active || own.as_deref() == Some(user_id.as_str()),
+                }
+            })
+            .collect()
+    }
+
     /// The room list changed under an open switcher.
     pub fn refresh_switcher(&mut self, cx: &mut Context<Self>) {
         if let Some(switcher) = self.switcher.clone() {
@@ -481,11 +623,12 @@ impl crate::shell::Shell {
             return;
         }
         let list = self.switch_rooms();
+        let accounts = self.switch_accounts();
         let state = self.palette_state();
         let context = self.palette_context(cx);
         let recent = self.recent_rooms.clone();
         let current = self.selected.as_ref().map(|room| room.to_string());
-        let switcher = cx.new(|cx| Switcher::new(list, state, context, recent, current, cx));
+        let switcher = cx.new(|cx| Switcher::new(list, state, context, recent, current, accounts, cx));
         cx.subscribe(
             &switcher,
             |this: &mut Self, _, event: &SwitcherEvent, cx| {
@@ -501,6 +644,10 @@ impl crate::shell::Shell {
                         }
                     }
                     SwitcherEvent::Action(action) => this.run_palette_action(*action, cx),
+                    SwitcherEvent::SwitchAccount(key) => {
+                        cx.emit(crate::shell::AccountEvent::Switch(key.clone()))
+                    }
+                    SwitcherEvent::AddAccount => cx.emit(crate::shell::AccountEvent::Add),
                     SwitcherEvent::Menu(action) => this.run_menu_action(
                         action.clone(),
                         crate::view_model::menu::MenuTarget::Other,
@@ -529,6 +676,7 @@ impl crate::shell::Shell {
             light: crate::theme::current() == crate::view_model::settings::Theme::Light,
             no_window: false,
             background: crate::tray::hides_on_close(),
+            accounts: self.accounts.len(),
         }
     }
 
@@ -552,6 +700,10 @@ impl crate::shell::Shell {
                     page.update(cx, |page, cx| page.focus_new_message(cx));
                 }
             }
+            // The switcher handles both itself; listing the accounts or signing
+            // another one in is not an action of its own.
+            Action::SwitchAccount => {}
+            Action::AddAccount => cx.emit(crate::shell::AccountEvent::Add),
             Action::Settings => self.open_settings(SettingsFocus::None, cx),
             Action::SettingsPage(page) => {
                 self.open_settings(SettingsFocus::None, cx);
