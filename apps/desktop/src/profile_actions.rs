@@ -49,9 +49,9 @@ impl Shell {
                     this.card = None;
                     this.open_room_in(Scope::Dms, room.clone(), cx);
                 }
-                ProfileEvent::Copied(link) => {
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(link.clone()));
-                    this.toast(t("Link copied"), cx);
+                ProfileEvent::Copied(text) => {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+                    this.toast(t("Copied"), cx);
                 }
                 ProfileEvent::ModView(user) => {
                     let shown = this.card.as_ref().map(|card| card.read(cx).name());
