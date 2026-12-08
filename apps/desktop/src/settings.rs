@@ -208,6 +208,13 @@ pub struct SettingsView {
     /// The search field, and the setting a search opened (flashing).
     search: Entity<TextInput>,
     highlight: Option<&'static str>,
+    /// The result Enter opens: the first as you type, moved by Up/Down and by
+    /// hovering a row (#830).
+    result_cursor: usize,
+    /// A setting the search opened is shown next: scroll its section into
+    /// view (#800), and how many frames that has been trying.
+    scroll_to_highlight: bool,
+    scroll_attempts: u8,
     /// The defaults for direct messages (0) and group rooms (1), as the
     /// server has them, and what saving them said.
     notify_defaults: [Option<NotifyMode>; 2],
@@ -431,11 +438,30 @@ impl SettingsView {
                 .with_class("settings-search")
                 .compact()
         });
-        cx.subscribe(&search, |this, _, _: &Submit, cx| {
-            let query = this.search.read(cx).value().to_owned();
-            if let Some(entry) = find_settings(&query, true).first() {
-                this.show_setting(entry, cx);
+        // The arrows and Enter pick a result, as in the command palette (#830).
+        search.update(cx, |input, _| input.set_capture_nav(true));
+        cx.subscribe(&search, |this, _, _: &Changed, cx| {
+            this.result_cursor = 0;
+            this.results_scroll.scroll_to_item(0);
+            cx.notify();
+        })
+        .detach();
+        cx.subscribe(&search, |this, _, nav: &crate::input::Nav, cx| match nav.0 {
+            crate::input::NavKey::Down => {
+                let count = this.result_count(cx);
+                if count > 0 {
+                    this.result_cursor = (this.result_cursor + 1).min(count - 1);
+                    this.results_scroll.scroll_to_item(this.result_cursor);
+                    cx.notify();
+                }
             }
+            crate::input::NavKey::Up => {
+                this.result_cursor = this.result_cursor.saturating_sub(1);
+                this.results_scroll.scroll_to_item(this.result_cursor);
+                cx.notify();
+            }
+            crate::input::NavKey::Enter => this.open_result(this.result_cursor, cx),
+            _ => {}
         })
         .detach();
         let name_input =
@@ -545,6 +571,9 @@ impl SettingsView {
             set_up_when_ready: false,
             search,
             highlight: None,
+            result_cursor: 0,
+            scroll_to_highlight: false,
+            scroll_attempts: 0,
             notify_defaults: [None, None],
             notify_notes: [None, None],
             on_here: true,
@@ -618,6 +647,9 @@ impl SettingsView {
         });
         self.search.update(cx, |input, cx| input.set_value("", cx));
         self.highlight = None;
+        self.result_cursor = 0;
+        self.scroll_to_highlight = false;
+        self.scroll_attempts = 0;
         self.import = None;
         self.share_note = None;
         self.import_input
@@ -1005,6 +1037,14 @@ fn note(text: &str, class: &'static str, color: u32) -> impl IntoElement {
         .text(text)
 }
 
+thread_local! {
+    /// The section whose place the search's scroll is waiting for (#800), and
+    /// the top it was laid out at last frame, so the next frame can scroll the
+    /// page to it.
+    static WANTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+    static HIGHLIGHT_TOP: std::cell::Cell<Option<gpui::Pixels>> = const { std::cell::Cell::new(None) };
+}
+
 pub(super) fn section(
     title: &str,
     anchor: &'static str,
@@ -1046,6 +1086,9 @@ pub(super) fn section_classed_with_tip(
 ) -> impl IntoElement {
     let title = t(title);
     let title = title.as_str();
+    // The section the search's scroll is waiting for (#800): its header is its
+    // first child, so its top less the padding is where the section starts.
+    let measured = WANTED.with(|wanted| wanted.get() == Some(anchor));
     let classes = match (highlighted, extra.is_empty()) {
         (true, true) => "settings-section setting-highlight".to_owned(),
         (true, false) => format!("settings-section setting-highlight {extra}"),
@@ -1096,6 +1139,13 @@ pub(super) fn section_classed_with_tip(
         .when(highlighted, |d| d.bg(rgba(theme::accent_tint())))
         .child(header)
         .children(children)
+        .when(measured, |d| {
+            d.on_children_prepainted(|bounds, _, _| {
+                if let Some(first) = bounds.first() {
+                    HIGHLIGHT_TOP.with(|top| top.set(Some(first.top() - px(16.0))));
+                }
+            })
+        })
         .e2e("section", &classes)
         .attr("data-setting", anchor)
 }
@@ -1915,9 +1965,26 @@ impl Render for SettingsView {
         let page = self.page;
         let query = self.search.read(cx).value().to_owned();
         let searching = !query.trim().is_empty();
-        let mut results: Vec<gpui::AnyElement> = find_settings(&query, true)
+        let found = find_settings(&query, true);
+        let cursor = self.result_cursor.min(found.len().saturating_sub(1));
+        // The selected row's fill over the sidebar, for text that reads on it.
+        let selected_fill =
+            crate::view_model::theme::over(theme::bg_selected(), theme::bg_sidebar());
+        let mut results: Vec<gpui::AnyElement> = found
             .into_iter()
-            .map(|entry: &'static SettingEntry| {
+            .enumerate()
+            .map(|(index, entry): (usize, &'static SettingEntry)| {
+                let selected = index == cursor;
+                let label_colour = if selected {
+                    crate::view_model::theme::readable_on(theme::text(), selected_fill)
+                } else {
+                    theme::text()
+                };
+                let page_colour = if selected {
+                    crate::view_model::theme::readable_on(theme::text_muted(), selected_fill)
+                } else {
+                    theme::text_muted()
+                };
                 div()
                     .id(ElementId::from(SharedString::from(format!(
                         "result-{}",
@@ -1932,12 +1999,13 @@ impl Render for SettingsView {
                     .py(px(8.0))
                     .rounded(px(theme::RADIUS_SM))
                     .cursor_pointer()
-                    .hover(|s| s.bg(rgba(theme::bg_hover())))
+                    .when(selected, |d| d.bg(rgba(theme::bg_selected())))
+                    .when(!selected, |d| d.hover(|s| s.bg(rgba(theme::bg_hover()))))
                     .overflow_hidden()
                     .child(
                         icon(entry.page.glyph(), 18.0)
                             .flex_none()
-                            .text_color(rgb(theme::text())),
+                            .text_color(rgb(label_colour)),
                     )
                     // The title and the page it is on stack in the rest of the row and wrap
                     // there: a long name never runs past the column.
@@ -1950,6 +2018,7 @@ impl Render for SettingsView {
                             .child(
                                 div()
                                     .min_w_0()
+                                    .text_color(rgb(label_colour))
                                     .child(t(entry.label))
                                     .e2e("span", "settings-result-label")
                                     .attr("title", t(entry.label))
@@ -1959,7 +2028,7 @@ impl Render for SettingsView {
                                 div()
                                     .min_w_0()
                                     .text_size(px(0.75 * theme::REM))
-                                    .text_color(rgb(theme::text_muted()))
+                                    .text_color(rgb(page_colour))
                                     .child(t(entry.page.label()))
                                     .e2e("span", "settings-result-page muted")
                                     .attr("title", t(entry.page.label()))
@@ -1967,7 +2036,20 @@ impl Render for SettingsView {
                             ),
                     )
                     .on_click(cx.listener(move |this, _, _, cx| this.show_setting(entry, cx)))
-                    .e2e("button", "settings-result")
+                    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                        if *hovered && this.result_cursor != index {
+                            this.result_cursor = index;
+                            cx.notify();
+                        }
+                    }))
+                    .e2e(
+                        "button",
+                        if selected {
+                            "settings-result selected"
+                        } else {
+                            "settings-result"
+                        },
+                    )
                     .into_any_element()
             })
             .collect();
@@ -2137,6 +2219,34 @@ impl Render for SettingsView {
             )
             .e2e("nav", "settings-nav");
 
+        if self.scroll_to_highlight {
+            if self.scroll_attempts == 0 {
+                HIGHLIGHT_TOP.with(|top| top.set(None));
+            }
+            if let Some(top) = HIGHLIGHT_TOP.with(|top| top.take()) {
+                // The section's place is known from the last frame: put it at
+                // the top of the page before this one is laid out. The offset
+                // is absolute, so the scroll's current one is added back.
+                let offset = self.scroll.offset().y + self.scroll.bounds().top() - top;
+                self.scroll.set_offset(gpui::point(px(0.0), offset));
+                self.scroll_to_highlight = false;
+            } else if self.scroll_attempts < 3 {
+                // The section will be laid out this frame: draw another to
+                // use its place.
+                self.scroll_attempts += 1;
+                let id = cx.entity().entity_id();
+                window.defer(cx, move |_, cx| cx.notify(id));
+            } else {
+                self.scroll_to_highlight = false;
+            }
+        }
+        WANTED.with(|wanted| {
+            wanted.set(if self.scroll_to_highlight {
+                self.highlight
+            } else {
+                None
+            })
+        });
         let body = match page {
             SettingsPage::Account => self.account_page(cx),
             SettingsPage::Security => self.security_page(cx),
