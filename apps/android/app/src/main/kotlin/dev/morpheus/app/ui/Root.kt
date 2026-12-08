@@ -201,7 +201,7 @@ private fun RootContent(model: AppModel) {
                                         .background(MaterialTheme.colorScheme.background)
                                         .onGloballyPositioned { dev.morpheus.app.AppState.slide(1, it.positionInWindow().x) },
                                 ) {
-                                    Box(Modifier.fillMaxSize().then(if (keep > 0) Modifier.padding(bottom = keepDp) else Modifier)) { RoomScreen(model, shownRoom, covered = pushed && listsDrawn) }
+                                    Box(Modifier.fillMaxSize().then(if (keep > 0) Modifier.padding(bottom = keepDp) else Modifier)) { androidx.compose.runtime.key(shownRoom.id) { RoomScreen(model, shownRoom, covered = pushed && listsDrawn) } }
                                 }
                             }
                             RoomPageHost(model)
