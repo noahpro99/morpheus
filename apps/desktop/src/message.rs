@@ -919,6 +919,7 @@ fn reply_quote(reply: &morpheus_core::ReplyPreview) -> impl IntoElement {
         ),
     };
     quote
+        .cursor_pointer()
         .e2e("div", "reply-quote")
         .attr("title", reply.event_id.to_string())
 }
@@ -1848,6 +1849,7 @@ fn avatar_button(
         .top(if pressed { px(1.0) } else { px(0.0) })
         .rounded_full()
         .flex_none()
+        .cursor_pointer()
         .hover(move |s| s.shadow(shadow(HOVER_ALPHA, HOVER_Y, HOVER_BLUR)));
     if let Some(actions) = actions {
         for press in [true, false] {

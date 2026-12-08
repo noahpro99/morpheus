@@ -2508,6 +2508,13 @@ impl Window {
         })
     }
 
+    /// The cursor style GPUI resolves for the current pointer position.
+    pub fn cursor_style(&self) -> CursorStyle {
+        self.rendered_frame
+            .cursor_style(self)
+            .unwrap_or(CursorStyle::Arrow)
+    }
+
     /// Called by a tooltip builder: the side its tooltip prefers.
     pub fn set_tooltip_side(&mut self, side: crate::TooltipSide) {
         self.tooltip_side = side;

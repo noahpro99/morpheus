@@ -217,6 +217,11 @@ impl Part {
         let Some(hitbox) = self.hitbox.take() else {
             return;
         };
+        // Selectable text reads as text under the pointer (#828): the I-beam,
+        // but only over the glyphs, not the empty space beside a short line.
+        if layout.index_for_position(window.mouse_position()).is_ok() {
+            window.set_cursor_style(gpui::CursorStyle::IBeam, &hitbox);
+        }
         if let Some(range) = register(&self.scope, &self.text, layout, hitbox) {
             paint_highlight(window, layout, range);
         }
