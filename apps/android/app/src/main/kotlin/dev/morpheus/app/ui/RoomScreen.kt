@@ -307,14 +307,15 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, "reply-bar", t("Cancel reply"), "reply-cancel", { model.replyTo(null) }) {
                     if (!isDm) {
                         Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("reply-bar-avatar"), key = reply.senderAvatarKey, userId = reply.senderId)
-                        Text("${reply.senderName}: ", Modifier.testTag("reply-bar-name"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                        // The name keeps its size and may ellipsize itself: the quoted text, which takes what is left, can never push the close off the bar (#833).
+                        Text("${reply.senderName}: ", Modifier.testTag("reply-bar-name").widthIn(max = 120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Text(summary(reply.body), Modifier.testTag("reply-banner"), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
+                    Text(summary(reply.body), Modifier.testTag("reply-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             editing?.let {
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, "edit-bar", t("Cancel editing"), "edit-cancel", { model.edit(null) }) {
-                    Text(t("Editing your message"), Modifier.testTag("edit-banner"), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Editing your message"), Modifier.testTag("edit-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
                 }
             }
             // Messages that did not go stay here, to send again or drop (the text is not lost with the composer).
@@ -1241,7 +1242,8 @@ private object Drafts {
     }
 }
 
-/** The bar over the message box that says what it is for (a reply, an edit): the screen's width, an icon, one line, a close button. */
+/** The bar over the message box that says what it is for (a reply, an edit): the screen's width, an icon, one line, a close button.
+ *  The close is measured first and never moves; a caller's text takes the space left with `Modifier.weight(1f)` (#833). */
 @Composable
 internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: String, closeDescription: String, closeTag: String, onClose: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val fill = ComposerColours.fill(MaterialTheme.colorScheme)
@@ -1253,7 +1255,6 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: 
     ) {
         GlyphIcon(icon, Modifier.testTag("$barTag-icon"), size = 20.dp, tint = ink)
         content()
-        Spacer(Modifier.weight(1f))
         IconAction(dev.morpheus.app.R.drawable.ic_ms_close, closeDescription, closeTag, onClose, tint = ink)
     }
 }
