@@ -566,14 +566,15 @@ private fun Timeline(
         val scope = jumpScope
         // The unread messages below what is on the screen: those newer than the NEW divider, or what came in while the reader was up here (#556).
         val fresh = if (dividerAt >= 0) unreadBelow else (messageCount - countWhenAway).coerceAtLeast(0)
-        // A small round button with a down arrow at the bottom right, above the composer (#492); a count of what is new below on its corner.
+        // A round button the same size and horizontal inset as the send button (#848), above the composer; a count of what is new below on its corner.
         androidx.compose.material3.BadgedBox(
             { if (fresh > 0) androidx.compose.material3.Badge { Text(if (fresh > 99) "99+" else fresh.toString(), Modifier.testTag("jump-present-count")) } },
-            Modifier.align(Alignment.BottomEnd).padding(end = Space.lg, bottom = Space.lg),
+            Modifier.align(Alignment.BottomEnd).padding(end = Space.sm, bottom = Space.sm),
         ) {
             androidx.compose.material3.SmallFloatingActionButton(
                 { scope.launch { state.animateScrollToItem(0) } },
-                Modifier.semantics { contentDescription = t("Jump to present") }.testTag("jump-present"),
+                Modifier.size(Size.target).semantics { contentDescription = t("Jump to present") }.testTag("jump-present"),
+                shape = androidx.compose.foundation.shape.CircleShape,
             ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, size = 24.dp) }
         }
     }
