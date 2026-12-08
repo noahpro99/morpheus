@@ -146,6 +146,14 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
             }
             try {
                 handle = morpheus.joinCall(roomId, listener)
+                // A hang-up can come while the join is starting (the join suspends: the screen is already up and says
+                // JOINING): the call it made then leaves too, and nothing of it comes back (#843).
+                if (hangingUp && _snapshot.value == null) {
+                    val joined = handle
+                    ended()
+                    _snapshot.value = null
+                    joined?.leave()
+                }
             } catch (e: Exception) {
                 CallService.update(context, "", "")
                 _open.value = false
@@ -385,16 +393,18 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     fun hangUp() {
         AppState.floatAfterHangup = false
         AppState.hangupAt = android.os.SystemClock.elapsedRealtime()
+        // A hang-up ends the call even while it is still starting: the join, when its handle comes, leaves it (#843).
+        hangingUp = true
         val call = handle
         _snapshot.value?.roomId?.let { LeftCalls.mark(it) }
         if (call == null) {
-            // A failed call is dismissed.
+            // A call that never got its handle (the join failed before it started): ending it still ends the call, its
+            // service and the room it was in, not only its screen (#843).
+            ended()
             _snapshot.value = null
-            _open.value = false
             return
         }
         // The screen does not wait for the call to leave over the network (#597): the call is gone from it now, and leaves in the background.
-        hangingUp = true
         if (_snapshot.value?.phase == CallPhase.CONNECTED) CallSounds.play("leave")
         micPump.stop()
         if (Streamer.sharing) { Streamer.sharing = false; Streamer.update(morpheus) }
