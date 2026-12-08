@@ -44,7 +44,7 @@ pub enum ProfileEvent {
     More(Point<Pixels>),
     /// The shield button: this person's mod view.
     ModView(OwnedUserId),
-    /// The full profile's id was clicked: this link is to be copied.
+    /// A name or Matrix ID was clicked: that text is to be copied.
     Copied(String),
 }
 
@@ -609,15 +609,29 @@ impl Render for ProfileCard {
                     .e2e("button", "card-avatar")
                     .attr("title", "View full profile"),
             )
-            .child(
-                div()
-                    .text_size(px(1.25 * theme::REM))
-                    .font_weight(FontWeight::BOLD)
-                    .mt(px(8.0))
-                    .child(name.clone())
-                    .e2e("h2", "profile-name")
-                    .text(name.clone()),
-            )
+            .child({
+                let copy_name = name.clone();
+                underline_on_hover(
+                    as_wide_as_its_text(
+                        div()
+                            .id("card-profile-name")
+                            .text_size(px(1.25 * theme::REM))
+                            .font_weight(FontWeight::BOLD)
+                            .mt(px(8.0))
+                            .child(name.clone())
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(ProfileEvent::Copied(copy_name.clone()))
+                            })),
+                    ),
+                    "card-profile-name",
+                    theme::text_muted(),
+                    2.0,
+                )
+                .e2e("h2", "profile-name")
+                .attr("cursor", "pointer")
+                .text(name.clone())
+            })
             .child(
                 underline_on_hover(
                     as_wide_as_its_text(
@@ -627,14 +641,16 @@ impl Render for ProfileCard {
                             .child(crate::streamer::id(self.user.as_str()))
                             .id("profile-id")
                             .cursor_pointer()
-                            .on_click(cx.listener(|this, _, _, cx| this.show_full(cx))),
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                cx.emit(ProfileEvent::Copied(this.user.to_string()))
+                            })),
                     ),
                     "card-profile-id",
                     theme::text_muted(),
                     2.0,
                 )
                 .e2e("p", "profile-id muted")
-                .attr("title", "View full profile")
+                .attr("title", "Copy Matrix ID")
                 .text(crate::streamer::id(self.user.as_str())),
             );
         if let Some(status) = self.profile.as_ref().and_then(|p| p.status.clone()) {
@@ -932,15 +948,29 @@ impl ProfileCard {
                     .border_4()
                     .child(avatar(picture, &name, 80.0, None)),
             )
-            .child(
-                div()
-                    .mt(px(8.0))
-                    .text_size(px(1.25 * theme::REM))
-                    .font_weight(FontWeight::BOLD)
-                    .child(name.clone())
-                    .e2e("h2", "profile-name")
-                    .text(name.clone()),
-            )
+            .child({
+                let copy_name = name.clone();
+                underline_on_hover(
+                    as_wide_as_its_text(
+                        div()
+                            .id("full-profile-name")
+                            .mt(px(8.0))
+                            .text_size(px(1.25 * theme::REM))
+                            .font_weight(FontWeight::BOLD)
+                            .child(name.clone())
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(ProfileEvent::Copied(copy_name.clone()))
+                            })),
+                    ),
+                    "full-profile-name",
+                    theme::text_muted(),
+                    2.0,
+                )
+                .e2e("h2", "profile-name")
+                .attr("cursor", "pointer")
+                .text(name.clone())
+            })
             .child(
                 underline_on_hover(
                     div()
@@ -950,17 +980,14 @@ impl ProfileCard {
                         .id("profile-id")
                         .cursor_pointer()
                         .on_click(cx.listener(|this, _, _, cx| {
-                            cx.emit(ProfileEvent::Copied(format!(
-                                "https://matrix.to/#/{}",
-                                this.user
-                            )))
+                            cx.emit(ProfileEvent::Copied(this.user.to_string()))
                         })),
                     "full-profile-id",
                     theme::text_muted(),
                     2.0,
                 )
                 .e2e("p", "profile-id muted")
-                .attr("title", "Copy the link to this profile")
+                .attr("title", "Copy Matrix ID")
                 .text(crate::streamer::id(self.user.as_str())),
             );
         if let Some(status) = self.profile.as_ref().and_then(|p| p.status.clone()) {
