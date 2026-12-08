@@ -166,6 +166,12 @@ hs-seed-desk:
     MORPHEUS_HS_INSTANCE=desk dev/homeserver/seed.sh
 
 # The third Synapse, for the phone2 lane (:8010, its own users and rooms; the Pixel 6 Pro reaches it through adb reverse)
+hs-up-desk2:
+    MORPHEUS_HS_INSTANCE=desk2 dev/homeserver/up.sh
+
+hs-seed-desk2:
+    MORPHEUS_HS_INSTANCE=desk2 dev/homeserver/seed.sh
+
 hs-up-phone:
     MORPHEUS_HS_INSTANCE=phone dev/homeserver/up.sh
 

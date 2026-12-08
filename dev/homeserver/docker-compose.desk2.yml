@@ -1,0 +1,23 @@
+# A third dev Synapse, for the second desktop lane (MORPHEUS_HS_INSTANCE=desk2, :8011): the desktop e2e runs use it
+# so they never touch the users and rooms the Android runs use on the main one. No calls here (no SFU, no
+# federation port): the call tests run on the main server. `just hs-up-desk2` starts it.
+name: morpheus-desk2
+services:
+  synapse:
+    image: matrixdotorg/synapse:latest
+    container_name: morpheus-synapse-desk2
+    restart: unless-stopped
+    ports:
+      - "8011:8008"
+    volumes:
+      - ./data-desk2:/data
+    environment:
+      SYNAPSE_SERVER_NAME: localhost
+      SYNAPSE_REPORT_STATS: "no"
+      UID: ${MORPHEUS_UID:-1000}
+      GID: ${MORPHEUS_GID:-100}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8008/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
