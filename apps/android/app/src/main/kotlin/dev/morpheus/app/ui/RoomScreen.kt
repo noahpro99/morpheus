@@ -158,22 +158,10 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     // What the composer's label shows before the name (#502): the person's picture for a DM, the server's icon for a channel.
     val listed = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == room.id } ?: room
     val serverOfRoom = if (isDm) null else sidebar?.scopes?.firstOrNull { it.kind == uniffi.morpheus_ffi.ScopeKind.SERVER && it.sections.any { s -> s.rooms.any { r -> r.id == room.id } } }
-    // The button row above the composer goes while the box is focused or has text and returns when it is empty and not focused, or on a pull down (#502).
-    var composing by remember(room.id, threadRoot) { mutableStateOf(false) }
-    var pulled by remember(room.id, threadRoot) { mutableStateOf(false) }
-    var boxEmpty by remember(room.id, threadRoot) { mutableStateOf(true) }
-    val scrollFocus = androidx.compose.ui.platform.LocalFocusManager.current
-    val scrollKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    val scrollView = androidx.compose.ui.platform.LocalView.current
-    val editing by model.editing.collectAsState()
-    var info by remember(room.id) { mutableStateOf(false) }
-    var searching by remember(room.id) { mutableStateOf(false) }
-    val typingLine by model.typing.collectAsState()
-    var viewing by remember { mutableStateOf<MediaHandle?>(null) }
-    val selection = remember(room.id, threadRoot) { MessageSelection() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    // Files wait in the box as tiles and go with the next message, after its text (#418).
+    val draftKey = room.id + "|" + (threadRoot ?: "")
+    Drafts.attach(context)
     // Something another app shared and the person picked this chat for (#786): its text in the box, its files as tiles. Nothing is sent.
     val shared = remember(room.id, threadRoot) { if (threadRoot == null) dev.morpheus.app.ShareInbox.consume(room.id) else null }
     remember(shared) {
@@ -184,6 +172,21 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             Drafts.put(key, androidx.compose.ui.text.input.TextFieldValue(all, androidx.compose.ui.text.TextRange(all.length)))
         }
     }
+    // The button row above the composer goes while the box is focused or has text and returns when it is empty and not focused, or on a pull down (#502).
+    // Seeded from the saved draft on the first frame so an incoming pane never lays out with the pills and shifts mid-swipe (#846).
+    var composing by remember(room.id, threadRoot) { mutableStateOf(Drafts.get(draftKey).text.isNotEmpty()) }
+    var pulled by remember(room.id, threadRoot) { mutableStateOf(false) }
+    var boxEmpty by remember(room.id, threadRoot) { mutableStateOf(Drafts.get(draftKey).text.isEmpty()) }
+    val scrollFocus = androidx.compose.ui.platform.LocalFocusManager.current
+    val scrollKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val scrollView = androidx.compose.ui.platform.LocalView.current
+    val editing by model.editing.collectAsState()
+    var info by remember(room.id) { mutableStateOf(false) }
+    var searching by remember(room.id) { mutableStateOf(false) }
+    val typingLine by model.typing.collectAsState()
+    var viewing by remember { mutableStateOf<MediaHandle?>(null) }
+    val selection = remember(room.id, threadRoot) { MessageSelection() }
+    // Files wait in the box as tiles and go with the next message, after its text (#418).
     var staged by remember(room.id, threadRoot) {
         mutableStateOf(shared?.files.orEmpty().mapIndexed { i, f -> Staged(System.nanoTime() + i, f.name, f.mime, f.file.readBytes().also { f.file.delete() }) })
     }
