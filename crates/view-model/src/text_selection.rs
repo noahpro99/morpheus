@@ -136,6 +136,27 @@ impl Selection {
         }
     }
 
+    /// A triple click when some paragraphs are inline suffixes (such as
+    /// `"(edited)"`) attached to the preceding paragraph: includes the suffix
+    /// with its host paragraph, or the host paragraph when clicking the suffix.
+    pub fn paragraph_inline(paras: &[&str], inline: &[bool], at: Pos) -> Self {
+        let mut start = at.para;
+        while start > 0 && inline.get(start).copied().unwrap_or(false) {
+            start -= 1;
+        }
+        let mut end = at.para;
+        while inline.get(end + 1).copied().unwrap_or(false) {
+            end += 1;
+        }
+        let a = Pos::new(start, 0);
+        let b = Pos::new(end, text_of(paras, end).len());
+        Self {
+            origin: (a, b),
+            unit: Unit::Para,
+            head: b,
+        }
+    }
+
     /// A drag or a shift-click: the moving end goes to `head`; what was picked
     /// first (the word, the paragraph) stays whole.
     pub fn extend_to(&mut self, head: Pos) {
@@ -200,6 +221,40 @@ impl Selection {
                 (para, text[start.min(end)..end].to_owned())
             })
             .collect()
+    }
+
+    /// The selected text grouped per message scope, in order: `(scope, text)`.
+    /// Paragraphs in the same scope are joined with `"\n"`, except `inline`
+    /// suffixes (such as `"(edited)"`) which follow the preceding text with a
+    /// single space when both are non-empty.
+    pub fn scoped_pieces(
+        &self,
+        paras: &[&str],
+        scopes: &[&str],
+        inline: &[bool],
+    ) -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        for (para, text) in self.slices(paras) {
+            let scope = scopes.get(para).copied().unwrap_or("");
+            let is_inline = inline.get(para).copied().unwrap_or(false);
+            match out.last_mut() {
+                Some((last, buf)) if *last == scope => {
+                    if is_inline {
+                        if !text.is_empty() {
+                            if !buf.is_empty() {
+                                buf.push(' ');
+                            }
+                            buf.push_str(&text);
+                        }
+                    } else {
+                        buf.push('\n');
+                        buf.push_str(&text);
+                    }
+                }
+                _ => out.push((scope.to_owned(), text)),
+            }
+        }
+        out
     }
 
     /// The selected text, paragraphs apart by a line break.
@@ -362,5 +417,107 @@ mod unit_drag_tests {
         assert_eq!(picked(t, Unit::Para, 10, 22), "three four\nfive six");
         assert_eq!(picked(t, Unit::Para, 10, 1), "one two\nthree four");
         assert_eq!(picked(t, Unit::Para, 10, 12), "three four");
+    }
+}
+
+#[cfg(test)]
+mod edited_selection_tests {
+    use super::*;
+    use crate::transcript::{Body, Item, transcript_in};
+    use jiff::tz::TimeZone;
+
+    #[test]
+    fn edited_marker_joins_inline_with_space_in_single_and_transcript_copies() {
+        let paras = ["edited body", "(edited)", "next message"];
+        let scopes = ["m1", "m1", "m2"];
+        let inline = [false, true, false];
+
+        // Across both messages: m1 gets "edited body (edited)", m2 gets "next message".
+        let mut s = Selection::caret(Pos::new(0, 0));
+        s.extend_to(Pos::new(2, 12));
+        let pieces = s.scoped_pieces(&paras, &scopes, &inline);
+        assert_eq!(
+            pieces,
+            vec![
+                ("m1".to_owned(), "edited body (edited)".to_owned()),
+                ("m2".to_owned(), "next message".to_owned()),
+            ]
+        );
+        assert_eq!(s.range_in(&paras, 1), Some(0.."(edited)".len()));
+
+        // Transcript includes " (edited)" right after the edited message's body.
+        const T: u64 = 1_763_735_520_000;
+        let items = vec![
+            Item {
+                sender: "alice".into(),
+                timestamp_ms: T,
+                reply_to: None,
+                body: Body::Text(pieces[0].1.clone()),
+            },
+            Item {
+                sender: "alice".into(),
+                timestamp_ms: T + 60_000,
+                reply_to: None,
+                body: Body::Text(pieces[1].1.clone()),
+            },
+        ];
+        assert_eq!(
+            transcript_in("en", &items, &TimeZone::UTC),
+            "[Fri 21 Nov 14:32] alice: edited body (edited)\n[14:33] alice: next message"
+        );
+
+        // Selecting only "(edited)" omits any leading space.
+        let mut only_tag = Selection::caret(Pos::new(1, 0));
+        only_tag.extend_to(Pos::new(1, 8));
+        assert_eq!(
+            only_tag.scoped_pieces(&paras, &scopes, &inline),
+            vec![("m1".to_owned(), "(edited)".to_owned())]
+        );
+
+        // Stopping at the start of "(edited)" with 0 bytes selected omits trailing space.
+        let mut before_tag = Selection::caret(Pos::new(0, 0));
+        before_tag.extend_to(Pos::new(1, 0));
+        assert_eq!(
+            before_tag.scoped_pieces(&paras, &scopes, &inline),
+            vec![("m1".to_owned(), "edited body".to_owned())]
+        );
+    }
+
+    #[test]
+    fn triple_click_takes_edited_suffix_with_its_paragraph() {
+        let paras = ["edited body", "(edited)", "next message"];
+        let scopes = ["m1", "m1", "m2"];
+        let inline = [false, true, false];
+
+        let s = Selection::paragraph_inline(&paras, &inline, Pos::new(0, 3));
+        assert_eq!(
+            s.scoped_pieces(&paras, &scopes, &inline),
+            vec![("m1".to_owned(), "edited body (edited)".to_owned())]
+        );
+        let from_tag = Selection::paragraph_inline(&paras, &inline, Pos::new(1, 3));
+        assert_eq!(
+            from_tag.scoped_pieces(&paras, &scopes, &inline),
+            vec![("m1".to_owned(), "edited body (edited)".to_owned())]
+        );
+    }
+
+    #[test]
+    fn multi_paragraph_and_block_edited_messages_join_correctly() {
+        let paras = ["first", "second", "(edited)"];
+        let scopes = ["m1", "m1", "m1"];
+        let inline = [false, false, true];
+        let mut s = Selection::caret(Pos::new(0, 0));
+        s.extend_to(Pos::new(2, 8));
+        assert_eq!(
+            s.scoped_pieces(&paras, &scopes, &inline),
+            vec![("m1".to_owned(), "first\nsecond (edited)".to_owned())]
+        );
+
+        // When "(edited)" is its own block (e.g. after a code block), it stays on a new line.
+        let block_inline = [false, false, false];
+        assert_eq!(
+            s.scoped_pieces(&paras, &scopes, &block_inline),
+            vec![("m1".to_owned(), "first\nsecond\n(edited)".to_owned())]
+        );
     }
 }

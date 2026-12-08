@@ -12,7 +12,7 @@ use std::cell::RefCell;
 use gpui::{
     App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
     InspectorElementId, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, SharedString, StyledText, TextLayout, Window, canvas, point, prelude::*, size,
+    Pixels, SharedString, StyledText, TextLayout, Window, canvas, point, prelude::*, px, size,
 };
 
 use crate::theme;
@@ -24,6 +24,7 @@ struct Entry {
     text: SharedString,
     layout: TextLayout,
     hitbox: Hitbox,
+    inline: bool,
 }
 
 struct Active {
@@ -32,6 +33,7 @@ struct Active {
     /// The group's paragraphs when the selection last changed, and the scope (message) of each.
     texts: Vec<String>,
     scopes: Vec<SharedString>,
+    inlines: Vec<bool>,
 }
 
 #[derive(Default)]
@@ -61,23 +63,26 @@ pub fn selected_pieces() -> Option<Vec<(String, String)>> {
     STATE.with(|s| {
         let s = s.borrow();
         let active = s.active.as_ref().filter(|a| a.non_empty())?;
-        let mut out: Vec<(String, Vec<String>)> = Vec::new();
-        for (para, text) in active.selection.slices(&refs(&active.texts)) {
-            let scope = active
-                .scopes
-                .get(para)
-                .map(|s| s.to_string())
-                .unwrap_or_default();
-            match out.last_mut() {
-                Some((last, lines)) if *last == scope => lines.push(text),
-                _ => out.push((scope, vec![text])),
-            }
-        }
-        Some(
-            out.into_iter()
-                .map(|(scope, lines)| (scope, lines.join("\n")))
-                .collect(),
-        )
+        let scopes: Vec<&str> = active.scopes.iter().map(|s| s.as_ref()).collect();
+        Some(active.selection.scoped_pieces(&refs(&active.texts), &scopes, &active.inlines))
+    })
+}
+
+/// Whether the `"(edited)"` tag of `scope` currently carries a non-empty selection highlight.
+pub fn edited_selected(scope: &str) -> bool {
+    STATE.with(|s| {
+        let s = s.borrow();
+        let Some(active) = s.active.as_ref().filter(|a| a.group == group_of(scope)) else {
+            return false;
+        };
+        let texts = refs(&active.texts);
+        active
+            .scopes
+            .iter()
+            .enumerate()
+            .rev()
+            .find(|(i, sc)| sc.as_str() == scope && active.texts[*i] == "(edited)")
+            .is_some_and(|(i, _)| active.selection.range_in(&texts, i).is_some())
     })
 }
 
@@ -134,6 +139,7 @@ fn register(
     text: &SharedString,
     layout: &TextLayout,
     hitbox: Hitbox,
+    inline: bool,
 ) -> Option<std::ops::Range<usize>> {
     STATE.with(|s| {
         let mut s = s.borrow_mut();
@@ -144,6 +150,7 @@ fn register(
             text: text.clone(),
             layout: layout.clone(),
             hitbox,
+            inline,
         });
         let active = s.active.as_ref().filter(|a| a.group == group)?;
         // This paragraph is the `within`-th of its message: found by that, not by its place in the
@@ -159,9 +166,14 @@ fn register(
     })
 }
 
+/// The selection's highlight colour as `0xRRGGBBAA`.
+pub fn highlight_tint() -> u32 {
+    theme::alpha(theme::accent(), 0x59)
+}
+
 /// The selection's tint under the text.
 fn tint() -> gpui::Hsla {
-    crate::message::hsla_alpha(theme::alpha(theme::accent(), 0x59))
+    crate::message::hsla_alpha(highlight_tint())
 }
 
 /// Paints the highlight of `range` of the paragraph laid out in `layout`.
@@ -197,6 +209,7 @@ pub struct Part {
     scope: SharedString,
     text: SharedString,
     hitbox: Option<Hitbox>,
+    inline: bool,
 }
 
 impl Part {
@@ -205,6 +218,14 @@ impl Part {
             scope: SharedString::from(scope.to_owned()),
             text: text.clone(),
             hitbox: None,
+            inline: false,
+        }
+    }
+
+    pub fn inline(scope: &str, text: &SharedString) -> Self {
+        Self {
+            inline: true,
+            ..Self::new(scope, text)
         }
     }
 
@@ -222,7 +243,7 @@ impl Part {
         if layout.index_for_position(window.mouse_position()).is_ok() {
             window.set_cursor_style(gpui::CursorStyle::IBeam, &hitbox);
         }
-        if let Some(range) = register(&self.scope, &self.text, layout, hitbox) {
+        if let Some(range) = register(&self.scope, &self.text, layout, hitbox, self.inline) {
             paint_highlight(window, layout, range);
         }
     }
@@ -238,6 +259,14 @@ impl SelectableText {
     pub fn new(scope: &str, source: &SharedString, text: StyledText) -> Self {
         Self {
             part: Part::new(scope, source),
+            text,
+        }
+    }
+
+    /// An inline suffix (such as `"(edited)"`) joined to the preceding text with a space.
+    pub fn inline(scope: &str, source: &SharedString, text: StyledText) -> Self {
+        Self {
+            part: Part::inline(scope, source),
             text,
         }
     }
@@ -310,29 +339,75 @@ fn root_focus(window: &mut Window, cx: &App) {
     }
 }
 
+fn same_line(prev: &Entry, curr: &Entry) -> bool {
+    curr.inline
+        && curr.layout.bounds().top() < prev.layout.bounds().bottom()
+        && curr.layout.bounds().left() >= prev.layout.bounds().right() - px(1.0)
+}
+
 /// The byte position the pointer is at in the paragraphs of a group (every message of the timeline): in the one
 /// it is over, else the nearest above or below.
 fn position_in(entries: &[(usize, &Entry)], at: gpui::Point<Pixels>) -> Option<Pos> {
-    let (first, last) = (entries.first()?, entries.last()?);
+    if entries.is_empty() {
+        return None;
+    }
     let top = |e: &Entry| e.layout.bounds().top();
     let bottom = |e: &Entry| e.layout.bounds().bottom();
-    if at.y < top(first.1) {
+
+    // Group entries sitting on the same visual line (e.g. a body and its inline "(edited)" tag)
+    // into horizontal bands so dragging left/right across them hits the right entry.
+    let mut bands: Vec<(usize, usize, Pixels, Pixels)> = Vec::new();
+    let mut start = 0;
+    while start < entries.len() {
+        let mut end = start + 1;
+        let mut band_top = top(entries[start].1);
+        let mut band_bottom = bottom(entries[start].1);
+        while end < entries.len() && same_line(entries[end - 1].1, entries[end].1) {
+            band_top = band_top.min(top(entries[end].1));
+            band_bottom = band_bottom.max(bottom(entries[end].1));
+            end += 1;
+        }
+        bands.push((start, end, band_top, band_bottom));
+        start = end;
+    }
+
+    let first_band = bands.first()?;
+    let last_band = bands.last()?;
+    if at.y < first_band.2 {
         return Some(Pos::new(0, 0));
     }
-    if at.y > bottom(last.1) {
-        return Some(Pos::new(entries.len() - 1, last.1.text.len()));
+    if at.y > last_band.3 {
+        let last = entries.len() - 1;
+        return Some(Pos::new(last, entries[last].1.text.len()));
     }
-    let n = entries
+
+    let &(b_start, b_end, b_top, _) = bands
         .iter()
-        .position(|(_, e)| at.y <= bottom(e))
-        .unwrap_or(entries.len() - 1);
-    let e = entries[n].1;
-    if at.y < top(e) {
-        return Some(Pos::new(n, 0));
+        .find(|(_, _, _, b_bottom)| at.y <= *b_bottom)
+        .unwrap_or(last_band);
+    if at.y < b_top {
+        return Some(Pos::new(b_start, 0));
     }
+
+    let n = (b_start..b_end)
+        .rfind(|&i| at.x >= entries[i].1.layout.bounds().left())
+        .unwrap_or(b_start);
+    let e = entries[n].1;
+    let probe = if b_end - b_start > 1 {
+        let e_top = top(e);
+        let e_bottom = bottom(e);
+        let y = if e_bottom > e_top + px(1.0) {
+            at.y.clamp(e_top + px(0.5), e_bottom - px(0.5))
+        } else {
+            e_top
+        };
+        point(at.x, y)
+    } else {
+        at
+    };
     Some(Pos::new(
         n,
-        e.layout.index_for_position(at).unwrap_or_else(|x| x),
+        e.layout.index_for_position(probe).unwrap_or_else(|x| x),
     ))
 }
 
@@ -355,6 +430,7 @@ fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
             .unwrap_or_else(|x| x);
         let at = Pos::new(index, offset);
         let texts: Vec<String> = entries.iter().map(|(_, e)| e.text.to_string()).collect();
+        let inlines: Vec<bool> = entries.iter().map(|(_, e)| e.inline).collect();
         let parts = refs(&texts);
         let existing = s
             .active
@@ -369,7 +445,7 @@ fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
             _ => match event.click_count {
                 0 | 1 => Selection::caret(at),
                 2 => Selection::word(&parts, at),
-                _ => Selection::paragraph(&parts, at),
+                _ => Selection::paragraph_inline(&parts, &inlines, at),
             },
         };
         let scopes = entries.iter().map(|(_, e)| e.scope.clone()).collect();
@@ -378,6 +454,7 @@ fn press(event: &MouseDownEvent, window: &mut Window, cx: &mut App) {
             selection,
             texts,
             scopes,
+            inlines,
         });
         s.dragging = true;
         true
