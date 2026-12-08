@@ -2162,6 +2162,7 @@ impl Render for SettingsView {
             .id("settings-page")
             .flex_1()
             .min_w_0()
+            .max_w(px(1120.0))
             .h_full()
             .flex()
             .flex_col()
@@ -2182,6 +2183,12 @@ impl Render for SettingsView {
             .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
                 self.scroll.clone(),
             )));
+        let content_area = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .justify_center()
+            .child(content);
         let this = cx.entity();
         let close_button = crate::dialogs::modal_close(move |_, _, cx| {
             this.update(cx, |this, cx| this.close(cx))
@@ -2200,16 +2207,15 @@ impl Render for SettingsView {
             }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .flex()
-            .w(relative(0.7))
-            .h(relative(0.8))
-            .max_h(px(760.0))
+            .w_full()
+            .h_full()
             .overflow_hidden()
             .rounded(px(theme::RADIUS_XL))
             .bg(theme::solid_chat())
             .relative()
             .shadow_lg()
             .child(nav)
-            .child(content)
+            .child(content_area)
             .child(close_button)
             .e2e("div", "settings")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
@@ -2218,6 +2224,7 @@ impl Render for SettingsView {
             .top_0()
             .left_0()
             .size_full()
+            .p(px(24.0))
             .flex()
             .items_center()
             .justify_center()
