@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -165,6 +166,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     val scrollFocus = androidx.compose.ui.platform.LocalFocusManager.current
     val scrollKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val scrollView = androidx.compose.ui.platform.LocalView.current
+    // Scrolling towards older takes the focus off the box and onto the list (what puts the keyboard away for good, #526).
+    val timelineFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val editing by model.editing.collectAsState()
     var info by remember(room.id) { mutableStateOf(false) }
     var searching by remember(room.id) { mutableStateOf(false) }
@@ -296,8 +299,25 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 isDm = isDm,
                 onPull = { if (boxEmpty) pulled = true },
                 // Starting to scroll towards older messages puts the keyboard away, for more of the conversation (#526); a draft stays, and the button row stays hidden while it does (#550).
-                onScrollOlder = { dev.morpheus.app.AppState.olderScrolls++; androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()); scrollKeyboard?.hide(); scrollFocus.clearFocus() },
+                onScrollOlder = {
+                    dev.morpheus.app.AppState.olderScrolls++
+                    // Focus goes first (a hide asked of a box that just took the focus can be undone by the IME session it opened),
+                    // then the keyboard by every route (the IME manager's is the one that always takes it down), and once more on the
+                    // next frame in case its show was still on its way.
+                    scrollFocus.clearFocus(force = true)
+                    runCatching { timelineFocus.requestFocus() }
+                    val insets = androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)
+                    insets?.hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+                    scrollKeyboard?.hide()
+                    val imm = scrollView.context.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+                    imm?.hideSoftInputFromWindow(scrollView.windowToken, 0)
+                    scrollView.post {
+                        insets?.hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+                        imm?.hideSoftInputFromWindow(scrollView.windowToken, 0)
+                    }
+                },
                 listTag = if (threadRoot == null) "timeline" else "thread-timeline",
+                focus = timelineFocus,
             )
             }
             typingLine?.let {
@@ -404,6 +424,7 @@ private fun Timeline(
     isDm: Boolean,
     onScrollOlder: () -> Unit = {},
     listTag: String = "timeline",
+    focus: androidx.compose.ui.focus.FocusRequester,
 ) {
     val state = rememberLazyListState()
     // The start of a scroll towards older messages (the first item of this bottom-up list moves away from the newest), once per gesture.
@@ -494,7 +515,7 @@ private fun Timeline(
     // Nothing yet: placeholders where the messages will be.
     if (rows.isEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(bottom = Space.lg)) { SkeletonRows(7) }
     LazyColumn(
-        Modifier.stretch(state).fillMaxSize().nestedScroll(pullDown).testTag(listTag),
+        Modifier.stretch(state).fillMaxSize().nestedScroll(pullDown).focusRequester(focus).focusable().testTag(listTag),
         state = state,
         reverseLayout = true,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.md, top = Space.sm),
