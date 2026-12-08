@@ -31,6 +31,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.testTag
@@ -154,7 +157,19 @@ private fun RootContent(model: AppModel) {
                                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onGloballyPositioned { dev.morpheus.app.AppState.slide(0, it.positionInWindow().x) }) {
                                     // The pushed screens stay over the signed-in screen, which stays composed under them (#657): swiping back or Back
                                     // reveals it already sitting still, without re-animating You or resetting list scroll.
-                                    Box(Modifier.fillMaxSize().then(if (pushed) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier)) {
+                                    Box(
+                                        Modifier.fillMaxSize().then(
+                                            if (pushed) Modifier
+                                                .focusProperties { canFocus = false }
+                                                // A pushed screen owns the keyboard too (#843): a hardware Enter or Space meant for it
+                                                // must not press a row of the lists left focused under it. The Settings search's own
+                                                // Enter left the sign-out row (or the account row) focused as the field closed, and the
+                                                // key opened that row's dialog over Settings, so Back met the dialog and the page stayed.
+                                                .onPreviewKeyEvent { event -> event.key.pressesARow }
+                                                .clearAndSetSemantics { }
+                                            else Modifier,
+                                        ),
+                                    ) {
                                         SignedInScreen(model, signedIn, restoring = restoring) { model.open(it) }
                                     }
                                     // A pushed screen goes back with a swipe either way (#507).
@@ -230,3 +245,7 @@ private fun RootContent(model: AppModel) {
         } }
     }
 }
+
+/** Whether the key presses the focused row: the keys a clickable row takes as a click (Compose's clickable keys). */
+private val Key.pressesARow: Boolean
+    get() = this == Key.Enter || this == Key.NumPadEnter || this == Key.DirectionCenter || this == Key.Spacebar
