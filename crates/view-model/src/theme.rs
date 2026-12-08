@@ -4,6 +4,9 @@
 
 use crate::settings::Theme;
 
+/// Height of the one-line room state event, shared with the native timeline.
+pub const STATE_ROW_HEIGHT: f32 = 19.0;
+
 /// Every colour token a screen draws with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Palette {

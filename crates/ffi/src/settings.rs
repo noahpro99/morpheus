@@ -92,6 +92,12 @@ pub fn on_colour(rgb: u32) -> u32 {
     theme::on_colour(rgb)
 }
 
+/// Height of the one-line room state event, in dp.
+#[uniffi::export]
+pub fn state_row_height() -> f32 {
+    theme::STATE_ROW_HEIGHT
+}
+
 fn palette_item(p: &Palette) -> PaletteItem {
     let m = p.material();
     let accent = theme::readable_on(p.accent, p.bg_chat);
