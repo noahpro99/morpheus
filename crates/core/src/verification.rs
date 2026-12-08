@@ -600,39 +600,56 @@ impl Session {
             let own_user_id = client.user_id().ok_or(Error::NoSession)?.to_owned();
             let current_device_id = client.device_id().map(ToOwned::to_owned);
 
-            // The names the server has: the crypto store learns a device's name
-            // from a key query, and a query that ran before this device's keys
-            // were uploaded (right after signing in) leaves this device without one.
-            let server_names: HashMap<OwnedDeviceId, String> = client
-                .devices()
-                .await
-                .map(|response| {
-                    response
-                        .devices
-                        .into_iter()
-                        .filter_map(|device| Some((device.device_id, device.display_name?)))
-                        .collect()
-                })
-                .unwrap_or_default();
+            // The account's sessions as the server lists them: a device that has not
+            // published encryption keys yet (or a client that does not) is still signed
+            // in, and a list that left it out would hide a device to sign out.
+            let server = client.devices().await.map(|response| response.devices);
+            // What the crypto store knows of them: their verification, and the name a
+            // key query learned when the server has none.
+            let crypto = client.encryption().get_user_devices(&own_user_id).await.ok();
 
-            let devices = client.encryption().get_user_devices(&own_user_id).await?;
-            let mut list: Vec<Device> = devices
-                .devices()
-                .map(|device| {
-                    let is_current = current_device_id.as_deref() == Some(device.device_id());
-                    Device {
-                        id: device.device_id().to_owned(),
-                        name: device
-                            .display_name()
-                            .map(ToOwned::to_owned)
-                            .or_else(|| server_names.get(device.device_id()).cloned())
-                            .filter(|name| !name.is_empty())
-                            .unwrap_or_else(|| device.device_id().to_string()),
-                        verified: device.is_verified(),
-                        is_current,
-                    }
-                })
-                .collect();
+            let mut list: Vec<Device> = match &server {
+                Ok(devices) => devices
+                    .iter()
+                    .map(|device| {
+                        let known = crypto
+                            .as_ref()
+                            .and_then(|crypto| crypto.get(&device.device_id));
+                        Device {
+                            id: device.device_id.clone(),
+                            name: known
+                                .as_ref()
+                                .and_then(|known| known.display_name().map(ToOwned::to_owned))
+                                .or_else(|| device.display_name.clone())
+                                .filter(|name| !name.is_empty())
+                                .unwrap_or_else(|| device.device_id.to_string()),
+                            verified: known.is_some_and(|known| known.is_verified()),
+                            is_current: current_device_id.as_deref() == Some(&*device.device_id),
+                        }
+                    })
+                    .collect(),
+                // Offline: the crypto store's devices are all there is to show.
+                Err(_) => match &crypto {
+                    Some(crypto) => crypto
+                        .devices()
+                        .map(|device| {
+                            let is_current =
+                                current_device_id.as_deref() == Some(device.device_id());
+                            Device {
+                                id: device.device_id().to_owned(),
+                                name: device
+                                    .display_name()
+                                    .map(ToOwned::to_owned)
+                                    .filter(|name| !name.is_empty())
+                                    .unwrap_or_else(|| device.device_id().to_string()),
+                                verified: device.is_verified(),
+                                is_current,
+                            }
+                        })
+                        .collect(),
+                    None => Vec::new(),
+                },
+            };
             list.sort_by(|a, b| {
                 b.is_current
                     .cmp(&a.is_current)
