@@ -62,6 +62,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.positionInWindow
@@ -412,6 +413,9 @@ fun ModalBottomSheet(
     val dragOffset = remember { Animatable(0f) }
     val predictiveBackOffset = remember { Animatable(0f) }
     var sheetHeight by remember { mutableFloatStateOf(0f) }
+    // The sheet's window: the back preview runs from the sheet's top to the window's bottom edge (#822).
+    var containerHeight by remember { mutableFloatStateOf(0f) }
+    val travelFrom: (Float) -> Float = { top -> ((if (containerHeight > 0f) containerHeight else sheetHeight) - top).coerceAtLeast(1f) }
     val density = LocalDensity.current
     val context = LocalContext.current
     val touchSlop = remember(density) { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
@@ -436,7 +440,7 @@ fun ModalBottomSheet(
     }
 
     val sheetTop = runCatching { sheetState.requireOffset() }.getOrDefault(0f)
-    val backTarget = (sheetHeight - sheetTop).coerceAtLeast(1f)
+    val backTarget = travelFrom(sheetTop)
     val dragFraction = if (sheetHeight > 0f) (dragOffset.value / sheetHeight).coerceIn(0f, 1f) else 0f
     val backFraction = if (sheetHeight > 0f && backTarget > 0f) (predictiveBackOffset.value / backTarget).coerceIn(0f, 1f) else 0f
     val totalFraction = (dragFraction + backFraction).coerceIn(0f, 1f)
@@ -452,6 +456,7 @@ fun ModalBottomSheet(
             .offset { IntOffset(0, (dragOffset.value + predictiveBackOffset.value).roundToInt()) }
             .onGloballyPositioned { coordinates ->
                 sheetHeight = coordinates.size.height.toFloat()
+                containerHeight = coordinates.findRootCoordinates().size.height.toFloat()
             }
             .then(modifier),
         sheetState = sheetState,
@@ -473,17 +478,17 @@ fun ModalBottomSheet(
         PredictiveBackHandler(enabled = properties.shouldDismissOnBackPress) { progress: kotlinx.coroutines.flow.Flow<BackEventCompat> ->
             try {
                 progress.collect { backEvent ->
-                    // The preview tracks the gesture across the whole remaining travel to
-                    // off-screen (#822): a cap part-way down parks the sheet at half-open for
-                    // the rest of the swipe, until the finger lifts.
+                    // The preview tracks the gesture across the whole travel off the window
+                    // (#822): a cap part-way down parks the sheet at half-open for the rest of
+                    // the swipe, until the finger lifts.
                     val top = runCatching { sheetState.requireOffset() }.getOrDefault(0f)
-                    predictiveBackOffset.snapTo(backEvent.progress * (sheetHeight - top).coerceAtLeast(1f))
+                    predictiveBackOffset.snapTo(backEvent.progress * travelFrom(top))
                 }
                 if (dismissHaptic) {
                     (context as? android.app.Activity)?.window?.decorView?.let { Haptics.commit(it) }
                 }
                 val currentTop = runCatching { sheetState.requireOffset() }.getOrDefault(0f)
-                val targetOffset = (sheetHeight - currentTop).coerceAtLeast(1f)
+                val targetOffset = travelFrom(currentTop)
                 val remaining = (targetOffset - predictiveBackOffset.value).coerceAtLeast(0f)
                 val spec = if (predictiveBackOffset.value > 0f) {
                     Motion.release<Float>(remaining, 1200f)
