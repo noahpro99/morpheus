@@ -1594,6 +1594,80 @@ fn body_el(
     }
 }
 
+/// Whether `trailing` px of receipt faces fit after the last line of this message's text at `width` px, without
+/// covering it. `None` when the message has no text body (its faces stay in the corner over no text).
+/// The last line is shaped at `width - indent`, exactly as the body lays it out, so a line that fills the width
+/// cannot share it with the faces.
+pub fn faces_fit_after_text(row: &MessageRow, width: f32, trailing: f32, window: &Window) -> Option<bool> {
+    let base = match &row.message.kind {
+        MessageKind::Text { .. } => Base {
+            color: theme::text(),
+            italic: false,
+        },
+        MessageKind::Notice { .. } => Base {
+            color: theme::text_muted(),
+            italic: false,
+        },
+        MessageKind::Emote { .. } => Base {
+            color: theme::text(),
+            italic: true,
+        },
+        _ => return None,
+    };
+    let (para, indent) = last_text_block(&row.blocks, 0.0)?;
+    if para.text.trim().is_empty() {
+        return Some(true);
+    }
+    // A custom emoji is a picture in a wrapping row, not shaped text: keep the faces out of its way.
+    if !para.emotes().is_empty() {
+        return Some(false);
+    }
+    let style = window.text_style();
+    let font_size = style.font_size.to_pixels(window.rem_size());
+    let runs = runs(&para, base);
+    let wrap = (width - indent).max(1.0);
+    let lines = window
+        .text_system()
+        .shape_text(SharedString::from(para.text), font_size, &runs, Some(px(wrap)), None)
+        .ok()?;
+    let last = lines.last()?;
+    // `shape_text` gives one wrapped line per paragraph, whose `width()` is the wrap width once it wraps: the last
+    // *visual* line starts at the last wrap boundary (its glyph's x), not at the paragraph's first line.
+    let start = last
+        .wrap_boundaries
+        .last()
+        .map(|b| last.unwrapped_layout.runs[b.run_ix].glyphs[b.glyph_ix].position.x)
+        .unwrap_or(px(0.0));
+    let line_width = last.unwrapped_layout.width - start;
+    Some(f32::from(line_width) + indent + trailing <= width)
+}
+
+/// The last piece of text the body draws, and the left indent it starts at.
+fn last_text_block(blocks: &[Block], indent: f32) -> Option<(Para, f32)> {
+    for block in blocks.iter().rev() {
+        match block {
+            Block::Para(para) => return Some((para.clone(), indent)),
+            Block::Pre(code) => {
+                return Some((
+                    Para {
+                        text: code.clone(),
+                        spans: Vec::new(),
+                    },
+                    indent + 12.0,
+                ));
+            }
+            Block::Quote(inner) => return last_text_block(inner, indent + 15.0),
+            Block::List { items, .. } => {
+                if let Some(item) = items.last() {
+                    return last_text_block(item, indent + 20.0);
+                }
+            }
+            Block::Rule => {}
+        }
+    }
+    None
+}
+
 /// The first lines of a long message, a fade, and the "Show more" bar.
 fn collapsed_el(
     body: impl IntoElement,
@@ -1902,6 +1976,7 @@ pub fn message_el(
     download: Option<&Download>,
     links: &LinkHandler,
     actions: Option<&ActionHandler>,
+    receipts_below: Option<AnyElement>,
 ) -> AnyElement {
     let m = &row.message;
     let event_id = match &m.id {
@@ -2191,6 +2266,9 @@ pub fn message_el(
         Some(editor) => main.child(editor),
         None => main.child(body_el(row, &m.unique_id, pics, download, links, actions)),
     };
+    if let Some(receipts) = receipts_below {
+        main = main.child(receipts);
+    }
     if let Some(card) = invite_embed(row, links) {
         main = main.child(card);
     }

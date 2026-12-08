@@ -217,7 +217,7 @@ impl Render for ThreadPanel {
                 .update(cx, |_, cx| cx.emit(ThreadEvent::Link(url)))
                 .ok();
         });
-        let root = message::message_el(&self.row, true, &pictures, None, &links, None);
+        let root = message::message_el(&self.row, true, &pictures, None, &links, None, None);
         let label = reply_count_label(&self.root);
         div()
             .flex()

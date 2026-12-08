@@ -1156,7 +1156,13 @@ impl TimelineView {
         }
     }
 
-    fn render_row(&mut self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+    fn render_row(
+        &mut self,
+        ix: usize,
+        window: &mut Window,
+        body_width: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let Some(row) = self.rows.get(ix).cloned() else {
             return div().into_any_element();
         };
@@ -1319,6 +1325,124 @@ impl TimelineView {
             }
             _ => {}
         }
+        // Who has read up to this message (#609). The faces never cover its text: when the last line leaves room for
+        // them they stay in the row at its bottom edge (no added height); otherwise they take their own line under it.
+        let seen_readers = self
+            .seen
+            .get(&row.message.unique_id)
+            .filter(|readers| !readers.is_empty())
+            .cloned();
+        let mut receipts_below = None;
+        let mut receipts_overlay = None;
+        if let Some(readers) = seen_readers {
+            let group = crate::view_model::read_receipts::group(&readers);
+            let visible_readers = group.visible.to_vec();
+            let overflow_label = crate::view_model::read_receipts::overflow_label(group.overflow);
+            let visible = visible_readers.len();
+            let mut faces_width = if visible == 0 {
+                0.0
+            } else {
+                READ_FACE + (visible as f32 - 1.0) * (READ_FACE - READ_FACE_OVERLAP)
+            };
+            if let Some(label) = &overflow_label {
+                faces_width += READ_FACE_OVERLAP + label.chars().count() as f32 * READ_FACE * 0.75 * 0.62;
+            }
+            let fits = if body_width > 100.0 {
+                message::faces_fit_after_text(&row, body_width, faces_width + 8.0, window).unwrap_or(true)
+            } else {
+                true
+            };
+
+            let mut avatars_el = gpui::div().flex().items_center();
+
+            for (i, user) in visible_readers.into_iter().enumerate() {
+                let user_str = user.as_str();
+                let (name, avatar_ref) = self.profiles.get(user_str).cloned().unwrap_or_default();
+                let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
+                let streamer_name = crate::streamer::name(&name_str);
+
+                let picture = avatar_ref
+                    .and_then(|m| self.picture_of(Some((user.clone(), None)), &m, (32, 32), cx));
+                let av = div()
+                    .size(gpui::px(READ_FACE))
+                    .rounded_full()
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(rgb(theme::bg_chat()))
+                    .child(crate::media::avatar(
+                        picture,
+                        &streamer_name,
+                        READ_FACE - 2.0 * READ_RING,
+                        None,
+                    ));
+
+                let av_div = if i > 0 { av.ml(gpui::px(-READ_FACE_OVERLAP)) } else { av };
+
+                avatars_el = avatars_el.child(av_div);
+            }
+
+            if let Some(label) = overflow_label {
+                avatars_el = avatars_el.child(
+                    gpui::div()
+                        .ml(gpui::px(READ_FACE_OVERLAP))
+                        .text_size(gpui::px(READ_FACE * 0.75))
+                        .text_color(gpui::rgb(theme::text_faint()))
+                        .child(label.clone())
+                        .e2e("span", "read-by-more")
+                        .text(label),
+                );
+            }
+
+            let all_names: Vec<String> = readers
+                .iter()
+                .map(|user| {
+                    let (name, _) = self
+                        .profiles
+                        .get(user.as_str())
+                        .cloned()
+                        .unwrap_or_default();
+                    let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
+                    crate::streamer::name(&name_str)
+                })
+                .collect();
+            let line = crate::view_model::read_receipts::seen_by_line(&all_names);
+
+            let faces = gpui::div()
+                .id(gpui::SharedString::from(format!(
+                    "read-by-{}",
+                    row.message.unique_id
+                )))
+                .flex()
+                .items_center()
+                .child(avatars_el)
+                .tip(line.clone())
+                .e2e("div", "read-by")
+                .text(line.clone())
+                .attr("data-seen-by", line.clone());
+
+            if fits {
+                // In the row at the message's bottom edge, without changing its height. Deferred so the next row
+                // never paints over them.
+                receipts_overlay = Some(gpui::deferred(
+                    gpui::div()
+                        .absolute()
+                        .right(gpui::px(theme::MESSAGE_PAD_X))
+                        .bottom(gpui::px(0.0))
+                        .child(faces),
+                ));
+            } else {
+                // Their own line under the text; the row grows only now.
+                receipts_below = Some(
+                    gpui::div()
+                        .w_full()
+                        .flex()
+                        .justify_end()
+                        .pt(gpui::px(2.0))
+                        .child(faces)
+                        .into_any_element(),
+                );
+            }
+        }
         let el = message::message_el(
             &row,
             show_header,
@@ -1326,102 +1450,15 @@ impl TimelineView {
             self.downloads.get(&row.message.unique_id),
             &self.links,
             Some(&self.actions),
+            receipts_below,
         );
-        // Who has read up to this message (#609), at its bottom edge.
-        let seen_readers = self
-            .seen
-            .get(&row.message.unique_id)
-            .filter(|readers| !readers.is_empty())
-            .cloned();
-        match seen_readers {
-            Some(readers) => {
-                let group = crate::view_model::read_receipts::group(&readers);
-                let visible_readers = group.visible.to_vec();
-                let overflow_label = crate::view_model::read_receipts::overflow_label(group.overflow);
-
-                let mut avatars_el = gpui::div().flex().items_center();
-
-                for (i, user) in visible_readers.into_iter().enumerate() {
-                    let user_str = user.as_str();
-                    let (name, avatar_ref) =
-                        self.profiles.get(user_str).cloned().unwrap_or_default();
-                    let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
-                    let streamer_name = crate::streamer::name(&name_str);
-
-                    let picture = avatar_ref.and_then(|m| {
-                        self.picture_of(Some((user.clone(), None)), &m, (32, 32), cx)
-                    });
-                    let av = div()
-                        .size(gpui::px(READ_FACE))
-                        .rounded_full()
-                        .overflow_hidden()
-                        .border_1()
-                        .border_color(rgb(theme::bg_chat()))
-                        .child(crate::media::avatar(
-                            picture,
-                            &streamer_name,
-                            READ_FACE - 2.0 * READ_RING,
-                            None,
-                        ));
-
-                    let av_div = if i > 0 { av.ml(gpui::px(-READ_FACE_OVERLAP)) } else { av };
-
-                    avatars_el = avatars_el.child(av_div);
-                }
-
-                if let Some(label) = overflow_label {
-                    avatars_el = avatars_el.child(
-                        gpui::div()
-                            .ml(gpui::px(READ_FACE_OVERLAP))
-                            .text_size(gpui::px(READ_FACE * 0.75))
-                            .text_color(gpui::rgb(theme::text_faint()))
-                            .child(label.clone())
-                            .e2e("span", "read-by-more")
-                            .text(label),
-                    );
-                }
-
-                let all_names: Vec<String> = readers
-                    .iter()
-                    .map(|user| {
-                        let (name, _) = self
-                            .profiles
-                            .get(user.as_str())
-                            .cloned()
-                            .unwrap_or_default();
-                        let name_str = name.unwrap_or_else(|| user.localpart().to_owned());
-                        crate::streamer::name(&name_str)
-                    })
-                    .collect();
-                let line = crate::view_model::read_receipts::seen_by_line(&all_names);
-
-                gpui::div()
-                    // The faces overlay the message's bottom edge without changing row height. Deferred so the next row never paints over them.
-                    .relative()
-                    .w_full()
-                    .child(el)
-                    .child(gpui::deferred(
-                        gpui::div()
-                            .absolute()
-                            .right(gpui::px(theme::MESSAGE_PAD_X))
-                            .bottom(gpui::px(0.0))
-                            .child(
-                                gpui::div()
-                                    .id(gpui::SharedString::from(format!(
-                                        "read-by-{}",
-                                        row.message.unique_id
-                                    )))
-                                    .flex()
-                                    .items_center()
-                                    .child(avatars_el)
-                                    .tip(line.clone())
-                                    .e2e("div", "read-by")
-                                    .text(line.clone())
-                                    .attr("data-seen-by", line.clone()),
-                            ),
-                    ))
-                    .into_any_element()
-            }
+        match receipts_overlay {
+            Some(overlay) => gpui::div()
+                .relative()
+                .w_full()
+                .child(el)
+                .child(overlay)
+                .into_any_element(),
             None => el,
         }
     }
@@ -1934,9 +1971,13 @@ impl Render for TimelineView {
             now.from_bottom > JUMP_THRESHOLD_PX
         };
         self.was_away = away;
+        // The message text's width (the timeline less the row's padding, avatar and gap), measured before the list
+        // borrows its state: read receipts compare it with their last line (#821).
+        let body_width = f32::from(self.list.viewport_bounds().size.width)
+            - (2.0 * theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP);
         let rows = list(
             self.list.clone(),
-            cx.processor(|this, ix, _window, cx| this.render_row(ix, cx)),
+            cx.processor(move |this, ix, window, cx| this.render_row(ix, window, body_width, cx)),
         )
         // Pinned to the timeline by its edges, not a percentage size: under a
         // flex-sized parent (the voice channel's chat panel in a big window)
