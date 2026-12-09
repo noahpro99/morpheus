@@ -225,6 +225,40 @@ class TestBridge(private val app: Application) {
             }
             out
         }
+        "sample_all" -> {
+            // Every drawn node of the tree each 10 ms for `ms` (with an optional `swipe` under it), as {tag, text, pane, x, y, width, height}:
+            // a whole pane can then be compared with how it rests, frame by frame (#852).
+            request.optJSONObject("swipe")?.let { s ->
+                Thread {
+                    val via = s.optJSONArray("via")
+                    if (via != null) {
+                        val pts = (0 until via.length()).map { via.getJSONArray(it).let { p -> p.getDouble(0).toFloat() to p.getDouble(1).toFloat() } }
+                        swipePath(listOf(s.getDouble("x1").toFloat() to s.getDouble("y1").toFloat()) + pts + (s.getDouble("x2").toFloat() to s.getDouble("y2").toFloat()), s.getLong("ms"))
+                    } else swipe(s.getDouble("x1").toFloat(), s.getDouble("y1").toFloat(), s.getDouble("x2").toFloat(), s.getDouble("y2").toFloat(), s.getLong("ms"), false, 0)
+                }.start()
+            }
+            val until = SystemClock.uptimeMillis() + request.optLong("ms", 900)
+            val out = JSONArray()
+            while (SystemClock.uptimeMillis() < until) {
+                out.put(onMain {
+                    val row = JSONArray()
+                    for (node in nodes()) {
+                        val box = boxOf(node)
+                        // Only what is drawn: an empty box is a slot, not something a person can see change.
+                        if (box.width <= 0f || box.height <= 0f) continue
+                        row.put(JSONObject()
+                            .put("tag", node.config.getOrNull(SemanticsProperties.TestTag))
+                            .put("text", textOf(node))
+                            .put("pane", paneOf[node])
+                            .put("x", box.left.toDouble()).put("y", box.top.toDouble())
+                            .put("width", box.width.toDouble()).put("height", box.height.toDouble()))
+                    }
+                    row
+                })
+                Thread.sleep(10)
+            }
+            out
+        }
         "windows" -> onMain { JSONArray(windows().map { JSONObject().put("view", it.view.javaClass.name).put("over", it.over).put("modal", it.modal).put("w", it.view.width).put("h", it.view.height).put("x", it.dx).put("y", it.dy) }) }
         "haptics_reset" -> { AppState.hapticLog.clear(); true }
         "slide_reset" -> { AppState.slideLog.clear(); true }
@@ -234,6 +268,15 @@ class TestBridge(private val app: Application) {
         "older_delay" -> { AppState.olderDelayMs = request.getLong("ms"); true }
         "profile_delay" -> { AppState.profileDelayMs = request.getLong("ms"); true }
         "image_delay" -> { AppState.imageDelayMs = request.getLong("ms"); true }
+        // The e2e bridge answers a link's card with these words (after `ms`) instead of asking the homeserver, which the dev one cannot
+        // preview a local page for (#852); nothing is set outside a test, so the app asks as always.
+        "preview_fixture" -> {
+            AppState.previewSite = request.optString("site").ifEmpty { null }
+            AppState.previewTitle = request.optString("title").ifEmpty { null }
+            AppState.previewDescription = request.optString("description").ifEmpty { null }
+            AppState.previewDelayMs = request.optLong("ms", 0)
+            true
+        }
         "frames_reset" -> onMain { FrameWatch.reset(); true }
         "stages_reset" -> { AppState.stages.clear(); true }
         "warm" -> { AppState.warmEnabled = request.getBoolean("on"); true }
@@ -518,15 +561,26 @@ class TestBridge(private val app: Application) {
     /** Where each node's window is on the screen (the node's own bounds are in its window). */
     private val offsets = java.util.IdentityHashMap<SemanticsNode, IntArray>()
 
+    /** The pane a node is drawn in: `chat` (chat-page), `dms` or `servers` (the lists); null outside them (#852). */
+    private val paneOf = java.util.IdentityHashMap<SemanticsNode, String>()
+
     private fun nodes(): List<SemanticsNode> {
         val out = ArrayList<SemanticsNode>()
         offsets.clear()
-        fun walk(node: SemanticsNode, at: IntArray) {
+        paneOf.clear()
+        fun walk(node: SemanticsNode, at: IntArray, pane: String?) {
             out.add(node)
             offsets[node] = at
-            node.children.forEach { walk(it, at) }
+            val inside = when (node.config.getOrNull(SemanticsProperties.TestTag)) {
+                "chat-page" -> "chat"
+                "dms-pane" -> "dms"
+                "servers-pane" -> "servers"
+                else -> pane
+            }
+            if (inside != null) paneOf[node] = inside
+            node.children.forEach { walk(it, at, inside) }
         }
-        for (win in windows()) win.root.semanticsOwner.rootSemanticsNode.let { walk(it, intArrayOf(win.dx, win.dy)) }
+        for (win in windows()) win.root.semanticsOwner.rootSemanticsNode.let { walk(it, intArrayOf(win.dx, win.dy), null) }
         return out
     }
 
@@ -557,6 +611,7 @@ class TestBridge(private val app: Application) {
             .put("id", node.id)
             .put("tag", config.getOrNull(SemanticsProperties.TestTag) ?: if (config.getOrNull(SemanticsProperties.ContentDescription)?.firstOrNull() == "Close sheet") "sheet-scrim" else null)
             .put("text", textOf(node))
+            .put("pane", paneOf[node])
             .put("description", config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" "))
             .put("state", config.getOrNull(SemanticsProperties.StateDescription) ?: config.getOrNull(SemanticsProperties.ToggleableState)?.let { if (it == androidx.compose.ui.state.ToggleableState.On) "On" else "Off" } ?: config.getOrNull(SemanticsProperties.Selected)?.let { if (it) "On" else "Off" })
             .put("x", box.left).put("y", box.top)

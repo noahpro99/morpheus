@@ -113,7 +113,12 @@ class RoomModel(
     /** The card for a link, asked of the homeserver once. */
     suspend fun preview(url: String): uniffi.morpheus_ffi.PreviewCard? {
         if (cards.containsKey(url)) return cards[url]
-        val card = try { timeline?.linkPreview(url) } catch (_: Exception) { null }
+        // The e2e bridge stands in for the homeserver (the dev one cannot preview a local page), after a wait like a real fetch (#852).
+        val fixture = AppState.previewTitle?.let { title ->
+            if (AppState.previewDelayMs > 0) kotlinx.coroutines.delay(AppState.previewDelayMs)
+            uniffi.morpheus_ffi.PreviewCard(url, AppState.previewSite, title, AppState.previewDescription, null, null, null)
+        }
+        val card = try { fixture ?: timeline?.linkPreview(url) } catch (_: Exception) { null }
         cards[url] = card
         return card
     }
