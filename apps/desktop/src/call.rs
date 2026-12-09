@@ -591,6 +591,25 @@ impl Shell {
         eprintln!("morpheus-desktop: quitting: left the call");
     }
 
+    /// Leave the call before the interface is built again (Ctrl+R, #813):
+    /// the old shell is about to go, so hang up now — the membership's leave
+    /// and the media disconnect — rather than leave a membership nobody here
+    /// will ever clear.
+    pub fn leave_for_reload(&mut self, cx: &mut Context<Self>) {
+        if self.calls.state.is_none() {
+            return;
+        }
+        GENERATION.fetch_add(1, Ordering::SeqCst);
+        let call = self.calls.media.take();
+        let room = self.calls.state.take().map(|state| state.room_id);
+        self.calls.published = None;
+        let (Some(session), Some(room)) = (self.session.clone(), room) else {
+            return;
+        };
+        cx.spawn(async move |_, _| leave_media(&session, room, call).await)
+            .detach();
+    }
+
     /// Mute and deafen as asked, with the chime and what the call hears.
     pub fn set_voice(&mut self, next: VoiceFlags, cx: &mut Context<Self>) {
         let before = self.calls.voice;

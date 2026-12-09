@@ -300,6 +300,15 @@ impl Root {
             notify::spawn_notifier(session.clone(), || send_command(Command::Redraw));
             notify::spawn_ring_watcher(session.clone());
         }
+        // A call left behind by a crash or a kill has no session here to hang
+        // it up: clear this device's membership so nobody sees a ghost (#813).
+        let stale = session.leave_stale_calls();
+        cx.spawn(async move |_, _| {
+            if let Err(err) = stale.await {
+                eprintln!("morpheus-desktop: clearing stale call memberships: {err}");
+            }
+        })
+        .detach();
         self.show_shell(session, cx);
         for link in std::mem::take(&mut self.pending_links) {
             self.open_link(link, cx);
@@ -359,6 +368,11 @@ impl Root {
             return;
         };
         if matches!(event, shell::AccountEvent::Reload) {
+            // Ctrl+R during a call hangs up first: the old shell is about to
+            // go, and it is the only thing that could leave the call (#813).
+            if let Screen::Rooms(shell) = &self.screen {
+                shell.update(cx, |shell, cx| shell.leave_for_reload(cx));
+            }
             self.show_shell(session, cx);
             return;
         }
