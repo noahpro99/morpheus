@@ -72,6 +72,8 @@ pub struct Composer {
     members: Option<Vec<Member>>,
     fetching_members: bool,
     emoji_open: bool,
+    emoji_pressed_outside: bool,
+    emoji_pressed_on_button: bool,
     /// Put the caret in the box on the next frame (a window is needed).
     pending_focus: bool,
     /// Let go of the box on the next frame (vim mode's Esc).
@@ -169,6 +171,8 @@ impl Composer {
             members: None,
             fetching_members: false,
             emoji_open: false,
+            emoji_pressed_outside: false,
+            emoji_pressed_on_button: false,
             pending_focus: false,
             pending_blur: false,
             open_focus: false,
@@ -330,6 +334,27 @@ impl Composer {
     pub fn toggle_emoji(&mut self, cx: &mut Context<Self>) {
         if self.handle.is_some() {
             self.emoji_open = !self.emoji_open;
+            self.emoji_pressed_outside = false;
+            self.emoji_pressed_on_button = false;
+            if !self.emoji_open {
+                self.pending_focus = true;
+            }
+            cx.notify();
+        }
+    }
+
+    /// Whether the emoji panel is open.
+    pub fn emoji_open(&self) -> bool {
+        self.emoji_open
+    }
+
+    /// Closes the emoji panel and returns focus to the composer.
+    pub fn close_emoji(&mut self, cx: &mut Context<Self>) {
+        if self.emoji_open {
+            self.emoji_open = false;
+            self.emoji_pressed_outside = false;
+            self.emoji_pressed_on_button = false;
+            self.pending_focus = true;
             cx.notify();
         }
     }
@@ -572,7 +597,7 @@ impl Composer {
                 self.suggestions.clear();
                 self.sync_capture(cx);
             }
-            NavKey::Escape if self.emoji_open => self.emoji_open = false,
+            NavKey::Escape if self.emoji_open => self.close_emoji(cx),
             NavKey::Escape if self.state.mode.is_some() => self.cancel(cx),
             // Vim mode: Esc in normal mode with nothing to close lets go of
             // the box, to the keys that move through the messages.
@@ -1146,7 +1171,29 @@ impl Composer {
             .border_1()
             .border_color(rgba(theme::bg_selected()))
             .shadow_lg()
-            .occlude();
+            .occlude()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.emoji_pressed_outside = false;
+                    cx.stop_propagation();
+                }),
+            )
+            .on_mouse_down_out(cx.listener(|this, event: &gpui::MouseDownEvent, _, _| {
+                this.emoji_pressed_outside = event.button == MouseButton::Left;
+            }))
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if std::mem::take(&mut this.emoji_pressed_on_button) {
+                        this.emoji_pressed_outside = false;
+                        return;
+                    }
+                    if std::mem::take(&mut this.emoji_pressed_outside) {
+                        this.close_emoji(cx);
+                    }
+                }),
+            );
         // The custom emoji in reach first (a picture each, its shortcode on picking).
         for emote in self.emotes.clone() {
             let name = format!(":{}:", emote.shortcode);
@@ -1271,6 +1318,7 @@ fn tool_button(
     glyph: AnyElement,
     enabled: bool,
     on_click: impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static,
+    on_mouse_down: impl Fn(&gpui::MouseDownEvent, &mut Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
     let tagged = div()
         .id(id)
@@ -1285,7 +1333,10 @@ fn tool_button(
         .hover(|s| s.bg(rgba(theme::bg_hover())).text_color(rgb(theme::text())))
         .child(glyph)
         .on_click(on_click)
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+            on_mouse_down(event, window, cx);
+            cx.stop_propagation();
+        })
         .tip(title.to_owned())
         .e2e("button", classes)
         .attr("title", title)
@@ -1351,6 +1402,7 @@ impl Render for Composer {
             icon("plus", 18.0).into_any_element(),
             ready,
             cx.listener(|this, _, _, cx| this.pick_file(cx)),
+            |_, _, _| {},
         );
         let emoji = tool_button(
             "emoji",
@@ -1364,7 +1416,16 @@ impl Render for Composer {
             ready,
             cx.listener(|this, _, _, cx| {
                 this.emoji_open = !this.emoji_open;
+                this.emoji_pressed_on_button = false;
+                if !this.emoji_open {
+                    this.pending_focus = true;
+                }
                 cx.notify();
+            }),
+            cx.listener(|this, _, _, _| {
+                if this.emoji_open {
+                    this.emoji_pressed_on_button = true;
+                }
             }),
         );
 

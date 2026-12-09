@@ -45,6 +45,21 @@ impl Shell {
         room || thread
     }
 
+    fn close_composer_emoji(&self, cx: &mut gpui::App) -> bool {
+        let target = self
+            .thread
+            .iter()
+            .map(|(_, panel)| panel.read(cx).composer())
+            .chain(self.composer.iter().map(|(_, c)| c))
+            .find(|c| c.read(cx).emoji_open())
+            .cloned();
+        if let Some(composer) = target {
+            composer.update(cx, |c, cx| c.close_emoji(cx));
+            return true;
+        }
+        false
+    }
+
     /// Whether a message box (the room's or the thread's) takes Escape in
     /// vim mode, or Ctrl+R (as redo).
     fn vim_input_wants(&self, window: &Window, cx: &gpui::App, ctrl_r: bool) -> bool {
@@ -306,6 +321,10 @@ impl Shell {
                 if let Some(call) = self.ringing(crate::call::now_ms()).first().cloned() {
                     self.decline_ring(&call, cx);
                 }
+                return true;
+            }
+            // Escape closes an open composer emoji panel, returning focus to the box.
+            if !self.modal_open(cx) && !self.inbox_open && self.close_composer_emoji(cx) {
                 return true;
             }
             // Escape and the search, as in Discord: with results open it
