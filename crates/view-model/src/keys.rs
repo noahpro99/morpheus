@@ -181,6 +181,86 @@ pub fn recovery_offer(status: Option<&EncryptionStatus>, has_new_key: bool) -> R
     }
 }
 
+/// #837 round 3: one action the Security page's encryption section offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SecurityAction {
+    /// Confirm this device with another signed-in one (emoji).
+    Verify,
+    /// Type the recovery key saved when recovery was set up.
+    EnterKey,
+    /// Make a new recovery key (this device holds the account's secrets).
+    NewKey,
+    /// Start over: a new identity and recovery key, other devices verified again.
+    IdentityReset,
+    /// Turn on key backup for an account that has none.
+    SetUp,
+}
+
+/// What the Security page's encryption section offers under the status list,
+/// in the order it shows it. An unverified device cannot make a key that
+/// works, so it gets the three honest paths instead whatever the account's
+/// backup state; only a verified device on an account with no recovery at
+/// all is offered set up.
+pub fn security_actions(status: &EncryptionStatus) -> &'static [SecurityAction] {
+    use RecoveryAvailability::*;
+    use SecurityAction::*;
+    if status.recovery == Unknown {
+        return &[];
+    }
+    if !status.device_verified {
+        return &[Verify, EnterKey, IdentityReset];
+    }
+    match status.recovery {
+        Enabled => &[NewKey, IdentityReset],
+        NeedsKey => &[EnterKey, IdentityReset],
+        Disabled => &[SetUp],
+        Unknown => &[],
+    }
+}
+
+/// The labels and notes for the same actions, and the identity reset's
+/// confirm dialog: plain words for what each one does and costs.
+pub const UNVERIFIED_EXPLANATION: &str = "This device isn't verified yet, so it can't read your encrypted history or make a recovery key that works. Choose how to confirm it's yours:";
+pub const ACTION_VERIFY: &str = "Verify with another signed-in device";
+pub const ACTION_VERIFY_NOTE: &str = "The fastest way: your other device shows emoji, and you check they match.";
+pub const ACTION_ENTER_KEY: &str = "Enter your recovery key";
+pub const ACTION_ENTER_KEY_NOTE: &str = "The key you saved when recovery was set up unlocks your history here.";
+pub const ACTION_NEW_KEY: &str = "New recovery key";
+pub const ACTION_NEW_KEY_NOTE: &str = "Lost your recovery key? Make a new one here; the old one stops working.";
+pub const ACTION_IDENTITY_RESET: &str = "Identity reset";
+pub const ACTION_IDENTITY_RESET_NOTE: &str = "Start over with a new identity and a new recovery key: you'll need to verify your other devices again, and encrypted history this device can't already read may be unreadable.";
+pub const ACTION_SET_UP: &str = "Set up recovery";
+pub const ACTION_SET_UP_NOTE: &str = "Turn on key backup, so your encrypted history can be read on a new device.";
+pub const CONFIRM_IDENTITY_RESET_WARNING: &str = "This cannot be undone. Your encryption identity is thrown away and a new one is made, with a new recovery key: you'll need to verify your other devices again, and encrypted history that only the old backup held may be unreadable.";
+pub const CONFIRM_IDENTITY_RESET_BUTTON: &str = "Reset my identity";
+
+/// Every translatable string this module's constants hold (given to `t` from
+/// a constant, which the literal scan cannot see).
+pub fn translatable_labels() -> Vec<&'static str> {
+    vec![
+        UNVERIFIED_EXPLANATION,
+        ACTION_VERIFY,
+        ACTION_VERIFY_NOTE,
+        ACTION_ENTER_KEY,
+        ACTION_ENTER_KEY_NOTE,
+        ACTION_NEW_KEY,
+        ACTION_NEW_KEY_NOTE,
+        ACTION_IDENTITY_RESET,
+        ACTION_IDENTITY_RESET_NOTE,
+        ACTION_SET_UP,
+        ACTION_SET_UP_NOTE,
+        CONFIRM_IDENTITY_RESET_WARNING,
+        CONFIRM_IDENTITY_RESET_BUTTON,
+        RECOVERY_ACCEPTED,
+        RECOVERY_SAVE_NOTE,
+        RECOVERY_CHANGE_NOTE,
+        RECOVERY_RESET_NOTE,
+        CONFIRM_CHANGE_WARNING,
+        CONFIRM_RESET_WARNING,
+        RECOVERY_PLACEHOLDER,
+    ]
+}
+
 pub const RECOVERY_ACCEPTED: &str =
     "Recovery key accepted. Encrypted history will decrypt as keys arrive.";
 pub const RECOVERY_SAVE_NOTE: &str = "Save it somewhere safe, like a password manager. With it, any new device can read your encrypted history; without it, history is lost if you lose all your signed-in devices.";

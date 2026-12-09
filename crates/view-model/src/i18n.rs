@@ -248,6 +248,7 @@ pub fn dynamic_keys() -> Vec<&'static str> {
     keys.extend(crate::menu::translatable_labels());
     keys.extend(crate::settings::translatable_labels());
     keys.extend(crate::bridges::translatable_labels());
+    keys.extend(crate::keys::translatable_labels());
     keys.push(crate::release_notes::UNAVAILABLE);
     keys.extend(crate::diagnostics::translatable_labels());
     keys.extend(crate::toast::WHATS);
