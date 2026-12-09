@@ -43,7 +43,9 @@ set -euo pipefail
 linux=1
 [ "$(uname -s)" = "Linux" ] || linux=0
 
-run_user=${TMPDIR:-/tmp}/morpheus-private-audio
+# A short base in /tmp, never $TMPDIR: nested nix shells make $TMPDIR long, and the server's socket path (this dir +
+# /pipewire-0) must fit a Unix socket's 108 bytes ("File name too long" otherwise).
+run_user=/tmp/morpheus-pa-$(id -u)
 sink=morpheus-test-sink
 source_name=morpheus-test-source
 
