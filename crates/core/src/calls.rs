@@ -262,6 +262,72 @@ impl Session {
             Ok(())
         })
     }
+
+    /// Clear any call membership this device left behind (a crash, a kill, a
+    /// reload that did not say goodbye): at start the app has no call session,
+    /// so a membership under this device's name only shows a ghost — the others
+    /// see it in the call, and the app itself shows a call with no controls
+    /// (#813). Rooms where nothing was cleared are left out of the answer.
+    pub fn leave_stale_calls(&self) -> CoreFuture<Vec<OwnedRoomId>> {
+        let session = self.clone();
+        self.core.run(async move {
+            use matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState;
+            let client = session.client.clone();
+            let (Some(user_id), Some(device_id)) = (
+                client.user_id().map(ToOwned::to_owned),
+                client.device_id().map(ToOwned::to_owned),
+            ) else {
+                return Ok(Vec::new());
+            };
+            let mut cleared = Vec::new();
+            for room in client.joined_rooms() {
+                let Ok(events) = room.get_state_events(StateEventType::CallMember).await else {
+                    continue;
+                };
+                for raw in events {
+                    let RawAnySyncOrStrippedState::Sync(raw) = raw else {
+                        continue;
+                    };
+                    let Ok(event) = raw.deserialize_as::<Value>() else {
+                        continue;
+                    };
+                    let content = &event["content"];
+                    // Left memberships carry no device: only a live one is ours to clear.
+                    if event["sender"].as_str() != Some(user_id.as_str())
+                        || content.get("device_id").and_then(Value::as_str)
+                            != Some(device_id.as_str())
+                    {
+                        continue;
+                    }
+                    let state_key = event["state_key"]
+                        .as_str()
+                        .map(ToOwned::to_owned)
+                        .unwrap_or_else(|| {
+                            member_state_key(user_id.clone(), device_id.as_str())
+                                .as_ref()
+                                .to_owned()
+                        });
+                    let empty = serde_json::to_value(CallMemberEventContent::new_empty(None))
+                        .unwrap_or_default();
+                    match room
+                        .send_state_event_raw(
+                            &StateEventType::CallMember.to_string(),
+                            &state_key,
+                            empty,
+                        )
+                        .await
+                    {
+                        Ok(_) => cleared.push(room.room_id().to_owned()),
+                        Err(err) => debug!(%err, "call: could not clear a stale membership"),
+                    }
+                }
+            }
+            if !cleared.is_empty() {
+                info!(rooms = cleared.len(), "call: cleared memberships this device left behind");
+            }
+            Ok(cleared)
+        })
+    }
 }
 
 /// Element Call's state key: `_@user:server_DEVICE_m.call`.
