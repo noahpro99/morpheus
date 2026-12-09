@@ -155,11 +155,12 @@ fun PushSetupSheet(model: AppModel, onDismiss: () -> Unit, modifier: Modifier = 
     var showOthers by remember { mutableStateOf(false) }
     // Someone came back from installing a push app: stop warning once one is installed.
     LaunchedEffect(Unit) { model.refreshPushSetup() }
+    LaunchedEffect(showOthers) { if (showOthers) sheetState.expand() }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.testTag("push-setup-sheet"),
+        modifier = modifier,
     ) {
         val scroll = rememberScrollState()
         Column(
@@ -168,7 +169,8 @@ fun PushSetupSheet(model: AppModel, onDismiss: () -> Unit, modifier: Modifier = 
                 .fillMaxWidth()
                 .verticalScroll(scroll)
                 .padding(horizontal = Space.lg)
-                .padding(bottom = Space.lg),
+                .padding(bottom = Space.lg)
+                .testTag("push-setup-sheet"),
             verticalArrangement = Arrangement.spacedBy(Space.md),
         ) {
             // Header.
