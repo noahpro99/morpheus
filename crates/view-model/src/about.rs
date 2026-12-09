@@ -6,6 +6,23 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The Morpheus community space (the link morpheuschat.org uses): the Help page's "Get help" button opens it in the app (#795).
 pub const HELP_SPACE_LINK: &str = "https://matrix.to/#/!EGhOl0Z36LRifhxeD23Fej5nlZNuS3bJm1u654NkWdc?via=matrix.org";
 
+/// The link opened by the Help page's "Get help" button.
+/// In debug builds, `MORPHEUS_HELP_SPACE` (read once) overrides [`HELP_SPACE_LINK`] for tests.
+pub fn help_space_link() -> &'static str {
+    #[cfg(debug_assertions)]
+    {
+        static OVERRIDE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+        if let Some(link) = OVERRIDE.get_or_init(|| {
+            std::env::var("MORPHEUS_HELP_SPACE")
+                .ok()
+                .filter(|s| !s.is_empty())
+        }) {
+            return link.as_str();
+        }
+    }
+    HELP_SPACE_LINK
+}
+
 /// The projects a user would recognise, ahead of the full crate list.
 pub const HEADLINERS: [(&str, &str); 5] = [
     (

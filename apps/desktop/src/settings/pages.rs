@@ -1311,7 +1311,7 @@ impl SettingsView {
             .child(icon("message-circle", 16.0).text_color(rgb(theme::on_accent_solid())))
             .child(t("Get help"))
             .on_click(cx.listener(|_, _, _, cx| {
-                cx.emit(super::LinkClicked(crate::view_model::about::HELP_SPACE_LINK.to_owned()));
+                cx.emit(super::LinkClicked(crate::view_model::about::help_space_link().to_owned()));
             }))
             .e2e("button", "primary help-get-help")
             .text(t("Get help"));
