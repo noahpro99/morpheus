@@ -14,8 +14,12 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -299,7 +303,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 isDm = isDm,
                 onPull = { if (boxEmpty) pulled = true },
                 // Starting to scroll towards older messages puts the keyboard away, for more of the conversation (#526); a draft stays, and the button row stays hidden while it does (#550).
-                onScrollOlder = { dev.morpheus.app.AppState.olderScrolls++; androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()); scrollKeyboard?.hide(); scrollFocus.clearFocus() },
+                onScrollOlder = { pulled = false; dev.morpheus.app.AppState.olderScrolls++; androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()); scrollKeyboard?.hide() },
                 listTag = if (threadRoot == null) "timeline" else "thread-timeline",
             )
             }
@@ -409,6 +413,13 @@ private fun Timeline(
     listTag: String = "timeline",
 ) {
     val state = rememberLazyListState()
+    // When scrolling towards older messages puts the keyboard away (#849), the timeline keeps the space the keyboard took as
+    // scrollable bottom padding so messages on screen stay put; once scrolled off-screen (or back at the newest), it is gone for good.
+    val densityObj = androidx.compose.ui.platform.LocalDensity.current
+    val imePx = (androidx.compose.foundation.layout.WindowInsets.ime.getBottom(densityObj) -
+        androidx.compose.foundation.layout.WindowInsets.systemBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout).getBottom(densityObj)).coerceAtLeast(0)
+    val currentImePx by androidx.compose.runtime.rememberUpdatedState(imePx)
+    val imeSpace = remember { KeyboardSpaceHolder() }
     // The start of a scroll towards older messages (the first item of this bottom-up list moves away from the newest), once per gesture.
     val older by androidx.compose.runtime.rememberUpdatedState(onScrollOlder)
     LaunchedEffect(state) {
@@ -418,7 +429,48 @@ private fun Timeline(
             val pos = i.toLong() * 100_000 + o
             if (!going) { from = -1L; fired = false }
             else if (from < 0) from = pos
-            else if (!fired && pos - from > 20) { fired = true; older() }
+            else if (!fired && pos - from > 20) {
+                fired = true
+                if (currentImePx > 0 && !imeSpace.keeping) {
+                    imeSpace.anchorHeight = imeSpace.lastHeight
+                    imeSpace.keeping = true
+                }
+                older()
+            }
+        }
+    }
+    LaunchedEffect(state) {
+        androidx.compose.runtime.snapshotFlow {
+            val first = state.layoutInfo.visibleItemsInfo.firstOrNull()
+            listOf(
+                if (state.isScrollInProgress) 1 else 0,
+                state.firstVisibleItemIndex,
+                state.firstVisibleItemScrollOffset,
+                first?.index ?: -1,
+                first?.offset ?: 0,
+                currentImePx,
+            )
+        }.collect {
+            if (imeSpace.keeping && currentImePx == 0 && imeSpace.extraBottomPx > 0) {
+                val first = state.layoutInfo.visibleItemsInfo.firstOrNull()
+                if (first != null && first.offset + imeSpace.extraBottomPx <= 0) {
+                    val newOffset = -(first.offset + imeSpace.extraBottomPx)
+                    val idx = first.index
+                    imeSpace.keeping = false
+                    imeSpace.extraBottomPx = 0
+                    imeSpace.resetTick++
+                    state.scrollToItem(idx, newOffset)
+                } else if (!state.isScrollInProgress && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) {
+                    val start = imeSpace.extraBottomPx
+                    imeSpace.keeping = false
+                    androidx.compose.animation.core.animate(start.toFloat(), 0f) { value, _ ->
+                        imeSpace.extraBottomPx = value.toInt()
+                        imeSpace.resetTick++
+                    }
+                }
+            } else if (imeSpace.keeping && currentImePx > 0 && imeSpace.extraBottomPx == 0 && !state.isScrollInProgress && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) {
+                imeSpace.keeping = false
+            }
         }
     }
     // A pull down at the newest message (the finger moving down while the list rests at the bottom) brings the button row back (#502).
@@ -426,7 +478,7 @@ private fun Timeline(
     val pullDown = remember(state) {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (available.y > 0f && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) pull()
+                if (available.y > 0f && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 && !imeSpace.keeping && currentImePx == 0) pull()
                 return androidx.compose.ui.geometry.Offset.Zero
             }
         }
@@ -493,14 +545,31 @@ private fun Timeline(
     val ignored by People.ignored.collectAsState()
     var revealed by remember { mutableStateOf(setOf<String>()) }
     val dividerAt = items.indexOfFirst { it is TimelineRow.New }
-    Box(modifier) {
+    val listPadding = remember(densityObj, imeSpace) {
+        object : PaddingValues {
+            override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
+            override fun calculateTopPadding() = Space.sm
+            override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
+            override fun calculateBottomPadding(): androidx.compose.ui.unit.Dp {
+                return Space.md + with(densityObj) { (imeSpace.extraBottomPx + (imeSpace.resetTick and 0)).toDp() }
+            }
+        }
+    }
+    Box(modifier.layout { measurable, constraints ->
+        imeSpace.lastHeight = constraints.maxHeight
+        if (imeSpace.keeping) {
+            imeSpace.extraBottomPx = (constraints.maxHeight - imeSpace.anchorHeight).coerceAtLeast(0)
+        }
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }) {
     // Nothing yet: placeholders where the messages will be.
     if (rows.isEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(bottom = Space.lg)) { SkeletonRows(7) }
     LazyColumn(
         Modifier.stretch(state).fillMaxSize().nestedScroll(pullDown).testTag(listTag),
         state = state,
         reverseLayout = true,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = Space.md, top = Space.sm),
+        contentPadding = listPadding,
     ) {
         items(items, key = { rowKey(it) }) { row ->
             when (row) {
@@ -1013,10 +1082,10 @@ private fun Composer(
     // Focused or with text: the button row is out of the way (#502). The keyboard closing (back) while the box keeps its focus lets the row return
     // (the focus stays, so a selection in the draft is kept); the keyboard coming up again, or a change of focus, takes it away again.
     var focused by remember { mutableStateOf(false) }
-    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
     // How tall the keyboard was (above the navigation bar): the emoji panel that takes its place is as tall, so nothing jumps (#484).
     val density = androidx.compose.ui.platform.LocalDensity.current
     val imeHeight: Int = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density) - androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(density)
+    val keyboardUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible || imeHeight > 0
     LaunchedEffect(imeHeight) { if (imeHeight > KeyboardHeight.px) KeyboardHeight.px = imeHeight }
     val panelHeight = with(density) { (if (KeyboardHeight.px > 0) KeyboardHeight.px.toDp() else 300.dp) }
     var keyboardWasUp by remember { mutableStateOf(false) }
@@ -1392,6 +1461,15 @@ private const val MAX_FACES = 5
 /** The tallest the keyboard has been in this run, in px above the navigation bar: what the emoji panel is as tall as. */
 private object KeyboardHeight {
     var px = 0
+}
+
+/** Tracks the keyboard space kept as scrollable bottom padding when a scroll hides the keyboard (#849). */
+private class KeyboardSpaceHolder {
+    var keeping = false
+    var anchorHeight = 0
+    var lastHeight = 0
+    var extraBottomPx = 0
+    var resetTick by androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 /** A sender's name does what their picture does: a tap opens their profile, a long press their member menu (the desktop's right click). */
