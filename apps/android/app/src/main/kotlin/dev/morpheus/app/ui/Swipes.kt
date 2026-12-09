@@ -416,6 +416,8 @@ object SwipeTouch {
     @Volatile private var current: Long = 0L
     @Volatile private var swipe: Long = 0L
     @Volatile private var textFieldTouch: Long = 0L
+    /** When a short touch in the message box last lifted: a second tap within the double tap's window is its double tap. */
+    @Volatile private var textFieldTapUpAt: Long = 0L
     @Volatile private var textSelectionActive = false
     @Volatile private var textFieldBounds: androidx.compose.ui.geometry.Rect? = null
     @Volatile private var paneOrigin = androidx.compose.ui.geometry.Offset.Zero
@@ -443,6 +445,9 @@ object SwipeTouch {
 
     fun finishTextFieldTouch(id: Long, downAt: Long) {
         if (textFieldTouch == key(id, downAt)) textFieldTouch = 0L
+        // A short touch in the box can be the first tap of a double tap (a hold is #827's long press, not a tap).
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - downAt <= 300L) textFieldTapUpAt = now
     }
 
     fun setTextSelectionActive(active: Boolean) {
@@ -457,10 +462,19 @@ object SwipeTouch {
         paneOrigin = origin
     }
 
-    fun protectsTextGesture(id: Long, downAt: Long, position: androidx.compose.ui.geometry.Offset): Boolean {
+    fun protectsTextGesture(id: Long, downAt: Long, position: androidx.compose.ui.geometry.Offset, doubleTapTimeout: Long): Boolean {
         if (textFieldTouch == key(id, downAt)) return true
         val bounds = textFieldBounds
-        return textSelectionActive && bounds != null && bounds.contains(paneOrigin + position)
+        if (textSelectionActive && bounds != null && bounds.contains(paneOrigin + position)) return true
+        // The second touch of a double tap that began in the message box: Android's double-tap-drag carries it, and a
+        // thumb's second tap can land a little off the text (on the emoji button beside the end of the line, say). The
+        // pane must leave that gesture to the field, not take it for a swipe (#834).
+        val up = textFieldTapUpAt
+        if (up != 0L && downAt - up in 0..doubleTapTimeout) {
+            textFieldTapUpAt = 0L
+            return true
+        }
+        return false
     }
 }
 
@@ -544,7 +558,7 @@ suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSidewaysDr
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
-        if (SwipeTouch.protectsTextGesture(down.id.value, down.uptimeMillis, down.position)) return@awaitEachGesture
+        if (SwipeTouch.protectsTextGesture(down.id.value, down.uptimeMillis, down.position, viewConfiguration.doubleTapTimeoutMillis)) return@awaitEachGesture
         if (watch.scrolling() || down.isConsumed) {
             // (the scroller has the touch already; the moves that follow are taken before it sees them)
             var total = androidx.compose.ui.geometry.Offset.Zero
