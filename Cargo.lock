@@ -6393,7 +6393,7 @@ dependencies = [
 
 [[package]]
 name = "morpheus-call"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "block2",
  "cpal",
@@ -6434,7 +6434,7 @@ dependencies = [
 
 [[package]]
 name = "morpheus-core"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "apple-native-keyring-store",
  "base64 0.22.1",
@@ -6477,7 +6477,7 @@ dependencies = [
 
 [[package]]
 name = "morpheus-desktop"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -6517,7 +6517,7 @@ dependencies = [
 
 [[package]]
 name = "morpheus-ffi"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "futures-util",
  "jni 0.21.1",
@@ -6538,14 +6538,14 @@ dependencies = [
 
 [[package]]
 name = "morpheus-launcher"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "embed-resource",
 ]
 
 [[package]]
 name = "morpheus-video"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "mp4",
  "openh264",
@@ -6556,7 +6556,7 @@ dependencies = [
 
 [[package]]
 name = "morpheus-view-model"
-version = "0.2.12"
+version = "0.2.13"
 dependencies = [
  "argon2",
  "color-thief",
