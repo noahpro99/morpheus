@@ -285,6 +285,77 @@ mod tests {
         assert!(!KeyAccess::from_status(&status(true, Enabled)).backup_missing);
     }
 
+    /// #837 round 3: what the Security page's encryption section offers, in
+    /// the order it shows it. A verified device that holds its keys can make
+    /// a new recovery key, with the identity reset beside it; an unverified
+    /// device cannot make a key that works, so it is told the three honest
+    /// paths instead — confirm it's you another way, enter the key, start
+    /// over — whatever the account's backup state; the one thing an account
+    /// with no recovery at all needs from a verified device is set up.
+    #[test]
+    fn the_security_page_offers_the_round_3_actions_in_order() {
+        use RecoveryAvailability::*;
+        use SecurityAction::*;
+        // A verified device that holds its keys: a new key, and the reset
+        // beside it.
+        assert_eq!(
+            security_actions(&status(true, Enabled)),
+            &[NewKey, IdentityReset]
+        );
+        // An unverified device always has the same three honest paths, with
+        // or without a backup on the account: confirm it's you another way,
+        // enter the key, or start over — in that order, the reset last.
+        assert_eq!(
+            security_actions(&status(false, NeedsKey)),
+            &[Verify, EnterKey, IdentityReset]
+        );
+        assert_eq!(
+            security_actions(&status(false, Disabled)),
+            &[Verify, EnterKey, IdentityReset]
+        );
+        assert_eq!(
+            security_actions(&status(false, Enabled)),
+            &[Verify, EnterKey, IdentityReset]
+        );
+        // A verified device that somehow still needs the key: entering it
+        // and the reset.
+        assert_eq!(
+            security_actions(&status(true, NeedsKey)),
+            &[EnterKey, IdentityReset]
+        );
+        // No backup on the account at all: set up recovery.
+        assert_eq!(security_actions(&status(true, Disabled)), &[SetUp]);
+        // Nothing known yet: no actions.
+        assert_eq!(security_actions(&status(true, Unknown)), &[]);
+        assert_eq!(security_actions(&status(false, Unknown)), &[]);
+    }
+
+    /// The round 3 wording: the unverified explanation names the three
+    /// options, and no note promises a new key to a device that cannot make
+    /// one.
+    #[test]
+    fn the_round_3_copy_names_the_options_and_their_notes() {
+        use SecurityAction::*;
+        for (action, label, note) in [
+            (Verify, ACTION_VERIFY, ACTION_VERIFY_NOTE),
+            (EnterKey, ACTION_ENTER_KEY, ACTION_ENTER_KEY_NOTE),
+            (NewKey, ACTION_NEW_KEY, ACTION_NEW_KEY_NOTE),
+            (IdentityReset, ACTION_IDENTITY_RESET, ACTION_IDENTITY_RESET_NOTE),
+            (SetUp, ACTION_SET_UP, ACTION_SET_UP_NOTE),
+        ] {
+            assert!(!label.is_empty(), "{action:?} has a label");
+            assert!(!note.is_empty(), "{action:?} has a note");
+        }
+        assert!(UNVERIFIED_EXPLANATION.ends_with(':'));
+        assert!(CONFIRM_IDENTITY_RESET_WARNING.contains("cannot be undone"));
+        assert_eq!(CONFIRM_IDENTITY_RESET_BUTTON, "Reset my identity");
+        // The identity reset's note and confirm spell out the consequences.
+        assert!(ACTION_IDENTITY_RESET_NOTE.contains("verify your other devices again"));
+        assert!(ACTION_IDENTITY_RESET_NOTE.contains("unreadable"));
+        assert!(CONFIRM_IDENTITY_RESET_WARNING.contains("verify your other devices again"));
+        assert!(CONFIRM_IDENTITY_RESET_WARNING.contains("unreadable"));
+    }
+
     #[test]
     fn undecryptable_rows_are_locked_only_on_a_locked_device() {
         let locked = KeyAccess {
