@@ -1531,10 +1531,61 @@ async fn a_recovery_key_made_on_an_unverified_session_unlocks_everywhere() {
     assert!(status.device_verified, "C is verified with the new key: {status:?}");
     wait_recovery(&c, RecoveryAvailability::Enabled).await;
 
+    // Session A, still signed in with the old identity, takes the new key too.
+    a.recover(k2.clone())
+        .await
+        .expect("enter the new key on the session that held the old identity");
+
     // The old key stopped working.
     let d = login(fresh_data_dir()).await;
     wait_recovery(&d, RecoveryAvailability::NeedsKey).await;
     assert!(d.recover(k1).await.is_err(), "the old key no longer works");
+}
+
+/// #837 (matrix.org): an UNVERIFIED session of an account that has a
+/// cross-signing identity but no recovery offers "Set up recovery". The key it
+/// hands out must work elsewhere ("public key of imported private key doesn't
+/// match" otherwise) or the setup must be refused, never a key that fails.
+#[tokio::test]
+async fn setting_up_recovery_on_an_unverified_session_never_hands_out_a_dead_key() {
+    use morpheus_core::RecoveryAvailability;
+    let Some(env) = env() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let user = new_account(&env.homeserver, "recovery-unverified-setup").await;
+    let password = format!("{user}-password");
+    let login = |dir: std::path::PathBuf| {
+        let homeserver = env.homeserver.clone();
+        let username = user.clone();
+        let password = password.clone();
+        async move {
+            let core = Core::with_session_store(dir, SessionStoreKind::File).expect("core");
+            core.login(LoginRequest { homeserver, username, password })
+                .await
+                .expect("login")
+        }
+    };
+    // Session A owns the identity (cross-signing) but never set recovery up.
+    let a = login(fresh_data_dir()).await;
+    wait_recovery(&a, RecoveryAvailability::Disabled).await;
+    a.ensure_cross_signing().await.expect("identity");
+    // Session B: unverified, no recovery on the account.
+    let b = login(fresh_data_dir()).await;
+    wait_recovery(&b, RecoveryAvailability::Disabled).await;
+    assert!(!b.encryption_status().await.expect("status").device_verified);
+    match b.enable_recovery().await {
+        Err(_) => {} // refused with a message: acceptable
+        Ok(key) => {
+            let c = login(fresh_data_dir()).await;
+            c.recover(key.clone())
+                .await
+                .expect("the key handed out by an unverified session works elsewhere");
+            let status = c.encryption_status().await.expect("status");
+            assert!(status.device_verified, "C verified by it: {status:?}");
+            b.recover(key).await.expect("and on the session that made it");
+        }
+    }
 }
 
 #[tokio::test]

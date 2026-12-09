@@ -106,6 +106,22 @@ impl Session {
         self.core.run(async move {
             let encryption = client.encryption();
             bootstrap_cross_signing(&client).await;
+            // An unverified session of an account that already has an identity
+            // does not hold its private keys: a key made here would not carry
+            // them, and entering it elsewhere fails or verifies nothing (#837).
+            let holds_keys = client
+                .encryption()
+                .cross_signing_status()
+                .await
+                .is_some_and(|s| s.has_master && s.has_self_signing && s.has_user_signing);
+            if !holds_keys {
+                return Err(crate::Error::Other(
+                    "This device is not verified yet, so it cannot make a recovery key that works. \
+                     Verify it with another signed-in device or your old recovery key first, or reset \
+                     your encryption identity."
+                        .into(),
+                ));
+            }
             let key = encryption
                 .recovery()
                 .enable()
