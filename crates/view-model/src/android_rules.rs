@@ -1200,3 +1200,30 @@ fn composer_text_field_start_padding_alignment() {
     // Where the text starts is a rendered position, not a spelling: the e2e test `the_composer_lines_up_with_the_messages_the_attach_button_with_the_avatars_and_the_text_with_the_text` (android_chat.rs) measures it (#695, #723, #732, #735, #737).
 }
 
+/// #851: the strip around the composer (dock, outer column, reply/edit banner) and around search bars must not
+/// paint its own container background, so only the pill keeps a fill and the surrounding area uses the page's surface.
+#[test]
+fn composer_and_search_wrappers_have_no_container_background() {
+    let room = kotlin_source("ui/RoomScreen.kt");
+    let dock = composable_body(&room, "ComposerDock");
+    assert!(!dock.contains(".background("), "ComposerDock must not paint a background (#851): {dock}");
+    let banner = composable_body(&room, "ComposerBanner");
+    assert!(!banner.contains(".background("), "ComposerBanner must not paint a background (#851): {banner}");
+    let composer = composable_body(&room, "Composer");
+    assert!(
+        !composer.contains("Column(Modifier.background("),
+        "Composer outer Column must not paint a background (#851): {composer}"
+    );
+
+    let list_bar = kotlin_source("ui/ListBar.kt");
+    let bar = composable_body(&list_bar, "ListSearchBar");
+    assert!(
+        !bar.contains("Column(modifier.background(") && !bar.contains("Column(Modifier.background("),
+        "ListSearchBar outer Column must not paint a background (#851): {bar}"
+    );
+
+    let search_panel = kotlin_source("ui/SearchPanel.kt");
+    let panel = composable_body(&search_panel, "SearchPanel");
+    assert!(!panel.contains(".background("), "SearchPanel must not paint a wrapper background (#851): {panel}");
+}
+
