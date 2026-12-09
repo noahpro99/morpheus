@@ -1588,6 +1588,193 @@ async fn setting_up_recovery_on_an_unverified_session_never_hands_out_a_dead_key
     }
 }
 
+/// #837 round 3: "Identity reset" on an OAuth homeserver (Synapse delegating
+/// to the Matrix Authentication Service, `just hs-mas-up`) opens the browser
+/// at the approval page and finishes once the person approves there. A
+/// cancelled first try leaves nothing half-reset: trying again works, and the
+/// new key unlocks and verifies a fresh session.
+///
+/// Opt-in like the QR sign-in test: it self-skips unless
+/// `MORPHEUS_MAS_HOMESERVER` is set (http://localhost:8018 with the dev
+/// stack), and it wants a fresh user each run (`just test-live-mas` registers
+/// one), because a leftover account's identity can no longer be bootstrapped
+/// by a plain sign-in. The browser the app would open is played by `curl`
+/// against the authorization service's own pages.
+#[tokio::test]
+async fn an_identity_reset_on_an_oauth_homeserver_opens_the_browser_and_finishes_after_approval() {
+    use morpheus_core::RecoveryAvailability;
+    let Some(homeserver) = std::env::var("MORPHEUS_MAS_HOMESERVER")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!("MORPHEUS_MAS_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let user = std::env::var("MORPHEUS_MAS_USER").unwrap_or_else(|_| "alice".into());
+    let password = format!("{user}-password");
+    let login = |dir: std::path::PathBuf| {
+        let homeserver = homeserver.clone();
+        let username = user.clone();
+        let password = password.clone();
+        async move {
+            let core = Core::with_session_store(dir, SessionStoreKind::File).expect("core");
+            core.login(LoginRequest { homeserver, username, password })
+                .await
+                .expect("login")
+        }
+    };
+
+    // The account has a cross-signing identity to reset: the first sign-in's
+    // first-device bootstrap makes one (a fresh user each run: a leftover
+    // account's identity cannot be bootstrapped by a plain sign-in).
+    let a = login(fresh_data_dir()).await;
+    let deadline = std::time::Instant::now() + WAIT;
+    while !a.encryption_status().await.expect("status").device_verified {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the account never got an identity (is MORPHEUS_MAS_USER a leftover from an earlier run? use a fresh user)"
+        );
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+
+    // A second session holds none of the account's secrets: unverified, the
+    // state the "Identity reset" action is for.
+    let b = login(fresh_data_dir()).await;
+    let status = b.encryption_status().await.expect("status");
+    assert!(!status.device_verified, "B is unverified before the reset: {status:?}");
+
+    // B starts "Identity reset": the approval page is opened in the browser.
+    // A first try is cancelled (the future dropped while it waits for the
+    // person): nothing is left half-reset.
+    let (opened_tx, mut opened_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let opener: morpheus_core::UrlOpener = std::sync::Arc::new(move |url: &str| {
+        let _ = opened_tx.send(url.to_owned());
+        Ok(())
+    });
+    let cancelled = b.reset_identity(Some(password.clone()), Some(opener));
+    let url = tokio::time::timeout(WAIT, opened_rx.recv())
+        .await
+        .expect("the reset opens the approval page in the browser")
+        .expect("the approval page's address");
+    drop(cancelled);
+    eprintln!("first try cancelled at {url}");
+
+    // Trying again opens the browser once more; the person approves there,
+    // and the reset finishes with a new key.
+    let (opened_tx, mut opened_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let opener: morpheus_core::UrlOpener = std::sync::Arc::new(move |url: &str| {
+        let _ = opened_tx.send(url.to_owned());
+        Ok(())
+    });
+    let resetting = b.reset_identity(Some(password.clone()), Some(opener));
+    let url = tokio::time::timeout(WAIT, opened_rx.recv())
+        .await
+        .expect("the retry opens the approval page too")
+        .expect("the approval page's address");
+    let browser =
+        tokio::task::spawn_blocking(move || approve_identity_reset_in_browser(&url, &user, &password));
+    let new_key = tokio::time::timeout(WAIT + Duration::from_secs(150), resetting)
+        .await
+        .expect("the reset finishes after the approval")
+        .expect("the reset");
+    browser.await.expect("the browser step");
+    assert!(!new_key.trim().is_empty(), "a recovery key");
+
+    // The session that reset is verified, and a fresh one unlocks with the
+    // new key.
+    let status = b.encryption_status().await.expect("status");
+    assert!(status.device_verified, "the resetting session is verified: {status:?}");
+    let c = login(fresh_data_dir()).await;
+    wait_recovery(&c, RecoveryAvailability::NeedsKey).await;
+    c.recover(new_key).await.expect("a fresh session takes the new key");
+    let status = c.encryption_status().await.expect("status");
+    assert!(status.device_verified, "a fresh session is verified with the new key: {status:?}");
+}
+
+/// What the person does in the browser the app opens for an identity reset:
+/// signs in to the authorization service as themselves and allows the reset.
+/// The service's own pages: its sign-in form, then the account page, whose
+/// app sends the "allow" for the signed-in person to the service's GraphQL
+/// API (`allowUserCrossSigningReset` — the button on the account page).
+fn approve_identity_reset_in_browser(approval_url: &str, user: &str, password: &str) {
+    fn curl(jar: &std::path::Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("curl")
+            .args(["-sS", "-c"])
+            .arg(jar)
+            .arg("-b")
+            .arg(jar)
+            .args(args)
+            .output()
+            .expect("curl");
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+    fn csrf(page: &str) -> String {
+        let at = page
+            .find("name=\"csrf\" value=\"")
+            .expect("a csrf field in the page")
+            + "name=\"csrf\" value=\""
+                .len();
+        page[at..].split('"').next().expect("csrf value").to_owned()
+    }
+    let jar = std::env::temp_dir().join(format!("morpheus-live-mas-{}.jar", std::process::id()));
+    let _ = std::fs::remove_file(&jar);
+    let origin = approval_url.split('/').take(3).collect::<Vec<_>>().join("/");
+    // The approval page asks the person to sign in to the authorization service first.
+    let step = curl(&jar, &["-i", approval_url]);
+    let login = step
+        .lines()
+        .find_map(|l| l.strip_prefix("location: "))
+        .expect("the approval page leads to a sign-in")
+        .trim()
+        .to_owned();
+    let login_url = format!("{origin}{login}");
+    let form = curl(&jar, &[&login_url]);
+    curl(
+        &jar,
+        &[
+            "-d",
+            &format!("csrf={}&username={user}&password={password}", csrf(&form)),
+            &login_url,
+        ],
+    );
+    // The account page asks whether to allow the reset; its app sends the
+    // answer for the signed-in person to the service's GraphQL API.
+    let graphql = format!("{origin}/graphql");
+    let viewer = curl(
+        &jar,
+        &[
+            "-H",
+            "content-type: application/json",
+            "-X",
+            "POST",
+            "-d",
+            r#"{"query":"query { viewer { ... on User { id } } }"}"#,
+            &graphql,
+        ],
+    );
+    let at = viewer.find("\"id\":\"").expect("the signed-in person's id") + "\"id\":\"".len();
+    let id = viewer[at..].split('"').next().expect("the id").to_owned();
+    let allowed = curl(
+        &jar,
+        &[
+            "-H",
+            "content-type: application/json",
+            "-X",
+            "POST",
+            "-d",
+            &format!(
+                r#"{{"query":"mutation AllowCrossSigningReset($userId: ID!) {{ allowUserCrossSigningReset(input: {{ userId: $userId }}) {{ user {{ id }} }} }}","variables":{{"userId":"{id}"}}}}"#
+            ),
+            &graphql,
+        ],
+    );
+    assert!(
+        allowed.contains("allowUserCrossSigningReset"),
+        "the reset is allowed in the browser: {allowed:?}"
+    );
+    let _ = std::fs::remove_file(&jar);
+}
+
 #[tokio::test]
 async fn messages_are_searchable_including_encrypted_ones() {
     let Some(env) = env() else {
