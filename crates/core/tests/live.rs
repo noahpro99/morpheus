@@ -1472,6 +1472,71 @@ async fn setting_up_recovery_lets_a_new_device_unlock_history() {
     wait_recovery(&second, RecoveryAvailability::Enabled).await;
 }
 
+/// #837: a recovery key made on an unverified session (the reset, offered
+/// when the old key is needed and lost) must unlock that session and fresh
+/// ones, and the old key must stop working.
+#[tokio::test]
+async fn a_recovery_key_made_on_an_unverified_session_unlocks_everywhere() {
+    use morpheus_core::RecoveryAvailability;
+    let Some(env) = env() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let user = new_account(&env.homeserver, "recovery-unverified").await;
+    let password = format!("{user}-password");
+    let login = |dir: std::path::PathBuf| {
+        let homeserver = env.homeserver.clone();
+        let username = user.clone();
+        let password = password.clone();
+        async move {
+            let core = Core::with_session_store(dir, SessionStoreKind::File).expect("core");
+            core.login(LoginRequest {
+                homeserver,
+                username,
+                password,
+            })
+            .await
+            .expect("login")
+        }
+    };
+
+    // Session A sets up a recovery key (K1) and the key backup.
+    let a = login(fresh_data_dir()).await;
+    wait_recovery(&a, RecoveryAvailability::Disabled).await;
+    let k1 = a.enable_recovery().await.expect("enable recovery");
+    wait_recovery(&a, RecoveryAvailability::Enabled).await;
+
+    // Session B, signed in elsewhere: unverified, the key needed.
+    let b = login(fresh_data_dir()).await;
+    wait_recovery(&b, RecoveryAvailability::NeedsKey).await;
+    let status = b.encryption_status().await.expect("status");
+    assert!(!status.device_verified, "B is unverified before the reset");
+
+    // On B, "Reset recovery key": B gets a new key K2.
+    let k2 = b
+        .reset_lost_recovery(Some(password.clone()))
+        .await
+        .expect("reset on the unverified session");
+
+    // Entering K2 on B works, and the reset left B verified.
+    b.recover(k2.clone()).await.expect("enter the new key on B");
+    let status = b.encryption_status().await.expect("status");
+    assert!(status.device_verified, "B is verified after the reset: {status:?}");
+
+    // A fresh session C verifies and unlocks with K2.
+    let c = login(fresh_data_dir()).await;
+    wait_recovery(&c, RecoveryAvailability::NeedsKey).await;
+    c.recover(k2.clone()).await.expect("enter the new key on a fresh session");
+    let status = c.encryption_status().await.expect("status");
+    assert!(status.device_verified, "C is verified with the new key: {status:?}");
+    wait_recovery(&c, RecoveryAvailability::Enabled).await;
+
+    // The old key stopped working.
+    let d = login(fresh_data_dir()).await;
+    wait_recovery(&d, RecoveryAvailability::NeedsKey).await;
+    assert!(d.recover(k1).await.is_err(), "the old key no longer works");
+}
+
 #[tokio::test]
 async fn messages_are_searchable_including_encrypted_ones() {
     let Some(env) = env() else {
