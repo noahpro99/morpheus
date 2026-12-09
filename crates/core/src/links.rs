@@ -110,12 +110,7 @@ impl Session {
                 .iter()
                 .filter_map(|s| s.as_str().try_into().ok())
                 .collect();
-            let preview = crate::rt::timeout(
-                std::time::Duration::from_secs(10),
-                client.get_room_preview(&room, via),
-            )
-            .await
-            .map_err(|_| matrix_sdk::Error::UnknownError("timeout".into()))??;
+            let preview = client.get_room_preview(&room, via).await?;
             Ok(LinkedRoom {
                 joined: preview.state == Some(matrix_sdk::RoomState::Joined),
                 knockable: matches!(
