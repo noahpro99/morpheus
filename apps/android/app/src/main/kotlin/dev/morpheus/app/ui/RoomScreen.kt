@@ -1173,8 +1173,12 @@ internal fun ComposerDock(content: @Composable () -> Unit) {
 /** Call, Search, Pins and Info as a row of rounded buttons under the composer (#502). It slides away on the motion tokens (emphasized, medium 2 in and short 4 out). */
 @Composable
 internal fun ChatActions(visible: Boolean, onCall: () -> Unit, onSearch: () -> Unit, onPins: () -> Unit, onInfo: () -> Unit) {
+    // The row is drawn where it rests the very first time, never animated in: a chat composed as it slides in (a swipe from the list,
+    // #852) must not grow its pills or take the timeline's room mid-swipe. Once there, a change still slides it away and back (#502).
+    val shown = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(visible) }
+    shown.targetState = visible
     androidx.compose.animation.AnimatedVisibility(
-        visible,
+        shown,
         enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(Motion.Medium2, easing = Motion.EmphasizedDecelerate)) { it } +
             androidx.compose.animation.expandVertically(androidx.compose.animation.core.tween(Motion.Medium2, easing = Motion.EmphasizedDecelerate)),
         exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedAccelerate)) { it } +
