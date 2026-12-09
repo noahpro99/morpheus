@@ -574,6 +574,20 @@ mod tests {
 
     impl NullSink {
         fn new() -> Option<Self> {
+            // #845: a test must never load a module into the developer's own
+            // PipeWire. Test runs go through `just test` or `just e2e`, which
+            // start a server of the run's own (scripts/private-audio.sh, which
+            // sets MORPHEUS_PRIVATE_AUDIO); a server found without one is the
+            // session's, and this test must not touch it.
+            if pulseaudio::socket_path_from_env().is_none() {
+                return None; // no audio server at all: nothing to test with, nothing to protect
+            }
+            assert!(
+                std::env::var_os("MORPHEUS_PRIVATE_AUDIO").is_some(),
+                "this test loads a null sink into whatever audio server it finds: run it through \
+                 `just test` (or `just e2e`), which give the run a server of its own, so it never \
+                 touches the developer's PipeWire (#845)"
+            );
             let mut conn = super::Conn::open(c"morpheus test sink").ok()?;
             let name = format!("morpheus_test_{}", std::process::id());
             let module = conn

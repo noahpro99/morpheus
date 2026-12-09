@@ -253,6 +253,11 @@
             curl
             docker-compose
             grim # window screenshots for e2e tests (Wayland)
+            # The private audio server of every test run (#845): its own
+            # pipewire, wireplumber and pulse, on its own bus.
+            pipewire
+            wireplumber
+            dbus # dbus-run-session
           ];
 
           commonEnv = {
