@@ -65,8 +65,22 @@ private_objects() { objects env "PIPEWIRE_REMOTE=$dir/pipewire-0"; }
 
 private_dump() { env "PIPEWIRE_REMOTE=$dir/pipewire-0" pw-dump 2>/dev/null; }
 
-has() { # has <command> <name>: does that command exist, or is it on PATH?
+has() { # has <command>: is that command on PATH?
     command -v "$1" >/dev/null 2>&1
+}
+
+# The session-bus config that goes with the dbus on PATH. dbus-run-session from
+# a nix profile looks in /etc/dbus-1/session.conf, which a nix sandbox, WSL2 or
+# a CI container need not have -- there it exits before running anything, which
+# is why the server never came up on Gwen's laptop (#845). The config shipped
+# next to the daemon always matches it.
+bus_config() {
+    local daemon conf
+    daemon=$(command -v dbus-daemon 2>/dev/null || true)
+    [ -n "$daemon" ] || return 1
+    conf=$(dirname "$daemon")/../share/dbus-1/session.conf
+    [ -r "$conf" ] || return 1
+    printf '%s\n' "$conf"
 }
 
 # The session's default sink/source volumes, one "<device> Volume: x [MUTED]"
@@ -161,30 +175,58 @@ CONF
         export XDG_RUNTIME_DIR="$1" XDG_CONFIG_HOME="$1/config" XDG_DATA_HOME="$1/data" \
             XDG_STATE_HOME="$1/state" XDG_CACHE_HOME="$1/cache" \
             MORPHEUS_PRIVATE_AUDIO="$1"
-        pipewire >"$1/server.log" 2>&1 &
+        pipewire >>"$1/server.log" 2>&1 &
         for _ in $(seq 200); do [ -S "$1/pipewire-0" ] && break; sleep 0.05; done
         [ -S "$1/pipewire-0" ] || exit 1
         wireplumber >>"$1/server.log" 2>&1 &
         pipewire-pulse >>"$1/server.log" 2>&1 &
         wait
     '
-    if has dbus-run-session; then
-        setsid dbus-run-session -- bash -c "$start_servers" private-audio "$dir" \
-            >/dev/null 2>&1 &
-    else
-        setsid bash -c "$start_servers" private-audio "$dir" >/dev/null 2>&1 &
-    fi
-    server=$!
 
-    # Up: both sockets, then the sink and the source in the graph.
-    for _ in $(seq 400); do
-        [ -S "$dir/pipewire-0" ] && [ -S "$dir/pulse/native" ] && break
-        kill -0 "$server" 2>/dev/null || break
-        sleep 0.05
-    done
+    # Starts the servers with a bus of the run's own, or (bus=no) with no bus
+    # at all rather than the session's; returns once both sockets are up.
+    launch() { # launch <yes|no: a bus of the run's own>
+        local prefix=() conf
+        has setsid && prefix=(setsid)
+        if [ "$1" = yes ] && conf=$(bus_config); then
+            prefix+=(dbus-run-session "--config-file=$conf" --)
+        elif [ "$1" = yes ] && has dbus-run-session; then
+            prefix+=(dbus-run-session --)
+        else
+            # Not on the developer's bus either.
+            [ "$1" = yes ] && say "no dbus-run-session to give the server a bus of its own"
+            prefix+=(env -u DBUS_SESSION_BUS_ADDRESS)
+        fi
+        printf -- '--- private-audio: starting the servers (%s) ---\n' \
+            "$([ "$1" = yes ] && echo "bus of its own" || echo "no bus")" >>"$dir/server.log"
+        "${prefix[@]}" bash -c "$start_servers" private-audio "$dir" >>"$dir/server.log" 2>&1 &
+        server=$!
+        for _ in $(seq 400); do
+            [ -S "$dir/pipewire-0" ] && [ -S "$dir/pulse/native" ] && return 0
+            kill -0 "$server" 2>/dev/null || return 1
+            sleep 0.05
+        done
+        return 1
+    }
+
+    # The log exists from the start, so a failed launch always says why.
+    : >"$dir/server.log"
+    if ! launch yes; then
+        stop
+        # A machine without a session bus of its own (nix sandbox, WSL2, CI)
+        # still gets its private server, just without the bus (#845).
+        if [ -s "$dir/server.log" ] && grep -qi "dbus\|message bus" "$dir/server.log"; then
+            say "the private server's own D-Bus could not start; starting it without one"
+            launch no || true
+        fi
+    fi
     if [ ! -S "$dir/pipewire-0" ] || [ ! -S "$dir/pulse/native" ]; then
-        say "the private audio server did not start:"
-        tail -20 "$dir/server.log" >&2 || true
+        say "the private audio server did not start (a test run must have a server of its own: #845). $dir/server.log:"
+        if [ -s "$dir/server.log" ]; then
+            tail -30 "$dir/server.log" >&2
+        else
+            say "  empty: the servers never ran (is pipewire/setsid on PATH?)"
+        fi
         return 1
     fi
 
