@@ -28,9 +28,10 @@ sweep:
 lint:
     cargo clippy --workspace --all-targets -- -D warnings
 
-# Unit tests (live tests self-skip without a homeserver)
+# Unit tests (live tests self-skip without a homeserver), on an audio server of
+# the run's own so a call test never opens your microphone and speakers (#845)
 test: sweep
-    cargo test --workspace
+    scripts/private-audio.sh run -- cargo test --workspace
 
 # End-to-end tests against the local homeserver (run `just hs-up hs-seed` first)
 test-live:

@@ -20,8 +20,15 @@ export MORPHEUS_REPO=$repo
 # e2e repo) otherwise reads "ok. 0 passed" and is taken for a pass.
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
+# Every test run gets an audio server of its own (#845): a call test must
+# never open the developer's microphone and speakers, a screen-share test
+# never captures the session's sound, and nothing left behind may reach the
+# session (scripts/private-audio.sh puts the session back if it does).
+# A build of the tests (`--no-run`) needs no audio.
+runner=()
+case " $* " in *" --no-run "*) ;; *) runner=("$repo/scripts/private-audio.sh" run --) ;; esac
 set +e
-cargo test --manifest-path "$dir/Cargo.toml" "$@" 2>&1 | tee "$log"
+"${runner[@]}" cargo test --manifest-path "$dir/Cargo.toml" "$@" 2>&1 | tee "$log"
 rc=${PIPESTATUS[0]}
 set -e
 [ "$rc" -ne 0 ] && exit "$rc"
