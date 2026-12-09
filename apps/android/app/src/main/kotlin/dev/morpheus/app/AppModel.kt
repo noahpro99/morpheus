@@ -1310,6 +1310,16 @@ object AppState {
     @Volatile
     var imageDelayMs: Long = 0L
 
+    /** The e2e bridge gives a link's card these words instead of asking the homeserver (null = ask it), after `previewDelayMs` (#852). */
+    @Volatile
+    var previewSite: String? = null
+    @Volatile
+    var previewTitle: String? = null
+    @Volatile
+    var previewDescription: String? = null
+    @Volatile
+    var previewDelayMs: Long = 0L
+
     @Volatile
     var screen: String = "loading"
 
