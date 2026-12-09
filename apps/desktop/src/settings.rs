@@ -42,8 +42,8 @@ use crate::{
     tooltip::TipExt as _,
     view_model::{
         keys::{
-            self, RecoveryForm, RecoveryOffer, SettingsFocus, recovery_key_ready, recovery_offer,
-            status_lines,
+            self, RecoveryForm, RecoveryOffer, SecurityAction, SettingsFocus,
+            recovery_key_ready, recovery_offer, security_actions, status_lines,
         },
         settings::{
             Autostart, NotificationContent, SettingEntry, SettingsPage, Theme, find_settings,
@@ -190,9 +190,10 @@ pub struct SettingsView {
     status_rereads: u32,
     devices: Option<Result<Vec<Device>, String>>,
     form: RecoveryForm,
-    /// A new recovery key is asked about first: false for a change from this
-    /// device, true for a reset of a lost key.
-    confirming: Option<bool>,
+    /// A new recovery key is asked about first (the old one stops working).
+    confirming: bool,
+    /// "Identity reset" is asked about first, in plain words (#837).
+    resetting_identity: bool,
     password_input: Entity<TextInput>,
     key_input: Entity<TextInput>,
     flow: Option<Entity<Flow>>,
@@ -561,7 +562,8 @@ impl SettingsView {
             status_rereads: 0,
             devices: None,
             form: RecoveryForm::default(),
-            confirming: None,
+            confirming: false,
+            resetting_identity: false,
             password_input,
             key_input,
             flow: None,
@@ -640,7 +642,8 @@ impl SettingsView {
     /// Show the window, on the page `focus` asks for.
     pub fn open(&mut self, focus: SettingsFocus, cx: &mut Context<Self>) {
         self.open = true;
-        self.confirming = None;
+        self.confirming = false;
+        self.resetting_identity = false;
         self.toggle_hovered = None;
         self.form = RecoveryForm::default();
         self.key_input
@@ -765,7 +768,7 @@ impl SettingsView {
             this.update(cx, |this, cx| {
                 match made {
                     Ok(key) => {
-                        this.confirming = None;
+                        this.confirming = false;
                         this.form.made(key);
                         this.keys_changed(cx);
                     }
@@ -780,11 +783,12 @@ impl SettingsView {
 
     /// "Change recovery key" and "Reset recovery key" ask first (the old key
     /// stops working).
-    fn ask_new_key(&mut self, reset: bool, cx: &mut Context<Self>) {
+    fn ask_new_key(&mut self, cx: &mut Context<Self>) {
         if self.form.busy {
             return;
         }
-        self.confirming = Some(reset);
+        self.resetting_identity = false;
+        self.confirming = true;
         self.form.message = None;
         self.password_input
             .update(cx, |input, cx| input.set_value("", cx));
@@ -792,7 +796,7 @@ impl SettingsView {
     }
 
     fn cancel_new_key(&mut self, cx: &mut Context<Self>) {
-        self.confirming = None;
+        self.confirming = false;
         cx.notify();
     }
 
@@ -801,18 +805,14 @@ impl SettingsView {
         let Some(session) = self.session.clone() else {
             return;
         };
-        let Some(reset) = self.confirming else {
+        if !self.confirming {
             return;
-        };
-        let password = self.password_input.read(cx).value().to_owned();
+        }
         if !self.form.begin() {
             return;
         }
-        let making = if reset {
-            session.reset_lost_recovery((!password.is_empty()).then_some(password))
-        } else {
-            session.change_recovery_key()
-        };
+        self.confirming = false;
+        let making = session.change_recovery_key();
         cx.spawn(async move |this, cx| {
             let made = making.await;
             this.update(cx, |this, cx| {
@@ -820,6 +820,73 @@ impl SettingsView {
                     Ok(key) => {
                         this.form.made(key);
                         this.refresh(cx);
+                    }
+                    Err(err) => this.form.failed(err.to_string()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// "Identity reset" asks first, in plain words: it cannot be undone
+    /// (#837).
+    fn ask_identity_reset(&mut self, cx: &mut Context<Self>) {
+        if self.form.busy {
+            return;
+        }
+        self.confirming = None;
+        self.resetting_identity = true;
+        self.form.message = None;
+        self.password_input
+            .update(cx, |input, cx| input.set_value("", cx));
+        cx.notify();
+    }
+
+    fn cancel_identity_reset(&mut self, cx: &mut Context<Self>) {
+        if self.form.busy {
+            return;
+        }
+        self.resetting_identity = false;
+        cx.notify();
+    }
+
+    /// Confirmed: throw away the encryption identity and make a new one, with
+    /// a new recovery key. A single-sign-on server asks the person to approve
+    /// in the browser, so its approval page is opened as it comes.
+    fn reset_identity(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        if !self.form.begin() {
+            return;
+        }
+        self.resetting_identity = false;
+        let password = self.password_input.read(cx).value().to_owned();
+        // The browser's approval page, opened from wherever the core asks
+        // for it: the URL is brought back to the window's thread.
+        let (urls_tx, mut urls_rx) = futures::channel::mpsc::unbounded::<String>();
+        cx.spawn(async move |_, cx| {
+            use futures::StreamExt;
+            while let Some(url) = urls_rx.next().await {
+                let _ = cx.update(|cx| crate::shell::open_external(&url, cx));
+            }
+        })
+        .detach();
+        let opener: morpheus_core::UrlOpener = std::sync::Arc::new(move |url| {
+            urls_tx
+                .unbounded_send(url.to_owned())
+                .map_err(|()| std::io::Error::other("Settings was closed"))
+        });
+        let making = session.reset_identity((!password.is_empty()).then_some(password), Some(opener));
+        cx.spawn(async move |this, cx| {
+            let made = making.await;
+            this.update(cx, |this, cx| {
+                match made {
+                    Ok(key) => {
+                        this.form.made(key);
+                        this.keys_changed(cx);
                     }
                     Err(err) => this.form.failed(err.to_string()),
                 }
@@ -1319,17 +1386,16 @@ impl SettingsView {
             ),
         }
 
-        let offer = recovery_offer(
-            self.status.as_ref().and_then(|s| s.as_ref().ok()),
-            self.form.new_key.is_some(),
-        );
-        let offer = if self.confirming.is_some() && offer != RecoveryOffer::NewKey {
-            RecoveryOffer::None
-        } else {
-            offer
-        };
-        match offer {
-            RecoveryOffer::NewKey => {
+        // The actions the page offers, from the one shared list in the
+        // view-model (#837 round 3); a key just made is shown instead, until
+        // Settings closes.
+        let actions = self
+            .status
+            .as_ref()
+            .and_then(|s| s.as_ref().ok())
+            .map(security_actions)
+            .unwrap_or(&[] as &[SecurityAction]);
+        if self.form.new_key.is_some() {
                 let key = self.form.new_key.clone().unwrap_or_default();
                 let copied = key.clone();
                 encryption.push(
@@ -1373,71 +1439,7 @@ impl SettingsView {
                         .e2e("div", "recovery-key-new")
                         .into_any_element(),
                 );
-            }
-            RecoveryOffer::SetUp => encryption.push(
-                div()
-                    .flex()
-                    .my(px(12.0))
-                    .child(
-                        button("setup-recovery", "Set up recovery", Kind::Primary, "")
-                            .when(busy, |d| d.opacity(0.6))
-                            .child(icon("shield", 16.0).text_color(rgb(theme::on_accent_solid())))
-                            .child(t("Set up recovery"))
-                            .on_click(cx.listener(|this, _, _, cx| this.set_up_recovery(cx)))
-                            .e2e("button", "primary setup-recovery")
-                            .text(t("Set up recovery")),
-                    )
-                    .e2e("div", "settings-actions")
-                    .into_any_element(),
-            ),
-            RecoveryOffer::Change => encryption.push(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_start()
-                    .gap(px(8.0))
-                    .my(px(12.0))
-                    .child(
-                        button("change-key", "Change recovery key", Kind::Secondary, "")
-                            .when(busy, |d| d.opacity(0.6))
-                            .child(icon("refresh-cw", 16.0).text_color(rgb(theme::text())))
-                            .child(t("Change recovery key"))
-                            .on_click(cx.listener(|this, _, _, cx| this.ask_new_key(false, cx)))
-                            .e2e("button", "secondary change-recovery-key")
-                            .text(t("Change recovery key")),
-                    )
-                    .child(muted(keys::RECOVERY_CHANGE_NOTE, "muted"))
-                    .e2e("div", "settings-actions")
-                    .into_any_element(),
-            ),
-            RecoveryOffer::Reset => encryption.push(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_start()
-                    .gap(px(8.0))
-                    .my(px(12.0))
-                    .child(
-                        button("reset-key", "Reset recovery key", Kind::Secondary, "")
-                            .when(busy, |d| d.opacity(0.6))
-                            .child(icon("refresh-cw", 16.0).text_color(rgb(theme::text())))
-                            .child(t("Reset recovery key"))
-                            .on_click(cx.listener(|this, _, _, cx| this.ask_new_key(true, cx)))
-                            .e2e("button", "secondary reset-recovery-key")
-                            .text(t("Reset recovery key")),
-                    )
-                    .child(muted(keys::RECOVERY_RESET_NOTE, "muted"))
-                    .e2e("div", "settings-actions")
-                    .into_any_element(),
-            ),
-            RecoveryOffer::None => {}
-        }
-        if let Some(reset) = self.confirming.filter(|_| self.form.new_key.is_none()) {
-            let warning = if reset {
-                keys::CONFIRM_RESET_WARNING
-            } else {
-                keys::CONFIRM_CHANGE_WARNING
-            };
+        } else if self.confirming {
             encryption.push(
                 div()
                     .flex()
@@ -1448,16 +1450,7 @@ impl SettingsView {
                     .p(px(12.0))
                     .rounded(px(theme::RADIUS_LG))
                     .bg(theme::fill_elevated())
-                    .child(muted(warning, "muted"))
-                    .when(reset, |d| {
-                        d.child(
-                            div()
-                                .w_full()
-                                .text_size(px(theme::REM))
-                                .text_color(rgb(theme::text()))
-                                .child(self.password_input.clone()),
-                        )
-                    })
+                    .child(muted(keys::CONFIRM_CHANGE_WARNING, "muted"))
                     .child(
                         div()
                             .flex()
@@ -1481,72 +1474,185 @@ impl SettingsView {
                     .e2e("div", "confirm-key-reset")
                     .into_any_element(),
             );
-        }
-
-        if let Some(flow) = self.flow.clone() {
-            encryption.push(self.flow_panel(&flow, cx));
-        } else {
-            let typed = self.key_input.read(cx).value().to_owned();
-            let _ = recovery_key_ready(&typed);
-            encryption.push(
-                div()
-                    .flex()
-                    .my(px(12.0))
-                    .child(
-                        button(
-                            "verify-device",
-                            "Verify with another signed-in device",
-                            Kind::Primary,
-                            "",
-                        )
-                        .when(busy, |d| d.opacity(0.6))
-                        .child(icon("shield-check", 16.0).text_color(rgb(theme::on_accent_solid())))
-                        .child(t("Verify with another signed-in device"))
-                        .on_click(cx.listener(|this, _, _, cx| this.start_verification(cx)))
-                        .e2e("button", "primary")
-                        .text(t("Verify with another signed-in device")),
-                    )
-                    .e2e("div", "settings-actions")
-                    .into_any_element(),
-            );
+        } else if self.resetting_identity {
             encryption.push(
                 div()
                     .flex()
                     .flex_col()
+                    .items_start()
                     .gap(px(8.0))
+                    .my(px(12.0))
+                    .p(px(12.0))
+                    .rounded(px(theme::RADIUS_LG))
+                    .bg(theme::fill_elevated())
+                    .child(muted(keys::CONFIRM_IDENTITY_RESET_WARNING, "muted"))
+                    .child(
+                        div()
+                            .w_full()
+                            .text_size(px(theme::REM))
+                            .text_color(rgb(theme::text()))
+                            .child(self.password_input.clone()),
+                    )
                     .child(
                         div()
                             .flex()
-                            .flex_col()
-                            .gap(px(6.0))
-                            .text_size(px(0.75 * theme::REM))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(theme::text_muted()))
-                            .child(t("RECOVERY KEY OR PASSPHRASE"))
+                            .gap(px(8.0))
                             .child(
-                                div()
-                                    .text_size(px(theme::REM))
-                                    .text_color(rgb(theme::text()))
-                                    .child(self.key_input.clone()),
-                            )
-                            .e2e("label", "")
-                            .text(t("Recovery key or passphrase")),
-                    )
-                    .child(
-                        div().flex().child(
-                            button("restore-backup", "Restore from backup", Kind::Secondary, "")
+                                button(
+                                    "reset-my-identity",
+                                    keys::CONFIRM_IDENTITY_RESET_BUTTON,
+                                    Kind::Danger,
+                                    "",
+                                )
                                 .when(busy, |d| d.opacity(0.6))
-                                .child(icon("key", 16.0).text_color(rgb(theme::text())))
-                                .child(t("Restore from backup"))
-                                .on_click(cx.listener(|this, _, _, cx| this.submit_key(cx)))
-                                .e2e("button", "secondary")
-                                .attr("type", "submit")
-                                .text(t("Restore from backup")),
-                        ),
+                                .child(t(keys::CONFIRM_IDENTITY_RESET_BUTTON))
+                                .on_click(cx.listener(|this, _, _, cx| this.reset_identity(cx)))
+                                .e2e("button", "danger reset-my-identity")
+                                .text(t(keys::CONFIRM_IDENTITY_RESET_BUTTON)),
+                            )
+                            .child(
+                                button("cancel-identity-reset", "Cancel", Kind::Secondary, "")
+                                    .child(t("Cancel"))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.cancel_identity_reset(cx)
+                                    }))
+                                    .e2e("button", "secondary cancel-identity-reset")
+                                    .text(t("Cancel")),
+                            ),
                     )
-                    .e2e("form", "recovery-form")
+                    .e2e("div", "confirm-identity-reset")
                     .into_any_element(),
             );
+        } else if let Some(flow) = self.flow.clone() {
+            encryption.push(self.flow_panel(&flow, cx));
+        } else if !actions.is_empty() {
+            // Why this device is stuck, in plain words, and the ways out —
+            // in the order the one shared list in the view-model keeps. The
+            // recovery key field is the "enter the key" action, not a button.
+            if actions.contains(&SecurityAction::Verify) {
+                encryption
+                    .push(muted(keys::UNVERIFIED_EXPLANATION, "muted").into_any_element());
+            }
+            let mut offered = div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap(px(12.0))
+                .my(px(12.0));
+            for action in actions {
+                let made = match action {
+                    SecurityAction::Verify => {
+                        button("verify-device", keys::ACTION_VERIFY, Kind::Primary, "")
+                            .when(busy, |d| d.opacity(0.6))
+                            .child(
+                                icon("shield-check", 16.0)
+                                    .text_color(rgb(theme::on_accent_solid())),
+                            )
+                            .child(t(keys::ACTION_VERIFY))
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.start_verification(cx)),
+                            )
+                            .e2e("button", "primary verify-device")
+                            .text(t(keys::ACTION_VERIFY))
+                    }
+                    // The form below the actions is this action.
+                    SecurityAction::EnterKey => continue,
+                    SecurityAction::NewKey => {
+                        button("new-recovery-key", keys::ACTION_NEW_KEY, Kind::Secondary, "")
+                            .when(busy, |d| d.opacity(0.6))
+                            .child(icon("refresh-cw", 16.0).text_color(rgb(theme::text())))
+                            .child(t(keys::ACTION_NEW_KEY))
+                            .on_click(cx.listener(|this, _, _, cx| this.ask_new_key(cx)))
+                            .e2e("button", "secondary new-recovery-key")
+                            .text(t(keys::ACTION_NEW_KEY))
+                    }
+                    SecurityAction::IdentityReset => {
+                        button(
+                            "identity-reset",
+                            keys::ACTION_IDENTITY_RESET,
+                            Kind::Danger,
+                            "",
+                        )
+                        .when(busy, |d| d.opacity(0.6))
+                        .child(icon("refresh-cw", 16.0).text_color(rgb(theme::danger())))
+                        .child(t(keys::ACTION_IDENTITY_RESET))
+                        .on_click(cx.listener(|this, _, _, cx| this.ask_identity_reset(cx)))
+                        .e2e("button", "danger identity-reset")
+                        .text(t(keys::ACTION_IDENTITY_RESET))
+                    }
+                    SecurityAction::SetUp => {
+                        button("setup-recovery", keys::ACTION_SET_UP, Kind::Primary, "")
+                            .when(busy, |d| d.opacity(0.6))
+                            .child(
+                                icon("shield", 16.0)
+                                    .text_color(rgb(theme::on_accent_solid())),
+                            )
+                            .child(t(keys::ACTION_SET_UP))
+                            .on_click(cx.listener(|this, _, _, cx| this.set_up_recovery(cx)))
+                            .e2e("button", "primary setup-recovery")
+                            .text(t(keys::ACTION_SET_UP))
+                    }
+                };
+                let note = match action {
+                    SecurityAction::Verify => keys::ACTION_VERIFY_NOTE,
+                    SecurityAction::EnterKey => keys::ACTION_ENTER_KEY_NOTE,
+                    SecurityAction::NewKey => keys::ACTION_NEW_KEY_NOTE,
+                    SecurityAction::IdentityReset => keys::ACTION_IDENTITY_RESET_NOTE,
+                    SecurityAction::SetUp => keys::ACTION_SET_UP_NOTE,
+                };
+                offered = offered.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_start()
+                        .gap(px(8.0))
+                        .child(made)
+                        .child(muted(note, "muted")),
+                );
+            }
+            encryption.push(offered.e2e("div", "settings-actions").into_any_element());
+            if actions.contains(&SecurityAction::EnterKey) {
+                let typed = self.key_input.read(cx).value().to_owned();
+                let _ = recovery_key_ready(&typed);
+                encryption.push(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(6.0))
+                                .text_size(px(0.75 * theme::REM))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(theme::text_muted()))
+                                .child(t(keys::ACTION_ENTER_KEY))
+                                .child(
+                                    div()
+                                        .text_size(px(theme::REM))
+                                        .text_color(rgb(theme::text()))
+                                        .child(self.key_input.clone()),
+                                )
+                                .e2e("label", "")
+                                .text(t(keys::ACTION_ENTER_KEY)),
+                        )
+                        .child(
+                            div().flex().child(
+                                button("restore-backup", "Restore from backup", Kind::Secondary, "")
+                                    .when(busy, |d| d.opacity(0.6))
+                                    .child(icon("key", 16.0).text_color(rgb(theme::text())))
+                                    .child(t("Restore from backup"))
+                                    .on_click(cx.listener(|this, _, _, cx| this.submit_key(cx)))
+                                    .e2e("button", "secondary")
+                                    .attr("type", "submit")
+                                    .text(t("Restore from backup")),
+                            ),
+                        )
+                        .e2e("form", "recovery-form")
+                        .into_any_element(),
+                );
+            }
         }
         match &self.form.message {
             Some(Ok(message)) => {
@@ -2330,6 +2436,10 @@ impl Render for SettingsView {
                 if event.keystroke.key == "escape" {
                     if this.colour_open {
                         this.set_colour_open(false, cx);
+                    } else if this.resetting_identity {
+                        this.cancel_identity_reset(cx);
+                    } else if this.confirming {
+                        this.cancel_new_key(cx);
                     } else {
                         this.close(cx);
                     }

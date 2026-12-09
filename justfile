@@ -223,6 +223,12 @@ hs-mas-down:
 e2e-mas: e2e-build
     user=qr$(date +%s) && dev/homeserver/mas-up.sh user $user && env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE MORPHEUS_E2E_HEADLESS=1 MORPHEUS_E2E_BIN=$PWD/target/debug/morpheus-desktop-e2e MORPHEUS_MAS_HOMESERVER=http://localhost:8018 MORPHEUS_MAS_USER=$user scripts/e2e-cargo.sh --test qr_login_mas -- --ignored --nocapture --test-threads=1
 
+# The identity-reset live test against the MAS homeserver (opt-in: skips itself unless
+# MORPHEUS_MAS_HOMESERVER is set): `just hs-mas-up` first. A fresh user each run — a
+# leftover account's identity cannot be bootstrapped by a plain sign-in.
+test-live-mas:
+    user=live$(date +%s) && dev/homeserver/mas-up.sh user $user && MORPHEUS_MAS_HOMESERVER=http://localhost:8018 MORPHEUS_MAS_USER=$user cargo test -p morpheus-core --test live an_identity_reset -- --nocapture
+
 # Destroy the local Synapse and all its data
 hs-reset: hs-down
     rm -rf dev/homeserver/data dev/homeserver/.seeded

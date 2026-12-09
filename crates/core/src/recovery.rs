@@ -2,7 +2,7 @@
 
 use matrix_sdk::encryption::{VerificationState, recovery::RecoveryState};
 
-use crate::{CoreFuture, OwnedDeviceId, Session};
+use crate::{CoreFuture, OwnedDeviceId, Session, UrlOpener};
 
 /// Where this device stands with respect to end-to-end encryption.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,8 +117,8 @@ impl Session {
             if !holds_keys {
                 return Err(crate::Error::Other(
                     "This device is not verified yet, so it cannot make a recovery key that works. \
-                     Verify it with another signed-in device or your old recovery key first, or reset \
-                     your encryption identity."
+                     Verify it with another signed-in device or enter your recovery key first, or \
+                     use Identity reset to start over."
                         .into(),
                 ));
             }
@@ -156,6 +156,21 @@ impl Session {
     /// server may ask for the account `password`; a single-sign-on account
     /// approves in the browser instead (the error carries the address).
     pub fn reset_lost_recovery(&self, password: Option<String>) -> CoreFuture<String> {
+        self.reset_identity(password, None)
+    }
+
+    /// #837 round 3 "Identity reset": throw away the account's encryption
+    /// identity and backup and make a new one, with a new recovery key.
+    /// Old history that only the old backup held is gone, and the account's
+    /// other devices need verifying again. The server may ask for the
+    /// account `password`; a single-sign-on server asks the person to
+    /// approve in the browser, so the approval page is opened (`open_url`,
+    /// or the desktop's default opener) before waiting for it.
+    pub fn reset_identity(
+        &self,
+        password: Option<String>,
+        open_url: Option<UrlOpener>,
+    ) -> CoreFuture<String> {
         use matrix_sdk::encryption::CrossSigningResetAuthType;
         use matrix_sdk::ruma::api::client::uiaa;
         let client = self.client.clone();
@@ -181,6 +196,19 @@ impl Session {
                         handle.reset(Some(uiaa::AuthData::Password(auth))).await?;
                     }
                     CrossSigningResetAuthType::OAuth(oauth) => {
+                        // The person approves in the browser: open the page
+                        // for them, then wait for the server to accept.
+                        info!(url = %oauth.approval_url, "opening browser for the identity reset");
+                        match &open_url {
+                            Some(open) => open(&oauth.approval_url),
+                            None => open::that_detached(&oauth.approval_url),
+                        }
+                        .map_err(|err| {
+                            crate::Error::Other(format!(
+                                "Could not open {} in a browser ({err})",
+                                oauth.approval_url
+                            ))
+                        })?;
                         handle.reset(None).await.map_err(|err| {
                             crate::Error::Other(format!(
                                 "Approve the reset at {} and try again ({err})",
