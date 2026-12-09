@@ -26,7 +26,8 @@ cargo build -q -p morpheus-ffi --example call_peer
 # Install the APK unless this very one is on the phone already (a test-only change): `adb install` of the
 # 190 MB library takes 5 to 15 s. The phone's copy is the file itself, so its size says whether it is the same.
 apk=${MORPHEUS_APK:-apps/android/app/build/outputs/apk/debug/app-debug.apk} # a phone needs arm64: `just android-native-build-phone` copies its APK to target/phone-apk
-stamp=target/.android-installed-$ANDROID_SERIAL
+# One record per phone, shared by every checkout: the phone holds one app, whichever tree installed it last (a per-checkout record let a tree skip installing over another tree's app of the same size: builds differ only in a same-length commit stamp).
+stamp=${TMPDIR:-/tmp}/morpheus-android-installed-$ANDROID_SERIAL
 # The APK must carry the phone's ABI: x86_64 emulator builds and arm64 phone builds share apps/android/app/build/outputs, and the wrong one installs fine but never starts.
 abi=$(adb shell getprop ro.product.cpu.abi | tr -d '\r')
 libs=$(unzip -l "$apk")
