@@ -108,20 +108,22 @@ class RoomModel(
     val previewsAllowed: Boolean = previewSettings.enabled && (previewSettings.inEncrypted || !room.isEncrypted)
     private val _dismissed = MutableStateFlow(previewSettings.dismissed.toSet())
     val dismissed: StateFlow<Set<String>> = _dismissed.asStateFlow()
-    private val cards = HashMap<String, uniffi.morpheus_ffi.PreviewCard?>()
-
-    /** The card for a link, asked of the homeserver once. */
+    /** The card for a link, asked of the homeserver once (for this run, so a chat composed again has it at once, #852). */
     suspend fun preview(url: String): uniffi.morpheus_ffi.PreviewCard? {
-        if (cards.containsKey(url)) return cards[url]
+        if (LinkCards.known(url)) return LinkCards.get(url)
         // The e2e bridge stands in for the homeserver (the dev one cannot preview a local page), after a wait like a real fetch (#852).
         val fixture = AppState.previewTitle?.let { title ->
             if (AppState.previewDelayMs > 0) kotlinx.coroutines.delay(AppState.previewDelayMs)
             uniffi.morpheus_ffi.PreviewCard(url, AppState.previewSite, title, AppState.previewDescription, null, null, null)
         }
         val card = try { fixture ?: timeline?.linkPreview(url) } catch (_: Exception) { null }
-        cards[url] = card
+        LinkCards.put(url, card)
         return card
     }
+
+    /** The card this run already asked for, if it did: a pane composed as it slides in draws it from the first frame (#852). */
+    fun knownPreview(url: String): Boolean = LinkCards.known(url)
+    fun cachedPreview(url: String): uniffi.morpheus_ffi.PreviewCard? = LinkCards.get(url)
 
     fun dismissPreview(eventId: String) {
         try { morpheus.dismissPreview(eventId) } catch (_: Exception) {}
@@ -352,3 +354,16 @@ class RoomModel(
 
 /** A message that did not go: its text (none for a file, reaction or edit), and why. */
 class FailedSend(val id: Long, val text: String?, val reason: String)
+
+/**
+ * The link cards asked for in this run, by URL. A chat's own model goes with its screen, so a chat a swipe brings back was composed
+ * without them and grew its card while it slid in (#852); kept here, the new composition draws the card from the first frame. Not on
+ * disk: a fresh run asks again.
+ */
+internal object LinkCards {
+    private val cards = HashMap<String, uniffi.morpheus_ffi.PreviewCard?>()
+
+    @Synchronized fun known(url: String): Boolean = cards.containsKey(url)
+    @Synchronized fun get(url: String): uniffi.morpheus_ffi.PreviewCard? = cards[url]
+    @Synchronized fun put(url: String, card: uniffi.morpheus_ffi.PreviewCard?) { cards[url] = card }
+}

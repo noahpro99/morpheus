@@ -154,9 +154,14 @@ fun LinkedText(
 @Composable
 fun PreviewCardView(model: RoomModel, url: String, eventId: String) {
     val context = LocalContext.current
-    val card by produceState<uniffi.morpheus_ffi.PreviewCard?>(null, url) { value = model.preview(url) }
+    // A card this run already fetched is drawn at once: a chat the swipe composes again never grows it under the finger (#852).
+    val card by produceState<uniffi.morpheus_ffi.PreviewCard?>(model.cachedPreview(url), url) { if (!model.knownPreview(url)) value = model.preview(url) }
     val shown = card ?: return
-    val bitmap by produceState<ImageBitmap?>(null, shown.url) { value = shown.image?.let { Images.load(it, 600, 400) } }
+    // The picture is drawn at once too when this run has drawn it before, not grown in under the finger (#852).
+    val image = shown.image
+    val bitmap by produceState<ImageBitmap?>(image?.let { Images.memory(it.key(), 600, 400) }, image?.key()) {
+        if (image != null && value == null) value = Images.load(image, 600, 400)
+    }
     Column(
         Modifier
             .padding(top = 8.dp)
