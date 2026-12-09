@@ -48,6 +48,8 @@ mkdir "$work/old" "$work/new" "$work/serve" "$work/data"
 unpack() { # zip dir
     if command -v ditto >/dev/null; then ditto -x -k "$1" "$2"
     elif command -v unzip >/dev/null; then unzip -q "$1" -d "$2"
+    # Windows runners: Git's GNU tar (first on PATH there since Dec 2026) reads no zip; 7-Zip does.
+    elif command -v 7z >/dev/null; then (cd "$2" && 7z x -bso0 -y "$(native "$1")")
     else tar -xf "$1" -C "$2"; fi
 }
 pack() { # dir (its contents become the zip's top level) zip
