@@ -364,7 +364,7 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         val width = constraints.maxWidth
         val at = if (tab == Tab.Profile) 0f else place.value
         // Only what is above the search bar moves with the finger; the bar stays where it is (#565).
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(Palette.Surface)) {
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 if (at < 1f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-at * width).toInt(), 0) }.testTag("dms-pane").then(if (tab == Tab.Profile) Modifier.clearAndSetSemantics { } else Modifier).onGloballyPositioned { dev.morpheus.app.AppState.slide(2, it.positionInWindow().x) }) { DmsPane(model, onOpenRoom, withBar = false) }
                 if (at > 0f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(((1f - at) * width).toInt(), 0) }.testTag("servers-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(3, it.positionInWindow().x) }) { ServersPane(model, onOpenRoom, withBar = false) }

@@ -220,7 +220,7 @@ class ScreenShots(private val light: Boolean) {
             Column(Modifier.padding(pad).fillMaxWidth()) {
                 dev.morpheus.app.ui.ComposerBanner(R.drawable.ic_ms_reply, "reply-bar", "Cancel reply", "reply-cancel", {}) {
                     // The text takes the space left, as the real reply bar's does (#833): the close stays at the bar's end instead of hugging the text.
-                    Text("bob: see you at five", Modifier.testTag("reply-banner").weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyMedium, color = dev.morpheus.app.ui.ComposerColours.hint(MaterialTheme.colorScheme))
+                    Text("bob: see you at five", Modifier.testTag("reply-banner").weight(1f), maxLines = 1, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
                 }
             }
         }

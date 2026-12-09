@@ -310,12 +310,12 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                         // The name keeps its size and may ellipsize itself: the quoted text, which takes what is left, can never push the close off the bar (#833).
                         Text("${reply.senderName}: ", Modifier.testTag("reply-bar-name").widthIn(max = 120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Text(summary(reply.body), Modifier.testTag("reply-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
+                    Text(summary(reply.body), Modifier.testTag("reply-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             editing?.let {
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, "edit-bar", t("Cancel editing"), "edit-cancel", { model.edit(null) }) {
-                    Text(t("Editing your message"), Modifier.testTag("edit-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = ComposerColours.hint(MaterialTheme.colorScheme), style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Editing your message"), Modifier.testTag("edit-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             // Messages that did not go stay here, to send again or drop (the text is not lost with the composer).
@@ -1033,7 +1033,7 @@ private fun Composer(
     LaunchedEffect(editing?.key) {
         if (editing != null) setText((editing.body as? MessageBody.Text)?.text.orEmpty())
     }
-    Column(Modifier.background(Palette.Background)) {
+    Column {
     SuggestionStrip(suggestions) { setText(it.draftAfter); suggestions = emptyList() }
     AttachmentTiles(staged, onUnstage, onToggleSpoiler)
     // One rounded filled field (attach inside it on the left, emoji on the right) with the send button beside it, 8 dp from the
@@ -1158,12 +1158,12 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
 }
 
 /**
- * The composer and the button row under it stand on one surface (the background colour) that reaches the edges and the bottom: the row has no fill of
- * its own, so while it slides away or back there is no band of another colour behind it (#534).
+ * The composer and the button row under it stand on the page's own surface: neither the dock nor the row has a fill of
+ * its own, so there is no band behind them (#534, #851).
  */
 @Composable
 internal fun ComposerDock(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Palette.Background)) { content() }
+    Column(Modifier.fillMaxWidth()) { content() }
 }
 
 /** Call, Search, Pins and Info as a row of rounded buttons under the composer (#502). It slides away on the motion tokens (emphasized, medium 2 in and short 4 out). */
@@ -1294,10 +1294,9 @@ private object Drafts {
  *  The close is measured first and never moves; a caller's text takes the space left with `Modifier.weight(1f)` (#833). */
 @Composable
 internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: String, closeDescription: String, closeTag: String, onClose: () -> Unit, content: @Composable RowScope.() -> Unit) {
-    val fill = ComposerColours.fill(MaterialTheme.colorScheme)
-    val ink = ComposerColours.hint(MaterialTheme.colorScheme)
+    val ink = Palette.Muted
     Row(
-        Modifier.fillMaxWidth().testTag(barTag).background(fill).padding(start = Space.lg),
+        Modifier.fillMaxWidth().testTag(barTag).padding(start = Space.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {

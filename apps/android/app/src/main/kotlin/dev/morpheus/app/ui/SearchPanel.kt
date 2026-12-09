@@ -46,7 +46,7 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
         hits = model.search(query)
     }
     ScreenScaffold("search-panel", {
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SearchField(query, { query = it }, t("Search messages"), "search-input", Modifier.weight(1f).padding(horizontal = Space.sm, vertical = Space.sm))
         }
     }) { inner ->
