@@ -188,6 +188,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         // A chat that opens (a tap or a peek) is not the one that was leaving: no keyboard space is kept for it (#835).
         slide.leavingInset = 0
         slide.leaving = false
+        slide.listsQuiet = false
         _room.value = room
         keep("room", room.id)
         rememberRecent(room.id)
@@ -715,6 +716,10 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     }
 
     fun closeRoom() {
+        // The lists let go of the focus while the chat closes (#852): Compose hands a closed chat's focus to the first
+        // focusable left, and a list row that took it was scrolled into view (a hardware keyboard's, non-touch mode) as
+        // the list showed, so the list moved. See ChatSlide.listsQuiet.
+        slide.listsQuiet = true
         _peeking.value = false
         _room.value = null
         _warm.value = null
@@ -1598,4 +1603,10 @@ class ChatSlide {
      * the swipe springs back or another chat opens.
      */
     var leaving by androidx.compose.runtime.mutableStateOf(false)
+    /**
+     * The lists take no focus while a chat closes (#852): a chat that goes lets go of the focus it had (its composer's, or the
+     * keyboard's), Compose gives it to the first focusable left — the topmost row of the list, half cut — and scrolls that row
+     * into view as the list shows, so the list moved. True from the close until a couple of frames after the list is revealed.
+     */
+    var listsQuiet by androidx.compose.runtime.mutableStateOf(false)
 }

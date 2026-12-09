@@ -51,7 +51,7 @@ fun Root(model: AppModel) {
     CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * zoom.factor, base.fontScale)) { RootContent(model) }
 }
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun RootContent(model: AppModel) {
     dev.morpheus.app.AppState.mark("root: composing")
@@ -125,6 +125,16 @@ private fun RootContent(model: AppModel) {
                     val focus = androidx.compose.ui.platform.LocalFocusManager.current
                     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                     androidx.compose.runtime.LaunchedEffect(covered) { if (covered) { focus.clearFocus(true); keyboard?.hide() } }
+                    // #852: a chat that closes hands the focus it had to the first focusable left — the topmost row of the list,
+                    // half cut — and Compose scrolls that row into view as the list appears, so the list moved. While the lists
+                    // are quiet (the close is handing it out) nothing in them is scrolled into view; a later Tab still reveals it.
+                    val pivotBringIntoView = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+                    val listsBringIntoView = androidx.compose.runtime.remember(pivotBringIntoView) {
+                        object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+                            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+                                if (model.slide.listsQuiet) 0f else pivotBringIntoView.calculateScrollDistance(offset, size, containerSize)
+                        }
+                    }
                     androidx.compose.foundation.layout.Column(
                         Modifier.fillMaxSize().then(if (covered) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier),
                     ) {
@@ -146,6 +156,8 @@ private fun RootContent(model: AppModel) {
                                     // The chat is gone: the keyboard's room it kept is the window's again (the list may fall back to
                                     // its own keyboard padding from here), and a swipe that springs back never got this far (#835).
                                     if (model.openRoom.value == null && slide.f.value < 0.001f) { slide.leaving = false; slide.leavingInset = 0; slide.leavingBase = 0 }
+                                    // The focus a closed chat left has been given out (or let go) by now: the lists may take it again (#852).
+                                    if (slide.listsQuiet) { androidx.compose.runtime.withFrameNanos { }; androidx.compose.runtime.withFrameNanos { }; slide.listsQuiet = false }
                                 }
                             }
                             val at = slide.f.value
@@ -170,7 +182,9 @@ private fun RootContent(model: AppModel) {
                                             else Modifier,
                                         ),
                                     ) {
-                                        SignedInScreen(model, signedIn, restoring = restoring) { model.open(it) }
+                                        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides listsBringIntoView) {
+                                            SignedInScreen(model, signedIn, restoring = restoring) { model.open(it) }
+                                        }
                                     }
                                     // A pushed screen goes back with a swipe either way (#507).
                                     if (settingsOpen) {
