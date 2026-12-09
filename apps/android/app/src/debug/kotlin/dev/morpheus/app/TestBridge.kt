@@ -226,8 +226,8 @@ class TestBridge(private val app: Application) {
             out
         }
         "sample_all" -> {
-            // Every drawn node of the tree each 10 ms for `ms` (with an optional `swipe` under it), as {tag, text, pane, x, y, width, height}:
-            // a whole pane can then be compared with how it rests, frame by frame (#852).
+            // Every drawn node of a pane each 10 ms for `ms` (with an optional `swipe` under it), as `drawnNodes`: a whole pane can
+            // then be compared with how it rests, frame by frame (#852).
             request.optJSONObject("swipe")?.let { s ->
                 Thread {
                     val via = s.optJSONArray("via")
@@ -239,26 +239,19 @@ class TestBridge(private val app: Application) {
             }
             val until = SystemClock.uptimeMillis() + request.optLong("ms", 900)
             val out = JSONArray()
+            var bytes = 0
             while (SystemClock.uptimeMillis() < until) {
-                out.put(onMain {
-                    val row = JSONArray()
-                    for (node in nodes()) {
-                        val box = boxOf(node)
-                        // Only what is drawn: an empty box is a slot, not something a person can see change.
-                        if (box.width <= 0f || box.height <= 0f) continue
-                        row.put(JSONObject()
-                            .put("tag", node.config.getOrNull(SemanticsProperties.TestTag))
-                            .put("text", textOf(node))
-                            .put("pane", paneOf[node])
-                            .put("x", box.left.toDouble()).put("y", box.top.toDouble())
-                            .put("width", box.width.toDouble()).put("height", box.height.toDouble()))
-                    }
-                    row
-                })
+                val row = onMain { drawnNodes() }
+                out.put(row)
+                // A long swipe at 10 ms is a lot of frames: enough is kept to see it move and settle, not the whole answer held forever.
+                bytes += row.toString().length
+                if (bytes >= 2_000_000) break
                 Thread.sleep(10)
             }
             out
         }
+        // One frame of `sample_all`'s nodes: how a pane rests, to compare every sampled frame with (#852).
+        "all_nodes" -> onMain { drawnNodes() }
         "windows" -> onMain { JSONArray(windows().map { JSONObject().put("view", it.view.javaClass.name).put("over", it.over).put("modal", it.modal).put("w", it.view.width).put("h", it.view.height).put("x", it.dx).put("y", it.dy) }) }
         "haptics_reset" -> { AppState.hapticLog.clear(); true }
         "slide_reset" -> { AppState.slideLog.clear(); true }
@@ -582,6 +575,28 @@ class TestBridge(private val app: Application) {
         }
         for (win in windows()) win.root.semanticsOwner.rootSemanticsNode.let { walk(it, intArrayOf(win.dx, win.dy), null) }
         return out
+    }
+
+    /**
+     * Every drawn node of a pane with its own box (not clipped by the window: a pane sliding in keeps its size and its nodes'
+     * offsets, #852) and the pane it is in: `[[tag, text, pane, x, y, width, height], ...]`. Compact, because a swipe is sampled
+     * every 10 ms and the whole answer has to be held on both sides.
+     */
+    private fun drawnNodes(): JSONArray {
+        val row = JSONArray()
+        for (node in nodes()) {
+            val pane = paneOf[node] ?: continue
+            val size = node.size
+            if (size.width <= 0 || size.height <= 0) continue
+            val at = offsets[node] ?: intArrayOf(0, 0)
+            row.put(JSONArray()
+                .put(node.config.getOrNull(SemanticsProperties.TestTag) ?: JSONObject.NULL)
+                .put(textOf(node))
+                .put(pane)
+                .put(node.positionInWindow.x.toDouble() + at[0]).put(node.positionInWindow.y.toDouble() + at[1])
+                .put(size.width.toDouble()).put(size.height.toDouble()))
+        }
+        return row
     }
 
     /** The node's box on the screen. */
