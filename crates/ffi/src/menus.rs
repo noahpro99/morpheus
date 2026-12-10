@@ -58,7 +58,7 @@ pub enum MenuOutcome {
     AddAccount,
     /// Sign out (the screen asks first).
     SignOut,
-    /// A page of the phone for this item: `kind` is `invite`, `create`, `edit`, `privacy`, `overview` or `rename-folder`; `room_id` the
+    /// A page of the phone for this item: `kind` is `invite`, `create`, `edit`, `privacy` or `rename-folder`; `room_id` the
     /// room, server or folder it is about (the server to make a room in, for `create`, empty for none), `extra` its name where that matters.
     Page { kind: String, room_id: String, extra: String },
     /// The reactions of the message the sheet was opened on.
@@ -211,7 +211,8 @@ impl Morpheus {
         Ok(self.store(&items, Some(room.id.clone()), None))
     }
 
-    /// The menu of a server (a space), as its badge's right-click menu has it.
+    /// The menu of a server (a space), as its badge's right-click menu has it — but its overview:
+    /// the phone has no overview page (#861), so that item stays off the sheet (the desktop keeps it).
     pub async fn server_menu_rows(&self, space_id: String) -> Result<Vec<MenuRow>, FfiError> {
         let session = self.session()?;
         let space = self.room_summary(&space_id).ok_or_else(|| failed("that server is not in the list"))?;
@@ -220,7 +221,10 @@ impl Morpheus {
         let prefs = session.ui_prefs().await?;
         let folders = morpheus_view_model::rail_folders::folder_choices(&prefs, space.id.as_str());
         let hide_muted = prefs.get("hide_muted").and_then(|v| v.as_bool()).unwrap_or(false);
-        let items = space_menu(&space, &children, hide_muted, &folders);
+        let items: Vec<_> = space_menu(&space, &children, hide_muted, &folders)
+            .into_iter()
+            .filter(|item| !matches!(item.action, Some(morpheus_view_model::menu::MenuAction::ServerOverview(_))))
+            .collect();
         Ok(self.store(&items, Some(space.id.clone()), None))
     }
 
@@ -427,7 +431,6 @@ impl Morpheus {
             MenuAction::ReportUser(user) => MenuOutcome::Page { kind: "report-user".into(), room_id: user.to_string(), extra: String::new() },
             MenuAction::ViewReactions => MenuOutcome::ViewReactions,
             MenuAction::Report => MenuOutcome::Report,
-            MenuAction::ServerOverview(space) => MenuOutcome::Page { kind: "overview".into(), room_id: space.to_string(), extra: String::new() },
             MenuAction::CreateChannel(space) => MenuOutcome::Page { kind: "create".into(), room_id: space.to_string(), extra: String::new() },
             MenuAction::Ungroup(folder) => {
                 self.ungroup_folder(folder).await?;

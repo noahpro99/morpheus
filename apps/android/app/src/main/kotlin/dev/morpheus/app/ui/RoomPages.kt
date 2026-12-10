@@ -51,7 +51,6 @@ import dev.morpheus.app.People
 import dev.morpheus.app.read
 import kotlinx.coroutines.launch
 import uniffi.morpheus_ffi.MessageBody
-import uniffi.morpheus_ffi.Overview
 import uniffi.morpheus_ffi.PrivacyInfo
 import uniffi.morpheus_ffi.RoomDetails
 
@@ -69,7 +68,6 @@ fun RoomPageHost(app: AppModel) {
             "create" -> CreatePage(app, page)
             "edit" -> EditPage(app, page)
             "privacy" -> PrivacyPage(app, page)
-            "overview" -> OverviewPage(app, page)
             "reactions" -> ReactionsPage(app, page)
             "pinned" -> PinnedPage(app, page)
             "full-message" -> FullMessagePage(app, page)
@@ -278,45 +276,6 @@ private fun PrivacyPage(app: AppModel, page: PageRequest) {
             }
         }
         Note(ok, error)
-    }
-}
-
-@Composable
-private fun OverviewPage(app: AppModel, page: PageRequest) {
-    var overview by remember { mutableStateOf<Overview?>(null) }
-    var reload by remember { mutableIntStateOf(0) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    val sidebar by app.sidebar.collectAsState()
-    LaunchedEffect(reload) { try { overview = app.morpheus.serverOverview(page.roomId) } catch (e: Exception) { error = e.message } }
-    PageFrame(app, "Server overview", "page-overview") {
-        overview?.let { o ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                ServerIcon(o.avatar, o.name, Size.avatarXl)
-                Column {
-                    Text(o.name, Modifier.testTag("overview-name"), style = MaterialTheme.typography.titleLarge)
-                    Text(t("%{count} members", "count" to o.members.toString()), Modifier.testTag("overview-members"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            o.topic?.takeIf { it.isNotBlank() }?.let { Text(it, Modifier.testTag("overview-topic"), style = MaterialTheme.typography.bodyLarge) }
-            val rooms = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }.orEmpty()
-            val first = o.channels.firstOrNull { it.joined && !it.voice }?.let { c -> rooms.firstOrNull { it.id == c.id } }
-            if (first != null) Button({ app.closePage(); app.open(first) }, Modifier.testTag("overview-start")) { Text(t("Start chatting")) }
-            SectionHeader(t("Channels"))
-            for (c in o.channels) {
-                ListRow(
-                    c.name, "overview-channel-${c.name}",
-                    supporting = c.topic?.takeIf { it.isNotBlank() },
-                    leading = { GlyphIcon(if (c.voice) dev.morpheus.app.R.drawable.ic_ms_volume_up else dev.morpheus.app.R.drawable.ic_ms_tag) },
-                    trailing = if (!c.joined) ({
-                        TextButton({
-                            scope.launch { try { app.morpheus.joinChannel(c.id, c.via); reload++ } catch (e: Exception) { error = e.message } }
-                        }, Modifier.testTag("overview-join-${c.name}")) { Text(t("Join")) }
-                    }) else null,
-                )
-            }
-        }
-        Note(null, error)
     }
 }
 

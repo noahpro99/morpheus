@@ -1,5 +1,5 @@
 //! What the phone's pages for the long-press sheet's items do: invite people, create and edit a room, a room's privacy and
-//! encryption, a server's overview, reporting a message. What each form accepts and says is `view_model::room_dialogs`,
+//! encryption, reporting a message. What each form accepts and says is `view_model::room_dialogs`,
 //! as on the desktop.
 
 use std::sync::Arc;
@@ -54,28 +54,6 @@ pub struct PrivacyInfo {
     pub encryption_warning: String,
     pub join_choices: Vec<Choice>,
     pub history_choices: Vec<Choice>,
-}
-
-/// A channel of a server, as its overview lists it.
-#[derive(uniffi::Record)]
-pub struct OverviewChannel {
-    pub id: String,
-    pub name: String,
-    pub topic: Option<String>,
-    pub voice: bool,
-    /// You are in it (it can be opened); else it can be joined.
-    pub joined: bool,
-    pub via: Vec<String>,
-}
-
-/// A server's overview: its picture, name, topic, how many are in it and its channels.
-#[derive(uniffi::Record)]
-pub struct Overview {
-    pub name: String,
-    pub topic: Option<String>,
-    pub avatar: Option<Arc<MediaHandle>>,
-    pub members: u64,
-    pub channels: Vec<OverviewChannel>,
 }
 
 fn history_key(history: History) -> &'static str {
@@ -188,41 +166,7 @@ impl Morpheus {
         Ok(self.session()?.report(room_id(&room_id_of)?, event, reason).await?)
     }
 
-    /// A server's overview (its welcome screen on the desktop).
-    pub async fn server_overview(&self, space_id: String) -> Result<Overview, FfiError> {
-        let session = self.session()?;
-        let id = room_id(&space_id)?;
-        let (summary, joined) = {
-            let rooms = self.rooms_now.lock().map_err(|_| failed("busy"))?;
-            (
-                rooms.iter().find(|r| r.id == id).cloned().ok_or_else(|| failed("that server is not in the list"))?,
-                rooms.iter().filter(|r| !r.invited).map(|r| r.id.clone()).collect::<Vec<_>>(),
-            )
-        };
-        let channels = session
-            .space_rooms(id)
-            .await?
-            .into_iter()
-            .filter(|room| !room.is_space)
-            .map(|room| OverviewChannel {
-                joined: joined.contains(&room.id),
-                id: room.id.to_string(),
-                name: room.name,
-                topic: room.topic,
-                voice: room.is_voice,
-                via: room.via,
-            })
-            .collect();
-        Ok(Overview {
-            name: summary.name,
-            topic: summary.topic,
-            avatar: summary.avatar.map(|m| MediaHandle::new(m, &session)),
-            members: summary.member_count,
-            channels,
-        })
-    }
-
-    /// Join a channel of a server from its overview.
+    /// Join a channel of a server (from a link's preview, as from anywhere else).
     pub async fn join_channel(&self, room_id_of: String, via: Vec<String>) -> Result<(), FfiError> {
         Ok(self.session()?.join_room_via(room_id(&room_id_of)?, via).await?)
     }
@@ -355,18 +299,5 @@ impl Morpheus {
     pub async fn unpin_message(&self, room_id_of: String, event_id: String) -> Result<(), FfiError> {
         let event = OwnedEventId::try_from(event_id.as_str()).map_err(|_| failed(format!("{event_id} is not an event id")))?;
         Ok(self.session()?.pin(room_id(&room_id_of)?, event, false).await?)
-    }
-}
-
-#[uniffi::export]
-impl Morpheus {
-    /// Whether this server has not been welcomed yet (its overview shows the first time it is opened, as on the desktop); asking marks it welcomed.
-    pub fn take_welcome(&self, space_id: String) -> bool {
-        let user = self.account().map(|a| a.user_id).unwrap_or_default();
-        if user.is_empty() || morpheus_view_model::last_place::is_welcomed(&self.dir, &user, &space_id) {
-            return false;
-        }
-        let _ = morpheus_view_model::last_place::mark_welcomed(&self.dir, &user, &space_id);
-        true
     }
 }
