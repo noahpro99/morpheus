@@ -12,7 +12,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
@@ -72,6 +74,8 @@ fun SignInScreen(model: AppModel) {
             .stretch(formScroll)
             .fillMaxWidth()
             .verticalScroll(formScroll)
+            .systemBarsPadding()
+            .imePadding()
             .padding(24.dp)
             .testTag("sign-in"),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
