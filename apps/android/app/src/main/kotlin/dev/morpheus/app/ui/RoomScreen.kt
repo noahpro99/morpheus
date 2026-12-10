@@ -432,6 +432,11 @@ private fun Timeline(
     controlsInset: androidx.compose.ui.unit.Dp = Space.sm,
 ) {
     val state = rememberLazyListState()
+    // The debug bridge samples this list's position every 10 ms (#864); nothing else reads the entry.
+    DisposableEffect(state, listTag) {
+        dev.morpheus.app.AppState.timelineScrolls[listTag] = state
+        onDispose { if (dev.morpheus.app.AppState.timelineScrolls[listTag] === state) dev.morpheus.app.AppState.timelineScrolls.remove(listTag) }
+    }
     // When scrolling towards older messages puts the keyboard away (#849), the timeline keeps the space the keyboard took as
     // scrollable bottom padding so messages on screen stay put; once scrolled off-screen (or back at the newest), it is gone for good.
     val densityObj = androidx.compose.ui.platform.LocalDensity.current
