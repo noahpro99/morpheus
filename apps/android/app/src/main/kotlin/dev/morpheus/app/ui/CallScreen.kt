@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -265,7 +267,8 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 }
             }
             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-            .background(Palette.Surface).testTag("call-screen"),
+            // #863: the call's own surface runs up under the transparent status bar; its controls stay below it.
+            .background(Palette.Surface).statusBarsPadding().navigationBarsPadding().testTag("call-screen"),
     ) {
         Box(
             Modifier

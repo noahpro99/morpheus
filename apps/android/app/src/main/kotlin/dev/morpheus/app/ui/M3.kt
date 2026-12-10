@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -350,6 +354,7 @@ fun ConfirmDialog(
 }
 
 /** A screen: a Material 3 Scaffold with its top bar, on the surface colour. `tag` is the screen's test tag. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ScreenScaffold(tag: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit) {
     androidx.compose.material3.Scaffold(
@@ -357,7 +362,12 @@ fun ScreenScaffold(tag: String, topBar: @Composable () -> Unit, modifier: Modifi
         topBar = topBar,
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
+        // #863: the Scaffold's own surface runs to the screen's edges, under the transparent system bars, while its content keeps
+        // clear of them: below the status bar (or the top bar, which takes that room itself) and above the navigation bar. With
+        // the keyboard up the root has already lifted the app, so the navigation bar's room is not asked for again.
+        contentWindowInsets = WindowInsets.statusBars.union(
+            if (WindowInsets.isImeVisible) WindowInsets(0) else WindowInsets.navigationBars,
+        ),
         content = content,
     )
 }
@@ -630,6 +640,7 @@ private fun ScrimDragInterceptor(
         fun install(v: View) {
             val win = v.findDialogWindow() ?: return
             if (window === win && win.callback === sheetCallback) return
+            edgeToEdgeDialog(win, v)
             window = win
             val orig = win.callback ?: return
             if (orig is SheetWindowCallback) return
@@ -698,6 +709,23 @@ private fun ScrimDragInterceptor(
             currentView.removeOnAttachStateChangeListener(attachListener)
             uninstall()
         }
+    }
+}
+
+/**
+ * A sheet's own window, edge to edge like the activity (#863): transparent system bars with no contrast scrim of the system's, and
+ * icons that read over the scrim and the sheet. (The sheet's dialog is a window of its own: the activity's settings do not reach it.)
+ */
+private fun edgeToEdgeDialog(win: Window, view: View) {
+    win.statusBarColor = android.graphics.Color.TRANSPARENT
+    win.navigationBarColor = android.graphics.Color.TRANSPARENT
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+        win.isStatusBarContrastEnforced = false
+        win.isNavigationBarContrastEnforced = false
+    }
+    androidx.core.view.WindowCompat.getInsetsController(win, view).apply {
+        isAppearanceLightStatusBars = Palette.IsLight
+        isAppearanceLightNavigationBars = Palette.IsLight
     }
 }
 
