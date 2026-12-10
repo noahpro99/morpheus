@@ -335,6 +335,12 @@ impl RecoveryForm {
         self.new_key = Some(key);
     }
 
+    /// Putting a just-made key away (saved, or closed): the page shows its
+    /// actions again.
+    pub fn dismissed(&mut self) {
+        self.new_key = None;
+    }
+
     pub fn failed(&mut self, error: String) {
         self.busy = false;
         self.message = Some(Err(error));

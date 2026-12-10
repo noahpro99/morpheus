@@ -836,7 +836,7 @@ impl SettingsView {
         if self.form.busy {
             return;
         }
-        self.confirming = None;
+        self.confirming = false;
         self.resetting_identity = true;
         self.form.message = None;
         self.password_input
@@ -877,7 +877,7 @@ impl SettingsView {
         let opener: morpheus_core::UrlOpener = std::sync::Arc::new(move |url| {
             urls_tx
                 .unbounded_send(url.to_owned())
-                .map_err(|()| std::io::Error::other("Settings was closed"))
+                .map_err(|_| std::io::Error::other("Settings was closed"))
         });
         let making = session.reset_identity((!password.is_empty()).then_some(password), Some(opener));
         cx.spawn(async move |this, cx| {
@@ -1435,6 +1435,16 @@ impl SettingsView {
                                 })
                                 .e2e("button", "secondary")
                                 .text(t("Copy")),
+                        )
+                        .child(
+                            button("key-saved", "I have saved it", Kind::Primary, "")
+                                .child(t("I have saved it"))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.form.dismissed();
+                                    cx.notify();
+                                }))
+                                .e2e("button", "primary key-saved")
+                                .text(t("I have saved it")),
                         )
                         .e2e("div", "recovery-key-new")
                         .into_any_element(),
