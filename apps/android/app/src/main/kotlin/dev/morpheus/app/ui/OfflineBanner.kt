@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,7 +69,7 @@ fun OfflineBanner(model: AppModel, modifier: Modifier = Modifier) {
     }
     if (!up) return
     Row(
-        modifier.fillMaxWidth().background(Palette.Raised).padding(horizontal = Space.lg, vertical = Space.xs).semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
+        modifier.fillMaxWidth().background(Palette.Raised).statusBarsPadding().padding(horizontal = Space.lg, vertical = Space.xs).semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

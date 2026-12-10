@@ -22,6 +22,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -109,14 +114,17 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
         onDispose { dev.morpheus.app.AppState.behindComposed = false }
     }
     Box(Modifier.fillMaxSize().testTag("signed-in")) {
+        // #863: the bottom-most thing (the verify banner, or the lists) takes the navigation bar's room, so its own background
+        // runs under the bar while its content stays above it.
+        val verifyBanner = verifyBannerShown(model)
         Column(Modifier.fillMaxSize()) {
             // Background notifications need a push app; warn once it is missing (#685).
             androidx.compose.runtime.LaunchedEffect(Unit) { model.refreshPushSetup() }
             PushSetupBanner(model)
-            ListsPane(model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth())
+            ListsPane(model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth(), navInset = !verifyBanner)
             SecurityBanner(model)
         }
-        if (tab != Tab.Profile) SwipeHint(model, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp, start = Space.lg, end = Space.lg))
+        if (tab != Tab.Profile) SwipeHint(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp, start = Space.lg, end = Space.lg))
         // After an update: the new version's patch notes, once (#578).
         val whatsNew by model.whatsNew.collectAsState()
         whatsNew?.let { notes ->
@@ -262,7 +270,7 @@ fun WhatsNewSheet(notes: uniffi.morpheus_ffi.WhatsNew, onDismiss: () -> Unit) {
  * the one shown is composed. The lists scroll vertically, so this takes only sideways drags. You is not one of the pages.
  */
 @Composable
-private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenRoom: (RoomItem) -> Unit, modifier: Modifier) {
+private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenRoom: (RoomItem) -> Unit, modifier: Modifier, navInset: Boolean = true) {
     val slide = model.slide
     // 0 is the DMs, 1 is Servers, and between is a slide.
     val place = remember { androidx.compose.animation.core.Animatable(if (tab == Tab.Dms) 0f else 1f) }
@@ -363,8 +371,24 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
     }) {
         val width = constraints.maxWidth
         val at = if (tab == Tab.Profile) 0f else place.value
-        // Only what is above the search bar moves with the finger; the bar stays where it is (#565).
-        Column(Modifier.fillMaxSize().background(Palette.Surface)) {
+        // #863: the lists' own surface runs up under the transparent status bar; only their content stays below it. On Servers the
+        // rail's own colour runs up there too, on its side, so the bar never crosses a darker or lighter band.
+        val leftRail by model.leftRail.collectAsState()
+        Box(Modifier.fillMaxSize().background(Palette.Surface)) {
+            if (tab == Tab.Servers) {
+                // Only the status bar's band: below it the rail draws its own colour, and at the bottom the search bar's strip is surface.
+                val side = if (leftRail) Alignment.TopStart else Alignment.TopEnd
+                Box(
+                    Modifier.align(side).width(Size.rail)
+                        .windowInsetsTopHeight(WindowInsets.statusBars)
+                        .background(Palette.Background),
+                )
+            }
+            Column(
+                Modifier.fillMaxSize().statusBarsPadding()
+                    .then(if (navInset) Modifier.navigationBarsPadding() else Modifier),
+            ) {
+            // Only what is above the search bar moves with the finger; the bar stays where it is (#565).
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 if (at < 1f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-at * width).toInt(), 0) }.testTag("dms-pane").then(if (tab == Tab.Profile) Modifier.clearAndSetSemantics { } else Modifier).onGloballyPositioned { dev.morpheus.app.AppState.slide(2, it.positionInWindow().x) }) { DmsPane(model, onOpenRoom, withBar = false) }
                 if (at > 0f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(((1f - at) * width).toInt(), 0) }.testTag("servers-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(3, it.positionInWindow().x) }) { ServersPane(model, onOpenRoom, withBar = false) }
@@ -374,6 +398,7 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
                 }
             }
             SharedListBar(model, at)
+            }
         }
     }
 }
@@ -900,18 +925,27 @@ private fun ProfileRow(@androidx.annotation.DrawableRes icon: Int, label: String
     ListRow(label, tag, danger = danger, leading = { GlyphIcon(icon) }, onClick = onClick)
 }
 
+/** Whether the verify banner is at the bottom of the lists (and so takes the navigation bar's room, #863). */
+@Composable
+private fun verifyBannerShown(model: AppModel): Boolean {
+    val security by model.security.collectAsState()
+    val status = security?.status?.collectAsState()?.value ?: return false
+    return !(status.deviceVerified && status.recovery != uniffi.morpheus_ffi.RecoveryKind.NEEDS_KEY)
+}
+
 /** Shown while this device is not verified or cannot read the key backup yet. */
 @Composable
 private fun SecurityBanner(model: AppModel) {
-    val security by model.security.collectAsState()
-    val status = security?.status?.collectAsState()?.value ?: return
-    if (status.deviceVerified && status.recovery != uniffi.morpheus_ffi.RecoveryKind.NEEDS_KEY) return
-    ListRow(
-        t("Verify this device to read your encrypted messages"), "verify-banner",
-        selected = true,
-        leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_shield, tint = MaterialTheme.colorScheme.primary) },
-        trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
-    ) { model.openSecurity() }
+    if (!verifyBannerShown(model)) return
+    // #863: the row's own raised fill runs under the transparent navigation bar; the row itself stays above it.
+    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).navigationBarsPadding()) {
+        ListRow(
+            t("Verify this device to read your encrypted messages"), "verify-banner",
+            selected = true,
+            leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_shield, tint = MaterialTheme.colorScheme.primary) },
+            trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
+        ) { model.openSecurity() }
+    }
 }
 
 /** Background notifications are off (#685): no push app is installed. Noticeable; a tap opens the setup sheet. */
@@ -922,7 +956,7 @@ private fun PushSetupBanner(model: AppModel) {
     if (!needsSetup) return
     var sheetOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     androidx.compose.material3.Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.xs).testTag("push-setup-warning"),
+        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.md, vertical = Space.xs).testTag("push-setup-warning"),
         shape = RoundedCornerShape(Radius.lg),
         colors = androidx.compose.material3.CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

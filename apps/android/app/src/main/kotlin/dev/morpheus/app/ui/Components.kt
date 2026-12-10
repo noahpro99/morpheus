@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -105,7 +106,8 @@ fun TopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val fill = if (container == Color.Unspecified) MaterialTheme.colorScheme.background else container
-    Column(modifier.fillMaxWidth()) {
+    // #863: the bar's own colour runs up under the status bar (the app is edge to edge), and its content stays below it.
+    Column(modifier.fillMaxWidth().background(fill).statusBarsPadding()) {
         // The bar is 56 dp tall here (a Material bar is 64): centred in a box that cuts the difference off, so every screen keeps its height.
         Box(Modifier.fillMaxWidth().height(Size.topBar).clipToBounds()) {
         TopAppBar(

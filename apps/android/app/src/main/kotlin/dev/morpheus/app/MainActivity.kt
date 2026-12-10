@@ -32,11 +32,8 @@ class MainActivity : ComponentActivity() {
         // Nothing here waits for the Rust core (it starts on a thread of its own, see MorpheusApp): the model is
         // made when the first frame composes, by when the core is usually up (#317).
         dev.morpheus.app.ui.MaterialYou.refresh(this)
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(dev.morpheus.app.ui.Palette.Background.toArgb()))
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        bars()
+
         setContent {
             val app = model
             androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -50,9 +47,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.LaunchedEffect(light) {
                 if (light == appliedLight[0]) return@LaunchedEffect
                 appliedLight[0] = light
-                window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(dev.morpheus.app.ui.Palette.Background.toArgb()))
-                val bars = if (light) SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) else SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                bars()
             }
             // A call with video leaves into a small window when the app is left (#433).
             androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -71,6 +66,25 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) ShareInbox.receive(this, intent)
         handleSsoRedirect(intent)
         openRoomOf(intent)
+    }
+
+    /**
+     * Edge to edge (#863): the status bar and the navigation bar are fully transparent, with no contrast scrim of the system's, and
+     * their icons take the light or dark look of the screen beneath them. Every screen draws its own background under them.
+     */
+    private fun bars() {
+        val light = dev.morpheus.app.ui.Palette.IsLight
+        val style = if (light) {
+            SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(dev.morpheus.app.ui.Palette.Background.toArgb()))
     }
 
     private var videoCall = false

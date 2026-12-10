@@ -9,9 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -60,11 +65,23 @@ private fun RootContent(model: AppModel) {
     // A chat that is being swiped away takes the keyboard's room with it, at once: the app is laid out as if the keyboard were
     // already gone, so the list coming in has its full height before it shows and the chat (which keeps that room, below)
     // never re-lays-out mid-swipe (#835). Otherwise the keyboard's inset is the window's as always.
-    val insets = if (model.slide.leaving) WindowInsets.systemBars.union(WindowInsets.displayCutout) else WindowInsets.safeDrawing
+    // The system bars' room is not taken here (#863): every screen draws its own background up to the edges and keeps its content
+    // below the status bar and above the navigation bar itself, so the bars are transparent and show that background, never a band
+    // of another colour. The keyboard still lifts the whole app (unless a chat is being swiped away, #835).
+    val sides = WindowInsetsSides.Horizontal
+    val insets = if (model.slide.leaving) {
+        WindowInsets.systemBars.union(WindowInsets.displayCutout).only(sides)
+    } else {
+        WindowInsets.safeDrawing.only(sides).union(WindowInsets.ime)
+    }
+    val adding by model.addingAccount.collectAsState()
+    // What is under the bars where no screen paints (and behind the screens' own backgrounds): the sign-in and loading screens'
+    // own colour, or the signed-in screens' surface.
+    val under = if (screen is Screen.SignedOut || screen is Screen.Loading || adding) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(under)
             .windowInsetsPadding(insets)
             // Test tags are resource ids to uiautomator as well.
             .semantics { testTagsAsResourceId = true },
@@ -73,7 +90,7 @@ private fun RootContent(model: AppModel) {
         androidx.compose.material3.Scaffold(
             containerColor = androidx.compose.ui.graphics.Color.Transparent,
             contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
-            snackbarHost = { ToastHost() },
+            snackbarHost = { ToastHost(Modifier.navigationBarsPadding()) },
         ) { _ -> Box(Modifier.fillMaxSize().tapHaptics()) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground, LocalOpenProfile provides { id, name, media, room -> model.openProfile(id, name, media, room) }, LocalOpenMemberMenu provides { id, name, room -> model.openSheet(name, onOutcome = { o -> if (o is uniffi.morpheus_ffi.MenuOutcome.OpenRoom) model.openRoomWhenKnown(o.roomId) }) { model.morpheus.memberMenuRows(room, id) } }) {
         val rings by model.ringModel.rings.collectAsState()
@@ -240,7 +257,6 @@ private fun RootContent(model: AppModel) {
                 }
             }
             // Adding an account: the sign-in screen over the signed-in one; back goes back.
-            val adding by model.addingAccount.collectAsState()
             if (adding && screen is Screen.SignedIn) {
                 androidx.activity.compose.BackHandler { model.cancelAddAccount() }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { SignInScreen(model) }
@@ -253,7 +269,7 @@ private fun RootContent(model: AppModel) {
                 profile?.let { ProfileSheet(model, it) { model.closeProfile() } }
             }
             rings.lastOrNull()?.takeIf { screen is Screen.SignedIn }?.let { ring ->
-                Box(Modifier.align(Alignment.TopCenter)) { RingCard(ring, { model.answerRing(ring) }, { model.declineRing(ring) }) }
+                Box(Modifier.align(Alignment.TopCenter).statusBarsPadding()) { RingCard(ring, { model.answerRing(ring) }, { model.declineRing(ring) }) }
             }
         }
         } }
