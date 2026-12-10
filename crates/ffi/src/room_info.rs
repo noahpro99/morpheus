@@ -185,12 +185,18 @@ pub struct HitItem {
 impl RoomTimeline {
     /// The messages of this room that match `query` (what this device has loaded), best first.
     pub async fn search(&self, query: String) -> Result<Vec<HitItem>, FfiError> {
+        let parsed = morpheus_view_model::search::parse(&query);
         if !morpheus_view_model::search::is_query(&query) {
             return Ok(Vec::new());
         }
         let hits = self
             .session
-            .search_room(self.room_id.clone(), query, morpheus_view_model::search::LIMIT)
+            .search_room(
+                self.room_id.clone(),
+                parsed.text,
+                parsed.senders,
+                morpheus_view_model::search::LIMIT,
+            )
             .await?;
         Ok(hits
             .iter()

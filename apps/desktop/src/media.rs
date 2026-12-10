@@ -144,6 +144,16 @@ impl Avatars {
     }
 }
 
+/// The biggest copy of `media` fetched anywhere so far, if any: a stand-in
+/// while the size a view wants loads (as in [`Avatars::get_or_stand_in`]).
+pub fn shared(media: &MediaRef) -> Option<Arc<Image>> {
+    ANY_SIZE
+        .lock()
+        .ok()?
+        .get(media.key())
+        .map(|(_, image)| image.clone())
+}
+
 /// The fetch of a picture: a person's (`person`, with the room it shows in)
 /// goes through the core's one lookup for people's pictures, which falls
 /// back to their other picture when this one is gone; anything else is a

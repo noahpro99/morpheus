@@ -123,6 +123,8 @@ pub struct TextInput {
     was_focused: bool,
     /// A message box: misspelled words get a wavy underline and a menu.
     spell: bool,
+    /// A search box: a Backspace deletes a whole `from:` word.
+    from_tokens: bool,
     /// The misspelled words of the text, for the text and the spell check's
     /// state they were found with.
     spell_cache: (String, u64, Vec<Range<usize>>),
@@ -180,6 +182,7 @@ impl TextInput {
             vim: Vim::new(),
             was_focused: false,
             spell: false,
+            from_tokens: false,
             spell_cache: (String::new(), u64::MAX, Vec::new()),
             spell_menu: None,
             spell_polling: false,
@@ -233,6 +236,12 @@ impl TextInput {
     /// A message box: misspelled words are underlined (a setting turns it off).
     pub fn spellcheck(mut self) -> Self {
         self.spell = true;
+        self
+    }
+
+    /// A search box: a Backspace deletes a whole `from:` word.
+    pub fn from_tokens(mut self) -> Self {
+        self.from_tokens = true;
         self
     }
 
@@ -733,7 +742,7 @@ impl TextInput {
                 "left" => self.buf.left(m.shift, true),
                 "right" => self.buf.right(m.shift, true),
                 "backspace" => {
-                    if !self.delete_mention_at_caret() {
+                    if !self.delete_from_at_caret() && !self.delete_mention_at_caret() {
                         self.buf.backspace(true);
                     }
                 }
@@ -759,7 +768,7 @@ impl TextInput {
                 "backspace" => {
                     typing = true;
                     self.vim.backspaced();
-                    if !self.delete_mention_at_caret() {
+                    if !self.delete_from_at_caret() && !self.delete_mention_at_caret() {
                         self.buf.backspace(m.alt);
                     }
                 }
@@ -899,6 +908,21 @@ impl TextInput {
             return Vec::new();
         }
         crate::view_model::mentions::mention_ranges(self.buf.text())
+    }
+
+    /// Deletes the `from:` word at or immediately before the caret, if this is
+    /// a search box and there is one.
+    fn delete_from_at_caret(&mut self) -> bool {
+        if !self.from_tokens || self.buf.has_selection() || self.password {
+            return false;
+        }
+        let Some(range) =
+            crate::view_model::search::from_token_before_caret(self.buf.text(), self.buf.head())
+        else {
+            return false;
+        };
+        self.buf.replace_range(range, "");
+        true
     }
 
     /// Deletes the mention token at or immediately before the caret, if any.

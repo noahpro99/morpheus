@@ -754,6 +754,7 @@ impl Shell {
             )
             .bare("input", "search-input")
             .slim()
+            .from_tokens()
         });
         cx.subscribe(&input, |this: &mut Self, _, _: &Submit, cx| {
             this.run_search(cx)
@@ -762,15 +763,57 @@ impl Shell {
         cx.subscribe(
             &input,
             |this: &mut Self, input, _: &crate::input::Changed, cx| {
+                let text = input.read(cx).value().to_owned();
                 // Emptied by hand: nothing left to show results for.
-                if input.read(cx).value().is_empty() && this.search.is_some() {
+                if text.is_empty() && this.search.is_some() {
                     this.search = None;
                     cx.notify();
+                } else if crate::view_model::search::from_prefix(&text).is_some()
+                    && let Some(room) = this.selected.clone()
+                {
+                    // Typing after `from:` asks for people: show them as they
+                    // are typed, without waiting for Enter.
+                    let panel = this.search_panel(room, cx);
+                    panel.update(cx, |panel, cx| panel.draft_changed(text, cx));
                 }
             },
         )
         .detach();
         self.search_input = Some(input);
+    }
+
+    /// The search panel for `room`, made (and wired to the shell) the first
+    /// time it is needed.
+    fn search_panel(&mut self, room: OwnedRoomId, cx: &mut Context<Self>) -> Entity<SearchPanel> {
+        if let Some((id, panel)) = &self.search
+            && id == &room
+        {
+            return panel.clone();
+        }
+        let panel = cx.new(|_| SearchPanel::new(self.session.clone(), room.clone()));
+        cx.subscribe(
+            &panel,
+            |this: &mut Self, _, event: &SearchEvent, cx| match event {
+                SearchEvent::Jump(event_id) => {
+                    if let Some((_, timeline)) = &this.timeline {
+                        timeline.update(cx, |timeline, cx| timeline.jump_to(event_id.clone(), cx));
+                    }
+                }
+                SearchEvent::PickSender(name) => {
+                    if let Some(input) = &this.search_input {
+                        let next = crate::view_model::search::accept_from(
+                            input.read(cx).value(),
+                            name,
+                        );
+                        input.update(cx, |input, cx| input.set_value(&next, cx));
+                    }
+                    this.run_search(cx);
+                }
+            },
+        )
+        .detach();
+        self.search = Some((room, panel.clone()));
+        panel
     }
 
     /// Enter in the search box: searches the open room and shows the results
@@ -783,27 +826,7 @@ impl Shell {
         if text.trim().is_empty() {
             return;
         }
-        let panel = match &self.search {
-            Some((id, panel)) if id == &room => panel.clone(),
-            _ => {
-                let panel = cx.new(|_| SearchPanel::new(self.session.clone(), room.clone()));
-                cx.subscribe(
-                    &panel,
-                    |this: &mut Self, _, event: &SearchEvent, cx| match event {
-                        SearchEvent::Jump(event_id) => {
-                            if let Some((_, timeline)) = &this.timeline {
-                                timeline.update(cx, |timeline, cx| {
-                                    timeline.jump_to(event_id.clone(), cx)
-                                });
-                            }
-                        }
-                    },
-                )
-                .detach();
-                self.search = Some((room, panel.clone()));
-                panel
-            }
-        };
+        let panel = self.search_panel(room, cx);
         panel.update(cx, |panel, cx| panel.run(text, cx));
         cx.notify();
     }
