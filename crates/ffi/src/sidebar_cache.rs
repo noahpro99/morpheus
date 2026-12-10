@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::sidebar::{RoomItem, ScopeItem, ScopeKind, SectionItem, Sidebar};
+use crate::sidebar::{RoomItem, ScopeItem, ScopeKind, SectionItem, Sidebar, UnjoinedChannel};
 
 const FILE: &str = "sidebar-cache.json";
 
@@ -32,6 +32,16 @@ struct Section {
     rooms: Vec<Room>,
 }
 
+#[derive(Serialize, Deserialize, Default)]
+struct Unjoined {
+    id: String,
+    name: String,
+    topic: Option<String>,
+    is_voice: bool,
+    #[serde(default)]
+    via: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize)]
 struct Scope {
     key: String,
@@ -44,6 +54,8 @@ struct Scope {
     #[serde(default)]
     unread_count: u64,
     sections: Vec<Section>,
+    #[serde(default)]
+    unjoined: Vec<Unjoined>,
 }
 
 fn kind_name(kind: ScopeKind) -> &'static str {
@@ -104,6 +116,17 @@ pub(crate) fn encode(sidebar: &Sidebar) -> String {
                         .collect(),
                 })
                 .collect(),
+            unjoined: scope
+                .unjoined
+                .iter()
+                .map(|u| Unjoined {
+                    id: u.id.clone(),
+                    name: u.name.clone(),
+                    topic: u.topic.clone(),
+                    is_voice: u.is_voice,
+                    via: u.via.clone(),
+                })
+                .collect(),
         })
         .collect();
     serde_json::to_string(&scopes).unwrap_or_default()
@@ -151,6 +174,18 @@ pub(crate) fn decode(text: &str) -> Option<Sidebar> {
                             .collect(),
                     })
                     .collect(),
+                unjoined: scope
+                    .unjoined
+                    .into_iter()
+                    .map(|u| UnjoinedChannel {
+                        id: u.id,
+                        name: u.name,
+                        topic: u.topic,
+                        is_voice: u.is_voice,
+                        via: u.via,
+                    })
+                    .collect(),
+                unjoined_loading: false,
             })
             .collect(),
         invites: Vec::new(),
@@ -180,6 +215,8 @@ mod tests {
             scopes: vec![ScopeItem {
                 key: "space:!x:s".into(), kind: ScopeKind::Server, title: "Eng".into(), avatar: None, avatar_key: None, has_unread: true, highlights: 1, unread_count: 0,
                 sections: vec![SectionItem { title: Some("Text".into()), rooms: vec![room] }],
+                unjoined: Vec::new(),
+                unjoined_loading: false,
             }],
             invites: Vec::new(),
             loaded: true,

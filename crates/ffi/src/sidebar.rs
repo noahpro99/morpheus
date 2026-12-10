@@ -58,6 +58,16 @@ pub struct SectionItem {
     pub rooms: Vec<RoomItem>,
 }
 
+/// An unjoined channel listed by a server's `/hierarchy` ("More channels").
+#[derive(uniffi::Record)]
+pub struct UnjoinedChannel {
+    pub id: String,
+    pub name: String,
+    pub topic: Option<String>,
+    pub is_voice: bool,
+    pub via: Vec<String>,
+}
+
 /// One entry of the rail: direct messages, rooms, favorites, or a server.
 #[derive(uniffi::Record)]
 pub struct ScopeItem {
@@ -71,6 +81,8 @@ pub struct ScopeItem {
     pub highlights: u64,
     pub unread_count: u64,
     pub sections: Vec<SectionItem>,
+    pub unjoined: Vec<UnjoinedChannel>,
+    pub unjoined_loading: bool,
 }
 
 /// Everything the channel list shows, as of now.
@@ -109,10 +121,10 @@ fn room_item(room: &RoomSummary, session: &morpheus_core::Session, marks: &Marks
     }
 }
 
-fn scope_item(view: ScopeView, session: &morpheus_core::Session, marks: &Marks, hide_muted: bool) -> ScopeItem {
+fn scope_item(view: ScopeView, rooms: &[RoomSummary], session: &morpheus_core::Session, marks: &Marks, hide_muted: bool) -> ScopeItem {
     let avatar_key = view.avatar.as_ref().map(|m| m.key().to_owned());
     // Muted channels are left out when the account says so (DMs are not channels).
-    let items = |rooms: &[RoomSummary]| rooms.iter().filter(|r| !(hide_muted && !r.is_dm && marks.is_muted(r))).map(|r| room_item(r, session, marks)).collect();
+    let items = |list: &[RoomSummary]| list.iter().filter(|r| !(hide_muted && !r.is_dm && marks.is_muted(r))).map(|r| room_item(r, session, marks)).collect();
     let mut sections = Vec::new();
     if matches!(view.scope, Scope::Dms) {
         sections.push(SectionItem {
@@ -125,13 +137,37 @@ fn scope_item(view: ScopeView, session: &morpheus_core::Session, marks: &Marks, 
             title: None,
             rooms: items(&view.sections.channels),
         });
-        for (_, name, rooms) in &view.sections.categories {
+        for (_, name, list) in &view.sections.categories {
             sections.push(SectionItem {
                 title: Some(name.clone()),
-                rooms: items(rooms),
+                rooms: items(list),
             });
         }
     }
+    let (unjoined, unjoined_loading) = if let Scope::Space(space_id) = &view.scope {
+        let children: Option<Vec<OwnedRoomId>> = rooms
+            .iter()
+            .find(|r| &r.id == space_id)
+            .map(|r| r.space_children.clone());
+        match session.cached_space_rooms(space_id, children.as_deref()) {
+            Some(cached) => {
+                let list = morpheus_view_model::scopes::unjoined_channels(rooms, &cached.rooms)
+                    .into_iter()
+                    .map(|r| UnjoinedChannel {
+                        id: r.id.to_string(),
+                        name: r.name,
+                        topic: r.topic.filter(|t| !t.is_empty()),
+                        is_voice: r.is_voice,
+                        via: r.via,
+                    })
+                    .collect();
+                (list, false)
+            }
+            None => (Vec::new(), true),
+        }
+    } else {
+        (Vec::new(), false)
+    };
     ScopeItem {
         key: view.scope.key(),
         kind: match view.scope {
@@ -148,6 +184,8 @@ fn scope_item(view: ScopeView, session: &morpheus_core::Session, marks: &Marks, 
         highlights: view.highlights,
         unread_count: view.unread_count,
         sections,
+        unjoined,
+        unjoined_loading,
     }
 }
 
@@ -155,7 +193,7 @@ fn scope_item(view: ScopeView, session: &morpheus_core::Session, marks: &Marks, 
 pub(crate) fn sidebar_of(rooms: &[RoomSummary], session: &morpheus_core::Session, layout: &Layout, loaded: bool) -> Sidebar {
     let mut scopes: Vec<ScopeItem> = scope_views(rooms)
         .into_iter()
-        .map(|view| scope_item(view, session, &layout.marks, layout.hide_muted))
+        .map(|view| scope_item(view, rooms, session, &layout.marks, layout.hide_muted))
         .collect();
     // Servers in the order the account keeps (the same layout on every device); the rest after, as listed.
     let place = |key: &str| key.strip_prefix("space:").and_then(|id| layout.rail.iter().position(|r| r == id));
@@ -179,6 +217,39 @@ impl Morpheus {
 
 #[uniffi::export]
 impl Morpheus {
+    /// Ensure `space_key` (`space:!id:server`) has a fresh `/hierarchy` listing
+    /// in core's cache, fetching in the background on a miss or stale entry
+    /// and notifying the sidebar listener when ready.
+    pub fn load_space_rooms(&self, space_key: String) {
+        let Some(raw) = space_key.strip_prefix("space:") else {
+            return;
+        };
+        let Ok(space_id) = OwnedRoomId::try_from(raw) else {
+            return;
+        };
+        let Ok(session) = self.session() else {
+            return;
+        };
+        let children: Option<Vec<OwnedRoomId>> = self
+            .rooms_now
+            .lock()
+            .ok()
+            .and_then(|rooms| rooms.iter().find(|r| r.id == space_id).map(|r| r.space_children.clone()));
+        let needs_fetch = match session.cached_space_rooms(&space_id, children.as_deref()) {
+            Some(cached) => cached.needs_refresh,
+            None => true,
+        };
+        if !needs_fetch || !session.begin_space_rooms_refresh(&space_id) {
+            return;
+        }
+        let changed = self.layout_changed.clone();
+        runtime().spawn(async move {
+            let _ = session.refresh_space_rooms(space_id.clone()).await;
+            session.end_space_rooms_refresh(&space_id);
+            changed.notify_one();
+        });
+    }
+
     /// Start telling `listener` about the channel list.
     pub async fn watch_sidebar(
         &self,
@@ -214,6 +285,20 @@ impl Morpheus {
                         }
                         if let Ok(mut now) = rooms_now.lock() {
                             now.clone_from(&rooms);
+                        }
+                        // Refresh any already-cached server whose `m.space.child` changed or TTL expired.
+                        for space in rooms.iter().filter(|r| r.is_space && !r.invited) {
+                            if let Some(cached) = session.cached_space_rooms(&space.id, Some(&space.space_children))
+                                && cached.needs_refresh
+                                && session.begin_space_rooms_refresh(&space.id)
+                            {
+                                let (session, id, changed) = (session.clone(), space.id.clone(), changed.clone());
+                                runtime().spawn(async move {
+                                    let _ = session.refresh_space_rooms(id.clone()).await;
+                                    session.end_space_rooms_refresh(&id);
+                                    changed.notify_one();
+                                });
+                            }
                         }
                         layout = load_cached().await;
                     }

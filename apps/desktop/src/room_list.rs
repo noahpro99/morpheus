@@ -256,6 +256,9 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         for room in &found.unjoined {
             list = list.child(unjoined_row(shell, cx, room));
         }
+    } else if shell.directory_loading && matches!(scope, Scope::Space(_)) {
+        list = list.child(section("More channels", "more-channels"));
+        list = list.child(unjoined_skeletons());
     }
 
     let list = scroll_on_drag::<DraggedRoom>(list, cx);
@@ -280,6 +283,10 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         .child(header.e2e("header", "sidebar-header"))
         .child(
             list.e2e("div", "room-list")
+                .attr(
+                    "data-hierarchy-requests",
+                    morpheus_core::space_hierarchy_requests().to_string(),
+                )
                 .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
                     shell.room_scroll.clone(),
                 ))),
@@ -1077,6 +1084,40 @@ fn room_button(
         tagged = tagged.attr("draggable", "true");
     }
     tagged
+}
+
+fn unjoined_skeletons() -> impl IntoElement {
+    let mut col = div().flex().flex_col().gap(px(2.0));
+    for width in [112.0_f32, 92.0, 128.0] {
+        col = col.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .px(px(8.0))
+                .py(px(6.0))
+                .rounded(px(theme::RADIUS_SM))
+                .child(
+                    div()
+                        .w(px(16.0))
+                        .h(px(16.0))
+                        .flex_none()
+                        .rounded(px(3.0))
+                        .bg(gpui::rgba(theme::bg_hover()))
+                        .e2e("div", "skeleton skeleton-glyph"),
+                )
+                .child(
+                    div()
+                        .w(px(width))
+                        .h(px(12.0))
+                        .rounded(px(6.0))
+                        .bg(gpui::rgba(theme::bg_hover()))
+                        .e2e("div", "skeleton skeleton-bar"),
+                )
+                .e2e("div", "skeleton-row"),
+        );
+    }
+    col.e2e("div", "more-channels-skeleton")
 }
 
 fn unjoined_row(shell: &Shell, cx: &mut Context<Shell>, room: &SpaceRoom) -> impl IntoElement {

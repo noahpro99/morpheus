@@ -608,11 +608,13 @@ impl Session {
     /// Leave a room. The room list drops it on the next sync.
     pub fn leave_room(&self, room_id: OwnedRoomId) -> CoreFuture<()> {
         let client = self.client.clone();
+        let cache = self.space_rooms_cache.clone();
         self.core.run(async move {
             let room = client
                 .get_room(&room_id)
                 .ok_or_else(|| crate::Error::UnknownRoom(room_id.clone()))?;
             room.leave().await?;
+            cache.invalidate_containing(&room_id);
             Ok(())
         })
     }
@@ -917,12 +919,56 @@ pub struct SpaceRoom {
 }
 
 impl Session {
-    /// The rooms `space_id` lists, one level down, as the server's directory
-    /// describes them (including ones you aren't in), in the space's order.
+    /// Cached `/hierarchy` listing for `space_id`, if any, plus whether it
+    /// needs a background refresh (TTL expired, `m.space.child` changed, or
+    /// invalidated by a join/leave).
+    pub fn cached_space_rooms(
+        &self,
+        space_id: &OwnedRoomId,
+        current_children: Option<&[OwnedRoomId]>,
+    ) -> Option<crate::CachedSpaceRooms> {
+        self.space_rooms_cache.get(space_id, current_children)
+    }
+
+    /// Marks `space_id`'s cached `/hierarchy` listing as needing a refresh.
+    pub fn invalidate_space_rooms(&self, space_id: &OwnedRoomId) {
+        self.space_rooms_cache.invalidate(space_id);
+    }
+
+    /// Claims the in-flight slot for `space_id`; returns `false` if a refresh
+    /// is already running.
+    pub fn begin_space_rooms_refresh(&self, space_id: &OwnedRoomId) -> bool {
+        self.space_rooms_cache.begin_fetch(space_id)
+    }
+
+    /// Releases the in-flight slot for `space_id`.
+    pub fn end_space_rooms_refresh(&self, space_id: &OwnedRoomId) {
+        self.space_rooms_cache.end_fetch(space_id);
+    }
+
+    /// The rooms `space_id` lists, one level down, from the cache if fresh
+    /// or fetched from the server's `/hierarchy` endpoint.
     pub fn space_rooms(&self, space_id: OwnedRoomId) -> CoreFuture<Vec<SpaceRoom>> {
+        if let Some(cached) = self.space_rooms_cache.get(&space_id, None)
+            && !cached.needs_refresh
+        {
+            return self.core.run(async move { Ok(cached.rooms) });
+        }
+        self.refresh_space_rooms(space_id)
+    }
+
+    /// Fetches `space_id`'s rooms from `/hierarchy` and updates the cache
+    /// (in memory and persisted to the account directory).
+    pub fn refresh_space_rooms(&self, space_id: OwnedRoomId) -> CoreFuture<Vec<SpaceRoom>> {
         use matrix_sdk::ruma::api::client::space::get_hierarchy;
         let client = self.client.clone();
+        let cache = self.space_rooms_cache.clone();
         self.core.run(async move {
+            crate::space_cache::count_hierarchy_request();
+            let delay = crate::space_cache::hierarchy_delay_ms();
+            if delay > 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
+            }
             let mut request = get_hierarchy::v1::Request::new(space_id.clone());
             request.max_depth = Some(1u32.into());
             let response = client.send(request).await?;
@@ -934,6 +980,7 @@ impl Session {
                     .collect(),
                 None => Vec::new(),
             };
+            let children: Vec<OwnedRoomId> = order.iter().map(|(id, _)| id.clone()).collect();
             let mut rooms: Vec<SpaceRoom> = response
                 .rooms
                 .into_iter()
@@ -972,6 +1019,7 @@ impl Session {
                     .unwrap_or(usize::MAX)
             };
             rooms.sort_by_key(|room| place(&room.id));
+            cache.put(space_id, rooms.clone(), children);
             Ok(rooms)
         })
     }
@@ -980,6 +1028,7 @@ impl Session {
     /// aren't in), through `via`.
     pub fn join_room_via(&self, room_id: OwnedRoomId, via: Vec<String>) -> CoreFuture<()> {
         let client = self.client.clone();
+        let cache = self.space_rooms_cache.clone();
         self.core.run(async move {
             let servers: Vec<matrix_sdk::ruma::OwnedServerName> = via
                 .iter()
@@ -991,6 +1040,7 @@ impl Session {
                     &servers,
                 )
                 .await?;
+            cache.invalidate_containing(&room_id);
             Ok(())
         })
     }
