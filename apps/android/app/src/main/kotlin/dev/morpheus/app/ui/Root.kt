@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LocalContentColor
@@ -80,13 +81,13 @@ private fun RootContent(model: AppModel) {
     // What is under the bars where no screen paints (and behind the screens' own backgrounds): the sign-in and loading screens'
     // own colour, or the signed-in screens' surface.
     val under = if (screen is Screen.SignedOut || screen is Screen.Loading || adding) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface
-    Box(
+    Surface(
         Modifier
             .fillMaxSize()
-            .background(under)
             .windowInsetsPadding(insets)
             // Test tags are resource ids to uiautomator as well.
             .semantics { testTagsAsResourceId = true },
+        color = under,
     ) {
         // The screen's Scaffold: it hosts the toasts (Snackbar) above everything.
         androidx.compose.material3.Scaffold(
@@ -193,7 +194,7 @@ private fun RootContent(model: AppModel) {
                             if (listsDrawn) {
                                 // #863: the lists' own surface is the whole signed-in screen's backdrop, up to and under the transparent
                                 // status bar: a bar's row over the lists is the lists' colour, never the darker rail colour.
-                                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).onGloballyPositioned { dev.morpheus.app.AppState.slide(0, it.positionInWindow().x) }) {
+                                Surface(Modifier.fillMaxSize().onGloballyPositioned { dev.morpheus.app.AppState.slide(0, it.positionInWindow().x) }, color = MaterialTheme.colorScheme.surface) {
                                     // The pushed screens stay over the signed-in screen, which stays composed under them (#657): swiping back or Back
                                     // reveals it already sitting still, without re-animating You or resetting list scroll.
                                     Box(
@@ -235,12 +236,12 @@ private fun RootContent(model: AppModel) {
                                 val leaving = slide.leaving || (open == null && at > 0.001f)
                                 val keep = if (leaving) (slide.leavingInset - slide.leavingBase).coerceAtLeast(0) else 0
                                 val keepDp = with(androidx.compose.ui.platform.LocalDensity.current) { keep.toDp() }
-                                Box(
+                                Surface(
                                     Modifier.fillMaxSize()
                                         .layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { p.place((sign * (1f - at) * p.width).toInt(), 0) } }
                                         .testTag("chat-page")
-                                        .background(MaterialTheme.colorScheme.background)
                                         .onGloballyPositioned { dev.morpheus.app.AppState.slide(1, it.positionInWindow().x) },
+                                    color = MaterialTheme.colorScheme.background,
                                 ) {
                                     Box(Modifier.fillMaxSize().then(if (keep > 0) Modifier.padding(bottom = keepDp) else Modifier)) { androidx.compose.runtime.key(shownRoom.id) { RoomScreen(model, shownRoom, covered = pushed && listsDrawn) } }
                                 }
@@ -269,7 +270,7 @@ private fun RootContent(model: AppModel) {
             // Adding an account: the sign-in screen over the signed-in one; back goes back.
             if (adding && screen is Screen.SignedIn) {
                 androidx.activity.compose.BackHandler { model.cancelAddAccount() }
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { SignInScreen(model) }
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { SignInScreen(model) }
             }
             if (screen is Screen.SignedIn) ActionSheetHost(model)
             if (screen is Screen.SignedIn) SignOutDialog(model)

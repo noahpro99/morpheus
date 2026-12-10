@@ -82,16 +82,16 @@ fun SignInScreen(model: AppModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // The Morpheus mark, the app's own logo (#768).
-        GlyphIcon(dev.morpheus.app.R.drawable.ic_morpheus_logo, Modifier.testTag("sign-in-logo"), size = 72.dp, tint = Palette.Accent)
+        GlyphIcon(dev.morpheus.app.R.drawable.ic_morpheus_logo, Modifier.testTag("sign-in-logo"), size = 72.dp, tint = MaterialTheme.colorScheme.primary)
         Text(t("Morpheus"), style = MaterialTheme.typography.headlineMedium)
-        Text(t("Sign in with your Matrix account"), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, modifier = Modifier.padding(bottom = Space.md))
+        Text(t("Sign in with your Matrix account"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = Space.md))
         val field = Modifier.fillMaxWidth().widthIn(max = 480.dp)
         OutlinedTextField(
             homeserver, { homeserver = it },
             field.testTag("homeserver"),
             label = { Text(t("Homeserver")) },
             singleLine = true,
-            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_language, Modifier.testTag("homeserver-icon"), size = 20.dp, tint = Palette.Muted) },
+            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_language, Modifier.testTag("homeserver-icon"), size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             shape = RoundedCornerShape(Radius.md),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
         )
@@ -126,7 +126,7 @@ fun SignInScreen(model: AppModel) {
             androidx.compose.material3.TextButton(
                 { passwordOpen = !passwordOpen },
                 field.testTag("password-toggle").semantics { stateDescription = if (passwordOpen) "expanded" else "collapsed" },
-                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Palette.Muted),
+                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
             ) {
                 GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person, Modifier.testTag("password-toggle-icon"), size = 20.dp)
                 androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
@@ -138,7 +138,7 @@ fun SignInScreen(model: AppModel) {
             username, { username = it },
             field.testTag("username"),
             label = { Text(t("Username")) },
-            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person, Modifier.testTag("username-icon"), size = 20.dp, tint = Palette.Muted) },
+            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person, Modifier.testTag("username-icon"), size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             singleLine = true,
             shape = RoundedCornerShape(Radius.md),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -147,7 +147,7 @@ fun SignInScreen(model: AppModel) {
             password, { password = it },
             field.testTag("password"),
             label = { Text(t("Password")) },
-            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock, Modifier.testTag("password-icon"), size = 20.dp, tint = Palette.Muted) },
+            leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock, Modifier.testTag("password-icon"), size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
             singleLine = true,
             shape = RoundedCornerShape(Radius.md),
             visualTransformation = PasswordVisualTransformation(),

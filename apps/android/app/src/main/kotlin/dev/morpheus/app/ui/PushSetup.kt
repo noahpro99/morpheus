@@ -198,7 +198,7 @@ fun PushSetupSheet(model: AppModel, onDismiss: () -> Unit, modifier: Modifier = 
             ) { Text(t("Other Push Providers")) }
             if (showOthers) {
                 for (provider in pushProviders().filter { it.id != RECOMMENDED.id }) {
-                    ProviderRow(context, provider)
+                    ProviderCard(context, provider)
                 }
             }
             // Not now.
@@ -221,17 +221,15 @@ private fun SunupCard(context: Context) {
         Column(Modifier.padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(RECOMMENDED.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("push-sunup-name"))
-                Text(
-                    t("Recommended"),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radius.sm))
-                        .background(MaterialTheme.colorScheme.primary)
-                        .padding(horizontal = Space.sm, vertical = Space.xs)
-                        .testTag("push-sunup-recommended"),
-                )
+                Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(Radius.sm)) {
+                    Text(
+                        t("Recommended"),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs).testTag("push-sunup-recommended"),
+                    )
+                }
             }
             Text(t(RECOMMENDED.summaryKey), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // The one button: add Sunup to Obtainium / ObtainX.
@@ -263,7 +261,7 @@ private fun SunupCard(context: Context) {
 
 /** One other push app: name, why, and the quickest way to add it. */
 @Composable
-private fun ProviderRow(context: Context, provider: PushProvider) {
+private fun ProviderCard(context: Context, provider: PushProvider) {
     Card(
         Modifier.fillMaxWidth().testTag("push-provider-${provider.id}"),
         shape = RoundedCornerShape(Radius.lg),

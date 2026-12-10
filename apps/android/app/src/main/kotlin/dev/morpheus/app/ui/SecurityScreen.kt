@@ -60,13 +60,13 @@ fun SecurityScreen(app: AppModel, model: SecurityModel) {
             val current = status
             if (flow != null) {
                 panel?.let { Panel(it) { action -> model.act(action) } }
-                    ?: Text(t("Starting…"), color = Palette.Muted, modifier = Modifier.testTag("verify-starting"), style = MaterialTheme.typography.bodyLarge)
+                    ?: Text(t("Starting…"), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("verify-starting"), style = MaterialTheme.typography.bodyLarge)
             } else if (newKey != null) {
                 Text(t("Your recovery key. Keep it somewhere safe: it is shown only once."), style = MaterialTheme.typography.bodyLarge)
                 Text(newKey.orEmpty(), Modifier.testTag("new-recovery-key"), style = MaterialTheme.typography.bodyLarge)
                 Button({ model.keySaved() }, Modifier.testTag("key-saved")) { Text(t("I have saved it")) }
             } else if (current == null) {
-                Text(t("Loading…"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+                Text(t("Loading…"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             } else {
                 // The state of this device, as a Material 3 card with a shield.
                 androidx.compose.material3.Card(
@@ -83,7 +83,7 @@ fun SecurityScreen(app: AppModel, model: SecurityModel) {
                     }
                 }
                 if (current.recovery == RecoveryKind.NEEDS_KEY) {
-                    Text(t("Enter your recovery key (or passphrase) to unlock your encrypted history."), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+                    Text(t("Enter your recovery key (or passphrase) to unlock your encrypted history."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                     OutlinedTextField(
                         key, { key = it },
                         Modifier.fillMaxWidth().testTag("recovery-key"),
@@ -95,15 +95,15 @@ fun SecurityScreen(app: AppModel, model: SecurityModel) {
                     }
                 }
                 if (current.otherDevices > 0u && !current.deviceVerified) {
-                    Text(t("Or verify with another device of yours that is signed in."), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+                    Text(t("Or verify with another device of yours that is signed in."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                     OutlinedButton({ model.startVerification() }, Modifier.testTag("verify-device")) { Text(t("Verify with another device")) }
                 }
                 if (current.recovery == RecoveryKind.DISABLED) {
-                    Text(t("Recovery is not set up: if you lose every device, your encrypted history is gone."), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+                    Text(t("Recovery is not set up: if you lose every device, your encrypted history is gone."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                     OutlinedButton({ model.setUpRecovery() }, Modifier.testTag("set-up-recovery"), enabled = !busy) { Text(t("Set up recovery")) }
                 }
             }
-            error?.let { Text(it, color = Palette.Danger, modifier = Modifier.testTag("security-error"), style = MaterialTheme.typography.bodyLarge) }
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("security-error"), style = MaterialTheme.typography.bodyLarge) }
         }
     }
 }
@@ -116,8 +116,8 @@ private fun Panel(panel: VerificationPanel, onAction: (uniffi.morpheus_ffi.Verif
             panel.text,
             Modifier.testTag("verify-text"),
             color = when (panel.tone) {
-                PanelTone.ERROR -> Palette.Danger
-                else -> Palette.Text
+                PanelTone.ERROR -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.onSurface
             },
        style = MaterialTheme.typography.bodyLarge,
    )
@@ -126,17 +126,17 @@ private fun Panel(panel: VerificationPanel, onAction: (uniffi.morpheus_ffi.Verif
                 for (emoji in panel.emojis) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(4.dp)) {
                         Text(emoji.symbol, style = MaterialTheme.typography.headlineLarge)
-                        Text(emoji.name, style = MaterialTheme.typography.labelSmall, color = Palette.Muted)
+                        Text(emoji.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
         panel.qr?.let { code ->
             val size = code.size.toInt()
-            Canvas(Modifier.size(220.dp).background(Color.White).testTag("verify-qr")) {
+            Canvas(Modifier.size(220.dp).background(Identity.MediaLight).testTag("verify-qr")) {
                 val cell = this.size.width / size
                 for (i in code.modules.indices) {
-                    if (code.modules[i]) drawRect(Color.Black, Offset((i % size) * cell, (i / size) * cell), Size(cell + 0.5f, cell + 0.5f))
+                    if (code.modules[i]) drawRect(Identity.MediaBackdrop, Offset((i % size) * cell, (i / size) * cell), Size(cell + 0.5f, cell + 0.5f))
                 }
             }
         }

@@ -98,13 +98,13 @@ fun QrLoginSheet(app: AppModel, onClose: () -> Unit) {
             )
 
             // Viewfinder box
-            Box(
+            SurfaceBox(
                 Modifier
                     .size(240.dp)
                     .clip(RoundedCornerShape(Radius.lg))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .border(2.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(Radius.lg))
                     .testTag("qr-camera-viewfinder"),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 contentAlignment = Alignment.Center,
             ) {
                 if (hasCameraPermission && cameraError == null) {
