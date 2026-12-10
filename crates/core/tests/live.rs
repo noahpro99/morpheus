@@ -1,3 +1,4 @@
+#![recursion_limit = "512"]
 #![allow(clippy::expect_used)]
 //! End-to-end tests against a local homeserver.
 //!
@@ -753,6 +754,206 @@ async fn self_verification_emoji_sas_between_two_devices() {
         sees_other_verified(device_b).await,
         "B should see A as verified"
     );
+}
+
+/// #856: an UNVERIFIED device asks, the account's VERIFIED device (cross-signing
+/// from recovery) accepts: both must reach the emoji, confirm, and the fresh
+/// device ends verified. The user saw the fresh one stuck on "Connecting".
+#[tokio::test]
+async fn an_unverified_device_verifies_against_a_verified_one() {
+    use morpheus_core::RecoveryAvailability;
+    let Some(env) = env() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter("morpheus=debug,warn")
+        .try_init();
+    let user = new_account(&env.homeserver, "verify-unverified").await;
+    let password = format!("{user}-password");
+    let login = || {
+        let homeserver = env.homeserver.clone();
+        let username = user.clone();
+        let password = password.clone();
+        async move {
+            let core =
+                Core::with_session_store(fresh_data_dir(), SessionStoreKind::File).expect("core");
+            core.login(LoginRequest {
+                homeserver,
+                username,
+                password,
+            })
+            .await
+            .expect("login")
+        }
+    };
+
+    // The verified one: recovery set up, so it holds the cross-signing keys.
+    let verified = login().await;
+    wait_recovery(&verified, RecoveryAvailability::Disabled).await;
+    verified.enable_recovery().await.expect("enable recovery");
+    wait_recovery(&verified, RecoveryAvailability::Enabled).await;
+    assert!(verified.encryption_status().await.expect("status").device_verified);
+
+    // The fresh one, as the Android app signs in.
+    let fresh = login().await;
+    wait_recovery(&fresh, RecoveryAvailability::NeedsKey).await;
+    assert!(!fresh.encryption_status().await.expect("status").device_verified);
+    wait_for_second_device(&fresh).await;
+    wait_for_second_device(&verified).await;
+
+    let mut incoming = verified
+        .verification_requests()
+        .await
+        .expect("verification requests");
+    let mut outgoing = fresh
+        .request_self_verification()
+        .await
+        .expect("request self verification");
+    let mut incoming_handle = timeout(WAIT, incoming.next())
+        .await
+        .expect("the verified device never saw the request")
+        .expect("incoming stream ended");
+    incoming_handle.accept().await.expect("accept");
+
+    let a = wait_for_emojis(&mut outgoing).await;
+    let b = wait_for_emojis(&mut incoming_handle).await;
+    assert_eq!(a, b);
+    outgoing.confirm_match().await.expect("confirm on the fresh device");
+    incoming_handle.confirm_match().await.expect("confirm on the verified device");
+    wait_for_done(&mut outgoing).await;
+    wait_for_done(&mut incoming_handle).await;
+
+    let ok = timeout(WAIT, async {
+        loop {
+            if fresh.encryption_status().await.expect("status").device_verified {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    })
+    .await;
+    assert!(ok.is_ok(), "the fresh device never became verified");
+}
+
+/// #856: the other device accepts a request but never starts the emoji
+/// exchange itself (another Matrix client waits for the asker to start it).
+/// The asking side must not sit on "Ready"/"Connecting…" for ever: it starts
+/// the emoji exchange itself once the other side has been quiet a few seconds.
+#[tokio::test]
+async fn an_asker_starts_the_emoji_when_the_other_device_only_accepts() {
+    use futures_util::StreamExt;
+    use matrix_sdk::{
+        Client,
+        config::SyncSettings,
+        encryption::verification::{SasState, VerificationRequestState},
+        ruma::events::{
+            ToDeviceEvent,
+            key::verification::{
+                VerificationMethod, request::ToDeviceKeyVerificationRequestEventContent,
+            },
+        },
+    };
+    let Some(env) = env() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let user = new_account(&env.homeserver, "verify-quiet-peer").await;
+    let password = format!("{user}-password");
+
+    // The quiet peer: a bare SDK client that accepts and then waits.
+    let peer = Client::builder()
+        .homeserver_url(&env.homeserver)
+        .build()
+        .await
+        .expect("peer client");
+    peer.matrix_auth()
+        .login_username(&user, &password)
+        .send()
+        .await
+        .expect("peer login");
+    let (done_tx, mut done_rx) = tokio::sync::mpsc::unbounded_channel::<()>();
+    peer.add_event_handler(
+        move |ev: ToDeviceEvent<ToDeviceKeyVerificationRequestEventContent>, client: Client| {
+            let done_tx = done_tx.clone();
+            async move {
+                let Some(request) = client
+                    .encryption()
+                    .get_verification_request(&ev.sender, &ev.content.transaction_id)
+                    .await
+                else {
+                    return;
+                };
+                request
+                    .accept_with_methods(vec![VerificationMethod::SasV1])
+                    .await
+                    .expect("peer accepts");
+                // Never `start_sas`: only follow what the asker starts.
+                let mut changes = request.changes();
+                while let Some(state) = changes.next().await {
+                    if let VerificationRequestState::Transitioned { verification } = state {
+                        if let Some(sas) = verification.sas() {
+                            let mut sas_changes = sas.changes();
+                            while let Some(state) = sas_changes.next().await {
+                                match state {
+                                    SasState::Started { .. } => {
+                                        sas.accept().await.expect("peer sas accept")
+                                    }
+                                    SasState::KeysExchanged { .. } => {
+                                        sas.confirm().await.expect("peer confirm")
+                                    }
+                                    SasState::Done { .. } => {
+                                        let _ = done_tx.send(());
+                                        return;
+                                    }
+                                    _ => {}
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    );
+    let syncing = peer.clone();
+    tokio::spawn(async move {
+        let _ = syncing.sync(SyncSettings::default()).await;
+    });
+
+    let core = Core::with_session_store(fresh_data_dir(), SessionStoreKind::File).expect("core");
+    let asker = core
+        .login(LoginRequest {
+            homeserver: env.homeserver.clone(),
+            username: user.clone(),
+            password: password.clone(),
+        })
+        .await
+        .expect("login");
+    wait_for_second_device(&asker).await;
+
+    let mut outgoing = asker
+        .request_self_verification()
+        .await
+        .expect("request self verification");
+    let emojis = timeout(Duration::from_secs(40), async {
+        loop {
+            match outgoing.next().await {
+                Some(VerificationStep::Emojis(emojis)) => return emojis,
+                Some(VerificationStep::Cancelled(why)) => panic!("cancelled: {why}"),
+                Some(_) => {}
+                None => panic!("flow ended before emoji"),
+            }
+        }
+    })
+    .await
+    .expect("stuck on Ready: the asker never got to the emoji");
+    assert_eq!(emojis.len(), 7);
+    outgoing.confirm_match().await.expect("confirm");
+    wait_for_done(&mut outgoing).await;
+    timeout(WAIT, done_rx.recv())
+        .await
+        .expect("the quiet peer finishes")
+        .expect("peer");
 }
 
 /// Display name, avatar upload and presence status round-trip through the
