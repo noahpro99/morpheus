@@ -27,7 +27,7 @@ import uniffi.morpheus_ffi.StateTone
 @Composable
 fun StateOrText(summary: String, state: StateLook?, avatar: @Composable () -> Unit = {}) {
     if (state == null) {
-        Text(summary, Modifier.testTag("msg-body"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+        Text(summary, Modifier.testTag("msg-body"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         return
     }
     val drawable = when (state.glyph) {
@@ -37,15 +37,15 @@ fun StateOrText(summary: String, state: StateLook?, avatar: @Composable () -> Un
         else -> dev.morpheus.app.R.drawable.ic_ms_info
     }
     val tone = when (state.tone) {
-        StateTone.GOOD -> Palette.Green
-        StateTone.BAD -> Palette.Danger
-        StateTone.QUIET -> Palette.Muted
+        StateTone.GOOD -> Identity.Green
+        StateTone.BAD -> MaterialTheme.colorScheme.error
+        StateTone.QUIET -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val name = when (state.tone) { StateTone.GOOD -> "good"; StateTone.BAD -> "bad"; StateTone.QUIET -> "quiet" }
     Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(drawable, Modifier.semantics { stateDescription = "${state.kind} $name" }.testTag("state-icon"), size = Size.stateIcon, tint = tone)
         avatar()
-        Text(summary, Modifier.testTag("msg-body"), color = Palette.Muted, style = Lines.stateLine)
+        Text(summary, Modifier.testTag("msg-body"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = Lines.stateLine)
     }
 }
 
@@ -61,7 +61,7 @@ fun MessageShield(shield: ShieldItem, modifier: Modifier = Modifier, onOpen: () 
             .semantics { contentDescription = reason; stateDescription = if (shield.red) "red" else "grey"; role = Role.Button; onClick { onOpen(); true } }
             .testTag("msg-shield"),
         size = 16.dp,
-        tint = if (shield.red) Palette.Danger else Palette.Muted,
+        tint = if (shield.red) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 

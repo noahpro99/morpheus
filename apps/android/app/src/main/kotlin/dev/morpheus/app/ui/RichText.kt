@@ -1,5 +1,6 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
@@ -161,6 +162,6 @@ fun EmoteImage(media: MediaHandle, modifier: Modifier, tag: String) {
     if (loaded != null) {
         Image(loaded, null, modifier.testTag(tag).semantics { stateDescription = "loaded" })
     } else {
-        androidx.compose.foundation.layout.Box(modifier.clip(RoundedCornerShape(4.dp)).background(Palette.Raised).testTag(tag).semantics { stateDescription = "loading" })
+        Surface(modifier.clip(RoundedCornerShape(Radius.xs)).testTag(tag), color = MaterialTheme.colorScheme.surfaceContainerHigh) { Box(Modifier.fillMaxSize().semantics { stateDescription = "loading" }) }
     }
 }

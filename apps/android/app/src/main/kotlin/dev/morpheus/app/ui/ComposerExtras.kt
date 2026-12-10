@@ -49,14 +49,14 @@ import uniffi.morpheus_ffi.SuggestionKind
 @Composable
 fun SuggestionStrip(items: List<SuggestionItem>, onPick: (SuggestionItem) -> Unit) {
     if (items.isEmpty()) return
+    SurfaceColumn(Modifier.fillMaxWidth().testTag("suggestions"), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
     LazyRow(
-        Modifier.fillMaxWidth().background(Palette.Raised).testTag("suggestions"),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(items, key = { it.kind.name + it.label + it.detail }) { item ->
+            Surface(onClick = { onPick(item) }, modifier = Modifier, color = Color.Transparent) {
             Row(
                 Modifier
-                    .clickable { onPick(item) }
                     .padding(horizontal = 12.dp, vertical = 12.dp)
                     .testTag("suggestion-${item.label}"),
                 verticalAlignment = Alignment.CenterVertically,
@@ -65,16 +65,18 @@ fun SuggestionStrip(items: List<SuggestionItem>, onPick: (SuggestionItem) -> Uni
                 when (item.kind) {
                     SuggestionKind.EMOJI -> {
                         Text(item.label, style = MaterialTheme.typography.titleLarge)
-                        Text(item.detail.orEmpty(), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                        Text(item.detail.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                     SuggestionKind.CUSTOM -> {
                         item.media?.let { CustomEmojiImage(it, 28) }
-                        Text(":${item.label}:", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                        Text(":${item.label}:", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                     SuggestionKind.MEMBER -> Text("@${item.label}", style = MaterialTheme.typography.bodyLarge)
                 }
             }
+            }
         }
+    }
     }
 }
 
@@ -97,7 +99,7 @@ fun EmojiPanel(model: RoomModel, height: androidx.compose.ui.unit.Dp, onPick: (S
         panel = model.emojiPanel(query)
         custom = model.customEmoji(query)
     }
-    androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().height(height).background(Palette.Surface).testTag("emoji-panel")) {
+    SurfaceColumn(Modifier.fillMaxWidth().height(height).testTag("emoji-panel"), color = MaterialTheme.colorScheme.surface) {
         SearchField(query, { query = it }, t("Search emoji"), "emoji-search", Modifier.padding(8.dp))
         // The skin tone: a raised hand in each, the chosen one marked; kept on this device.
         panel?.let { shown ->
@@ -116,24 +118,22 @@ fun EmojiPanel(model: RoomModel, height: androidx.compose.ui.unit.Dp, onPick: (S
         LazyVerticalGrid(GridCells.Adaptive(44.dp), Modifier.stretch(emojiGrid).fillMaxWidth().testTag("emoji-grid"), state = emojiGrid) {
             for (pack in custom) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(pack.name, Modifier.padding(8.dp), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(pack.name, Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
                 gridItems(pack.emotes, key = { "c-" + pack.name + it.shortcode }) { emote ->
-                    Box(
-                        Modifier.size(44.dp).clickable { onPick(":${emote.shortcode}:") }.testTag("custom-${emote.shortcode}"),
-                        contentAlignment = Alignment.Center,
-                    ) { CustomEmojiImage(emote.media, 32) }
+                    Surface(onClick = { onPick(":${emote.shortcode}:") }, modifier = Modifier.size(44.dp).testTag("custom-${emote.shortcode}"), color = Color.Transparent) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CustomEmojiImage(emote.media, 32) }
+                    }
                 }
             }
             for (section in sections) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(section.heading, Modifier.padding(8.dp).testTag("emoji-section-${section.heading}"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                    Text(section.heading, Modifier.padding(8.dp).testTag("emoji-section-${section.heading}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
                 gridItems(section.cells, key = { section.heading + it }) { glyph ->
-                    Box(
-                        Modifier.size(44.dp).clickable { model.noteEmojiUsed(glyph); onPick(glyph) }.testTag("emoji-$glyph"),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(glyph, style = MaterialTheme.typography.headlineSmall) }
+                    Surface(onClick = { model.noteEmojiUsed(glyph); onPick(glyph) }, modifier = Modifier.size(44.dp).testTag("emoji-$glyph"), color = Color.Transparent) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(glyph, style = MaterialTheme.typography.headlineSmall) }
+                    }
                 }
             }
         }

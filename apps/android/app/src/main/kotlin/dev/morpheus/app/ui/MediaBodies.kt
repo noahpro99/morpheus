@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,23 +84,25 @@ fun VideoCard(body: FileBody, onLongPress: () -> Unit) {
     val poster by produceState<ImageBitmap?>(null, body.thumbnail?.key()) { value = body.thumbnail?.let { Images.load(it, 720, 720) } }
     val ratio = if ((body.width ?: 0u) > 0u && (body.height ?: 0u) > 0u) body.width!!.toFloat() / body.height!!.toFloat() else 16f / 9f
     val length = body.durationMs?.let { uniffi.morpheus_ffi.durationLabel(it) }
-    Box(
+    SurfaceBox(
         Modifier
             .padding(top = 8.dp)
             .widthIn(max = 280.dp)
             .aspectRatio(ratio.coerceIn(0.4f, 3f))
-            .background(Palette.Raised, RoundedCornerShape(8.dp))
             .pointerInput(body.media.key()) { detectTapGestures(onLongPress = { onLongPress() }) { open = true } }
             .semantics { onClick("Play video") { open = true; true }; stateDescription = length ?: "video" }
             .testTag("msg-video"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentAlignment = Alignment.Center,
     ) {
         poster?.let { Image(it, body.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        Box(Modifier.size(48.dp).background(Palette.Accent, CircleShape), contentAlignment = Alignment.Center) {
-            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_play_arrow, size = 24.dp, tint = Palette.OnAccent)
+        SurfaceBox(Modifier.size(48.dp).clip(CircleShape), color = MaterialTheme.colorScheme.primary, contentAlignment = Alignment.Center) {
+            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_play_arrow, size = 24.dp, tint = MaterialTheme.colorScheme.onPrimary)
         }
         length?.let {
-            Text(it, Modifier.align(Alignment.BottomEnd).padding(Space.sm).background(Palette.Raised, CircleShape).padding(horizontal = Space.sm, vertical = 2.dp).testTag("video-length"), color = Palette.Text, style = MaterialTheme.typography.labelSmall)
+            Surface(modifier = Modifier.align(Alignment.BottomEnd).padding(Space.sm).testTag("video-length"), color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = CircleShape) {
+                Text(it, Modifier.padding(horizontal = Space.sm, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
     if (open) VideoPlayer(body.media, body.name) { open = false }
@@ -117,7 +120,7 @@ private fun VideoPlayer(media: MediaHandle, name: String, onClose: () -> Unit) {
     }
     var state by remember { mutableStateOf("loading") }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black).semantics { stateDescription = state }.testTag("video-player"), contentAlignment = Alignment.Center) {
+        SurfaceBox(Modifier.fillMaxSize().semantics { stateDescription = state }.testTag("video-player"), color = Identity.MediaBackdrop, contentAlignment = Alignment.Center) {
             val ready = file
             if (ready != null) {
                 var view by remember { mutableStateOf<VideoView?>(null) }

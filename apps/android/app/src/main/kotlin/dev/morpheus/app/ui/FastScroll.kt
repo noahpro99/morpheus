@@ -79,15 +79,14 @@ fun BoxScope.FastScroll(state: LazyListState, total: Int, away: Boolean, labelAt
             if (label != null && (dragging || used)) {
                 Text(
                     label,
-                    Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y + handle / 4) }.padding(end = 56.dp).clip(RoundedCornerShape(16.dp))
+                    Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y + handle / 4) }.padding(end = 56.dp).clip(RoundedCornerShape(Radius.lg))
                         .background(MaterialTheme.colorScheme.inverseSurface).padding(horizontal = 12.dp, vertical = 4.dp).testTag("fast-scroll-label"),
                     color = readable(MaterialTheme.colorScheme.inverseOnSurface, MaterialTheme.colorScheme.inverseSurface), style = MaterialTheme.typography.labelLarge,
                 )
             }
-            Box(
+            SurfaceBox(
                 Modifier.align(Alignment.TopEnd).offset { IntOffset(0, y) }.width(40.dp).height(56.dp)
-                    .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .clip(RoundedCornerShape(topStart = Radius.pill, bottomStart = Radius.pill))
                     .semantics { contentDescription = t("Scroll through the history") }
                     .testTag("fast-scroll-handle")
                     .pointerInput(Unit) {
@@ -104,6 +103,7 @@ fun BoxScope.FastScroll(state: LazyListState, total: Int, away: Boolean, labelAt
                             scope.launch { state.scrollToItem(to) }
                         }
                     },
+                color = MaterialTheme.colorScheme.secondaryContainer,
                 contentAlignment = Alignment.Center,
             ) {
                 GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more, size = 20.dp, tint = MaterialTheme.colorScheme.onSecondaryContainer)

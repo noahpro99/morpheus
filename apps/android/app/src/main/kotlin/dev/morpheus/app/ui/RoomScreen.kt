@@ -63,6 +63,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -134,7 +135,7 @@ import uniffi.morpheus_ffi.TimelineRow
 private val quickReactions = listOf("👍", "❤️", "😂", "🎉", "😮")
 
 /** The tint and bar of a message that mentions you (the desktop's gold). */
-private val MentionGold = Color(0xFFFAA81A)
+private val MentionGold = Identity.Mention
 
 /** A room: its messages (newest at the bottom), a composer, and what a tap on a message offers. */
 @Composable
@@ -325,30 +326,30 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // room's bottom edge with no band of their own behind them, so messages scroll right up behind the pills.
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onGloballyPositioned { dockTop = it.positionInRoot().y }.padding(bottom = inner.calculateBottomPadding())) {
             typingLine?.let {
-                Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             replyingTo?.let { reply ->
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, "reply-bar", t("Cancel reply"), "reply-cancel", { model.replyTo(null) }) {
                     if (!isDm) {
                         Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("reply-bar-avatar"), key = reply.senderAvatarKey, userId = reply.senderId)
                         // The name keeps its size and may ellipsize itself: the quoted text, which takes what is left, can never push the close off the bar (#833).
-                        Text("${reply.senderName}: ", Modifier.testTag("reply-bar-name").widthIn(max = 120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                        Text("${reply.senderName}: ", Modifier.testTag("reply-bar-name").widthIn(max = 120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Text(summary(reply.body), Modifier.testTag("reply-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(summary(reply.body), Modifier.testTag("reply-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             editing?.let {
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, "edit-bar", t("Cancel editing"), "edit-cancel", { model.edit(null) }) {
-                    Text(t("Editing your message"), Modifier.testTag("edit-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Editing your message"), Modifier.testTag("edit-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             // Messages that did not go stay here, to send again or drop (the text is not lost with the composer).
             val unsent by model.failed.collectAsState()
             for (item in unsent) {
-                Row(Modifier.fillMaxWidth().background(Palette.Raised).padding(start = Space.lg).testTag("send-failed"), verticalAlignment = Alignment.CenterVertically) {
+                SurfaceRow(Modifier.fillMaxWidth().padding(start = Space.lg).testTag("send-failed"), color = MaterialTheme.colorScheme.surfaceContainerHigh, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(t("Not sent: %{text}", "text" to (item.text ?: t("a change"))), Modifier.testTag("send-failed-text"), color = Palette.Danger, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(item.reason, color = Palette.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(t("Not sent: %{text}", "text" to (item.text ?: t("a change"))), Modifier.testTag("send-failed-text"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(item.reason, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TextButton({ model.retry(item.id) }, Modifier.testTag("send-retry")) { Text(t("Retry")) }
                     TextButton({ model.discard(item.id) }, Modifier.testTag("send-discard")) { Text(t("Discard")) }
@@ -624,20 +625,21 @@ private fun Timeline(
         items(items, key = { rowKey(it) }) { row ->
             when (row) {
                 is TimelineRow.Message -> if (row.message.senderId in ignored && row.message.key !in revealed) {
-                    Text(
-                        t("Ignored message · Show"),
-                        Modifier.fillMaxWidth().clickable { revealed = revealed + row.message.key }.padding(horizontal = 16.dp, vertical = 8.dp).testTag("ignored-fold"),
-                        color = Palette.Muted, style = MaterialTheme.typography.bodyMedium,
-                    )
+                    Surface(onClick = { revealed = revealed + row.message.key }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("ignored-fold"), color = Color.Transparent) {
+                        Text(
+                            t("Ignored message · Show"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 } else MessageRow(row.message, model, onActions, onThread, onImage, onFile, onFull, onLearnMore, lit != null && lit == row.message.eventId)
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
-                    Box(Modifier.weight(1f).height(1.dp).background(Palette.Divider))
-                    Text(dayLabel(row.timestampMs.toLong(), rememberNow()), Modifier.testTag("date-divider"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
-                    Box(Modifier.weight(1f).height(1.dp).background(Palette.Divider))
+                    HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+                    Text(dayLabel(row.timestampMs.toLong(), rememberNow()), Modifier.testTag("date-divider"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
+                    HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 TimelineRow.Start -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     // No words here: the list's native stretch says it is the start (#524). A 1 dp marker is what the tests look for.
@@ -652,14 +654,16 @@ private fun Timeline(
                     Modifier.fillMaxWidth().padding(top = Space.sm, bottom = Space.sm, end = 8.dp).testTag("new-divider"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.weight(1f).height(1.dp).background(Palette.Danger).testTag("new-line"))
-                    Text(
-                        t("NEW"),
-                        Modifier.background(Palette.Danger, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).padding(horizontal = Space.sm, vertical = 1.dp).testTag("new-pill"),
-                        color = Palette.OnDanger,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    HorizontalDivider(Modifier.weight(1f).testTag("new-line"), color = MaterialTheme.colorScheme.error)
+                    Surface(color = MaterialTheme.colorScheme.error, shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.xs)) {
+                        Text(
+                            t("NEW"),
+                            Modifier.padding(horizontal = Space.sm, vertical = 1.dp).testTag("new-pill"),
+                            color = MaterialTheme.colorScheme.onError,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
                 }
             }
         }
@@ -769,11 +773,10 @@ private fun MessageRow(
     // A tap anywhere on a message offers its actions. (Not `clickable`: that
     // merges the message into one semantics node, and the tests, like a
     // screen reader, want the parts.)
-    Row(
+    SurfaceRow(
         Modifier
             .fillMaxWidth()
             .alpha(if (message.sending) 0.6f else 1f)
-            .background(if (highlighted || picked) Palette.Accent.copy(alpha = 0.25f) else if (message.mentionsMe) MentionGold.copy(alpha = 0.10f) else Color.Transparent)
             .then(if (message.mentionsMe) Modifier.drawBehind { drawRect(MentionGold, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }.testTag("mention-bar") else Modifier)
             // The tap that waits for a second one is silent: only the double tap buzzes (#603). In selection mode a tap toggles, with the usual haptic.
             .pointerInput(selecting) {
@@ -798,6 +801,7 @@ private fun MessageRow(
                 top = if (compact) 2.dp else if (message.showHeader) Space.sm else 2.dp,
                 bottom = 2.dp,
             ),
+        color = if (highlighted || picked) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else if (message.mentionsMe) MentionGold.copy(alpha = 0.10f) else Color.Transparent,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
         verticalAlignment = Alignment.Top,
     ) {
@@ -816,32 +820,34 @@ private fun MessageRow(
                     Text(
                         dev.morpheus.app.Streamer.name(message.senderName),
                         Modifier.alignByBaseline().testTag("msg-sender").senderTaps(message),
-                        color = readable(colourOf(message.senderId, MaterialTheme.colorScheme), Palette.Background),
+                        color = readable(colourOf(message.senderId, MaterialTheme.colorScheme), MaterialTheme.colorScheme.background),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     Text(
                         whenSent(message.timestampMs.toLong(), rememberNow()),
                         Modifier.alignByBaseline().testTag("msg-time"),
-                        color = Palette.Muted.copy(alpha = 0.75f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
             }
             message.replyTo?.let { reply ->
-                Row(
-                    Modifier
+                Surface(
+                    onClick = { model.jumpTo(reply.eventId) },
+                    modifier = Modifier
                         .padding(top = 4.dp, bottom = 4.dp)
                         .clip(RoundedCornerShape(Radius.sm))
-                        .background(Palette.Raised)
-                        .drawBehind { drawRect(Palette.Accent, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
-                        .clickable { model.jumpTo(reply.eventId) }
-                        .padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+                        .drawBehind { drawRect(MaterialTheme.colorScheme.primary, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
                         .testTag("msg-reply"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
-                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, Modifier.testTag("msg-reply-icon"), size = 20.dp, tint = readable(MaterialTheme.colorScheme.onSurfaceVariant, Palette.Raised))
+                    Row(
+                        Modifier.padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    ) {
+                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, Modifier.testTag("msg-reply-icon"), size = 20.dp, tint = readable(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh))
                     if (!model.room.isDm) {
                         Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("msg-reply-avatar"), key = reply.senderAvatarKey)
                         Text(
@@ -858,6 +864,7 @@ private fun MessageRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                }
                 }
             }
             when (val body = message.body) {
@@ -888,15 +895,15 @@ private fun MessageRow(
                         val isEnded = message.call?.ended ?: (message.state?.kind == "call-ended")
                         val kind = message.state?.kind ?: if (isEnded) "call-ended" else "call-started"
                         val drawable = if (isEnded) dev.morpheus.app.R.drawable.ic_ms_call_end else dev.morpheus.app.R.drawable.ic_ms_call
-                        val tone = if (isEnded) Palette.Muted else Palette.Green
+                        val tone = if (isEnded) MaterialTheme.colorScheme.onSurfaceVariant else Identity.Green
                         val name = if (isEnded) "quiet" else "good"
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
                                 .testTag("call-card"),
-                            shape = RoundedCornerShape(8.dp),
-                            color = Palette.Raised,
+                            shape = RoundedCornerShape(Radius.chip),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         ) {
                             Row(
@@ -904,11 +911,11 @@ private fun MessageRow(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Space.md),
                             ) {
-                                Box(
-                                    modifier = Modifier
+                                SurfaceBox(
+                                    Modifier
                                         .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isEnded) MaterialTheme.colorScheme.surfaceContainerHighest else Palette.Green.copy(alpha = 0.15f)),
+                                        .clip(CircleShape),
+                                    color = if (isEnded) MaterialTheme.colorScheme.surfaceContainerHighest else Identity.Green.copy(alpha = 0.15f),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     GlyphIcon(
@@ -949,13 +956,13 @@ private fun MessageRow(
                                         Text(
                                             dev.morpheus.app.Streamer.name(message.senderName),
                                             modifier = Modifier.alignByBaseline().testTag("msg-sender"),
-                                            color = Palette.Muted,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             style = MaterialTheme.typography.bodySmall,
                                         )
                                         Text(
                                             whenSent(message.timestampMs.toLong(), rememberNow()),
                                             modifier = Modifier.alignByBaseline().testTag("msg-time"),
-                                            color = Palette.Muted.copy(alpha = 0.75f),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                                             style = MaterialTheme.typography.labelSmall,
                                         )
                                     }
@@ -967,13 +974,16 @@ private fun MessageRow(
                     }
                 }
                 is MessageBody.Image -> PictureBody(body.image, onImage) { onActions(latest, true) }
-                is MessageBody.File -> body.file.let { body -> if (body.kind == FileKind.VIDEO) VideoCard(body) { onActions(latest, true) } else Row(
-                    Modifier
+                is MessageBody.File -> body.file.let { body -> if (body.kind == FileKind.VIDEO) VideoCard(body) { onActions(latest, true) } else Surface(
+                    onClick = { onFile(body.media, body.name) },
+                    modifier = Modifier
                         .padding(top = 8.dp)
-                        .background(Palette.Raised, RoundedCornerShape(8.dp))
-                        .pointerInput(body) { detectTapGestures { onFile(body.media, body.name) } }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .clip(RoundedCornerShape(Radius.chip)),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
                     GlyphIcon(
@@ -981,7 +991,7 @@ private fun MessageRow(
                         size = 20.dp,
                     )
                     Text(body.name + (size(body.size).let { if (it.isEmpty()) "" else " ($it)" }), Modifier.testTag("msg-file"), style = MaterialTheme.typography.bodyLarge)
-                } }
+                } } }
             }
             // A last line that fills the width: the faces take their own line under the text, and the row grows.
             if (receiptsBelow) ReadReceiptsBelow(message.readBy, Modifier.align(Alignment.End).padding(top = 2.dp))
@@ -993,7 +1003,7 @@ private fun MessageRow(
                         .pointerInput(message.key) { detectTapGestures { message.eventId?.let(onThread) } }
                         .semantics { onClick("Open thread") { message.eventId?.let(onThread); true } }
                         .testTag("thread-chip"),
-                    color = Palette.Accent,
+                    color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -1014,28 +1024,29 @@ private fun MessageRow(
                 }
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (reaction in message.reactions) {
-                        Row(
-                            Modifier
-                                .border(1.dp, if (reaction.mine) Palette.Accent else Palette.Raised, RoundedCornerShape(12.dp))
-                                .background(if (reaction.mine) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, RoundedCornerShape(12.dp))
-                                .pointerInput(reaction.key, message.key) {
-                                    detectTapGestures(onLongPress = { reactionSheet = reaction.key }) { message.eventId?.let { model.react(it, reaction.key) } }
-                                }
+                        Surface(
+                            onClick = { message.eventId?.let { model.react(it, reaction.key) } },
+                            modifier = Modifier
+                                .longPress { reactionSheet = reaction.key }
                                 // One stop for TalkBack ("👍 1, you reacted", a button that adds or takes back the reaction, a long press for who reacted).
                                 .semantics(mergeDescendants = true) {
                                     role = Role.Button
                                     if (reaction.mine) stateDescription = t("You reacted")
-                                    onClick { message.eventId?.let { model.react(it, reaction.key) }; true }
-                                    onLongClick { reactionSheet = reaction.key; true }
                                 }
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
                                 .testTag("reaction-${reaction.key}"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            color = if (reaction.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent,
+                            shape = RoundedCornerShape(Radius.card),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (reaction.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
                         ) {
-                            val emoji = reaction.emoji
-                            if (emoji != null) EmoteImage(emoji, Modifier.size(20.dp), "reaction-emote")
-                            Text(if (emoji != null) "${reaction.count}" else "${reaction.key} ${reaction.count}", style = MaterialTheme.typography.bodyMedium)
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                val emoji = reaction.emoji
+                                if (emoji != null) EmoteImage(emoji, Modifier.size(20.dp), "reaction-emote")
+                                Text(if (emoji != null) "${reaction.count}" else "${reaction.key} ${reaction.count}", style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
@@ -1060,7 +1071,7 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
     }
     // The picture's own BlurHash, stretched, stands in while it loads (what the desktop does).
     val blur = remember(body.blurhash) { body.blurhash?.let { uniffi.morpheus_ffi.blurPlaceholderPng(it) }?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(Radius.chip)
     val ratio = if ((body.width ?: 0u) > 0u && (body.height ?: 0u) > 0u) body.width!!.toFloat() / body.height!!.toFloat() else 1.5f
     val isSpoiler = body.spoiler || body.caption.startsWith("SPOILER_")
     var revealed by androidx.compose.runtime.saveable.rememberSaveable(body.media.key()) { mutableStateOf(!isSpoiler) }
@@ -1077,14 +1088,17 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
         Box {
             if (body.animated) AnimatedPicture(body.media, body.caption, frame) else Image(loaded, body.caption, frame, contentScale = ContentScale.Fit)
             if (isSpoiler) {
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(8.dp)
-                        .size(28.dp).clip(CircleShape).background(Color(0x88000000))
-                        .clickable { revealed = false }
+                Surface(
+                    onClick = { revealed = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd).padding(8.dp)
+                        .size(28.dp).clip(CircleShape)
                         .testTag("hide-spoiler"),
-                    contentAlignment = Alignment.Center,
+                    color = Identity.ScrimSoft,
                 ) {
-                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_visibility_off, tint = onColour(Color.Black))
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_visibility_off, tint = onColour(Identity.MediaBackdrop))
+                    }
                 }
             }
         }
@@ -1094,30 +1108,31 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
             .widthIn(max = 280.dp)
             .aspectRatio(ratio.coerceIn(0.4f, 3f))
             .clip(shape)
-            .background(Palette.Raised)
-            .clickable { revealed = true }
             .semantics { stateDescription = "spoiler"; onClick("Reveal spoiler") { revealed = true; true } }
             .testTag("msg-image-spoiler")
-        Box(frame, contentAlignment = Alignment.Center) {
+        Surface(onClick = { revealed = true }, modifier = frame, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             blur?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Low) }
-            Box(Modifier.fillMaxSize().background(Color(0xB3000000)))
+            Surface(Modifier.fillMaxSize(), color = Identity.ScrimStrong) {}
             androidx.compose.material3.Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xD9000000),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33FFFFFF)),
+                shape = RoundedCornerShape(Radius.lg),
+                color = Identity.ScrimDeep,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Identity.OverlayHairline),
             ) {
                 Text(
                     "SPOILER",
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    color = onColour(Color.Black),
+                    color = onColour(Identity.MediaBackdrop),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 )
             }
         }
+        }
     } else {
-        Box(
-            Modifier.padding(top = 4.dp).widthIn(max = 280.dp).aspectRatio(ratio.coerceIn(0.4f, 3f)).clip(shape).background(Palette.Raised)
+        Surface(
+            modifier = Modifier.padding(top = 4.dp).widthIn(max = 280.dp).aspectRatio(ratio.coerceIn(0.4f, 3f)).clip(shape)
                 .semantics { stateDescription = if (blur != null) "blurred" else "" }.testTag("msg-image-loading"),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) { blur?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) } }
     }
 }
@@ -1215,7 +1230,7 @@ private fun Composer(
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
-        Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).onGloballyPositioned { onFieldTop(it.positionInRoot().y) }.testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
+        SurfaceRow(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(Radius.pill)).onGloballyPositioned { onFieldTop(it.positionInRoot().y) }.testTag("composer-field"), color = fill, verticalAlignment = Alignment.CenterVertically) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
         val composerModifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }
             .onGloballyPositioned { SwipeTouch.setTextFieldBounds(it.boundsInRoot()) }
@@ -1239,7 +1254,7 @@ private fun Composer(
                     visualTransformation = VisualTransformation.None,
                     interactionSource = touches,
                     label = { ChatLabel(title, dm, encrypted, hint, room, server) },
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(Radius.pill),
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
@@ -1461,7 +1476,7 @@ private object Drafts {
  *  The close is measured first and never moves; a caller's text takes the space left with `Modifier.weight(1f)` (#833). */
 @Composable
 internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: String, closeDescription: String, closeTag: String, onClose: () -> Unit, content: @Composable RowScope.() -> Unit) {
-    val ink = Palette.Muted
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().testTag(barTag).padding(start = Space.lg),
         verticalAlignment = Alignment.CenterVertically,
@@ -1500,7 +1515,7 @@ private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier) {
             shown.forEach { id ->
                 Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp * faceScale, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
             }
-            if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = Palette.Muted, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
+            if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = MaterialTheme.colorScheme.onSurfaceVariant, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
         }
         if (open) PeopleSheet("read-by-sheet", t("Seen by"), "read-by", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
     }
@@ -1528,7 +1543,7 @@ private fun ReadReceiptsBelow(readers: List<String>, modifier: Modifier = Modifi
             shown.forEach { id ->
                 Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp * faceScale, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
             }
-            if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = Palette.Muted, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
+            if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = MaterialTheme.colorScheme.onSurfaceVariant, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
         }
         if (open) PeopleSheet("read-by-sheet", t("Seen by"), "read-by", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
     }
@@ -1569,15 +1584,3 @@ private class KeyboardSpaceHolder {
     var scrolledOlderPx = 0f
 }
 
-/** A sender's name does what their picture does: a tap opens their profile, a long press their member menu (the desktop's right click). */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-@Composable
-private fun Modifier.senderTaps(message: uniffi.morpheus_ffi.MessageItem): Modifier {
-    val openProfile = LocalOpenProfile.current ?: return this
-    val memberMenu = LocalOpenMemberMenu.current
-    val room = LocalProfileRoom.current
-    return this.combinedClickable(
-        onClick = { openProfile(message.senderId, message.senderName, message.senderAvatar, room) },
-        onLongClick = if (memberMenu != null && room != null) ({ memberMenu(message.senderId, message.senderName, room) }) else null,
-    )
-}

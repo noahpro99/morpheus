@@ -84,12 +84,12 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
     val isZoomed by rememberUpdatedState(zoomed)
     val pageCount by rememberUpdatedState(pictures.size)
     val closeViewer by rememberUpdatedState(onClose)
-    Box(
+    SurfaceBox(
         Modifier
             .fillMaxSize()
-            .background(Color.Black)
             .semantics { stateDescription = position }
             .testTag("image-viewer"),
+        color = Identity.MediaBackdrop,
     ) {
         Box(
             Modifier
@@ -210,13 +210,16 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
             }
         }
         if (pictures.size > 1) {
-            Text(
-                "${pager.currentPage + 1} / ${pictures.size}",
-                Modifier.align(Alignment.TopCenter).padding(top = Space.xl).background(Color.Black.copy(alpha = 0.5f), CircleShape).padding(horizontal = Space.md, vertical = Space.xs).testTag("viewer-count"),
-                color = onColour(Color.Black),
-                style = MaterialTheme.typography.labelLarge,
-            )
+            Surface(modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.xl).testTag("viewer-count"), color = Identity.MediaBackdrop.copy(alpha = 0.5f), shape = CircleShape) {
+                Text(
+                    "${pager.currentPage + 1} / ${pictures.size}",
+                    Modifier.padding(horizontal = Space.md, vertical = Space.xs),
+                    color = onColour(Identity.MediaBackdrop),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
+        Surface(modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = Space.md, end = Space.md), color = Identity.MediaBackdrop.copy(alpha = 0.5f), shape = CircleShape) {
         IconAction(
             dev.morpheus.app.R.drawable.ic_ms_download,
             t("Download"),
@@ -230,9 +233,9 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
                     }
                 }
             },
-            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = Space.md, end = Space.md).background(Color.Black.copy(alpha = 0.5f), CircleShape),
-            tint = onColour(Color.Black),
+            tint = onColour(Identity.MediaBackdrop),
         )
+        }
     }
 }
 

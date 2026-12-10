@@ -61,9 +61,9 @@ fun LinkedText(
     onLayout: ((TextLayoutResult?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val scheme = Palette.scheme
+    val scheme = MaterialTheme.colorScheme
     val labelSmallSize = MaterialTheme.typography.labelSmall.fontSize
-    val rich = remember(lines, scheme, labelSmallSize) { if (lines.isEmpty()) null else richOf(lines, Palette.Muted, Palette.Raised, Palette.Accent, Palette.Muted, faintSize = labelSmallSize) }
+    val rich = remember(lines, scheme, labelSmallSize) { if (lines.isEmpty()) null else richOf(lines, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurfaceVariant, faintSize = labelSmallSize) }
     val segments = when (body) {
         is MessageBody.Text -> body.segments
         is MessageBody.Notice -> body.segments
@@ -71,7 +71,7 @@ fun LinkedText(
         else -> emptyList()
     }
     var revealedSpoilers by androidx.compose.runtime.saveable.rememberSaveable(body.hashCode()) { mutableStateOf(setOf<Int>()) }
-    val editedStyle = SpanStyle(color = Palette.Muted.copy(alpha = 0.75f), fontSize = labelSmallSize)
+    val editedStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f), fontSize = labelSmallSize)
     val text = rich?.text ?: remember(body, edited, revealedSpoilers) {
         buildAnnotatedString {
             var idx = 0
@@ -80,14 +80,14 @@ fun LinkedText(
                     val revealed = idx in revealedSpoilers
                     pushStringAnnotation(SPOILER, idx.toString())
                     if (!revealed) {
-                        withStyle(SpanStyle(background = Palette.Raised, color = Palette.Raised)) { append(segment.text) }
+                        withStyle(SpanStyle(background = MaterialTheme.colorScheme.surfaceContainerHigh, color = MaterialTheme.colorScheme.surfaceContainerHigh)) { append(segment.text) }
                     } else {
-                        withStyle(SpanStyle(background = Palette.Raised.copy(alpha = 0.5f))) { append(segment.text) }
+                        withStyle(SpanStyle(background = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f))) { append(segment.text) }
                     }
                     pop()
                 } else if (segment.url != null) {
                     pushStringAnnotation(LINK, segment.url!!)
-                    withStyle(SpanStyle(color = Palette.Accent, textDecoration = TextDecoration.Underline)) { append(segment.text) }
+                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)) { append(segment.text) }
                     pop()
                 } else {
                     append(segment.text)
@@ -107,13 +107,13 @@ fun LinkedText(
     )
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     if (!linked) {
-        Text(text, Modifier.blockBackdrop(text, { layout }, Palette.Raised, Palette.Muted).semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), onTextLayout = { layout = it; onLayout?.invoke(it) }, style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Text(text, Modifier.blockBackdrop(text, { layout }, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant).semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), onTextLayout = { layout = it; onLayout?.invoke(it) }, style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         return
     }
     Text(
         text,
         Modifier
-            .blockBackdrop(text, { layout }, Palette.Raised, Palette.Muted)
+            .blockBackdrop(text, { layout }, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
             .pointerInput(text) {
                 // Only a tap that lands on a link or spoiler is this text's: anything else is left for the message (a double tap, a long press).
                 awaitEachGesture {
@@ -162,24 +162,29 @@ fun PreviewCardView(model: RoomModel, url: String, eventId: String) {
     val bitmap by produceState<ImageBitmap?>(image?.let { Images.memory(it.key(), 600, 400) }, image?.key()) {
         if (image != null && value == null) value = Images.load(image, 600, 400)
     }
-    Column(
+    Surface(
         Modifier
             .padding(top = 8.dp)
             .widthIn(max = 320.dp)
-            .background(Palette.Raised, RoundedCornerShape(8.dp))
-            .pointerInput(url) { detectTapGestures { context.openLink(url) } }
-            .padding(12.dp)
             .testTag("preview-card"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(Radius.chip),
+    ) {
+    Column(
+        Modifier
+            .pointerInput(url) { detectTapGestures { context.openLink(url) } }
+            .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row {
-            Text(shown.site ?: "", Modifier.weight(1f), color = Palette.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_close, Modifier.pointerInput(eventId) { detectTapGestures { model.dismissPreview(eventId) } }.semantics { contentDescription = t("Dismiss preview") }.testTag("preview-dismiss"), size = 20.dp, tint = Palette.Muted)
+            Text(shown.site ?: "", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_close, Modifier.pointerInput(eventId) { detectTapGestures { model.dismissPreview(eventId) } }.semantics { contentDescription = t("Dismiss preview") }.testTag("preview-dismiss"), size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        shown.title?.let { Text(it, Modifier.testTag("preview-title"), color = Palette.Accent, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
+        shown.title?.let { Text(it, Modifier.testTag("preview-title"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
         shown.description?.let { Text(it, Modifier.testTag("preview-description"), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         bitmap?.let {
             androidx.compose.foundation.Image(it, null, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("preview-image"), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
         }
+    }
     }
 }

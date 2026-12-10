@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,8 +47,12 @@ fun AttachmentTiles(files: List<Staged>, onRemove: (Staged) -> Unit, onToggleSpo
     ) {
         items(files, key = { it.id }) { file ->
             // The tile is as round as the pill it sits over; its picture is concentric with it (radius less the padding).
+            Surface(
+                Modifier.widthIn(max = 240.dp).clip(RoundedCornerShape(Radius.lg)).testTag("attach-tile-${file.name}"),
+                color = fill,
+            ) {
             Row(
-                Modifier.widthIn(max = 240.dp).clip(RoundedCornerShape(16.dp)).background(fill).padding(start = Space.xs).testTag("attach-tile-${file.name}"),
+                Modifier.padding(start = Space.xs),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.xs),
             ) {
@@ -57,19 +62,21 @@ fun AttachmentTiles(files: List<Staged>, onRemove: (Staged) -> Unit, onToggleSpo
                         BitmapFactory.decodeByteArray(file.bytes, 0, file.bytes.size, o)?.asImageBitmap()
                     } else null
                 }
-                Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(Radius.card)), contentAlignment = Alignment.Center) {
                     if (thumb != null) Image(thumb, null, Modifier.size(40.dp), contentScale = ContentScale.Crop)
                     else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_attach_file, size = 24.dp, tint = ink)
                     if (file.spoiler) {
-                        Box(
-                            Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x99000000)),
-                            contentAlignment = Alignment.Center,
+                        Surface(
+                            Modifier.fillMaxSize(),
+                            color = Identity.Scrim,
                         ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 "SPOILER",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
-                                color = onColour(androidx.compose.ui.graphics.Color.Black),
+                                color = onColour(Identity.MediaBackdrop),
                             )
+                        }
                         }
                     }
                 }
@@ -84,6 +91,7 @@ fun AttachmentTiles(files: List<Staged>, onRemove: (Staged) -> Unit, onToggleSpo
                     )
                 }
                 IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Remove %{name}", "name" to file.name), "attach-remove-${file.name}", { onRemove(file) }, tint = ink)
+            }
             }
         }
     }

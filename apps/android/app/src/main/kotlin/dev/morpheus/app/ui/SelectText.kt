@@ -86,15 +86,17 @@ val LocalSelection = compositionLocalOf<MessageSelection?> { null }
 /** A round mark at the end of a row while messages are being picked: filled with a check when it is one of them. */
 @Composable
 fun SelectMark(selected: Boolean) {
-    androidx.compose.foundation.layout.Box(
+    SurfaceBox(
         Modifier
             .size(24.dp)
-            .then(if (selected) Modifier.background(Palette.Accent, CircleShape) else Modifier.border(2.dp, Palette.Muted, CircleShape))
             .semantics { stateDescription = if (selected) "selected" else "unselected" }
             .testTag("select-mark"),
+        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        shape = CircleShape,
+        border = if (selected) null else androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.onSurfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, size = 16.dp, tint = Palette.OnAccent)
+        if (selected) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, size = 16.dp, tint = MaterialTheme.colorScheme.onPrimary)
     }
 }
 
@@ -102,12 +104,13 @@ fun SelectMark(selected: Boolean) {
 @Composable
 fun SelectionBar(selection: MessageSelection, messages: List<uniffi.morpheus_ffi.MessageItem>) {
     val context = LocalContext.current
-    Row(
-        Modifier.fillMaxWidth().background(Palette.Raised).padding(horizontal = Space.lg, vertical = Space.xs).testTag("selection-bar"),
+    SurfaceRow(
+        Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.xs).testTag("selection-bar"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        Text(t("%{n} selected", "n" to selection.keys.size.toString()), Modifier.weight(1f).testTag("selection-count"), color = Palette.Text, style = MaterialTheme.typography.titleMedium)
+        Text(t("%{n} selected", "n" to selection.keys.size.toString()), Modifier.weight(1f).testTag("selection-count"), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
         Button({
             val picked = messages.filter { it.key in selection.keys }
             copyToClipboard(context, uniffi.morpheus_ffi.transcriptOf(picked))
