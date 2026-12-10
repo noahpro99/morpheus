@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -91,7 +93,7 @@ private fun CameraCheck(app: AppModel, t: (String) -> String, inCall: Boolean) {
         onDispose { owner.lifecycle.removeObserver(watch) }
     }
     if (inCall) {
-        Text(t("The camera is the call's while you are in one."), Modifier.padding(horizontal = Space.lg).testTag("camera-preview-busy"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(t("The camera is the call's while you are in one."), Modifier.padding(horizontal = Space.lg).testTag("camera-preview-busy"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         return
     }
     Row(Modifier.padding(horizontal = Space.lg), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -119,9 +121,11 @@ private fun CameraCheck(app: AppModel, t: (String) -> String, inCall: Boolean) {
             }
         }
         val shown = picture
-        Box(Modifier.padding(horizontal = Space.lg).fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)).background(Palette.Divider), contentAlignment = Alignment.Center) {
-            if (shown != null) Image(shown, t("Camera preview"), Modifier.fillMaxWidth().testTag("camera-preview-picture"), contentScale = ContentScale.Fit)
-            else Text("…", color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+        Surface(Modifier.padding(horizontal = Space.lg).fillMaxWidth().height(220.dp).clip(RoundedCornerShape(Radius.card)), color = MaterialTheme.colorScheme.outlineVariant) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (shown != null) Image(shown, t("Camera preview"), Modifier.fillMaxWidth().testTag("camera-preview-picture"), contentScale = ContentScale.Fit)
+                else Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }
@@ -152,7 +156,7 @@ private fun MicCheck(app: AppModel, t: (String) -> String, inCall: Boolean) {
     }
     VolumeRow(t("Microphone volume"), "input-volume", volume) { volume = it; app.calls.setInputVolume(it) }
     if (inCall) {
-        Text(t("The microphone is the call's while you are in one."), Modifier.padding(horizontal = Space.lg).testTag("mic-test-busy"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(t("The microphone is the call's while you are in one."), Modifier.padding(horizontal = Space.lg).testTag("mic-test-busy"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         return
     }
     Row(Modifier.padding(horizontal = Space.lg), horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -163,10 +167,15 @@ private fun MicCheck(app: AppModel, t: (String) -> String, inCall: Boolean) {
         }, Modifier.testTag("mic-test")) { Text(if (on) t("Stop testing") else t("Test microphone")) }
         Text("${Math.round(level * 100)}%", Modifier.testTag("mic-test-level"), style = MaterialTheme.typography.bodyLarge)
     }
-    Box(Modifier.padding(horizontal = Space.lg).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Palette.Divider)) {
-        Box(Modifier.fillMaxWidth(level.coerceIn(0f, 1f)).height(8.dp).background(MaterialTheme.colorScheme.primary))
-    }
-    Text(t("Shows how loud you are. Nothing is played back."), Modifier.padding(horizontal = Space.lg), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+    androidx.compose.material3.LinearProgressIndicator(
+        progress = { level.coerceIn(0f, 1f) },
+        modifier = Modifier.padding(horizontal = Space.lg).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Radius.xs)),
+        color = MaterialTheme.colorScheme.primary,
+        trackColor = MaterialTheme.colorScheme.outlineVariant,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
+    Text(t("Shows how loud you are. Nothing is played back."), Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     test.problem?.let { Text(it, Modifier.padding(horizontal = Space.lg).testTag("mic-test-failed"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
 }
 
@@ -181,7 +190,7 @@ private fun KeptPeople(app: AppModel, t: (String) -> String) {
     val people = remember { app.morpheus.keptPeople() }
     val names by dev.morpheus.app.People.names.collectAsState()
     if (people.isEmpty()) {
-        Text(t("Open a person's volume in a call and it is kept here."), Modifier.padding(horizontal = Space.lg).testTag("kept-people-none"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(t("Open a person's volume in a call and it is kept here."), Modifier.padding(horizontal = Space.lg).testTag("kept-people-none"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         return
     }
     for (person in people) {
@@ -217,7 +226,7 @@ private fun NoiseSuppression(app: AppModel, t: (String) -> String) {
     }
     // A call going made its microphone before this changed: say so (what it uses is what the call began with).
     val applied = if (inCall) app.calls.noiseApplied() else null
-    if (applied != null && applied != choices.firstOrNull { it.selected }?.key) Text(t("This call keeps the setting it started with."), Modifier.padding(horizontal = Space.lg).testTag("noise-suppression-next"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+    if (applied != null && applied != choices.firstOrNull { it.selected }?.key) Text(t("This call keeps the setting it started with."), Modifier.padding(horizontal = Space.lg).testTag("noise-suppression-next"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
 }
 
 /** The shared screen's quality (#544): the size (720p, 1080p, Source) and the frame rate, kept, used by the next share. */
@@ -259,11 +268,14 @@ private fun InputSensitivity(app: AppModel, t: (String) -> String) {
             }
         }
         // The microphone test's level, against the threshold: green where the voice is let through.
-        Box(Modifier.padding(horizontal = Space.lg).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Palette.Divider).testTag("gate-meter")) {
+        Surface(
+            Modifier.padding(horizontal = Space.lg).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Radius.xs)).testTag("gate-meter"),
+            color = MaterialTheme.colorScheme.outlineVariant,
+        ) {
             val past = !kept.auto && db > heard
-            Box(Modifier.fillMaxWidth(((heard + 100f) / 100f).coerceIn(0f, 1f)).height(8.dp).background(if (past) Palette.Muted else MaterialTheme.colorScheme.primary))
-            if (!kept.auto) Box(Modifier.fillMaxWidth(((db + 100f) / 100f).coerceIn(0f, 1f)).height(8.dp).wrapContentWidth(Alignment.End).width(2.dp).background(MaterialTheme.colorScheme.onSurface))
+            Surface(Modifier.fillMaxWidth(((heard + 100f) / 100f).coerceIn(0f, 1f)).height(8.dp), color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary) {}
+            if (!kept.auto) Surface(Modifier.fillMaxWidth(((db + 100f) / 100f).coerceIn(0f, 1f)).height(8.dp).wrapContentWidth(Alignment.End).width(2.dp), color = MaterialTheme.colorScheme.onSurface) {}
         }
-        Text(if (heard > -99f) "${Math.round(heard)} dB" else t("Test your microphone above to see your level."), Modifier.padding(horizontal = Space.lg).testTag("gate-level"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(if (heard > -99f) "${Math.round(heard)} dB" else t("Test your microphone above to see your level."), Modifier.padding(horizontal = Space.lg).testTag("gate-level"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }

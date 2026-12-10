@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +42,7 @@ import uniffi.morpheus_ffi.Appearance
 import uniffi.morpheus_ffi.ThemeLook
 import uniffi.morpheus_ffi.ThemeRowItemKind
 
-private fun argb(v: UInt) = Color(0xFF000000.toInt() or v.toInt())
+private fun argb(v: UInt) = opaqueColour(v)
 
 /**
  * The theme part of Settings > Appearance (#490, #446): one row that fits the width (Material You where offered, Dark, Midnight, Light, the
@@ -85,9 +86,9 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
                 Column(Modifier.padding(Space.sm), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth().height(36.dp)) {
                         if (entry.sidebar != 0u || entry.chat != 0u) {
-                            Box(Modifier.weight(1f).fillMaxSize().background(argb(entry.sidebar)))
-                            Box(Modifier.weight(2f).fillMaxSize().background(argb(entry.chat)))
-                        } else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
+                            Surface(Modifier.weight(1f).fillMaxSize(), color = argb(entry.sidebar)) {}
+                            Surface(Modifier.weight(2f).fillMaxSize(), color = argb(entry.chat)) {}
+                        } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {}
                     }
                     Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 }
@@ -128,8 +129,8 @@ private fun CustomThemeDialog(app: AppModel, t: (String) -> String, look: Appear
             val panelScroll = androidx.compose.foundation.rememberScrollState()
             Column(Modifier.stretch(panelScroll).heightIn(max = 640.dp).verticalScroll(panelScroll).testTag("custom-theme"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Row(Modifier.fillMaxWidth().height(48.dp).testTag("theme-preview").semantics { stateDescription = "#" + String.format("%06x", (swatch?.chat ?: 0u).toInt() and 0xFFFFFF) }) {
-                    Box(Modifier.weight(1f).fillMaxSize().background(argb(swatch?.sidebar ?: 0u)))
-                    Box(Modifier.weight(2f).fillMaxSize().background(argb(swatch?.chat ?: 0u)))
+                    Surface(Modifier.weight(1f).fillMaxSize(), color = argb(swatch?.sidebar ?: 0u)) {}
+                    Surface(Modifier.weight(2f).fillMaxSize(), color = argb(swatch?.chat ?: 0u)) {}
                 }
                 ColourPicker(app.morpheus, colour, { colour = it; fromCode = null }, if (look.colour != null) "${t("Custom colour")} #${look.colour}" else t("Custom colour"), refreshKey = version, showPreview = false, showUse = false) {}
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {

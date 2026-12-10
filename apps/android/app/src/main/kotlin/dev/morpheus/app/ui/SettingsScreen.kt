@@ -226,7 +226,7 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
     }
 }
 
-private fun argb(v: UInt) = Color(0xFF000000.toInt() or v.toInt())
+private fun argb(v: UInt) = opaqueColour(v)
 
 @Composable
 private fun Heading(text: String) {

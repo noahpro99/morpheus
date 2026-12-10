@@ -62,8 +62,8 @@ fun ChannelOrderPage(app: AppModel, page: PageRequest) {
         val shown = layout
         val orderList = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(Modifier.stretch(orderList).fillMaxSize().padding(inner).testTag("channel-order-list"), state = orderList) {
-            if (shown != null && !shown.canEdit) item { Text(t("Only people who may change this server's channels can reorder them."), Modifier.padding(Space.lg).testTag("channel-order-note"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
-            error?.let { item { Text(it, Modifier.padding(Space.lg).testTag("page-error"), color = Palette.Danger, style = MaterialTheme.typography.bodyMedium) } }
+            if (shown != null && !shown.canEdit) item { Text(t("Only people who may change this server's channels can reorder them."), Modifier.padding(Space.lg).testTag("channel-order-note"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+            error?.let { item { Text(it, Modifier.padding(Space.lg).testTag("page-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
             items(shown?.places.orEmpty(), key = { it.id }) { place ->
                 Row(
                     Modifier.fillMaxWidth().padding(start = if (place.isCategory || place.container == page.roomId) Space.lg else Space.xl, end = Space.sm).testTag("channel-row-${place.name}"),

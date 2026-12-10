@@ -77,22 +77,22 @@ fun BridgesScreen(app: AppModel) {
         ) {
             Text(
                 t("Connect chats from other networks. Morpheus messages the bridge's bot for you and shows what to scan or type."),
-                color = Palette.Muted, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
             )
             val shown = bots
             if (shown == null) {
-                Text(t("Looking for bridges..."), Modifier.testTag("bridges-looking"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+                Text(t("Looking for bridges..."), Modifier.testTag("bridges-looking"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             } else if (shown.isEmpty()) {
                 Text(
                     t("No bridge bots were found on your server. If your bridge's bot has another name, add it below."),
-                    Modifier.testTag("bridges-none"), color = Palette.Muted,
+                    Modifier.testTag("bridges-none"), color = MaterialTheme.colorScheme.onSurfaceVariant,
                style = MaterialTheme.typography.bodyLarge,
            )
             }
-            for (bot in shown.orEmpty()) BridgeRow(app, bot, language)
+            for (bot in shown.orEmpty()) BridgeCard(app, bot, language)
 
             SmallHeading(t("Another bridge bot"), Modifier.padding(top = 12.dp))
-            Text(t("Bridges are run by your server's administrator. If the bot of yours has another name, type it here."), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+            Text(t("Bridges are run by your server's administrator. If the bot of yours has another name, type it here."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             var typed by remember { mutableStateOf("") }
             fun add() {
                 val name = typed
@@ -120,7 +120,7 @@ fun BridgesScreen(app: AppModel) {
 }
 
 @Composable
-private fun BridgeRow(app: AppModel, bot: BridgeBot, language: String) {
+private fun BridgeCard(app: AppModel, bot: BridgeBot, language: String) {
     val id = local(bot.bot)
     var snapshot by remember(bot.bot) { mutableStateOf(BridgeSnapshot(BridgePhase.UNKNOWN, "Not connected", null, null)) }
     val handle = remember(bot.bot) {
@@ -143,19 +143,19 @@ private fun BridgeRow(app: AppModel, bot: BridgeBot, language: String) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(bot.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("bridge-name-$id"), style = MaterialTheme.typography.bodyLarge)
-                Text(bot.bot, color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                Text(bot.bot, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
             Text(
                 status, Modifier.testTag("bridge-status-$id"),
                 color = when (phase) {
-                    BridgePhase.LOGGED_IN -> Palette.Accent
-                    BridgePhase.ERROR, BridgePhase.NEEDS_LOGIN -> Palette.Danger
-                    else -> Palette.Muted
+                    BridgePhase.LOGGED_IN -> MaterialTheme.colorScheme.primary
+                    BridgePhase.ERROR, BridgePhase.NEEDS_LOGIN -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
            style = MaterialTheme.typography.bodyLarge,
        )
         }
-        if (connecting) Text(t(bot.steps), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("bridge-steps-$id"))
+        if (connecting) Text(t(bot.steps), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("bridge-steps-$id"))
         val picture = remember(snapshot.qr) {
             snapshot.qr?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
         }
@@ -174,7 +174,7 @@ private fun BridgeRow(app: AppModel, bot: BridgeBot, language: String) {
             }
         }
         if ((phase == BridgePhase.ERROR || phase == BridgePhase.NEEDS_LOGIN) && snapshot.detail != null) {
-            Text(snapshot.detail.orEmpty(), Modifier.testTag("bridge-error-$id"), color = Palette.Danger, style = MaterialTheme.typography.bodyMedium)
+            Text(snapshot.detail.orEmpty(), Modifier.testTag("bridge-error-$id"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (phase == BridgePhase.LOGGED_IN) {

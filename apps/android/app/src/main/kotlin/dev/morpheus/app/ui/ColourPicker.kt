@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,7 +59,9 @@ fun ColourPicker(morpheus: Morpheus, text: String, onText: (String) -> Unit, lab
                 items(recent, key = { it }) { hex ->
                     // A round swatch with a ring (concentric: the ring is the swatch's radius plus its 4 dp gap).
                     androidx.compose.material3.IconButton({ onText(hex) }, Modifier.size(Size.target).semantics { contentDescription = "#$hex" }.testTag("recent-colour-$hex")) {
-                        Box(Modifier.size(Size.target - Space.sm).clip(CircleShape).background(swatch(java.lang.Long.parseLong(hex, 16).toUInt())))
+                        Box(Modifier.size(Size.target - Space.sm).clip(CircleShape), contentAlignment = Alignment.Center) {
+                            Surface(Modifier.fillMaxSize(), color = swatch(java.lang.Long.parseLong(hex, 16).toUInt())) {}
+                        }
                     }
                 }
             }
@@ -72,7 +75,7 @@ fun ColourPicker(morpheus: Morpheus, text: String, onText: (String) -> Unit, lab
     }
 }
 
-private fun swatch(rgb: UInt) = Color(0xFF000000.toInt() or rgb.toInt())
+private fun swatch(rgb: UInt) = opaqueColour(rgb)
 
 @Composable
 private fun PickerSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, tag: String, onChange: (Float) -> Unit) {
@@ -87,18 +90,22 @@ private fun PickerSlider(label: String, value: Float, range: ClosedFloatingPoint
 private fun ThemePreviewCard(p: uniffi.morpheus_ffi.ThemePreview, text: String) {
     val colour = { c: UInt -> swatch(c) }
     Row(
-        Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(16.dp)).semantics { stateDescription = "#" + String.format("%06x", p.chat.toInt() and 0xFFFFFF) }.testTag("colour-preview"),
+        Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(Radius.lg)).semantics { stateDescription = "#" + String.format("%06x", p.chat.toInt() and 0xFFFFFF) }.testTag("colour-preview"),
     ) {
-        Box(Modifier.width(16.dp).height(96.dp).background(colour(p.rail)))
-        Column(Modifier.width(72.dp).height(96.dp).background(colour(p.sidebar)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-            Text("# general", color = colour(p.text), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            Text("# random", color = colour(p.muted), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Surface(Modifier.width(16.dp).height(96.dp), color = colour(p.rail)) {}
+        Surface(Modifier.width(72.dp).height(96.dp), color = colour(p.sidebar)) {
+            Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Text("# general", color = colour(p.text), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text("# random", color = colour(p.muted), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
         }
-        Column(Modifier.weight(1f).height(96.dp).background(colour(p.chat)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(t("Hello there"), color = colour(p.text), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-            Text(t("A quieter line"), color = colour(p.muted), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-            Box(Modifier.clip(RoundedCornerShape(12.dp)).background(colour(p.accentSolid)).padding(horizontal = Space.md, vertical = Space.xs)) {
-                Text(t("Send"), color = colour(uniffi.morpheus_ffi.onColour(p.accentSolid)), style = MaterialTheme.typography.labelSmall)
+        Surface(Modifier.weight(1f).height(96.dp), color = colour(p.chat)) {
+            Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(t("Hello there"), color = colour(p.text), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                Text(t("A quieter line"), color = colour(p.muted), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                Surface(Modifier.clip(RoundedCornerShape(Radius.card)), color = colour(p.accentSolid)) {
+                    Text(t("Send"), modifier = Modifier.padding(horizontal = Space.md, vertical = Space.xs), color = colour(uniffi.morpheus_ffi.onColour(p.accentSolid)), style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }

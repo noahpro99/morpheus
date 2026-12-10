@@ -36,7 +36,7 @@ fun PermissionsSection(app: AppModel, roomId: String) {
     LaunchedEffect(roomId) { try { info = app.morpheus.roomPermissions(roomId) } catch (_: Exception) {} }
     val shown = info ?: return
     SectionHeader(t("Permissions"), Modifier.testTag("perm-section"))
-    shown.note?.let { Text(it, Modifier.testTag("perm-note"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
+    shown.note?.let { Text(it, Modifier.testTag("perm-note"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
     for (row in shown.rows) {
         SettingsGroup(row.label, "perm-${row.id}") {
         for (choice in row.choices) {
@@ -72,7 +72,7 @@ fun EmojiSection(app: AppModel, roomId: String) {
     LaunchedEffect(roomId, reload) { try { pack = app.morpheus.roomEmojiPack(roomId) } catch (_: Exception) {} }
     val shown = pack ?: return
     SectionHeader(t("Custom emoji"), Modifier.testTag("emoji-section"))
-    if (!shown.editable) Text(t("Only people who may change this room's settings can change its emoji."), Modifier.testTag("emoji-note"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+    if (!shown.editable) Text(t("Only people who may change this room's settings can change its emoji."), Modifier.testTag("emoji-note"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     for (emoji in shown.emotes) {
         Row(Modifier.fillMaxWidth().testTag("emoji-row-${emoji.shortcode}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             Avatar(emoji.media, emoji.shortcode, Size.avatarSm)
