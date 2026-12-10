@@ -31,17 +31,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.morpheus.app.AppModel
+import dev.morpheus.app.openLink
 import dev.morpheus.app.sentence
 import kotlinx.coroutines.launch
 import uniffi.morpheus_ffi.DeviceItem
 import uniffi.morpheus_ffi.RecoveryKind
+import uniffi.morpheus_ffi.SecurityActionKind
 import uniffi.morpheus_ffi.SecurityStatus
+import uniffi.morpheus_ffi.securityActions
+import uniffi.morpheus_ffi.securityCopy
 
 private enum class Asking { NONE, CHANGE, RESET }
 
 /**
- * Settings > Security & Privacy (the desktop's page, #444): this device's encryption and the recovery key (set up, change, reset),
- * the account's devices, and how long an unlocked chat stays open. Verifying and unlocking with a key stay on the Encryption screen.
+ * Settings > Security & Privacy (the desktop's page, #444): this device's encryption and the recovery key (set up, a verified
+ * device's new key, and the identity reset), the ways out for an unverified device, the account's devices, and how long an
+ * unlocked chat stays open. Verifying and unlocking with a key also live on the Encryption screen.
  */
 @Composable
 fun SecurityPage(app: AppModel, t: (String) -> String) {
@@ -52,6 +57,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     var newKey by remember { mutableStateOf<String?>(null) }
     var asking by remember { mutableStateOf(Asking.NONE) }
     var password by remember { mutableStateOf("") }
+    var enteredKey by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var choices by remember { mutableStateOf(app.morpheus.lockTimeoutChoices()) }
@@ -78,6 +84,15 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         busy = true
         scope.launch {
             try { newKey = call(); asking = Asking.NONE; password = ""; reload++ } catch (e: Exception) { problem(e) }
+            busy = false
+        }
+    }
+    // "Enter recovery key" on this page: the same unlock the Encryption screen does (#837).
+    fun unlockHere() {
+        if (busy || enteredKey.isBlank()) return
+        busy = true
+        scope.launch {
+            try { app.morpheus.recover(enteredKey.trim()); enteredKey = ""; reload++ } catch (e: Exception) { problem(e) }
             busy = false
         }
     }
@@ -113,6 +128,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             }
         }
         val key = newKey
+        val actions = securityActions(current.deviceVerified, current.recovery)
         if (key != null) {
             Column(Modifier.padding(horizontal = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Text(t("Your recovery key"), style = MaterialTheme.typography.titleMedium)
@@ -120,32 +136,89 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
                 Text(key, Modifier.testTag("new-recovery-key"), style = MaterialTheme.typography.bodyLarge, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                 Button({ newKey = null }, Modifier.testTag("key-saved")) { Text(t("I have saved it")) }
             }
-        } else when (current.recovery) {
-            RecoveryKind.DISABLED -> Button({ makeKey { app.morpheus.enableRecovery() } }, Modifier.padding(horizontal = Space.lg).testTag("set-up-recovery"), enabled = !busy) { Text(t("Set up recovery")) }
-            RecoveryKind.ENABLED -> Column(Modifier.padding(horizontal = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                OutlinedButton({ asking = Asking.CHANGE }, Modifier.testTag("change-key"), enabled = !busy) { Text(t("Change recovery key")) }
-                Text(t("Lost your recovery key? Make a new one here; the old one stops working."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        } else {
+            val copy = securityCopy()
+            if (actions.any { it.kind == SecurityActionKind.VERIFY }) {
+                Text(
+                    t(copy.unverifiedExplanation),
+                    Modifier.padding(horizontal = Space.lg).testTag("settings-security-explanation"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
             }
-            RecoveryKind.NEEDS_KEY -> Column(Modifier.padding(horizontal = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                OutlinedButton({ asking = Asking.RESET }, Modifier.testTag("reset-key"), enabled = !busy) { Text(t("Reset recovery key")) }
-                Text(t("Lost your recovery key and have no other signed-in device? Reset it here."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            // The ways out, in the order the one shared list keeps (#837 round 3): an unverified
+            // device can never make a key that works, so it gets no "New recovery key".
+            Column(
+                Modifier.padding(horizontal = Space.lg),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
+                for (item in actions) {
+                    when (item.kind) {
+                        SecurityActionKind.VERIFY -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            OutlinedButton({ app.openSecurity() }, Modifier.testTag("verify-device"), enabled = !busy) { Text(t(item.label)) }
+                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        SecurityActionKind.ENTER_KEY -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            OutlinedTextField(
+                                enteredKey, { enteredKey = it },
+                                Modifier.fillMaxWidth().testTag("recovery-key"),
+                                label = { Text(t(item.label)) },
+                                singleLine = true,
+                            )
+                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                            Button({ unlockHere() }, Modifier.testTag("recover"), enabled = !busy && enteredKey.isNotBlank()) { Text(t("Unlock")) }
+                        }
+                        SecurityActionKind.NEW_KEY -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            OutlinedButton({ asking = Asking.CHANGE }, Modifier.testTag("new-recovery-key-action"), enabled = !busy) { Text(t(item.label)) }
+                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        SecurityActionKind.IDENTITY_RESET -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            OutlinedButton({ asking = Asking.RESET }, Modifier.testTag("identity-reset"), enabled = !busy) { Text(t(item.label)) }
+                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        SecurityActionKind.SET_UP -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            Button({ makeKey { app.morpheus.enableRecovery() } }, Modifier.testTag("set-up-recovery"), enabled = !busy) { Text(t(item.label)) }
+                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
             }
-            RecoveryKind.UNKNOWN -> {}
         }
     }
     if (asking != Asking.NONE) {
-        val reset = asking == Asking.RESET
-        ConfirmDialog(
-            title = if (reset) t("Reset recovery key") else t("Change recovery key"),
-            text = if (reset) t("Your old key stops working, and your encryption identity is reset: your other devices must be verified again, and history that only the old backup held may be unreadable. Enter your account password to continue.")
-                else t("Your old key stops working: devices you sign in to later need the new key to read your encrypted history. Make a new key?"),
-            confirm = t("Create new key"), confirmTag = "confirm-new-key",
-            onConfirm = { makeKey { if (reset) app.morpheus.resetRecoveryKey(password) else app.morpheus.changeRecoveryKey() } },
-            onDismiss = { asking = Asking.NONE; password = "" },
-            danger = reset,
-            confirmEnabled = !busy && (!reset || password.isNotEmpty()),
-            content = if (reset) { { OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth().testTag("reset-password"), singleLine = true, label = { Text(t("Password")) }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation()) } } else null,
-        )
+        if (asking == Asking.CHANGE) {
+            ConfirmDialog(
+                title = t("New recovery key"),
+                text = t("Your old key stops working: devices you sign in to later need the new key to read your encrypted history. Make a new key?"),
+                confirm = t("Create new key"), confirmTag = "confirm-new-key",
+                onConfirm = { makeKey { app.morpheus.changeRecoveryKey() } },
+                onDismiss = { asking = Asking.NONE },
+                confirmEnabled = !busy,
+            )
+        } else {
+            // "Identity reset" (#837 round 3): the consequences in plain words, then the account
+            // password (or, on a single-sign-on server, approval in the browser).
+            val copy = securityCopy()
+            val context = androidx.compose.ui.platform.LocalContext.current
+            ConfirmDialog(
+                title = t("Identity reset"),
+                text = t(copy.identityResetWarning),
+                textTag = "confirm-identity-reset",
+                confirm = t(copy.identityResetButton), confirmTag = "reset-my-identity",
+                onConfirm = {
+                    val opener = object : uniffi.morpheus_ffi.UrlLauncher {
+                        override fun openUrl(url: String): Boolean = context.openLink(url) == null
+                    }
+                    makeKey { app.morpheus.resetIdentity(password, opener) }
+                },
+                onDismiss = { asking = Asking.NONE; password = "" },
+                danger = true,
+                confirmEnabled = !busy,
+                content = {
+                    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth().testTag("reset-password"), singleLine = true, label = { Text(t("Password")) }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                },
+            )
+        }
     }
 
     val list = devices

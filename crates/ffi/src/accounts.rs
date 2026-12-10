@@ -145,9 +145,14 @@ impl Morpheus {
         Ok(self.session()?.change_recovery_key().await?)
     }
 
-    /// The recovery key is lost: reset the encryption identity (the account password when the server asks); the new key.
-    pub async fn reset_recovery_key(&self, password: String) -> Result<String, FfiError> {
-        Ok(self.session()?.reset_lost_recovery((!password.is_empty()).then_some(password)).await?)
+    /// "Identity reset" (#837 round 3): throw the account's encryption identity away and make a new one
+    /// with a new recovery key; the account password when the server asks, or approval in the browser
+    /// (`opener`) on a single-sign-on server.
+    pub async fn reset_identity(&self, password: String, opener: std::sync::Arc<dyn UrlLauncher>) -> Result<String, FfiError> {
+        let open: morpheus_core::UrlOpener = std::sync::Arc::new(move |url: &str| {
+            if opener.open_url(url.to_owned()) { Ok(()) } else { Err(std::io::Error::other("no browser")) }
+        });
+        Ok(self.session()?.reset_identity((!password.is_empty()).then_some(password), Some(open)).await?)
     }
 }
 

@@ -228,6 +228,96 @@ impl VerificationFlow {
     }
 }
 
+/// One action the Security page offers under the status, in the order it
+/// shows it: the desktop's own list from `morpheus_view_model::keys` (#837).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum SecurityActionKind {
+    /// Confirm this device with another signed-in one (emoji).
+    Verify,
+    /// Type the recovery key saved when recovery was set up.
+    EnterKey,
+    /// Make a new recovery key (this device holds the account's secrets).
+    NewKey,
+    /// Start over: a new identity and recovery key, other devices verified again.
+    IdentityReset,
+    /// Turn on key backup for an account that has none.
+    SetUp,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SecurityActionItem {
+    pub kind: SecurityActionKind,
+    pub label: String,
+    pub note: String,
+}
+
+/// The Security page's plain words for an unverified device and the identity
+/// reset's confirm, from the one copy both apps show (#837 round 3).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SecurityCopy {
+    pub unverified_explanation: String,
+    pub identity_reset_warning: String,
+    pub identity_reset_button: String,
+}
+
+#[uniffi::export]
+pub fn security_copy() -> SecurityCopy {
+    use morpheus_view_model::keys;
+    SecurityCopy {
+        unverified_explanation: keys::UNVERIFIED_EXPLANATION.to_owned(),
+        identity_reset_warning: keys::CONFIRM_IDENTITY_RESET_WARNING.to_owned(),
+        identity_reset_button: keys::CONFIRM_IDENTITY_RESET_BUTTON.to_owned(),
+    }
+}
+
+/// What the Security page offers under the status, in order, for a device
+/// and account state (`security_status` gives both).
+#[uniffi::export]
+pub fn security_actions(device_verified: bool, recovery: RecoveryKind) -> Vec<SecurityActionItem> {
+    use morpheus_view_model::keys::{self, SecurityAction};
+    let status = morpheus_core::EncryptionStatus {
+        device_id: None,
+        device_verified,
+        recovery: match recovery {
+            RecoveryKind::Unknown => RecoveryAvailability::Unknown,
+            RecoveryKind::Enabled => RecoveryAvailability::Enabled,
+            RecoveryKind::NeedsKey => RecoveryAvailability::NeedsKey,
+            RecoveryKind::Disabled => RecoveryAvailability::Disabled,
+        },
+    };
+    keys::security_actions(&status)
+        .iter()
+        .map(|action| {
+            let (kind, label, note) = match action {
+                SecurityAction::Verify => {
+                    (SecurityActionKind::Verify, keys::ACTION_VERIFY, keys::ACTION_VERIFY_NOTE)
+                }
+                SecurityAction::EnterKey => (
+                    SecurityActionKind::EnterKey,
+                    keys::ACTION_ENTER_KEY,
+                    keys::ACTION_ENTER_KEY_NOTE,
+                ),
+                SecurityAction::NewKey => {
+                    (SecurityActionKind::NewKey, keys::ACTION_NEW_KEY, keys::ACTION_NEW_KEY_NOTE)
+                }
+                SecurityAction::IdentityReset => (
+                    SecurityActionKind::IdentityReset,
+                    keys::ACTION_IDENTITY_RESET,
+                    keys::ACTION_IDENTITY_RESET_NOTE,
+                ),
+                SecurityAction::SetUp => {
+                    (SecurityActionKind::SetUp, keys::ACTION_SET_UP, keys::ACTION_SET_UP_NOTE)
+                }
+            };
+            SecurityActionItem {
+                kind,
+                label: label.to_owned(),
+                note: note.to_owned(),
+            }
+        })
+        .collect()
+}
+
 #[uniffi::export]
 impl Morpheus {
     pub async fn security_status(&self) -> Result<SecurityStatus, FfiError> {
