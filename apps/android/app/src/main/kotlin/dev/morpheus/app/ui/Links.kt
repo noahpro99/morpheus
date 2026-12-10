@@ -105,7 +105,7 @@ fun LinkedText(
         color = if (color != androidx.compose.ui.graphics.Color.Unspecified) color else androidx.compose.ui.graphics.Color.Unspecified,
         fontStyle = if (italic) FontStyle.Italic else null,
     )
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     if (!linked) {
         Text(text, Modifier.blockBackdrop(text, { layout }, Palette.Raised, Palette.Muted).semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), onTextLayout = { layout = it; onLayout?.invoke(it) }, style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         return

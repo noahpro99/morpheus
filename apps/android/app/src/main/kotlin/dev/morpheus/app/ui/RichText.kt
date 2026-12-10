@@ -118,13 +118,16 @@ internal fun richOf(
 internal fun Modifier.blockBackdrop(text: AnnotatedString, layout: () -> androidx.compose.ui.text.TextLayoutResult?, boxColour: androidx.compose.ui.graphics.Color, barColour: androidx.compose.ui.graphics.Color): Modifier =
     if (text.getStringAnnotations(BLOCK_TAG, 0, text.length).isEmpty()) this else this.drawBehind {
         val l = layout() ?: return@drawBehind
+        if (l.layoutInput.text != text || l.lineCount == 0) return@drawBehind
+        val laidOut = l.getLineEnd(l.lineCount - 1)
         // Runs of the same kind on neighbouring lines are one block.
         var run: Triple<String, Int, Int>? = null
         val runs = mutableListOf<Triple<String, Int, Int>>()
         for (a in text.getStringAnnotations(BLOCK_TAG, 0, text.length).sortedBy { it.start }) {
+            if (a.start >= laidOut) continue
             val line = l.getLineForOffset(a.start)
             if (line >= l.lineCount) continue
-            val end = l.getLineForOffset((a.end - 1).coerceAtLeast(a.start)).coerceAtMost(l.lineCount - 1)
+            val end = l.getLineForOffset((a.end - 1).coerceAtLeast(a.start).coerceAtMost(laidOut - 1)).coerceAtMost(l.lineCount - 1)
             val kind = a.item
             val current = run
             if (current != null && current.first == kind && line <= current.third + 1) {
