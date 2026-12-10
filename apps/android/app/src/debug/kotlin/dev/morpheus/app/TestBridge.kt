@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
@@ -301,6 +302,37 @@ class TestBridge(private val app: Application) {
             val node = find(request)
             val action = node.config.getOrNull(SemanticsActions.SetSelection)?.action ?: error("not a field with a selection")
             action(request.getInt("start"), request.getInt("end"), true)
+        }
+        // The cursor's box on the screen for the field with this tag (#823): the text layout's caret where the selection ends,
+        // {x, y, width, height}; the field is focused and may be empty.
+        "caret" -> onMain {
+            val tag = request.getString("tag")
+            var caret: JSONObject? = null
+            for (win in windows()) {
+                fun tagged(node: SemanticsNode): SemanticsNode? {
+                    if (node.config.getOrNull(SemanticsProperties.TestTag) == tag) return node
+                    node.children.forEach { child -> tagged(child)?.let { return it } }
+                    return null
+                }
+                fun withLayout(node: SemanticsNode): SemanticsNode? {
+                    if (node.config.getOrNull(SemanticsActions.GetTextLayoutResult) != null) return node
+                    node.children.forEach { child -> withLayout(child)?.let { return it } }
+                    return null
+                }
+                val node = tagged(win.root.semanticsOwner.unmergedRootSemanticsNode) ?: continue
+                val text = withLayout(node) ?: continue
+                val action = text.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: continue
+                val layouts = ArrayList<TextLayoutResult>()
+                if (!action(layouts)) continue
+                val layout = layouts.firstOrNull() ?: continue
+                val range = text.config.getOrNull(SemanticsProperties.TextSelectionRange)
+                    ?: node.config.getOrNull(SemanticsProperties.TextSelectionRange) ?: continue
+                val cursor = layout.getCursorRect(range.end)
+                val box = text.boundsInWindow.translate(win.dx.toFloat(), win.dy.toFloat())
+                caret = JSONObject().put("x", box.left + cursor.left).put("y", box.top + cursor.top)
+                    .put("width", cursor.width).put("height", cursor.height)
+            }
+            caret ?: error("no caret for $tag")
         }
         "key" -> onMain {
             val view = root() ?: error("no window")
