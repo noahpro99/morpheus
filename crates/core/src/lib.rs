@@ -84,7 +84,7 @@ pub use push::{DEFAULT_PUSH_GATEWAY, PUSH_APP_ID, PushRegistration};
 pub use recovery::{EncryptionStatus, RecoveryAvailability};
 pub use report::{bug_report_url, bug_report_url_with, device};
 pub use rooms::{Bridge, GHOST_PREFIXES, network_of_ghost, NotifyMode, RoomListUpdates, RoomSummary, SpaceRoom, bridge_of_content};
-pub use search::SearchHit;
+pub use search::{SearchHit, sender_matches};
 pub use session::{LoginFlows, LoginRequest, NotificationPreview, Session, UrlOpener};
 pub use session_store::SessionStoreKind;
 #[cfg(not(target_arch = "wasm32"))]

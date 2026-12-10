@@ -1955,7 +1955,7 @@ async fn messages_are_searchable_including_encrypted_ones() {
     let deadline = std::time::Instant::now() + WAIT;
     loop {
         let hits = session
-            .search_room(general.clone(), word.clone(), 10)
+            .search_room(general.clone(), word.clone(), Vec::new(), 10)
             .await
             .expect("search");
         if let Some(hit) = hits.first() {
@@ -1968,7 +1968,7 @@ async fn messages_are_searchable_including_encrypted_ones() {
         tokio::time::sleep(Duration::from_millis(500)).await;
     }
     let none = session
-        .search_room(general, format!("nothing{word}"), 10)
+        .search_room(general, format!("nothing{word}"), Vec::new(), 10)
         .await
         .expect("search");
     assert!(none.is_empty(), "{none:?}");
@@ -1996,7 +1996,7 @@ async fn messages_are_searchable_including_encrypted_ones() {
     let deadline = std::time::Instant::now() + WAIT;
     loop {
         let hits = session
-            .search_room(encrypted.clone(), secret.clone(), 10)
+            .search_room(encrypted.clone(), secret.clone(), Vec::new(), 10)
             .await
             .expect("search");
         if hits.iter().any(|hit| hit.body.contains(&secret)) {
