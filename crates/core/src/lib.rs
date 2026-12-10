@@ -45,6 +45,7 @@ pub mod rt;
 mod search;
 mod session;
 mod session_store;
+mod space_cache;
 mod spaces;
 mod timeline;
 mod typing;
@@ -90,6 +91,7 @@ pub use session_store::SessionStoreKind;
 #[cfg(not(target_arch = "wasm32"))]
 pub use session_store::{keychain_self_test, take_keychain_notice};
 pub use spaces::{History, Privacy, RoomProfile};
+pub use space_cache::{CachedSpaceRooms, set_hierarchy_delay_ms, space_hierarchy_requests};
 pub use timeline::{
     format_call_duration, history_requests, pair_call_events, CallPairing, CallSummary, Message, MessageId, MessageKind,
     OpenTimeline, RawCallEnd, RawCallStart, Reaction, ReplyPreview, Shield, StateKind, ThreadSummary,

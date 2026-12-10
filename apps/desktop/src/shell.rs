@@ -138,6 +138,8 @@ pub struct Shell {
     pub accounts: Vec<morpheus_core::SavedAccount>,
     /// The rooms the selected server lists, joined or not.
     pub directory: Vec<SpaceRoom>,
+    /// True while the first `/hierarchy` fetch for the selected server is in flight.
+    pub directory_loading: bool,
     pub avatars: Avatars,
     /// The open room's messages.
     pub timeline: Option<(OwnedRoomId, Entity<TimelineView>)>,
@@ -355,6 +357,7 @@ impl Shell {
                         this.sync_members(cx);
                         this.refresh_switcher(cx);
                         this.refresh_composer(cx);
+                        this.refresh_directory_if_needed(cx);
                         crate::badge::set(crate::badge::count_of(&this.rooms), cx);
                         cx.notify();
                     })
@@ -631,6 +634,7 @@ impl Shell {
             profile: None,
             accounts: Vec::new(),
             directory: Vec::new(),
+            directory_loading: false,
             avatars: Avatars::default(),
             timeline: None,
             timeline_cache: crate::view_model::lru::Lru::new(TIMELINE_CACHE),
@@ -1225,22 +1229,58 @@ impl Shell {
             self.last_server = scope.clone();
         }
         self.scope = scope.clone();
-        self.directory.clear();
-        if let (Some(session), Scope::Space(id)) = (&self.session, &scope) {
-            let listing = session.space_rooms(id.clone());
-            cx.spawn(async move |this, cx| {
-                let list = listing.await.unwrap_or_default();
-                this.update(cx, |this, cx| {
-                    if this.scope == scope {
-                        this.directory = list;
-                        cx.notify();
-                    }
-                })
-                .ok();
-            })
-            .detach();
-        }
+        self.refresh_directory_if_needed(cx);
         cx.notify();
+    }
+
+    /// Populates `self.directory` from core's per-server cache when available
+    /// (zero flicker on switches and restarts) and refreshes in the background
+    /// only on a miss, TTL expiry, or `m.space.child` / join / leave change.
+    pub fn refresh_directory_if_needed(&mut self, cx: &mut Context<Self>) {
+        let scope = self.scope.clone();
+        let (Some(session), Scope::Space(id)) = (self.session.clone(), &scope) else {
+            self.directory.clear();
+            self.directory_loading = false;
+            return;
+        };
+        let current_children: Option<Vec<OwnedRoomId>> = self
+            .rooms
+            .iter()
+            .find(|r| &r.id == id)
+            .map(|r| r.space_children.clone());
+        match session.cached_space_rooms(id, current_children.as_deref()) {
+            Some(cached) => {
+                self.directory = cached.rooms;
+                self.directory_loading = false;
+                if !cached.needs_refresh || !session.begin_space_rooms_refresh(id) {
+                    return;
+                }
+            }
+            None => {
+                self.directory.clear();
+                self.directory_loading = true;
+                if !session.begin_space_rooms_refresh(id) {
+                    return;
+                }
+            }
+        }
+        let id = id.clone();
+        let listing = session.refresh_space_rooms(id.clone());
+        cx.spawn(async move |this, cx| {
+            let result = listing.await;
+            session.end_space_rooms_refresh(&id);
+            this.update(cx, |this, cx| {
+                if this.scope == scope {
+                    if let Ok(list) = result {
+                        this.directory = list;
+                    }
+                    this.directory_loading = false;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Picking a rail entry (badge, DMs, Rooms, favourites): its list, with

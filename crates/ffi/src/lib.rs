@@ -82,10 +82,25 @@ pub use security::{
     ButtonKind, IncomingVerificationListener, PanelButton, PanelCode, PanelEmoji, PanelTone, RecoveryKind,
     SecurityStatus, VerificationAction, VerificationFlow, VerificationListener, VerificationPanel,
 };
-pub use sidebar::{MuteChoice, mute_choices, RoomItem, ScopeItem, ScopeKind, SectionItem, Sidebar, SidebarListener};
+pub use sidebar::{
+    MuteChoice, mute_choices, RoomItem, ScopeItem, ScopeKind, SectionItem, Sidebar, SidebarListener,
+    UnjoinedChannel,
+};
 pub use timeline::{
     CallItem, FileBody, FileKind, ImageBody, MessageBody, MessageItem, ReactionItem, ReplyItem, RichKind, RichLine, RichRun, ShieldItem, StateLook, StateTone, TextSegment, ThreadChip, RoomTimeline, TimelineListener, TimelineRow,
 };
+
+/// Total `/hierarchy` requests sent by this process (used by e2e tests).
+#[uniffi::export]
+pub fn space_hierarchy_requests() -> u64 {
+    morpheus_core::space_hierarchy_requests()
+}
+
+/// Hold `/hierarchy` requests back by `ms` milliseconds (test hook).
+#[uniffi::export]
+pub fn set_hierarchy_delay_ms(ms: u64) {
+    morpheus_core::set_hierarchy_delay_ms(ms);
+}
 
 uniffi::setup_scaffolding!();
 

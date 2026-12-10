@@ -67,6 +67,8 @@ pub struct Session {
     /// This device can scan QR codes (a camera the app can read): verification
     /// offers to scan the other device's code. See `set_can_scan_qr`.
     pub(crate) can_scan_qr: Arc<std::sync::atomic::AtomicBool>,
+    /// Per-server `/hierarchy` cache ("More channels"), in memory and on disk.
+    pub(crate) space_rooms_cache: Arc<crate::space_cache::SpaceRoomsCache>,
 }
 
 /// What of a signed-in account outlives its [`Session`] values: see `Core::live_parts`.
@@ -76,6 +78,7 @@ pub(crate) struct LiveParts {
     sync: Arc<SyncService>,
     syncing: Arc<AtomicBool>,
     can_scan_qr: Arc<std::sync::atomic::AtomicBool>,
+    space_rooms_cache: Arc<crate::space_cache::SpaceRoomsCache>,
 }
 
 /// Which sign-in methods a homeserver offers.
@@ -126,6 +129,7 @@ impl Core {
                     syncing: live.syncing,
                     dir,
                     can_scan_qr: live.can_scan_qr,
+                    space_rooms_cache: live.space_rooms_cache,
                 }));
             }
 
@@ -624,6 +628,23 @@ impl Session {
         let syncing = Arc::new(AtomicBool::new(true));
         core.spawn(keep_syncing(client.clone(), Arc::downgrade(&sync), syncing.clone()));
         let can_scan_qr = Arc::<std::sync::atomic::AtomicBool>::default();
+        let space_rooms_cache = Arc::new(crate::space_cache::SpaceRoomsCache::load(&dir));
+        // Invalidate a space's cached hierarchy whenever its `m.space.child`
+        // state changes so the next read or open refreshes in the background.
+        {
+            let cache = space_rooms_cache.clone();
+            client.add_event_handler(
+                move |_ev: matrix_sdk::ruma::events::SyncStateEvent<
+                    matrix_sdk::ruma::events::space::child::SpaceChildEventContent,
+                >,
+                      room: matrix_sdk::Room| {
+                    let cache = cache.clone();
+                    async move {
+                        cache.invalidate(room.room_id());
+                    }
+                },
+            );
+        }
         core.keep_live(
             dir.clone(),
             LiveParts {
@@ -631,6 +652,7 @@ impl Session {
                 sync: sync.clone(),
                 syncing: syncing.clone(),
                 can_scan_qr: can_scan_qr.clone(),
+                space_rooms_cache: space_rooms_cache.clone(),
             },
         );
         Ok(Self {
@@ -640,6 +662,7 @@ impl Session {
             syncing,
             dir,
             can_scan_qr,
+            space_rooms_cache,
         })
     }
 
@@ -687,6 +710,7 @@ impl Session {
             syncing,
             dir,
             can_scan_qr: _,
+            space_rooms_cache: _,
         } = self;
         syncing.store(false, Ordering::Relaxed);
         let runner = core.clone();

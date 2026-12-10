@@ -319,6 +319,17 @@ pub struct Sections {
     pub unjoined: Vec<SpaceRoom>,
 }
 
+/// A server's channels you are not in ("More channels"): the rooms its
+/// `/hierarchy` listing has that the account is not joined to.
+pub fn unjoined_channels(rooms: &[RoomSummary], directory: &[SpaceRoom]) -> Vec<SpaceRoom> {
+    directory
+        .iter()
+        .filter(|r| !r.is_space)
+        .filter(|r| !rooms.iter().any(|known| known.id == r.id && !known.invited))
+        .cloned()
+        .collect()
+}
+
 /// Sort the rooms of a scope (`dms` and `channels`, already filtered by the
 /// caller) into the channel list: inside a server its channels follow the
 /// server's own order, nested servers become headed categories, and the
@@ -372,12 +383,7 @@ pub fn categorise(
         })
         .collect();
     let unjoined = match scope {
-        Scope::Space(_) => directory
-            .iter()
-            .filter(|r| !r.is_space)
-            .filter(|r| !rooms.iter().any(|known| known.id == r.id && !known.invited))
-            .cloned()
-            .collect(),
+        Scope::Space(_) => unjoined_channels(rooms, directory),
         _ => Vec::new(),
     };
     Sections {

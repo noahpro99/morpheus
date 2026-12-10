@@ -291,6 +291,8 @@ class TestBridge(private val app: Application) {
         "bar_fade" -> JSONArray(AppState.barFadeLog.map { JSONArray().put(it.first.toDouble()).put(it.second.toDouble()).put(it.third.toDouble()) })
         "clock_offset" -> { AppState.clockOffsetMs = request.getLong("ms"); true }
         "older_delay" -> { AppState.olderDelayMs = request.getLong("ms"); true }
+        // #807: hold the server's "More channels" (/hierarchy) request back, so the skeleton rows can be seen.
+        "hierarchy_delay" -> { uniffi.morpheus_ffi.setHierarchyDelayMs(request.getLong("ms").toULong()); true }
         "profile_delay" -> { AppState.profileDelayMs = request.getLong("ms"); true }
         "image_delay" -> { AppState.imageDelayMs = request.getLong("ms"); true }
         // The e2e bridge answers a link's card with these words (after `ms`) instead of asking the homeserver, which the dev one cannot
@@ -579,6 +581,7 @@ class TestBridge(private val app: Application) {
                 .put("lock_ticks", AppState.lockTicks)
                 .put("sidebar_ticks", uniffi.morpheus_ffi.sidebarTickStats()[0].toLong())
                 .put("sidebar_tick_ms", uniffi.morpheus_ffi.sidebarTickStats()[1].toLong() / 1_000_000)
+                .put("hierarchy_requests", uniffi.morpheus_ffi.spaceHierarchyRequests().toLong())
                 .put("offline_samples", AppState.offlineSamples)
                 .put("max_frame_gap_ms", FrameWatch.max)
                 .put("frame_count", FrameWatch.frames)

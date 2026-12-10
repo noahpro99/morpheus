@@ -802,6 +802,15 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     fun selectScope(key: String) {
         keep("scope", key)
         _scopeKey.value = key
+<<<<<<< HEAD
+=======
+        if (key.startsWith("space:")) morpheus.loadSpaceRooms(key)
+        if (AppState.welcome && key.startsWith("space:") && morpheus.takeWelcome(key.removePrefix("space:"))) openPage(PageRequest("overview", key.removePrefix("space:")))
+>>>>>>> 8110fe1f (More channels: skeleton rows while loading, cached per server (fixes #807))
+    }
+
+    fun loadSpaceRooms(key: String) {
+        if (key.startsWith("space:")) morpheus.loadSpaceRooms(key)
     }
 
     /** The bottom bar's tab the signed-in home shows. */

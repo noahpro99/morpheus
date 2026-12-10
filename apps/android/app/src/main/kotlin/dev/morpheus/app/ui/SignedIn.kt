@@ -430,6 +430,9 @@ fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modif
     val railRows by model.railRows.collectAsState()
     LaunchedEffect(scopes.size) { model.refreshRail() }
     val scope = scopes.firstOrNull { it.key == key } ?: scopes.firstOrNull()
+    LaunchedEffect(scope?.key) {
+        if (scope?.kind == ScopeKind.SERVER) model.loadSpaceRooms(scope.key)
+    }
     // The desktop's menu for the server, and the phone's way to the servers screen (order, folders) at its end.
     val serverMenu = rememberServerMenu(model)
     val serverRows = serverMenu.rows
@@ -647,7 +650,7 @@ private fun ChannelList(
     Column(
         modifier.background(Palette.Surface).testTag("channel-panel"),
     ) {
-        if (scope.sections.all { it.rooms.isEmpty() } && invites.isEmpty()) {
+        if (scope.sections.all { it.rooms.isEmpty() } && invites.isEmpty() && scope.unjoined.isEmpty() && !scope.unjoinedLoading) {
             if (!loaded) {
                 Column(Modifier.fillMaxSize().padding(top = Space.xl)) { SkeletonRows(8, avatars = false) }
             } else {
@@ -689,10 +692,24 @@ private fun ChannelList(
                         section.title?.let { add(ChannelEntry.Header(it, "section-$index-$it")) }
                         for (room in section.rooms) add(ChannelEntry.Room(room, room.id))
                     }
+                    if (scope.unjoined.isNotEmpty()) {
+                        add(ChannelEntry.Header(t("More channels"), "more-channels-heading"))
+                        for (channel in scope.unjoined) add(ChannelEntry.Unjoined(channel, "unjoined-${channel.id}"))
+                    } else if (scope.unjoinedLoading && scope.kind == ScopeKind.SERVER) {
+                        add(ChannelEntry.Header(t("More channels"), "more-channels-heading"))
+                        add(ChannelEntry.MoreChannelsSkeleton("more-channels-skeleton"))
+                    }
                 } else {
                     for ((index, section) in scope.sections.withIndex()) {
                         for (room in section.rooms) add(ChannelEntry.Room(room, room.id))
                         section.title?.let { add(ChannelEntry.Header(it, "section-$index-$it")) }
+                    }
+                    if (scope.unjoined.isNotEmpty()) {
+                        for (channel in scope.unjoined.asReversed()) add(ChannelEntry.Unjoined(channel, "unjoined-${channel.id}"))
+                        add(ChannelEntry.Header(t("More channels"), "more-channels-heading"))
+                    } else if (scope.unjoinedLoading && scope.kind == ScopeKind.SERVER) {
+                        add(ChannelEntry.MoreChannelsSkeleton("more-channels-skeleton"))
+                        add(ChannelEntry.Header(t("More channels"), "more-channels-heading"))
                     }
                     if (invites.isNotEmpty()) {
                         for (invite in invites) add(ChannelEntry.Invite(invite, "invite-${invite.id}"))
@@ -715,6 +732,14 @@ private fun ChannelList(
                     when (val entry = entries[insertionIndex]) {
                         is ChannelEntry.Header -> SectionHeader(entry.title, order)
                         is ChannelEntry.Invite -> InviteCard(entry.invite, model, order)
+                        is ChannelEntry.MoreChannelsSkeleton -> Box(order.testTag("more-channels-skeleton")) {
+                            SkeletonRows(3, avatars = false)
+                        }
+                        is ChannelEntry.Unjoined -> UnjoinedChannelRow(
+                            entry.channel,
+                            onClick = { model.openPage(PageRequest("overview", scope.key.removePrefix("space:"))) },
+                            modifier = order,
+                        )
                         is ChannelEntry.Room -> {
                             val room = entry.room
                             RoomRow(
@@ -746,6 +771,37 @@ private sealed interface ChannelEntry {
     data class Header(val title: String, override val key: String) : ChannelEntry
     data class Room(val room: RoomItem, override val key: String) : ChannelEntry
     data class Invite(val invite: InviteItem, override val key: String) : ChannelEntry
+    data class Unjoined(val channel: uniffi.morpheus_ffi.UnjoinedChannel, override val key: String) : ChannelEntry
+    data class MoreChannelsSkeleton(override val key: String) : ChannelEntry
+}
+
+@Composable
+private fun UnjoinedChannelRow(
+    channel: uniffi.morpheus_ffi.UnjoinedChannel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val glyph = if (channel.isVoice) dev.morpheus.app.R.drawable.ic_ms_volume_up else dev.morpheus.app.R.drawable.ic_ms_tag
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(RowHeight)
+            .clickable(onClick = onClick)
+            .padding(end = Space.md)
+            .testTag("unjoined-${channel.name}"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(RowIconLine * 2 - RowGlyph / 2), contentAlignment = Alignment.Center) {
+            GlyphIcon(glyph, tint = Palette.Muted)
+        }
+        Text(
+            channel.name,
+            color = Palette.Muted,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** Where the left icons of a row are centred, from the panel's edge: the line of the search bar's search icon (#566). */
@@ -1030,6 +1086,9 @@ private fun SharedListBar(model: AppModel, at: Float) {
     val key by model.scopeKey.collectAsState()
     val scopes = sidebar?.scopes?.filter { it.kind != ScopeKind.DMS }.orEmpty()
     val scope = scopes.firstOrNull { it.key == key } ?: scopes.firstOrNull()
+    LaunchedEffect(scope?.key) {
+        if (scope?.kind == ScopeKind.SERVER) model.loadSpaceRooms(scope.key)
+    }
     val menu = rememberServerMenu(model)
     val hint = if (dms) t("Search DMs") else if (scope == null) t("Search") else t("Search %{name}", "name" to scope.title)
     // The picture and the server's icon are the same size in the same place (one box), and fade into each other as the lists slide: the picture
