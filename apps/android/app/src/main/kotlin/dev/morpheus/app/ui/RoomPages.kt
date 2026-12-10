@@ -129,7 +129,7 @@ private fun InvitePage(app: AppModel, page: PageRequest) {
     val link = remember(page.roomId) { try { app.morpheus.roomInviteLink(page.roomId) } catch (_: Exception) { "" } }
     LaunchedEffect(typed) { suggestions = try { app.morpheus.peopleSuggestions(typed) } catch (_: Exception) { emptyList() } }
     PageFrame(app, "Invite people", "page-invite") {
-        Text(t("Enter a full Matrix ID like @name:server"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(t("Enter a full Matrix ID like @name:server"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().testTag("invite-input"), singleLine = true, placeholder = { Text("@name:server") })
         Button({
             scope.launch {
@@ -138,21 +138,21 @@ private fun InvitePage(app: AppModel, page: PageRequest) {
         }, Modifier.testTag("invite-send")) { Text(t("Invite")) }
         if (link.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Text(link, Modifier.weight(1f).testTag("invite-link"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(link, Modifier.weight(1f).testTag("invite-link"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 OutlinedButton({ clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); dev.morpheus.app.AppState.lastCopy = link; copied = true }, Modifier.testTag("copy-invite-link")) { Text(t(if (copied) "Copied" else "Copy link")) }
             }
         }
         // Suggestions (friends first, then DM contacts) ranked and filtered by the shared view-model helper.
         val pick = suggestions
-        if (pick != null && pick.isEmpty() && typed.isBlank()) Text(t("No friends yet. Type a full Matrix ID like @name:server."), Modifier.testTag("invite-no-friends"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        if (pick != null && pick.isEmpty() && typed.isBlank()) Text(t("No friends yet. Type a full Matrix ID like @name:server."), Modifier.testTag("invite-no-friends"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         for (friend in pick.orEmpty()) {
             Row(Modifier.fillMaxWidth().testTag("invite-friend-${friend.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Avatar(friend.avatar, friend.name, Size.avatar)
                 Column(Modifier.weight(1f)) {
                     Text(friend.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (friend.subtitle.isNotBlank()) Text(friend.subtitle, color = Palette.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (friend.subtitle.isNotBlank()) Text(friend.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (friend.userId in invited) Text(t("Invited"), Modifier.testTag("invite-done-${friend.name}"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                if (friend.userId in invited) Text(t("Invited"), Modifier.testTag("invite-done-${friend.name}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 else TextButton({
                     scope.launch {
                         try { ok = app.morpheus.invitePeople(page.roomId, friend.userId); error = null; invited = invited + friend.userId } catch (e: Exception) { error = e.message; ok = null }
@@ -255,7 +255,7 @@ private fun PrivacyPage(app: AppModel, page: PageRequest) {
             if (i.hasEncryption) {
                 SectionHeader(t("Encryption"))
                 when (i.encrypted) {
-                    null -> Text("…", color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+                    null -> Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                     true -> Text(i.encryptionNote, Modifier.testTag("privacy-encryption"), style = MaterialTheme.typography.bodyLarge)
                     false -> {
                         Text(i.encryptionNote, Modifier.testTag("privacy-encryption"), style = MaterialTheme.typography.bodyLarge)
@@ -288,7 +288,7 @@ private fun ReactionsPage(app: AppModel, page: PageRequest) {
         for (reaction in message?.reactions.orEmpty()) {
             Column(Modifier.fillMaxWidth().testTag("reaction-${reaction.key}"), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Text("${reaction.key}  ${reaction.count}", style = MaterialTheme.typography.titleMedium)
-                Text(reaction.senders.joinToString(", ") { People.nameOf(it, names) }, Modifier.testTag("reaction-people-${reaction.key}"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(reaction.senders.joinToString(", ") { People.nameOf(it, names) }, Modifier.testTag("reaction-people-${reaction.key}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -309,7 +309,7 @@ private fun PinnedPage(app: AppModel, page: PageRequest) {
     }
     PageFrame(app, "Pinned messages", "page-pinned") {
         val list = pins
-        if (list != null && list.isEmpty()) Text(t("Nothing pinned yet. Long-press a message to pin it."), Modifier.testTag("pinned-empty"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+        if (list != null && list.isEmpty()) Text(t("Nothing pinned yet. Long-press a message to pin it."), Modifier.testTag("pinned-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         for (pin in list.orEmpty()) {
             Row(Modifier.fillMaxWidth().testTag("pinned-item"), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -345,7 +345,7 @@ private fun ReportPage(app: AppModel, page: PageRequest) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Report message", "page-report") {
-        Text(t("Tell the admins of the server what is wrong with this message."), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(t("Tell the admins of the server what is wrong with this message."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth().testTag("report-reason"), label = { Text(t("Reason")) })
         Button({
             scope.launch {
@@ -379,13 +379,12 @@ private fun CropPicture(frame: uniffi.morpheus_ffi.CropFrame, onUse: (ByteArray)
     var framePx by remember { mutableFloatStateOf(1f) }
     val scope = rememberCoroutineScope()
     Column(Modifier.testTag("crop"), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        Text(t("Drag the picture and zoom to choose what shows."), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-        androidx.compose.foundation.layout.Box(
+        Text(t("Drag the picture and zoom to choose what shows."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        SurfaceBox(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Palette.Raised)
                 .onSizeChanged { framePx = it.width.toFloat() }
                 .pointerInput(frame) {
                     detectDragGestures { change, drag ->
@@ -395,6 +394,7 @@ private fun CropPicture(frame: uniffi.morpheus_ffi.CropFrame, onUse: (ByteArray)
                     }
                 }
                 .testTag("crop-frame"),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             tick
             if (bitmap != null) {
@@ -441,7 +441,7 @@ internal fun rememberPicturePicker(onSquare: (ByteArray) -> Unit): PicturePicker
 internal class PicturePicker(val pick: () -> Unit, val frame: uniffi.morpheus_ffi.CropFrame?, val error: String?, val cancel: () -> Unit, val use: (ByteArray) -> Unit) {
     @Composable
     fun Show() {
-        error?.let { Text(it, Modifier.testTag("page-error"), color = Palette.Danger, style = MaterialTheme.typography.bodyMedium) }
+        error?.let { Text(it, Modifier.testTag("page-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         frame?.let { CropPicture(it, use, cancel) }
     }
 }
@@ -453,12 +453,12 @@ private fun LeavePage(app: AppModel, page: PageRequest) {
     val scope = rememberCoroutineScope()
     PageFrame(app, "Leave server", "page-leave") {
         Text(info.title, Modifier.testTag("leave-title"), style = MaterialTheme.typography.titleMedium)
-        Text(info.body, Modifier.testTag("leave-body"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+        Text(info.body, Modifier.testTag("leave-body"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         Button({
             scope.launch {
                 try { app.morpheus.leaveServer(page.roomId); app.closePage(); app.selectTab(dev.morpheus.app.Tab.Servers) } catch (e: Exception) { error = e.message }
             }
-        }, Modifier.testTag("leave-server"), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Palette.Danger, contentColor = Palette.OnDanger)) { Text(t("Leave server")) }
+        }, Modifier.testTag("leave-server"), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) { Text(t("Leave server")) }
         Note(null, error)
     }
 }
@@ -469,7 +469,7 @@ private fun CategoryPage(app: AppModel, page: PageRequest) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Create category", "page-category") {
-        Text(app.morpheus.createCategoryBlurb(), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(app.morpheus.createCategoryBlurb(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("category-name"), singleLine = true, label = { Text(t("Name")) })
         Button({
             scope.launch { try { app.morpheus.createCategory(page.roomId, name); app.closePage() } catch (e: Exception) { error = e.message } }
@@ -485,7 +485,7 @@ private fun CreateServerPage(app: AppModel) {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Create server", "page-create-server") {
-        Text(app.morpheus.createServerBlurb(), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(app.morpheus.createServerBlurb(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("server-name"), singleLine = true, label = { Text(t("Name")) })
         Button({
             busy = true
@@ -526,7 +526,7 @@ private fun NicknamePage(app: AppModel, page: PageRequest) {
     val scope = rememberCoroutineScope()
     LaunchedEffect(page.roomId) { try { text = app.morpheus.nicknameOf(page.roomId) } catch (_: Exception) {} }
     PageFrame(app, "Set nickname", "page-nickname") {
-        Text(app.morpheus.nicknameBlurb(page.extra), Modifier.testTag("nickname-blurb"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(app.morpheus.nicknameBlurb(page.extra), Modifier.testTag("nickname-blurb"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("nickname-input"), singleLine = true, label = { Text(t("Nickname")) })
         Button({
             busy = true
@@ -548,9 +548,9 @@ private fun FullProfilePage(app: AppModel, page: PageRequest) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Avatar(profile.avatar, profile.name, Size.avatarXl)
                 Text(profile.name, Modifier.testTag("full-profile-name"), style = MaterialTheme.typography.titleLarge)
-                Text(profile.userId, Modifier.testTag("full-profile-id"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(profile.userId, Modifier.testTag("full-profile-id"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 profile.status?.let { Text(it, Modifier.testTag("full-profile-status"), style = MaterialTheme.typography.bodyLarge) }
-                if (profile.isMe) Text(t("This is you"), Modifier.testTag("full-profile-me"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+                if (profile.isMe) Text(t("This is you"), Modifier.testTag("full-profile-me"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
             if (!profile.isMe) {
                 SectionHeader(profile.mutualHeading, Modifier.testTag("full-profile-mutual"))
@@ -571,7 +571,7 @@ private fun ReportUserPage(app: AppModel, page: PageRequest) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Report user profile", "page-report-user") {
-        Text(t("Tell the admins of the server what is wrong with this person's profile."), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(t("Tell the admins of the server what is wrong with this person's profile."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth().testTag("report-user-reason"), label = { Text(t("Reason")) })
         Button({
             scope.launch { try { ok = app.morpheus.reportUser(page.roomId, reason); error = null } catch (e: Exception) { error = e.sentence(); ok = null } }
@@ -593,7 +593,7 @@ private fun ProfilePage(app: AppModel, page: PageRequest) {
         try { app.morpheus.serverProfile(page.roomId).let { blurb = it.blurb; name = it.name } } catch (e: Exception) { error = e.message }
     }
     PageFrame(app, "Edit per-server profile", "page-profile") {
-        Text(blurb, Modifier.testTag("profile-blurb"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(blurb, Modifier.testTag("profile-blurb"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("profile-name"), singleLine = true, label = { Text(t("Name")) })
         TextButton({ picker.pick() }, Modifier.testTag("profile-picture")) { Text(if (square == null) t("Choose a picture…") else t("Picture chosen")) }
         picker.Show()
@@ -643,7 +643,7 @@ private fun LockSetPage(app: AppModel, page: PageRequest) {
     val scope = rememberCoroutineScope()
     val words = remember { app.morpheus.lockWords() }
     PageFrame(app, "Lock with a password…", "page-lock-set") {
-        Text(words.blurb, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(words.blurb, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         val hide = androidx.compose.ui.text.input.PasswordVisualTransformation()
         OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth().testTag("lock-password"), singleLine = true, label = { Text(t("Password")) }, visualTransformation = hide)
         OutlinedTextField(again, { again = it }, Modifier.fillMaxWidth().testTag("lock-again"), singleLine = true, label = { Text(t("Password again")) }, visualTransformation = hide)
@@ -665,7 +665,7 @@ private fun LockRemovePage(app: AppModel, page: PageRequest) {
             password, { password = it }, Modifier.fillMaxWidth().testTag("lock-remove-password"), singleLine = true, label = { Text(t("Password")) },
             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
         )
-        Text(words.forgot, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(words.forgot, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         Button({
             scope.launch { try { app.morpheus.removeLock(page.roomId, password); app.closePage() } catch (e: Exception) { error = e.message } }
         }, Modifier.testTag("lock-remove-submit")) { Text(t("Remove lock…")) }

@@ -47,12 +47,12 @@ fun SignOutDialog(model: AppModel, modifier: Modifier = Modifier) {
                     Avatar(own?.avatar, name, Size.avatar, key = ownKey)
                     Column {
                         Text(name, style = MaterialTheme.typography.titleMedium)
-                        Text(account, Modifier.testTag("signout-account"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                        Text(account, Modifier.testTag("signout-account"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 Text(ask.body, Modifier.testTag("signout-body"), style = MaterialTheme.typography.bodyMedium)
-                ask.warning?.let { Text(it, Modifier.testTag("signout-warning"), color = Palette.Danger, style = MaterialTheme.typography.bodyMedium) }
-                ask.next?.let { Text(it, Modifier.testTag("signout-next"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
+                ask.warning?.let { Text(it, Modifier.testTag("signout-warning"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+                ask.next?.let { Text(it, Modifier.testTag("signout-next"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
                 ask.fix?.let { fix -> TextButton({ model.cancelSignOut(); model.openSecurity() }, Modifier.testTag("signout-fix")) { Text(fix) } }
             }
         },

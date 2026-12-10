@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -196,8 +197,12 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(card?.avatar ?: request.avatar, card?.name ?: request.name, 56.dp)
                 Column {
-                    Text(dev.morpheus.app.Streamer.name(card?.name ?: request.name), Modifier.clickable { copy(card?.name ?: request.name) }.testTag("card-name"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(dev.morpheus.app.Streamer.id(userId), Modifier.clickable { copy(userId) }.testTag("card-id"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Surface(onClick = { copy(card?.name ?: request.name) }, color = Color.Transparent) {
+                        Text(dev.morpheus.app.Streamer.name(card?.name ?: request.name), Modifier.testTag("card-name"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                    Surface(onClick = { copy(userId) }, color = Color.Transparent) {
+                        Text(dev.morpheus.app.Streamer.id(userId), Modifier.testTag("card-id"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
             if (card == null) {
@@ -214,9 +219,9 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
             } else {
                 if (card.isMe) OwnProfileEdit(app, card, request, onClose) { loaded = it }
                 if (!card.isMe) IconAction(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "card-more", { app.openSheet(card.name) { app.morpheus.profileMoreRows(card.userId) } }, Modifier.align(Alignment.End))
-                card.role?.let { Text(it, Modifier.testTag("card-role"), color = Palette.Accent, style = MaterialTheme.typography.bodyMedium) }
-                card.status?.let { Text(it, color = Palette.Muted, style = MaterialTheme.typography.bodyLarge) }
-                Text(card.mutualHeading, Modifier.testTag("card-mutual"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                card.role?.let { Text(it, Modifier.testTag("card-role"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
+                card.status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
+                Text(card.mutualHeading, Modifier.testTag("card-mutual"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 Text(card.mutualRooms.joinToString(", "), maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 if (!card.isMe) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -257,15 +262,15 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
                     )
                 }
             }
-            problem?.let { Text(it, color = Palette.Danger, style = MaterialTheme.typography.bodyMedium) }
+            problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
         }
     }
 }
 
 /** A grey placeholder where something is still loading (#489), tagged so a test sees that the sheet was drawn before the card. */
 @Composable
-fun Skeleton(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(8.dp)) {
-    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)).testTag("profile-skeleton"))
+fun Skeleton(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(Radius.chip)) {
+    Surface(modifier.clip(shape).testTag("profile-skeleton"), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)) {}
 }
 
 /** My own profile, opened in full (#808): the name to change in place, the picture to change, and the way to the account's settings. Others' profiles have none of it. */

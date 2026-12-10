@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,22 +72,32 @@ fun ReorderScreen(app: AppModel) {
                     return@items
                 }
                 Column {
+                    Surface(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
                     Row(
-                        Modifier.fillMaxWidth().background(Palette.Raised).padding(horizontal = 12.dp, vertical = 2.dp),
+                        Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            Modifier.weight(1f).testTag("folder-${row.name}").combinedClickable(onClick = {}, onLongClick = { app.openSheet(row.name) { app.morpheus.folderMenuRows(row.folderId.orEmpty(), row.name) } }),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                        Surface(
+                            onClick = {},
+                            modifier = Modifier.weight(1f).testTag("folder-${row.name}").longPress { app.openSheet(row.name) { app.morpheus.folderMenuRows(row.folderId.orEmpty(), row.name) } },
+                            color = Color.Transparent,
                         ) {
-                            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_folder, size = 20.dp)
-                            Text(row.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                            ) {
+                                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_folder, size = 20.dp)
+                                Text(row.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                         TextButton({ renaming = row }, Modifier.testTag("folder-rename-${row.name}")) { Text(t("Rename")) }
                         TextButton({ move(at, -1) }, Modifier.testTag("folder-up-${row.name}"), enabled = at > 0) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up, size = 20.dp) }
                         TextButton({ move(at, 1) }, Modifier.testTag("folder-down-${row.name}"), enabled = at < rows.size - 1) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, size = 20.dp) }
+                    }
                     }
                     if (renaming?.key == row.key) {
                         // The name asked for in a dialog.

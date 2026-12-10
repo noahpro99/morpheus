@@ -37,7 +37,7 @@ fun LinkPreviewPage(app: AppModel, @Suppress("UNUSED_PARAMETER") page: PageReque
             Avatar(target.avatar, target.name, Size.avatarLg)
             Column {
                 Text(target.name, Modifier.testTag("link-name"), style = MaterialTheme.typography.titleLarge)
-                Text(target.members, Modifier.testTag("link-members"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(target.members, Modifier.testTag("link-members"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             }
         }
         target.topic?.let { Text(it, Modifier.testTag("link-topic"), style = MaterialTheme.typography.bodyLarge) }

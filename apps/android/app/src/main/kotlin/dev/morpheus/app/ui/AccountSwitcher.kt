@@ -62,7 +62,7 @@ fun AccountLooksKeeper(model: AppModel) {
     val own by model.ownProfile.collectAsState()
     val key by model.ownAvatarKey.collectAsState()
     val context = LocalContext.current
-    val accent = Palette.Accent
+    val accent = MaterialTheme.colorScheme.primary
     LaunchedEffect(account, own?.name, key, accent) {
         own?.name?.let { AccountLooks.remember(context, account, it, key, accent.toArgbCompat()) }
     }
@@ -93,15 +93,15 @@ fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
                     // The saved name until it is known: the ID's local part.
                     val name = (if (account.active) own?.name else null) ?: look?.name ?: account.userId.removePrefix("@").substringBefore(':')
                     val picture = (if (account.active) ownKey else null) ?: look?.avatarKey
-                    val fill = (if (account.active) Palette.Accent else look?.accent?.let { Color(it) })
+                    val fill = (if (account.active) MaterialTheme.colorScheme.primary else look?.accent?.let { Color(it) })
                     val ink = fill?.let { onColour(it) } ?: MaterialTheme.colorScheme.onSurface
-                    Row(
+                    SurfaceRow(
                         Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                            .then(if (fill != null) Modifier.background(fill) else Modifier)
                             // One stop for TalkBack ("alice, @alice:localhost, selected"): a selectable row, the current account selected.
                             .selectable(selected = account.active, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(account) })
                             .padding(horizontal = Space.lg, vertical = Space.sm)
                             .testTag("account-row-${account.userId}"),
+                        color = fill ?: Color.Transparent,
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.lg),
                     ) {

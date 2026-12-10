@@ -65,15 +65,10 @@ fun PeopleSheet(tag: String, title: String, rowTag: String, groups: List<PeopleG
             LazyColumn(Modifier.stretch(list).fillMaxWidth().testTag("$tag-list"), state = list) {
                 items(people, key = { it }) { id ->
                     val name = People.nameOf(id, names)
-                    // Material 3 list item: 56 dp at least, 16 dp from the edges, the picture then the name.
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("$rowTag-$id").clickable { openProfile?.invoke(id, name, avatars[id], room) }.padding(horizontal = Space.lg, vertical = Space.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.lg),
-                    ) {
-                        Avatar(avatars[id], name, Size.avatar, key = null)
-                        Text(name, style = MaterialTheme.typography.bodyLarge)
-                    }
+                    ListRow(
+                        name, "$rowTag-$id",
+                        leading = { Avatar(avatars[id], name, Size.avatar, key = null) },
+                    ) { openProfile?.invoke(id, name, avatars[id], room) }
                 }
             }
         }

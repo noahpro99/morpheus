@@ -120,7 +120,7 @@ fun NewScreen(app: AppModel) {
 @Composable
 private fun OneField(hint: String, placeholder: String, button: String, busy: Boolean, onSubmit: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
-    Text(hint, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+    Text(hint, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     OutlinedTextField(
         text, { text = it },
         Modifier.fillMaxWidth().testTag("new-input"),
@@ -162,10 +162,10 @@ private fun Browse(app: AppModel, busy: Boolean, onJoin: (String, String?) -> Un
             try { discover.addDirectory(typedServer); typedServer = ""; serverError = null; directories = discover.directories(); round++ } catch (e: Exception) { serverError = e.sentence() }
         }, Modifier.testTag("discover-server-add"), enabled = typedServer.isNotBlank()) { Text(t("Add")) }
     }
-    serverError?.let { Text(it, Modifier.testTag("discover-server-error"), color = Palette.Danger, style = MaterialTheme.typography.bodyMedium) }
+    serverError?.let { Text(it, Modifier.testTag("discover-server-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     val shown = view
-    shown?.errors?.forEach { Text(it, Modifier.testTag("discover-error"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall) }
-    if (shown != null && shown.entries.isEmpty() && !shown.loading) Text(t("No public rooms found."), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+    shown?.errors?.forEach { Text(it, Modifier.testTag("discover-error"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
+    if (shown != null && shown.entries.isEmpty() && !shown.loading) Text(t("No public rooms found."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     val directoryList = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.stretch(directoryList).testTag("directory"), state = directoryList) {
         items(shown?.entries.orEmpty(), key = { it.id }) { room ->
@@ -237,19 +237,19 @@ private fun Friends(app: AppModel, onMessage: (String) -> Unit) {
     }
     LaunchedEffect(failure) { failure?.let { Toasts.say(it, "friend-error", long = true) } }
     val list = friends
-    if (list != null && list.isEmpty()) Text(t("No friends yet"), Modifier.testTag("no-friends"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
-    if (list != null && list.isNotEmpty()) Text(t("All friends — %{count}", "count" to list.size.toString()), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+    if (list != null && list.isEmpty()) Text(t("No friends yet"), Modifier.testTag("no-friends"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+    if (list != null && list.isNotEmpty()) Text(t("All friends — %{count}", "count" to list.size.toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     val friendsList = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.stretch(friendsList).testTag("friends"), state = friendsList) {
         items(list.orEmpty(), key = { it.userId }) { friend ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(friend.avatar, friend.name, 36.dp)
-                androidx.compose.material3.ListItem(
-                    headlineContent = { Text(friend.name, fontWeight = FontWeight.Bold, maxLines = 1) },
-                    modifier = Modifier.weight(1f).clickable { onMessage(friend.userId) }.testTag("friend-${friend.name}"),
-                    supportingContent = { Text(friend.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+                ListRow(
+                    friend.name, "friend-${friend.name}",
+                    modifier = Modifier.weight(1f),
+                    supporting = friend.subtitle,
+                    strong = true,
+                    leading = { Avatar(friend.avatar, friend.name, 36.dp) },
+                ) { onMessage(friend.userId) }
                 TextButton({
                     scope.launch {
                         try {
@@ -281,14 +281,14 @@ private fun CreateRoom(app: AppModel, busy: Boolean, onCreate: (String, String, 
     val server = servers.firstOrNull { it.key == chosen }
     val formScroll = androidx.compose.foundation.rememberScrollState()
     Column(modifier.stretch(formScroll).verticalScroll(formScroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(t("CHANNEL TYPE"), color = Palette.Muted, style = MaterialTheme.typography.labelMedium)
+    Text(t("CHANNEL TYPE"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
     ChoiceRow(t("Text"), !voice, "create-type-text", supporting = t("Send messages, pictures and files")) { voice = false }
     ChoiceRow(t("Voice"), voice, "create-type-voice", supporting = t("Hang out with voice, video and screen share")) { voice = true }
     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("new-input"), label = { Text(t("Name")) }, singleLine = true)
     OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth().testTag("new-topic"), label = { Text(t("Topic (optional)")) }, singleLine = true)
     Text(
         if (server != null) t("In the %{space} space.", "space" to server.title) else t("Not in any space."),
-        Modifier.testTag("create-scope"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium,
+        Modifier.testTag("create-scope"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
     )
     if (servers.isNotEmpty()) {
         ChoiceRow(t("Not in any space."), server == null, "create-in-none") { chosen = null }

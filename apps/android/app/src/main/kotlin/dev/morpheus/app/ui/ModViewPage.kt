@@ -55,16 +55,16 @@ fun ModViewPage(app: AppModel, page: PageRequest) {
     val modList = androidx.compose.foundation.lazy.rememberLazyListState()
     androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(modList).fillMaxSize().padding(inner).padding(Space.lg).testTag("mod-list"), state = modList, verticalArrangement = Arrangement.spacedBy(Space.md)) {
         item {
-        Text(userId, Modifier.testTag("mod-user"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        Text(userId, Modifier.testTag("mod-user"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth().testTag("mod-reason"), singleLine = true, label = { Text(t("Reason (optional)")) })
         Note(ok, error)
         }
         val list = rows
         if (list == null) item { Skeleton(Modifier.fillMaxWidth().height(48.dp)) }
-        else if (list.isEmpty()) item { Text(t("You share no rooms with them."), Modifier.testTag("mod-none"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium) }
+        else if (list.isEmpty()) item { Text(t("You share no rooms with them."), Modifier.testTag("mod-none"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
         else items(list, key = { it.roomId }) { row -> Column(Modifier.fillMaxWidth().testTag("mod-row-${row.name}"), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(row.name, style = MaterialTheme.typography.titleMedium)
-            Text(row.state, Modifier.testTag("mod-state-${row.name}"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+            Text(row.state, Modifier.testTag("mod-state-${row.name}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
             if (row.roles.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 for (role in row.roles) {
                     if (role.current) Button({}, Modifier.testTag("mod-role-${row.name}-${role.key}")) { Text(role.label) }
