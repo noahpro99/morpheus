@@ -68,11 +68,12 @@ fun OfflineBanner(model: AppModel, modifier: Modifier = Modifier) {
         }
     }
     if (!up) return
-    Row(
-        modifier.fillMaxWidth().background(Palette.Raised).statusBarsPadding().padding(horizontal = Space.lg, vertical = Space.xs).semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
+    SurfaceRow(
+        modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.lg, vertical = Space.xs).semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        Text(remember { uniffi.morpheus_ffi.offlineBarText() }, color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+        Text(remember { uniffi.morpheus_ffi.offlineBarText() }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }
 }

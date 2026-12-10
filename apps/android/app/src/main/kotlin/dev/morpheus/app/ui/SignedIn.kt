@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -384,11 +385,11 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         val width = constraints.maxWidth
         val at = if (tab == Tab.Profile) 0f else place.value
         // #863: the lists' own surface runs under the transparent status bar; the signed-in screen above them takes the bar's room.
-        Box(Modifier.fillMaxSize().background(Palette.Surface)) {
-            Column(
-                Modifier.fillMaxSize()
-                    .then(if (navInset) Modifier.navigationBarsPadding() else Modifier),
-            ) {
+        SurfaceColumn(
+            Modifier.fillMaxSize()
+                .then(if (navInset) Modifier.navigationBarsPadding() else Modifier),
+            color = MaterialTheme.colorScheme.surface,
+        ) {
             // Only what is above the search bar moves with the finger; the bar stays where it is (#565).
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 if (at < 1f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-at * width).toInt(), 0) }.testTag("dms-pane").then(if (tab == Tab.Profile) Modifier.clearAndSetSemantics { } else Modifier).onGloballyPositioned { dev.morpheus.app.AppState.slide(2, it.positionInWindow().x) }) { DmsPane(model, onOpenRoom, withBar = false) }
@@ -412,14 +413,14 @@ fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modif
     val leftRail by model.leftRail.collectAsState()
     val bar = sidebar
     if (bar == null) {
-        Column(modifier.fillMaxSize().background(Palette.Background)) {
+        SurfaceColumn(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 if (leftRail) {
-                    Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background))
-                    Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface), verticalArrangement = Arrangement.Bottom) { SkeletonRows(8, avatars = false) }
+                    SurfaceBox(Modifier.width(Size.rail).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {}
+                    SurfaceColumn(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.surface, verticalArrangement = Arrangement.Bottom) { SkeletonRows(8, avatars = false) }
                 } else {
-                    Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface), verticalArrangement = Arrangement.Bottom) { SkeletonRows(8, avatars = false) }
-                    Box(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background))
+                    SurfaceColumn(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.surface, verticalArrangement = Arrangement.Bottom) { SkeletonRows(8, avatars = false) }
+                    SurfaceBox(Modifier.width(Size.rail).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {}
                 }
             }
             if (withBar) ListSearchBar(model, t("Search"))
@@ -434,14 +435,14 @@ fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modif
     val serverMenu = rememberServerMenu(model)
     val serverRows = serverMenu.rows
     val manage = serverMenu.open
-    Column(modifier.fillMaxSize().background(Palette.Background)) {
+    SurfaceColumn(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Row(Modifier.weight(1f).fillMaxWidth()) {
             val rail = @Composable {
                 Rail(scopes, railRows, scope?.key, { f -> model.openSheet(f.name) { model.morpheus.folderMenuRows(f.id, f.name) } }, onReorder = { model.setRailOrder(it) }, onManage = manage, closeSheet = { model.closeSheet() }, onPress = { shown -> model.prefetchMenu("scope:${shown.key}") { serverRows(shown) } }, topDown = leftRail, onLeft = leftRail) { model.selectScope(it.key) }
             }
             val channels = @Composable {
                 if (scope == null) {
-                    EmptyState(dev.morpheus.app.R.drawable.ic_ms_tag, t("Nothing here yet"), t("Join a server or start a conversation from the search bar."), Modifier.weight(1f).background(Palette.Surface))
+                    EmptyState(dev.morpheus.app.R.drawable.ic_ms_tag, t("Nothing here yet"), t("Join a server or start a conversation from the search bar."), Modifier.weight(1f))
                 } else {
                     val record by model.lastChats.collectAsState()
                     ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), topDown = leftRail, loaded = bar.loaded)
@@ -473,7 +474,7 @@ fun DmsPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, withBar: Boolean = 
     // re-read when the record or the DM list changes (the fallback needs the list).
     val lastDm = remember(record, bar) { (model.swipeStep(uniffi.morpheus_ffi.SwipeList.DMS, fingerLeft = false) as? uniffi.morpheus_ffi.SwipeStep.Open)?.room }
     val isLoaded = bar?.loaded ?: false
-    Column(Modifier.fillMaxSize().background(Palette.Surface)) {
+    SurfaceColumn(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         // Skeletons while loading or empty, never the previous account's entries: the list is cleared on account switch (#689).
         if (scope == null || (!isLoaded && scope.sections.all { it.rooms.isEmpty() })) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) { SkeletonRows(8) }
@@ -503,11 +504,12 @@ private fun Rail(
     // The corner where the rail meets the channel list at the bottom is the rail's own (#862), and the list's corners are square
     // (the list and its search bar are one surface): the surface is laid underneath the rail and the rail's fill is cut away there,
     // showing it through.
-    BoxWithConstraints(
-        Modifier.width(Size.rail).fillMaxHeight()
-            .background(Palette.Surface).clip(railShape(onLeft)).background(Palette.Background)
-            .testTag("rail").semantics { cornerDp = Radius.lg.value },
+    Surface(
+        Modifier.width(Size.rail).fillMaxHeight().testTag("rail").semantics { cornerDp = Radius.lg.value },
+        color = MaterialTheme.colorScheme.surface,
     ) {
+    Surface(Modifier.fillMaxSize().clip(railShape(onLeft)), color = MaterialTheme.colorScheme.background) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
     val railList = androidx.compose.foundation.lazy.rememberLazyListState()
     if (!topDown) {
         KeepAtFoot(railList, entries.firstOrNull()?.key)
@@ -597,17 +599,17 @@ private fun Rail(
             ) {
                 // As on the desktop's rail: every icon a rounded square (48 dp, a corner of a third of it), the selected one
                 // in the accent with a tall white mark at the edge, 8 dp for news and none otherwise.
-                val shape = RoundedCornerShape(16.dp)
-                Box(
-                    Modifier
+                val shape = RoundedCornerShape(Radius.lg)
+                Surface(
+                    onClick = { if (!held[0]) onSelect(scope) },
+                    modifier = Modifier
                         .size(if (inFolder) 40.dp else 48.dp)
                         .clip(shape)
-                        .background(if (on) Palette.Accent else Palette.Raised)
-                        .clickable { if (!held[0]) onSelect(scope) }
                         .semantics { contentDescription = scope.title }
                         .testTag("scope-${scope.title}"),
-                    contentAlignment = Alignment.Center,
+                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     when (scope.kind) {
                         ScopeKind.SERVER -> ServerIcon(scope.avatar, scope.title, if (inFolder) 40.dp else 48.dp, key = scope.avatarKey)
                         else -> GlyphIcon(
@@ -616,21 +618,25 @@ private fun Rail(
                                 ScopeKind.NETWORK -> if (on) dev.morpheus.app.R.drawable.ic_ms_link_fill else dev.morpheus.app.R.drawable.ic_ms_link
                                 else -> if (on) dev.morpheus.app.R.drawable.ic_ms_tag_fill else dev.morpheus.app.R.drawable.ic_ms_tag
                             },
-                            tint = if (on) onColour(Palette.Accent) else Palette.Text,
+                            tint = if (on) onColour(MaterialTheme.colorScheme.primary) else MaterialTheme.colorScheme.onSurface,
                         )
                     }
+                    }
                 }
-                Box(
+                Surface(
                     Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(4.dp)
                         .height(if (on) 40.dp else if (scope.hasUnread) 8.dp else 0.dp)
-                        .clip(if (onLeft) RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp) else RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(if (!on && scope.highlights > 0UL) Palette.Danger else Color.White) // white on the rail, as the desktop mark; red for news that mentions you (#778)
+                        .clip(if (onLeft) RoundedCornerShape(topEnd = Radius.xs, bottomEnd = Radius.xs) else RoundedCornerShape(topStart = Radius.xs, bottomStart = Radius.xs)) // white on the rail, as the desktop mark; red for news that mentions you (#778)
                         .then(if (on) Modifier.testTag("rail-pill-selected") else if (scope.hasUnread) Modifier.testTag("dot-${scope.title}").semantics { stateDescription = if (scope.highlights > 0UL) "mentions" else "unread" } else Modifier),
-                )
+                    color = if (!on && scope.highlights > 0UL) MaterialTheme.colorScheme.error else Identity.MediaLight,
+                ) {}
                 if (scope.kind == ScopeKind.DMS && scope.unreadCount > 0UL) { // only the direct messages count; the rest are the dot (#778)
                     BadgePill(scope.unreadCount, scope.highlights > 0UL, "mentions-${scope.title}", Modifier.align(Alignment.BottomEnd).padding(end = Space.sm))
                 }
             }
         }
+    }
+    }
     }
     }
 }
@@ -644,8 +650,9 @@ private fun ChannelList(
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.listDrawn() }
     // The list is one square surface with its search bar (#862): the join's one curve is the rail's own bottom corner, never the
     // list's (#551's rounded list corner showed the background through the join and is gone).
-    Column(
-        modifier.background(Palette.Surface).testTag("channel-panel"),
+    SurfaceColumn(
+        modifier.testTag("channel-panel"),
+        color = MaterialTheme.colorScheme.surface,
     ) {
         if (scope.sections.all { it.rooms.isEmpty() } && invites.isEmpty()) {
             if (!loaded) {
@@ -657,7 +664,7 @@ private fun ChannelList(
                     t("Start one from the search bar."),
                 )
             }
-            return@Column
+            return@SurfaceColumn
         }
         // Each rail entry has its own scroll position.
         key(scope.key) {
@@ -761,7 +768,7 @@ internal val RowHeight = 56.dp
 @Composable
 fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () -> Unit, callName: @Composable (String) -> String, modifier: Modifier = Modifier, onChat: () -> Unit = {}, onPress: () -> Unit = {}, onHold: () -> Unit = {}) {
     val unread = (room.unread > 0UL || room.highlights > 0UL) && !room.muted
-    Box(modifier.fillMaxWidth().background(if (selected) Palette.Raised else Color.Transparent).pointerInput(room.id) {
+    Surface(modifier.fillMaxWidth().pointerInput(room.id) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             onPress()
@@ -777,7 +784,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
             }
             if (ended == null) onHold()
         }
-    }) {
+    }, color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent) {
         // Just left (#497): my own name is out of the list at once, not when the server's echo arrives.
         val inCall = if (dev.morpheus.app.LeftCalls.hidesMe(room.id)) room.call.filter { it.userId != dev.morpheus.app.LeftCalls.me } else room.call
         Column {
@@ -795,7 +802,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                         } else if (showRoomIcon) {
                             Avatar(room.avatar, room.name, RowGlyph, Modifier.testTag("room-icon-${room.name}"), key = room.avatarKey)
                         } else {
-                            GlyphIcon(if (room.isVoice) (if (selected) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_volume_up) else (if (selected) dev.morpheus.app.R.drawable.ic_ms_tag_fill else dev.morpheus.app.R.drawable.ic_ms_tag), Modifier.testTag(if (room.isVoice) "voice-icon-${room.name}" else "text-icon-${room.name}"), size = RowGlyph, tint = if (room.isVoice && inCall.isNotEmpty()) Palette.Green else if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                            GlyphIcon(if (room.isVoice) (if (selected) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_volume_up) else (if (selected) dev.morpheus.app.R.drawable.ic_ms_tag_fill else dev.morpheus.app.R.drawable.ic_ms_tag), Modifier.testTag(if (room.isVoice) "voice-icon-${room.name}" else "text-icon-${room.name}"), size = RowGlyph, tint = if (room.isVoice && inCall.isNotEmpty()) Identity.Green else if (unread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (room.pinned) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_keep_fill, Modifier.semantics { contentDescription = t("Pinned") }.testTag("pin-${room.name}"), size = 16.dp)
                         if (room.muted) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_notifications_off_fill, Modifier.semantics { contentDescription = t("Muted") }.testTag("muted-room-${room.name}"), size = 16.dp)
@@ -831,7 +838,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                             Box(
                                 Modifier
                                     .size(24.dp)
-                                    .then(if (speaks) Modifier.border(2.dp, Palette.Green, CircleShape) else Modifier),
+                                    .then(if (speaks) Modifier.border(2.dp, Identity.Green, CircleShape) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Avatar(avatars[member.userId], name, 20.dp, Modifier.testTag("in-call-avatar-${room.name}-$name"), userId = member.userId)
@@ -839,7 +846,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                             Text(
                                 name,
                                 Modifier.weight(1f).testTag("in-call-${room.name}-$name"),
-                                color = if (speaks) MaterialTheme.colorScheme.onSurface else Palette.Muted,
+                                color = if (speaks) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodySmall,
@@ -853,7 +860,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                                         if (member.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
                                         Modifier.testTag("in-call-muted-${room.name}-$name"),
                                         size = 16.dp,
-                                        tint = if (member.alert) Palette.Danger else Palette.Muted,
+                                        tint = if (member.alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 CallMemberMarks(room.id, room.name, name, member.userId, member)
@@ -880,17 +887,18 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
     val online = sync == "running" || sync.isEmpty()
     val profileScroll = rememberScrollState()
     // Bottom-first like the lists (#611): the rows rest just above the bar, the most used lowest; a taller page starts at its end.
-    BoxWithConstraints(Modifier.fillMaxSize().background(Palette.Surface)) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
     val page = maxHeight
     Column(Modifier.stretch(profileScroll).fillMaxSize().verticalScroll(profileScroll, reverseScrolling = true).testTag("profile-pane")) {
     Column(Modifier.fillMaxWidth().heightIn(min = page), verticalArrangement = Arrangement.Bottom) {
         // The account card (#628): a tap opens the accounts on this phone (taps by pointerInput: a clickable would merge the card's texts into one node).
-        Column(
-            Modifier.fillMaxWidth().background(Palette.Background)
-                .pointerInput(Unit) { detectTapGestures(onTap = { model.openAccountSwitcher() }) }
+        SurfaceColumn(
+            Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures(onTap = { model.openAccountSwitcher() }) }
                 .semantics { onClick(t("Switch account")) { model.openAccountSwitcher(); true } }
                 .testTag("account-card")
                 .padding(Space.xl),
+            color = MaterialTheme.colorScheme.background,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Avatar(own?.avatar, name, Size.avatarXl, key = ownKey)
@@ -898,16 +906,18 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
             Text(
                 state.account.userId,
                 Modifier.padding(top = Space.xs).testTag("account"),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = Palette.Muted,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(
-                Modifier.padding(top = Space.md).clip(CircleShape).background(Palette.Raised).padding(horizontal = Space.md, vertical = Space.xs),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            SurfaceRow(
+                Modifier.padding(top = Space.md).clip(CircleShape).padding(horizontal = Space.md, vertical = Space.xs),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(if (online) Color(0xFF3BA55D) else Palette.Muted))
+                Surface(Modifier.size(12.dp).clip(CircleShape), color = if (online) Identity.Green else MaterialTheme.colorScheme.onSurfaceVariant) {}
                 Text(if (online) t("Online") else t("Offline"), Modifier.testTag("profile-status"), style = MaterialTheme.typography.bodyMedium)
             }
-            if (status.isNotBlank()) Text(status, Modifier.padding(top = Space.sm).testTag("profile-status-message"), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted)
+            if (status.isNotBlank()) Text(status, Modifier.padding(top = Space.sm).testTag("profile-status-message"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         // The way to the accounts for TalkBack and a keyboard: a real row (one stop, a button), the card above taps through to the same sheet.
         ListRow(t("Switch account"), "account-switch", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more) }) { model.openAccountSwitcher() }
@@ -921,6 +931,7 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_lock, t("Security"), "security-button") { model.openSecurity() }
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_mood, t("Set status"), "status-button") { model.openPage(dev.morpheus.app.PageRequest("status", "")) }
         ProfileRow(dev.morpheus.app.R.drawable.ic_ms_settings, t("Settings"), "settings-button") { model.openSettings() }
+    }
     }
     }
     }
@@ -973,7 +984,7 @@ private fun PushSetupBanner(model: AppModel) {
             t("Background notifications are off"), "push-setup-warning-row",
             supporting = t("Tap to set up notifications"),
             selected = true,
-            leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_notifications_off, tint = Palette.Warn) },
+            leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_notifications_off, tint = Identity.Warn) },
             trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
         ) { sheetOpen = true }
     }

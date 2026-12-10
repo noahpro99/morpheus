@@ -1,5 +1,7 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -58,27 +60,28 @@ fun railEntries(scopes: List<ScopeItem>, rows: List<RailRowItem>, open: Set<Stri
 @androidx.compose.runtime.Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun RailFolderBadge(folder: RailEntry.Folder, manage: () -> Unit, onLeft: Boolean = false, toggle: () -> Unit) {
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.lg)
     androidx.compose.foundation.layout.Box(Modifier.size(Size.rail, Size.railItem), contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.layout.Box(
-            Modifier.size(48.dp).clip(shape).background(if (folder.selected) Palette.Accent else Palette.Raised)
-                .combinedClickable(onClick = toggle, onLongClick = manage)
-                .semantics { contentDescription = folder.name }
-                .testTag("rail-folder-${folder.name}"),
-            contentAlignment = Alignment.Center,
+        Surface(
+            onClick = toggle,
+            modifier = Modifier.size(48.dp).clip(shape).longPress(manage).semantics { contentDescription = folder.name }.testTag("rail-folder-${folder.name}"),
+            color = if (folder.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
-            GlyphIcon(
-                if (folder.open) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_folder,
-                tint = if (folder.selected) onColour(Palette.Accent) else Palette.Text,
-            )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                GlyphIcon(
+                    if (folder.open) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_folder,
+                    tint = if (folder.selected) onColour(MaterialTheme.colorScheme.primary) else MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         if (folder.unread) {
-            androidx.compose.foundation.layout.Box(
+            Surface(
                 Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(4.dp).height(8.dp)
-                    .clip(if (onLeft) androidx.compose.foundation.shape.RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp) else androidx.compose.foundation.shape.RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp)).background(if (folder.highlight) Palette.Danger else androidx.compose.ui.graphics.Color.White)
+                    .clip(if (onLeft) androidx.compose.foundation.shape.RoundedCornerShape(topEnd = Radius.xs, bottomEnd = Radius.xs) else androidx.compose.foundation.shape.RoundedCornerShape(topStart = Radius.xs, bottomStart = Radius.xs))
                     .semantics { stateDescription = if (folder.highlight) "mentions" else "unread" }
                     .testTag("dot-folder-${folder.name}"),
-            )
+                color = if (folder.highlight) MaterialTheme.colorScheme.error else Identity.MediaLight,
+            ) {}
         }
     }
 }

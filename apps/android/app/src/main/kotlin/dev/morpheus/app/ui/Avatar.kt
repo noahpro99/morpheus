@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -109,7 +110,8 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
     val openProfile = LocalOpenProfile.current
     val profileRoom = LocalProfileRoom.current
     val memberMenu = LocalOpenMemberMenu.current
-    val tap = if (userId != null && openProfile != null) Modifier.combinedClickable(onClickLabel = t("Show profile"), onLongClick = if (memberMenu != null && profileRoom != null) ({ memberMenu(userId, name, profileRoom) }) else null, onLongClickLabel = t("Member menu"), onClick = { openProfile(userId, name, media, profileRoom) }) else Modifier
+    val tap: (() -> Unit)? = if (userId != null && openProfile != null) ({ openProfile(userId, name, media, profileRoom) }) else null
+    val longTap: (() -> Unit)? = if (userId != null && memberMenu != null && profileRoom != null) ({ memberMenu(userId, name, profileRoom) }) else null
     val shape = if (square) RoundedCornerShape(corner ?: (size * 0.3f)) else CircleShape
     val px = with(LocalDensity.current) { size.roundToPx() }
     val cacheKey = media?.key() ?: key
@@ -125,11 +127,15 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
     if (shown != null) {
         androidx.compose.runtime.LaunchedEffect(shown) { AppState.avatarsDrawn++ }
         if (cacheKey != null) androidx.compose.runtime.SideEffect { Images.drawn.add("$cacheKey@${px * 2}x${px * 2}") }
-        Image(
-            shown, name,
-            modifier.size(size).clip(shape).then(tap).semantics { stateDescription = "avatar-loaded" },
-            contentScale = ContentScale.Crop,
-        )
+        if (tap != null) {
+            Surface(onClick = tap, modifier = Modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), color = Color.Transparent) {
+                Image(shown, name, Modifier.fillMaxSize().semantics { stateDescription = "avatar-loaded" }, contentScale = ContentScale.Crop)
+            }
+        } else {
+            Surface(modifier = Modifier.size(size).clip(shape), color = Color.Transparent) {
+                Image(shown, name, Modifier.fillMaxSize().semantics { stateDescription = "avatar-loaded" }, contentScale = ContentScale.Crop)
+            }
+        }
     } else {
         // A picture that was drawn before (this key at this size) drawn as its letter now is a flash (#659).
         if (cacheKey != null && Images.drawn.contains("$cacheKey@${px * 2}x${px * 2}")) androidx.compose.runtime.SideEffect { AppState.avatarPlaceholders++ }
@@ -167,14 +173,25 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
                 )
             }
         }
-        Box(
-            modifier.size(size).clip(shape).background(fill).then(tap),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (glyph.isNotEmpty()) {
-                Canvas(Modifier.size(size)) {
-                    drawContext.canvas.nativeCanvas.drawText(glyph, this.size.width / 2f - bounds.exactCenterX(), this.size.height / 2f - bounds.exactCenterY(), paint)
-                }
+        if (tap != null) {
+            Surface(onClick = tap, modifier = Modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), color = fill) {
+                AvatarLetter(glyph, size, bounds, paint)
+            }
+        } else {
+            Surface(modifier = Modifier.size(size).clip(shape), color = fill) {
+                AvatarLetter(glyph, size, bounds, paint)
+            }
+        }
+    }
+}
+
+/** The letter of a name with no picture, drawn at the picture's size. */
+@Composable
+private fun AvatarLetter(glyph: String, size: androidx.compose.ui.unit.Dp, bounds: Rect, paint: Paint) {
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        if (glyph.isNotEmpty()) {
+            Canvas(Modifier.size(size)) {
+                drawContext.canvas.nativeCanvas.drawText(glyph, this.size.width / 2f - bounds.exactCenterX(), this.size.height / 2f - bounds.exactCenterY(), paint)
             }
         }
     }

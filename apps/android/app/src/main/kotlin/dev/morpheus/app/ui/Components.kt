@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Surface
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,15 +56,15 @@ import androidx.compose.ui.unit.dp
 /** An unread count: the accent fill with text that reads on it (a muted room's is flat). */
 @Composable
 fun UnreadBadge(count: ULong, tag: String, muted: Boolean = false, modifier: Modifier = Modifier) {
-    val fill = if (muted) Palette.Raised else Palette.Accent
-    Pill(if (count > 99UL) "99+" else count.toString(), fill, if (muted) Palette.Muted else onColour(fill), tag, modifier)
+    val fill = if (muted) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.primary
+    Pill(if (count > 99UL) "99+" else count.toString(), fill, if (muted) MaterialTheme.colorScheme.onSurfaceVariant else onColour(fill), tag, modifier)
 }
 
 /** A mention count: the danger fill, so it reads before an unread one. */
 @Composable
 fun BadgePill(count: ULong, highlight: Boolean, tag: String, modifier: Modifier = Modifier) {
-    val fill = if (highlight) Palette.Danger else Palette.Raised
-    val content = if (highlight) Palette.OnDanger else Palette.Text
+    val fill = if (highlight) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.surfaceContainerHigh
+    val content = if (highlight) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onSurface
     Pill(count.toString(), fill, content, tag, modifier, if (highlight) "mentions" else "unread")
 }
 
@@ -74,11 +75,12 @@ fun MentionPill(count: ULong, tag: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Pill(text: String, fill: Color, content: Color, tag: String, modifier: Modifier, kind: String? = null) {
-    Box(
-        modifier.defaultMinSize(minWidth = 20.dp, minHeight = 20.dp).clip(CircleShape).background(fill).padding(horizontal = 8.dp),
+    SurfaceBox(
+        modifier.defaultMinSize(minWidth = 20.dp, minHeight = 20.dp).clip(CircleShape),
+        color = fill,
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, Modifier.testTag(tag).then(if (kind != null) Modifier.semantics { stateDescription = kind } else Modifier), color = content, style = MaterialTheme.typography.labelMedium)
+        Text(text, Modifier.padding(horizontal = 8.dp).testTag(tag).then(if (kind != null) Modifier.semantics { stateDescription = kind } else Modifier), color = content, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -113,15 +115,16 @@ fun TopBar(
         TopAppBar(
             modifier = Modifier.wrapContentHeight(unbounded = true),
             title = {
-                Text(
-                    title,
-                    Modifier
-                        .then(if (onTitle != null) Modifier.clickable(onClick = onTitle) else Modifier)
-                        .then(if (titleTag != null) Modifier.testTag(titleTag) else Modifier),
-                    style = titleStyle ?: MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val headline: @Composable () -> Unit = {
+                    Text(
+                        title,
+                        Modifier.then(if (titleTag != null) Modifier.testTag(titleTag) else Modifier),
+                        style = titleStyle ?: MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (onTitle != null) Surface(onClick = onTitle, color = Color.Transparent) { headline() } else headline()
             },
             navigationIcon = navigationIcon,
             actions = actions,
@@ -158,16 +161,17 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 /** Nothing here yet: an icon, what it is, and what to do about it. */
 @Composable
 fun EmptyState(@androidx.annotation.DrawableRes icon: Int, title: String, body: String, modifier: Modifier = Modifier, tag: String = "empty-state") {
-    Column(
+    SurfaceColumn(
         modifier.fillMaxSize().padding(Space.xl).testTag(tag),
+        color = MaterialTheme.colorScheme.surface,
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(Palette.Raised), contentAlignment = Alignment.Center) {
-            GlyphIcon(icon, size = 32.dp, tint = Palette.Muted)
+        SurfaceBox(Modifier.size(72.dp).clip(CircleShape), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentAlignment = Alignment.Center) {
+            GlyphIcon(icon, size = 32.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(title, Modifier.padding(top = Space.lg), style = MaterialTheme.typography.titleMedium, color = Palette.Text)
-        Text(body, Modifier.padding(top = Space.xs), style = MaterialTheme.typography.bodyMedium, color = Palette.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(title, Modifier.padding(top = Space.lg), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(body, Modifier.padding(top = Space.xs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -178,10 +182,10 @@ fun SkeletonBar(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.
         initialValue = 0.35f, targetValue = 0.75f,
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "skeleton-alpha",
     )
-    Box(
-        Modifier.size(width, height).clip(if (round) CircleShape else RoundedCornerShape(Radius.sm))
-            .background(Palette.Raised.copy(alpha = pulse)),
-    )
+    Surface(
+        Modifier.size(width, height).clip(if (round) CircleShape else RoundedCornerShape(Radius.sm)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = pulse),
+    ) {}
 }
 
 /** A few rows' worth of skeleton, for a list that has not come yet: each row is the real row's shape and size, so the grey bars stand in for exactly what is loading (#694). */

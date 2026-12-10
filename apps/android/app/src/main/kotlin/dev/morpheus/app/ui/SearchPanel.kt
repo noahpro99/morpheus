@@ -51,18 +51,19 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
         }
     }) { inner ->
       Column(Modifier.fillMaxSize().padding(inner)) {
-        Text(t("Searches the messages this device has loaded."), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+        Text(t("Searches the messages this device has loaded."), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         val found = hits
-        if (found != null && found.isEmpty()) Text(t("No messages found."), Modifier.padding(16.dp).testTag("search-none"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+        if (found != null && found.isEmpty()) Text(t("No messages found."), Modifier.padding(16.dp).testTag("search-none"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         val resultsList = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(Modifier.stretch(resultsList).fillMaxSize().testTag("search-results"), state = resultsList, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(found.orEmpty(), key = { it.eventId }) { hit ->
-                androidx.compose.material3.ListItem(
-                    headlineContent = { Text(hit.body, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.fillMaxWidth().clickable { if (hit.eventId.isNotEmpty()) onPick(hit.eventId) }.testTag("search-hit"),
-                    overlineContent = { Text(hit.sender + "  " + hit.`when`, fontWeight = FontWeight.Bold, maxLines = 1) },
-                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                )
+                Surface(onClick = { if (hit.eventId.isNotEmpty()) onPick(hit.eventId) }, modifier = Modifier.fillMaxWidth().testTag("search-hit"), color = Color.Transparent) {
+                    androidx.compose.material3.ListItem(
+                        headlineContent = { Text(hit.body, maxLines = 3, overflow = TextOverflow.Ellipsis) },
+                        overlineContent = { Text(hit.sender + "  " + hit.`when`, fontWeight = FontWeight.Bold, maxLines = 1) },
+                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+                    )
+                }
             }
         }
       }

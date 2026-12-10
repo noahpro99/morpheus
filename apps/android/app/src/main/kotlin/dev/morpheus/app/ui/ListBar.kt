@@ -53,12 +53,12 @@ fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, 
     androidx.compose.foundation.layout.Column(modifier) {
     // The floating call window (#528) keeps above this bar.
     KeepClear("list-search")
-    Row(
+    SurfaceRow(
         Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.sm).height(SearchBarHeight).clip(CircleShape)
-            .background(ComposerColours.fill(scheme))
             .pointerInput(Unit) { detectTapGestures(onTap = { onOpen() }) }
             .semantics { role = Role.Button; contentDescription = hint; onClick { onOpen(); true } }
             .testTag("list-search"),
+        color = ComposerColours.fill(scheme),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The glyph is centred on the pill's end cap: inset = R - size / 2.

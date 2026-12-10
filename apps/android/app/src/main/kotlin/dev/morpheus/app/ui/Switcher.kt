@@ -65,13 +65,13 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier, settings: Boolean 
     LaunchedEffect(query, hits.map { it.id + it.label }) { list.scrollToItem(0) }
     // The results may be scrolled until the last one is about half way down the screen, where a thumb reaches (#511): half the list's height of room above it.
     var half by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().testTag("switcher")) {
+    SurfaceColumn(modifier.fillMaxSize().imePadding().testTag("switcher"), color = MaterialTheme.colorScheme.background) {
         LazyColumn(
             Modifier.stretch(list).weight(1f).fillMaxWidth().onSizeChanged { half = it.height / 2f }.testTag("switcher-results"), state = list, reverseLayout = true,
             contentPadding = PaddingValues(top = with(androidx.compose.ui.platform.LocalDensity.current) { half.toDp() }),
         ) {
             if (hits.isEmpty() && query.isNotBlank()) item(key = "nothing") {
-                Text(t("Nothing matches"), Modifier.fillMaxWidth().padding(Space.lg).testTag("switcher-empty"), color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+                Text(t("Nothing matches"), Modifier.fillMaxWidth().padding(Space.lg).testTag("switcher-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
             itemsIndexed(hits, key = { _, it -> it.kind.name + it.id + it.label }) { index, hit ->
                 ListRow(
@@ -121,7 +121,7 @@ fun InboxScreen(model: AppModel, modifier: Modifier = Modifier) {
         .filter { !it.muted && (it.unread > 0UL || it.highlights > 0UL) }
         .sortedByDescending { it.highlights }
     ScreenScaffold("inbox-screen", { TopBar(t("Inbox"), onTitle = { model.closeInbox() }) }, modifier) { inner ->
-        Column(Modifier.padding(inner).background(MaterialTheme.colorScheme.background).fillMaxSize()) {
+        SurfaceColumn(Modifier.padding(inner).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val invites = bar?.invites.orEmpty()
             val mentions by model.mentions.collectAsState()
             if (rooms.isEmpty() && invites.isEmpty() && mentions.isEmpty()) {
