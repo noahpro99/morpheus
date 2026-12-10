@@ -205,11 +205,11 @@ class ScreenShots(private val light: Boolean) {
         }
     }
 
-    /** The lists screen's join (#536, #862): the channel list and the strip below it are one surface, and the rail's own bottom-left corner is the curve where they meet it (the panel's bottom corner is square). */
+    /** The lists screen's join (#536, #862): the channel list and the strip below it are one square surface, and the rail's own bottom-left corner is the one curve where they meet it. */
     @Test
     fun channel_panel() = shoot("channel-panel") {
         Row(Modifier.fillMaxSize().background(Palette.Background)) {
-            Column(Modifier.weight(1f).fillMaxHeight().clip(dev.morpheus.app.ui.channelPanelShape).background(Palette.Surface), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
+            Column(Modifier.weight(1f).fillMaxHeight().background(Palette.Surface), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
                 RoomRow(room("general", unread = 3UL), selected = false, onOpen = {}, onMenu = {}, callName = { it })
                 RoomRow(room("random"), selected = true, onOpen = {}, onMenu = {}, callName = { it })
             }
