@@ -374,8 +374,10 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         // #863: the lists' own surface runs up under the transparent status bar; only their content stays below it. On Servers the
         // rail's own colour runs up there too, on its side, so the bar never crosses a darker or lighter band.
         val leftRail by model.leftRail.collectAsState()
-        Box(Modifier.fillMaxSize().background(Palette.Surface)) {
-            if (tab == Tab.Servers) {
+        // Whether the lists are the window's top (no banner above them): only then is the status bar over the rail's own side.
+        var atTop by remember { androidx.compose.runtime.mutableStateOf(false) }
+        Box(Modifier.fillMaxSize().background(Palette.Surface).onGloballyPositioned { atTop = it.positionInWindow().y <= 0.5f }) {
+            if (tab == Tab.Servers && atTop) {
                 // Only the status bar's band: below it the rail draws its own colour, and at the bottom the search bar's strip is surface.
                 val side = if (leftRail) Alignment.TopStart else Alignment.TopEnd
                 Box(
