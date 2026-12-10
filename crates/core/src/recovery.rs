@@ -183,7 +183,7 @@ impl Session {
                         let (Some(password), Some(user_id)) = (password, client.user_id()) else {
                             handle.cancel().await;
                             return Err(crate::Error::Other(
-                                "Enter your account password to reset the recovery key".into(),
+                                "Enter your account password to reset your identity".into(),
                             ));
                         };
                         let mut auth = uiaa::Password::new(
@@ -198,10 +198,10 @@ impl Session {
                     CrossSigningResetAuthType::OAuth(oauth) => {
                         // The person approves in the browser: open the page
                         // for them, then wait for the server to accept.
-                        info!(url = %oauth.approval_url, "opening browser for the identity reset");
+                        tracing::info!(url = %oauth.approval_url, "opening browser for the identity reset");
                         match &open_url {
-                            Some(open) => open(&oauth.approval_url),
-                            None => open::that_detached(&oauth.approval_url),
+                            Some(open) => open(oauth.approval_url.as_str()),
+                            None => open::that_detached(oauth.approval_url.as_str()),
                         }
                         .map_err(|err| {
                             crate::Error::Other(format!(

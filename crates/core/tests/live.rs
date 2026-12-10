@@ -1542,6 +1542,142 @@ async fn a_recovery_key_made_on_an_unverified_session_unlocks_everywhere() {
     assert!(d.recover(k1).await.is_err(), "the old key no longer works");
 }
 
+/// #837 round 3: "Identity reset" on a password (UIA) server throws the
+/// account's encryption identity away and makes a new one with a new key:
+/// the master key changes, the session that reset ends up verified with its
+/// backup connected, a fresh session unlocks and is verified with the new
+/// key, and the old key stops working. A first try the person cancelled
+/// (no password) must leave nothing half-reset: the retry finishes.
+#[tokio::test]
+async fn an_identity_reset_on_a_password_server_makes_a_new_identity_and_a_key_that_works() {
+    use morpheus_core::RecoveryAvailability;
+    let Some(env) = env() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let user = new_account(&env.homeserver, "identity-reset").await;
+    let password = format!("{user}-password");
+    let login = |dir: std::path::PathBuf| {
+        let homeserver = env.homeserver.clone();
+        let username = user.clone();
+        let password = password.clone();
+        async move {
+            let core = Core::with_session_store(dir, SessionStoreKind::File).expect("core");
+            core.login(LoginRequest { homeserver, username, password })
+                .await
+                .expect("login")
+        }
+    };
+
+    // Session A owns the account's identity and a recovery key.
+    let a = login(fresh_data_dir()).await;
+    wait_recovery(&a, RecoveryAvailability::Disabled).await;
+    let k1 = a.enable_recovery().await.expect("enable recovery");
+    wait_recovery(&a, RecoveryAvailability::Enabled).await;
+    let master_before = master_key_of(&env.homeserver, &user).expect("the account has an identity");
+
+    // Session B holds none of the account's secrets: unverified.
+    let b = login(fresh_data_dir()).await;
+    wait_recovery(&b, RecoveryAvailability::NeedsKey).await;
+    assert!(
+        !b.encryption_status().await.expect("status").device_verified,
+        "B is unverified before the reset"
+    );
+
+    // The person starts the reset, then cancels before entering a password.
+    assert!(
+        b.reset_identity(None, None).await.is_err(),
+        "without the password the reset is refused"
+    );
+
+    // Trying again with the password finishes it: a different key, and the
+    // session that reset is verified by the new identity with its backup.
+    let k2 = b
+        .reset_identity(Some(password.clone()), None)
+        .await
+        .expect("the retry finishes the reset");
+    assert_ne!(k2, k1, "a new recovery key");
+    let status = b.encryption_status().await.expect("status");
+    assert!(status.device_verified, "B is verified after the reset: {status:?}");
+    wait_recovery(&b, RecoveryAvailability::Enabled).await;
+    let master_after = master_key_of(&env.homeserver, &user).expect("the new identity");
+    assert_ne!(master_after, master_before, "a new cross-signing identity");
+
+    // A fresh session unlocks and is verified with the new key.
+    let c = login(fresh_data_dir()).await;
+    wait_recovery(&c, RecoveryAvailability::NeedsKey).await;
+    c.recover(k2.clone()).await.expect("a fresh session takes the new key");
+    let status = c.encryption_status().await.expect("status");
+    assert!(
+        status.device_verified,
+        "the fresh session is verified with the new key: {status:?}"
+    );
+    wait_recovery(&c, RecoveryAvailability::Enabled).await;
+
+    // The old key no longer works.
+    let d = login(fresh_data_dir()).await;
+    wait_recovery(&d, RecoveryAvailability::NeedsKey).await;
+    assert!(d.recover(k1).await.is_err(), "the old key stops working");
+
+    // A verified session that holds the keys can reset too (the page offers
+    // it beside "New recovery key"), and its key verifies a fresh session.
+    let k3 = a
+        .reset_identity(Some(password.clone()), None)
+        .await
+        .expect("a verified session resets its identity too");
+    assert_ne!(k3, k2, "another recovery key");
+    let status = a.encryption_status().await.expect("status");
+    assert!(status.device_verified, "A is verified after resetting: {status:?}");
+    let e = login(fresh_data_dir()).await;
+    wait_recovery(&e, RecoveryAvailability::NeedsKey).await;
+    e.recover(k3).await.expect("a fresh session takes that key");
+    let status = e.encryption_status().await.expect("status");
+    assert!(
+        status.device_verified,
+        "the fresh session is verified with the verified session's new key: {status:?}"
+    );
+}
+
+/// `user`'s cross-signing master key as the homeserver holds it (None until
+/// the account has an identity), read with a plain client login.
+fn master_key_of(homeserver: &str, user: &str) -> Option<String> {
+    let curl = |args: &[&str]| -> String {
+        let out = std::process::Command::new("curl").arg("-s").args(args).output().expect("curl");
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    let login: serde_json::Value = serde_json::from_str(&curl(&[
+        "-X",
+        "POST",
+        &format!("{homeserver}/_matrix/client/v3/login"),
+        "-d",
+        &serde_json::json!({
+            "type": "m.login.password",
+            "identifier": { "type": "m.id.user", "user": user },
+            "password": format!("{user}-password"),
+        })
+        .to_string(),
+    ]))
+    .ok()?;
+    let token = login["access_token"].as_str()?;
+    let queried: serde_json::Value = serde_json::from_str(&curl(&[
+        "-X",
+        "POST",
+        "-H",
+        &format!("Authorization: Bearer {token}"),
+        "-d",
+        &serde_json::json!({
+            "device_keys": { format!("@{user}:localhost"): [] },
+        })
+        .to_string(),
+        &format!("{homeserver}/_matrix/client/v3/keys/query"),
+    ]))
+    .ok()?;
+    let key = queried["master_keys"]
+        .get(format!("@{user}:localhost"))?
+        .clone();
+    (key.get("keys").is_some()).then(|| key.to_string())
+}
+
 /// #837 (matrix.org): an UNVERIFIED session of an account that has a
 /// cross-signing identity but no recovery offers "Set up recovery". The key it
 /// hands out must work elsewhere ("public key of imported private key doesn't
@@ -1671,8 +1807,11 @@ async fn an_identity_reset_on_an_oauth_homeserver_opens_the_browser_and_finishes
         .await
         .expect("the retry opens the approval page too")
         .expect("the approval page's address");
-    let browser =
-        tokio::task::spawn_blocking(move || approve_identity_reset_in_browser(&url, &user, &password));
+    let browser_user = user.clone();
+    let browser_password = password.clone();
+    let browser = tokio::task::spawn_blocking(move || {
+        approve_identity_reset_in_browser(&url, &browser_user, &browser_password)
+    });
     let new_key = tokio::time::timeout(WAIT + Duration::from_secs(150), resetting)
         .await
         .expect("the reset finishes after the approval")
