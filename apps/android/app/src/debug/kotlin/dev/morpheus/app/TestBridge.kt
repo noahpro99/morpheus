@@ -53,7 +53,6 @@ class TestBridge(private val app: Application) {
     private var activity: Activity? = null
 
     fun start() {
-        AppState.welcome = false // the first-open welcome would cover the screens the other tests open; "welcome" turns it on
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(a: Activity) {
                 activity = a
@@ -333,7 +332,6 @@ class TestBridge(private val app: Application) {
             }
             true
         }
-        "welcome" -> { AppState.welcome = request.getBoolean("on"); true }
         "manage_url" -> { AppState.manageUrl = request.getString("url"); true }
         "paste_image" -> {
             // As a keyboard or a paste hands a picture over: a content URI in a clip, offered to the window's receive-content listener.

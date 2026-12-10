@@ -208,7 +208,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
 
     private val _page = MutableStateFlow<PageRequest?>(null)
 
-    /** The phone page a sheet item opened (invite, create, edit, privacy, overview, reactions, report), drawn over the screen. */
+    /** The phone page a sheet item opened (invite, create, edit, privacy, reactions, report), drawn over the screen. */
     val page: StateFlow<PageRequest?> = _page.asStateFlow()
 
     fun openPage(request: PageRequest) {
@@ -787,7 +787,6 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     fun selectScope(key: String) {
         keep("scope", key)
         _scopeKey.value = key
-        if (AppState.welcome && key.startsWith("space:") && morpheus.takeWelcome(key.removePrefix("space:"))) openPage(PageRequest("overview", key.removePrefix("space:")))
     }
 
     /** The bottom bar's tab the signed-in home shows. */
@@ -1278,10 +1277,6 @@ object AppState {
     /** Asks the release feed again now (the debug bridge calls it after pointing the feed at a test server). */
     @Volatile
     var recheckUpdate: (() -> Unit)? = null
-
-    /** A server's overview shows the first time it is opened (#429); the debug bridge turns it off for the other tests. */
-    @Volatile
-    var welcome: Boolean = true
 
     /** A stand-in for the homeserver's account page address (the debug bridge sets it; null means ask the homeserver). */
     @Volatile
