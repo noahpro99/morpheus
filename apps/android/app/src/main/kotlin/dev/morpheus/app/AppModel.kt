@@ -1508,6 +1508,9 @@ object AppState {
     @Volatile
     var olderScrolls: Int = 0
 
+    /** The open timelines' scroll states by their list tag ("timeline", "thread-timeline"): the debug bridge samples a list's position every 10 ms (#864). */
+    val timelineScrolls = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.foundation.lazy.LazyListState>()
+
     @Volatile
     var touchDownAt: Long = 0
 

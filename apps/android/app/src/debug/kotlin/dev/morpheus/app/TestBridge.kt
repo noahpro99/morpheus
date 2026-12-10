@@ -203,6 +203,28 @@ class TestBridge(private val app: Application) {
             )
             true
         }
+        // #864: the room timeline's scroll position every 10 ms for `ms`, after a quick tap at x,y when given:
+        // [{at, index, offset, total, moving}] — how the list moves after "Jump to present" (it must run to the newest in one motion).
+        "timeline_sample" -> {
+            if (request.has("x")) tapAt(request.getDouble("x").toFloat(), request.getDouble("y").toFloat())
+            val list = request.optString("list", "timeline")
+            val start = SystemClock.uptimeMillis()
+            val until = start + request.optLong("ms", 2000)
+            val out = JSONArray()
+            while (SystemClock.uptimeMillis() < until) {
+                out.put(onMain {
+                    val s = AppState.timelineScrolls[list]
+                    if (s == null) JSONObject.NULL else JSONObject()
+                        .put("at", (SystemClock.uptimeMillis() - start).toDouble())
+                        .put("index", s.firstVisibleItemIndex)
+                        .put("offset", s.firstVisibleItemScrollOffset)
+                        .put("total", s.layoutInfo.totalItemsCount)
+                        .put("moving", s.isScrollInProgress)
+                })
+                Thread.sleep(10)
+            }
+            out
+        }
         "sample" -> {
             // A quick tap (when `x` and `y` are given), then every 10 ms for `ms` where these tags are: [x, width] or null.
             if (request.has("x")) tapAt(request.getDouble("x").toFloat(), request.getDouble("y").toFloat())
