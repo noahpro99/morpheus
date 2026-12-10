@@ -1098,5 +1098,8 @@
   "Shortcut portal: registered as %{app}:push-to-talk": "Portal de atajos: registrado como %{app}:push-to-talk",
   "Shortcut portal not available: %{reason}": "Portal de atajos no disponible: %{reason}",
   "Could not open the link": "No se pudo abrir el enlace",
-  "Join the Morpheus community space to ask questions, report issues and get help from other users.": "Únete al espacio de la comunidad de Morpheus para hacer preguntas, informar de problemas y obtener ayuda de otros usuarios."
+  "Join the Morpheus community space to ask questions, report issues and get help from other users.": "Únete al espacio de la comunidad de Morpheus para hacer preguntas, informar de problemas y obtener ayuda de otros usuarios.",
+  "Why the shield?": "¿Por qué el escudo?",
+  "Device": "Dispositivo",
+  "Learn more": "Saber más"
 }

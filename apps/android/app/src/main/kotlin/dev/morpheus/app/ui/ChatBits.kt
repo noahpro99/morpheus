@@ -11,9 +11,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -47,17 +49,16 @@ fun StateOrText(summary: String, state: StateLook?, avatar: @Composable () -> Un
     }
 }
 
-/** The shield on a message from a device nobody verified (#409): grey for a weak reason, red for a real problem; a tap says why. */
+/** The shield on a message from a device nobody verified (#409): grey for a weak reason, red for a real problem; a tap opens the sheet that explains it (#866). */
 @Composable
-fun MessageShield(shield: ShieldItem, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
+fun MessageShield(shield: ShieldItem, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val reason = reasonWords(shield.reason)
     GlyphIcon(
         dev.morpheus.app.R.drawable.ic_ms_shield,
         modifier
             .padding(top = 2.dp)
-            .pointerInput(reason) { detectTapGestures { android.widget.Toast.makeText(context, reason, android.widget.Toast.LENGTH_LONG).show() } }
-            .semantics { contentDescription = reason; stateDescription = if (shield.red) "red" else "grey" }
+            .pointerInput(reason) { detectTapGestures { onOpen() } }
+            .semantics { contentDescription = reason; stateDescription = if (shield.red) "red" else "grey"; role = Role.Button; onClick { onOpen(); true } }
             .testTag("msg-shield"),
         size = 16.dp,
         tint = if (shield.red) Palette.Danger else Palette.Muted,
@@ -65,7 +66,7 @@ fun MessageShield(shield: ShieldItem, modifier: Modifier = Modifier) {
 }
 
 /** The core's reason for a shield (its English words) in the language in use. */
-private fun reasonWords(reason: String): String = when (reason) {
+internal fun reasonWords(reason: String): String = when (reason) {
     "The authenticity of this encrypted message can't be guaranteed on this device." -> t("The authenticity of this encrypted message can't be guaranteed on this device.")
     "Encrypted by an unknown or deleted device." -> t("Encrypted by an unknown or deleted device.")
     "Encrypted by a device not verified by its owner." -> t("Encrypted by a device not verified by its owner.")

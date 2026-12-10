@@ -308,6 +308,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 onImage = { viewing = it },
                 onFile = { media, name -> scope.launch { context.open(media, name)?.let { model.fail(it) } } },
                 onFull = { app.openPage(dev.morpheus.app.PageRequest("full-message", room.id, message = it)) },
+                onLearnMore = { app.openSecurity() },
                 isDm = isDm,
                 onPull = { if (boxEmpty) pulled = true },
                 // Starting to scroll towards older messages puts the keyboard away, for more of the conversation (#526); a draft stays, and the button row stays hidden while it does (#550).
@@ -422,6 +423,7 @@ private fun Timeline(
     onImage: (MediaHandle) -> Unit,
     onFile: (MediaHandle, String) -> Unit,
     onFull: (MessageItem) -> Unit,
+    onLearnMore: () -> Unit,
     onPull: () -> Unit,
     isDm: Boolean,
     onScrollOlder: () -> Unit = {},
@@ -603,7 +605,7 @@ private fun Timeline(
                         Modifier.fillMaxWidth().clickable { revealed = revealed + row.message.key }.padding(horizontal = 16.dp, vertical = 8.dp).testTag("ignored-fold"),
                         color = Palette.Muted, style = MaterialTheme.typography.bodyMedium,
                     )
-                } else MessageRow(row.message, model, onActions, onThread, onImage, onFile, onFull, lit != null && lit == row.message.eventId)
+                } else MessageRow(row.message, model, onActions, onThread, onImage, onFile, onFull, onLearnMore, lit != null && lit == row.message.eventId)
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
                     verticalAlignment = Alignment.CenterVertically,
@@ -706,6 +708,7 @@ private fun MessageRow(
     onImage: (MediaHandle) -> Unit,
     onFile: (MediaHandle, String) -> Unit,
     onFull: (MessageItem) -> Unit,
+    onLearnMore: () -> Unit,
     highlighted: Boolean = false,
 ) {
     // The gesture lives as long as the message's key: it must see the message as it is now (a reaction that came since), not as it was.
@@ -1017,7 +1020,10 @@ private fun MessageRow(
         if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd))
         }
         if (selecting) SelectMark(picked)
-        message.shield?.let { MessageShield(it) }
+        // A tap on the shield opens the sheet that explains the message (#866); it lives in the row like the reaction sheet does.
+        var shieldSheet by remember(message.key) { mutableStateOf(false) }
+        message.shield?.let { MessageShield(it) { shieldSheet = true } }
+        if (shieldSheet) message.shield?.let { shield -> ShieldSheet(message, shield, onLearnMore) { shieldSheet = false } }
     }
 }
 
