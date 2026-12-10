@@ -73,7 +73,7 @@ const BACK_MARKS: &[&str] = &["ic_ms_chevron_left", "ic_ms_arrow_back", "ArrowBa
 /// Where a hand-made control is right: (file, the pattern, why).
 const HAND_MADE_ALLOWED: &[(&str, &str, &str)] = &[
     ("ui/RoomScreen.kt", "BasicTextField", "the composer: the state-based BasicTextField wrapped in Material 3's TextFieldDefaults.DecorationBox (its text style, floating label and colours), since material3 1.3 has no state-based TextField and the String one cannot take a TextFieldState (#770)"),
-    ("ui/RoomScreen.kt", "Row( clickable+background", "the reply quote: a tappable quote that jumps to the replied message (msg-reply), not a button"),
+    ("ui/PictureViewer.kt", "window.Dialog(", "the full-screen picture viewer is a platform Dialog window (it must sit over the system bars and take its own Back and swipes), not a modal card; its chrome is M3"),
 ];
 
 /// #857: where a raw hex colour is right: (file, the line's code, why). Raw colours live in ui/Theme.kt.
@@ -598,7 +598,7 @@ fn violations() -> (Vec<String>, Used) {
 
         // 10. #857: every clickable surface is a Material 3 component.
         if !token_file {
-            for needle in [".clickable(", ".combinedClickable("] {
+            for needle in [".clickable(", ".combinedClickable(", ".clickable {", ".combinedClickable {"] {
                 for at in find_all(&shape, needle) {
                     let line = line_text(at);
                     if let Some((_, pat, _)) = CLICKABLE_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
@@ -612,7 +612,7 @@ fn violations() -> (Vec<String>, Used) {
 
         // 11. #857: every container is a Card, a Surface or the shared SettingsGroup.
         if !token_file {
-            for name in ["Box(", "Row(", "Column("] {
+            for name in ["Box(", "Row(", "Column(", "BoxWithConstraints("] {
                 for at in find_all(&shape, name) {
                     if at > 0 && (is_ident(shape[at - 1]) || shape[at - 1] == b'.') {
                         continue;
@@ -718,7 +718,8 @@ fn violations() -> (Vec<String>, Used) {
             for needle in ["Popup(", "PopupProperties(", "android.app.Dialog", "window.Dialog(", "Snackbar("] {
                 for at in find_all(&shape, needle) {
                     let line = line_text(at);
-                    if HAND_MADE_ALLOWED.iter().any(|(f, p, _)| *f == file && line.contains(p)) {
+                    if let Some((_, p, _)) = HAND_MADE_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
+                        used.hand_made.push((file.clone(), (*p).to_owned()));
                         continue;
                     }
                     out.push(format!("{file}:{}: hand-made overlay ({needle}): the shared ModalBottomSheet / ConfirmDialog / Toasts (ui/M3.kt): {line}", line_of(&shape, at)));
@@ -1127,7 +1128,7 @@ fn call_controls_show_vc_timer_in_swipe_up_section() {
 
     // Rendered as centred muted small text with a stable test tag...
     assert!(body.contains("testTag(\"call-vc-timer\")"), "timer has testTag call-vc-timer (#690): {body}");
-    assert!(body.contains("Palette.Muted"), "timer is muted (#690): {body}");
+    assert!(body.contains("MaterialTheme.colorScheme.onSurfaceVariant"), "timer is muted (#690): {body}");
     assert!(body.contains("MaterialTheme.typography.labelMedium"), "timer uses labelMedium style (#690): {body}");
     assert!(body.contains("TextAlign.Center") || body.contains("contentAlignment = Alignment.Center") || body.contains("textAlign = androidx.compose.ui.text.style.TextAlign.Center"), "timer is centred (#690): {body}");
 

@@ -33,7 +33,6 @@ class MainActivity : ComponentActivity() {
         // made when the first frame composes, by when the core is usually up (#317).
         dev.morpheus.app.ui.MaterialYou.refresh(this)
         bars()
-
         setContent {
             val app = model
             androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -41,7 +40,7 @@ class MainActivity : ComponentActivity() {
                 launch { app.calls.needProjection.collect { if (it) projection.launch(projectionIntent()) } }
                 launch { app.needMicrophone.collect { if (it != null) microphone.launch(android.Manifest.permission.RECORD_AUDIO) } }
             }
-            val light = dev.morpheus.app.ui.Palette.IsLight
+            val light = dev.morpheus.app.ui.themeIsLight()
             // (onCreate set the dark bars already: only a change of look needs this again.)
             val appliedLight = androidx.compose.runtime.remember { booleanArrayOf(false) }
             androidx.compose.runtime.LaunchedEffect(light) {

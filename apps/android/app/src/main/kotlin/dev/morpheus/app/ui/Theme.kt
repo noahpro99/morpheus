@@ -196,12 +196,55 @@ object Space {
     val xxl = 32.dp
 }
 
+/** Colours that are not scheme roles: the same in every theme. Screens read these (never `Palette`, which is the theme's own state, #857). */
+object Identity {
+    /** The call colour (the core's `green`, the same in every theme): a voice channel's speaker while people are in its call (#513). */
+    val Green: Color = Color(0xFF23A559)
+
+    /** The fair colour of the connection bars (#440). */
+    val Warn: Color = Color(0xFFF0B232)
+
+    /** The gold of a message that mentions you (the desktop's mention gold, #513). */
+    val Mention: Color = Color(0xFFFAA81A)
+
+    /** A picture, a video and a scrim: pure black and white are what a camera and a QR code need, not a theme role. */
+    val MediaBackdrop: Color = Color.Black
+    val MediaLight: Color = Color.White
+
+    /** The scrims drawn over pictures and video (the ones the desktop draws too): a fill a surface cannot be tinted to. */
+    val Scrim: Color = Color(0x99000000)
+    val ScrimSoft: Color = Color(0x88000000)
+    val ScrimStrong: Color = Color(0xB3000000)
+    val ScrimDeep: Color = Color(0xD9000000)
+    val OverlayHairline: Color = Color(0x33FFFFFF)
+}
+
+/** An opaque colour from the core's ARGB (a theme, a custom accent, a call card): the one place `Color(0xFF.. or v)` is made (#857). */
+fun opaqueColour(v: UInt): Color = Color(0xFF000000.toInt() or v.toInt())
+
+/** Draw with the theme of a palette the core made (#857): the shell's entry point, so no screen reads `Palette`. */
+fun applyTheme(p: uniffi.morpheus_ffi.PaletteItem) = Palette.use(p)
+
+/** Whether a light scheme is drawn (for the system bars), without a composition. */
+fun themeIsLight(): Boolean = Palette.IsLight
+
+/** The window's own backdrop (before Compose draws), from the scheme in use. */
+fun themeBackground(): Color = Palette.Background
+
+/** The scheme in use, for the few places outside a composition that need a colour. */
+fun themeScheme(): ColorScheme = Palette.scheme
+
 /** Corner radii (dp). */
 object Radius {
+    val hairline = 1.dp
+    val xs = 4.dp
     val sm = 6.dp
+    val chip = 8.dp
     val md = 10.dp
+    val card = 12.dp
     val lg = 16.dp
     val sheet = 24.dp
+    val pill = 28.dp
 }
 
 /** Sizes the screens share: the tap target, the bars, the avatars. */

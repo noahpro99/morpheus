@@ -408,7 +408,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     }
 
     /** The look in use (a theme, or a custom colour); the palette it makes is what every screen draws with. */
-    private val _appearance = MutableStateFlow(morpheus.appearance().also { dev.morpheus.app.ui.Palette.use(it.palette) })
+    private val _appearance = MutableStateFlow(morpheus.appearance().also { dev.morpheus.app.ui.applyTheme(it.palette) })
     val appearance: StateFlow<uniffi.morpheus_ffi.Appearance> = _appearance.asStateFlow()
 
     /** Left server rail and top-down lists layout (#655), kept on this device. */
@@ -431,7 +431,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     fun stepZoom(direction: Int) { _uiZoom.value = morpheus.stepUiZoom(direction) }
 
     fun useAppearance(look: uniffi.morpheus_ffi.Appearance) {
-        dev.morpheus.app.ui.Palette.use(look.palette)
+        dev.morpheus.app.ui.applyTheme(look.palette)
         _appearance.value = look
     }
 

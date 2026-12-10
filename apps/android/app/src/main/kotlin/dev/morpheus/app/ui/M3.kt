@@ -13,11 +13,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
@@ -72,6 +74,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
@@ -956,3 +959,58 @@ internal fun Modifier.onEndCap(pill: () -> androidx.compose.ui.geometry.Rect?, a
             if (kotlin.math.abs(off) > 0.5f) shift += off
         }
 }
+
+/**
+ * A sender's name does what their picture does: a tap opens their profile, a long press their member menu (the desktop's
+ * right click). It stays a modifier on the inline text (a Surface or a button would break the row's baseline); shared here
+ * so every screen's inline tappable text is one building block (#857).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.senderTaps(message: uniffi.morpheus_ffi.MessageItem): Modifier {
+    val openProfile = LocalOpenProfile.current ?: return this
+    val memberMenu = LocalOpenMemberMenu.current
+    val room = LocalProfileRoom.current
+    return this.combinedClickable(
+        onClick = { openProfile(message.senderId, message.senderName, message.senderAvatar, room) },
+        onLongClick = if (memberMenu != null && room != null) ({ memberMenu(message.senderId, message.senderName, room) }) else null,
+    )
+}
+
+// The shared surfaces every screen paints with: a Material 3 Surface that lays its content out as a Box, Row or Column.
+// A screen that needs a coloured area uses one of these instead of a Box/Row/Column painting its own background (#857).
+
+/** A Surface whose content is a Column filling it. */
+@Composable
+fun SurfaceColumn(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surface,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+) = Surface(modifier, color = color) { Column(Modifier.fillMaxSize(), verticalArrangement = verticalArrangement, horizontalAlignment = horizontalAlignment, content = content) }
+
+/** A Surface whose content is a Row filling it. */
+@Composable
+fun SurfaceRow(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surface,
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
+    verticalAlignment: Alignment.Vertical = Alignment.Top,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) = Surface(modifier, color = color) { androidx.compose.foundation.layout.Row(Modifier.fillMaxSize(), horizontalArrangement, verticalAlignment, content = content) }
+
+/** A Surface whose content is a Box filling it. */
+@Composable
+fun SurfaceBox(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surface,
+    contentAlignment: Alignment = Alignment.TopStart,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) = Surface(modifier, color = color) { Box(Modifier.fillMaxSize(), contentAlignment = contentAlignment, content = content) }
+
+/**
+ * A long press on an M3 Surface that also takes a tap: material3 1.3's Surface has `onClick` only, so the long press is a
+ * gesture on the same shared surface (#857). The tap still goes to the Surface's own onClick; this consumes only a held press.
+ */
+fun Modifier.longPress(action: () -> Unit): Modifier = this.pointerInput(action) { detectTapGestures(onLongPress = { action() }) }
