@@ -319,6 +319,13 @@ class TestBridge(private val app: Application) {
                     node.children.forEach { child -> withLayout(child)?.let { return it } }
                     return null
                 }
+                // The text's own line box, where the layout places the text inside the decoration (a label inside the field,
+                // a centred line): the caret's rect is measured from there.
+                fun lineOf(node: SemanticsNode): SemanticsNode? {
+                    if (node.config.getOrNull(SemanticsProperties.TestTag) == "composer-line") return node
+                    node.children.forEach { child -> lineOf(child)?.let { return it } }
+                    return null
+                }
                 val node = tagged(win.root.semanticsOwner.unmergedRootSemanticsNode) ?: continue
                 val text = withLayout(node) ?: continue
                 val action = text.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action ?: continue
@@ -328,7 +335,8 @@ class TestBridge(private val app: Application) {
                 val range = text.config.getOrNull(SemanticsProperties.TextSelectionRange)
                     ?: node.config.getOrNull(SemanticsProperties.TextSelectionRange) ?: continue
                 val cursor = layout.getCursorRect(range.end)
-                val box = text.boundsInWindow.translate(win.dx.toFloat(), win.dy.toFloat())
+                val origin = lineOf(node) ?: text
+                val box = origin.boundsInWindow.translate(win.dx.toFloat(), win.dy.toFloat())
                 caret = JSONObject().put("x", box.left + cursor.left).put("y", box.top + cursor.top)
                     .put("width", cursor.width).put("height", cursor.height)
             }
