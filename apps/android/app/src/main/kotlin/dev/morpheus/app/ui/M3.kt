@@ -1006,8 +1006,10 @@ fun SurfaceBox(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
     contentAlignment: Alignment = Alignment.TopStart,
+    shape: Shape = androidx.compose.foundation.shape.RectangleShape,
+    border: androidx.compose.foundation.BorderStroke? = null,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
-) = Surface(modifier, color = color) { Box(Modifier.fillMaxSize(), contentAlignment = contentAlignment, content = content) }
+) = Surface(modifier, shape = shape, color = color, border = border) { Box(Modifier.fillMaxSize(), contentAlignment = contentAlignment, content = content) }
 
 /**
  * A long press on an M3 Surface that also takes a tap: material3 1.3's Surface has `onClick` only, so the long press is a
