@@ -415,10 +415,10 @@ fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modif
             }
             val channels = @Composable {
                 if (scope == null) {
-                    EmptyState(dev.morpheus.app.R.drawable.ic_ms_tag, t("Nothing here yet"), t("Join a server or start a conversation from the search bar."), Modifier.weight(1f).then(if (leftRail) Modifier.clip(channelPanelShape(true)) else Modifier).background(Palette.Surface))
+                    EmptyState(dev.morpheus.app.R.drawable.ic_ms_tag, t("Nothing here yet"), t("Join a server or start a conversation from the search bar."), Modifier.weight(1f).background(Palette.Surface))
                 } else {
                     val record by model.lastChats.collectAsState()
-                    ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), rounded = true, topDown = leftRail, railOnLeft = leftRail, loaded = bar.loaded)
+                    ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), topDown = leftRail, loaded = bar.loaded)
                 }
             }
             if (leftRail) {
@@ -474,8 +474,9 @@ private fun Rail(
     var openFolders by remember { mutableStateOf(setOf<String>()) }
     val entries = railEntries(scopes, rows, openFolders, selected)
     var opened by remember { mutableStateOf(false) }
-    // The corner where the rail meets the channel list at the bottom is the rail's own (#862): the list and its search bar are
-    // one surface now, so the surface is laid underneath the rail and the rail's fill is cut away there, showing it through.
+    // The corner where the rail meets the channel list at the bottom is the rail's own (#862), and the list's corners are square
+    // (the list and its search bar are one surface): the surface is laid underneath the rail and the rail's fill is cut away there,
+    // showing it through.
     BoxWithConstraints(
         Modifier.width(Size.rail).fillMaxHeight()
             .background(Palette.Surface).clip(railShape(onLeft)).background(Palette.Background)
@@ -486,11 +487,13 @@ private fun Rail(
         KeepAtFoot(railList, entries.firstOrNull()?.key)
     }
     LazyColumn(
-        Modifier.stretch(railList).fillMaxSize(), state = railList, reverseLayout = !topDown,
-        // The first server is at the bottom, near the thumb (#503); the same 16 dp under it as along the rail's other edges,
-        // so its bottom item never sits flush against the edge or the bar (#862).
+        // The 16 dp gap under the last item is the rail's own, outside what scrolls (#862): inside a list that scrolls the room
+        // under its last item is the list's to keep, and it scrolls away when the rail is at its foot (a phone has more servers
+        // than fit), which left the bottom item flush against the edge there.
+        Modifier.stretch(railList).fillMaxSize().padding(bottom = Space.lg), state = railList, reverseLayout = !topDown,
+        // The first server is at the bottom, near the thumb (#503).
         // Room above the first item (#612, #658, #771): the list scrolls down until its top item is around halfway down the page.
-        contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = maxHeight / 2, bottom = Space.lg),
+        contentPadding = if (topDown) PaddingValues(top = Space.lg) else PaddingValues(top = maxHeight / 2),
         verticalArrangement = Arrangement.spacedBy(Space.lg, if (topDown) Alignment.Top else Alignment.Bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -609,12 +612,14 @@ private fun Rail(
 @Composable
 private fun ChannelList(
     scope: ScopeItem, invites: List<InviteItem>, model: AppModel, onOpenRoom: (RoomItem) -> Unit,
-    modifier: Modifier, selectedRoom: String?, rounded: Boolean = false,
-    topDown: Boolean = false, railOnLeft: Boolean = false, loaded: Boolean = true,
+    modifier: Modifier, selectedRoom: String?,
+    topDown: Boolean = false, loaded: Boolean = true,
 ) {
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.listDrawn() }
+    // The list is one square surface with its search bar (#862): the join's one curve is the rail's own bottom corner, never the
+    // list's (#551's rounded list corner showed the background through the join and is gone).
     Column(
-        modifier.then(if (rounded) Modifier.clip(channelPanelShape(railOnLeft)) else Modifier).background(Palette.Surface).testTag("channel-panel"),
+        modifier.background(Palette.Surface).testTag("channel-panel"),
     ) {
         if (scope.sections.all { it.rooms.isEmpty() } && invites.isEmpty()) {
             if (!loaded) {
@@ -960,16 +965,10 @@ fun InviteCard(invite: InviteItem, model: AppModel, modifier: Modifier = Modifie
 
 
 
-/** The channel list's panel: rounded at its top corner on the rail side only (#551, #862), concentric with what is inside it (#504). */
-internal val channelPanelShape = RoundedCornerShape(topEnd = Radius.lg)
-internal fun channelPanelShape(railOnLeft: Boolean): RoundedCornerShape =
-    if (railOnLeft) RoundedCornerShape(topStart = Radius.lg)
-    else channelPanelShape
-
 /**
- * The rail's corner where it meets the channel list at the bottom (#862): the list and its search bar are one surface, so the
- * curve belongs to the rail's fill there (bottom-left with the rail on the right, bottom-right with it on the left), and the
- * surface shows through it.
+ * The rail's corner where it meets the channel list at the bottom (#862): the list and its search bar are one surface, and the
+ * list's own corners are square, so the join's one curve belongs to the rail's fill there (bottom-left with the rail on the right,
+ * bottom-right with it on the left), and the surface shows through it.
  */
 internal fun railShape(railOnLeft: Boolean): RoundedCornerShape =
     if (railOnLeft) RoundedCornerShape(bottomEnd = Radius.lg) else RoundedCornerShape(bottomStart = Radius.lg)
