@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -85,7 +87,7 @@ import uniffi.morpheus_ffi.CallSnapshot
 import uniffi.morpheus_ffi.CardKind
 import uniffi.morpheus_ffi.callCardMenu
 
-internal val speakingGreen = Color(0xFF3BA55D)
+internal val speakingGreen = Identity.Green
 
 /**
  * The call, full screen, over the screen it covers (which stays composed under it, so it is there the moment the call goes, #572); a
@@ -99,7 +101,7 @@ fun CallScreen(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit = {}
     Box(Modifier.fillMaxSize()) {
         // The scrim swallows touches while the call covers the screen, but the moment a swipe down is let go and the sheet slides
         // away it stops intercepting pointers: buttons on the screen under it work at once, not after the floating window renders (#683, #691).
-        Box(Modifier.fillMaxSize().testTag("call-scrim").then(if (dismissed) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }).graphicsLayer { alpha = ScrimAlpha * (1f - progress) }.background(Color.Black))
+        Surface(Modifier.fillMaxSize().testTag("call-scrim").then(if (dismissed) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }).graphicsLayer { alpha = ScrimAlpha * (1f - progress) }, color = Identity.MediaBackdrop) {}
         CallPanel(calls, snapshot, onChat, onDismiss = { dismissed = true }) { progress = it }
     }
 }
@@ -248,7 +250,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         }
     }
     var menuCard by remember { mutableStateOf<CallCard?>(null) }
-    Column(
+    SurfaceColumn(
         Modifier.fillMaxSize()
             .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
             .offset { androidx.compose.ui.unit.IntOffset(0, drop.value.toInt()) }
@@ -266,9 +268,10 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                     scope.launch { drop.snapTo(to) }
                 }
             }
-            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .clip(RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg))
             // #863: the call's own surface runs up under the transparent status bar; its controls stay below it.
-            .background(Palette.Surface).statusBarsPadding().navigationBarsPadding().testTag("call-screen"),
+            .statusBarsPadding().navigationBarsPadding().testTag("call-screen"),
+        color = MaterialTheme.colorScheme.surface,
     ) {
         Box(
             Modifier
@@ -276,15 +279,15 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 .padding(vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
+            Surface(
                 Modifier
                     .width(32.dp)
                     .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
-            )
+                    .clip(CircleShape),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+            ) {}
         }
-        snapshot.error?.let { Text(it, Modifier.padding(16.dp).testTag("call-error"), color = Palette.Danger, style = MaterialTheme.typography.bodyLarge) }
+        snapshot.error?.let { Text(it, Modifier.padding(16.dp).testTag("call-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
         // The volume panels are drawn in place of the cards (not as popups, which the e2e bridge cannot see).
         val screenPanel = panel?.startsWith(SCREEN_PREFIX) == true
         val person = panel?.removePrefix(SCREEN_PREFIX)?.let { id -> snapshot.people.firstOrNull { it.userId == id } }
@@ -346,12 +349,11 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
     val avatar = card.avatar ?: if (person?.me == true) own?.avatar else null
     val name = if (card.name == card.userId.trimStart('@').substringBefore(':') && person?.me == true) own?.name ?: card.name else card.name
     val cardColour = personCardColour(avatar, name)
-    androidx.compose.foundation.layout.BoxWithConstraints(
+    SurfaceBox(
         Modifier
             .fillMaxWidth()
             .aspectRatio(if (card.kind == CardKind.PERSON) 1f else 16f / 9f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(cardColour)
+            .clip(RoundedCornerShape(Radius.card))
             .pointerInput(card.kind) {
                 if (card.kind != CardKind.UNWATCHED_SCREEN) {
                     detectTapGestures(
@@ -360,29 +362,36 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                     )
                 }
             }
-            .border(if (card.speaking) 4.dp else 0.dp, if (card.speaking) speakingGreen else Color.Transparent, RoundedCornerShape(12.dp))
+            .border(if (card.speaking) 4.dp else 0.dp, if (card.speaking) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.card))
             // The ring says who is speaking; the card says it to a screen reader and a test too (no dot by the name, #476).
             .semantics { if (card.speaking) stateDescription = t("Speaking") }
             .testTag(if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) "card-screen-${card.name}" else "card-${card.name}"),
-        contentAlignment = Alignment.Center,
+        color = cardColour,
     ) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val avatarSize = minOf(112.dp, maxOf(64.dp, maxWidth * 0.4f))
         when (card.kind) {
             CardKind.PERSON -> Avatar(avatar, name, avatarSize)
             CardKind.CAMERA -> if (videoHidden) Avatar(avatar, name, avatarSize) else VideoPicture(calls, card)
             CardKind.SCREEN -> VideoPicture(calls, card)
             CardKind.UNWATCHED_SCREEN -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(t("%{name}'s screen", "name" to card.name), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text(t("%{name}'s screen", "name" to card.name), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 Button({ calls.watch(card.userId, true) }, Modifier.testTag("watch-${card.name}")) { Text(t("Watch")) }
             }
         }
         // My own share says how many watch it (#547): nothing is sent while it is nobody.
         if (card.kind == CardKind.SCREEN && person?.me == true) {
-            Text(
-                if (snapshot.watchers == 0u) t("Nobody is watching") else t("%{n} watching", "n" to snapshot.watchers.toString()),
-                Modifier.align(Alignment.TopStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp).testTag("watchers-note"),
-                color = onColour(Color.Black), style = MaterialTheme.typography.bodySmall,
-            )
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).testTag("watchers-note"),
+                color = Identity.Scrim,
+                shape = RoundedCornerShape(Radius.chip),
+            ) {
+                Text(
+                    if (snapshot.watchers == 0u) t("Nobody is watching") else t("%{n} watching", "n" to snapshot.watchers.toString()),
+                    Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = onColour(Identity.MediaBackdrop), style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
         if (card.kind == CardKind.SCREEN) {
             IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Stop watching"), "stop-watching-${card.name}", { calls.watch(card.userId, false) }, Modifier.align(Alignment.TopEnd), tint = onColour(cardColour))
@@ -392,14 +401,18 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
         if ((card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) && person != null && !person.me) {
             IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Volume"), "person-volume-${card.name}", { openMenu() }, Modifier.align(Alignment.TopEnd), tint = onColour(cardColour))
         }
+        Surface(
+            Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(Radius.chip)),
+            color = Identity.Scrim,
+        ) {
         Row(
-            Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+            Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
-                color = onColour(Color.Black), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = onColour(Identity.MediaBackdrop), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
                 if (person?.deafened == true || person?.muted == true) {
@@ -407,11 +420,13 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                         if (person.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
                         Modifier.testTag("${if (person.deafened) "deafened" else "muted"}-${card.name}"),
                         size = 16.dp,
-                        tint = if (card.alert) Palette.Danger else Palette.Muted,
+                        tint = if (card.alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         }
+        }
+    }
     }
 }
 
@@ -438,7 +453,7 @@ internal fun VideoPicture(calls: CallModel, card: CallCard, modifier: Modifier =
     if (shown != null) {
         Image(shown, card.name, Modifier.fillMaxSize().then(modifier).testTag(if (card.kind == CardKind.SCREEN) "video-screen-${card.name}" else "video-${card.name}"), contentScale = ContentScale.Fit)
     } else {
-        Text("…", color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
+        Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -482,11 +497,10 @@ private fun CallControls(
         scope.launch { expandAnim.animateTo(0f, Motion.slide()) }
     }
 
-    Column(
+    SurfaceColumn(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg))
-            .background(Palette.Background)
             .pointerInput(Unit) {
                 // Proper velocity tracking over pointer history (#691), not the single last move before release.
                 val expandFlick = FlickTracker()
@@ -517,31 +531,31 @@ private fun CallControls(
                     }
                 }
             },
+        color = MaterialTheme.colorScheme.background,
     ) {
-        Box(
-            Modifier
+        Surface(
+            onClick = {
+                scope.launch {
+                    val target = if (expandAnim.value > 0.5f) 0f else 1f
+                    expandAnim.animateTo(target, Motion.slide())
+                }
+            },
+            onClickLabel = if (expandAnim.value > 0.5f) t("Minimise") else t("More"),
+            modifier = Modifier
                 .fillMaxWidth()
                 .height(24.dp)
-                .clickable(
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                    indication = null,
-                    onClickLabel = if (expandAnim.value > 0.5f) t("Minimise") else t("More"),
-                ) {
-                    scope.launch {
-                        val target = if (expandAnim.value > 0.5f) 0f else 1f
-                        expandAnim.animateTo(target, Motion.slide())
-                    }
-                }
                 .semantics { contentDescription = if (expandAnim.value > 0.5f) t("Minimise") else t("More") }
                 .testTag("call-controls-handle"),
-            contentAlignment = Alignment.Center,
+            color = Color.Transparent,
         ) {
-            Box(
-                Modifier
-                    .size(width = 32.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
-            )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Surface(
+                    Modifier
+                        .size(width = 32.dp, height = 4.dp)
+                        .clip(CircleShape),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                ) {}
+            }
         }
 
         Row(
@@ -612,14 +626,14 @@ private fun CallControls(
                 if (snapshot.phase == CallPhase.CONNECTED) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         SignalBars(signal) { showPing = !showPing }
-                        if (showPing && signal.quality != "unknown") Text(signal.tooltip, Modifier.padding(start = 8.dp).testTag("call-signal-detail"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
+                        if (showPing && signal.quality != "unknown") Text(signal.tooltip, Modifier.padding(start = 8.dp).testTag("call-signal-detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 // The voice-call duration, in the swipe-up section below the buttons (#690): centred muted small text.
                 Text(
                     timerText.orEmpty(),
                     Modifier.fillMaxWidth().padding(top = 4.dp).testTag("call-vc-timer"),
-                    color = Palette.Muted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium,
                     textAlign = TextAlign.Center,
                 )
@@ -656,15 +670,18 @@ internal fun steps(v: Float) = (Math.round(v.coerceIn(0f, 2f) * 10) / 10f)
 @Composable
 internal fun VolumeRow(label: String, tag: String, start: Float, onChange: (Float) -> Unit) {
     var value by remember { mutableFloatStateOf(steps(start)) }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(label, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconAction(dev.morpheus.app.R.drawable.ic_ms_remove, t("Less"), "$tag-less", { value = steps(value - 0.1f); onChange(value) })
-            Text("${Math.round(value * 100)}%", Modifier.testTag("$tag-label"), style = MaterialTheme.typography.bodyLarge)
-            IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("More"), "$tag-more", { value = steps(value + 0.1f); onChange(value) })
-            Slider(value, { value = steps(it); onChange(value) }, Modifier.weight(1f).testTag("$tag-slider"), valueRange = 0f..2f)
-        }
-    }
+    ListItem(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        headlineContent = { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) },
+        supportingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconAction(dev.morpheus.app.R.drawable.ic_ms_remove, t("Less"), "$tag-less", { value = steps(value - 0.1f); onChange(value) })
+                Text("${Math.round(value * 100)}%", Modifier.testTag("$tag-label"), style = MaterialTheme.typography.bodyLarge)
+                IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("More"), "$tag-more", { value = steps(value + 0.1f); onChange(value) })
+                Slider(value, { value = steps(it); onChange(value) }, Modifier.weight(1f).testTag("$tag-slider"), valueRange = 0f..2f)
+            }
+        },
+    )
 }
 
 /**
@@ -759,11 +776,11 @@ private fun ColumnScope.InvitePanel(calls: CallModel, snapshot: CallSnapshot, cl
         Text(if (direct) t("Invite to call") else t("Invite to voice channel"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
         Text(
             if (direct) t("They are invited to this conversation and can join the call.") else t("They get a message with a link that opens the channel."),
-            color = Palette.Muted, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
         )
         val list = friends
-        if (list == null) Text("…", color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-        else if (list.isEmpty()) Text(t("No friends yet"), Modifier.testTag("call-invite-none"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+        if (list == null) Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        else if (list.isEmpty()) Text(t("No friends yet"), Modifier.testTag("call-invite-none"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         val inviteList = androidx.compose.foundation.lazy.rememberLazyListState()
         androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(inviteList).weight(1f), state = inviteList) {
             listItems(list.orEmpty(), key = { it.userId }) { friend ->
@@ -816,15 +833,14 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
     var pan by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val zoomable = card.kind == CardKind.SCREEN
     val hasVideo = card.kind == CardKind.CAMERA || card.kind == CardKind.SCREEN
-    Box(
+    SurfaceBox(
         Modifier
             .weight(1f)
             .fillMaxWidth()
             .then(
-                if (!hasVideo) Modifier.padding(16.dp).clip(RoundedCornerShape(16.dp))
+                if (!hasVideo) Modifier.padding(16.dp).clip(RoundedCornerShape(Radius.lg))
                 else Modifier.clip(RectangleShape),
             )
-            .background(cardColour)
             .testTag("focus-view")
             .then(
                 if (hasVideo && zoomable) {
@@ -888,16 +904,17 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
                         }
                 },
             ),
+        color = cardColour,
         contentAlignment = Alignment.Center,
     ) {
         when (card.kind) {
             CardKind.SCREEN, CardKind.CAMERA -> VideoPicture(calls, card, Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y })
             else -> Avatar(avatar, name, 160.dp)
         }
-        IconAction(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, t("Back to the call"), "focus-close", close, Modifier.align(Alignment.TopStart), tint = Color.White)
+        IconAction(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, t("Back to the call"), "focus-close", close, Modifier.align(Alignment.TopStart), tint = Identity.MediaLight)
         Text(
             if (card.kind == CardKind.SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
-            Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("focus-name"), color = Color.White, style = MaterialTheme.typography.bodyMedium,
+            Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("focus-name"), color = Identity.MediaLight, style = MaterialTheme.typography.bodyMedium,
         )
         if (zoomable) Box(Modifier.size(1.dp).semantics { stateDescription = "%.1f".format(java.util.Locale.ROOT, zoom) }.testTag("focus-zoom"))
     }
@@ -1011,7 +1028,7 @@ fun PipCall(calls: CallModel, snapshot: CallSnapshot, modifier: Modifier = Modif
     val hidden by calls.hiddenVideo.collectAsState()
     val video = watchedVideo(snapshot, hidden)
     val card = video ?: speakerCard(snapshot)
-    Box(modifier.fillMaxSize().background(Color.Black).testTag("pip-view"), contentAlignment = Alignment.Center) {
+    SurfaceBox(modifier.fillMaxSize().testTag("pip-view"), color = Identity.MediaBackdrop, contentAlignment = Alignment.Center) {
         if (card != null) when (card.kind) {
             CardKind.SCREEN, CardKind.CAMERA -> if (video != null) VideoPicture(calls, card) else Avatar(card.avatar, card.name, 64.dp)
             else -> Avatar(card.avatar, card.name, 64.dp)
@@ -1039,7 +1056,7 @@ internal fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: St
                     rgba[i * 4 + 2] = argb.toByte()
                     rgba[i * 4 + 3] = (argb ushr 24).toByte()
                 }
-                uniffi.morpheus_ffi.callCardColour(rgba)?.let { Color(0xFF000000.toInt() or it.toInt()) }
+                uniffi.morpheus_ffi.callCardColour(rgba)?.let { opaqueColour(it) }
             }
         }
     }
@@ -1050,7 +1067,7 @@ internal fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: St
         val g = (c.green * 255f).toInt().toByte()
         val b = (c.blue * 255f).toInt().toByte()
         val darkened = uniffi.morpheus_ffi.callCardColour(byteArrayOf(r, g, b, 255.toByte()))
-        if (darkened != null) Color(0xFF000000.toInt() or darkened.toInt()) else Palette.Raised
+        if (darkened != null) opaqueColour(darkened) else MaterialTheme.colorScheme.surfaceContainerHigh
     }
     return colour ?: fallback
 }
@@ -1062,19 +1079,18 @@ internal fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: St
 @Composable
 private fun SignalBars(signal: uniffi.morpheus_ffi.ConnectionSignal, onClick: () -> Unit) {
     val lit = when (signal.quality) {
-        "good" -> Palette.Green
-        "fair" -> Palette.Warn
-        "poor" -> Palette.Danger
-        else -> Palette.Muted
+        "good" -> Identity.Green
+        "fair" -> Identity.Warn
+        "poor" -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Box(
-        Modifier.size(Size.target).clip(CircleShape).clickable(onClick = onClick)
-            .semantics { contentDescription = t("Connection"); stateDescription = signal.quality }.testTag("call-signal"),
-        contentAlignment = Alignment.Center,
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(Size.target).semantics { contentDescription = t("Connection"); stateDescription = signal.quality }.testTag("call-signal"),
     ) {
         Row(Modifier.height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
             for (i in 0 until 3) {
-                Box(Modifier.width(4.dp).height((8 + 4 * i).dp).clip(RoundedCornerShape(1.dp)).background(if (i < signal.bars.toInt()) lit else Palette.Divider))
+                Surface(Modifier.width(4.dp).height((8 + 4 * i).dp).clip(RoundedCornerShape(Radius.hairline)), color = if (i < signal.bars.toInt()) lit else MaterialTheme.colorScheme.outlineVariant) {}
             }
         }
     }

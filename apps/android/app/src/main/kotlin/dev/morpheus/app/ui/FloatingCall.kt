@@ -1,5 +1,6 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
@@ -186,12 +187,11 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         val avatar = card?.avatar ?: if (isMe) own?.avatar else null
         val name = if (isMe && card?.name == card?.userId?.trimStart('@')?.substringBefore(':')) own?.name ?: card?.name.orEmpty() else card?.name.orEmpty()
         val cardColour = if (card != null) personCardColour(avatar, name) else androidx.compose.material3.MaterialTheme.colorScheme.surface
-        Box(
+        SurfaceBox(
             Modifier
                 .offset { (if (placed) position.value else target).let { IntOffset(it.x.toInt(), it.y.toInt()) } }
                 .onGloballyPositioned { val p = it.positionInWindow(); dev.morpheus.app.AppState.floatDrawnTop = p.y; dev.morpheus.app.AppState.floatDrawnBottom = p.y + it.size.height }
                 .size(SquareSize)
-                .background(cardColour, RoundedCornerShape(Radius.lg))
                 .border(if (card?.speaking == true) 4.dp else 0.dp, if (card?.speaking == true) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.lg))
                 .clip(RoundedCornerShape(Radius.lg))
                 .pointerInput(Unit) { detectTapGestures(onTap = { dev.morpheus.app.AppState.floatTaps++; calls.reopen() }) }
@@ -208,14 +208,15 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
                 }
                 .semantics { role = Role.Button; contentDescription = t("Call: %{name}", "name" to snapshot.roomName); onClick { calls.reopen(); true } }
                 .testTag("call-float"),
+            color = cardColour,
             contentAlignment = Alignment.Center,
         ) {
             if (card != null) when (card.kind) {
                 CardKind.SCREEN, CardKind.CAMERA -> if (video != null) VideoPicture(calls, card) else Avatar(avatar, name, 56.dp)
                 else -> Avatar(avatar, name, 56.dp)
             }
-            if (me?.muted == true) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(4.dp).testTag("float-muted")) {
-                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off, size = 16.dp, tint = Color.White)
+            if (me?.muted == true) Surface(Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(RoundedCornerShape(Radius.chip)), color = Identity.Scrim) {
+                Box(Modifier.padding(4.dp).testTag("float-muted")) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off, size = 16.dp, tint = Identity.MediaLight) }
             }
         }
     }

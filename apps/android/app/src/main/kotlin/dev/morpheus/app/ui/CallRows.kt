@@ -35,10 +35,10 @@ fun CallMemberMarks(roomId: String, room: String, name: String, userId: String, 
     val speakers by CallModel.speakers.collectAsState()
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
         if (speakers.first == roomId && userId in speakers.second) {
-            androidx.compose.foundation.layout.Box(Modifier.padding(end = 2.dp).size(8.dp).clip(CircleShape).background(Palette.Green).testTag("in-call-speaking-$room-$name"))
+            Surface(Modifier.padding(end = 2.dp).size(8.dp).clip(CircleShape), color = Identity.Green) {}
         }
-        if (member.camera) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_videocam, Modifier.testTag("in-call-camera-$room-$name"), size = 16.dp, tint = Palette.Muted)
-        if (member.screen) Text(t("LIVE"), Modifier.testTag("in-call-live-$room-$name"), color = Palette.Danger, style = MaterialTheme.typography.labelSmall)
+        if (member.camera) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_videocam, Modifier.testTag("in-call-camera-$room-$name"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (member.screen) Text(t("LIVE"), Modifier.testTag("in-call-live-$room-$name"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -52,5 +52,5 @@ fun CallRowTimer(room: String, startedMs: ULong?, modifier: Modifier = Modifier)
             now = System.currentTimeMillis()
         }
     }
-    callTimer(now.toULong(), startedMs)?.let { Text(it, modifier.testTag("call-row-timer-$room"), color = Palette.Muted, style = MaterialTheme.typography.labelMedium) }
+    callTimer(now.toULong(), startedMs)?.let { Text(it, modifier.testTag("call-row-timer-$room"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) }
 }
