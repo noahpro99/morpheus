@@ -1202,7 +1202,10 @@ private fun Composer(
     }
 }
 
-/** The chat's name as the composer's floating label (#502, #692): a picture or server icon, a lock (open when not encrypted), then the name. */
+/**
+ * The chat's name as the composer's label (#502, #692): a picture or server icon, the name, then a lock (or a crossed lock when
+ * not encrypted, #859).
+ */
 @Composable
 internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Color, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?) {
     // (A node of its own: a text field merges what it holds into itself, except the parts that merge their own, so the tests and a screen reader find the name.)
@@ -1214,7 +1217,7 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
         if (title != null) {
-            // The picture (a DM), the server's squircle (a channel in a server), or a standalone room's icon (#819), then a lock or an open lock, then the name; no #.
+            // The picture (a DM), the server's squircle (a channel in a server), or a standalone room's icon (#819), then the name, then a lock or crossed lock; no #.
             val showRoomIcon = !dm && server == null && !room.isVoice && !room.inServer && (room.avatar != null || room.avatarKey != null)
             if (dm || server != null || showRoomIcon) {
                 Box(if (showRoomIcon) Modifier.testTag("room-title-icon") else Modifier) {
@@ -1225,12 +1228,21 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
                     }
                 }
             }
+        }
+        Text(title ?: t("Message"),
+            if (title != null) Modifier.weight(1f, fill = false).testTag("room-title-name") else Modifier,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = tint,
+        )
+        if (title != null) {
             GlyphIcon(
-                if (encrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_lock_open,
-                Modifier.semantics(mergeDescendants = true) { }.testTag(if (encrypted) "room-title-lock" else "room-title-lock-open"), size = 16.dp, tint = tint,
+                if (encrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
+                Modifier.semantics(mergeDescendants = true) { }.testTag(if (encrypted) "room-title-lock" else "room-title-lock-open"),
+                size = 16.dp,
+                tint = if (encrypted) tint else Palette.Muted,
             )
         }
-        Text(title ?: t("Message"), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
