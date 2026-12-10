@@ -13,6 +13,12 @@
 //! 6. A server's icon is always a squircle: `ServerIcon`, never `Avatar(.., square = ..)` outside Avatar.kt, never a CircleShape (#510).
 //! 5. No back button: no back or arrow-left icon, no `navigationIcon`, no "Back" label (#481). Android has system back (the
 //!    gesture and the button), and a screen's `BackHandler` must reach the same place; [`BACK_ALLOWED`] lists what is not a back button.
+//! 7. Total Material 3 (#857): every colour a `MaterialTheme.colorScheme` role or a ui/Theme.kt token (no raw `Color(0x..)`,
+//!    no `Palette.*` fill outside the theme file), every shape `MaterialTheme.shapes` or a Radius token (no raw
+//!    `RoundedCornerShape(<n>.dp)`), every text style `MaterialTheme.typography` (no `TextStyle` or `fontSize` made by hand),
+//!    every clickable surface a Material 3 component (no `Modifier.clickable`/`combinedClickable` outside the token files),
+//!    no hand-made dialog, sheet, menu, snackbar, toggle, slider or progress, every list row a `ListItem` or the shared row,
+//!    and every container a `Card`/`Surface`/the shared `SettingsGroup` (no `Box`/`Row`/`Column` painting its own background).
 
 use std::path::{Path, PathBuf};
 
@@ -68,6 +74,33 @@ const BACK_MARKS: &[&str] = &["ic_ms_chevron_left", "ic_ms_arrow_back", "ArrowBa
 const HAND_MADE_ALLOWED: &[(&str, &str, &str)] = &[
     ("ui/RoomScreen.kt", "BasicTextField", "the composer: the state-based BasicTextField wrapped in Material 3's TextFieldDefaults.DecorationBox (its text style, floating label and colours), since material3 1.3 has no state-based TextField and the String one cannot take a TextFieldState (#770)"),
     ("ui/RoomScreen.kt", "Row( clickable+background", "the reply quote: a tappable quote that jumps to the replied message (msg-reply), not a button"),
+];
+
+/// #857: where a raw hex colour is right: (file, the line's code, why). Raw colours live in ui/Theme.kt.
+const RAW_COLOUR_ALLOWED: &[(&str, &str, &str)] = &[];
+
+/// #857: where a `Palette.` token is right outside ui/Theme.kt: (file, the member, why). The scheme's roles are
+/// read through `MaterialTheme.colorScheme`; what is not a role (the core's fixed green) stays a Theme.kt token.
+const PALETTE_ALLOWED: &[(&str, &str, &str)] = &[];
+
+/// #857: where a raw `RoundedCornerShape(<n>.dp)` is right: (file, the line's code, why). Shapes come from
+/// `MaterialTheme.shapes` or the Radius tokens of ui/Theme.kt.
+const RAW_SHAPE_ALLOWED: &[(&str, &str, &str)] = &[];
+
+/// #857: where a `TextStyle` built by hand or a `fontSize` outside the type scale is right: (file, the line's code, why).
+const FONT_SIZE_ALLOWED: &[(&str, &str, &str)] = &[];
+
+/// #857: where a `Modifier.clickable`/`combinedClickable` is right: (file, the line's code, why). A clickable
+/// surface is a Material 3 component (Button, IconButton, ListItem, Card(onClick), Surface(onClick), a chip).
+const CLICKABLE_ALLOWED: &[(&str, &str, &str)] = &[];
+
+/// #857: where a `Box`/`Row`/`Column` painting its own `.background(` is right: (file, the line's code, why).
+/// A container is a Card, a Surface or the shared SettingsGroup.
+const CONTAINER_ALLOWED: &[(&str, &str, &str)] = &[];
+
+/// #857: where a list row drawn without a `ListItem`/shared row is right: (file, the fun's name, why).
+const ROW_ALLOWED: &[(&str, &str, &str)] = &[
+    ("ui/RoomScreen.kt", "MessageRow", "a timeline message (bubble, sender, reply and reactions): a chat message, not a list row"),
 ];
 
 fn kotlin_files() -> Vec<(String, String)> {
@@ -264,6 +297,13 @@ struct Used {
     emoji: Vec<(String, String)>,
     hand_made: Vec<(String, String)>,
     back: Vec<(String, String)>,
+    raw_colour: Vec<(String, String)>,
+    palette: Vec<(String, String)>,
+    raw_shape: Vec<(String, String)>,
+    font_size: Vec<(String, String)>,
+    clickable: Vec<(String, String)>,
+    container: Vec<(String, String)>,
+    row: Vec<(String, String)>,
 }
 
 fn find_all(hay: &[u8], needle: &str) -> Vec<usize> {
@@ -463,6 +503,228 @@ fn violations() -> (Vec<String>, Used) {
                 }
             }
         }
+
+        // 7. #857: every colour is a MaterialTheme.colorScheme role or a ui/Theme.kt token.
+        if !token_file {
+            for at in find_all(&shape, "Color(0x") {
+                let line = line_text(at);
+                if let Some((_, pat, _)) = RAW_COLOUR_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
+                    used.raw_colour.push((file.clone(), (*pat).to_owned()));
+                    continue;
+                }
+                out.push(format!("{file}:{}: raw hex colour: every colour is a MaterialTheme.colorScheme role or a ui/Theme.kt token: {line}", line_of(&shape, at)));
+            }
+            for at in find_all(&shape, "Color.Black").into_iter().chain(find_all(&shape, "Color.White")) {
+                if at > 0 && is_ident(shape[at - 1]) {
+                    continue;
+                }
+                let line = line_text(at);
+                if let Some((_, pat, _)) = RAW_COLOUR_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
+                    used.raw_colour.push((file.clone(), (*pat).to_owned()));
+                    continue;
+                }
+                out.push(format!("{file}:{}: raw black or white: a MaterialTheme.colorScheme role or a ui/Theme.kt token (a media backdrop, a QR code): {line}", line_of(&shape, at)));
+            }
+            for at in find_all(&shape, "Palette.") {
+                if at > 0 && is_ident(shape[at - 1]) {
+                    continue;
+                }
+                let mut m = at + 8;
+                while m < shape.len() && is_ident(shape[m]) {
+                    m += 1;
+                }
+                let member = String::from_utf8_lossy(&shape[at + 8..m]).into_owned();
+                let line = line_text(at);
+                if let Some((_, pat, _)) = PALETTE_ALLOWED.iter().find(|(f, p, _)| *f == file && *p == member) {
+                    used.palette.push((file.clone(), (*pat).to_owned()));
+                    continue;
+                }
+                out.push(format!("{file}:{}: Palette.{member} outside the theme file: read the colour from MaterialTheme.colorScheme or a ui/Theme.kt token: {line}", line_of(&shape, at)));
+            }
+        }
+
+        // 8. #857: every shape is a MaterialTheme.shapes shape or a Radius token.
+        if !token_file {
+            for at in find_all(&shape, "RoundedCornerShape(") {
+                let end = close_paren(&shape, at + 18);
+                let args = String::from_utf8_lossy(&shape[at + 19..end]).into_owned();
+                let raw = args.as_bytes().iter().enumerate().any(|(i, _)| i > 0 && args.as_bytes()[i - 1].is_ascii_digit() && args[i..].starts_with(".dp"));
+                if !raw {
+                    continue;
+                }
+                let line = line_text(at);
+                if let Some((_, pat, _)) = RAW_SHAPE_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
+                    used.raw_shape.push((file.clone(), (*pat).to_owned()));
+                    continue;
+                }
+                out.push(format!("{file}:{}: raw corner radius: use MaterialTheme.shapes or a Radius token (ui/Theme.kt): {line}", line_of(&shape, at)));
+            }
+        }
+
+        // 9. #857: every text style is a MaterialTheme.typography role: no `TextStyle` built by hand,
+        // no literal `fontSize = <number>` (a size read or derived from the type scale is fine).
+        if !token_file {
+            for at in find_all(&shape, "TextStyle(") {
+                let line = line_text(at);
+                if let Some((_, pat, _)) = FONT_SIZE_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
+                    used.font_size.push((file.clone(), (*pat).to_owned()));
+                    continue;
+                }
+                out.push(format!("{file}:{}: text style made by hand (TextStyle): use a MaterialTheme.typography role: {line}", line_of(&shape, at)));
+            }
+            for at in find_all(&shape, "fontSize") {
+                let mut k = at + 8;
+                while k < shape.len() && shape[k] == b' ' {
+                    k += 1;
+                }
+                if k >= shape.len() || shape[k] != b'=' {
+                    continue;
+                }
+                k += 1;
+                while k < shape.len() && shape[k] == b' ' {
+                    k += 1;
+                }
+                if k >= shape.len() || !shape[k].is_ascii_digit() {
+                    continue;
+                }
+                let line = line_text(at);
+                if let Some((_, pat, _)) = FONT_SIZE_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
+                    used.font_size.push((file.clone(), (*pat).to_owned()));
+                    continue;
+                }
+                out.push(format!("{file}:{}: literal font size: use a MaterialTheme.typography role: {line}", line_of(&shape, at)));
+            }
+        }
+
+        // 10. #857: every clickable surface is a Material 3 component.
+        if !token_file {
+            for needle in [".clickable(", ".combinedClickable("] {
+                for at in find_all(&shape, needle) {
+                    let line = line_text(at);
+                    if let Some((_, pat, _)) = CLICKABLE_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
+                        used.clickable.push((file.clone(), (*pat).to_owned()));
+                        continue;
+                    }
+                    out.push(format!("{file}:{}: clickable surface drawn by hand: use a Material 3 component (Button, IconButton, ListItem, Card(onClick), Surface(onClick), a chip): {line}", line_of(&shape, at)));
+                }
+            }
+        }
+
+        // 11. #857: every container is a Card, a Surface or the shared SettingsGroup.
+        if !token_file {
+            for name in ["Box(", "Row(", "Column("] {
+                for at in find_all(&shape, name) {
+                    if at > 0 && (is_ident(shape[at - 1]) || shape[at - 1] == b'.') {
+                        continue;
+                    }
+                    let end = close_paren(&shape, at + name.len() - 1);
+                    let args = String::from_utf8_lossy(&shape[at..end]).into_owned();
+                    if !args.contains(".background(") {
+                        continue;
+                    }
+                    let line = line_text(at);
+                    if let Some((_, pat, _)) = CONTAINER_ALLOWED.iter().find(|(f, p, _)| *f == file && line.contains(p)) {
+                        used.container.push((file.clone(), (*pat).to_owned()));
+                        continue;
+                    }
+                    out.push(format!("{file}:{}: hand-made container (a {name} that paints its own background): a Card, a Surface or the shared SettingsGroup: {line}", line_of(&shape, at)));
+                }
+            }
+        }
+
+        // 12. #857: every list row is a ListItem or the shared row; every control, dialog, sheet and menu is Material 3's or the shared one.
+        let fun_body = |at: usize| -> String {
+            // The fun's parameter list, then its body's braces.
+            let open = match shape[at..].iter().position(|&c| c == b'(') {
+                Some(p) => at + p,
+                None => return String::new(),
+            };
+            let after = close_paren(&shape, open);
+            let open_brace = match shape[after..].iter().position(|&c| c == b'{') {
+                Some(p) => after + p,
+                None => return String::new(),
+            };
+            let (mut depth, mut k) = (0i32, open_brace);
+            while k < shape.len() {
+                match shape[k] {
+                    b'{' => depth += 1,
+                    b'}' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            return String::from_utf8_lossy(&shape[open_brace..=k]).into_owned();
+                        }
+                    }
+                    _ => {}
+                }
+                k += 1;
+            }
+            String::new()
+        };
+        // 12. #857: every list row is a ListItem or the shared row; every control, dialog, sheet and menu is
+        // Material 3's or the shared one (the token files define the shared components, so they are exempt).
+        if !token_file {
+            let has_word = |name: &str, word: &str| {
+                let mut from = 0;
+                while let Some(p) = name[from..].find(word) {
+                    let at = from + p;
+                    let before_ok = at == 0 || !name[..at].chars().last().is_some_and(|c| c.is_alphanumeric());
+                    let after = at + word.len();
+                    let after_ok = after >= name.len() || !name[after..].chars().next().is_some_and(|c| c.is_alphanumeric());
+                    if before_ok && after_ok {
+                        return true;
+                    }
+                    from = at + 1;
+                }
+                false
+            };
+            for at in find_all(&shape, "fun ") {
+                let name = String::from_utf8_lossy(&shape[at + 4..]).chars().take_while(|&c| c.is_ascii_alphanumeric() || c == '_').collect::<String>();
+                // A UI component, not a remember*/lowercase helper.
+                if !name.bytes().next().is_some_and(|c| c.is_ascii_uppercase()) {
+                    continue;
+                }
+                let composable = String::from_utf8_lossy(&shape[at.saturating_sub(60)..at]).contains("@Composable");
+                if !composable {
+                    continue;
+                }
+                let body = fun_body(at);
+                // A list row: a ListItem or one of the shared rows of ui/M3.kt.
+                if name.ends_with("Row") && !["ListItem(", "ListRow(", "ChoiceRow(", "ToggleRow(", "CheckRow("].iter().any(|c| body.contains(c)) {
+                    if let Some((_, pat, _)) = ROW_ALLOWED.iter().find(|(f, p, _)| *f == file && *p == name) {
+                        used.row.push((file.clone(), (*pat).to_owned()));
+                    } else {
+                        out.push(format!("{file}:{}: list row drawn by hand (fun {name}): a ListItem or the shared row (ui/M3.kt)", line_of(&shape, at)));
+                    }
+                }
+                // A control drawn by hand: the Material 3 component must be in its body.
+                for (word, component) in [
+                    ("Radio", "RadioButton("), ("Switch", "Switch("), ("Checkbox", "Checkbox("), ("CheckBox", "Checkbox("),
+                    ("Slider", "Slider("), ("Progress", "ProgressIndicator("), ("Toggle", "Switch("),
+                ] {
+                    if has_word(&name, word) && !body.contains(component) {
+                        hand_made(at, &format!("{word} (fun {name})"), &format!("fun {name}"), &mut out, &mut used);
+                    }
+                }
+                // A dialog, sheet or menu drawn by hand: the Material 3 (or shared) component must be in its body.
+                for (word, component) in [("Dialog", "Dialog("), ("Sheet", "Sheet("), ("Menu", "Menu("), ("Snackbar", "Snackbar(")] {
+                    if name.ends_with(word) && !body.contains(component) {
+                        hand_made(at, &format!("{word} (fun {name})"), &format!("fun {name}"), &mut out, &mut used);
+                    }
+                }
+            }
+        }
+        // A hand-made overlay window: the shared ModalBottomSheet/ConfirmDialog/Toasts, not a raw one.
+        if !token_file {
+            for needle in ["Popup(", "PopupProperties(", "android.app.Dialog", "window.Dialog(", "Snackbar("] {
+                for at in find_all(&shape, needle) {
+                    let line = line_text(at);
+                    if HAND_MADE_ALLOWED.iter().any(|(f, p, _)| *f == file && line.contains(p)) {
+                        continue;
+                    }
+                    out.push(format!("{file}:{}: hand-made overlay ({needle}): the shared ModalBottomSheet / ConfirmDialog / Toasts (ui/M3.kt): {line}", line_of(&shape, at)));
+                }
+            }
+        }
     }
     (out, used)
 }
@@ -505,6 +767,48 @@ fn the_android_kotlin_follows_the_material_3_rules() {
         assert!(!why.is_empty());
         if !used.back.iter().any(|(uf, ut)| uf == f && ut == t) {
             stale.push(format!("BACK_ALLOWED {f} {t}"));
+        }
+    }
+    for (f, p, why) in RAW_COLOUR_ALLOWED {
+        assert!(!why.is_empty());
+        if !used.raw_colour.iter().any(|(uf, up)| uf == f && up == p) {
+            stale.push(format!("RAW_COLOUR_ALLOWED {f} {p}"));
+        }
+    }
+    for (f, p, why) in PALETTE_ALLOWED {
+        assert!(!why.is_empty());
+        if !used.palette.iter().any(|(uf, up)| uf == f && up == p) {
+            stale.push(format!("PALETTE_ALLOWED {f} {p}"));
+        }
+    }
+    for (f, p, why) in RAW_SHAPE_ALLOWED {
+        assert!(!why.is_empty());
+        if !used.raw_shape.iter().any(|(uf, up)| uf == f && up == p) {
+            stale.push(format!("RAW_SHAPE_ALLOWED {f} {p}"));
+        }
+    }
+    for (f, p, why) in FONT_SIZE_ALLOWED {
+        assert!(!why.is_empty());
+        if !used.font_size.iter().any(|(uf, up)| uf == f && up == p) {
+            stale.push(format!("FONT_SIZE_ALLOWED {f} {p}"));
+        }
+    }
+    for (f, p, why) in CLICKABLE_ALLOWED {
+        assert!(!why.is_empty());
+        if !used.clickable.iter().any(|(uf, up)| uf == f && up == p) {
+            stale.push(format!("CLICKABLE_ALLOWED {f} {p}"));
+        }
+    }
+    for (f, p, why) in CONTAINER_ALLOWED {
+        assert!(!why.is_empty());
+        if !used.container.iter().any(|(uf, up)| uf == f && up == p) {
+            stale.push(format!("CONTAINER_ALLOWED {f} {p}"));
+        }
+    }
+    for (f, p, why) in ROW_ALLOWED {
+        assert!(!why.is_empty());
+        if !used.row.iter().any(|(uf, up)| uf == f && up == p) {
+            stale.push(format!("ROW_ALLOWED {f} {p}"));
         }
     }
     assert!(found.is_empty() && stale.is_empty(), "\n{} Material 3 rule violation(s):\n{}\nstale allow-list entries: {stale:?}\n", found.len(), found.join("\n"));
