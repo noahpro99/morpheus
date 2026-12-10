@@ -43,7 +43,9 @@ const GIVES_A_TEXT_STYLE: &[&str] = &[
 ];
 
 /// `Text(` calls right without a style anywhere else: (file, the line's code, why).
-const TEXT_WITHOUT_STYLE_IN: &[(&str, &str, &str)] = &[];
+const TEXT_WITHOUT_STYLE_IN: &[(&str, &str, &str)] = &[
+    ("ui/RoomScreen.kt", "Text(title ?: t(\"Message\")", "the composer's label: the TextField gives it a style that animates between the field text and the floating label, and an explicit style would stop the shrink"),
+];
 
 /// Files where emoji or symbol characters are right: (file, the text, why).
 const EMOJI_ALLOWED: &[(&str, &str, &str)] = &[
@@ -982,29 +984,19 @@ fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
     );
 }
 
-/// #692: the composer's picture and lock sit with the text's start. They are the chat's label: the placeholder
-/// centred in the box while it rests, and the small floating label directly above the pill once it is focused
-/// (#502, #823), its left edge on the text's line. The same labelled row is used in a thread.
+/// #692: the composer's picture and lock sit with the text's start. They live in the floating label,
+/// which floats up and gets small on the Material You motion curve (#502), sitting directly above the
+/// input text with their left edges flush and aligned. The same labelled field is used in a thread.
 #[test]
 fn composer_picture_and_lock_align_with_text_start_in_chat_and_thread() {
     let room = kotlin_source("ui/RoomScreen.kt");
     let composer = composable_body(&room, "Composer");
     let label = composable_body(&room, "ChatLabel");
 
-    // The icon row is the field's label in both of its places (#502, #692, #823): resting it takes the box's start,
-    // floating it is the row above the pill whose start padding puts it on the text's line.
+    // The icon row is the field's floating label: moves up and shrinks on the Material You curve (#502, #692).
     assert!(
-        composer.contains("if (!floating) ChatLabel("),
-        "resting, the picture/lock/name row is the placeholder in the box (#502, #692): {composer}"
-    );
-    assert!(
-        composer.contains("padding(start = textStart, end = Space.sm)")
-            && composer.contains("ChatLabel(title, dm, encrypted, hint, room, server, floating = true)"),
-        "floating, the picture/lock/name row sits above the pill at the text's start (#502, #823): {composer}"
-    );
-    assert!(
-        composer.contains("val textStart = Space.sm + inset + Size.target + Space.xs"),
-        "the floating row starts at the text's line, 64 dp from the edge: the outer 8 dp, the attach button's inset, its 48 dp and the text's 4 dp (#732, #823): {composer}"
+        composer.contains("label = { ChatLabel("),
+        "the picture/lock/name row is the TextField's floating label (#502, #692): {composer}"
     );
 
     // No hand-written offsets pulling the label off the text's natural start alignment (#692).
