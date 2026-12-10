@@ -122,11 +122,6 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
                 }
             }
         }
-        if (!current.deviceVerified || current.recovery == RecoveryKind.NEEDS_KEY) {
-            SettingsGroup(null, "security-state") {
-                ListRow(t("Verify or unlock this device"), "security-open-encryption", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_verified_user) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }) { app.openSecurity() }
-            }
-        }
         val key = newKey
         val actions = securityActions(current.deviceVerified, current.recovery)
         if (key != null) {

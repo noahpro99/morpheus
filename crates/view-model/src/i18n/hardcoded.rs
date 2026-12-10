@@ -47,6 +47,7 @@ const ALLOWED: &[&str] = &[
 
 /// Literals that are right in English in one file: (file, text, why).
 const ALLOWED_IN: &[(&str, &str, &str)] = &[
+    ("settings.rs", "Settings was closed", "the identity reset's URL channel erroring after the Settings window closed: nobody is left to see it"),
     ("about.rs", "Morpheus {VERSION}", "the product name and version"),
     ("badge.rs", "Update", "a D-Bus property name"),
     ("chrome.rs", "Minimize", "a match key and the test bridge's title attribute, never drawn"),

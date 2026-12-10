@@ -443,6 +443,15 @@ mod tests {
     }
 
     #[test]
+    fn a_just_made_key_is_put_away() {
+        let mut form = RecoveryForm::default();
+        form.made("KEY".into());
+        assert_eq!(form.new_key.as_deref(), Some("KEY"));
+        form.dismissed();
+        assert!(form.new_key.is_none(), "the page shows its actions again");
+    }
+
+    #[test]
     fn undecryptable_rows_are_locked_only_on_a_locked_device() {
         let locked = KeyAccess {
             locked: true,
