@@ -263,10 +263,18 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                     }
                 },
             )
-        }) { inner -> Column(Modifier.fillMaxSize().padding(inner)) {
+        }) { inner ->
+            // Where the pill's top is and where the room's bottom edge is (in the root's coordinates): the timeline's content
+            // rests that far up, less the 2 dp a message keeps under its text, so the newest message's text rests the pill's
+            // own 8 dp above it (#865). Bars above the pill (a reply, an edit) grow over the messages instead.
+            var pillTop by remember { mutableStateOf(0f) }
+            var roomBottom by remember { mutableStateOf(0f) }
+            var dockTop by remember { mutableStateOf(0f) }
+            val roomDensity = androidx.compose.ui.platform.LocalDensity.current
+            Box(Modifier.fillMaxSize().padding(inner).onGloballyPositioned { roomBottom = it.positionInRoot().y + it.size.height }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalProfileRoom provides room.id, LocalSelection provides selection) {
             Timeline(
-                model, rows, Modifier.weight(1f),
+                model, rows, Modifier.fillMaxSize(),
                 onActions = { message, held ->
                     // What the sheet is about: the message as it is now (a sent one still pending is replaced when the server has it).
                     var current = message
@@ -305,8 +313,14 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 // Starting to scroll towards older messages puts the keyboard away, for more of the conversation (#526); a draft stays, and the button row stays hidden while it does (#550).
                 onScrollOlder = { pulled = false; dev.morpheus.app.AppState.olderScrolls++; androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()); scrollKeyboard?.hide() },
                 listTag = if (threadRoot == null) "timeline" else "thread-timeline",
+                bottomInset = with(roomDensity) { (roomBottom - pillTop).toDp() } + Space.sm - 2.dp,
+                // The jump-to-present button floats above the whole composer, as it did when the timeline ended there (#865).
+                controlsInset = with(roomDensity) { (roomBottom - dockTop).toDp() } + Space.sm,
             )
             }
+            // The chat floats on the timeline (#865): the composer, the bars above it and the button row under it rest on the
+            // room's bottom edge with no band of their own behind them, so messages scroll right up behind the pills.
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onGloballyPositioned { dockTop = it.positionInRoot().y }) {
             typingLine?.let {
                 Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
             }
@@ -357,6 +371,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                     staged = staged.map { if (it.id == file.id) Staged(it.id, it.name, it.mime, it.bytes, updated) else it }
                 },
                 onReceive = stage,
+                onFieldTop = { pillTop = it },
             ) { text ->
                 // The text first, then each file; while a message is edited the files wait (the desktop's take_send).
                 if (text.isNotEmpty()) model.send(text)
@@ -379,7 +394,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 )
             }
             }
-        } } }
+        } } } }
         viewing?.let { shown ->
             val pictures = remember(rows) { rows.filterIsInstance<TimelineRow.Message>().mapNotNull { (it.message.body as? MessageBody.Image)?.image?.media } }
             PictureViewer(pictures.ifEmpty { listOf(shown) }, pictures.indexOfFirst { it.key() == shown.key() }.coerceAtLeast(0)) { viewing = null }
@@ -411,6 +426,10 @@ private fun Timeline(
     isDm: Boolean,
     onScrollOlder: () -> Unit = {},
     listTag: String = "timeline",
+    // The room's floating composer, from the pill's top or the bar above it down to the bottom: the list rests it above (#865).
+    bottomInset: androidx.compose.ui.unit.Dp = Space.md,
+    // Where the jump-to-present button rests (clear of the floating composer), from the room's bottom (#865).
+    controlsInset: androidx.compose.ui.unit.Dp = Space.sm,
 ) {
     val state = rememberLazyListState()
     // When scrolling towards older messages puts the keyboard away (#849), the timeline keeps the space the keyboard took as
@@ -545,13 +564,13 @@ private fun Timeline(
     val ignored by People.ignored.collectAsState()
     var revealed by remember { mutableStateOf(setOf<String>()) }
     val dividerAt = items.indexOfFirst { it is TimelineRow.New }
-    val listPadding = remember(densityObj, imeSpace) {
+    val listPadding = remember(densityObj, imeSpace, bottomInset) {
         object : PaddingValues {
             override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
             override fun calculateTopPadding() = Space.sm
             override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
             override fun calculateBottomPadding(): androidx.compose.ui.unit.Dp {
-                return Space.md + with(densityObj) { (imeSpace.extraBottomPx + (imeSpace.resetTick and 0)).toDp() }
+                return bottomInset + with(densityObj) { (imeSpace.extraBottomPx + (imeSpace.resetTick and 0)).toDp() }
             }
         }
     }
@@ -638,7 +657,7 @@ private fun Timeline(
         // A round button the same size and horizontal inset as the send button (#848), above the composer; a count of what is new below on its corner.
         androidx.compose.material3.BadgedBox(
             { if (fresh > 0) androidx.compose.material3.Badge { Text(if (fresh > 99) "99+" else fresh.toString(), Modifier.testTag("jump-present-count")) } },
-            Modifier.align(Alignment.BottomEnd).padding(end = Space.sm, bottom = Space.sm),
+            Modifier.align(Alignment.BottomEnd).padding(end = Space.sm, bottom = controlsInset),
         ) {
             androidx.compose.material3.SmallFloatingActionButton(
                 { scope.launch { state.animateScrollToItem(0) } },
@@ -1057,7 +1076,10 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
 private fun Composer(
     model: RoomModel, draftKey: String, editing: MessageItem?, focus: androidx.compose.ui.focus.FocusRequester,
     title: String?, dm: Boolean, encrypted: Boolean, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, onComposing: (Boolean) -> Unit, onEmpty: (Boolean) -> Unit, onAttach: () -> Unit,
-    staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit, onSend: (String) -> Unit,
+    staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit,
+    // Where the pill's top is on screen (root coordinates): the timeline's content rests its gap above it (#865).
+    onFieldTop: (Float) -> Unit = {},
+    onSend: (String) -> Unit,
 ) {
     // What is typed is kept with its cursor or selected range for this chat or thread (#460), and comes back when it is opened again.
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("composer_composed") }
@@ -1120,7 +1142,8 @@ private fun Composer(
     val ink = ComposerColours.text(scheme)
     val hint = ComposerColours.hint(scheme)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.sm),
+        // No padding at the top: the pill floats on the timeline, with its own fill the only thing behind it (#865).
+        Modifier.fillMaxWidth().padding(horizontal = Space.sm).padding(bottom = Space.sm),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
@@ -1141,7 +1164,7 @@ private fun Composer(
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
-        Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(28.dp)).background(fill).onGloballyPositioned { onFieldTop(it.positionInRoot().y) }.testTag("composer-field"), verticalAlignment = Alignment.CenterVertically) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
         val composerModifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }
             .onGloballyPositioned { SwipeTouch.setTextFieldBounds(it.boundsInRoot()) }
