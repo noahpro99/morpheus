@@ -366,8 +366,8 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     fun flipCamera() = (context.applicationContext as MorpheusApp).camera.flip()
     fun watch(userId: String, on: Boolean) = handle?.watch(userId, on)
 
-    /** My friends, to ask into the call (#438). */
-    suspend fun friends() = morpheus.friends()
+    /** People to ask into the call (#438, #803): friends first, then DM contacts. */
+    suspend fun peopleSuggestions() = morpheus.peopleSuggestions("")
 
     /** Ask a friend into the call of [roomId]: a DM's own invite, or a message with the channel's link. */
     suspend fun invite(roomId: String, userId: String) = morpheus.inviteToCall(roomId, userId)

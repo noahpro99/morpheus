@@ -82,8 +82,12 @@ object ShareInbox {
 
     fun pick(model: AppModel, roomId: String) {
         if (_pending.value == null) return
-        _target.value = roomId
-        model.openRoomWhenKnown(roomId)
+        if (roomId.startsWith("@")) {
+            model.startDmForShare(roomId) { resolved -> _target.value = resolved }
+        } else {
+            _target.value = roomId
+            model.openRoomWhenKnown(roomId)
+        }
     }
 
     /** The chat of `roomId` takes the share (text for its box, files for its tiles) if that is the room picked; the files are the chat's then. */

@@ -218,3 +218,196 @@ mod filter_tests {
         assert!(!matches_filter(&row, "@bob:localhost", "carol"));
     }
 }
+
+/// Which source a suggested person came from, in priority order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SuggestionGroup {
+    Friend,
+    DmContact,
+    Other,
+}
+
+/// One candidate person passed into `people_suggestions`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PersonCandidate {
+    pub user_id: String,
+    pub name: String,
+    /// Latest DM activity timestamp in milliseconds since epoch (0 if none/unknown).
+    pub last_activity_ms: u64,
+}
+
+/// One ranked suggestion returned by `people_suggestions`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SuggestedPerson {
+    pub user_id: String,
+    pub name: String,
+    pub group: SuggestionGroup,
+    pub last_activity_ms: u64,
+}
+
+/// Extracts DM contacts from `rooms` (joined DMs with a known `dm_user`,
+/// excluding bridged rooms), deduplicated by `user_id` keeping the most
+/// recent `latest_ms`.
+pub fn dm_contacts_from_rooms(
+    rooms: &[morpheus_core::RoomSummary],
+    nicknames: &NickMap,
+) -> Vec<PersonCandidate> {
+    let mut by_user: std::collections::HashMap<String, PersonCandidate> =
+        std::collections::HashMap::new();
+    for room in rooms {
+        if !room.is_dm || room.is_space || room.invited || room.bridge.is_some() {
+            continue;
+        }
+        let Some(user) = &room.dm_user else {
+            continue;
+        };
+        let user_id = user.to_string();
+        let name = shown_name(nicknames, &user_id, &room.name);
+        by_user
+            .entry(user_id.clone())
+            .and_modify(|existing| {
+                if room.latest_ms > existing.last_activity_ms {
+                    existing.last_activity_ms = room.latest_ms;
+                    if !name.is_empty() {
+                        existing.name = name.clone();
+                    }
+                }
+            })
+            .or_insert(PersonCandidate {
+                user_id,
+                name,
+                last_activity_ms: room.latest_ms,
+            });
+    }
+    by_user.into_values().collect()
+}
+
+/// Ranks and filters people suggestions for any people picker:
+/// 1. Friends come first, then DM contacts, then others.
+/// 2. Deduplicated by `user_id` (a friend who is also a DM contact appears once
+///    as a `Friend`, keeping the highest `last_activity_ms`).
+/// 3. Within each group: most recent activity first (`last_activity_ms`
+///    descending), then name ascending (case-insensitive), then `user_id`.
+/// 4. `query` filters all groups the same way (case-insensitive substring on
+///    `name` or `user_id`, trimmed; empty shows all).
+pub fn people_suggestions(
+    friends: &[PersonCandidate],
+    dm_contacts: &[PersonCandidate],
+    others: &[PersonCandidate],
+    query: &str,
+) -> Vec<SuggestedPerson> {
+    let mut merged: std::collections::HashMap<String, SuggestedPerson> =
+        std::collections::HashMap::new();
+
+    for (group, list) in [
+        (SuggestionGroup::Friend, friends),
+        (SuggestionGroup::DmContact, dm_contacts),
+        (SuggestionGroup::Other, others),
+    ] {
+        for c in list {
+            merged
+                .entry(c.user_id.clone())
+                .and_modify(|existing| {
+                    if c.last_activity_ms > existing.last_activity_ms {
+                        existing.last_activity_ms = c.last_activity_ms;
+                    }
+                    if existing.name.is_empty() && !c.name.is_empty() {
+                        existing.name = c.name.clone();
+                    }
+                })
+                .or_insert_with(|| SuggestedPerson {
+                    user_id: c.user_id.clone(),
+                    name: c.name.clone(),
+                    group,
+                    last_activity_ms: c.last_activity_ms,
+                });
+        }
+    }
+
+    let q = query.trim().to_lowercase();
+    let mut out: Vec<SuggestedPerson> = merged
+        .into_values()
+        .filter(|p| {
+            q.is_empty()
+                || p.name.to_lowercase().contains(&q)
+                || p.user_id.to_lowercase().contains(&q)
+        })
+        .collect();
+
+    out.sort_by(|a, b| {
+        a.group
+            .cmp(&b.group)
+            .then_with(|| b.last_activity_ms.cmp(&a.last_activity_ms))
+            .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+            .then_with(|| a.user_id.to_lowercase().cmp(&b.user_id.to_lowercase()))
+    });
+    out
+}
+
+#[cfg(test)]
+mod people_suggestions_tests {
+    use super::*;
+
+    fn cand(id: &str, name: &str, ms: u64) -> PersonCandidate {
+        PersonCandidate { user_id: id.into(), name: name.into(), last_activity_ms: ms }
+    }
+
+    #[test]
+    fn friends_come_first_then_dm_contacts_then_others_with_dedup() {
+        let friends = [
+            cand("@bob:x", "Bob", 0),
+            cand("@alice:x", "Alice", 0),
+        ];
+        let dms = [
+            cand("@bob:x", "Bob", 9000),
+            cand("@carol:x", "Carol", 5000),
+            cand("@dave:x", "Dave", 10000),
+        ];
+        let others = [
+            cand("@carol:x", "Carol", 0),
+            cand("@eve:x", "Eve", 0),
+        ];
+        let ranked = people_suggestions(&friends, &dms, &others, "");
+        let ids: Vec<(&str, SuggestionGroup)> = ranked
+            .iter()
+            .map(|p| (p.user_id.as_str(), p.group))
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                ("@bob:x", SuggestionGroup::Friend),
+                ("@alice:x", SuggestionGroup::Friend),
+                ("@dave:x", SuggestionGroup::DmContact),
+                ("@carol:x", SuggestionGroup::DmContact),
+                ("@eve:x", SuggestionGroup::Other),
+            ]
+        );
+    }
+
+    #[test]
+    fn within_each_group_recent_activity_then_name() {
+        let dms = [
+            cand("@zoe:x", "Zoe", 0),
+            cand("@amy:x", "amy", 0),
+            cand("@carol:x", "Carol", 100),
+            cand("@dan:x", "Dan", 500),
+        ];
+        let ranked = people_suggestions(&[], &dms, &[], "");
+        let names: Vec<&str> = ranked.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Dan", "Carol", "amy", "Zoe"]);
+    }
+
+    #[test]
+    fn typing_filters_all_groups_by_name_or_id() {
+        let friends = [cand("@bob:x", "Bobby", 0)];
+        let dms = [cand("@carol:x", "Carol", 200)];
+        let others = [cand("@carl:x", "Carl", 0)];
+        let by_name = people_suggestions(&friends, &dms, &others, " CA ");
+        let ids: Vec<&str> = by_name.iter().map(|p| p.user_id.as_str()).collect();
+        assert_eq!(ids, ["@carol:x", "@carl:x"]);
+
+        let by_id = people_suggestions(&friends, &dms, &others, "@bob");
+        assert_eq!(by_id.len(), 1);
+        assert_eq!(by_id[0].user_id, "@bob:x");
+    }
+}

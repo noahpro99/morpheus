@@ -751,7 +751,7 @@ private fun ColumnScope.InvitePanel(calls: CallModel, snapshot: CallSnapshot, cl
     var states by remember { mutableStateOf(mapOf<String, String>()) }
     val direct = calls.isDm(snapshot.roomId)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(Unit) { friends = try { calls.friends() } catch (_: Exception) { emptyList() } }
+    LaunchedEffect(Unit) { friends = try { calls.peopleSuggestions() } catch (_: Exception) { emptyList() } }
     Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp).testTag("call-invite-panel")) {
         Text(if (direct) t("Invite to call") else t("Invite to voice channel"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
         Text(

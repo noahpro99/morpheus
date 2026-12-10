@@ -3,9 +3,15 @@
 
 use std::sync::Arc;
 
-use morpheus_view_model::share::{rank, Candidate};
+use morpheus_view_model::{
+    friends::{self, PersonCandidate},
+    share::{rank, Candidate},
+};
 
-use crate::{MediaHandle, Morpheus};
+use crate::{
+    switcher::{SwitcherHit, SwitcherKind},
+    MediaHandle, Morpheus,
+};
 
 /// One place to send a share to.
 #[derive(uniffi::Record)]
@@ -52,5 +58,97 @@ impl Morpheus {
                 }
             })
             .collect()
+    }
+
+    /// Share-picker hits (#803): friends first, then DM contacts (deduplicated),
+    /// ordered by recent DM activity then name, followed by matching channels.
+    pub async fn share_search(&self, query: String) -> Vec<SwitcherHit> {
+        let Ok(session) = self.session() else { return Vec::new() };
+        let rooms = self.rooms_now.lock().map(|r| r.clone()).unwrap_or_default();
+        let nicknames = self.nicks.snapshot();
+        let dm_contacts = friends::dm_contacts_from_rooms(&rooms, &nicknames);
+
+        let friend_ids = session.friends().await.unwrap_or_default();
+        let mut friend_candidates = Vec::with_capacity(friend_ids.len());
+        let mut friend_avatars = std::collections::HashMap::new();
+        for user in friend_ids {
+            let key = user.to_string();
+            let dm_room = rooms
+                .iter()
+                .filter(|r| r.is_dm && !r.invited && r.dm_user.as_ref() == Some(&user))
+                .max_by_key(|r| r.latest_ms);
+            let profile = if dm_room.is_none() {
+                session.profile(user.clone()).await.ok()
+            } else {
+                None
+            };
+            let name = if let Some(r) = dm_room {
+                morpheus_view_model::nicknames::shown_name(&nicknames, &key, &r.name)
+            } else {
+                friends::friend_row(
+                    &nicknames,
+                    &key,
+                    profile.as_ref().map(|p| (p.name.as_str(), p.status.as_deref())),
+                )
+                .name
+            };
+            if let Some(m) = profile.and_then(|p| p.avatar) {
+                friend_avatars.insert(key.clone(), m);
+            }
+            friend_candidates.push(PersonCandidate {
+                user_id: key,
+                name,
+                last_activity_ms: dm_room.map_or(0, |r| r.latest_ms),
+            });
+        }
+
+        let ranked_people = friends::people_suggestions(&friend_candidates, &dm_contacts, &[], &query);
+        let mut hits: Vec<SwitcherHit> = ranked_people
+            .into_iter()
+            .map(|person| {
+                let dm_room = rooms
+                    .iter()
+                    .filter(|r| {
+                        r.is_dm
+                            && !r.invited
+                            && r.dm_user.as_ref().map(|u| u.as_str()) == Some(person.user_id.as_str())
+                    })
+                    .max_by_key(|r| r.latest_ms);
+                let media = dm_room
+                    .and_then(|r| r.avatar.clone())
+                    .or_else(|| friend_avatars.remove(&person.user_id));
+                SwitcherHit {
+                    kind: SwitcherKind::Dm,
+                    id: dm_room.map_or_else(|| person.user_id.clone(), |r| r.id.to_string()),
+                    label: person.name,
+                    detail: morpheus_view_model::i18n::t("Direct message"),
+                    icon: String::new(),
+                    page: String::new(),
+                    anchor: String::new(),
+                    avatar_key: media.as_ref().map(|m| m.key().to_owned()),
+                    avatar: media.map(|m| MediaHandle::new(m, &session)),
+                }
+            })
+            .collect();
+
+        // The channels (not the DMs: those are people above), ranked and
+        // narrowed by the same place search the share picker always used.
+        for target in self.share_targets(query) {
+            if target.is_dm {
+                continue;
+            }
+            hits.push(SwitcherHit {
+                kind: SwitcherKind::Channel,
+                id: target.id,
+                label: target.name,
+                detail: target.server.unwrap_or_else(|| morpheus_view_model::i18n::t("Rooms")),
+                icon: String::new(),
+                page: String::new(),
+                anchor: String::new(),
+                avatar_key: target.avatar_key,
+                avatar: target.avatar,
+            });
+        }
+        hits
     }
 }

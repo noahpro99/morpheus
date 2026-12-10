@@ -153,10 +153,13 @@ impl RoomDialog {
         let mut roster = None;
         match &kind {
             RoomDialogKind::Invite(room) => {
+                let dm_contacts =
+                    crate::view_model::friends::dm_contacts_from_rooms(&rooms, nicknames);
                 let picker = cx.new(|cx| {
                     FriendPicker::new(
                         Some(session.clone()),
                         friends,
+                        dm_contacts,
                         nicknames.clone(),
                         "user",
                         "Search friends or enter @friend:matrix.org",
