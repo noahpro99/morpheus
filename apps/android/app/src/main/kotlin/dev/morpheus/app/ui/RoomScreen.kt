@@ -92,6 +92,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -308,6 +310,21 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             typingLine?.let {
                 Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
             }
+            replyingTo?.let { reply ->
+                ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, "reply-bar", t("Cancel reply"), "reply-cancel", { model.replyTo(null) }) {
+                    if (!isDm) {
+                        Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("reply-bar-avatar"), key = reply.senderAvatarKey, userId = reply.senderId)
+                        // The name keeps its size and may ellipsize itself: the quoted text, which takes what is left, can never push the close off the bar (#833).
+                        Text("${reply.senderName}: ", Modifier.testTag("reply-bar-name").widthIn(max = 120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text(summary(reply.body), Modifier.testTag("reply-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            editing?.let {
+                ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, "edit-bar", t("Cancel editing"), "edit-cancel", { model.edit(null) }) {
+                    Text(t("Editing your message"), Modifier.testTag("edit-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             // Messages that did not go stay here, to send again or drop (the text is not lost with the composer).
             val unsent by model.failed.collectAsState()
             for (item in unsent) {
@@ -340,24 +357,6 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                     staged = staged.map { if (it.id == file.id) Staged(it.id, it.name, it.mime, it.bytes, updated) else it }
                 },
                 onReceive = stage,
-                // The reply and edit bars (#833) belong to the field: under the floating name and directly over it (#823).
-                banner = {
-                    replyingTo?.let { reply ->
-                        ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, "reply-bar", t("Cancel reply"), "reply-cancel", { model.replyTo(null) }) {
-                            if (!isDm) {
-                                Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("reply-bar-avatar"), key = reply.senderAvatarKey, userId = reply.senderId)
-                                // The name keeps its size and may ellipsize itself: the quoted text, which takes what is left, can never push the close off the bar (#833).
-                                Text("${reply.senderName}: ", Modifier.testTag("reply-bar-name").widthIn(max = 120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-                            }
-                            Text(summary(reply.body), Modifier.testTag("reply-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    editing?.let {
-                        ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, "edit-bar", t("Cancel editing"), "edit-cancel", { model.edit(null) }) {
-                            Text(t("Editing your message"), Modifier.testTag("edit-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                },
             ) { text ->
                 // The text first, then each file; while a message is edited the files wait (the desktop's take_send).
                 if (text.isNotEmpty()) model.send(text)
@@ -1058,10 +1057,7 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
 private fun Composer(
     model: RoomModel, draftKey: String, editing: MessageItem?, focus: androidx.compose.ui.focus.FocusRequester,
     title: String?, dm: Boolean, encrypted: Boolean, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, onComposing: (Boolean) -> Unit, onEmpty: (Boolean) -> Unit, onAttach: () -> Unit,
-    staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit,
-    // The reply/edit bar (#833): directly over the field, under the floating name (#823).
-    banner: @Composable () -> Unit = {},
-    onSend: (String) -> Unit,
+    staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit, onSend: (String) -> Unit,
 ) {
     // What is typed is kept with its cursor or selected range for this chat or thread (#460), and comes back when it is opened again.
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("composer_composed") }
@@ -1123,28 +1119,15 @@ private fun Composer(
     val fill = ComposerColours.fill(scheme)
     val ink = ComposerColours.text(scheme)
     val hint = ComposerColours.hint(scheme)
-    // The chat's name leaves the box when it takes the focus (or holds text) and floats above it (#823): the cursor and the one
-    // line stay in the middle of the 56 dp box instead of being pushed down by a label inside it. Unfocused and empty it is the
-    // centred placeholder in the box, as before.
-    val floating = focused || text.isNotEmpty()
-    // The pill: a plus at its start, the text, the emoji button at its end. The attach button has 0 dp start padding
-    // so its 48 dp circle is centred at 32 dp from the screen edge (outer 8 dp + 24 dp), aligning vertically with the message avatar
-    // (12 dp + 20 dp) (#732). The emoji button at its end is inset by the concentric rule's R - r (#504, view_model::concentric through ffi).
-    val inset = remember { uniffi.morpheus_ffi.concentricEndCapInset(28f, Size.target.value).dp }
-    // The text's line, 64 dp from the screen's edge: the outer 8 dp, the attach button's inset and its 48 dp, then the text's 4 dp.
-    val textStart = Space.sm + inset + Size.target + Space.xs
-    if (floating) {
-        // The floating label sits above the pill, never inside it above the cursor (#823).
-        Row(Modifier.fillMaxWidth().padding(start = textStart, end = Space.sm)) {
-            ChatLabel(title, dm, encrypted, hint, room, server, floating = true)
-        }
-    }
-    banner()
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Space.sm, vertical = Space.sm),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
+        // The pill: a plus at its start, the text, the emoji button at its end. The attach button has 0 dp start padding
+        // so its 48 dp circle is centred at 32 dp from the screen edge (outer 8 dp + 24 dp), aligning vertically with the message avatar
+        // (12 dp + 20 dp) (#732). The emoji button at its end is inset by the concentric rule's R - r (#504, view_model::concentric through ffi).
+        val inset = remember { uniffi.morpheus_ffi.concentricEndCapInset(28f, Size.target.value).dp }
         val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val touches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val touching by touches.collectIsPressedAsState()
@@ -1173,16 +1156,25 @@ private fun Composer(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             onKeyboardAction = androidx.compose.foundation.text.input.KeyboardActionHandler { doSend() },
             decorator = androidx.compose.foundation.text.input.TextFieldDecorator { innerTextField ->
-                // A 56 dp box that centres its one line and the cursor vertically (#823); while the box is empty and unfocused
-                // the chat's name is the placeholder in it. The 4 dp start and end are the pill's inside.
-                Box(
-                    Modifier.heightIn(min = 56.dp).fillMaxWidth().padding(horizontal = Space.xs),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (!floating) ChatLabel(title, dm, encrypted, hint, room, server)
-                    // The line's own box (the text and cursor), centred in the 56 dp pill (#823).
-                    Box(Modifier.testTag("composer-line")) { innerTextField() }
-                }
+                @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+                TextFieldDefaults.DecorationBox(
+                    value = text,
+                    innerTextField = innerTextField,
+                    enabled = true,
+                    singleLine = false,
+                    visualTransformation = VisualTransformation.None,
+                    interactionSource = touches,
+                    label = { ChatLabel(title, dm, encrypted, hint, room, server) },
+                    shape = RoundedCornerShape(28.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
+                        focusedTextColor = ink, unfocusedTextColor = ink, cursorColor = scheme.primary,
+                        focusedPlaceholderColor = hint, unfocusedPlaceholderColor = hint, focusedLabelColor = hint, unfocusedLabelColor = hint,
+                        focusedLeadingIconColor = hint, unfocusedLeadingIconColor = hint, focusedTrailingIconColor = hint, unfocusedTrailingIconColor = hint,
+                    ),
+                    contentPadding = PaddingValues(start = Space.xs, end = Space.xs, top = 8.dp, bottom = 8.dp)
+                )
             }
         )
         androidx.compose.material3.IconButton(
@@ -1210,12 +1202,9 @@ private fun Composer(
     }
 }
 
-/**
- * The chat's name as the composer's label (#502, #692): a picture or server icon, a lock (open when not encrypted), then the
- * name. `floating` is the little label it becomes above the box when the box is focused (#823); resting it is the placeholder.
- */
+/** The chat's name as the composer's floating label (#502, #692): a picture or server icon, a lock (open when not encrypted), then the name. */
 @Composable
-internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Color, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, floating: Boolean = false) {
+internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Color, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?) {
     // (A node of its own: a text field merges what it holds into itself, except the parts that merge their own, so the tests and a screen reader find the name.)
     Row(
         Modifier
@@ -1241,13 +1230,7 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
                 Modifier.semantics(mergeDescendants = true) { }.testTag(if (encrypted) "room-title-lock" else "room-title-lock-open"), size = 16.dp, tint = tint,
             )
         }
-        Text(
-            title ?: t("Message"),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = if (floating) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodyLarge,
-            color = tint,
-        )
+        Text(title ?: t("Message"), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
