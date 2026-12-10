@@ -430,6 +430,7 @@ class TestBridge(private val app: Application) {
             })
         }
         // The ongoing call notification (#494): its action titles and importance; or fire the action with this title, as a tap in the shade would.
+        // #867: also its large icon and the call style's person avatar — each as (width, height, two pixels' ARGB) — for the picture they show.
         "call_notification" -> {
             val manager = app.getSystemService(android.app.NotificationManager::class.java)
             val n = manager.activeNotifications.firstOrNull { it.id == CallService.ID }?.notification ?: error("no call notification")
@@ -437,8 +438,28 @@ class TestBridge(private val app: Application) {
             request.optString("fire").takeIf { it.isNotEmpty() }?.let { want ->
                 (n.actions ?: emptyArray()).first { it.title.toString() == want }.actionIntent.send()
             }
+            fun read(icon: android.graphics.drawable.Icon?): JSONObject? = try {
+                val bitmap = (icon?.loadDrawable(app) as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                bitmap?.let {
+                    JSONObject().put("width", it.width).put("height", it.height)
+                        .put("center", it.getPixel(it.width / 2, it.height / 2).toLong())
+                        .put("corner", it.getPixel(1, 1).toLong())
+                }
+            } catch (_: Exception) {
+                null
+            }
+            @Suppress("DEPRECATION") val largeIcon =
+                if (android.os.Build.VERSION.SDK_INT >= 33) n.extras.getParcelable(android.app.Notification.EXTRA_LARGE_ICON, android.graphics.drawable.Icon::class.java)
+                else n.extras.getParcelable(android.app.Notification.EXTRA_LARGE_ICON)
+            @Suppress("DEPRECATION") val person =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    if (android.os.Build.VERSION.SDK_INT >= 33) n.extras.getParcelable(android.app.Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)
+                    else n.extras.getParcelable(android.app.Notification.EXTRA_CALL_PERSON)
+                } else null
             JSONObject().put("actions", JSONArray(titles)).put("importance", manager.getNotificationChannel(n.channelId).importance)
                 .put("big_content", n.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT) != null)
+                .put("large_icon", read(largeIcon) ?: JSONObject.NULL)
+                .put("person_icon", read(person?.icon) ?: JSONObject.NULL)
         }
         // The call sounds played so far (#439), by key; "clear" forgets them first.
         "call_sounds" -> {
