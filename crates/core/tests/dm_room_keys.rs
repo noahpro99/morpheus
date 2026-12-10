@@ -157,7 +157,17 @@ async fn login(core: &Core, hs: &str, user: &str) -> Session {
 }
 
 async fn send(session: &Session, room: &matrix_sdk::ruma::OwnedRoomId, body: &str) {
-    let opened = session.timeline(room.clone()).await.expect("timeline");
+    // A device just signed in learns of the room with its first sync.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let opened = loop {
+        match session.timeline(room.clone()).await {
+            Ok(opened) => break opened,
+            Err(e) => {
+                assert!(Instant::now() < deadline, "timeline: {e:?}");
+                sleep(Duration::from_millis(500)).await;
+            }
+        }
+    };
     opened.handle.send_text(body.to_owned()).await.expect("send");
     // Keep the timeline (and its send queue) alive until the message is out.
     sleep(Duration::from_secs(3)).await;
@@ -257,4 +267,34 @@ async fn an_element_device_added_while_the_sender_was_away_gets_the_keys() {
     let first = "first after reopening".to_owned();
     send(&sender, &room, &first).await;
     wait_for(&seen, std::slice::from_ref(&first)).await;
+}
+
+/// A phone signed in to an account whose DM already exists (made on another
+/// device of the sender), the peer having a Morpheus session and an Element-like one.
+#[tokio::test]
+async fn a_newly_signed_in_device_shares_keys_with_every_peer_device() {
+    let Some(hs) = hs() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let (sender_name, peer_name) = (
+        new_account(&hs, "dmsnd").await,
+        new_account(&hs, "dmpeer").await,
+    );
+    let peer_core = Core::with_session_store(fresh_dir("peer"), SessionStoreKind::File).expect("core");
+    let peer_morpheus = login(&peer_core, &hs, &peer_name).await;
+    let peer_id = peer_morpheus.user_id().expect("peer").to_owned();
+    let (_element, seen) = independent_device(&hs, &peer_name).await;
+
+    let old_core = Core::with_session_store(fresh_dir("old"), SessionStoreKind::File).expect("core");
+    let old = login(&old_core, &hs, &sender_name).await;
+    let room = old.dm_with(peer_id).await.expect("dm");
+    send(&old, &room, "from the old device").await;
+    wait_for(&seen, &["from the old device".to_owned()]).await;
+
+    let phone_core = Core::with_session_store(fresh_dir("phone"), SessionStoreKind::File).expect("core");
+    let phone = login(&phone_core, &hs, &sender_name).await;
+    let body = "from the new phone".to_owned();
+    send(&phone, &room, &body).await;
+    wait_for(&seen, std::slice::from_ref(&body)).await;
 }
