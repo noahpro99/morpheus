@@ -51,7 +51,7 @@ fun StateOrText(summary: String, state: StateLook?, avatar: @Composable () -> Un
 
 /** The shield on a message from a device nobody verified (#409): grey for a weak reason, red for a real problem; a tap opens the sheet that explains it (#866). */
 @Composable
-fun MessageShield(shield: ShieldItem, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun MessageShield(shield: ShieldItem, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val reason = reasonWords(shield.reason)
     GlyphIcon(
         dev.morpheus.app.R.drawable.ic_ms_shield,
