@@ -214,9 +214,14 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
         if (replyingTo != null) {
             androidx.compose.runtime.withFrameNanos { }
             runCatching { composerFocus.requestFocus() }
-            kotlinx.coroutines.delay(120)
-            replyKeyboard?.show()
-            androidx.core.view.ViewCompat.getWindowInsetsController(replyView)?.show(androidx.core.view.WindowInsetsCompat.Type.ime())
+            repeat(4) {
+                kotlinx.coroutines.delay(120)
+                val imeUp = androidx.core.view.ViewCompat.getRootWindowInsets(replyView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+                if (imeUp) return@LaunchedEffect
+                runCatching { composerFocus.requestFocus() }
+                replyKeyboard?.show()
+                androidx.core.view.ViewCompat.getWindowInsetsController(replyView)?.show(androidx.core.view.WindowInsetsCompat.Type.ime())
+            }
         }
     }
     androidx.activity.compose.BackHandler(enabled = thread != null && !covered) { thread = null }

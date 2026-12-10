@@ -1237,7 +1237,8 @@ object People {
     /** Ask for someone's name and picture, once (a lookup that fails is asked again a few times). The picture is the room member's when a room is named, as the senders' are. */
     fun want(userId: String, room: String? = null) {
         val app = morpheus ?: return
-        if (!asked.add(userId)) return
+        val key = if (room != null) "$room\u0000$userId" else userId
+        if (!asked.add(key)) return
         // The name and the picture are asked apart: one failing must not take the other with it.
         scope.launch {
             runCatching { names.value = names.value + (userId to app.displayName(userId)) }
@@ -1246,13 +1247,19 @@ object People {
             var tries = 0
             while (true) {
                 try {
-                    app.personAvatarIn(room ?: "", userId)?.let { avatars.value = avatars.value + (userId to it) }
-                    return@launch
+                    val got = app.personAvatarIn(room ?: "", userId)
+                    if (got != null) {
+                        avatars.value = avatars.value + (userId to got)
+                        return@launch
+                    }
+                    // A room member's picture may arrive in /sync right after their read receipt (#855): retry briefly when room-scoped.
+                    if (room == null || ++tries >= 5) return@launch
+                    kotlinx.coroutines.delay(1500L * tries)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     if (++tries >= 4) {
-                        asked.remove(userId)
+                        asked.remove(key)
                         return@launch
                     }
                     kotlinx.coroutines.delay(2000L * tries)

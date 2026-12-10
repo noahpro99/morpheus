@@ -315,9 +315,38 @@ class RoomModel(
 
     suspend fun members(): List<uniffi.morpheus_ffi.MemberRow> = timeline?.members().orEmpty()
 
+    private val _notifyMode = MutableStateFlow<String?>(null)
+    val notifyMode: StateFlow<String?> = _notifyMode.asStateFlow()
+    private var notifyVersion = 0L
+    private var notifyJob: kotlinx.coroutines.Job? = null
+
     suspend fun notifyMode(): String = try { timeline?.notifyMode() ?: "all" } catch (_: Exception) { "all" }
 
-    fun setNotifyMode(mode: String) = launchSafely { timeline?.setNotifyMode(mode) }
+    fun loadNotifyMode() {
+        val version = notifyVersion
+        scope.launch {
+            val active = notifyJob
+            active?.join()
+            if (notifyVersion == version && (active == null || _notifyMode.value == null)) {
+                _notifyMode.value = notifyMode()
+            }
+        }
+    }
+
+    fun setNotifyMode(mode: String) {
+        val version = ++notifyVersion
+        _notifyMode.value = mode
+        val previous = notifyJob
+        notifyJob = scope.launch {
+            previous?.join()
+            try {
+                timeline?.setNotifyMode(mode)
+            } catch (e: Exception) {
+                _error.value = e.sentence()
+                if (notifyVersion == version) _notifyMode.value = notifyMode()
+            }
+        }
+    }
 
     suspend fun profile(userId: String): uniffi.morpheus_ffi.ProfileCard? = timeline?.profile(userId)
 
