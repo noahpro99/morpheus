@@ -58,6 +58,14 @@ impl Shell {
                     this.card = None;
                     this.open_mod_view(user.clone(), shown, cx);
                 }
+                ProfileEvent::ManageAccount => {
+                    // Settings > My account: password, sessions, sign out, and
+                    // the homeserver's own account management page when it
+                    // advertises one (#808).
+                    this.card = None;
+                    this.open_settings(crate::view_model::keys::SettingsFocus::None, cx);
+                }
+                ProfileEvent::OwnProfileChanged => this.reload_own_profile(cx),
                 ProfileEvent::More(at) => {
                     let (user, own, blocked, mutual) = {
                         let card = card.read(cx);
