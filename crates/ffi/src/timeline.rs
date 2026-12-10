@@ -93,6 +93,8 @@ pub struct StateLook {
 pub struct ShieldItem {
     pub red: bool,
     pub reason: String,
+    /// The session (device) that encrypted the message, when known: the shield sheet names it (#866).
+    pub device: Option<String>,
 }
 
 fn rich_lines(blocks: &[morpheus_view_model::rich::Block], session: &Session) -> Vec<RichLine> {
@@ -485,7 +487,7 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
         is_event: matches!(message.kind, MessageKind::State(_)),
         lines: if matches!(message.kind, MessageKind::Text { .. } | MessageKind::Notice { .. } | MessageKind::Emote { .. }) { rich_lines(&row.blocks, session) } else { Vec::new() },
         state: matches!(message.kind, MessageKind::State(_)).then(|| state_look(message.state_kind)),
-        shield: message.shield.as_ref().map(|s| ShieldItem { red: s.red, reason: s.reason.clone() }),
+        shield: message.shield.as_ref().map(|s| ShieldItem { red: s.red, reason: s.reason.clone(), device: s.device.clone() }),
         call: message.call.as_ref().map(|c| CallItem {
             ended: c.ended,
             duration: c.duration.clone(),

@@ -1425,6 +1425,9 @@ fn uint_to_u32(value: matrix_sdk::ruma::UInt) -> Option<u32> {
 pub struct Shield {
     pub red: bool,
     pub reason: String,
+    /// The session (device) that encrypted the message, when the crypto layer
+    /// knows it; the UIs' shield sheet names it (#866).
+    pub device: Option<String>,
 }
 
 impl Shield {
@@ -1455,6 +1458,10 @@ impl Shield {
         Some(Self {
             red,
             reason: reason.to_owned(),
+            device: event
+                .encryption_info()
+                .and_then(|info| info.sender_device.as_ref())
+                .map(|device| device.to_string()),
         })
     }
 }
