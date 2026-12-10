@@ -43,6 +43,7 @@ pub enum RowState {
 pub struct FriendPicker {
     session: Option<Session>,
     friends: Vec<OwnedUserId>,
+    dm_contacts: Vec<friends::PersonCandidate>,
     nicknames: NickMap,
     input: Entity<TextInput>,
     filter: String,
@@ -65,6 +66,7 @@ impl FriendPicker {
     pub fn new(
         session: Option<Session>,
         friends: Vec<OwnedUserId>,
+        dm_contacts: Vec<friends::PersonCandidate>,
         nicknames: NickMap,
         input_name: &'static str,
         placeholder: &str,
@@ -81,6 +83,7 @@ impl FriendPicker {
         let mut this = Self {
             session,
             friends,
+            dm_contacts,
             nicknames,
             input,
             filter: String::new(),
@@ -153,12 +156,20 @@ impl FriendPicker {
         cx.notify();
     }
 
-    /// Asks for each friend's profile and picture, once.
+    /// Asks for each candidate's profile and picture, once.
     fn fetch(&mut self, cx: &mut Context<Self>) {
         let Some(session) = self.session.clone() else {
             return;
         };
-        for user_id in self.friends.clone() {
+        let mut users = self.friends.clone();
+        for dm in &self.dm_contacts {
+            if let Ok(uid) = dm.user_id.parse::<OwnedUserId>()
+                && !users.contains(&uid)
+            {
+                users.push(uid);
+            }
+        }
+        for user_id in users {
             let key = user_id.to_string();
             self.profiles.insert(key.clone(), None);
             let asking = session.profile(user_id);
@@ -282,23 +293,63 @@ impl FriendPicker {
 impl Render for FriendPicker {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let mut rows: Vec<AnyElement> = Vec::new();
-        let mut listed: Vec<OwnedUserId> = Vec::new();
-        for user in self.friends.clone() {
-            let key = user.to_string();
-            let profile = self.profiles.get(&key).and_then(|p| p.as_ref());
+        let mut listed: HashSet<String> = HashSet::new();
+
+        let friend_candidates: Vec<friends::PersonCandidate> = self
+            .friends
+            .iter()
+            .map(|user| {
+                let key = user.to_string();
+                let profile = self.profiles.get(&key).and_then(|p| p.as_ref());
+                let row = friends::friend_row(
+                    &self.nicknames,
+                    &key,
+                    profile.map(|p| (p.name.as_str(), p.status.as_deref())),
+                );
+                friends::PersonCandidate {
+                    user_id: key,
+                    name: row.name,
+                    last_activity_ms: 0,
+                }
+            })
+            .collect();
+        let dm_candidates: Vec<friends::PersonCandidate> = self
+            .dm_contacts
+            .iter()
+            .map(|dm| {
+                let profile = self.profiles.get(&dm.user_id).and_then(|p| p.as_ref());
+                let name = if let Some(p) = profile {
+                    friends::friend_row(&self.nicknames, &dm.user_id, Some((p.name.as_str(), p.status.as_deref()))).name
+                } else {
+                    dm.name.clone()
+                };
+                friends::PersonCandidate {
+                    user_id: dm.user_id.clone(),
+                    name,
+                    last_activity_ms: dm.last_activity_ms,
+                }
+            })
+            .collect();
+
+        for person in friends::people_suggestions(&friend_candidates, &dm_candidates, &[], &self.filter) {
+            if self.members.contains(&person.user_id) {
+                continue;
+            }
+            let Ok(user) = person.user_id.parse::<OwnedUserId>() else {
+                continue;
+            };
+            let profile = self.profiles.get(&person.user_id).and_then(|p| p.as_ref());
             let row = friends::friend_row(
                 &self.nicknames,
-                &key,
+                &person.user_id,
                 profile.map(|p| (p.name.as_str(), p.status.as_deref())),
             );
-            if !self.members.contains(&key) && friends::matches_filter(&row, &key, &self.filter) {
-                rows.push(self.row_el(&user, row, cx));
-                listed.push(user);
-            }
+            listed.insert(person.user_id);
+            rows.push(self.row_el(&user, row, cx));
         }
-        // A full Matrix ID typed that is not a friend: one more row.
+        // A full Matrix ID typed that is not already in the shown list: one more row.
         if let Ok(typed) = self.filter.trim().parse::<OwnedUserId>()
-            && (!self.friends.contains(&typed) || self.members.contains(typed.as_str()))
+            && (!listed.contains(typed.as_str()) || self.members.contains(typed.as_str()))
         {
             let row = FriendRow {
                 name: typed.to_string(),
@@ -317,7 +368,7 @@ impl Render for FriendPicker {
             .overflow_y_scroll()
             .children(rows)
             .when(empty, |d| {
-                let text = if self.friends.is_empty() {
+                let text = if self.friends.is_empty() && self.dm_contacts.is_empty() {
                     ts("No friends yet. Type a full Matrix ID like @name:server.")
                 } else {
                     ts("No friend matches. A full Matrix ID like @name:server works too.")

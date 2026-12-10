@@ -183,6 +183,70 @@ impl Morpheus {
         Ok(items)
     }
 
+    /// People to suggest in pickers (invite, call invite, etc.): friends first,
+    /// then DM contacts (deduplicated), ordered by recent DM activity then name,
+    /// filtered by `query` (shared `friends::people_suggestions`).
+    pub async fn people_suggestions(&self, query: String) -> Result<Vec<FriendItem>, FfiError> {
+        let session = self.session()?;
+        let nicknames = self.nicks.snapshot();
+        let rooms = self.rooms_now.lock().map(|r| r.clone()).unwrap_or_default();
+        let dm_contacts = friends::dm_contacts_from_rooms(&rooms, &nicknames);
+
+        let mut friend_candidates = Vec::new();
+        let mut profiles = std::collections::HashMap::new();
+        for user in session.friends().await? {
+            let profile = session.profile(user.clone()).await.ok();
+            let row = friends::friend_row(
+                &nicknames,
+                user.as_str(),
+                profile.as_ref().map(|p| (p.name.as_str(), p.status.as_deref())),
+            );
+            let key = user.to_string();
+            friend_candidates.push(friends::PersonCandidate {
+                user_id: key.clone(),
+                name: row.name.clone(),
+                last_activity_ms: 0,
+            });
+            profiles.insert(key, (row, profile.and_then(|p| p.avatar)));
+        }
+
+        let ranked = friends::people_suggestions(&friend_candidates, &dm_contacts, &[], &query);
+        let mut items = Vec::with_capacity(ranked.len());
+        for person in ranked {
+            if let Some((row, avatar)) = profiles.remove(&person.user_id) {
+                items.push(FriendItem {
+                    user_id: person.user_id,
+                    name: row.name,
+                    subtitle: row.subtitle,
+                    avatar: avatar.map(|m| MediaHandle::new(m, &session)),
+                });
+            } else {
+                let uid = OwnedUserId::try_from(person.user_id.as_str()).ok();
+                let profile = match uid {
+                    Some(u) => session.profile(u).await.ok(),
+                    None => None,
+                };
+                let row = friends::friend_row(
+                    &nicknames,
+                    &person.user_id,
+                    profile.as_ref().map(|p| (p.name.as_str(), p.status.as_deref())),
+                );
+                let dm_avatar = rooms
+                    .iter()
+                    .find(|r| r.is_dm && r.dm_user.as_ref().map(|u| u.as_str()) == Some(person.user_id.as_str()))
+                    .and_then(|r| r.avatar.clone());
+                let avatar = profile.and_then(|p| p.avatar).or(dm_avatar);
+                items.push(FriendItem {
+                    user_id: person.user_id,
+                    name: row.name,
+                    subtitle: row.subtitle,
+                    avatar: avatar.map(|m| MediaHandle::new(m, &session)),
+                });
+            }
+        }
+        Ok(items)
+    }
+
     /// Add or remove a friend.
     pub async fn set_friend(&self, user_id: String, friend: bool) -> Result<(), FfiError> {
         let session = self.session()?;

@@ -19,18 +19,22 @@ use morpheus_core::{
     MediaRef, MemberRole, OwnedRoomId, OwnedUserId, Profile, RoomSummary, Session,
 };
 
+use crate::crop_view::{Picked, crop_view, cropped_png, picked_from};
 use crate::hover_underline::{as_wide_as_its_text, underline_on_hover};
 use crate::{
     e2e::E2eExt as _,
     icons::icon,
     input::{Changed, Submit, TextInput},
     media::{self, Avatars, avatar},
+    settings::button,
     theme,
+    tooltip::TipExt as _,
     view_model::profile::{
         Area, CARD_W, card_max_height, mutual_heading, mutual_servers_label, place_card, role_tag,
         shared_servers,
     },
     view_model::room_dialogs::Note,
+    view_model::verification::Kind,
 };
 
 /// What a profile tells the shell.
@@ -44,6 +48,11 @@ pub enum ProfileEvent {
     More(Point<Pixels>),
     /// The shield button: this person's mod view.
     ModView(OwnedUserId),
+    /// "Manage account": the account's settings, where the server's account
+    /// management page (OAuth/MAS) is linked (#808).
+    ManageAccount,
+    /// Your own name or picture changed here: what shows it reads it again.
+    OwnProfileChanged,
     /// A name or Matrix ID was clicked: that text is to be copied.
     Copied(String),
 }
@@ -88,6 +97,13 @@ pub struct ProfileCard {
     /// Counts edits, so only the last one's timer saves.
     note_edits: u64,
     note_dirty: bool,
+    /// Your own profile: the display name being changed in place, the picture
+    /// picked for the avatar, and the call in flight (#808).
+    editing_name: bool,
+    name_input: Entity<TextInput>,
+    picked: Option<Picked>,
+    profile_busy: bool,
+    profile_note: Option<Note>,
     message: Entity<TextInput>,
     images: Avatars,
     focus: FocusHandle,
@@ -130,10 +146,21 @@ impl ProfileCard {
         });
         let report_reason =
             cx.new(|cx| TextInput::new("reason", "What is wrong?", false, "", cx).framed());
+        let name_input = cx.new(|cx| {
+            TextInput::new(
+                "displayname",
+                &crate::view_model::i18n::t("Display name"),
+                false,
+                "",
+                cx,
+            )
+            .framed()
+        });
         let subscriptions = vec![
             cx.subscribe(&report_reason, |this, _, _: &Submit, cx| {
                 this.send_report(cx)
             }),
+            cx.subscribe(&name_input, |this, _, _: &Submit, cx| this.save_name(cx)),
             cx.subscribe(&note, |this, _, _: &Changed, cx| this.note_changed(cx)),
             cx.subscribe(&message, |this, _, _: &Submit, cx| this.send_message(cx)),
         ];
@@ -161,6 +188,11 @@ impl ProfileCard {
             note_saved: false,
             note_edits: 0,
             note_dirty: false,
+            editing_name: false,
+            name_input,
+            picked: None,
+            profile_busy: false,
+            profile_note: None,
             message,
             images: Avatars::default(),
             focus: cx.focus_handle(),
@@ -469,7 +501,229 @@ impl ProfileCard {
 
     /// Escape, whoever has the focus: the card (or the full profile) closes, as its own X does.
     pub fn escape(&mut self, cx: &mut Context<Self>) {
+        // Your own profile's name edit or picture crop closes first, as the
+        // topmost thing open; a second Escape closes the profile (#808).
+        if self.editing_name {
+            self.cancel_name_edit(cx);
+            return;
+        }
+        if self.picked.is_some() {
+            self.picked = None;
+            cx.notify();
+            return;
+        }
         self.close(cx);
+    }
+
+    /// Starts editing your display name in place.
+    pub fn start_name_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.own || self.profile_busy {
+            return;
+        }
+        let name = self.name();
+        self.editing_name = true;
+        self.name_input.update(cx, |input, cx| {
+            input.set_value(&name, cx);
+            input.focus(window);
+        });
+        cx.notify();
+    }
+
+    /// Leaves the name as it was.
+    pub fn cancel_name_edit(&mut self, cx: &mut Context<Self>) {
+        self.editing_name = false;
+        let name = self.name();
+        self.name_input
+            .update(cx, |input, cx| input.set_value(&name, cx));
+        cx.notify();
+    }
+
+    /// Enter or Save under the name: it becomes your display name everywhere.
+    fn save_name(&mut self, cx: &mut Context<Self>) {
+        if !self.own || !self.editing_name || self.profile_busy {
+            return;
+        }
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        let name = self.name_input.read(cx).value().trim().to_owned();
+        self.editing_name = false;
+        self.profile_busy = true;
+        self.profile_note = None;
+        let saving = session.set_display_name(name.clone());
+        cx.spawn(async move |this, cx| {
+            let result = saving.await;
+            this.update(cx, |this, cx| {
+                this.profile_busy = false;
+                match result {
+                    Ok(()) => {
+                        if let Some(profile) = &mut this.profile {
+                            profile.name = name.clone();
+                        } else {
+                            let avatar = this.seen.as_ref().and_then(|(_, a)| a.clone());
+                            this.seen = Some((name.clone(), avatar));
+                        }
+                        this.profile_note = Some(Note::ok(ts("Saved.")));
+                        this.reload_profile(cx);
+                        cx.emit(ProfileEvent::OwnProfileChanged);
+                    }
+                    Err(err) => this.profile_note = Some(Note::error(err.to_string())),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Picks the file for your new picture: the system's picker, or in tests
+    /// the file `MORPHEUS_E2E_PICK` names (they cannot drive the dialog).
+    fn pick_picture(&mut self, cx: &mut Context<Self>) {
+        if !self.own || self.profile_busy {
+            return;
+        }
+        #[cfg(feature = "e2e")]
+        if let Ok(path) = std::env::var("MORPHEUS_E2E_PICK") {
+            self.picture_picked(std::path::PathBuf::from(path), cx);
+            return;
+        }
+        let picking = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(ts("Choose a picture").into()),
+            filters: crate::view_model::room_dialogs::picture_filters(),
+        });
+        cx.spawn(async move |this, cx| {
+            let Ok(Ok(Some(paths))) = picking.await else {
+                return;
+            };
+            let Some(path) = paths.into_iter().next() else {
+                return;
+            };
+            this.update(cx, |this, cx| this.picture_picked(path, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// Shows the picked file as a preview; nothing changes until "Set as avatar".
+    fn picture_picked(&mut self, path: std::path::PathBuf, cx: &mut Context<Self>) {
+        match std::fs::read(&path).ok().and_then(picked_from) {
+            Some(picked) => {
+                self.picked = Some(picked);
+                self.profile_note = None;
+            }
+            None => {
+                self.picked = None;
+                self.profile_note = Some(Note::error(t(
+                    "That file is not a picture Morpheus can show.",
+                )));
+            }
+        }
+        cx.notify();
+    }
+
+    /// "Set as avatar": cuts the picked picture to a circle's square and uploads it.
+    fn set_picture(&mut self, cx: &mut Context<Self>) {
+        if !self.own || self.profile_busy {
+            return;
+        }
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        let Some(picked) = self.picked.take() else {
+            return;
+        };
+        let rect = picked.crop.source_rect();
+        let bytes = picked.image.bytes.clone();
+        let cut = cx.background_spawn(async move {
+            cropped_png(&bytes, rect, crate::view_model::crop::OUTPUT_SIDE)
+        });
+        self.profile_busy = true;
+        self.profile_note = None;
+        cx.spawn(async move |this, cx| {
+            let result = async {
+                let png = cut.await?;
+                let path = std::env::temp_dir().join(format!(
+                    "morpheus-avatar-{}-{}.png",
+                    std::process::id(),
+                    rect.x ^ rect.y
+                ));
+                std::fs::write(&path, png).map_err(|err| err.to_string())?;
+                let done = session.set_avatar(path.clone()).await;
+                let _ = std::fs::remove_file(&path);
+                done.map_err(|err| err.to_string())
+            }
+            .await;
+            this.update(cx, |this, cx| {
+                this.profile_busy = false;
+                match result {
+                    Ok(()) => {
+                        this.profile_note = Some(Note::ok(ts("Picture updated.")));
+                        this.reload_profile(cx);
+                        cx.emit(ProfileEvent::OwnProfileChanged);
+                    }
+                    Err(err) => this.profile_note = Some(Note::error(err)),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Removes your picture: your name's letter shows everywhere again.
+    fn remove_picture(&mut self, cx: &mut Context<Self>) {
+        if !self.own || self.profile_busy {
+            return;
+        }
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        self.picked = None;
+        self.profile_busy = true;
+        self.profile_note = None;
+        let removing = session.remove_avatar();
+        cx.spawn(async move |this, cx| {
+            let result = removing.await;
+            this.update(cx, |this, cx| {
+                this.profile_busy = false;
+                match result {
+                    Ok(()) => {
+                        this.profile_note = Some(Note::ok(ts("Picture removed.")));
+                        this.reload_profile(cx);
+                        cx.emit(ProfileEvent::OwnProfileChanged);
+                    }
+                    Err(err) => this.profile_note = Some(Note::error(err.to_string())),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Reads your profile again after a change, so this profile shows it at once.
+    fn reload_profile(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        let profile = session.profile(self.user.clone());
+        cx.spawn(async move |this, cx| {
+            if let Ok(profile) = profile.await {
+                this.update(cx, |this, cx| {
+                    this.profile = Some(profile);
+                    this.loaded = true;
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
     }
 
     fn close(&mut self, cx: &mut Context<Self>) {
@@ -826,6 +1080,134 @@ impl Render for ProfileCard {
 }
 
 impl ProfileCard {
+    /// Your own profile's controls on the full profile (#808): change the
+    /// name and picture in place, and open the account's settings. Other
+    /// people's profiles show none of it.
+    fn own_controls(&self, cx: &mut Context<Self>) -> AnyElement {
+        let busy = self.profile_busy;
+        let mut col = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.0))
+            .w_full()
+            .mt(px(8.0));
+        if let Some(picked) = &self.picked {
+            let crop = crop_view(
+                picked,
+                |this: &mut ProfileCard| this.picked.as_mut(),
+                cx,
+            );
+            let set = button("set-picture", "Set as avatar", Kind::Primary, "primary set-picture")
+                .when(busy, |d| d.opacity(0.5))
+                .child(icon("check", 14.0))
+                .child(t("Set as avatar"))
+                .on_click(cx.listener(|this, _, _, cx| this.set_picture(cx)))
+                .e2e("button", "primary set-picture")
+                .text(t("Set as avatar"));
+            let cancel = button(
+                "cancel-picture",
+                "Cancel",
+                Kind::Secondary,
+                "secondary cancel-picture",
+            )
+            .child(icon("x", 14.0).text_color(rgb(theme::text())))
+            .child(t("Cancel"))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.picked = None;
+                cx.notify();
+            }))
+            .e2e("button", "secondary cancel-picture")
+            .text(t("Cancel"));
+            col = col.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .gap(px(12.0))
+                    .child(crop)
+                    .child(div().flex().items_center().gap(px(8.0)).child(set).child(cancel)),
+            );
+        } else {
+            let change = button(
+                "change-picture",
+                "Change picture",
+                Kind::Secondary,
+                "secondary change-picture",
+            )
+            .when(busy, |d| d.opacity(0.5))
+            .child(icon("pencil", 14.0).text_color(rgb(theme::text())))
+            .child(t("Change picture"))
+            .on_click(cx.listener(|this, _, _, cx| this.pick_picture(cx)))
+            .e2e("button", "secondary change-picture")
+            .text(t("Change picture"));
+            let mut row = div().flex().items_center().gap(px(10.0)).child(change);
+            if self.picture_media().is_some() {
+                row = row.child(
+                    div()
+                        .id("remove-picture")
+                        .cursor_pointer()
+                        .text_size(px(0.85 * theme::REM))
+                        .text_color(rgb(theme::text_muted()))
+                        .hover(|s| s.text_color(rgb(theme::danger())).underline())
+                        .child(t("Remove picture"))
+                        .on_click(cx.listener(|this, _, _, cx| this.remove_picture(cx)))
+                        .e2e("button", "remove-picture")
+                        .text(t("Remove picture")),
+                );
+            }
+            col = col.child(row);
+        }
+        let manage_tip = t(
+            "Opens your account settings to change your password, email, and authentication.",
+        );
+        col = col.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .child(
+                    button(
+                        "manage-account",
+                        "Manage account",
+                        Kind::Secondary,
+                        "secondary manage-account",
+                    )
+                    .flex_none()
+                    .child(icon("link", 16.0).text_color(rgb(theme::text())))
+                    .child(t("Manage account"))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ProfileEvent::ManageAccount)))
+                    .e2e("button", "secondary manage-account")
+                    .text(t("Manage account")),
+                )
+                .child(
+                    div()
+                        .id("manage-account-tip")
+                        .flex()
+                        .items_center()
+                        .cursor_default()
+                        .child(icon("info", 14.0).text_color(rgb(theme::text_muted())))
+                        .tip(manage_tip.clone())
+                        .e2e("span", "info-icon")
+                        .attr("title", manage_tip),
+                ),
+        );
+        if let Some(note) = &self.profile_note {
+            let (text, colour, class) = match note {
+                Note::Ok(text) => (text.clone(), theme::ok(), "ok"),
+                Note::Error(text) => (text.clone(), theme::danger(), "error"),
+            };
+            col = col.child(
+                div()
+                    .text_size(px(0.85 * theme::REM))
+                    .text_color(rgb(colour))
+                    .child(text.clone())
+                    .e2e("p", class)
+                    .text(text),
+            );
+        }
+        col.e2e("div", "own-profile-edit").into_any_element()
+    }
+
     /// The inline form under the card: why you report them.
     fn report_form(&self, cx: &mut Context<Self>) -> AnyElement {
         let note = self.report_note.as_ref().map(|note| match note {
@@ -940,36 +1322,131 @@ impl ProfileCard {
             .gap(px(4.0))
             .px(px(20.0))
             .pb(px(20.0))
-            .child(
-                div()
-                    .mt(px(-40.0))
-                    .rounded_full()
-                    .border_color(theme::solid_sidebar())
-                    .border_4()
-                    .child(avatar(picture, &name, 80.0, None)),
-            )
+            .child({
+                let picture = picture.clone();
+                if self.own {
+                    // Your own picture: clicking it picks a new one (#808).
+                    div()
+                        .id("full-profile-avatar")
+                        .mt(px(-40.0))
+                        .rounded_full()
+                        .border_color(theme::solid_sidebar())
+                        .border_4()
+                        .relative()
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_picture(cx)))
+                        .child(avatar(picture, &name, 80.0, None))
+                        .child(
+                            div()
+                                .absolute()
+                                .bottom_0()
+                                .right_0()
+                                .size(px(24.0))
+                                .rounded_full()
+                                .bg(rgb(theme::accent_solid()))
+                                .text_color(rgb(theme::on_accent_solid()))
+                                .border_2()
+                                .border_color(theme::solid_sidebar())
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(icon("pencil", 14.0)),
+                        )
+                        .e2e("div", "full-profile-avatar pick-picture")
+                        .attr("title", t("Change picture"))
+                        .into_any_element()
+                } else {
+                    div()
+                        .mt(px(-40.0))
+                        .rounded_full()
+                        .border_color(theme::solid_sidebar())
+                        .border_4()
+                        .child(avatar(picture, &name, 80.0, None))
+                        .e2e("div", "full-profile-avatar")
+                        .into_any_element()
+                }
+            })
             .child({
                 let copy_name = name.clone();
-                underline_on_hover(
-                    as_wide_as_its_text(
-                        div()
-                            .id("full-profile-name")
-                            .mt(px(8.0))
-                            .text_size(px(1.25 * theme::REM))
-                            .font_weight(FontWeight::BOLD)
-                            .child(name.clone())
-                            .cursor_pointer()
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                cx.emit(ProfileEvent::Copied(copy_name.clone()))
-                            })),
-                    ),
-                    "full-profile-name",
-                    theme::text_muted(),
-                    2.0,
-                )
-                .e2e("h2", "profile-name")
-                .attr("cursor", "pointer")
-                .text(name.clone())
+                let mut row = div().flex().items_center().gap(px(8.0)).mt(px(8.0));
+                if self.own && self.editing_name {
+                    let busy = self.profile_busy;
+                    let save = button(
+                        "save-name",
+                        "Save",
+                        Kind::Primary,
+                        "primary save-name",
+                    )
+                    .when(busy, |d| d.opacity(0.6))
+                    .child(icon("check", 14.0))
+                    .child(ts("Save"))
+                    .on_click(cx.listener(|this, _, _, cx| this.save_name(cx)))
+                    .e2e("button", "primary save-name")
+                    .text(ts("Save"));
+                    let cancel = button(
+                        "cancel-name",
+                        "Cancel",
+                        Kind::Secondary,
+                        "secondary cancel-name",
+                    )
+                    .child(icon("x", 14.0).text_color(rgb(theme::text())))
+                    .child(ts("Cancel"))
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel_name_edit(cx)))
+                    .e2e("button", "secondary cancel-name")
+                    .text(ts("Cancel"));
+                    row = row
+                        .child(div().w(px(200.0)).child(self.name_input.clone()))
+                        .child(save)
+                        .child(cancel);
+                } else {
+                    row = row.child(
+                        underline_on_hover(
+                            as_wide_as_its_text(
+                                div()
+                                    .id("full-profile-name")
+                                    .text_size(px(1.25 * theme::REM))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(name.clone())
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.emit(ProfileEvent::Copied(copy_name.clone()))
+                                    })),
+                            ),
+                            "full-profile-name",
+                            theme::text_muted(),
+                            2.0,
+                        )
+                        .e2e("h2", "profile-name")
+                        .attr("cursor", "pointer")
+                        .text(name.clone()),
+                    );
+                    if self.own {
+                        row = row.child(
+                            div()
+                                .id("edit-name")
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .p(px(4.0))
+                                .rounded(px(theme::RADIUS_SM))
+                                .cursor_pointer()
+                                .text_color(rgb(theme::text_muted()))
+                                .hover(|s| {
+                                    s.text_color(rgb(theme::text()))
+                                        .bg(rgba(theme::bg_hover()))
+                                })
+                                .child(icon("pencil", 14.0))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.start_name_edit(window, cx);
+                                }))
+                                .tip(t("Edit display name"))
+                                .e2e("button", "edit-name-button")
+                                .attr("title", t("Edit display name"))
+                                .text(t("Edit display name")),
+                        );
+                    }
+                }
+                row
             })
             .child(
                 underline_on_hover(
@@ -1000,6 +1477,7 @@ impl ProfileCard {
         }
         if self.own {
             body = body.child(tag(ts("This is you"), false));
+            body = body.child(self.own_controls(cx));
         }
         if !self.own {
             let servers = shared_servers(&self.servers, &self.mutual);
@@ -1075,7 +1553,7 @@ impl ProfileCard {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 if event.keystroke.key == "escape" {
-                    this.close(cx);
+                    this.escape(cx);
                 }
             }))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())

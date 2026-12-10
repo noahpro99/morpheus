@@ -2,8 +2,11 @@ package dev.morpheus.app.shots
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -202,13 +205,17 @@ class ScreenShots(private val light: Boolean) {
         }
     }
 
-    /** The channel list panel (#536): rounded at the bottom left too, and the bottom row's highlight reaches the panel's bottom edge, its corners the panel's. */
+    /** The lists screen's join (#536, #862): the channel list and the strip below it are one surface, and the rail's own bottom-left corner is the curve where they meet it (the panel's bottom corner is square). */
     @Test
     fun channel_panel() = shoot("channel-panel") {
-        Box(Modifier.fillMaxSize().background(Palette.Background).padding(end = 72.dp)) {
-            Column(Modifier.fillMaxSize().clip(dev.morpheus.app.ui.channelPanelShape).background(Palette.Surface), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
+        Row(Modifier.fillMaxSize().background(Palette.Background)) {
+            Column(Modifier.weight(1f).fillMaxHeight().clip(dev.morpheus.app.ui.channelPanelShape).background(Palette.Surface), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Bottom) {
                 RoomRow(room("general", unread = 3UL), selected = false, onOpen = {}, onMenu = {}, callName = { it })
                 RoomRow(room("random"), selected = true, onOpen = {}, onMenu = {}, callName = { it })
+            }
+            // The rail on the right, as the default layout has it: its fill curves away at the bottom-left and the list's surface shows behind.
+            Box(Modifier.width(80.dp).fillMaxHeight().background(Palette.Surface)) {
+                Box(Modifier.fillMaxSize().clip(dev.morpheus.app.ui.railShape(false)).background(Palette.Background))
             }
         }
     }

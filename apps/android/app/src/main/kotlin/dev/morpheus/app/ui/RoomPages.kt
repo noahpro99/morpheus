@@ -122,12 +122,12 @@ private fun InvitePage(app: AppModel, page: PageRequest) {
     var ok by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    var friends by remember { mutableStateOf<List<uniffi.morpheus_ffi.FriendItem>?>(null) }
+    var suggestions by remember { mutableStateOf<List<uniffi.morpheus_ffi.FriendItem>?>(null) }
     var invited by remember { mutableStateOf(setOf<String>()) }
     var copied by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val link = remember(page.roomId) { try { app.morpheus.roomInviteLink(page.roomId) } catch (_: Exception) { "" } }
-    LaunchedEffect(Unit) { friends = try { app.morpheus.friends() } catch (_: Exception) { emptyList() } }
+    LaunchedEffect(typed) { suggestions = try { app.morpheus.peopleSuggestions(typed) } catch (_: Exception) { emptyList() } }
     PageFrame(app, "Invite people", "page-invite") {
         Text(t("Enter a full Matrix ID like @name:server"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().testTag("invite-input"), singleLine = true, placeholder = { Text("@name:server") })
@@ -142,10 +142,9 @@ private fun InvitePage(app: AppModel, page: PageRequest) {
                 OutlinedButton({ clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); dev.morpheus.app.AppState.lastCopy = link; copied = true }, Modifier.testTag("copy-invite-link")) { Text(t(if (copied) "Copied" else "Copy link")) }
             }
         }
-        // The box is also a filter over the friends (the desktop's picker); with none, it says so.
-        val pick = friends?.filter { typed.isBlank() || it.name.contains(typed.trim(), ignoreCase = true) || it.userId.contains(typed.trim(), ignoreCase = true) }
-        if (friends != null && friends.isNullOrEmpty()) Text(t("No friends yet. Type a full Matrix ID like @name:server."), Modifier.testTag("invite-no-friends"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
-        if (!pick.isNullOrEmpty()) SectionHeader(t("Friends"))
+        // Suggestions (friends first, then DM contacts) ranked and filtered by the shared view-model helper.
+        val pick = suggestions
+        if (pick != null && pick.isEmpty() && typed.isBlank()) Text(t("No friends yet. Type a full Matrix ID like @name:server."), Modifier.testTag("invite-no-friends"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
         for (friend in pick.orEmpty()) {
             Row(Modifier.fillMaxWidth().testTag("invite-friend-${friend.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Avatar(friend.avatar, friend.name, Size.avatar)
