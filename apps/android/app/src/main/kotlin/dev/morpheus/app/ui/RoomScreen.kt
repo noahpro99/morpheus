@@ -665,13 +665,29 @@ private fun Timeline(
             Modifier.align(Alignment.BottomEnd).padding(end = Space.sm, bottom = controlsInset),
         ) {
             androidx.compose.material3.SmallFloatingActionButton(
-                { scope.launch { state.animateScrollToItem(0) } },
+                { scope.launch { state.jumpToPresent(density) } },
                 Modifier.size(Size.target).semantics { contentDescription = t("Jump to present") }.testTag("jump-present"),
                 shape = androidx.compose.foundation.shape.CircleShape,
             ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, size = 24.dp) }
         }
     }
     }
+}
+
+/**
+ * #864: to the newest message in one motion. A long way up, Compose's animateScrollToItem animates in bursts of at most
+ * 2500 dp and teleports 100 rows at a time, which reads as a pause halfway and then a jump to another part of the
+ * history. Snap to a couple of screens above the newest first, then animate the rest: one motion, well inside the
+ * distance the framework animates in a single run.
+ */
+private suspend fun androidx.compose.foundation.lazy.LazyListState.jumpToPresent(density: Float) {
+    val visible = layoutInfo.visibleItemsInfo
+    // The distance to the newest in px, as Compose's own animateScrollToItem estimates it: the rows in view say how tall a row is.
+    val average = if (visible.isEmpty()) 0 else visible.sumOf { it.size } / visible.size
+    if (average <= 0) { scrollToItem(0); return }
+    val distance = average.toFloat() * firstVisibleItemIndex + firstVisibleItemScrollOffset
+    if (distance > 2500f * density) scrollToItem((1400f * density / average).toInt().coerceAtMost(firstVisibleItemIndex))
+    animateScrollToItem(0)
 }
 
 private fun rowKey(row: TimelineRow): String = when (row) {
