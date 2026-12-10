@@ -516,6 +516,21 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     fun switcherSearch(query: String): List<uniffi.morpheus_ffi.SwitcherHit> =
         morpheus.switcherSearch(query, recentRooms(), _room.value?.id, false)
 
+    suspend fun shareSearch(query: String): List<uniffi.morpheus_ffi.SwitcherHit> =
+        morpheus.shareSearch(query)
+
+    fun startDmForShare(userId: String, onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val roomId = morpheus.startDm(userId)
+                onReady(roomId)
+                openRoomWhenKnown(roomId)
+            } catch (e: Exception) {
+                _error.value = e.sentence()
+            }
+        }
+    }
+
     /** The rooms opened last, newest first (kept across launches). */
     private fun recentRooms(): List<String> = kept?.getString("recent-rooms", null).orEmpty().split('\n').filter { it.isNotEmpty() }
 

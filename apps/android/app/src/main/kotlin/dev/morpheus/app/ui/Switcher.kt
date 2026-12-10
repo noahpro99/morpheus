@@ -49,7 +49,7 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier, settings: Boolean 
     var query by remember { mutableStateOf("") }
     val sidebar by model.sidebar.collectAsState()
     var hits by remember { mutableStateOf(emptyList<uniffi.morpheus_ffi.SwitcherHit>()) }
-    LaunchedEffect(query, sidebar) { hits = withContext(Dispatchers.Default) { if (settings) model.settingsSearch(query) else if (share) model.switcherSearch(query).filter { it.kind == SwitcherKind.CHANNEL || it.kind == SwitcherKind.DM } else model.switcherSearch(query) } }
+    LaunchedEffect(query, sidebar) { hits = withContext(Dispatchers.Default) { if (settings) model.settingsSearch(query) else if (share) model.shareSearch(query) else model.switcherSearch(query) } }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {

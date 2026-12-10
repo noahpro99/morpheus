@@ -49,6 +49,7 @@ impl CallInvite {
         name: String,
         direct: bool,
         friends: Vec<OwnedUserId>,
+        dm_contacts: Vec<crate::view_model::friends::PersonCandidate>,
         nicknames: NickMap,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -56,6 +57,7 @@ impl CallInvite {
             FriendPicker::new(
                 Some(session.clone()),
                 friends,
+                dm_contacts,
                 nicknames,
                 "friend-filter",
                 "Search friends or enter @friend:matrix.org",
@@ -187,8 +189,9 @@ impl crate::shell::Shell {
             .map(|r| (r.name.clone(), r.is_dm))
             .unwrap_or_default();
         let (friends, nicknames) = (self.friends.clone(), self.nicknames.clone());
+        let dm_contacts = crate::view_model::friends::dm_contacts_from_rooms(&self.rooms, &nicknames);
         let dialog =
-            cx.new(|cx| CallInvite::new(session, room, name, direct, friends, nicknames, cx));
+            cx.new(|cx| CallInvite::new(session, room, name, direct, friends, dm_contacts, nicknames, cx));
         cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_close(cx))
             .detach();
         self.dialog_open(crate::dialogs::Dialog::CallInvite(dialog), cx);
