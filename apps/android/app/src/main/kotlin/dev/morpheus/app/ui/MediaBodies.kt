@@ -1,5 +1,6 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.material3.Surface
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable

@@ -1,5 +1,6 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Rect

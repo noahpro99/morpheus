@@ -1,5 +1,6 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.material3.IconButton
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -540,7 +541,6 @@ private fun CallControls(
                     expandAnim.animateTo(target, Motion.slide())
                 }
             },
-            onClickLabel = if (expandAnim.value > 0.5f) t("Minimise") else t("More"),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(24.dp)
@@ -1061,13 +1061,14 @@ internal fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: St
         }
     }
     val scheme = MaterialTheme.colorScheme
+    val raised = scheme.surfaceContainerHigh
     val fallback = remember(name, scheme) {
         val c = colourOf(name, scheme)
         val r = (c.red * 255f).toInt().toByte()
         val g = (c.green * 255f).toInt().toByte()
         val b = (c.blue * 255f).toInt().toByte()
         val darkened = uniffi.morpheus_ffi.callCardColour(byteArrayOf(r, g, b, 255.toByte()))
-        if (darkened != null) opaqueColour(darkened) else MaterialTheme.colorScheme.surfaceContainerHigh
+        if (darkened != null) opaqueColour(darkened) else raised
     }
     return colour ?: fallback
 }

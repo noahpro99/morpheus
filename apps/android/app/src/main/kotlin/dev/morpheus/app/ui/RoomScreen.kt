@@ -833,12 +833,13 @@ private fun MessageRow(
                 }
             }
             message.replyTo?.let { reply ->
+                val replyAccent = MaterialTheme.colorScheme.primary
                 Surface(
                     onClick = { model.jumpTo(reply.eventId) },
                     modifier = Modifier
                         .padding(top = 4.dp, bottom = 4.dp)
                         .clip(RoundedCornerShape(Radius.sm))
-                        .drawBehind { drawRect(MaterialTheme.colorScheme.primary, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
+                        .drawBehind { drawRect(replyAccent, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
                         .testTag("msg-reply"),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {

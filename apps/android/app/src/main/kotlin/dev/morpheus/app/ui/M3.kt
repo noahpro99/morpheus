@@ -1,5 +1,6 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.material3.Surface
 import android.app.Dialog
 import android.content.ContextWrapper
 import android.view.MotionEvent
@@ -1006,7 +1007,7 @@ fun SurfaceBox(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
     contentAlignment: Alignment = Alignment.TopStart,
-    shape: Shape = androidx.compose.foundation.shape.RectangleShape,
+    shape: Shape = androidx.compose.ui.graphics.RectangleShape,
     border: androidx.compose.foundation.BorderStroke? = null,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) = Surface(modifier, shape = shape, color = color, border = border) { Box(Modifier.fillMaxSize(), contentAlignment = contentAlignment, content = content) }

@@ -1,5 +1,6 @@
 package dev.morpheus.app.ui
 
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +64,10 @@ fun LinkedText(
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val labelSmallSize = MaterialTheme.typography.labelSmall.fontSize
-    val rich = remember(lines, scheme, labelSmallSize) { if (lines.isEmpty()) null else richOf(lines, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onSurfaceVariant, faintSize = labelSmallSize) }
+    val muted = scheme.onSurfaceVariant
+    val raised = scheme.surfaceContainerHigh
+    val accent = scheme.primary
+    val rich = remember(lines, scheme, labelSmallSize) { if (lines.isEmpty()) null else richOf(lines, muted, raised, accent, muted, faintSize = labelSmallSize) }
     val segments = when (body) {
         is MessageBody.Text -> body.segments
         is MessageBody.Notice -> body.segments
@@ -71,7 +75,7 @@ fun LinkedText(
         else -> emptyList()
     }
     var revealedSpoilers by androidx.compose.runtime.saveable.rememberSaveable(body.hashCode()) { mutableStateOf(setOf<Int>()) }
-    val editedStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f), fontSize = labelSmallSize)
+    val editedStyle = SpanStyle(color = muted.copy(alpha = 0.75f), fontSize = labelSmallSize)
     val text = rich?.text ?: remember(body, edited, revealedSpoilers) {
         buildAnnotatedString {
             var idx = 0
@@ -80,14 +84,14 @@ fun LinkedText(
                     val revealed = idx in revealedSpoilers
                     pushStringAnnotation(SPOILER, idx.toString())
                     if (!revealed) {
-                        withStyle(SpanStyle(background = MaterialTheme.colorScheme.surfaceContainerHigh, color = MaterialTheme.colorScheme.surfaceContainerHigh)) { append(segment.text) }
+                        withStyle(SpanStyle(background = raised, color = raised)) { append(segment.text) }
                     } else {
-                        withStyle(SpanStyle(background = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f))) { append(segment.text) }
+                        withStyle(SpanStyle(background = raised.copy(alpha = 0.5f))) { append(segment.text) }
                     }
                     pop()
                 } else if (segment.url != null) {
                     pushStringAnnotation(LINK, segment.url!!)
-                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline)) { append(segment.text) }
+                    withStyle(SpanStyle(color = accent, textDecoration = TextDecoration.Underline)) { append(segment.text) }
                     pop()
                 } else {
                     append(segment.text)
