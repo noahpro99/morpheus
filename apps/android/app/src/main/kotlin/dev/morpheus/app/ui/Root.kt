@@ -183,7 +183,9 @@ private fun RootContent(model: AppModel) {
                             // it owns Back — a room left open under it (the session restored one, say) must not take the press (#843).
                             val pushed = settingsOpen || reorderOpen || newOpen || inboxOpen || (securityOpen && shown != null)
                             if (listsDrawn) {
-                                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onGloballyPositioned { dev.morpheus.app.AppState.slide(0, it.positionInWindow().x) }) {
+                                // #863: the lists' own surface is the whole signed-in screen's backdrop, up to and under the transparent
+                                // status bar: a bar's row over the lists is the lists' colour, never the darker rail colour.
+                                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).onGloballyPositioned { dev.morpheus.app.AppState.slide(0, it.positionInWindow().x) }) {
                                     // The pushed screens stay over the signed-in screen, which stays composed under them (#657): swiping back or Back
                                     // reveals it already sitting still, without re-animating You or resetting list scroll.
                                     Box(
