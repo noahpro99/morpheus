@@ -59,7 +59,7 @@ import uniffi.morpheus_ffi.RoomItem
 fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onClose: () -> Unit) {
     BackHandler { onClose() }
     var members by remember { mutableStateOf<List<MemberRow>?>(null) }
-    var mode by remember { mutableStateOf<String?>(null) }
+    val mode by model.notifyMode.collectAsState()
     var problem by remember { mutableStateOf<String?>(null) }
     var sure by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -71,7 +71,7 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
             problem = e.sentence()
         }
     }
-    LaunchedEffect(Unit) { mode = model.notifyMode() }
+    LaunchedEffect(Unit) { model.loadNotifyMode() }
 
     Box(Modifier.fillMaxSize().testTag("room-info")) {
         LaunchedEffect(problem) { problem?.let { Toasts.say(it, "info-error", long = true) } }
@@ -115,7 +115,6 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
                             SettingsGroup(t("Notifications"), "info-notify") {
                                 for ((key, words) in listOf("all" to "All messages", "mentions" to "Only mentions", "mute" to "Muted")) {
                                     ChoiceRow(t(words), mode == key, "room-notify-$key") {
-                                        mode = key
                                         model.setNotifyMode(key)
                                     }
                                 }
