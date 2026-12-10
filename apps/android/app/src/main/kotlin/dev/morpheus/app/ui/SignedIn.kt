@@ -474,16 +474,23 @@ private fun Rail(
     var openFolders by remember { mutableStateOf(setOf<String>()) }
     val entries = railEntries(scopes, rows, openFolders, selected)
     var opened by remember { mutableStateOf(false) }
-    BoxWithConstraints(Modifier.width(Size.rail).fillMaxHeight().background(Palette.Background).testTag("rail")) {
+    // The corner where the rail meets the channel list at the bottom is the rail's own (#862): the list and its search bar are
+    // one surface now, so the surface is laid underneath the rail and the rail's fill is cut away there, showing it through.
+    BoxWithConstraints(
+        Modifier.width(Size.rail).fillMaxHeight()
+            .background(Palette.Surface).clip(railShape(onLeft)).background(Palette.Background)
+            .testTag("rail").semantics { cornerDp = Radius.lg.value },
+    ) {
     val railList = androidx.compose.foundation.lazy.rememberLazyListState()
     if (!topDown) {
         KeepAtFoot(railList, entries.firstOrNull()?.key)
     }
     LazyColumn(
         Modifier.stretch(railList).fillMaxSize(), state = railList, reverseLayout = !topDown,
-        // The first server is at the bottom, near the thumb (#503); the same 16 dp under it as under the channel list, so its bottom item is level with the list's.
+        // The first server is at the bottom, near the thumb (#503); the same 16 dp under it as along the rail's other edges,
+        // so its bottom item never sits flush against the edge or the bar (#862).
         // Room above the first item (#612, #658, #771): the list scrolls down until its top item is around halfway down the page.
-        contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = maxHeight / 2),
+        contentPadding = if (topDown) PaddingValues(top = Space.lg, bottom = Space.lg) else PaddingValues(top = maxHeight / 2, bottom = Space.lg),
         verticalArrangement = Arrangement.spacedBy(Space.lg, if (topDown) Alignment.Top else Alignment.Bottom),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -953,11 +960,19 @@ fun InviteCard(invite: InviteItem, model: AppModel, modifier: Modifier = Modifie
 
 
 
-/** The channel list's panel: rounded at its two corners on the rail side (the bottom left is square, #551), concentric with what is inside it (#504). */
-internal val channelPanelShape = RoundedCornerShape(topEnd = Radius.lg, bottomEnd = Radius.lg)
+/** The channel list's panel: rounded at its top corner on the rail side only (#551, #862), concentric with what is inside it (#504). */
+internal val channelPanelShape = RoundedCornerShape(topEnd = Radius.lg)
 internal fun channelPanelShape(railOnLeft: Boolean): RoundedCornerShape =
-    if (railOnLeft) RoundedCornerShape(topStart = Radius.lg, bottomStart = Radius.lg)
+    if (railOnLeft) RoundedCornerShape(topStart = Radius.lg)
     else channelPanelShape
+
+/**
+ * The rail's corner where it meets the channel list at the bottom (#862): the list and its search bar are one surface, so the
+ * curve belongs to the rail's fill there (bottom-left with the rail on the right, bottom-right with it on the left), and the
+ * surface shows through it.
+ */
+internal fun railShape(railOnLeft: Boolean): RoundedCornerShape =
+    if (railOnLeft) RoundedCornerShape(bottomEnd = Radius.lg) else RoundedCornerShape(bottomStart = Radius.lg)
 
 /** The menu of a server on the rail and on the bar: what the sheet holds, and opening it (the servers screen is at its end). */
 class ServerMenu(val rows: suspend (ScopeItem) -> List<uniffi.morpheus_ffi.MenuRow>, val open: (ScopeItem) -> Unit)
