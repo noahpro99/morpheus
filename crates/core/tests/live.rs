@@ -2473,7 +2473,9 @@ async fn messages_from_unverified_sessions_carry_a_shield() {
         .await
         .expect("send");
 
-    // Bob sees it with a shield explaining why.
+    // Bob sees it with a shield explaining why. The message is live: it reaches him by sync
+    // a few seconds after the send (a big room shares its key with every device first), so wait
+    // on his updates rather than paging back, which gives up once history is exhausted.
     let mut items = Vector::new();
     let find = |items: &Vector<TimelineEntry>| {
         items.iter().find_map(|e| match e {
@@ -2483,7 +2485,7 @@ async fn messages_from_unverified_sessions_carry_a_shield() {
             _ => None,
         })
     };
-    drive_back(&mut items, &mut opened, |items| {
+    drive(&mut items, async || opened.updates.next().await, |items| {
         find(items).is_some_and(|m| m.shield.is_some())
     })
     .await;
