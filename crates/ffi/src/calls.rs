@@ -158,6 +158,32 @@ pub struct CallListing {
     pub started_ms: Option<u64>,
 }
 
+/// The picture an ongoing call's notification shows, and the name its letter stands for (#867).
+#[derive(uniffi::Record)]
+pub struct CallPicture {
+    /// The room's icon (PNG/JPEG bytes): its server's for a channel, else the room's own; `None` when there is none
+    /// and `name`'s letter avatar stands in.
+    pub icon: Option<Vec<u8>>,
+    /// The room's name.
+    pub name: String,
+}
+
+#[uniffi::export]
+impl Morpheus {
+    /// What the ongoing call notification in `room_id` shows: the server/room picture, or the name its letter stands
+    /// for. From the room list as last seen (no network unless the picture itself has to be fetched).
+    pub async fn call_picture(&self, room_id: String) -> Option<CallPicture> {
+        let rooms = self.rooms_now.lock().ok()?.clone();
+        let room = rooms.iter().find(|r| r.id.as_str() == room_id)?.clone();
+        let session = self.session().ok()?;
+        let icon = match morpheus_view_model::scopes::call_picture(&rooms, &room) {
+            Some(media) => MediaHandle::new(media, &session).thumbnail(96, 96).await,
+            None => None,
+        };
+        Some(CallPicture { icon, name: room.name })
+    }
+}
+
 pub(crate) fn listing(room: &RoomSummary, me: Option<&OwnedUserId>) -> Vec<CallListing> {
     let started_ms = calls::call_start(now_ms(), &room.call_memberships);
     room.call_participants
