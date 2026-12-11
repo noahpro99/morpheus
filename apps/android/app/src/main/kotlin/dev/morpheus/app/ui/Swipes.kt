@@ -420,6 +420,7 @@ object SwipeTouch {
     @Volatile private var textFieldTapUpAt: Long = 0L
     @Volatile private var textSelectionActive = false
     @Volatile private var textFieldBounds: androidx.compose.ui.geometry.Rect? = null
+    @Volatile private var horizontalScrollerBounds: androidx.compose.ui.geometry.Rect? = null
     @Volatile private var paneOrigin = androidx.compose.ui.geometry.Offset.Zero
 
     private fun key(id: Long, downAt: Long) = id * 1_000_003L + downAt
@@ -456,6 +457,17 @@ object SwipeTouch {
 
     fun setTextFieldBounds(bounds: androidx.compose.ui.geometry.Rect?) {
         textFieldBounds = bounds
+    }
+
+    /** Where a row of buttons that scrolls sideways is drawn (the composer's chips, #870): a touch on it is the row's to scroll. */
+    fun setHorizontalScrollerBounds(bounds: androidx.compose.ui.geometry.Rect?) {
+        horizontalScrollerBounds = bounds
+    }
+
+    /** Whether a touch at this pane position starts on a sideways-scrolling row (so the pane must not take its drag, #870). */
+    fun startsInHorizontalScroller(position: androidx.compose.ui.geometry.Offset): Boolean {
+        val bounds = horizontalScrollerBounds ?: return false
+        return bounds.contains(paneOrigin + position)
     }
 
     fun setPaneOrigin(origin: androidx.compose.ui.geometry.Offset) {
@@ -547,7 +559,7 @@ class VerticalScrollWatch : androidx.compose.ui.input.nestedscroll.NestedScrollC
  * up on a pointer something else consumed. When [watch] says the content has scrolled within the last moment, this watches the touch in the
  * initial pass, before the content: the finger going sideways past the touch slop (more sideways than up and down) takes the drag (the scroller is
  * cancelled, its fling stops) and reports it the same way. Otherwise it is the plain handler, so a slider, a horizontal list or a text selection
- * still keeps its own drag.
+ * still keeps its own drag — including a row whose buttons consume the touch-down (the composer's chips, #870).
  */
 suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSidewaysDrags(
     watch: VerticalScrollWatch,
@@ -559,7 +571,7 @@ suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSidewaysDr
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         if (SwipeTouch.protectsTextGesture(down.id.value, down.uptimeMillis, down.position, viewConfiguration.doubleTapTimeoutMillis)) return@awaitEachGesture
-        if (watch.scrolling() || down.isConsumed) {
+        if (watch.scrolling() || (down.isConsumed && !SwipeTouch.startsInHorizontalScroller(down.position))) {
             // (the scroller has the touch already; the moves that follow are taken before it sees them)
             var total = androidx.compose.ui.geometry.Offset.Zero
             var started = false
