@@ -313,6 +313,8 @@ class TestBridge(private val app: Application) {
         "older_delay" -> { AppState.olderDelayMs = request.getLong("ms"); true }
         "profile_delay" -> { AppState.profileDelayMs = request.getLong("ms"); true }
         "image_delay" -> { AppState.imageDelayMs = request.getLong("ms"); true }
+        // A share to this chat fails, as a room that is gone would (#858): the others must still get it.
+        "share_fail" -> { AppState.shareFail = request.optString("name").ifEmpty { null }; true }
         // The e2e bridge answers a link's card with these words (after `ms`) instead of asking the homeserver, which the dev one cannot
         // preview a local page for (#852); nothing is set outside a test, so the app asks as always.
         "preview_fixture" -> {

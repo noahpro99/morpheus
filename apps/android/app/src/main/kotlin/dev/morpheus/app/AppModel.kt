@@ -1317,6 +1317,10 @@ object AppState {
     @Volatile
     var olderDelayMs: Long = 0L
 
+    /** The share picker's send to this chat fails, as a room that is gone would (#858; the debug bridge sets it). */
+    @Volatile
+    var shareFail: String? = null
+
     /** What the debug bridge adds before a profile card is fetched, to see the sheet open while it loads (0 otherwise; #489). */
     @Volatile
     var profileDelayMs: Long = 0L

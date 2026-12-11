@@ -3,15 +3,38 @@
 
 use std::sync::Arc;
 
+use morpheus_core::OwnedRoomId;
 use morpheus_view_model::{
     friends::{self, PersonCandidate},
-    share::{rank, Candidate},
+    share::{rank, summary, Candidate, Outcome},
 };
 
 use crate::{
     switcher::{SwitcherHit, SwitcherKind},
-    MediaHandle, Morpheus,
+    FfiError, MediaHandle, Morpheus,
 };
+
+/// One file of a share: uploaded to each chat it goes to (#858).
+#[derive(uniffi::Record)]
+pub struct ShareAttachment {
+    pub name: String,
+    pub mime: String,
+    pub bytes: Vec<u8>,
+}
+
+/// How one chat's part of a send to several went (#858): its name, and why it did not get it.
+#[derive(uniffi::Record)]
+pub struct ShareOutcome {
+    pub name: String,
+    pub error: Option<String>,
+}
+
+/// What the end of a send to several says (#858): every chat got it, or which ones did not.
+#[uniffi::export]
+pub fn share_summary(outcomes: Vec<ShareOutcome>) -> String {
+    let outcomes: Vec<Outcome> = outcomes.into_iter().map(|o| Outcome { name: o.name, error: o.error }).collect();
+    summary(&outcomes)
+}
 
 /// One place to send a share to.
 #[derive(uniffi::Record)]
@@ -150,5 +173,23 @@ impl Morpheus {
             });
         }
         hits
+    }
+
+    /// Send what was shared to one chat (#858): the text (when it is not blank), then each file
+    /// uploaded for that chat. A send to several calls this once per chat, so one chat failing
+    /// leaves the others alone.
+    pub async fn share_send(&self, room_id: String, text: Option<String>, files: Vec<ShareAttachment>) -> Result<(), FfiError> {
+        let session = self.session()?;
+        let room = OwnedRoomId::try_from(room_id.as_str()).map_err(|_| FfiError::Failed {
+            reason: format!("{room_id} is not a room id"),
+        })?;
+        let opened = session.timeline(room).await?;
+        if let Some(text) = text.filter(|t| !t.trim().is_empty()) {
+            opened.handle.send_text(text).await?;
+        }
+        for file in files {
+            opened.handle.send_attachment_bytes(file.name, file.mime, file.bytes).await?;
+        }
+        Ok(())
     }
 }

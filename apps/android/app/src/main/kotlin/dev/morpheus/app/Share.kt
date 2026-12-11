@@ -99,3 +99,73 @@ object ShareInbox {
         return share
     }
 }
+
+/** One chat a share goes to (#858), with the name the picker shows for it. */
+class ShareTargetPick(val id: String, val name: String)
+
+/** How one chat's part of a send to several is going (#858). */
+enum class ShareSendState { WAITING, SENDING, SENT, FAILED }
+
+/** One chat of a send to several and where its part got to. */
+class ShareSendRow(val target: ShareTargetPick, val state: ShareSendState, val error: String? = null)
+
+/**
+ * Sending what another app shared to several chats (#858): the text, then each file, one chat at a
+ * time so the screen can show where it is; a chat that fails keeps its reason and the others still
+ * go. The sending is Rust's (`Morpheus.shareSend`, once per chat); the summary's words are too
+ * (`shareSummary`, view-model `share::summary`), so both apps say the same.
+ */
+class ShareSend(
+    private val morpheus: uniffi.morpheus_ffi.Morpheus,
+    private val targets: List<ShareTargetPick>,
+    private val text: String?,
+    private val files: List<SharedFile>,
+) {
+    private val _rows = MutableStateFlow(targets.map { ShareSendRow(it, ShareSendState.WAITING) })
+    val rows: StateFlow<List<ShareSendRow>> = _rows.asStateFlow()
+    private val _summary = MutableStateFlow<String?>(null)
+    val summary: StateFlow<String?> = _summary.asStateFlow()
+    private val _sending = MutableStateFlow(false)
+    val sending: StateFlow<Boolean> = _sending.asStateFlow()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private fun mark(index: Int, state: ShareSendState, error: String? = null) {
+        _rows.value = _rows.value.toMutableList().also { it[index] = ShareSendRow(it[index].target, state, error) }
+    }
+
+    /** Send to every picked chat, in turn. Once. */
+    fun start() {
+        if (_sending.value || _summary.value != null) return
+        _sending.value = true
+        scope.launch {
+            // Each file is read once and uploaded to each chat that needs it.
+            var payload = emptyList<uniffi.morpheus_ffi.ShareAttachment>()
+            var unreadable: String? = null
+            try {
+                payload = files.map { uniffi.morpheus_ffi.ShareAttachment(it.name, it.mime, it.file.readBytes()) }
+            } catch (e: Exception) {
+                unreadable = e.sentence()
+            }
+            for ((index, target) in targets.withIndex()) {
+                mark(index, ShareSendState.SENDING)
+                try {
+                    unreadable?.let { throw java.io.IOException(it) }
+                    // The bridge's failure: this chat's id is one the homeserver cannot take, as a room that is gone would be.
+                    val room = if (AppState.shareFail == target.name) "!not-a-room" else if (target.id.startsWith("@")) morpheus.startDm(target.id) else target.id
+                    morpheus.shareSend(room, text, payload)
+                    mark(index, ShareSendState.SENT)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    mark(index, ShareSendState.FAILED, e.sentence())
+                }
+            }
+            _summary.value = uniffi.morpheus_ffi.shareSummary(
+                _rows.value.map { row ->
+                    uniffi.morpheus_ffi.ShareOutcome(row.target.name, if (row.state == ShareSendState.FAILED) row.error ?: "" else null)
+                },
+            )
+            _sending.value = false
+        }
+    }
+}
