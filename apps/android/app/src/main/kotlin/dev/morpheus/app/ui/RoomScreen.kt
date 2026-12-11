@@ -677,7 +677,7 @@ private fun Timeline(
     // A long history has a handle on its right edge with the date under it (#493).
     val dateAt = remember(items) { items.indices.filter { items[it] is TimelineRow.Date } }
     val clock = rememberNow()
-    FastScroll(state, items.size, away, { i -> dateAt.firstOrNull { it >= i }?.let { dayLabel((items[it] as TimelineRow.Date).timestampMs.toLong(), clock) } })
+    FastScroll(state, items.size, away, { i -> dateAt.firstOrNull { it >= i }?.let { dayLabel((items[it] as TimelineRow.Date).timestampMs.toLong(), clock) } }, Modifier.padding(bottom = controlsInset))
     // (The scope lives outside the button: the button goes while the scroll is still on its way.)
     val jumpScope = androidx.compose.runtime.rememberCoroutineScope()
     // How many messages came in while the reader was up in the history: the badge on the button.
