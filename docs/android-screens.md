@@ -120,7 +120,6 @@ verified with `just android-shots-verify`. Every changed picture is looked at be
 - [x] **Create room page** — `CreatePage` (`ui/RoomPages.kt`). Components: ❌ hand-made form; colours ❌; guard `C,K,B`.
 - [x] **Edit room page** — `EditPage` (`ui/RoomPages.kt`). Components: ❌ hand-made form; colours ❌; guard `C,K,B`.
 - [x] **Privacy page** — `PrivacyPage` (`ui/RoomPages.kt`). Components: ❌ hand-made rows; colours ❌; guard `C,K,B,R`.
-- [x] **Overview page** — `OverviewPage` (`ui/RoomPages.kt`). Colours ❌ `Palette.Muted`; guard `C`.
 - [x] **Reactions page** — `ReactionsPage` (`ui/RoomPages.kt`). Colours ❌ `Palette.Muted`; guard `C,R`.
 - [x] **Pinned page** — `PinnedPage` (`ui/RoomPages.kt`). Colours ❌ `Palette.Muted`; guard `C,R`.
 - [x] **Full message page** — `FullMessagePage` (`ui/RoomPages.kt`). Components: ❌ hand-made; guard `C,K,B`.

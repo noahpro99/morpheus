@@ -123,11 +123,11 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
         // Over the Servers tab's rail, the status bar shows the rail's own colour (the lists' surface elsewhere). A banner above the
         // lists takes the status bar's room itself, and its own fill is what shows there, so no band is drawn for it then.
         if (tab == Tab.Servers && !pushBanner) {
-            Box(
+            Surface(
                 Modifier.align(if (leftRail) Alignment.TopStart else Alignment.TopEnd).width(Size.rail)
-                    .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(Palette.Background),
-            )
+                    .windowInsetsTopHeight(WindowInsets.statusBars),
+                color = MaterialTheme.colorScheme.background,
+            ) {}
         }
         // The status bar's room is taken here, once, for every banner and list below it; the fill behind them reaches the edge.
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -400,7 +400,6 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
                 }
             }
             SharedListBar(model, at)
-            }
         }
     }
 }
@@ -957,7 +956,7 @@ private fun verifyBannerShown(model: AppModel): Boolean {
 private fun SecurityBanner(model: AppModel) {
     if (!verifyBannerShown(model)) return
     // #863: the row's own raised fill runs under the transparent navigation bar; the row itself stays above it.
-    Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).navigationBarsPadding()) {
+    Surface(Modifier.fillMaxWidth().navigationBarsPadding(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         ListRow(
             t("Verify this device to read your encrypted messages"), "verify-banner",
             selected = true,

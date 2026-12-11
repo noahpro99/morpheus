@@ -72,7 +72,7 @@ class MainActivity : ComponentActivity() {
      * their icons take the light or dark look of the screen beneath them. Every screen draws its own background under them.
      */
     private fun bars() {
-        val light = dev.morpheus.app.ui.Palette.IsLight
+        val light = dev.morpheus.app.ui.themeIsLight()
         val style = if (light) {
             SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         } else {
@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
             window.isStatusBarContrastEnforced = false
             window.isNavigationBarContrastEnforced = false
         }
-        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(dev.morpheus.app.ui.Palette.Background.toArgb()))
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(dev.morpheus.app.ui.themeBackground().toArgb()))
     }
 
     private var videoCall = false
