@@ -1432,6 +1432,53 @@ fn msg_shield(shield: &Shield) -> impl IntoElement {
         .attr("aria-label", shield.reason.clone())
 }
 
+/// The x (from the message's left edge) of the centre of its shield, when the row draws one: in the header after the
+/// sender's name and the time, or at the left of a grouped row's gutter (#869).
+pub fn shield_centre_x(
+    row: &MessageRow,
+    show_header: bool,
+    nickname: Option<&str>,
+    window: &Window,
+) -> Option<f32> {
+    row.message.shield.as_ref()?;
+    if !show_header {
+        return Some(theme::MESSAGE_PAD_X + theme::SHIELD_SIZE / 2.0);
+    }
+    let name = crate::streamer::name(nickname.unwrap_or(&row.message.sender_name));
+    Some(
+        theme::MESSAGE_PAD_X
+            + theme::AVATAR_SIZE
+            + theme::AVATAR_GAP
+            + text_width(window, &name, theme::REM, FontWeight::SEMIBOLD)
+            + 8.0
+            + text_width(window, &when(row), theme::REM * 0.75, FontWeight::NORMAL)
+            + theme::INLINE_GAP
+            + theme::SHIELD_SIZE / 2.0,
+    )
+}
+
+/// The width of one line of the app's text, shaped the way the header draws its sender name and time. A text element's
+/// width is its shaped line rounded up to the pixel (gpui `elements/text.rs`), so one measured here is rounded up too.
+fn text_width(window: &Window, text: &str, size: f32, weight: FontWeight) -> f32 {
+    let mut f = font("Inter");
+    f.weight = weight;
+    let run = TextRun {
+        len: text.len(),
+        font: f,
+        color: hsla(theme::text()),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    f32::from(
+        window
+            .text_system()
+            .shape_line(SharedString::from(text.to_owned()), px(size), &[run], None)
+            .width,
+    )
+    .ceil()
+}
+
 fn body_el(
     row: &MessageRow,
     key: &str,
@@ -1599,6 +1646,12 @@ fn body_el(
 /// The last line is shaped at `width - indent`, exactly as the body lays it out, so a line that fills the width
 /// cannot share it with the faces.
 pub fn faces_fit_after_text(row: &MessageRow, width: f32, trailing: f32, window: &Window) -> Option<bool> {
+    last_line_end(row, width, window).map(|end| end + trailing <= width)
+}
+
+/// Where the last line of this message's text ends, in px from the body's left edge, shaped at `width` px exactly as
+/// the body lays it out. `None` when the message draws no text (there is nothing a face could cover).
+pub fn last_line_end(row: &MessageRow, width: f32, window: &Window) -> Option<f32> {
     let base = match &row.message.kind {
         MessageKind::Text { .. } => Base {
             color: theme::text(),
@@ -1616,11 +1669,11 @@ pub fn faces_fit_after_text(row: &MessageRow, width: f32, trailing: f32, window:
     };
     let (para, indent) = last_text_block(&row.blocks, 0.0)?;
     if para.text.trim().is_empty() {
-        return Some(true);
+        return Some(0.0);
     }
-    // A custom emoji is a picture in a wrapping row, not shaped text: keep the faces out of its way.
+    // A custom emoji is a picture in a wrapping row, not shaped text: treat it as filling the width.
     if !para.emotes().is_empty() {
-        return Some(false);
+        return Some(width);
     }
     let style = window.text_style();
     let font_size = style.font_size.to_pixels(window.rem_size());
@@ -1639,7 +1692,7 @@ pub fn faces_fit_after_text(row: &MessageRow, width: f32, trailing: f32, window:
         .map(|b| last.unwrapped_layout.runs[b.run_ix].glyphs[b.glyph_ix].position.x)
         .unwrap_or(px(0.0));
     let line_width = last.unwrapped_layout.width - start;
-    Some(f32::from(line_width) + indent + trailing <= width)
+    Some(f32::from(line_width) + indent)
 }
 
 /// The last piece of text the body draws, and the left indent it starts at.
