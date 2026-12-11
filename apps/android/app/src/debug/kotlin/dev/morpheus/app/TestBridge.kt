@@ -705,6 +705,22 @@ class TestBridge(private val app: Application) {
         return if (action(results)) results.firstOrNull()?.size?.width ?: JSONObject.NULL else JSONObject.NULL
     }
 
+    /** Whether the node's text is cut off: the words need more width than the layout gives them (a squeezed pill wraps the rest of its word out of sight), or a line ends in an ellipsis (#870). */
+    private fun textCutOf(node: SemanticsNode): Any? {
+        val action = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action ?: return JSONObject.NULL
+        val results = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+        if (!action(results)) return JSONObject.NULL
+        val layout = results.firstOrNull() ?: return JSONObject.NULL
+        return layout.multiParagraph.maxIntrinsicWidth > layout.multiParagraph.width + 0.5f || (0 until layout.lineCount).any { layout.isLineEllipsized(it) }
+    }
+
+    /** The width the node's text needs laid out whole, in px (its max intrinsic width, before a constraint squeezes it), for the tests of cut-off labels. */
+    private fun textIntrinsicWidthOf(node: SemanticsNode): Any? {
+        val action = node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action ?: return JSONObject.NULL
+        val results = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+        return if (action(results)) results.firstOrNull()?.multiParagraph?.maxIntrinsicWidth?.toDouble() ?: JSONObject.NULL else JSONObject.NULL
+    }
+
     private fun textOf(node: SemanticsNode): String {
         val config = node.config
         config.getOrNull(SemanticsProperties.EditableText)?.let { return it.text }
@@ -733,6 +749,8 @@ class TestBridge(private val app: Application) {
             .put("enabled", !config.contains(SemanticsProperties.Disabled))
             .put("password", config.contains(SemanticsProperties.Password))
             .put("text_width", textWidthOf(node))
+            .put("text_intrinsic_width", textIntrinsicWidthOf(node))
+            .put("text_cut", textCutOf(node))
             .put("spans", spansOf(node))
     }
 

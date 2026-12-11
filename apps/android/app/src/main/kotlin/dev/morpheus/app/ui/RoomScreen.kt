@@ -13,7 +13,9 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
@@ -1345,13 +1347,15 @@ internal fun ComposerDock(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth()) { content() }
 }
 
-/** Call, Search, Pins and Info as a row of rounded buttons under the composer (#502). It slides away on the motion tokens (emphasized, medium 2 in and short 4 out). */
+/** Call, Search, Pins and Info as a row of Material 3 assist chips under the composer (#502). Each chip is as wide as its own words, so no label is ever cut; when the four do not fit (a 320 dp phone) the row scrolls sideways to bring them in. It slides away on the motion tokens (emphasized, medium 2 in and short 4 out). */
 @Composable
 internal fun ChatActions(visible: Boolean, onCall: () -> Unit, onSearch: () -> Unit, onPins: () -> Unit, onInfo: () -> Unit) {
     // The row is drawn where it rests the very first time, never animated in: a chat composed as it slides in (a swipe from the list,
     // #852) must not grow its pills or take the timeline's room mid-swipe. Once there, a change still slides it away and back (#502).
     val shown = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(visible) }
     shown.targetState = visible
+    // The row scrolls sideways, so a drag that starts on it is the row's to scroll, never the chat's to swipe away (#870).
+    DisposableEffect(Unit) { onDispose { SwipeTouch.setHorizontalScrollerBounds(null) } }
     androidx.compose.animation.AnimatedVisibility(
         shown,
         enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(Motion.Medium2, easing = Motion.EmphasizedDecelerate)) { it } +
@@ -1359,26 +1363,32 @@ internal fun ChatActions(visible: Boolean, onCall: () -> Unit, onSearch: () -> U
         exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedAccelerate)) { it } +
             androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedAccelerate)),
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.sm).padding(bottom = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            ChatAction(dev.morpheus.app.R.drawable.ic_ms_call, t("Call"), "call-button", onCall, Modifier.weight(1f))
-            ChatAction(dev.morpheus.app.R.drawable.ic_ms_search, t("Search"), "search-button", onSearch, Modifier.weight(1f))
-            ChatAction(dev.morpheus.app.R.drawable.ic_ms_keep, t("Pins"), "pinned-button", onPins, Modifier.weight(1f))
-            ChatAction(dev.morpheus.app.R.drawable.ic_ms_info, t("Info"), "room-info-button", onInfo, Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .onGloballyPositioned { SwipeTouch.setHorizontalScrollerBounds(it.boundsInRoot()) }
+                .padding(horizontal = Space.sm)
+                .padding(bottom = Space.sm)
+                .testTag("chat-actions"),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        ) {
+            ChatAction(dev.morpheus.app.R.drawable.ic_ms_call, t("Call"), "call-button", onCall)
+            ChatAction(dev.morpheus.app.R.drawable.ic_ms_search, t("Search"), "search-button", onSearch)
+            ChatAction(dev.morpheus.app.R.drawable.ic_ms_keep, t("Pins"), "pinned-button", onPins)
+            ChatAction(dev.morpheus.app.R.drawable.ic_ms_info, t("Info"), "room-info-button", onInfo)
         }
     }
 }
 
-/** One of the row's buttons: a Material 3 tonal button, a pill (its radius is half its 48 dp height: the concentric rule's end cap), icon and label. */
+/** One of the row's chips: a Material 3 assist chip, sized to its icon and its whole label (#870), with a 48 dp tap target. */
 @Composable
-private fun ChatAction(@androidx.annotation.DrawableRes icon: Int, label: String, tag: String, onClick: () -> Unit, modifier: Modifier) {
-    androidx.compose.material3.FilledTonalButton(
-        onClick, modifier.height(Size.target).testTag(tag), shape = CircleShape,
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Space.sm),
-    ) {
-        GlyphIcon(icon, size = 20.dp)
-        Spacer(Modifier.width(Space.xs))
-        Text(label, maxLines = 1, overflow = TextOverflow.Clip, style = MaterialTheme.typography.labelMedium)
-    }
+private fun ChatAction(@androidx.annotation.DrawableRes icon: Int, label: String, tag: String, onClick: () -> Unit) {
+    androidx.compose.material3.AssistChip(
+        onClick = onClick,
+        label = { Text(label) },
+        leadingIcon = { GlyphIcon(icon, size = 20.dp) },
+        modifier = Modifier.height(Size.target).testTag(tag),
+    )
 }
 
 /**
