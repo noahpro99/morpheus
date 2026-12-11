@@ -930,6 +930,91 @@ async fn a_self_verification_request_reaches_the_real_device_past_a_stale_one() 
     assert!(ok.is_ok(), "the fresh device never became verified");
 }
 
+/// #871: with several verified devices the request goes to all of them; the
+/// first to accept wins, the other is told it was answered elsewhere, and the
+/// flow completes with the winner.
+#[tokio::test]
+async fn the_first_device_to_accept_wins_and_the_others_are_cancelled() {
+    use morpheus_core::RecoveryAvailability;
+    let Some(env) = env() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter("morpheus=debug,warn")
+        .try_init();
+    let user = new_account(&env.homeserver, "verify-all").await;
+    let password = format!("{user}-password");
+    let login = || {
+        let homeserver = env.homeserver.clone();
+        let username = user.clone();
+        let password = password.clone();
+        async move {
+            let core =
+                Core::with_session_store(fresh_data_dir(), SessionStoreKind::File).expect("core");
+            core.login(LoginRequest {
+                homeserver,
+                username,
+                password,
+            })
+            .await
+            .expect("login")
+        }
+    };
+
+    let first = login().await;
+    wait_recovery(&first, RecoveryAvailability::Disabled).await;
+    let key = first.enable_recovery().await.expect("enable recovery");
+    wait_recovery(&first, RecoveryAvailability::Enabled).await;
+    let second = login().await;
+    wait_recovery(&second, RecoveryAvailability::NeedsKey).await;
+    second.recover(key).await.expect("recover on the second device");
+    assert!(second.encryption_status().await.expect("status").device_verified);
+
+    let fresh = login().await;
+    wait_recovery(&fresh, RecoveryAvailability::NeedsKey).await;
+    wait_for_second_device(&fresh).await;
+    // Both must be known to the fresh device and know it.
+    let mut first_in = first.verification_requests().await.expect("requests");
+    let mut second_in = second.verification_requests().await.expect("requests");
+    let mut outgoing = fresh
+        .request_self_verification()
+        .await
+        .expect("request self verification");
+
+    // Both devices are asked.
+    let mut a = timeout(WAIT, first_in.next())
+        .await
+        .expect("the first device never saw the request")
+        .expect("stream ended");
+    let mut b = timeout(WAIT, second_in.next())
+        .await
+        .expect("the second device never saw the request")
+        .expect("stream ended");
+    // The first to accept wins.
+    a.accept().await.expect("accept");
+    let emojis_fresh = wait_for_emojis(&mut outgoing).await;
+    let emojis_a = wait_for_emojis(&mut a).await;
+    assert_eq!(emojis_fresh, emojis_a);
+    // The other was told it was answered elsewhere.
+    let reason = timeout(WAIT, async {
+        loop {
+            match b.next().await {
+                Some(VerificationStep::Cancelled(reason)) => return reason,
+                Some(_) => {}
+                None => panic!("the second device's flow ended without a cancel"),
+            }
+        }
+    })
+    .await
+    .expect("the second device was never cancelled");
+    eprintln!("the loser was told: {reason}");
+    outgoing.confirm_match().await.expect("confirm on the fresh device");
+    a.confirm_match().await.expect("confirm on the winner");
+    wait_for_done(&mut outgoing).await;
+    wait_for_done(&mut a).await;
+}
+
 /// #856: the other device accepts a request but never starts the emoji
 /// exchange itself (another Matrix client waits for the asker to start it).
 /// The asking side must not sit on "Ready"/"Connecting…" for ever: it starts

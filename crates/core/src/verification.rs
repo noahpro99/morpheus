@@ -566,11 +566,14 @@ impl Session {
         })
     }
 
-    /// Start verifying this device against another one of this user's
-    /// devices. Picks whichever other device was active most recently (an
-    /// account can accumulate many old, now-offline devices over time, and a
-    /// request sent to one of those would never be seen); a future revision
-    /// could let the UI choose explicitly when there is more than one.
+    /// Start verifying this device against the user's other devices. The
+    /// request goes to every device the account's cross-signing identity has
+    /// signed (the ones that can verify us, as Element does): the first to
+    /// accept wins and the SDK cancels the request on the others
+    /// (`m.accepted`). An account with no such device yet (two fresh devices,
+    /// no identity) falls back to the one other device seen most recently:
+    /// an account can accumulate many old, now-offline devices, and a request
+    /// sent to one of those would never be seen.
     pub fn request_self_verification(&self) -> CoreFuture<VerificationHandle> {
         let core = self.core.clone();
         let client = self.client.clone();
@@ -579,6 +582,33 @@ impl Session {
             let own_user_id = client.user_id().ok_or(Error::NoSession)?.to_owned();
             let current_device_id = client.device_id().ok_or(Error::NoSession)?.to_owned();
 
+            // What the server knows now: a device that signed in a moment ago,
+            // and the identity's latest signatures, are not in the store yet.
+            let identity = client
+                .encryption()
+                .request_user_identity(&own_user_id)
+                .await?;
+
+            let devices = client.encryption().get_user_devices(&own_user_id).await?;
+            let mut others: Vec<_> = devices
+                .devices()
+                .filter(|device| device.device_id() != current_device_id)
+                .collect();
+            if others.is_empty() {
+                return Err(Error::NoOtherDevice);
+            }
+
+            // Devices the identity signed are who can answer; the request goes
+            // to all of them at once.
+            if let Some(identity) = identity
+                && others.iter().any(|device| device.is_cross_signed_by_owner())
+            {
+                let request = identity
+                    .request_verification_with_methods(our_methods(can_scan))
+                    .await
+                    .map_err(|err| Error::Verification(err.to_string()))?;
+                return Ok(VerificationHandle::spawn(core, request, true, can_scan));
+            }
 
             let recency: HashMap<OwnedDeviceId, MilliSecondsSinceUnixEpoch> = client
                 .devices()
@@ -587,12 +617,6 @@ impl Session {
                 .devices
                 .into_iter()
                 .filter_map(|device| Some((device.device_id, device.last_seen_ts?)))
-                .collect();
-
-            let devices = client.encryption().get_user_devices(&own_user_id).await?;
-            let mut others: Vec<_> = devices
-                .devices()
-                .filter(|device| device.device_id() != current_device_id)
                 .collect();
             others.sort_by(|a, b| {
                 let a_seen = recency.get(a.device_id());
