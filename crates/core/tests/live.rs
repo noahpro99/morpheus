@@ -688,13 +688,12 @@ async fn self_verification_emoji_sas_between_two_devices() {
 
     // Two `Core`s with separate data dirs, logged in as the same user, are
     // two devices of the same account.
-    let device_a = login(
-        env.homeserver.clone(),
-        env.user.clone(),
-        env.password.clone(),
-    )
-    .await;
-    let device_b = login(env.homeserver, env.user, env.password).await;
+    // A fresh account: the shared seeded one has piles of stale devices.
+    let user = new_account(&env.homeserver, "verify-self").await;
+    let password = format!("{user}-password");
+    // B first: the asking device is the newer one, as on a real account.
+    let device_b = login(env.homeserver.clone(), user.clone(), password.clone()).await;
+    let device_a = login(env.homeserver, user, password).await;
 
     wait_for_second_device(&device_a).await;
     wait_for_second_device(&device_b).await;
@@ -824,6 +823,101 @@ async fn an_unverified_device_verifies_against_a_verified_one() {
     wait_for_done(&mut outgoing).await;
     wait_for_done(&mut incoming_handle).await;
 
+    let ok = timeout(WAIT, async {
+        loop {
+            if fresh.encryption_status().await.expect("status").device_verified {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    })
+    .await;
+    assert!(ok.is_ok(), "the fresh device never became verified");
+}
+
+/// #871: the request must reach the account's real device even when a stale
+/// session (signed in, never online again) was seen more recently than it.
+/// It used to go only to the device seen last, and so nowhere useful.
+#[tokio::test]
+async fn a_self_verification_request_reaches_the_real_device_past_a_stale_one() {
+    use morpheus_core::RecoveryAvailability;
+    let Some(env) = env() else {
+        eprintln!("MORPHEUS_TEST_HOMESERVER not set; skipping live test");
+        return;
+    };
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter("morpheus=debug,warn")
+        .try_init();
+    let user = new_account(&env.homeserver, "verify-stale").await;
+    let password = format!("{user}-password");
+    let login = || {
+        let homeserver = env.homeserver.clone();
+        let username = user.clone();
+        let password = password.clone();
+        async move {
+            let core =
+                Core::with_session_store(fresh_data_dir(), SessionStoreKind::File).expect("core");
+            core.login(LoginRequest {
+                homeserver,
+                username,
+                password,
+            })
+            .await
+            .expect("login")
+        }
+    };
+
+    // The real, verified device: recovery set up, so it holds the keys.
+    let real = login().await;
+    wait_recovery(&real, RecoveryAvailability::Disabled).await;
+    real.enable_recovery().await.expect("enable recovery");
+    wait_recovery(&real, RecoveryAvailability::Enabled).await;
+
+    // A stale session, signed in after it and never online again: it
+    // published its keys, so it is a candidate, and it was seen last.
+    let stale = matrix_sdk::Client::builder()
+        .homeserver_url(&env.homeserver)
+        .build()
+        .await
+        .expect("stale client");
+    stale
+        .matrix_auth()
+        .login_username(&user, &password)
+        .send()
+        .await
+        .expect("stale login");
+    stale
+        .sync_once(matrix_sdk::config::SyncSettings::default())
+        .await
+        .expect("stale sync");
+    drop(stale);
+
+    let fresh = login().await;
+    wait_recovery(&fresh, RecoveryAvailability::NeedsKey).await;
+    wait_for_second_device(&fresh).await;
+    wait_for_second_device(&real).await;
+
+    let mut incoming = real
+        .verification_requests()
+        .await
+        .expect("verification requests");
+    let mut outgoing = fresh
+        .request_self_verification()
+        .await
+        .expect("request self verification");
+    let mut incoming_handle = timeout(WAIT, incoming.next())
+        .await
+        .expect("the real device never saw the request")
+        .expect("incoming stream ended");
+    incoming_handle.accept().await.expect("accept");
+
+    let a = wait_for_emojis(&mut outgoing).await;
+    let b = wait_for_emojis(&mut incoming_handle).await;
+    assert_eq!(a, b);
+    outgoing.confirm_match().await.expect("confirm on the fresh device");
+    incoming_handle.confirm_match().await.expect("confirm on the real device");
+    wait_for_done(&mut outgoing).await;
+    wait_for_done(&mut incoming_handle).await;
     let ok = timeout(WAIT, async {
         loop {
             if fresh.encryption_status().await.expect("status").device_verified {
@@ -3095,13 +3189,12 @@ async fn self_verification_by_qr_code_between_two_devices() {
         .await
         .expect("login")
     };
-    let device_a = login(
-        env.homeserver.clone(),
-        env.user.clone(),
-        env.password.clone(),
-    )
-    .await;
-    let device_b = login(env.homeserver, env.user, env.password).await;
+    // A fresh account: the shared seeded one has piles of stale devices.
+    let user = new_account(&env.homeserver, "verify-self-qr").await;
+    let password = format!("{user}-password");
+    // B first: the asking device is the newer one, as on a real account.
+    let device_b = login(env.homeserver.clone(), user.clone(), password.clone()).await;
+    let device_a = login(env.homeserver, user, password).await;
     device_a.set_can_scan_qr(true);
     wait_for_second_device(&device_a).await;
     wait_for_second_device(&device_b).await;
