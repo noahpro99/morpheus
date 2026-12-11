@@ -842,6 +842,7 @@ async fn an_unverified_device_verifies_against_a_verified_one() {
 /// the emoji exchange itself once the other side has been quiet a few seconds.
 #[tokio::test]
 async fn an_asker_starts_the_emoji_when_the_other_device_only_accepts() {
+    let _ = tracing_subscriber::fmt().with_env_filter("morpheus=debug,warn").try_init();
     use futures_util::StreamExt;
     use matrix_sdk::{
         Client,
@@ -889,12 +890,18 @@ async fn an_asker_starts_the_emoji_when_the_other_device_only_accepts() {
                     .await
                     .expect("peer accepts");
                 // Never `start_sas`: only follow what the asker starts.
+                // Follow in a task: a handler that waits would block the sync loop.
+                tokio::spawn(async move {
                 let mut changes = request.changes();
                 while let Some(state) = changes.next().await {
                     if let VerificationRequestState::Transitioned { verification } = state {
                         if let Some(sas) = verification.sas() {
                             let mut sas_changes = sas.changes();
-                            while let Some(state) = sas_changes.next().await {
+                            let mut pending = Some(sas.state());
+                            while let Some(state) = match pending.take() {
+                                Some(state) => Some(state),
+                                None => sas_changes.next().await,
+                            } {
                                 match state {
                                     SasState::Started { .. } => {
                                         sas.accept().await.expect("peer sas accept")
@@ -912,6 +919,7 @@ async fn an_asker_starts_the_emoji_when_the_other_device_only_accepts() {
                         }
                     }
                 }
+                });
             }
         },
     );
@@ -930,6 +938,22 @@ async fn an_asker_starts_the_emoji_when_the_other_device_only_accepts() {
         .await
         .expect("login");
     wait_for_second_device(&asker).await;
+    // The quiet peer must know the asker's keys, or the SDK ignores the request.
+    timeout(WAIT, async {
+        while peer
+            .encryption()
+            .get_user_devices(peer.user_id().expect("user"))
+            .await
+            .expect("devices")
+            .devices()
+            .count()
+            < 2
+        {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    })
+    .await
+    .expect("the peer never learned of the asker's device");
 
     let mut outgoing = asker
         .request_self_verification()
