@@ -346,7 +346,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // Messages that did not go stay here, to send again or drop (the text is not lost with the composer).
             val unsent by model.failed.collectAsState()
             for (item in unsent) {
-                SurfaceRow(Modifier.fillMaxWidth().padding(start = Space.lg).testTag("send-failed"), color = MaterialTheme.colorScheme.surfaceContainerHigh, verticalAlignment = Alignment.CenterVertically) {
+                SurfaceRow(Modifier.fillMaxWidth().padding(start = Space.lg).testTag("send-failed"), color = MaterialTheme.colorScheme.surfaceContainerHigh, verticalAlignment = Alignment.CenterVertically, fill = false) {
                     Column(Modifier.weight(1f)) {
                         Text(t("Not sent: %{text}", "text" to (item.text ?: t("a change"))), Modifier.testTag("send-failed-text"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(item.reason, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -60,6 +60,7 @@ fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, 
             .testTag("list-search"),
         color = ComposerColours.fill(scheme),
         verticalAlignment = Alignment.CenterVertically,
+        fill = false,
     ) {
         // The glyph is centred on the pill's end cap: inset = R - size / 2.
         GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search, Modifier.padding(start = SearchBarHeight / 2 - 12.dp).testTag("search-icon"), tint = muted)

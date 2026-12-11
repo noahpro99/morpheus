@@ -104,6 +104,7 @@ fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
                         color = fill ?: Color.Transparent,
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Space.lg),
+                        fill = false,
                     ) {
                         Avatar(if (account.active) own?.avatar else null, name, Size.avatar, key = picture, userId = account.userId)
                         Column(Modifier.weight(1f)) {

@@ -533,6 +533,7 @@ private fun CallControls(
                 }
             },
         color = MaterialTheme.colorScheme.background,
+        fill = false,
     ) {
         Surface(
             onClick = {

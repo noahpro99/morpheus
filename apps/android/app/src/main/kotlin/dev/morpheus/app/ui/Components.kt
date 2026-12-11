@@ -79,6 +79,7 @@ private fun Pill(text: String, fill: Color, content: Color, tag: String, modifie
         modifier.defaultMinSize(minWidth = 20.dp, minHeight = 20.dp).clip(CircleShape),
         color = fill,
         contentAlignment = Alignment.Center,
+        fill = false,
     ) {
         Text(text, Modifier.padding(horizontal = 8.dp).testTag(tag).then(if (kind != null) Modifier.semantics { stateDescription = kind } else Modifier), color = content, style = MaterialTheme.typography.labelMedium)
     }

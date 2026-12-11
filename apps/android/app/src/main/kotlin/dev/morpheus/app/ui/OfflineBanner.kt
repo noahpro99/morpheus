@@ -73,6 +73,7 @@ fun OfflineBanner(model: AppModel, modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
+        fill = false,
     ) {
         Text(remember { uniffi.morpheus_ffi.offlineBarText() }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     }

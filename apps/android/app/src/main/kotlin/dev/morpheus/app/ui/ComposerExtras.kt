@@ -51,7 +51,7 @@ import uniffi.morpheus_ffi.SuggestionKind
 @Composable
 fun SuggestionStrip(items: List<SuggestionItem>, onPick: (SuggestionItem) -> Unit) {
     if (items.isEmpty()) return
-    SurfaceColumn(Modifier.fillMaxWidth().testTag("suggestions"), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    SurfaceColumn(Modifier.fillMaxWidth().testTag("suggestions"), color = MaterialTheme.colorScheme.surfaceContainerHigh, fill = false) {
     LazyRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

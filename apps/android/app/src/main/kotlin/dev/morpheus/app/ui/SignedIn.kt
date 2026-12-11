@@ -900,6 +900,7 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
                 .padding(Space.xl),
             color = MaterialTheme.colorScheme.background,
             horizontalAlignment = Alignment.CenterHorizontally,
+            fill = false,
         ) {
             Avatar(own?.avatar, name, Size.avatarXl, key = ownKey)
             Text(name, Modifier.padding(top = Space.md).testTag("profile-name"), style = MaterialTheme.typography.titleLarge)
@@ -913,6 +914,7 @@ private fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 horizontalArrangement = Arrangement.spacedBy(Space.sm),
                 verticalAlignment = Alignment.CenterVertically,
+                fill = false,
             ) {
                 Surface(Modifier.size(12.dp).clip(CircleShape), color = if (online) Identity.Green else MaterialTheme.colorScheme.onSurfaceVariant) {}
                 Text(if (online) t("Online") else t("Offline"), Modifier.testTag("profile-status"), style = MaterialTheme.typography.bodyMedium)

@@ -981,27 +981,29 @@ fun Modifier.senderTaps(message: uniffi.morpheus_ffi.MessageItem): Modifier {
 // The shared surfaces every screen paints with: a Material 3 Surface that lays its content out as a Box, Row or Column.
 // A screen that needs a coloured area uses one of these instead of a Box/Row/Column painting its own background (#857).
 
-/** A Surface whose content is a Column filling it. */
+/** A Surface whose content is a Column filling it (or wrapping it, for a strip or a bar: `fill = false`). */
 @Composable
 fun SurfaceColumn(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    fill: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
-) = Surface(modifier, color = color) { Column(Modifier.fillMaxSize(), verticalArrangement = verticalArrangement, horizontalAlignment = horizontalAlignment, content = content) }
+) = Surface(modifier, color = color) { Column(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), verticalArrangement = verticalArrangement, horizontalAlignment = horizontalAlignment, content = content) }
 
-/** A Surface whose content is a Row filling it. */
+/** A Surface whose content is a Row filling it (or wrapping it, for a bar: `fill = false`). */
 @Composable
 fun SurfaceRow(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     verticalAlignment: Alignment.Vertical = Alignment.Top,
+    fill: Boolean = true,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-) = Surface(modifier, color = color) { androidx.compose.foundation.layout.Row(Modifier.fillMaxSize(), horizontalArrangement, verticalAlignment, content = content) }
+) = Surface(modifier, color = color) { androidx.compose.foundation.layout.Row(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), horizontalArrangement, verticalAlignment, content = content) }
 
-/** A Surface whose content is a Box filling it. */
+/** A Surface whose content is a Box filling it (or wrapping it: `fill = false`). */
 @Composable
 fun SurfaceBox(
     modifier: Modifier = Modifier,
@@ -1009,8 +1011,9 @@ fun SurfaceBox(
     contentAlignment: Alignment = Alignment.TopStart,
     shape: Shape = androidx.compose.ui.graphics.RectangleShape,
     border: androidx.compose.foundation.BorderStroke? = null,
+    fill: Boolean = true,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
-) = Surface(modifier, shape = shape, color = color, border = border) { Box(Modifier.fillMaxSize(), contentAlignment = contentAlignment, content = content) }
+) = Surface(modifier, shape = shape, color = color, border = border) { Box(if (fill) Modifier.fillMaxSize() else Modifier, contentAlignment = contentAlignment, content = content) }
 
 /**
  * A long press on an M3 Surface that also takes a tap: material3 1.3's Surface has `onClick` only, so the long press is a

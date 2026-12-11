@@ -110,6 +110,7 @@ fun SelectionBar(selection: MessageSelection, messages: List<uniffi.morpheus_ffi
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        fill = false,
     ) {
         Text(t("%{n} selected", "n" to selection.keys.size.toString()), Modifier.weight(1f).testTag("selection-count"), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
         Button({
