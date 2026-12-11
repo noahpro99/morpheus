@@ -90,12 +90,14 @@ fun SettingsTextField(
     gutter: Boolean = true,
     secret: Boolean = false,
     supporting: String? = null,
+    placeholder: String? = null,
 ) {
     OutlinedTextField(
         value, onChange,
         modifier.fillMaxWidth().let { if (gutter) it.padding(horizontal = Space.lg) else it }.testTag(tag),
         singleLine = true,
         label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
         supportingText = supporting?.let { { Text(it) } },
         visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else VisualTransformation.None,
     )
