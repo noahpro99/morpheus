@@ -105,7 +105,7 @@ import kotlin.math.roundToInt
 
 /** The colours of a row on the screen's surface: nothing behind it (or the raised surface while it is the one open), text and icons that read. */
 @Composable
-private fun rowColours(danger: Boolean, selected: Boolean, quiet: Boolean = false) = ListItemDefaults.colors(
+internal fun rowColours(danger: Boolean, selected: Boolean, quiet: Boolean = false) = ListItemDefaults.colors(
     // Inside a settings group the row is one part of the group's container (#838); selected, it is raised above it.
     containerColor = when {
         selected -> MaterialTheme.colorScheme.surfaceContainerHigh
@@ -203,6 +203,8 @@ fun ListRow(
     strong: Boolean = false,
     /** The secondary text colour: a row that is read already. */
     quiet: Boolean = false,
+    /** How many lines the supporting text may take before it is cut. */
+    supportingLines: Int = 2,
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -217,7 +219,7 @@ fun ListRow(
             )
             .settingsRow()
             .testTag(tag),
-        supportingContent = supporting?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
+        supportingContent = supporting?.let { { Text(it, maxLines = supportingLines, overflow = TextOverflow.Ellipsis) } },
         leadingContent = leading,
         trailingContent = trailing,
         colors = rowColours(danger, selected, quiet),

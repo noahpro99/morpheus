@@ -42,7 +42,12 @@ import dev.morpheus.app.ui.Palette
 import dev.morpheus.app.ui.ScreenScaffold
 import dev.morpheus.app.ui.SearchField
 import dev.morpheus.app.ui.SectionHeader
+import dev.morpheus.app.ui.SettingsButton
+import dev.morpheus.app.ui.SettingsButtonKind
 import dev.morpheus.app.ui.SettingsGroup
+import dev.morpheus.app.ui.SettingsInfoRow
+import dev.morpheus.app.ui.SettingsNote
+import dev.morpheus.app.ui.SettingsTextField
 import dev.morpheus.app.ui.SkeletonRows
 import dev.morpheus.app.ui.ToggleRow
 import dev.morpheus.app.ui.TopBar
@@ -129,6 +134,24 @@ class ScreenShots(private val light: Boolean) {
                     ToggleRow("Mentions only", checked = false, tag = "e", supporting = "Quiet unless someone names you", onToggle = {})
                     CheckRow("Sound", checked = true, tag = "f", onToggle = {})
                     CheckRow("Vibrate", checked = false, tag = "g", onToggle = {})
+                }
+            }
+        }
+    }
+
+    @Test
+    fun settings_page_blocks() = shoot("settings-page-blocks") {
+        ScreenScaffold("settings-page", topBar = { TopBar("My Account", navigationIcon = { IconAction(R.drawable.ic_ms_arrow_back, "Back", "back", {}) }) }) { pad ->
+            Column(Modifier.padding(pad).fillMaxWidth(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                SettingsGroup("Account", "account") {
+                    SettingsInfoRow("@alice:localhost", "who", supporting = "This device: ABCDEF", leading = { GlyphIcon(R.drawable.ic_ms_person) })
+                    ListRow("Scan Desktop QR Code", "scan", leading = { GlyphIcon(R.drawable.ic_ms_login) }, onClick = {})
+                }
+                SettingsNote("Shown to the people you talk to.")
+                SettingsTextField("alice", {}, "Display name", "name")
+                SettingsButton("Save", "save", {}, kind = SettingsButtonKind.Filled)
+                SettingsGroup(null, "session") {
+                    ListRow("Sign out", "out", danger = true, leading = { GlyphIcon(R.drawable.ic_ms_logout) }, onClick = {})
                 }
             }
         }

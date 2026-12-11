@@ -41,12 +41,11 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     LaunchedEffect(Unit) { diagnostics = try { app.morpheus.diagnosticsText(osName, deviceName) } catch (_: Exception) { "" } }
     fun open(url: String) { context.openUpdate(url)?.let { Toasts.say(it, "settings-error", long = true) } }
 
-    SmallHeading(t("Help & Feedback"), Modifier.padding(horizontal = Space.lg))
-    Text(info.versionLine, Modifier.padding(horizontal = Space.lg).testTag("help-version"), style = MaterialTheme.typography.titleMedium)
     var showNotes by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf<uniffi.morpheus_ffi.WhatsNew?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    SettingsGroup(null, "help") {
+    SettingsGroup(t("Help & Feedback"), "help") {
+    SettingsInfoRow(info.versionLine, "help-version-row", headlineTag = "help-version", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_info) })
     update?.let { offer ->
         ListRow(offer.headline, "update-notice", supporting = offer.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { open(offer.link) }
     }
@@ -73,10 +72,11 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
         WhatsNewSheet(notes!!, onDismiss = { showNotes = false })
     }
     // The Morpheus community space, opened in the app as any matrix.to link is (#795).
-    androidx.compose.material3.Button({ app.openMatrixLink(info.spaceLink) }, Modifier.padding(horizontal = Space.lg).fillMaxWidth().testTag("help-get-help")) { Text(t("Get help")) }
-    SmallHeading(t("Diagnostics"), Modifier.padding(horizontal = Space.lg))
-    Column(Modifier.padding(horizontal = Space.lg).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        Text(diagnostics, Modifier.testTag("help-diagnostics"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton({ clipboard.setText(AnnotatedString(diagnostics)) }, Modifier.testTag("help-diag-copy")) { Text(t("Copy all")) }
+    SettingsGroup(null, "help-community") {
+        ListRow(t("Get help"), "help-get-help", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forum) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = { app.openMatrixLink(info.spaceLink) })
+    }
+    SettingsGroup(t("Diagnostics"), "diagnostics") {
+        SettingsInfoRow(diagnostics, "help-diagnostics-row", headlineTag = "help-diagnostics", small = true, lines = 30)
+        ListRow(t("Copy all"), "help-diag-copy", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_content_copy) }, onClick = { clipboard.setText(AnnotatedString(diagnostics)) })
     }
 }

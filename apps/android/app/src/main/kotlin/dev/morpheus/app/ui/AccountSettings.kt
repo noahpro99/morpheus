@@ -58,33 +58,34 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
     }
     val picker = rememberPicturePicker { square -> run(t("Picture updated.")) { app.morpheus.setOwnPicture("picture.png", square) } }
 
-    SmallHeading(t("Account"), Modifier.padding(horizontal = Space.lg))
-    Text(account?.userId.orEmpty(), Modifier.padding(horizontal = Space.lg).testTag("settings-account"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-    account?.deviceId?.takeIf { it.isNotBlank() }?.let {
-        Text(t("This device: %{id}").replace("%{id}", it), Modifier.padding(horizontal = Space.lg).testTag("settings-device"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    }
-    OutlinedButton({ showQrScanner = true }, Modifier.padding(horizontal = Space.lg).testTag("scan-desktop-qr")) {
-        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login)
-        Text(t("Scan Desktop QR Code"), Modifier.padding(start = Space.sm))
+    SettingsGroup(t("Account"), "account") {
+        SettingsInfoRow(
+            account?.userId.orEmpty(), "settings-account-row", headlineTag = "settings-account",
+            supporting = account?.deviceId?.takeIf { it.isNotBlank() }?.let { t("This device: %{id}").replace("%{id}", it) }, supportingTag = "settings-device",
+            leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person) },
+        )
+        ListRow(t("Scan Desktop QR Code"), "scan-desktop-qr", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login) }, onClick = { showQrScanner = true })
     }
 
-    SmallHeading(t("Edit profile"), Modifier.padding(horizontal = Space.lg))
-    Row(Modifier.padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-        Avatar(own?.avatar, own?.name.orEmpty(), Size.avatarLg, key = ownKey)
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            OutlinedButton({ picker.pick() }, Modifier.testTag("own-picture")) { Text(t("Choose a picture…")) }
-            if (own?.avatar != null || ownKey != null) TextButton({ run(t("Picture removed.")) { app.morpheus.removeOwnPicture() } }, Modifier.testTag("own-picture-remove"), enabled = !busy) { Text(t("Remove picture")) }
-        }
+    SettingsGroup(t("Edit profile"), "profile") {
+        ListRow(
+            own?.name.orEmpty().ifBlank { account?.userId.orEmpty() }, "own-profile",
+            leading = { Avatar(own?.avatar, own?.name.orEmpty(), Size.avatarLg, key = ownKey) },
+        )
+        ListRow(t("Choose a picture…"), "own-picture", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_image) }, onClick = { picker.pick() })
+        if (own?.avatar != null || ownKey != null) ListRow(t("Remove picture"), "own-picture-remove", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_delete) }, enabled = !busy, onClick = { run(t("Picture removed.")) { app.morpheus.removeOwnPicture() } })
     }
     Column(Modifier.padding(horizontal = Space.lg)) { picker.Show() }
-    OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().padding(horizontal = Space.lg).testTag("own-name"), singleLine = true, label = { Text(t("Display name")) })
-    Button({ run(t("Saved.")) { app.morpheus.setOwnName(name) } }, Modifier.padding(horizontal = Space.lg).testTag("own-name-save"), enabled = !busy) { Text(t("Save")) }
+    SettingsTextField(name, { name = it }, t("Display name"), "own-name")
+    SettingsButton(t("Save"), "own-name-save", { run(t("Saved.")) { app.morpheus.setOwnName(name) } }, kind = SettingsButtonKind.Filled, enabled = !busy)
 
-    manage?.let { url ->
-        OutlinedButton({ context.openLink(url)?.let { say(it, "settings-error") } }, Modifier.padding(horizontal = Space.lg).testTag("manage-account")) { Text(t("Manage account")) }
+    SettingsGroup(null, "session") {
+        manage?.let { url ->
+            ListRow(t("Manage account"), "manage-account", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_manage_accounts) }, onClick = { context.openLink(url)?.let { say(it, "settings-error") } })
+        }
+        ListRow(t("Switch account"), "settings-switch-account", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_group) }, onClick = { app.openAccountSwitcher() })
+        ListRow(t("Sign out"), "settings-sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }, onClick = { app.askSignOut() })
     }
-    OutlinedButton({ app.openAccountSwitcher() }, Modifier.padding(horizontal = Space.lg).testTag("settings-switch-account")) { Text(t("Switch account")) }
-    Button({ app.askSignOut() }, Modifier.padding(horizontal = Space.lg).testTag("settings-sign-out")) { Text(t("Sign out")) }
     if (showQrScanner) {
         QrLoginSheet(app) { showQrScanner = false }
     }
