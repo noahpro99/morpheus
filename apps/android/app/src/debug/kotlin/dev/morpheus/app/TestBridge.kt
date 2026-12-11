@@ -535,6 +535,7 @@ class TestBridge(private val app: Application) {
                 .put("pip_armed", AppState.pipArmed)
                 .put("call_phase", dev.morpheus.app.CallModel.current?.snapshot?.value?.phase?.name ?: JSONObject.NULL)
                 .put("call_room", dev.morpheus.app.CallModel.current?.snapshot?.value?.roomName ?: JSONObject.NULL)
+                .put("call_error", dev.morpheus.app.CallModel.current?.snapshot?.value?.error ?: JSONObject.NULL)
                 .put("call_people", dev.morpheus.app.CallModel.current?.snapshot?.value?.people?.joinToString { "${it.userId}:${if (it.speaking) "S" else "-"}${if (it.muted) "m" else ""}" } ?: "none")
                 .put("voice_stats", uniffi.morpheus_ffi.callVoiceStats())
                 .put("call_speakers", dev.morpheus.app.CallModel.speakers.value.let { it.first + "=" + it.second.joinToString() })
