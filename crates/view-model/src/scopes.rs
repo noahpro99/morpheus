@@ -68,6 +68,22 @@ pub fn room_has_icon(room: &RoomSummary) -> bool {
     !room.is_space && !room.is_dm && !room.is_voice && !in_server(room) && room.avatar.is_some()
 }
 
+/// The picture an ongoing call in `room` shows (#867): its server's (space's) icon for a channel, else the
+/// room's own picture (a DM's partner's). `None` when there is none: the room's letter avatar stands in.
+pub fn call_picture(rooms: &[RoomSummary], room: &RoomSummary) -> Option<morpheus_core::MediaRef> {
+    // The room list as the rail draws it: a space's children belong to it by the space's own furniture even
+    // when the child advertises no `m.space.parent`.
+    let mut list = rooms.to_vec();
+    adopt_children(&mut list);
+    let room = list.iter().find(|r| r.id == room.id)?;
+    if let Scope::Space(id) = scope_for(&list, room) {
+        if let Some(avatar) = list.iter().find(|r| r.id == id).and_then(|space| space.avatar.as_ref()) {
+            return Some(avatar.clone());
+        }
+    }
+    room.avatar.clone()
+}
+
 /// The rail scope a room belongs to: DMs, Rooms, or its top-level space.
 /// Used when something other than the rail opens a room (the inbox), so the
 /// sidebar follows instead of bouncing the selection back.
@@ -739,6 +755,48 @@ mod call_badge_tests {
         // Back in the call, his share counts.
         channel.call_participants.push(bob);
         assert_eq!(scope_call_badge(&[space, channel], &scope, in_call), CallBadge::Screen);
+    }
+
+    #[test]
+    fn a_calls_picture_is_its_servers_then_its_own() {
+        let avatar = Some(morpheus_core::MediaRef::from_mxc_uri("mxc://x/pic"));
+        let server_avatar = Some(morpheus_core::MediaRef::from_mxc_uri("mxc://x/server"));
+        let mut server = room("!s:x", "server");
+        server.is_space = true;
+        server.avatar = server_avatar;
+
+        // A channel in a server: the server's picture, whatever the room has of its own (here the space lists
+        // the channel and the channel advertises no parent: the shape the e2e makes, #867).
+        let mut channel = room("!c:x", "chan");
+        channel.avatar = avatar.clone();
+        server.space_children = vec![channel.id.clone()];
+        let rooms = vec![server.clone(), channel.clone()];
+        assert_eq!(call_picture(&rooms, &channel), server.avatar.clone());
+
+        // The same via the channel's own `m.space.parent`.
+        let mut child = channel.clone();
+        child.parent_spaces = vec![server.id.clone()];
+        let rooms = vec![server.clone(), child.clone()];
+        assert_eq!(call_picture(&rooms, &child), server.avatar.clone());
+
+        // The server has none: the room's own.
+        let mut bare = server.clone();
+        bare.avatar = None;
+        let rooms = vec![bare, channel.clone()];
+        assert_eq!(call_picture(&rooms, &channel), channel.avatar.clone());
+
+        // Outside any server (and a DM): the room's own picture.
+        let mut standalone = room("!a:x", "picroom");
+        standalone.avatar = avatar.clone();
+        assert_eq!(call_picture(&[standalone.clone()], &standalone), standalone.avatar.clone());
+        let mut dm = room("!d:x", "bob");
+        dm.is_dm = true;
+        dm.avatar = avatar;
+        assert_eq!(call_picture(&[dm.clone()], &dm), dm.avatar.clone());
+
+        // No picture anywhere: None, the letter.
+        let plain = room("!p:x", "plain");
+        assert_eq!(call_picture(&[plain.clone()], &plain), None);
     }
 
     #[test]
