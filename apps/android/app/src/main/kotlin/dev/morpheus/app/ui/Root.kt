@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -156,7 +158,13 @@ private fun RootContent(model: AppModel) {
                         Modifier.fillMaxSize().then(if (covered) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { } else Modifier),
                     ) {
                         if (!restoring) Box(Modifier.onSizeChanged { bannerH = it.height }) { OfflineBanner(model) }
-                        Box(Modifier.weight(1f)) {
+                        // #863: the offline banner takes the status bar's room while it is up, so everything below it (the lists, the
+                        // chat, a pushed screen) must not take that room again. Otherwise each screen applies it itself.
+                        Box(
+                            Modifier.weight(1f).consumeWindowInsets(
+                                if (bannerH > 0) WindowInsets.statusBars else WindowInsets(0),
+                            ),
+                        ) {
                             // The room covers the lists and the lists under it stay exactly where they are (they are only drawn while the room is
                             // moving or not open; #394). It comes from its own edge (a DM from the left, a channel from the right: the way the finger
                             // moves that opens it) and goes back out to it; a finger drag sets its place while it is down (#464).

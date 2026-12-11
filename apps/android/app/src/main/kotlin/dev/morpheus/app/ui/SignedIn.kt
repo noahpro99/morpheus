@@ -117,7 +117,19 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
         // #863: the bottom-most thing (the verify banner, or the lists) takes the navigation bar's room, so its own background
         // runs under the bar while its content stays above it.
         val verifyBanner = verifyBannerShown(model)
-        Column(Modifier.fillMaxSize()) {
+        val pushBanner by model.needsPushSetup.collectAsState()
+        val leftRail by model.leftRail.collectAsState()
+        // Over the Servers tab's rail, the status bar shows the rail's own colour (the lists' surface elsewhere). A banner above the
+        // lists takes the status bar's room itself, and its own fill is what shows there, so no band is drawn for it then.
+        if (tab == Tab.Servers && !pushBanner) {
+            Box(
+                Modifier.align(if (leftRail) Alignment.TopStart else Alignment.TopEnd).width(Size.rail)
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(Palette.Background),
+            )
+        }
+        // The status bar's room is taken here, once, for every banner and list below it; the fill behind them reaches the edge.
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // Background notifications need a push app; warn once it is missing (#685).
             androidx.compose.runtime.LaunchedEffect(Unit) { model.refreshPushSetup() }
             PushSetupBanner(model)
@@ -371,23 +383,10 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
     }) {
         val width = constraints.maxWidth
         val at = if (tab == Tab.Profile) 0f else place.value
-        // #863: the lists' own surface runs up under the transparent status bar; only their content stays below it. On Servers the
-        // rail's own colour runs up there too, on its side, so the bar never crosses a darker or lighter band.
-        val leftRail by model.leftRail.collectAsState()
-        // Whether the lists are the window's top (no banner above them): only then is the status bar over the rail's own side.
-        var atTop by remember { androidx.compose.runtime.mutableStateOf(false) }
-        Box(Modifier.fillMaxSize().background(Palette.Surface).onGloballyPositioned { atTop = it.positionInWindow().y <= 0.5f }) {
-            if (tab == Tab.Servers && atTop) {
-                // Only the status bar's band: below it the rail draws its own colour, and at the bottom the search bar's strip is surface.
-                val side = if (leftRail) Alignment.TopStart else Alignment.TopEnd
-                Box(
-                    Modifier.align(side).width(Size.rail)
-                        .windowInsetsTopHeight(WindowInsets.statusBars)
-                        .background(Palette.Background),
-                )
-            }
+        // #863: the lists' own surface runs under the transparent status bar; the signed-in screen above them takes the bar's room.
+        Box(Modifier.fillMaxSize().background(Palette.Surface)) {
             Column(
-                Modifier.fillMaxSize().statusBarsPadding()
+                Modifier.fillMaxSize()
                     .then(if (navInset) Modifier.navigationBarsPadding() else Modifier),
             ) {
             // Only what is above the search bar moves with the finger; the bar stays where it is (#565).
@@ -958,7 +957,7 @@ private fun PushSetupBanner(model: AppModel) {
     if (!needsSetup) return
     var sheetOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     androidx.compose.material3.Card(
-        modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Space.md, vertical = Space.xs).testTag("push-setup-warning"),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.xs).testTag("push-setup-warning"),
         shape = RoundedCornerShape(Radius.lg),
         colors = androidx.compose.material3.CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
