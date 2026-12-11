@@ -76,7 +76,7 @@ private fun ShareCompose(model: AppModel, share: Share, targets: List<ShareTarge
     // Back leaves the preview for the picks; while it sends, back waits so the summary is not lost.
     BackHandler { if (!sending) leave() }
     val state = rememberLazyListState()
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding().testTag("share-compose")) {
+    SurfaceColumn(Modifier.fillMaxSize().imePadding().testTag("share-compose"), color = MaterialTheme.colorScheme.background) {
         TopBar(t("Send to %{count} chats", "count" to targets.size.toString()))
         OutlinedTextField(
             message,
