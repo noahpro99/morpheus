@@ -59,9 +59,10 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
         val resultsList = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(Modifier.stretch(resultsList).fillMaxSize().testTag("search-results"), state = resultsList, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             items(found.orEmpty(), key = { it.eventId }) { hit ->
-                Surface(onClick = { if (hit.eventId.isNotEmpty()) onPick(hit.eventId) }, modifier = Modifier.fillMaxWidth().testTag("search-hit"), color = Color.Transparent) {
+                Surface(onClick = { if (hit.eventId.isNotEmpty()) onPick(hit.eventId) }, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
                     androidx.compose.material3.ListItem(
                         headlineContent = { Text(hit.body, maxLines = 3, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.testTag("search-hit"),
                         overlineContent = { Text(hit.sender + "  " + hit.`when`, fontWeight = FontWeight.Bold, maxLines = 1) },
                         colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
                     )
