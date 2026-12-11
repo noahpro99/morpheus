@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -43,9 +45,21 @@ import uniffi.morpheus_ffi.SwitcherKind
  * The quick switcher (#500, #455): the desktop's Ctrl+K over every room, DM, server and command, as the bottom search bar of a list opens it. The
  * input stays at the bottom, right above the keyboard, and the results stand above it with the best one at the bottom, next to the thumb. The
  * matching and the order are the core's (`switcher_search`, view-model `switcher`).
+ *
+ * As a share picker (#786, #858) a tap still opens the one chat with the share in its box; a long press starts picking several
+ * (Material 3 list selection: a checkbox on each row, the count above and Next), and the search keeps what was picked.
  */
 @Composable
-fun QuickFind(model: AppModel, modifier: Modifier = Modifier, settings: Boolean = false, share: Boolean = false) {
+fun QuickFind(
+    model: AppModel,
+    modifier: Modifier = Modifier,
+    settings: Boolean = false,
+    share: Boolean = false,
+    picked: Map<String, String> = emptyMap(),
+    onTogglePick: (uniffi.morpheus_ffi.SwitcherHit) -> Unit = {},
+    onClearPicks: () -> Unit = {},
+    onNext: () -> Unit = {},
+) {
     var query by remember { mutableStateOf("") }
     val sidebar by model.sidebar.collectAsState()
     var hits by remember { mutableStateOf(emptyList<uniffi.morpheus_ffi.SwitcherHit>()) }
@@ -57,7 +71,15 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier, settings: Boolean 
         runCatching { focus.requestFocus() }
         keyboard?.show()
     }
-    BackHandler { if (share) dev.morpheus.app.ShareInbox.cancel() else if (settings) model.closeSettingsSearch() else model.closeSwitcher() }
+    // Back leaves the picking (keeping the share) before it gives the share up (#858).
+    BackHandler {
+        when {
+            share && picked.isNotEmpty() -> onClearPicks()
+            share -> dev.morpheus.app.ShareInbox.cancel()
+            settings -> model.closeSettingsSearch()
+            else -> model.closeSwitcher()
+        }
+    }
     // Whatever it opened, the keyboard goes with the switcher (opening a chat never raises it, #480).
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
     // The best result stays at the bottom, in view, as the query changes.
@@ -66,6 +88,18 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier, settings: Boolean 
     // The results may be scrolled until the last one is about half way down the screen, where a thumb reaches (#511): half the list's height of room above it.
     var half by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     SurfaceColumn(modifier.fillMaxSize().imePadding().testTag("switcher"), color = MaterialTheme.colorScheme.background) {
+        // Picking several: how many, and Next (one is still today's single chat, opened with the share in it).
+        if (share && picked.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    t("%{count} selected", "count" to picked.size.toString()),
+                    Modifier.weight(1f).testTag("share-selected-count"),
+                    color = MaterialTheme.colorScheme.onBackground,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                TextButton(onNext, Modifier.testTag("share-next")) { Text(t("Next")) }
+            }
+        }
         LazyColumn(
             Modifier.stretch(list).weight(1f).fillMaxWidth().onSizeChanged { half = it.height / 2f }.testTag("switcher-results"), state = list, reverseLayout = true,
             contentPadding = PaddingValues(top = with(androidx.compose.ui.platform.LocalDensity.current) { half.toDp() }),
@@ -74,17 +108,37 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier, settings: Boolean 
                 Text(t("Nothing matches"), Modifier.fillMaxWidth().padding(Space.lg).testTag("switcher-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
             itemsIndexed(hits, key = { _, it -> it.kind.name + it.id + it.label }) { index, hit ->
-                ListRow(
-                    hit.label, "switcher-hit-${hit.label}",
-                    // The best match, at the bottom, is the one the keyboard's action opens (#514).
-                    selected = index == 0,
-                    modifier = Modifier.semantics { if (index == 0) stateDescription = t("Best match") },
-                    supporting = hit.detail.takeIf { it.isNotEmpty() },
-                    leading = { Leading(hit) },
-                ) { if (share) dev.morpheus.app.ShareInbox.pick(model, hit.id) else if (settings) model.pickSettingsHit(hit) else model.pickSwitcherHit(hit) }
+                // Picking several (#858): each row is a Material 3 checkbox row, a tap adds it or takes it away.
+                if (share && picked.isNotEmpty()) {
+                    CheckRow(
+                        hit.label, picked.containsKey(hit.id), "switcher-hit-${hit.label}",
+                        supporting = hit.detail.takeIf { it.isNotEmpty() },
+                        leading = { Leading(hit) },
+                    ) { onTogglePick(hit) }
+                } else {
+                    ListRow(
+                        hit.label, "switcher-hit-${hit.label}",
+                        // The best match, at the bottom, is the one the keyboard's action opens (#514).
+                        selected = index == 0,
+                        modifier = Modifier.semantics { if (index == 0) stateDescription = t("Best match") },
+                        supporting = hit.detail.takeIf { it.isNotEmpty() },
+                        leading = { Leading(hit) },
+                        // A long press starts picking several; a tap keeps today's flow: that chat opens with the share in it.
+                        onLongClick = if (share) ({ onTogglePick(hit) }) else null,
+                    ) { if (share) dev.morpheus.app.ShareInbox.pick(model, hit.id) else if (settings) model.pickSettingsHit(hit) else model.pickSwitcherHit(hit) }
+                }
             }
         }
-        SearchField(query, { query = it }, t(if (settings) "Search settings" else if (share) "Search rooms and people" else "Search everything"), "switcher-input", Modifier.padding(horizontal = Space.md, vertical = Space.sm), focus = focus, onSearch = { hits.firstOrNull()?.let { if (share) dev.morpheus.app.ShareInbox.pick(model, it.id) else if (settings) model.pickSettingsHit(it) else model.pickSwitcherHit(it) } })
+        SearchField(query, { query = it }, t(if (settings) "Search settings" else if (share) "Search rooms and people" else "Search everything"), "switcher-input", Modifier.padding(horizontal = Space.md, vertical = Space.sm), focus = focus, onSearch = {
+            hits.firstOrNull()?.let {
+                when {
+                    share && picked.isNotEmpty() -> onTogglePick(it)
+                    share -> dev.morpheus.app.ShareInbox.pick(model, it.id)
+                    settings -> model.pickSettingsHit(it)
+                    else -> model.pickSwitcherHit(it)
+                }
+            }
+        })
     }
 }
 

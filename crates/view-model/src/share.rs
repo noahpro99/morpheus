@@ -8,7 +8,10 @@
 //! room's latest-message time is only worked out for the most recent ones
 //! (172 of 194 rooms had none after a fresh sign-in).
 
-use crate::palette::fuzzy_score;
+use crate::{
+    i18n::{tf, tn},
+    palette::fuzzy_score,
+};
 
 /// A place the shared content can be sent to.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -52,6 +55,35 @@ pub fn rank(candidates: &[Candidate], needle: &str) -> Vec<usize> {
         .collect();
     scored.sort_by_key(|(score, index)| (std::cmp::Reverse(*score), *index));
     scored.into_iter().take(LIMIT).map(|(_, index)| index).collect()
+}
+
+/// One chat's result of a send to several (#858): its name, and why it did not get it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Outcome {
+    pub name: String,
+    pub error: Option<String>,
+}
+
+/// What the end of a send to several says (#858): every chat got it, or which ones did not.
+/// A failed chat only takes its own line: the others are still sent and the summary says so.
+pub fn summary(outcomes: &[Outcome]) -> String {
+    let total = outcomes.len();
+    let sent = outcomes.iter().filter(|o| o.error.is_none()).count();
+    let failed: Vec<&str> = outcomes.iter().filter(|o| o.error.is_some()).map(|o| o.name.as_str()).collect();
+    if total == 0 {
+        return String::new();
+    }
+    let names = failed.join(", ");
+    if failed.is_empty() {
+        tn("Sent to 1 chat", "Sent to %{count} chats", total as u64)
+    } else if sent == 0 {
+        tf("Not sent to %{names}", &[("names", &names)])
+    } else {
+        tf(
+            "Sent to %{sent} of %{total}; not sent to %{names}",
+            &[("sent", &sent.to_string()), ("total", &total.to_string()), ("names", &names)],
+        )
+    }
 }
 
 #[cfg(test)]
@@ -110,5 +142,30 @@ mod tests {
         let list: Vec<Candidate> = (0..300).map(|i| c(&format!("room {i}"), "")).collect();
         assert_eq!(rank(&list, "").len(), LIMIT);
         assert_eq!(rank(&list, "room").len(), LIMIT);
+    }
+
+    fn ok(name: &str) -> Outcome {
+        Outcome { name: name.into(), error: None }
+    }
+
+    fn failed(name: &str, why: &str) -> Outcome {
+        Outcome { name: name.into(), error: Some(why.into()) }
+    }
+
+    #[test]
+    fn a_send_to_several_that_worked_says_how_many_chats_got_it() {
+        assert_eq!(summary(&[]), "");
+        assert_eq!(summary(&[ok("bob")]), "Sent to 1 chat");
+        assert_eq!(summary(&[ok("bob"), ok("carol"), ok("general")]), "Sent to 3 chats");
+    }
+
+    #[test]
+    fn a_chat_that_failed_is_named_and_the_others_count_as_sent() {
+        assert_eq!(
+            summary(&[ok("bob"), failed("general", "Forbidden"), ok("carol")]),
+            "Sent to 2 of 3; not sent to general"
+        );
+        assert_eq!(summary(&[failed("bob", "gone"), failed("carol", "gone")]), "Not sent to bob, carol");
+        assert_eq!(summary(&[failed("general", "Forbidden")]), "Not sent to general");
     }
 }

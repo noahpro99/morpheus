@@ -1100,5 +1100,16 @@
   "Join the Morpheus community space to ask questions, report issues and get help from other users.": "Únete al espacio de la comunidad de Morpheus para hacer preguntas, informar de problemas y obtener ayuda de otros usuarios.",
   "Why the shield?": "¿Por qué el escudo?",
   "Device": "Dispositivo",
-  "Learn more": "Saber más"
+  "Learn more": "Saber más",
+  "Next": "Siguiente",
+  "Sending": "Enviando",
+  "Not sent": "No enviado",
+  "Waiting": "En espera",
+  "Done": "Hecho",
+  "%{count} selected": "%{count} seleccionados",
+  "Send to %{count} chats": "Enviar a %{count} chats",
+  "Sent to 1 chat": "Enviado a 1 chat",
+  "Sent to %{count} chats": "Enviado a %{count} chats",
+  "Sent to %{sent} of %{total}; not sent to %{names}": "Enviado a %{sent} de %{total}; no enviado a %{names}",
+  "Not sent to %{names}": "No enviado a %{names}"
 }
