@@ -672,7 +672,8 @@ internal fun steps(v: Float) = (Math.round(v.coerceIn(0f, 2f) * 10) / 10f)
 internal fun VolumeRow(label: String, tag: String, start: Float, onChange: (Float) -> Unit) {
     var value by remember { mutableFloatStateOf(steps(start)) }
     ListItem(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().settingsRow().padding(vertical = 8.dp),
+        colors = rowColours(false, false),
         headlineContent = { Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) },
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {

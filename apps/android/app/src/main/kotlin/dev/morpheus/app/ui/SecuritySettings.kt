@@ -97,84 +97,57 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         }
     }
 
-    SmallHeading(t("Encryption"), Modifier.padding(horizontal = Space.lg))
     val current = status
-    if (current == null) {
-        Text(t("Loading…"), Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-    } else {
-        Card(
-            Modifier.padding(horizontal = Space.lg).fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = ComposerColours.text(MaterialTheme.colorScheme)),
-        ) {
-            Row(Modifier.padding(Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_shield, tint = ComposerColours.hint(MaterialTheme.colorScheme))
-                Column {
-                    Text(if (current.deviceVerified) t("This device is verified") else t("This device is not verified"), Modifier.testTag("settings-security-state"), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        when (current.recovery) {
-                            RecoveryKind.ENABLED -> t("Key backup connected")
-                            RecoveryKind.NEEDS_KEY -> t("Key backup found; enter your recovery key to read older messages")
-                            RecoveryKind.DISABLED -> t("No key backup on this account")
-                            RecoveryKind.UNKNOWN -> t("Checking key backup…")
-                        },
-                        Modifier.testTag("settings-security-backup"), style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
+    SettingsGroup(t("Encryption"), "encryption") {
+        if (current == null) {
+            ListRow(t("Loading…"), "settings-security-loading", quiet = true)
+        } else {
+            SettingsInfoRow(
+                if (current.deviceVerified) t("This device is verified") else t("This device is not verified"), "settings-security-row", headlineTag = "settings-security-state",
+                supporting = when (current.recovery) {
+                    RecoveryKind.ENABLED -> t("Key backup connected")
+                    RecoveryKind.NEEDS_KEY -> t("Key backup found; enter your recovery key to read older messages")
+                    RecoveryKind.DISABLED -> t("No key backup on this account")
+                    RecoveryKind.UNKNOWN -> t("Checking key backup…")
+                },
+                supportingTag = "settings-security-backup",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_shield) },
+            )
         }
+    }
+    if (current != null) {
         val key = newKey
         val actions = securityActions(current.deviceVerified, current.recovery)
         if (key != null) {
-            Column(Modifier.padding(horizontal = Space.lg), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Text(t("Your recovery key"), style = MaterialTheme.typography.titleMedium)
-                Text(t("Save it somewhere safe, like a password manager. With it, any new device can read your encrypted history; without it, history is lost if you lose all your signed-in devices."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                Text(key, Modifier.testTag("new-recovery-key"), style = MaterialTheme.typography.bodyLarge, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
-                Button({ newKey = null }, Modifier.testTag("key-saved")) { Text(t("I have saved it")) }
+            SettingsGroup(t("Your recovery key"), "new-key") {
+                SettingsInfoRow(key, "new-recovery-key-row", headlineTag = "new-recovery-key", monospace = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) })
             }
+            SettingsNote(t("Save it somewhere safe, like a password manager. With it, any new device can read your encrypted history; without it, history is lost if you lose all your signed-in devices."))
+            SettingsButton(t("I have saved it"), "key-saved", { newKey = null }, kind = SettingsButtonKind.Filled)
         } else {
             val copy = securityCopy()
             if (actions.any { it.kind == SecurityActionKind.VERIFY }) {
-                Text(
-                    t(copy.unverifiedExplanation),
-                    Modifier.padding(horizontal = Space.lg).testTag("settings-security-explanation"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                SettingsNote(t(copy.unverifiedExplanation), tag = "settings-security-explanation")
             }
             // The ways out, in the order the one shared list keeps (#837 round 3): an unverified
             // device can never make a key that works, so it gets no "New recovery key".
-            Column(
-                Modifier.padding(horizontal = Space.lg),
-                verticalArrangement = Arrangement.spacedBy(Space.md),
-            ) {
-                for (item in actions) {
-                    when (item.kind) {
-                        SecurityActionKind.VERIFY -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            OutlinedButton({ app.openSecurity() }, Modifier.testTag("verify-device"), enabled = !busy) { Text(t(item.label)) }
-                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        SecurityActionKind.ENTER_KEY -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            OutlinedTextField(
-                                enteredKey, { enteredKey = it },
-                                Modifier.fillMaxWidth().testTag("recovery-key"),
-                                label = { Text(t(item.label)) },
-                                singleLine = true,
-                            )
-                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                            Button({ unlockHere() }, Modifier.testTag("recover"), enabled = !busy && enteredKey.isNotBlank()) { Text(t("Unlock")) }
-                        }
-                        SecurityActionKind.NEW_KEY -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            OutlinedButton({ asking = Asking.CHANGE }, Modifier.testTag("new-recovery-key-action"), enabled = !busy) { Text(t(item.label)) }
-                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        SecurityActionKind.IDENTITY_RESET -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            OutlinedButton({ asking = Asking.RESET }, Modifier.testTag("identity-reset"), enabled = !busy) { Text(t(item.label)) }
-                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        }
-                        SecurityActionKind.SET_UP -> Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            Button({ makeKey { app.morpheus.enableRecovery() } }, Modifier.testTag("set-up-recovery"), enabled = !busy) { Text(t(item.label)) }
-                            Text(t(item.note), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                        }
+            for (item in actions) {
+                when (item.kind) {
+                    SecurityActionKind.VERIFY -> SettingsGroup(null, "action-verify") {
+                        ListRow(t(item.label), "verify-device", supporting = t(item.note), supportingLines = 4, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_verified_user) }, enabled = !busy, onClick = { app.openSecurity() })
+                    }
+                    SecurityActionKind.ENTER_KEY -> {
+                        SettingsTextField(enteredKey, { enteredKey = it }, t(item.label), "recovery-key", supporting = t(item.note))
+                        SettingsButton(t("Unlock"), "recover", { unlockHere() }, kind = SettingsButtonKind.Filled, enabled = !busy && enteredKey.isNotBlank())
+                    }
+                    SecurityActionKind.NEW_KEY -> SettingsGroup(null, "action-new-key") {
+                        ListRow(t(item.label), "new-recovery-key-action", supporting = t(item.note), supportingLines = 4, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, enabled = !busy, onClick = { asking = Asking.CHANGE })
+                    }
+                    SecurityActionKind.IDENTITY_RESET -> SettingsGroup(null, "action-reset") {
+                        ListRow(t(item.label), "identity-reset", supporting = t(item.note), supportingLines = 4, danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }, enabled = !busy, onClick = { asking = Asking.RESET })
+                    }
+                    SecurityActionKind.SET_UP -> SettingsGroup(null, "action-set-up") {
+                        ListRow(t(item.label), "set-up-recovery", supporting = t(item.note), supportingLines = 4, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) }, enabled = !busy, onClick = { makeKey { app.morpheus.enableRecovery() } })
                     }
                 }
             }
@@ -210,7 +183,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
                 danger = true,
                 confirmEnabled = !busy,
                 content = {
-                    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth().testTag("reset-password"), singleLine = true, label = { Text(t("Password")) }, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                    SettingsTextField(password, { password = it }, t("Password"), "reset-password", gutter = false, secret = true)
                 },
             )
         }
@@ -239,61 +212,32 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         }
     }
     if (hasMore) {
-        TextButton(
-            { devicesExpanded = !devicesExpanded },
-            Modifier.padding(horizontal = Space.lg).testTag(if (devicesExpanded) "devices-collapse" else "devices-expand"),
-        ) {
-            GlyphIcon(
-                if (devicesExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
-                size = 20.dp,
-            )
-            Text(
-                if (devicesExpanded) t("Show fewer") else t("Show all devices"),
-                Modifier.padding(start = Space.sm),
-            )
-        }
+        SettingsButton(
+            if (devicesExpanded) t("Show fewer") else t("Show all devices"), if (devicesExpanded) "devices-collapse" else "devices-expand",
+            { devicesExpanded = !devicesExpanded }, kind = SettingsButtonKind.Text,
+            icon = if (devicesExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
+        )
     }
-    OutlinedButton({ showQrScanner = true }, Modifier.padding(horizontal = Space.lg).testTag("scan-desktop-qr-security")) {
-        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login)
-        Text(t("Scan Desktop QR Code"), Modifier.padding(start = Space.sm))
+    SettingsGroup(null, "scan") {
+        ListRow(t("Scan Desktop QR Code"), "scan-desktop-qr-security", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login) }, onClick = { showQrScanner = true })
     }
 
-    SmallHeading(t("Locked chats"), Modifier.padding(horizontal = Space.lg))
-    Text(
-        t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"),
-        Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-    )
     val selectedChoice = choices.firstOrNull { it.selected }
     val currentLabel = if (customOpen || selectedChoice?.key == "custom") {
         choices.firstOrNull { it.key == "custom" }?.label ?: t("Custom")
     } else {
         selectedChoice?.label ?: t("Immediately")
     }
-    Box(Modifier.padding(horizontal = Space.lg).padding(top = Space.sm).testTag("lock-timeouts")) {
-        OutlinedButton(
-            onClick = { menuExpanded = !menuExpanded },
-            modifier = Modifier.fillMaxWidth().testTag("lock-timeout-selector"),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    currentLabel,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                GlyphIcon(
-                    if (menuExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
-                    size = 20.dp,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    SettingsGroup(t("Locked chats"), "locked") {
+        Box(Modifier.testTag("lock-timeouts")) {
+            ListRow(
+                currentLabel, "lock-timeout-selector",
+                supporting = t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"),
+                supportingLines = 5,
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
+                trailing = { GlyphIcon(if (menuExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down) },
+                onClick = { menuExpanded = !menuExpanded },
+            )
         DropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
@@ -326,15 +270,16 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             }
         }
     }
+    }
     if (customOpen || choices.any { it.key == "custom" && it.selected }) {
-        Column(Modifier.padding(horizontal = Space.lg).padding(top = Space.sm).testTag("lock-custom"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-            OutlinedTextField(number, { number = it }, Modifier.width(120.dp).testTag("lock-custom-number"), singleLine = true, label = { Text(t("Time")) })
+        Column(Modifier.padding(top = Space.sm).testTag("lock-custom"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            SettingsTextField(number, { number = it }, t("Time"), "lock-custom-number")
             SettingsGroup(null, "lock-units") {
                 for (label in listOf("seconds", "minutes", "hours")) ChoiceRow(t(label), unit == label, "lock-unit-$label") { unit = label }
             }
-            Button({
+            SettingsButton(t("Use"), "lock-custom-apply", {
                 try { app.morpheus.setLockTimeoutCustom(number, unit); choices = app.morpheus.lockTimeoutChoices() } catch (e: Exception) { problem(e) }
-            }, Modifier.testTag("lock-custom-apply"), enabled = number.isNotBlank()) { Text(t("Use")) }
+            }, kind = SettingsButtonKind.Filled, enabled = number.isNotBlank())
         }
     }
     if (showQrScanner) {

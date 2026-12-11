@@ -58,6 +58,7 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
     val offered = MaterialYou.offered()
     val entries = remember(look, version, MaterialYou.enabled) { app.morpheus.themeRowNow(offered, offered && MaterialYou.enabled) }
     fun use(change: () -> Appearance) = attempt { MaterialYou.set(context, false); app.useAppearance(change()); version++ }
+    SettingsTitle(t("Theme"))
     Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg).testTag("setting-theme"), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
         for (entry in entries) {
             val tag = when (entry.kind) {
@@ -96,14 +97,13 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
         }
     }
     // Share theme: Android's share sheet with the code (the code itself is not shown).
-    OutlinedButton({
+    SettingsGroup(null, "theme-share-group") {
+    ListRow(t("Share theme"), "theme-share", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forward) }, onClick = {
         val code = app.morpheus.themeCode()
         AppState.lastShare = code
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, code)
         context.startActivity(android.content.Intent.createChooser(send, t("Share theme")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-    }, Modifier.padding(horizontal = Space.lg).testTag("theme-share")) {
-        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forward, size = 20.dp)
-        Text(t("Share theme"), Modifier.padding(start = Space.sm))
+    })
     }
     if (customOpen) CustomThemeDialog(app, t, look, attempt, { version++ }) { customOpen = false }
 }
@@ -134,8 +134,8 @@ private fun CustomThemeDialog(app: AppModel, t: (String) -> String, look: Appear
                 }
                 ColourPicker(app.morpheus, colour, { colour = it; fromCode = null }, if (look.colour != null) "${t("Custom colour")} #${look.colour}" else t("Custom colour"), refreshKey = version, showPreview = false, showUse = false) {}
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    OutlinedTextField(code, { code = it }, Modifier.weight(1f).testTag("code-input"), placeholder = { Text(t("Paste a theme code.")) }, singleLine = true)
-                    TextButton({ attempt { fromCode = app.morpheus.themeLookOfCode(code); colour = "" } }, Modifier.testTag("code-preview"), enabled = code.isNotBlank()) { Text(t("Preview")) }
+                    SettingsTextField(code, { code = it }, t("Paste a theme code."), "code-input", Modifier.weight(1f), gutter = false)
+                    SettingsButton(t("Preview"), "code-preview", { attempt { fromCode = app.morpheus.themeLookOfCode(code); colour = "" } }, kind = SettingsButtonKind.Text, enabled = code.isNotBlank(), gutter = false)
                 }
             }
         },

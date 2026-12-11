@@ -69,30 +69,25 @@ fun BridgesScreen(app: AppModel) {
     LaunchedEffect(Unit) { find() }
 
     LaunchedEffect(note) { note?.let { Toasts.say(it, "bridges-note", long = true) } }
-    ScreenScaffold("bridges-screen", { TopBar(t("Bridges")) }) { inner ->
+    ScreenScaffold("bridges-screen", {
+        TopBar(t("Bridges"), navigationIcon = { IconAction(dev.morpheus.app.R.drawable.ic_ms_arrow_back, t("Back"), "bridges-back", { app.closeBridges() }) })
+    }) { inner ->
         val pageScroll = rememberScrollState()
         Column(
-            Modifier.stretch(pageScroll).fillMaxSize().padding(inner).verticalScroll(pageScroll).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.stretch(pageScroll).fillMaxSize().padding(inner).verticalScroll(pageScroll).padding(vertical = Space.lg),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
-            Text(
-                t("Connect chats from other networks. Morpheus messages the bridge's bot for you and shows what to scan or type."),
-                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-            )
+            SettingsNote(t("Connect chats from other networks. Morpheus messages the bridge's bot for you and shows what to scan or type."))
             val shown = bots
             if (shown == null) {
-                Text(t("Looking for bridges..."), Modifier.testTag("bridges-looking"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                SettingsNote(t("Looking for bridges..."), tag = "bridges-looking")
             } else if (shown.isEmpty()) {
-                Text(
-                    t("No bridge bots were found on your server. If your bridge's bot has another name, add it below."),
-                    Modifier.testTag("bridges-none"), color = MaterialTheme.colorScheme.onSurfaceVariant,
-               style = MaterialTheme.typography.bodyLarge,
-           )
+                SettingsNote(t("No bridge bots were found on your server. If your bridge's bot has another name, add it below."), tag = "bridges-none")
             }
             for (bot in shown.orEmpty()) BridgeCard(app, bot, language)
 
-            SmallHeading(t("Another bridge bot"), Modifier.padding(top = 12.dp))
-            Text(t("Bridges are run by your server's administrator. If the bot of yours has another name, type it here."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+            SettingsTitle(t("Another bridge bot"))
+            SettingsNote(t("Bridges are run by your server's administrator. If the bot of yours has another name, type it here."))
             var typed by remember { mutableStateOf("") }
             fun add() {
                 val name = typed
@@ -108,13 +103,8 @@ fun BridgesScreen(app: AppModel) {
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    typed, { typed = it }, Modifier.weight(1f).testTag("bridge-bot-input"),
-                    placeholder = { Text(t("Bot name, e.g. discordbot or @bot:example.org")) }, singleLine = true,
-                )
-                Button({ add() }, Modifier.testTag("bridge-bot-add"), enabled = typed.isNotBlank()) { Text(t("Add")) }
-            }
+            SettingsTextField(typed, { typed = it }, t("Bot name, e.g. discordbot or @bot:example.org"), "bridge-bot-input")
+            SettingsButton(t("Add"), "bridge-bot-add", { add() }, kind = SettingsButtonKind.Filled, enabled = typed.isNotBlank())
         }
     }
 }
@@ -135,59 +125,39 @@ private fun BridgeCard(app: AppModel, bot: BridgeBot, language: String) {
     val connecting = phase == BridgePhase.STARTING || phase == BridgePhase.QR || phase == BridgePhase.PROMPT
     val status = t(snapshot.label) + if (phase == BridgePhase.LOGGED_IN && snapshot.detail != null) " " + t("as %{who}", "who" to snapshot.detail!!) else ""
 
-    androidx.compose.material3.Card(
-        Modifier.fillMaxWidth().testTag("bridge-row-$id"),
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface),
-    ) {
-    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(bot.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("bridge-name-$id"), style = MaterialTheme.typography.bodyLarge)
-                Text(bot.bot, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-            Text(
-                status, Modifier.testTag("bridge-status-$id"),
-                color = when (phase) {
-                    BridgePhase.LOGGED_IN -> MaterialTheme.colorScheme.primary
-                    BridgePhase.ERROR, BridgePhase.NEEDS_LOGIN -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-           style = MaterialTheme.typography.bodyLarge,
-       )
+    Column(Modifier.fillMaxWidth().testTag("bridge-row-$id"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        SettingsGroup(null, "bridge-$id") {
+            SettingsInfoRow(
+                bot.name, "bridge-info-$id", headlineTag = "bridge-name-$id", supporting = status, supportingTag = "bridge-status-$id",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_link) },
+            )
+            SettingsInfoRow(bot.bot, "bridge-bot-$id", small = true)
         }
-        if (connecting) Text(t(bot.steps), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("bridge-steps-$id"))
+        if (connecting) SettingsNote(t(bot.steps), tag = "bridge-steps-$id")
         val picture = remember(snapshot.qr) {
             snapshot.qr?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
         }
         if (phase == BridgePhase.QR && picture != null) {
-            Image(picture, null, Modifier.size(220.dp).testTag("bridge-qr-$id"))
+            Image(picture, null, Modifier.padding(horizontal = Space.lg).size(220.dp).testTag("bridge-qr-$id"))
         }
         if (phase == BridgePhase.PROMPT) {
-            Text(snapshot.detail.orEmpty(), Modifier.testTag("bridge-question-$id"), style = MaterialTheme.typography.bodyLarge)
+            SettingsNote(snapshot.detail.orEmpty(), tag = "bridge-question-$id")
             var answer by remember(snapshot.detail) { mutableStateOf("") }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    answer, { answer = it }, Modifier.weight(1f).testTag("bridge-answer-$id"),
-                    placeholder = { Text(t("Type your answer")) }, singleLine = true,
-                )
-                Button({ handle.answer(answer); answer = "" }, Modifier.testTag("bridge-send-$id"), enabled = answer.isNotBlank()) { Text(t("Send")) }
-            }
+            SettingsTextField(answer, { answer = it }, t("Type your answer"), "bridge-answer-$id")
+            SettingsButton(t("Send"), "bridge-send-$id", { handle.answer(answer); answer = "" }, kind = SettingsButtonKind.Filled, enabled = answer.isNotBlank())
         }
         if ((phase == BridgePhase.ERROR || phase == BridgePhase.NEEDS_LOGIN) && snapshot.detail != null) {
-            Text(snapshot.detail.orEmpty(), Modifier.testTag("bridge-error-$id"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            SettingsNote(snapshot.detail.orEmpty(), tag = "bridge-error-$id", error = true)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(horizontal = Space.lg), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             if (phase == BridgePhase.LOGGED_IN) {
-                Button({ handle.logOut() }, Modifier.testTag("bridge-logout-$id")) { Text(t("Log out")) }
+                SettingsButton(t("Log out"), "bridge-logout-$id", { handle.logOut() }, kind = SettingsButtonKind.Tonal, gutter = false)
             } else if (connecting) {
-                Button({ handle.cancel() }, Modifier.testTag("bridge-cancel-$id")) { Text(t("Cancel")) }
+                SettingsButton(t("Cancel"), "bridge-cancel-$id", { handle.cancel() }, kind = SettingsButtonKind.Tonal, gutter = false)
             } else {
-                Button({ handle.connect() }, Modifier.testTag("bridge-connect-$id")) {
-                    Text(t(if (phase == BridgePhase.NEEDS_LOGIN) "Log in again" else "Connect"))
-                }
+                SettingsButton(t(if (phase == BridgePhase.NEEDS_LOGIN) "Log in again" else "Connect"), "bridge-connect-$id", { handle.connect() }, kind = SettingsButtonKind.Filled, gutter = false)
             }
-            if (!connecting) TextButton({ handle.check() }, Modifier.testTag("bridge-check-$id")) { Text(t("Check status")) }
+            if (!connecting) SettingsButton(t("Check status"), "bridge-check-$id", { handle.check() }, kind = SettingsButtonKind.Text, gutter = false)
         }
-    }
     }
 }

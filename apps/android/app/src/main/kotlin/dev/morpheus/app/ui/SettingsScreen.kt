@@ -106,7 +106,14 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
     // Room above the first item (#612, #658): the page scrolls down until its top item is around halfway down the page; a search hit shows the start without that room.
     var reachPx by remember(page) { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(page, anchor, pageScroll.maxValue, reachPx) { if (anchor != null && pageScroll.maxValue > reachPx) pageScroll.scrollTo(pageScroll.maxValue - reachPx) }
-    ScreenScaffold(tag, { TopBar(t("Settings"), titleTag = if (tag == "settings-screen") "settings-title" else "$tag-title") }) { inner ->
+    val pageLabel = page?.let { key -> remember(key) { uniffi.morpheus_ffi.settingsGroups().firstOrNull { it.key == key }?.label } }
+    ScreenScaffold(tag, {
+        TopBar(
+            pageLabel?.let { t(it) } ?: t("Settings"),
+            titleTag = if (tag == "settings-screen") "settings-title" else "$tag-title",
+            navigationIcon = { IconAction(dev.morpheus.app.R.drawable.ic_ms_arrow_back, t("Back"), "$tag-back", { app.closeSettings() }) },
+        )
+    }) { inner ->
         if (page == null) SettingsGroups(app, t, Modifier.padding(inner), last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
         val reach = maxHeight / 2
         reachPx = with(androidx.compose.ui.platform.LocalDensity.current) { reach.roundToPx() }
@@ -116,7 +123,6 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.Bottom),
         ) {
             if (page == "Appearance") {
-            Heading(t("Appearance"))
             ThemeSettings(app, t, look, ::attempt)
 
             SettingsGroup(t("Layout"), "layout") {
@@ -126,13 +132,15 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             }
             }
 
-            Heading(t("Zoom"))
             val zoom by app.uiZoom.collectAsState()
-            Row(Modifier.padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                OutlinedButton({ app.stepZoom(-1) }, Modifier.testTag("zoom-out")) { Text("−") }
-                Text(zoom.label, Modifier.testTag("zoom-value"), style = MaterialTheme.typography.titleMedium)
-                OutlinedButton({ app.stepZoom(1) }, Modifier.testTag("zoom-in")) { Text("+") }
-                TextButton({ app.stepZoom(0) }, Modifier.testTag("zoom-reset")) { Text(t("Reset")) }
+            SettingsGroup(t("Zoom"), "zoom") {
+            ListRow(zoom.label, "zoom-value", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search) }, trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    SettingsButton("−", "zoom-out", { app.stepZoom(-1) }, kind = SettingsButtonKind.Outlined, gutter = false)
+                    SettingsButton("+", "zoom-in", { app.stepZoom(1) }, kind = SettingsButtonKind.Outlined, gutter = false)
+                }
+            })
+            ListRow(t("Reset"), "zoom-reset", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }, onClick = { app.stepZoom(0) })
             }
 
             SettingsGroup(t("Time format"), "time") {
@@ -163,7 +171,7 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
                 attempt { app.morpheus.setNotifySounds(!device.sounds); device = app.morpheus.notifyDevice() }
             }
             // The system's own page for this app's notification channels (their sound, importance and lock-screen look).
-            ListRow(t("System notification settings"), "notify-system", onClick = {
+            ListRow(t("System notification settings"), "notify-system", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_settings) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = {
                 context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             })
             }
@@ -213,8 +221,9 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             }
 
             if (page == "Bridges") {
-            Heading(t("Bridges"))
-            Button({ app.openBridges() }, Modifier.padding(horizontal = Space.lg).testTag("settings-bridges")) { Text(t("Connect a network")) }
+            SettingsGroup(t("Bridges"), "bridges") {
+            ListRow(t("Connect a network"), "settings-bridges", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_link) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = { app.openBridges() })
+            }
             }
 
             if (page == "Account") AccountPage(app, t) { text, tag -> Toasts.say(text, tag, long = tag == "settings-error") }
@@ -227,11 +236,6 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
 }
 
 private fun argb(v: UInt) = opaqueColour(v)
-
-@Composable
-private fun Heading(text: String) {
-    SmallHeading(text, Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg))
-}
 
 /** What the phone has under each of the desktop's groups. */
 private val supported = listOf("Account", "Security", "Help", "Notifications", "Appearance", "Bridges", "VoiceVideo", "StreamerMode")

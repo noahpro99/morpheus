@@ -65,6 +65,8 @@ const BACK_ALLOWED: &[(&str, &str, &str)] = &[
     ("ui/Components.kt", "navigationIcon", "TopBar optional navigation icon slot (#724)"),
     ("ui/RoomScreen.kt", "navigationIcon", "thread top bar back navigation icon button (#724)"),
     ("ui/RoomScreen.kt", "ic_ms_arrow_back", "thread top bar back navigation icon (#724)"),
+    ("ui/SettingsScreen.kt", "navigationIcon", "the Settings bar has a back arrow, as Material 3 settings pages do (#874)"),
+    ("ui/BridgesScreen.kt", "navigationIcon", "the Bridges page (reached from Settings) has the Settings bar's back arrow (#874)"),
 ];
 
 /// What marks a back button in the source.
@@ -101,6 +103,7 @@ const CONTAINER_ALLOWED: &[(&str, &str, &str)] = &[];
 /// #857: where a list row drawn without a `ListItem`/shared row is right: (file, the fun's name, why).
 const ROW_ALLOWED: &[(&str, &str, &str)] = &[
     ("ui/RoomScreen.kt", "MessageRow", "a timeline message (bubble, sender, reply and reactions): a chat message, not a list row"),
+    ("ui/SettingsBlocks.kt", "SettingsInfoRow", "a ListItem merges its texts into one node; this row keeps the headline and the supporting line apart (each tagged, read by tests and screen readers) with the same colours, 56 dp height and settings-group shape (#874)"),
 ];
 
 fn kotlin_files() -> Vec<(String, String)> {
@@ -1532,3 +1535,65 @@ fn composer_and_search_wrappers_have_no_container_background() {
     assert!(!panel.contains(".background("), "SearchPanel must not paint a wrapper background (#851): {panel}");
 }
 
+
+/// Settings pages that are not in SETTINGS_PAGE_FILES but are reached from Settings, with the same rules (#874).
+const SETTINGS_SUBPAGE_FILES: &[&str] = &["ui/BridgesScreen.kt"];
+
+/// What a settings page may not call itself: a heading, a button or a text field. Each has a shared block (ui/SettingsBlocks.kt,
+/// ui/M3.kt) that is the one place the Material 3 look of it is decided.
+const SETTINGS_HAND_MADE: &[(&str, &str)] = &[
+    ("SmallHeading", "a section title is a `SettingsGroup(title, tag)` (or `SettingsTitle`)"),
+    ("Heading", "a section title is a `SettingsGroup(title, tag)` (or `SettingsTitle`)"),
+    ("Button", "an action is a `ListRow` in a group, or a `SettingsButton`"),
+    ("OutlinedButton", "an action is a `ListRow` in a group, or a `SettingsButton`"),
+    ("FilledTonalButton", "an action is a `ListRow` in a group, or a `SettingsButton`"),
+    ("TextButton", "an action is a `ListRow` in a group, or a `SettingsButton`"),
+    ("OutlinedTextField", "an input is a `SettingsTextField`"),
+    ("TextField", "an input is a `SettingsTextField`"),
+    ("Slider", "a slider is a `SettingsSlider`"),
+];
+
+/// #874: every Settings page is built from the shared settings blocks. A page that draws its own heading, button or text field (the
+/// look of the Account, Security, Voice, Help and Bridges pages before this rule: loose headings, pill buttons, plain text between
+/// containers) fails here. The pages' bars have the back arrow of a Material 3 settings page.
+#[test]
+fn settings_pages_are_made_of_the_shared_settings_blocks() {
+    let blocks = kotlin_source("ui/SettingsBlocks.kt");
+    for block in ["SettingsButton", "SettingsNote", "SettingsTitle", "SettingsTextField", "SettingsSlider", "SettingsInfoRow"] {
+        assert!(blocks.contains(&format!("fun {block}(")), "the shared settings block {block} is in ui/SettingsBlocks.kt");
+    }
+    assert!(blocks.contains("MaterialTheme.typography.titleSmall") && blocks.contains("MaterialTheme.typography.bodyMedium"), "the blocks use the Material 3 type scale");
+    let mut found = Vec::new();
+    for file in SETTINGS_PAGE_FILES.iter().chain(SETTINGS_SUBPAGE_FILES) {
+        // A room's own settings sections (ui/RoomSettingsSections.kt) are the room's, not Settings pages.
+        if *file == "ui/RoomSettingsSections.kt" {
+            continue;
+        }
+        let code = code_only(&kotlin_source(file));
+        let bytes = code.as_bytes();
+        let mut at = 0;
+        while at < bytes.len() {
+            if is_ident(bytes[at]) {
+                let start = at;
+                while at < bytes.len() && is_ident(bytes[at]) {
+                    at += 1;
+                }
+                let name = &code[start..at];
+                let declared = code[..start].trim_end().ends_with("fun");
+                if at < bytes.len() && bytes[at] == b'(' && !declared {
+                    if let Some((_, why)) = SETTINGS_HAND_MADE.iter().find(|(n, _)| *n == name) {
+                        let line = code[..start].matches('\n').count() + 1;
+                        found.push(format!("{file}:{line}: {name}( drawn by the page: {why}"));
+                    }
+                }
+            } else {
+                at += 1;
+            }
+        }
+    }
+    assert!(found.is_empty(), "settings pages draw their own parts (#874):\n{}", found.join("\n"));
+    for file in ["ui/SettingsScreen.kt", "ui/BridgesScreen.kt"] {
+        let code = code_only(&kotlin_source(file));
+        assert!(code.contains("navigationIcon = { IconAction(dev.morpheus.app.R.drawable.ic_ms_arrow_back"), "{file}: the settings bar has a back arrow (a Material 3 settings page)");
+    }
+}
