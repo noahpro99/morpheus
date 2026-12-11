@@ -26,6 +26,10 @@ use tracing::{debug, warn};
 
 use crate::{Core, CoreFuture, Error, OwnedDeviceId, Session};
 
+/// How long the asking device lets the other one start the emoji exchange
+/// before it starts it itself.
+const ASKER_STARTS_AFTER: std::time::Duration = std::time::Duration::from_secs(5);
+
 /// One of the current user's devices (including this one).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Device {
@@ -273,7 +277,7 @@ impl VerificationHandle {
             let request = request.clone();
             let (sas, qr) = (sas.clone(), qr.clone());
             async move {
-                drive_request(request, we_started, &tx, &sas, &qr).await;
+                drive_request(request, we_started, can_scan, &tx, &sas, &qr).await;
             }
         });
 
@@ -297,6 +301,7 @@ impl VerificationHandle {
 async fn drive_request(
     request: VerificationRequest,
     we_started: bool,
+    can_scan: bool,
     tx: &mpsc::UnboundedSender<VerificationStep>,
     sas_slot: &StdMutex<Option<SasVerification>>,
     qr_slot: &StdMutex<Option<QrVerification>>,
@@ -337,9 +342,28 @@ async fn drive_request(
                         Err(err) => warn!(%err, "could not make a verification QR code"),
                     }
                 }
-                // Only the side that did not initiate the request starts the
-                // concrete SAS flow; otherwise both sides would race.
-                if !we_started && let Err(err) = request.start_sas().await {
+                // The side that did not initiate the request starts the concrete
+                // SAS flow at once, so both sides do not race. The asker waits for
+                // that; another client that only accepts and waits for the asker
+                // to start (so the asker sat on "Connecting…" for ever, #856) is
+                // met after a few quiet seconds by starting it here.
+                // A code in play (we scan theirs, or they scan ours) is not hijacked.
+                let qr_way = their_methods.contains(&VerificationMethod::QrCodeScanV1)
+                    || (can_scan && their_methods.contains(&VerificationMethod::QrCodeShowV1));
+                if we_started && qr_way {
+                    continue;
+                }
+                if we_started {
+                    match crate::rt::timeout(ASKER_STARTS_AFTER, changes.next()).await {
+                        Ok(Some(next)) => {
+                            pending = Some(next);
+                            continue;
+                        }
+                        Ok(None) => return,
+                        Err(_) => debug!("the other device is quiet after accepting: starting the emoji ourselves"),
+                    }
+                }
+                if let Err(err) = request.start_sas().await {
                     warn!(%err, "could not start SAS verification");
                 }
             }
@@ -554,6 +578,7 @@ impl Session {
         self.core.run(async move {
             let own_user_id = client.user_id().ok_or(Error::NoSession)?.to_owned();
             let current_device_id = client.device_id().ok_or(Error::NoSession)?.to_owned();
+
 
             let recency: HashMap<OwnedDeviceId, MilliSecondsSinceUnixEpoch> = client
                 .devices()

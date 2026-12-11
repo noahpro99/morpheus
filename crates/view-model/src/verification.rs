@@ -89,7 +89,11 @@ pub fn panel(step: &VerificationStep, incoming: bool) -> Panel {
             panel.text = crate::i18n::t("Waiting for your other device to accept…");
             panel.buttons = vec![button("Cancel", Kind::Secondary, Action::Cancel)];
         }
-        VerificationStep::Ready => panel.text = crate::i18n::t("Connecting…"),
+        VerificationStep::Ready => {
+            panel.text = crate::i18n::t("Connecting…");
+            // Never a dead end: a flow that does not move on can be given up.
+            panel.buttons = vec![button("Cancel", Kind::Secondary, Action::Cancel)];
+        }
         VerificationStep::ShowQr(code) => {
             panel.text = crate::i18n::t("Scan this code with your other device.");
             panel.qr = Some(code.clone());
@@ -178,6 +182,14 @@ mod tests {
     }
 
     #[test]
+    fn connecting_can_always_be_cancelled() {
+        let p = panel(&VerificationStep::Ready, false);
+        assert_eq!(p.text, "Connecting…");
+        assert_eq!(labels(&p), ["Cancel"]);
+        assert_eq!(p.buttons[0].action, Action::Cancel);
+    }
+
+    #[test]
     fn our_own_request_waits_and_can_be_cancelled() {
         let p = panel(&VerificationStep::Requested, false);
         assert!(p.text.starts_with("Waiting for your other device to accept"));
@@ -212,8 +224,8 @@ mod tests {
 
     #[test]
     fn waiting_steps_have_no_buttons() {
+        // (Ready, "Connecting…", has Cancel since #856: see connecting_can_always_be_cancelled.)
         for step in [
-            VerificationStep::Ready,
             VerificationStep::Reciprocated,
             VerificationStep::Confirmed,
         ] {
