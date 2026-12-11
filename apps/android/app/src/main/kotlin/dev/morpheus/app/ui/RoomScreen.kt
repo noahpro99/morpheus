@@ -1231,7 +1231,7 @@ private fun Composer(
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
         LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
-        SurfaceRow(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(Radius.pill)).onGloballyPositioned { onFieldTop(it.positionInRoot().y) }.testTag("composer-field"), color = fill, verticalAlignment = Alignment.CenterVertically) {
+        SurfaceRow(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(Radius.pill)).onGloballyPositioned { onFieldTop(it.positionInRoot().y) }.testTag("composer-field"), color = fill, verticalAlignment = Alignment.CenterVertically, fill = false) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
         val composerModifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }
             .onGloballyPositioned { SwipeTouch.setTextFieldBounds(it.boundsInRoot()) }

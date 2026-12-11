@@ -129,11 +129,11 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
         androidx.compose.runtime.LaunchedEffect(shown) { AppState.avatarsDrawn++ }
         if (cacheKey != null) androidx.compose.runtime.SideEffect { Images.drawn.add("$cacheKey@${px * 2}x${px * 2}") }
         if (tap != null) {
-            Surface(onClick = tap, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), color = Color.Transparent) {
+            Surface(onClick = tap, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = Color.Transparent) {
                 Image(shown, name, Modifier.fillMaxSize().semantics { stateDescription = "avatar-loaded" }, contentScale = ContentScale.Crop)
             }
         } else {
-            Surface(modifier = modifier.size(size).clip(shape), color = Color.Transparent) {
+            Surface(modifier = modifier.size(size).clip(shape), shape = shape, color = Color.Transparent) {
                 Image(shown, name, Modifier.fillMaxSize().semantics { stateDescription = "avatar-loaded" }, contentScale = ContentScale.Crop)
             }
         }
@@ -175,11 +175,11 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
             }
         }
         if (tap != null) {
-            Surface(onClick = tap, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), color = fill) {
+            Surface(onClick = tap, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = fill) {
                 AvatarLetter(glyph, size, bounds, paint)
             }
         } else {
-            Surface(modifier = modifier.size(size).clip(shape), color = fill) {
+            Surface(modifier = modifier.size(size).clip(shape), shape = shape, color = fill) {
                 AvatarLetter(glyph, size, bounds, paint)
             }
         }
