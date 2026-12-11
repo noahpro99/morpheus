@@ -1055,7 +1055,7 @@ private fun MessageRow(
                 }
             }
         }
-        if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd))
+        if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd), inShieldColumn = message.shield != null)
         }
         if (selecting) SelectMark(picked)
         // A tap on the shield opens the sheet that explains the message (#866); it lives in the row like the reaction sheet does.
@@ -1512,7 +1512,7 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: 
  * (what a screen reader and the tests read). A tap lists the names, one under the other; another tap folds it.
  */
 @Composable
-private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier) {
+private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier, inShieldColumn: Boolean = false) {
     val names by People.names.collectAsState()
     val avatars by People.avatars.collectAsState()
     val room = LocalProfileRoom.current
@@ -1523,8 +1523,11 @@ private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier) {
     val faceScale = face.value / Size.avatarSm.value
     val countStyle = MaterialTheme.typography.labelSmall
     val shown = readers.take(MAX_FACES)
+    // #869: one reader's face sits in the shield's column. The shield starts a row gap past the content and is 16 dp
+    // wide, so the face (as wide as a state row) moves right by that gap, half the shield and half of itself.
+    val shieldShift = if (inShieldColumn && readers.size == 1) Space.md + Space.sm + face / 2f else 0.dp
     // No height of its own: the faces end at the message's bottom edge.
-    Box(modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Bottom, unbounded = true), contentAlignment = Alignment.BottomEnd) {
+    Box(modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Bottom, unbounded = true).offset(x = shieldShift), contentAlignment = Alignment.BottomEnd) {
         Row(
             Modifier.clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
             verticalAlignment = Alignment.CenterVertically,

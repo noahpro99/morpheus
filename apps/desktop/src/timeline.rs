@@ -1339,6 +1339,20 @@ impl TimelineView {
             let visible_readers = group.visible.to_vec();
             let overflow_label = crate::view_model::read_receipts::overflow_label(group.overflow);
             let visible = visible_readers.len();
+            // #869: one reader's face sits in the shield's column when the text leaves that column clear (#821); with
+            // several, the stack keeps its right edge (#821).
+            let single_column = if readers.len() == 1 {
+                message::shield_centre_x(&row, show_header, pictures.nickname.as_deref(), window)
+                    .filter(|centre| {
+                        let content_left =
+                            theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP;
+                        let face_left = centre - READ_FACE / 2.0 - content_left;
+                        message::last_line_end(&row, body_width, window)
+                            .is_none_or(|end| end <= face_left)
+                    })
+            } else {
+                None
+            };
             let mut faces_width = if visible == 0 {
                 0.0
             } else {
@@ -1420,7 +1434,16 @@ impl TimelineView {
                 .text(line.clone())
                 .attr("data-seen-by", line.clone());
 
-            if fits {
+            if let Some(centre) = single_column {
+                // In the shield's column, at the message's bottom edge.
+                receipts_overlay = Some(gpui::deferred(
+                    gpui::div()
+                        .absolute()
+                        .left(gpui::px(centre - READ_FACE / 2.0))
+                        .bottom(gpui::px(0.0))
+                        .child(faces),
+                ));
+            } else if fits {
                 // In the row at the message's bottom edge, without changing its height. Deferred so the next row
                 // never paints over them.
                 receipts_overlay = Some(gpui::deferred(
