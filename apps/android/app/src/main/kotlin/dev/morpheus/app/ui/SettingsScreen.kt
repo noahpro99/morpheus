@@ -133,10 +133,10 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
 
             val zoom by app.uiZoom.collectAsState()
             SettingsGroup(t("Zoom"), "zoom") {
-            ListRow(zoom.label, "zoom-value", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_search) }, trailing = {
+            ListRow(zoom.label, "zoom-value", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_open_in_full) }, trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    SettingsButton("−", "zoom-out", { app.stepZoom(-1) }, kind = SettingsButtonKind.Outlined, gutter = false)
-                    SettingsButton("+", "zoom-in", { app.stepZoom(1) }, kind = SettingsButtonKind.Outlined, gutter = false)
+                    IconAction(dev.morpheus.app.R.drawable.ic_ms_remove, t("Zoom out"), "zoom-out", { app.stepZoom(-1) })
+                    IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Zoom in"), "zoom-in", { app.stepZoom(1) })
                 }
             })
             ListRow(t("Reset"), "zoom-reset", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }, onClick = { app.stepZoom(0) })
