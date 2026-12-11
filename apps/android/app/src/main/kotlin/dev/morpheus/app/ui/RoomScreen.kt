@@ -1388,6 +1388,14 @@ private fun ChatAction(@androidx.annotation.DrawableRes icon: Int, label: String
         label = { Text(label) },
         leadingIcon = { GlyphIcon(icon, size = 20.dp) },
         modifier = Modifier.height(Size.target).testTag(tag),
+        // The look the row had (#502): a filled tonal pill, its radius half its height (the concentric rule's end cap), no outline.
+        shape = CircleShape,
+        colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        border = null,
     )
 }
 
