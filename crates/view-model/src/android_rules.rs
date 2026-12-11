@@ -1339,6 +1339,7 @@ const SETTINGS_PAGE_FILES: &[&str] = &[
     "ui/VoiceSettings.kt",
     "ui/StreamerSettings.kt",
     "ui/HelpSettings.kt",
+    "ui/YouScreen.kt",
     "ui/RoomSettingsSections.kt",
 ];
 
