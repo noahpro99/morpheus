@@ -111,7 +111,6 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
         TopBar(
             pageLabel?.let { t(it) } ?: t("Settings"),
             titleTag = if (tag == "settings-screen") "settings-title" else "$tag-title",
-            navigationIcon = { IconAction(dev.morpheus.app.R.drawable.ic_ms_arrow_back, t("Back"), "$tag-back", { app.closeSettings() }) },
         )
     }) { inner ->
         if (page == null) SettingsGroups(app, t, Modifier.padding(inner), last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {

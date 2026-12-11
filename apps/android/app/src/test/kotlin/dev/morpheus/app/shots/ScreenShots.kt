@@ -141,7 +141,7 @@ class ScreenShots(private val light: Boolean) {
 
     @Test
     fun settings_page_blocks() = shoot("settings-page-blocks") {
-        ScreenScaffold("settings-page", topBar = { TopBar("My Account", navigationIcon = { IconAction(R.drawable.ic_ms_arrow_back, "Back", "back", {}) }) }) { pad ->
+        ScreenScaffold("settings-page", topBar = { TopBar("My Account") }) { pad ->
             Column(Modifier.padding(pad).fillMaxWidth(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 SettingsGroup("Account", "account") {
                     SettingsInfoRow("@alice:localhost", "who", supporting = "This device: ABCDEF", leading = { GlyphIcon(R.drawable.ic_ms_person) })
