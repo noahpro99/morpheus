@@ -84,7 +84,7 @@ fun BridgesScreen(app: AppModel) {
             }
             for (bot in shown.orEmpty()) BridgeCard(app, bot, language)
 
-            SettingsTitle(t("Another bridge bot"))
+            SettingsTitle(t("Another bridge bot"), Modifier.padding(top = Space.lg))
             SettingsNote(t("Bridges are run by your server's administrator. If the bot of yours has another name, type it here."))
             var typed by remember { mutableStateOf("") }
             fun add() {
@@ -101,7 +101,7 @@ fun BridgesScreen(app: AppModel) {
                     }
                 }
             }
-            SettingsTextField(typed, { typed = it }, t("Bot name, e.g. discordbot or @bot:example.org"), "bridge-bot-input")
+            SettingsTextField(typed, { typed = it }, t("Another bridge bot"), "bridge-bot-input", placeholder = t("Bot name, e.g. discordbot or @bot:example.org"))
             SettingsButton(t("Add"), "bridge-bot-add", { add() }, kind = SettingsButtonKind.Filled, enabled = typed.isNotBlank())
         }
     }
