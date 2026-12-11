@@ -177,7 +177,7 @@ class TestBridge(private val app: Application) {
                 request.getDouble("x1").toFloat(), request.getDouble("y1").toFloat(),
                 request.getDouble("x2").toFloat(), request.getDouble("y2").toFloat(),
                 request.optLong("ms", 300), request.optBoolean("fling", false), request.optLong("hold", 0), request.optLong("rest", 150),
-                request.optBoolean("exact_timestamps", false),
+                request.optBoolean("exact_timestamps", false), request.optInt("steps", 12),
             )
             true
         }
@@ -230,28 +230,48 @@ class TestBridge(private val app: Application) {
             if (request.has("x")) tapAt(request.getDouble("x").toFloat(), request.getDouble("y").toFloat())
             // Or the system back (`back`: true) in place of the tap.
             if (request.optBoolean("back")) onMain { pressBack() }
-            // Or a drag (`swipe`: x1, y1, x2, y2, ms) that runs while the samples are taken.
+            // Or a drag (`swipe`: x1, y1, x2, y2, ms) that runs while the samples are taken, after `delay` ms (#849).
             request.optJSONObject("swipe")?.let { s ->
                 Thread {
+                    Thread.sleep(s.optLong("delay", 0))
                     val via = s.optJSONArray("via")
                     if (via != null) {
                         val pts = (0 until via.length()).map { via.getJSONArray(it).let { p -> p.getDouble(0).toFloat() to p.getDouble(1).toFloat() } }
                         swipePath(listOf(s.getDouble("x1").toFloat() to s.getDouble("y1").toFloat()) + pts + (s.getDouble("x2").toFloat() to s.getDouble("y2").toFloat()), s.getLong("ms"))
-                    } else swipe(s.getDouble("x1").toFloat(), s.getDouble("y1").toFloat(), s.getDouble("x2").toFloat(), s.getDouble("y2").toFloat(), s.getLong("ms"), false, 0)
+                    } else swipe(s.getDouble("x1").toFloat(), s.getDouble("y1").toFloat(), s.getDouble("x2").toFloat(), s.getDouble("y2").toFloat(), s.getLong("ms"), false, 0, steps = s.optInt("steps", 12))
                 }.start()
             }
             val tags = request.getJSONArray("tags")
+            // With `every`, the answer is every node with the first tag, by its text (`[[text, x, y, w, h], ...]` a sample):
+            // a message that scrolls out and the next one that comes in are told apart, so one can be followed frame by frame (#849).
+            val every = request.optBoolean("every")
             val until = SystemClock.uptimeMillis() + request.optLong("ms", 900)
             val out = JSONArray()
             while (SystemClock.uptimeMillis() < until) {
                 out.put(onMain {
                     val all = nodes()
-                    val row = JSONArray()
-                    for (i in 0 until tags.length()) {
-                        val node = all.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tags.getString(i) }
-                        row.put(if (node == null) JSONObject.NULL else JSONObject().put("x", node.positionInWindow.x.toDouble()).put("y", node.positionInWindow.y.toDouble()).put("w", node.boundsInWindow.width).put("h", node.boundsInWindow.height.toDouble()))
+                    if (every) {
+                        JSONArray().apply {
+                            for (i in 0 until tags.length()) {
+                                val tag = tags.getString(i)
+                                val nodes = all.filter { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+                                // The first tag: every node, by its text. The others: their first node under the tag's own
+                                // name (the composer and the timeline, so a frame says where the rest of the screen was).
+                                if (i == 0) nodes.forEach { node ->
+                                    put(JSONArray().put(textOf(node)).put(node.positionInWindow.x.toDouble()).put(node.positionInWindow.y.toDouble()).put(node.boundsInWindow.width).put(node.boundsInWindow.height.toDouble()))
+                                } else nodes.firstOrNull()?.let { node ->
+                                    put(JSONArray().put("<$tag>").put(node.positionInWindow.x.toDouble()).put(node.positionInWindow.y.toDouble()).put(node.boundsInWindow.width).put(node.boundsInWindow.height.toDouble()))
+                                }
+                            }
+                        }
+                    } else {
+                        val row = JSONArray()
+                        for (i in 0 until tags.length()) {
+                            val node = all.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tags.getString(i) }
+                            row.put(if (node == null) JSONObject.NULL else JSONObject().put("x", node.positionInWindow.x.toDouble()).put("y", node.positionInWindow.y.toDouble()).put("w", node.boundsInWindow.width).put("h", node.boundsInWindow.height.toDouble()))
+                        }
+                        row
                     }
-                    row
                 })
                 Thread.sleep(10)
             }
@@ -266,7 +286,7 @@ class TestBridge(private val app: Application) {
                     if (via != null) {
                         val pts = (0 until via.length()).map { via.getJSONArray(it).let { p -> p.getDouble(0).toFloat() to p.getDouble(1).toFloat() } }
                         swipePath(listOf(s.getDouble("x1").toFloat() to s.getDouble("y1").toFloat()) + pts + (s.getDouble("x2").toFloat() to s.getDouble("y2").toFloat()), s.getLong("ms"))
-                    } else swipe(s.getDouble("x1").toFloat(), s.getDouble("y1").toFloat(), s.getDouble("x2").toFloat(), s.getDouble("y2").toFloat(), s.getLong("ms"), false, 0)
+                    } else swipe(s.getDouble("x1").toFloat(), s.getDouble("y1").toFloat(), s.getDouble("x2").toFloat(), s.getDouble("y2").toFloat(), s.getLong("ms"), false, 0, steps = s.optInt("steps", 12))
                 }.start()
             }
             val until = SystemClock.uptimeMillis() + request.optLong("ms", 900)
@@ -927,9 +947,8 @@ class TestBridge(private val app: Application) {
         touch(MotionEvent.ACTION_UP, down, points.last().first, points.last().second)
     }
 
-    private fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long, fling: Boolean, hold: Long, rest: Long = 150, exactTimestamps: Boolean = false) {
+    private fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, ms: Long, fling: Boolean, hold: Long, rest: Long = 150, exactTimestamps: Boolean = false, steps: Int = 12) {
         val down = SystemClock.uptimeMillis()
-        val steps = 12
         AppState.touchDownAt = down
         AppState.sheetAt = 0
         AppState.sheetRowsAt = 0

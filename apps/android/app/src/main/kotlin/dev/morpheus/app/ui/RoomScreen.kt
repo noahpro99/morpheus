@@ -271,7 +271,9 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             var roomBottom by remember { mutableStateOf(0f) }
             var dockTop by remember { mutableStateOf(0f) }
             val roomDensity = androidx.compose.ui.platform.LocalDensity.current
-            Box(Modifier.fillMaxSize().padding(inner).onGloballyPositioned { roomBottom = it.positionInRoot().y + it.size.height }) {
+            // The timeline runs the room's whole height, under the floating composer and the transparent navigation bar (#865,
+            // #863): only the top of the scaffold's insets is taken here, and the dock below keeps clear of the bar itself.
+            Box(Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()).onGloballyPositioned { roomBottom = it.positionInRoot().y + it.size.height }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalProfileRoom provides room.id, LocalSelection provides selection) {
             Timeline(
                 model, rows, Modifier.fillMaxSize(),
@@ -320,7 +322,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             }
             // The chat floats on the timeline (#865): the composer, the bars above it and the button row under it rest on the
             // room's bottom edge with no band of their own behind them, so messages scroll right up behind the pills.
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onGloballyPositioned { dockTop = it.positionInRoot().y }) {
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onGloballyPositioned { dockTop = it.positionInRoot().y }.padding(bottom = inner.calculateBottomPadding())) {
             typingLine?.let {
                 Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = Palette.Muted, style = MaterialTheme.typography.bodySmall)
             }
@@ -437,8 +439,12 @@ private fun Timeline(
         dev.morpheus.app.AppState.timelineScrolls[listTag] = state
         onDispose { if (dev.morpheus.app.AppState.timelineScrolls[listTag] === state) dev.morpheus.app.AppState.timelineScrolls.remove(listTag) }
     }
-    // When scrolling towards older messages puts the keyboard away (#849), the timeline keeps the space the keyboard took as
-    // scrollable bottom padding so messages on screen stay put; once scrolled off-screen (or back at the newest), it is gone for good.
+    // When a scroll towards older messages puts the keyboard away (#849), the timeline keeps the space the keyboard took as
+    // scrollable bottom padding, so the messages on screen stay where they are. The list reports how far it has been scrolled
+    // towards older messages since then; once that is the space's own height, the space has been scrolled out of view below
+    // the newest message and is given back: dropping the padding and moving the scroll position by the same amount in one
+    // frame moves nothing on screen, and the list ends at the newest message again, so the empty space can never be scrolled
+    // back onto. Back at the newest without having scrolled that far, it folds away instead.
     val densityObj = androidx.compose.ui.platform.LocalDensity.current
     val imePx = (androidx.compose.foundation.layout.WindowInsets.ime.getBottom(densityObj) -
         androidx.compose.foundation.layout.WindowInsets.systemBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout).getBottom(densityObj)).coerceAtLeast(0)
@@ -455,8 +461,12 @@ private fun Timeline(
             else if (from < 0) from = pos
             else if (!fired && pos - from > 20) {
                 fired = true
-                if (currentImePx > 0 && !imeSpace.keeping) {
+                // A scroll with the keyboard up puts it away, and the room it takes becomes padding under the newest message
+                // so nothing on screen moves: measured from the height the timeline has with the keyboard up, from here.
+                if (currentImePx > 0) {
                     imeSpace.anchorHeight = imeSpace.lastHeight
+                    imeSpace.anchorInsetPx = imeSpace.lastInsetPx
+                    imeSpace.scrolledOlderPx = 0f
                     imeSpace.keeping = true
                 }
                 older()
@@ -465,35 +475,36 @@ private fun Timeline(
     }
     LaunchedEffect(state) {
         androidx.compose.runtime.snapshotFlow {
-            val first = state.layoutInfo.visibleItemsInfo.firstOrNull()
             listOf(
                 if (state.isScrollInProgress) 1 else 0,
                 state.firstVisibleItemIndex,
                 state.firstVisibleItemScrollOffset,
-                first?.index ?: -1,
-                first?.offset ?: 0,
                 currentImePx,
             )
-        }.collect {
-            if (imeSpace.keeping && currentImePx == 0 && imeSpace.extraBottomPx > 0) {
-                val first = state.layoutInfo.visibleItemsInfo.firstOrNull()
-                if (first != null && first.offset + imeSpace.extraBottomPx <= 0) {
-                    val newOffset = -(first.offset + imeSpace.extraBottomPx)
-                    val idx = first.index
+        }.collect { v ->
+            if (!imeSpace.keeping) return@collect
+            val space = imeSpace.extraBottomPx
+            val going = v[0] == 1
+            val index = v[1]
+            val offset = v[2]
+            when {
+                // The space is out of view below the newest message: give it back, and move the scroll position back by what
+                // the content no longer has below it in the same frame, so nothing on screen moves. From here on the list
+                // ends at the newest message: the empty space can never be scrolled back onto.
+                space > 0 && imeSpace.scrolledOlderPx >= space -> {
                     imeSpace.keeping = false
                     imeSpace.extraBottomPx = 0
                     imeSpace.resetTick++
-                    state.scrollToItem(idx, newOffset)
-                } else if (!state.isScrollInProgress && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) {
-                    val start = imeSpace.extraBottomPx
+                    state.dispatchRawDelta(-space.toFloat())
+                }
+                // Back at the newest: the space folds away.
+                space > 0 && !going && index == 0 && offset == 0 -> {
                     imeSpace.keeping = false
-                    androidx.compose.animation.core.animate(start.toFloat(), 0f) { value, _ ->
+                    androidx.compose.animation.core.animate(space.toFloat(), 0f) { value, _ ->
                         imeSpace.extraBottomPx = value.toInt()
                         imeSpace.resetTick++
                     }
                 }
-            } else if (imeSpace.keeping && currentImePx > 0 && imeSpace.extraBottomPx == 0 && !state.isScrollInProgress && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) {
-                imeSpace.keeping = false
             }
         }
     }
@@ -503,6 +514,12 @@ private fun Timeline(
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
                 if (available.y > 0f && state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 && !imeSpace.keeping && currentImePx == 0) pull()
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+            // How far the list itself has been scrolled towards older messages since the keyboard's space was kept (#849):
+            // it is out of view once that is the space's own height.
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                if (imeSpace.keeping && currentImePx == 0 && consumed.y != 0f) imeSpace.scrolledOlderPx += consumed.y
                 return androidx.compose.ui.geometry.Offset.Zero
             }
         }
@@ -537,9 +554,10 @@ private fun Timeline(
         androidx.compose.runtime.snapshotFlow { state.isScrollInProgress }.collect { going -> if (going) sawGoing = true else if (sawGoing) userScrolling = false }
     }
     LaunchedEffect(state) {
-        androidx.compose.runtime.snapshotFlow { listOf(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.layoutInfo.viewportSize.height, state.layoutInfo.totalItemsCount, if (userScrolling) 1 else 0) }.collect {
+        androidx.compose.runtime.snapshotFlow { listOf(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.layoutInfo.viewportSize.height, state.layoutInfo.totalItemsCount, if (userScrolling) 1 else 0) }.collect { v ->
             val atBottom = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
-            if (atBottom) pinned = true else if (userScrolling) pinned = false else if (pinned) state.scrollToItem(0)
+            // While the keyboard's space is kept the list is away from the newest on purpose: it is not pulled back (#849).
+            if (atBottom) pinned = true else if (userScrolling || imeSpace.keeping) pinned = false else if (pinned) state.scrollToItem(0)
         }
     }
     // What the last run kept (#313) is drawn first and the live rows replace it: the list anchors on the message that
@@ -581,9 +599,15 @@ private fun Timeline(
     }
     Box(modifier.layout { measurable, constraints ->
         imeSpace.lastHeight = constraints.maxHeight
-        if (imeSpace.keeping) {
-            imeSpace.extraBottomPx = (constraints.maxHeight - imeSpace.anchorHeight).coerceAtLeast(0)
-        }
+        // The keyboard's room is the height the timeline has gained since the scroll began, from the height it had with the
+        // keyboard up, less the inset under the floating composer that the system bars take back (#865): only what is left
+        // over moves the newest message's rest, so with it kept as padding the messages on screen stay exactly put.
+        val insetPx = with(densityObj) { bottomInset.toPx() }
+        imeSpace.lastInsetPx = insetPx
+        val space = if (imeSpace.keeping) {
+            (constraints.maxHeight - imeSpace.anchorHeight - (insetPx - imeSpace.anchorInsetPx).toInt()).coerceAtLeast(0)
+        } else 0
+        if (space != imeSpace.extraBottomPx) { imeSpace.extraBottomPx = space; imeSpace.resetTick++ }
         val placeable = measurable.measure(constraints)
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
     }) {
@@ -1518,9 +1542,13 @@ private object KeyboardHeight {
 private class KeyboardSpaceHolder {
     var keeping = false
     var anchorHeight = 0
+    var anchorInsetPx = 0f
     var lastHeight = 0
+    var lastInsetPx = 0f
     var extraBottomPx = 0
     var resetTick by androidx.compose.runtime.mutableIntStateOf(0)
+    // How far the list has been scrolled towards older messages since the keyboard's space was kept, in px.
+    var scrolledOlderPx = 0f
 }
 
 /** A sender's name does what their picture does: a tap opens their profile, a long press their member menu (the desktop's right click). */
