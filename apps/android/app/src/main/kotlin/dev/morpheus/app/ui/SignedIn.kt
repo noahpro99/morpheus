@@ -386,9 +386,9 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
         val at = if (tab == Tab.Profile) 0f else place.value
         // #863: the lists' own surface runs under the transparent status bar; the signed-in screen above them takes the bar's room.
         SurfaceColumn(
-            Modifier.fillMaxSize()
-                .then(if (navInset) Modifier.navigationBarsPadding() else Modifier),
+            Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
+            contentModifier = if (navInset) Modifier.navigationBarsPadding() else Modifier,
         ) {
             // Only what is above the search bar moves with the finger; the bar stays where it is (#565).
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
@@ -956,13 +956,15 @@ private fun verifyBannerShown(model: AppModel): Boolean {
 private fun SecurityBanner(model: AppModel) {
     if (!verifyBannerShown(model)) return
     // #863: the row's own raised fill runs under the transparent navigation bar; the row itself stays above it.
-    Surface(Modifier.fillMaxWidth().navigationBarsPadding(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Box(Modifier.navigationBarsPadding()) {
         ListRow(
             t("Verify this device to read your encrypted messages"), "verify-banner",
             selected = true,
             leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_shield, tint = MaterialTheme.colorScheme.primary) },
             trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
         ) { model.openSecurity() }
+        }
     }
 }
 

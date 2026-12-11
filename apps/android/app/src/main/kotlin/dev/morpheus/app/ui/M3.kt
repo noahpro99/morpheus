@@ -989,8 +989,9 @@ fun SurfaceColumn(
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     fill: Boolean = true,
+    contentModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
-) = Surface(modifier, color = color) { Column(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), verticalArrangement = verticalArrangement, horizontalAlignment = horizontalAlignment, content = content) }
+) = Surface(modifier, color = color) { Column(contentModifier.then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth()), verticalArrangement = verticalArrangement, horizontalAlignment = horizontalAlignment, content = content) }
 
 /** A Surface whose content is a Row filling it (or wrapping it, for a bar: `fill = false`). */
 @Composable
@@ -1000,8 +1001,9 @@ fun SurfaceRow(
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     verticalAlignment: Alignment.Vertical = Alignment.Top,
     fill: Boolean = true,
+    contentModifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
-) = Surface(modifier, color = color) { androidx.compose.foundation.layout.Row(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth(), horizontalArrangement, verticalAlignment, content = content) }
+) = Surface(modifier, color = color) { androidx.compose.foundation.layout.Row(contentModifier.then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth()), horizontalArrangement, verticalAlignment, content = content) }
 
 /** A Surface whose content is a Box filling it (or wrapping it: `fill = false`). */
 @Composable
@@ -1012,8 +1014,9 @@ fun SurfaceBox(
     shape: Shape = androidx.compose.ui.graphics.RectangleShape,
     border: androidx.compose.foundation.BorderStroke? = null,
     fill: Boolean = true,
+    contentModifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
-) = Surface(modifier, shape = shape, color = color, border = border) { Box(if (fill) Modifier.fillMaxSize() else Modifier, contentAlignment = contentAlignment, content = content) }
+) = Surface(modifier, shape = shape, color = color, border = border) { Box(contentModifier.then(if (fill) Modifier.fillMaxSize() else Modifier), contentAlignment = contentAlignment, content = content) }
 
 /**
  * A long press on an M3 Surface that also takes a tap: material3 1.3's Surface has `onClick` only, so the long press is a

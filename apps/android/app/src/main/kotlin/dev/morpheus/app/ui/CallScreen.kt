@@ -270,9 +270,9 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 }
             }
             .clip(RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg))
-            // #863: the call's own surface runs up under the transparent status bar; its controls stay below it.
-            .statusBarsPadding().navigationBarsPadding().testTag("call-screen"),
+            .testTag("call-screen"),
         color = MaterialTheme.colorScheme.surface,
+        contentModifier = Modifier.statusBarsPadding().navigationBarsPadding(),
     ) {
         Box(
             Modifier
