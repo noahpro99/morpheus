@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -46,31 +47,33 @@ fun ShieldSheet(message: MessageItem, shield: ShieldItem, onLearnMore: () -> Uni
                     dev.morpheus.app.R.drawable.ic_ms_shield,
                     Modifier.testTag("shield-sheet-icon"),
                     size = Size.stateIcon,
-                    tint = if (shield.red) Palette.Danger else Palette.Muted,
+                    tint = if (shield.red) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(t("Why the shield?"), Modifier.testTag("shield-sheet-title"), style = MaterialTheme.typography.titleMedium)
             }
             // Who sent it: a tap opens their profile.
+            Surface(
+                onClick = { openProfile?.invoke(message.senderId, message.senderName, message.senderAvatar, room) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = Size.row).testTag("shield-sheet-who"),
+                color = androidx.compose.ui.graphics.Color.Transparent,
+            ) {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = Size.row)
-                    .clickable { openProfile?.invoke(message.senderId, message.senderName, message.senderAvatar, room) }
-                    .testTag("shield-sheet-who"),
+                Modifier.fillMaxWidth().heightIn(min = Size.row),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.lg),
             ) {
                 Avatar(message.senderAvatar, message.senderName, Size.avatar, key = message.senderAvatarKey, userId = message.senderId)
                 Column {
                     Text(dev.morpheus.app.Streamer.name(message.senderName), Modifier.testTag("shield-sheet-sender"), style = MaterialTheme.typography.bodyLarge)
-                    Text(dev.morpheus.app.Streamer.id(message.senderId), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(dev.morpheus.app.Streamer.id(message.senderId), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
+            }
             }
             // The session that encrypted it, when the crypto layer knows it.
             val device = shield.device
             if (device != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(t("Device"), color = Palette.Muted, style = MaterialTheme.typography.bodyMedium)
+                    Text(t("Device"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     Text(device, Modifier.testTag("shield-sheet-device"), style = MaterialTheme.typography.bodyMedium)
                 }
             }
