@@ -69,6 +69,9 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
 
     private var handle: CallHandle? = null
 
+    /** The room's icon (the server's for a channel, the room's own else), fetched once when the call joins (#867). */
+    @Volatile private var picture: ByteArray? = null
+
     /** Whether a room is a direct message (set by the app model): only a DM rings, so only a DM has a ringback (#439). */
     var isDm: (String) -> Boolean = { false }
 
@@ -136,7 +139,14 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         scope.launch {
             handle?.let { it.leave() }
             current = this@CallModel
-            CallService.update(context, roomId, roomName)
+            // The notification shows the room's picture (its server's for a channel), or its letter (#867).
+            picture = try {
+                morpheus.callPicture(roomId)?.icon
+            } catch (e: Exception) {
+                android.util.Log.w("MorpheusCalls", "the call's picture could not be had: $e")
+                null
+            }
+            CallService.update(context, roomId, roomName, picture = picture)
             _open.value = true
             AppState.screen = "call"
             val listener = object : CallListener {
@@ -200,7 +210,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         if (snapshot.phase == CallPhase.CONNECTED) micPump.start() else if (snapshot.phase == CallPhase.ENDED || snapshot.phase == CallPhase.FAILED) micPump.stop()
         // The notification's Mute and Deafen say what the call is now.
         if (before != null && (before.muted != snapshot.muted || before.deafened != snapshot.deafened) && snapshot.phase != CallPhase.ENDED) {
-            CallService.update(context, snapshot.roomId, snapshot.roomName, snapshot.muted, snapshot.deafened)
+            CallService.update(context, snapshot.roomId, snapshot.roomName, snapshot.muted, snapshot.deafened, picture)
         }
         if (snapshot.phase == CallPhase.CONNECTED && !routed) {
             routed = true
@@ -252,6 +262,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         handle = null
         screenShare.stop()
         CallService.update(context, "", "")
+        picture = null
         _open.value = false
         if (AppState.screen == "call") AppState.screen = "signed-in"
         current = null
@@ -338,7 +349,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     fun refreshCallNotification() {
         _snapshot.value?.let { snapshot ->
             if (snapshot.phase != CallPhase.ENDED && snapshot.roomId.isNotEmpty()) {
-                CallService.update(context, snapshot.roomId, snapshot.roomName, snapshot.muted, snapshot.deafened)
+                CallService.update(context, snapshot.roomId, snapshot.roomName, snapshot.muted, snapshot.deafened, picture)
             }
         }
     }
