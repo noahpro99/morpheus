@@ -69,9 +69,7 @@ fun BridgesScreen(app: AppModel) {
     LaunchedEffect(Unit) { find() }
 
     LaunchedEffect(note) { note?.let { Toasts.say(it, "bridges-note", long = true) } }
-    ScreenScaffold("bridges-screen", {
-        TopBar(t("Bridges"), navigationIcon = { IconAction(dev.morpheus.app.R.drawable.ic_ms_arrow_back, t("Back"), "bridges-back", { app.closeBridges() }) })
-    }) { inner ->
+    ScreenScaffold("bridges-screen", { TopBar(t("Bridges")) }) { inner ->
         val pageScroll = rememberScrollState()
         Column(
             Modifier.stretch(pageScroll).fillMaxSize().padding(inner).verticalScroll(pageScroll).padding(vertical = Space.lg),

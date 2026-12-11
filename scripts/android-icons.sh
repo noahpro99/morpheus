@@ -16,7 +16,9 @@ for s in "$@"; do
 <!-- Material Symbols Rounded "$s"${v:+ (filled)}, Apache 2.0. Tinted by the Icon. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="960" android:viewportHeight="960">
-    <path android:fillColor="#FFFFFFFF" android:pathData="$d" android:translateY="960" />
+    <group android:translateY="960">
+        <path android:fillColor="#FFFFFFFF" android:pathData="$d" />
+    </group>
 </vector>
 X
     done

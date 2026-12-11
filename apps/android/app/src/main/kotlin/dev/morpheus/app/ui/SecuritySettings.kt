@@ -204,7 +204,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
                     ListRow(
                         device.name.ifBlank { device.id }, "device-row-${device.id}",
                         supporting = device.id + " · " + if (device.verified) t("verified") else t("unverified"),
-                        leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call) },
+                        leading = { GlyphIcon(deviceIcon(device.name)) },
                         trailing = if (device.isCurrent) { { Text(t("this device"), Modifier.testTag("device-this"), style = MaterialTheme.typography.labelMedium) } } else null,
                     )
                 }
@@ -231,9 +231,8 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     SettingsGroup(t("Locked chats"), "locked") {
         Box(Modifier.testTag("lock-timeouts")) {
             ListRow(
-                currentLabel, "lock-timeout-selector",
-                supporting = t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"),
-                supportingLines = 5,
+                t("Lock after"), "lock-timeout-selector",
+                supporting = currentLabel,
                 leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
                 trailing = { GlyphIcon(if (menuExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down) },
                 onClick = { menuExpanded = !menuExpanded },
@@ -271,6 +270,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         }
     }
     }
+    SettingsNote(t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"))
     if (customOpen || choices.any { it.key == "custom" && it.selected }) {
         Column(Modifier.padding(top = Space.sm).testTag("lock-custom"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             SettingsTextField(number, { number = it }, t("Time"), "lock-custom-number")
@@ -284,5 +284,15 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     }
     if (showQrScanner) {
         QrLoginSheet(app) { showQrScanner = false }
+    }
+}
+
+/** The icon of a signed-in device: a phone, a computer, or (when its name says neither) devices in general. */
+private fun deviceIcon(name: String): Int {
+    val n = name.lowercase()
+    return when {
+        listOf("android", "ios", "iphone", "ipad", "phone", "mobile").any { it in n } -> dev.morpheus.app.R.drawable.ic_ms_smartphone
+        listOf("linux", "windows", "mac", "desktop", "web", "firefox", "chrome", "safari", "edge", "element").any { it in n } -> dev.morpheus.app.R.drawable.ic_ms_computer
+        else -> dev.morpheus.app.R.drawable.ic_ms_devices
     }
 }

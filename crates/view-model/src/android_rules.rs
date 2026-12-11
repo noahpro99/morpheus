@@ -65,8 +65,6 @@ const BACK_ALLOWED: &[(&str, &str, &str)] = &[
     ("ui/Components.kt", "navigationIcon", "TopBar optional navigation icon slot (#724)"),
     ("ui/RoomScreen.kt", "navigationIcon", "thread top bar back navigation icon button (#724)"),
     ("ui/RoomScreen.kt", "ic_ms_arrow_back", "thread top bar back navigation icon (#724)"),
-    ("ui/SettingsScreen.kt", "navigationIcon", "the Settings bar has a back arrow, as Material 3 settings pages do (#874)"),
-    ("ui/BridgesScreen.kt", "navigationIcon", "the Bridges page (reached from Settings) has the Settings bar's back arrow (#874)"),
 ];
 
 /// What marks a back button in the source.
@@ -1555,7 +1553,7 @@ const SETTINGS_HAND_MADE: &[(&str, &str)] = &[
 
 /// #874: every Settings page is built from the shared settings blocks. A page that draws its own heading, button or text field (the
 /// look of the Account, Security, Voice, Help and Bridges pages before this rule: loose headings, pill buttons, plain text between
-/// containers) fails here. The pages' bars have the back arrow of a Material 3 settings page.
+/// containers) fails here.
 #[test]
 fn settings_pages_are_made_of_the_shared_settings_blocks() {
     let blocks = kotlin_source("ui/SettingsBlocks.kt");
@@ -1592,8 +1590,4 @@ fn settings_pages_are_made_of_the_shared_settings_blocks() {
         }
     }
     assert!(found.is_empty(), "settings pages draw their own parts (#874):\n{}", found.join("\n"));
-    for file in ["ui/SettingsScreen.kt", "ui/BridgesScreen.kt"] {
-        let code = code_only(&kotlin_source(file));
-        assert!(code.contains("navigationIcon = { IconAction(dev.morpheus.app.R.drawable.ic_ms_arrow_back"), "{file}: the settings bar has a back arrow (a Material 3 settings page)");
-    }
 }
