@@ -1282,7 +1282,7 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
         if (title != null) {
             GlyphIcon(
                 if (encrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
-                Modifier.semantics(mergeDescendants = true) { }.testTag(if (encrypted) "room-title-lock" else "room-title-lock-open"),
+                Modifier.semantics(mergeDescendants = true) { }.testTag(if (encrypted) "room-title-lock" else "room-title-no-encryption"),
                 size = 16.dp,
                 tint = if (encrypted) tint else Palette.Muted,
             )
