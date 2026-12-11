@@ -737,7 +737,7 @@ private fun ChannelList(
                         }
                         is ChannelEntry.Unjoined -> UnjoinedChannelRow(
                             entry.channel,
-                            onClick = { model.openPage(dev.morpheus.app.PageRequest("overview", scope.key.removePrefix("space:"))) },
+                            onClick = { model.joinUnjoined(entry.channel.id, entry.channel.via) },
                             modifier = order,
                         )
                         is ChannelEntry.Room -> {

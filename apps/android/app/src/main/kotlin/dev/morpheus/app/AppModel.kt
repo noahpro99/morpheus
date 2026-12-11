@@ -647,6 +647,18 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         }
     }
 
+    /** A "More channels" row: join it and open it once the list has it (the server overview is gone, #861). */
+    fun joinUnjoined(roomId: String, via: List<String>) {
+        viewModelScope.launch {
+            try {
+                morpheus.joinChannel(roomId, via)
+                openRoomWhenKnown(roomId)
+            } catch (e: Exception) {
+                _error.value = e.sentence()
+            }
+        }
+    }
+
     fun answerInvite(roomId: String, accept: Boolean) {
         viewModelScope.launch {
             try {
