@@ -1339,30 +1339,29 @@ impl TimelineView {
             let visible_readers = group.visible.to_vec();
             let overflow_label = crate::view_model::read_receipts::overflow_label(group.overflow);
             let visible = visible_readers.len();
-            // #869: one reader's face sits in the shield's column when the text leaves that column clear (#821); with
-            // several, the stack keeps its right edge (#821).
-            let single_column = if readers.len() == 1 {
-                message::shield_centre_x(&row, show_header, pictures.nickname.as_deref(), window)
-                    .filter(|centre| {
-                        let content_left =
-                            theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP;
-                        let face_left = centre - READ_FACE / 2.0 - content_left;
-                        message::last_line_end(&row, body_width, window)
-                            .is_none_or(|end| end <= face_left)
-                    })
-            } else {
-                None
-            };
-            let mut faces_width = if visible == 0 {
+            // The faces' own width (overlapping circles; the +N label comes after them).
+            let faces_width = if visible == 0 {
                 0.0
             } else {
                 READ_FACE + (visible as f32 - 1.0) * (READ_FACE - READ_FACE_OVERLAP)
             };
+            // #869/#893: the faces sit in the shield's column when the text leaves their whole stack clear (#821): the
+            // rightmost face exactly where a single face sits, the rest to its left. With several, the stack keeps its
+            // right edge (#821) only when it would cover text.
+            let single_column = message::shield_centre_x(&row, show_header, pictures.nickname.as_deref(), window)
+                .filter(|centre| {
+                    let content_left = theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP;
+                    // The leftmost face of the stack, in the body's coordinates.
+                    let face_left = centre + READ_FACE / 2.0 - faces_width - content_left;
+                    message::last_line_end(&row, body_width, window)
+                        .is_none_or(|end| end <= face_left)
+                });
+            let mut stack_width = faces_width;
             if let Some(label) = &overflow_label {
-                faces_width += READ_FACE_OVERLAP + label.chars().count() as f32 * READ_FACE * 0.75 * 0.62;
+                stack_width += READ_FACE_OVERLAP + label.chars().count() as f32 * READ_FACE * 0.75 * 0.62;
             }
             let fits = if body_width > 100.0 {
-                message::faces_fit_after_text(&row, body_width, faces_width + 8.0, window).unwrap_or(true)
+                message::faces_fit_after_text(&row, body_width, stack_width + 8.0, window).unwrap_or(true)
             } else {
                 true
             };
@@ -1435,11 +1434,12 @@ impl TimelineView {
                 .attr("data-seen-by", line.clone());
 
             if let Some(centre) = single_column {
-                // In the shield's column, at the message's bottom edge.
+                // In the shield's column, at the message's bottom edge: the rightmost face's centre on the shield's,
+                // with any others to its left (#869, #893).
                 receipts_overlay = Some(gpui::deferred(
                     gpui::div()
                         .absolute()
-                        .left(gpui::px(centre - READ_FACE / 2.0))
+                        .left(gpui::px(centre + READ_FACE / 2.0 - faces_width))
                         .bottom(gpui::px(0.0))
                         .child(faces),
                 ));
