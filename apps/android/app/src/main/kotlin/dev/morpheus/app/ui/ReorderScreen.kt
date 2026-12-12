@@ -7,10 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
@@ -63,7 +61,7 @@ fun ReorderScreen(app: AppModel) {
     }
     ScreenScaffold("reorder-screen", { TopBar(t("Servers")) }) { inner ->
         val rowsList = androidx.compose.foundation.lazy.rememberLazyListState()
-        LazyColumn(Modifier.stretch(rowsList).fillMaxSize().padding(inner), state = rowsList) {
+        BottomFirstList("reorder-list", rowsList, Modifier.padding(inner), spacing = 0.dp) {
             items(rows, key = { it.key }) { row ->
                 val at = rows.indexOf(row)
                 if (row.folderId == null) {

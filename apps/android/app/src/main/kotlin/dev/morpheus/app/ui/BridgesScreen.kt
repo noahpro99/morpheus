@@ -6,14 +6,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -69,13 +68,10 @@ fun BridgesScreen(app: AppModel) {
     LaunchedEffect(Unit) { find() }
 
     LaunchedEffect(note) { note?.let { Toasts.say(it, "bridges-note", long = true) } }
-    // No title bar (#878): the page opens on its own section header.
+    // No title bar (#878): the page opens on its own section header, resting at the bottom near the thumb (#868).
     ScreenScaffold("bridges-screen", {}) { inner ->
         val pageScroll = rememberScrollState()
-        Column(
-            Modifier.stretch(pageScroll).fillMaxSize().padding(inner).verticalScroll(pageScroll).padding(vertical = Space.lg),
-            verticalArrangement = Arrangement.spacedBy(Space.sm),
-        ) {
+        BottomFirst("bridges-body", Modifier.padding(inner), state = pageScroll, contentPadding = PaddingValues(vertical = Space.lg)) {
             SettingsTitle(t("Bridges"))
             SettingsNote(t("Connect chats from other networks. Morpheus messages the bridge's bot for you and shows what to scan or type."))
             val shown = bots
