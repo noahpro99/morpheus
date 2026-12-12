@@ -1350,7 +1350,6 @@ const SETTINGS_PAGE_FILES: &[&str] = &[
     "ui/VoiceSettings.kt",
     "ui/StreamerSettings.kt",
     "ui/HelpSettings.kt",
-    "ui/YouScreen.kt",
     "ui/RoomSettingsSections.kt",
 ];
 
@@ -1699,4 +1698,27 @@ fn settings_pages_have_no_inline_text_field() {
         }
     }
     assert!(found.is_empty(), "settings pages have an inline text field (#878):\n{}", found.join("\n"));
+}
+
+/// #878: there is no You page. The avatar button (MeButton) opens Settings itself, and Settings home carries what the You page had: the
+/// profile row on top (a tap edits the profile), Switch account and Sign out (danger, in a group of its own). No `Tab.Profile` page, no
+/// `ProfilePane`, and no separate "Set status" or "Settings" row on the home.
+#[test]
+fn the_avatar_button_opens_settings_and_there_is_no_you_page() {
+    let bar = code_only(&kotlin_source("ui/ListBar.kt"));
+    let me = composable_body(&bar, "MeButton");
+    assert!(me.contains("openSettings("), "the avatar button opens Settings: {me}");
+    assert!(!me.contains("Tab.Profile"), "the avatar button no longer opens a You tab");
+    let signed_in = code_only(&kotlin_source("ui/SignedIn.kt"));
+    assert!(!signed_in.contains("ProfilePane"), "there is no You page (#878)");
+    let home = code_only(&kotlin_source("ui/SettingsScreen.kt"));
+    for tag in ["profile-row", "account-switch", "sign-out"] {
+        let tagged = format!("\"{tag}\"");
+        // (strings are blanked in code_only: read the raw source for tags)
+        assert!(kotlin_source("ui/SettingsScreen.kt").contains(&tagged), "Settings home has {tag}");
+    }
+    let raw = kotlin_source("ui/SettingsScreen.kt");
+    assert!(!raw.contains("\"status-button\"") && !raw.contains("\"settings-button\""), "Settings home has no Set status button and no Settings row");
+    assert!(raw.contains("danger = true"), "Sign out is danger");
+    assert!(home.contains("fun HomeProfile"), "the profile row is on Settings home");
 }

@@ -104,7 +104,7 @@ fun ServerButton(scope: ScopeItem, onClick: () -> Unit, modifier: Modifier = Mod
     }
 }
 
-/** On the DMs: your picture. A tap opens You (account, status, Settings); a long press opens the account menu (switch account). */
+/** On the DMs: your picture. A tap opens Settings (the profile, the accounts, Sign out); a long press opens the account menu (switch account). */
 @Composable
 fun MeButton(model: AppModel, modifier: Modifier = Modifier) {
     val me = when (val s = model.screen.collectAsState().value) {
@@ -122,10 +122,10 @@ fun MeButton(model: AppModel, modifier: Modifier = Modifier) {
             .pointerInput(Unit) {
                 detectTapGestures(
                     onLongPress = { model.openSheet(t("You")) { model.morpheus.accountMenuRows() } },
-                    onTap = { model.selectTab(Tab.Profile) },
+                    onTap = { model.openSettings() },
                 )
             }
-            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = name; onClick { model.selectTab(Tab.Profile); true } }
+            .semantics(mergeDescendants = true) { role = Role.Button; contentDescription = name; onClick { model.openSettings(); true } }
             .testTag("me-button"),
         contentAlignment = Alignment.Center,
     ) { Avatar(own?.avatar, name, BarButtonSize, Modifier.testTag("me-avatar"), key = ownKey) }

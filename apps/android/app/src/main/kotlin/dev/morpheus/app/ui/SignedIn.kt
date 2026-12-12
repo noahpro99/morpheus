@@ -383,14 +383,6 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 if (at < 1f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-at * width).toInt(), 0) }.testTag("dms-pane").then(if (tab == Tab.Profile) Modifier.clearAndSetSemantics { } else Modifier).onGloballyPositioned { dev.morpheus.app.AppState.slide(2, it.positionInWindow().x) }) { DmsPane(model, onOpenRoom, withBar = false) }
                 if (at > 0f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(((1f - at) * width).toInt(), 0) }.testTag("servers-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(3, it.positionInWindow().x) }) { ServersPane(model, onOpenRoom, withBar = false) }
-                if (tab == Tab.Profile) {
-                    // You is a page over the DMs (#611): it slides in and is swiped away like the other pages, the bar under it stays put.
-                    SwipeBack(
-                        Modifier.fillMaxSize(), enter = true,
-                        // A swipe left on You brings Settings in under the finger (#878), the same shared swipe as the chat and the lists.
-                        next = { SettingsHomePreview(model) }, onNext = { model.openSettings(animate = false) }, restAfterNext = true,
-                    ) { ProfilePane(model, state) }
-                }
             }
             SharedListBar(model, at)
         }

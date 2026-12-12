@@ -4,6 +4,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.style.TextOverflow
+import dev.morpheus.app.People
+import dev.morpheus.app.syncStates
+import dev.morpheus.app.openUpdate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -69,15 +74,6 @@ fun SettingsScreen(app: AppModel) {
             .layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { p.place((slide.value * p.width).toInt(), 0) } }
             .onGloballyPositioned { dev.morpheus.app.AppState.slide(4, it.positionInWindow().x) },
     ) { SettingsContent(app) }
-}
-
-/** Settings home as the You page shows it under the finger while a swipe left brings it in (#878): the same screen, drawn as it will rest. */
-@Composable
-fun SettingsHomePreview(app: AppModel) {
-    val last by app.lastSettingsPage.collectAsState()
-    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().onGloballyPositioned { dev.morpheus.app.AppState.slide(4, it.positionInWindow().x) }) {
-        SettingsLayer(app, null, last, "settings-preview")
-    }
 }
 
 @Composable
@@ -269,6 +265,18 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         // Room above the first group (#612, #658): scrolled down, the top group comes to around halfway down the page.
         androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(groupList).fillMaxSize(), state = groupList, reverseLayout = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2)) {
+            // Lowest, next to the hand (#482, bottom-first): Sign out in a group of its own (danger), over it Switch account, over that the
+            // pages, then an update when there is one, and at the top the profile row (#878: the avatar button opens this screen, there is no You page).
+            item(key = "settings-home-signout") {
+                SettingsGroup(null, "home-signout") {
+                    ListRow(t("Sign out"), "sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }) { app.askSignOut() }
+                }
+            }
+            item(key = "settings-home-account") {
+                SettingsGroup(null, "home-account") {
+                    ListRow(t("Switch account"), "account-switch", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more) }) { app.openAccountSwitcher() }
+                }
+            }
             item(key = "settings-home-groups") {
                 // One container of the group rows, like the phone's settings (#838); the list stays bottom-first (#482): the
                 // group opened last (the first one) is the lowest, next to the hand.
@@ -285,6 +293,16 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
                 }
                 }
             }
+            item(key = "settings-home-update") {
+                val offer by app.update.collectAsState()
+                offer?.let { found ->
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    SettingsGroup(null, "home-update") {
+                        ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openUpdate(found.link) }
+                    }
+                }
+            }
+            item(key = "settings-home-profile") { HomeProfile(app, t) }
         }
         }
         ListSearchBar(app, t("Search settings"), onOpen = { app.openSettingsSearch() })
@@ -296,4 +314,37 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
 private fun glyphDrawable(name: String): Int? {
     val context = androidx.compose.ui.platform.LocalContext.current
     return symbolDrawable(context, name)
+}
+
+/** The profile at the top of Settings (#878): the picture, the name over the account, and the presence with the status message. A tap edits the profile (My Account: picture, name, status). */
+@Composable
+private fun HomeProfile(app: AppModel, t: (String) -> String) {
+    val account = app.morpheus.account()
+    val userId = account?.userId.orEmpty()
+    val names by People.names.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(userId) { People.want(userId); app.refreshStatus() }
+    val own by app.ownProfile.collectAsState()
+    val ownKey by app.ownAvatarKey.collectAsState()
+    val name = own?.name ?: People.nameOf(userId, names)
+    val status by app.ownStatus.collectAsState()
+    val sync by remember { app.morpheus.syncStates() }.collectAsState(initial = "")
+    val online = sync == "running" || sync.isEmpty()
+    SettingsGroup(null, "home-profile") {
+        SettingsInfoRow(
+            name, "profile-row", headlineTag = "profile-name", lines = 1,
+            supporting = userId, supportingTag = "account",
+            leading = { Avatar(own?.avatar, name, Size.avatarLg, key = ownKey) },
+            onClick = { app.openSettingsPage("Account", null) },
+            more = {
+                Row(Modifier.testTag("profile-presence"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    Surface(Modifier.size(12.dp).clip(CircleShape), color = if (online) Identity.Green else MaterialTheme.colorScheme.onSurfaceVariant) {}
+                    Text(if (online) t("Online") else t("Offline"), Modifier.testTag("profile-status"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (status.isNotBlank()) {
+                        Text("·", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(status, Modifier.weight(1f, fill = false).testTag("profile-status-message"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+        )
+    }
 }
