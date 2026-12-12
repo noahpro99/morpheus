@@ -1267,10 +1267,10 @@ fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
         "InboxScreen should have no top bar at the top of the screen"
     );
 
-    // The inbox list sits bottom-up (reverseLayout = true)
+    // The inbox list sits bottom-up: the shared `BottomFirstList` reversed (#868, from reverseLayout).
     assert!(
-        inbox_screen.contains("reverseLayout"),
-        "InboxScreen should use reverseLayout = true to build up from the bottom"
+        inbox_screen.contains("reverse = true") && inbox_screen.contains("BottomFirstList("),
+        "InboxScreen should use the bottom-first list, reversed, to build up from the bottom (#868)"
     );
 
     // The clear/mark read action is present
@@ -1467,16 +1467,16 @@ fn settings_page_rows_sit_in_a_settings_group() {
 fn settings_list_is_bottom_first() {
     let settings = kotlin_source("ui/SettingsScreen.kt");
 
-    // Settings column has bottom-biased arrangement (Alignment.Bottom)
+    // The page body is the shared bottom-first scaffold (#868): its content rests at the bottom of the screen.
     assert!(
-        settings.contains("verticalArrangement = Arrangement.spacedBy") && settings.contains("Alignment.Bottom"),
-        "Settings screen should use verticalArrangement with Alignment.Bottom for bottom-first reachability: {settings}"
+        settings.contains("BottomFirst("),
+        "Settings pages use the shared bottom-first scaffold (#868): {settings}"
     );
 
-    // Settings groups list uses reverseLayout for bottom-up arrangement
+    // Settings groups list is the shared bottom-first list, reversed, for bottom-up arrangement (#868, from reverseLayout).
     assert!(
-        settings.contains("reverseLayout"),
-        "Settings groups list should use reverseLayout = true for bottom-up layout"
+        settings.contains("BottomFirstList(") && settings.contains("reverse = true"),
+        "Settings groups list should use the shared bottom-first list, reversed, for bottom-up layout (#868)"
     );
 
     // Settings list has top padding to push rows into lower reach area
@@ -1591,4 +1591,141 @@ fn settings_pages_are_made_of_the_shared_settings_blocks() {
         }
     }
     assert!(found.is_empty(), "settings pages draw their own parts (#874):\n{}", found.join("\n"));
+}
+
+/// What makes a body bottom-first: the shared scaffold (`BottomFirst` for forms, `BottomFirstList` for choices), or the bottom-first
+/// quick finder a picker hosts.
+const BOTTOM_FIRST_MARKERS: &[&str] = &["BottomFirst(", "BottomFirstList(", "QuickFind("];
+
+/// Pages, pickers and forms that need not use the scaffold: (file, composable, why). A modal bottom sheet and a dialog are already
+/// anchored in the thumb's reach; the sign-in form comes before the app is open.
+const BOTTOM_FIRST_EXEMPT: &[(&str, &str, &str)] = &[
+    ("ui/SignIn.kt", "SignInScreen", "the sign-in form comes before the app is open and is centred as a login form, not a page of the app"),
+    ("ui/PeopleSheet.kt", "PeopleSheet", "a Material 3 modal bottom sheet is already anchored at the bottom of the screen, in the thumb's reach (#868)"),
+];
+
+/// #868 (from #612 and #697): every Android page, picker and short form is bottom-first, on the shared scaffold. Its content rests at
+/// the bottom of the screen near the thumb (the room above the first item lets it come down), lists of choices fill upward from the
+/// bottom, and a page that is loading shows skeleton rows in the real rows' shape and place. `android_rules` has stopped pages and
+/// pickers from drifting: PageFrame is the scaffold, every RoomPageHost kind is a page, and every whole screen names it. A new page
+/// has to adopt it, or add itself to the exempt list with the reason.
+#[test]
+fn every_android_page_picker_and_form_is_bottom_first() {
+    let m3 = kotlin_source("ui/M3.kt");
+    let pages = kotlin_source("ui/RoomPages.kt");
+
+    // The shared scaffold: a column whose content rests at the bottom (and scrolls when it does not fit), and a list that fills upward.
+    let column = composable_body(&m3, "BottomFirst");
+    assert!(column.contains("verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.Bottom)"), "BottomFirst rests its content at the bottom (#868): {column}");
+    assert!(column.contains("verticalScroll(state"), "a bottom-first body that does not fit still scrolls (#868): {column}");
+    assert!(column.contains("reverseScrolling = reverse"), "a body that must rest at its end starts there (#868): {column}");
+    let list = composable_body(&m3, "BottomFirstList");
+    assert!(list.contains("verticalArrangement = Arrangement.spacedBy(spacing, Alignment.Bottom)"), "BottomFirstList fills upward from the bottom (#868): {list}");
+    assert!(list.contains("reverseLayout = reverse"), "BottomFirstList can start a scrolling list at its last item (#868): {list}");
+
+    // PageFrame is the scaffold, so every pushed page that uses it is bottom-first at once (and keeps its tag and top bar).
+    let frame = composable_body(&pages, "PageFrame");
+    assert!(frame.contains("BottomFirst(\"page-list\""), "PageFrame is the shared bottom-first scaffold (#868): {frame}");
+    assert!(!frame.contains("bottomFirst"), "PageFrame has no opt-out any more: every page rests at the bottom (#868): {frame}");
+
+    // Every kind the RoomPageHost opens is a bottom-first page: the pushed ones use PageFrame, and the few whole screens it opens
+    // (mod view, channel order, select text) carry the shared scaffold themselves.
+    let pushed: &[(&str, &str, bool)] = &[
+        ("ui/RoomPages.kt", "InvitePage", true), ("ui/RoomPages.kt", "CreatePage", true), ("ui/RoomPages.kt", "EditPage", true), ("ui/RoomPages.kt", "PrivacyPage", true),
+        ("ui/RoomPages.kt", "ReactionsPage", true), ("ui/RoomPages.kt", "PinnedPage", true), ("ui/RoomPages.kt", "FullMessagePage", true), ("ui/SelectText.kt", "SelectTextPage", false), ("ui/RoomPages.kt", "ReportPage", true),
+        ("ui/RoomPages.kt", "RenameFolderPage", true), ("ui/RoomPages.kt", "UnlockPage", true), ("ui/RoomPages.kt", "LockSetPage", true), ("ui/RoomPages.kt", "LockRemovePage", true), ("ui/RoomPages.kt", "LeavePage", true),
+        ("ui/RoomPages.kt", "CategoryPage", true), ("ui/RoomPages.kt", "CreateServerPage", true), ("ui/RoomPages.kt", "StatusPage", true), ("ui/RoomPages.kt", "NicknamePage", true), ("ui/RoomPages.kt", "ProfilePage", true),
+        ("ui/RoomPages.kt", "FullProfilePage", true), ("ui/ModViewPage.kt", "ModViewPage", false), ("ui/ChannelOrderPage.kt", "ChannelOrderPage", false), ("ui/LinkPreviewPage.kt", "LinkPreviewPage", true), ("ui/RoomPages.kt", "ReportUserPage", true),
+    ];
+    let host = composable_body(&pages, "RoomPageHost");
+    let mut opened: Vec<String> = Vec::new();
+    for line in host.lines() {
+        let line = line.trim();
+        if !line.starts_with('"') {
+            continue;
+        }
+        let Some((_, call)) = line.split_once("->") else { continue };
+        let name: String = call.trim().split(['(', ' ']).next().unwrap_or_default().to_owned();
+        if name.is_empty() {
+            continue;
+        }
+        assert!(
+            pushed.iter().any(|(_, p, _)| *p == name.as_str()) || name == "PageFrame",
+            "RoomPageHost opens {name}, which is not in the bottom-first page list (#868): add it there and make it bottom-first"
+        );
+        opened.push(name);
+    }
+    for (file, name, frame) in pushed {
+        assert!(opened.iter().any(|o| o.as_str() == *name), "the bottom-first page list names {name}, but RoomPageHost never opens it (#868)");
+        let body = composable_body(&kotlin_source(*file), *name);
+        if *frame {
+            assert!(body.contains("PageFrame("), "{name} is a pushed page and must use PageFrame, the bottom-first scaffold (#868): {body}");
+        } else {
+            assert!(
+                BOTTOM_FIRST_MARKERS.iter().any(|m| body.contains(*m)),
+                "{name} is opened by RoomPageHost and must be bottom-first on the shared scaffold (#868): {body}"
+            );
+        }
+    }
+
+    // Every whole screen: its own bottom-first body, or the picker it hosts, or a reason in the exempt list.
+    let screens: &[(&str, &str)] = &[
+        ("ui/BridgesScreen.kt", "BridgesScreen"),
+        ("ui/ChannelOrderPage.kt", "ChannelOrderPage"),
+        ("ui/ModViewPage.kt", "ModViewPage"),
+        ("ui/ReorderScreen.kt", "ReorderScreen"),
+        ("ui/RoomInfo.kt", "RoomInfo"),
+        ("ui/SecurityScreen.kt", "SecurityScreen"),
+        ("ui/SelectText.kt", "SelectTextPage"),
+        ("ui/SearchPanel.kt", "SearchPanel"),
+        ("ui/SettingsScreen.kt", "SettingsLayer"),
+        ("ui/NewScreen.kt", "NewScreen"),
+        ("ui/Switcher.kt", "QuickFind"),
+        ("ui/Switcher.kt", "InboxScreen"),
+        ("ui/ShareScreen.kt", "ShareScreen"),
+        ("ui/PeopleSheet.kt", "PeopleSheet"),
+        ("ui/SignIn.kt", "SignInScreen"),
+    ];
+    for (file, name) in screens {
+        let body = composable_body(&kotlin_source(*file), *name);
+        let exempt = BOTTOM_FIRST_EXEMPT.iter().any(|(f, n, _)| f == file && n == name);
+        if exempt {
+            continue;
+        }
+        assert!(
+            BOTTOM_FIRST_MARKERS.iter().any(|m| body.contains(*m)),
+            "{file}: {name} is a page, picker or form and must use the shared bottom-first scaffold (#868), or be in BOTTOM_FIRST_EXEMPT with a reason: {body}"
+        );
+    }
+
+    // The exempt list cannot grow stale: every entry is a real composable and really needs its reason (nothing else uses the scaffold).
+    for (file, name, why) in BOTTOM_FIRST_EXEMPT {
+        assert!(!why.trim().is_empty(), "the exemption for {file}: {name} says why (#868)");
+        let body = composable_body(&kotlin_source(*file), *name);
+        assert!(
+            !BOTTOM_FIRST_MARKERS.iter().any(|m| body.contains(*m)),
+            "{file}: {name} uses the bottom-first scaffold now, so its exemption is stale (#868)"
+        );
+    }
+    // No screen can slip past the list: every `ScreenScaffold(` call sits in a composable the lists above cover (PageFrame is the
+    // pages' frame and RoomScreen is the chat). A new standalone screen has to be added here and made bottom-first.
+    let mut covered: Vec<&str> = screens.iter().map(|(_, n)| *n).collect();
+    covered.extend(pushed.iter().map(|(_, n, _)| *n));
+    covered.extend(["PageFrame", "RoomScreen", "ScreenScaffold"]);
+    for (file, text) in kotlin_files() {
+        let (code, _) = lex(&text);
+        let code = String::from_utf8_lossy(&code).into_owned();
+        for (at, _) in code.match_indices("ScreenScaffold(") {
+            let before = &code[..at];
+            let anchor = before.rfind("\n@Composable").map(|i| i + 1).unwrap_or(0);
+            let enclosing = &code[anchor..];
+            let start = enclosing.find("fun ").map(|i| i + 4).unwrap_or(0);
+            let name: String = enclosing[start..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            let line = before.bytes().filter(|b| *b == b'\n').count() + 1;
+            assert!(
+                covered.contains(&name.as_str()),
+                "{file}:{line}: {name} opens a ScreenScaffold but is not in the bottom-first list (#868): add it there and make it bottom-first, or put it in BOTTOM_FIRST_EXEMPT with a reason"
+            );
+        }
+    }
 }
