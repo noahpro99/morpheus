@@ -39,6 +39,7 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     val update by app.update.collectAsState()
     var diagnostics by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { diagnostics = try { app.morpheus.diagnosticsText(osName, deviceName) } catch (_: Exception) { "" } }
+    fun openPage(url: String) { context.openLink(url)?.let { Toasts.say(it, "settings-error", long = true) } }
     fun open(url: String) { context.openUpdate(url)?.let { Toasts.say(it, "settings-error", long = true) } }
 
     var showNotes by remember { mutableStateOf(false) }
@@ -65,7 +66,7 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
         }
     }
     ListRow(t("Report a bug"), "help-report-bug", supporting = t("Opens a report with the diagnostics below filled in"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_bug_report) }) {
-        app.reportBug(osName, deviceName) { open(it) }
+        app.reportBug(osName, deviceName) { openPage(it) }
     }
     }
     if (showNotes && notes != null) {

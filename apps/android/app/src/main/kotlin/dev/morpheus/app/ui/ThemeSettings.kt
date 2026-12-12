@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,52 +57,52 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
     val offered = MaterialYou.offered()
     val entries = remember(look, version, MaterialYou.enabled) { app.morpheus.themeRowNow(offered, offered && MaterialYou.enabled) }
     fun use(change: () -> Appearance) = attempt { MaterialYou.set(context, false); app.useAppearance(change()); version++ }
-    SettingsTitle(t("Theme"))
-    Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg).testTag("setting-theme"), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-        for (entry in entries) {
-            val tag = when (entry.kind) {
-                ThemeRowItemKind.MATERIAL_YOU -> "theme-material-you"
-                ThemeRowItemKind.BUILTIN -> "theme-${entry.theme}"
-                ThemeRowItemKind.RECENT -> "theme-recent"
-                ThemeRowItemKind.CUSTOM -> "theme-custom"
-            }
-            val label = when (entry.kind) {
-                ThemeRowItemKind.MATERIAL_YOU -> t("Material You")
-                ThemeRowItemKind.BUILTIN -> t(entry.theme.replaceFirstChar { it.uppercase() })
-                ThemeRowItemKind.RECENT -> "#${entry.colour.orEmpty()}"
-                ThemeRowItemKind.CUSTOM -> t("Custom")
-            }
-            OutlinedCard(
-                Modifier.weight(1f).selectable(entry.selected, role = Role.RadioButton) {
-                    when (entry.kind) {
-                        ThemeRowItemKind.MATERIAL_YOU -> attempt { MaterialYou.set(context, true); version++ }
-                        ThemeRowItemKind.BUILTIN -> use { app.morpheus.setTheme(entry.theme) }
-                        ThemeRowItemKind.RECENT -> use { app.morpheus.useThemeLook(entry.theme, entry.colour) }
-                        ThemeRowItemKind.CUSTOM -> customOpen = true
-                    }
-                }.semantics { contentDescription = label }.testTag(tag),
-                border = BorderStroke(2.dp, if (entry.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(Modifier.padding(Space.sm), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row(Modifier.fillMaxWidth().height(36.dp)) {
-                        if (entry.sidebar != 0u || entry.chat != 0u) {
+    // The looks (#879): Material 3 tiles in one rounded container, a primary outline and a check on the one in use, then Share theme.
+    SettingsGroup(t("Theme"), "theme") {
+        SettingsTileGrid("setting-theme", entries.map { entry ->
+            val tile: @Composable (Modifier) -> Unit = { at ->
+                val tag = when (entry.kind) {
+                    ThemeRowItemKind.MATERIAL_YOU -> "theme-material-you"
+                    ThemeRowItemKind.BUILTIN -> "theme-${entry.theme}"
+                    ThemeRowItemKind.RECENT -> "theme-recent"
+                    ThemeRowItemKind.CUSTOM -> "theme-custom"
+                }
+                val label = when (entry.kind) {
+                    ThemeRowItemKind.MATERIAL_YOU -> t("Material You")
+                    ThemeRowItemKind.BUILTIN -> t(entry.theme.replaceFirstChar { it.uppercase() })
+                    ThemeRowItemKind.RECENT -> "#${entry.colour.orEmpty()}"
+                    ThemeRowItemKind.CUSTOM -> t("Custom")
+                }
+                SettingsTile(
+                    label, tag, entry.selected,
+                    onPick = {
+                        when (entry.kind) {
+                            ThemeRowItemKind.MATERIAL_YOU -> attempt { MaterialYou.set(context, true); version++ }
+                            ThemeRowItemKind.BUILTIN -> use { app.morpheus.setTheme(entry.theme) }
+                            ThemeRowItemKind.RECENT -> use { app.morpheus.useThemeLook(entry.theme, entry.colour) }
+                            ThemeRowItemKind.CUSTOM -> customOpen = true
+                        }
+                    },
+                    modifier = at,
+                    checkTag = "theme-check",
+                ) {
+                    if (entry.sidebar != 0u || entry.chat != 0u) {
+                        Row(Modifier.fillMaxSize()) {
                             Surface(Modifier.weight(1f).fillMaxSize(), color = argb(entry.sidebar)) {}
                             Surface(Modifier.weight(2f).fillMaxSize(), color = argb(entry.chat)) {}
-                        } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {}
-                    }
-                    Text(label, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        }
+                    } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.primaryContainer) {}
                 }
             }
-        }
-    }
-    // Share theme: Android's share sheet with the code (the code itself is not shown).
-    SettingsGroup(null, "theme-share-group") {
-    ListRow(t("Share theme"), "theme-share", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forward) }, onClick = {
-        val code = app.morpheus.themeCode()
-        AppState.lastShare = code
-        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, code)
-        context.startActivity(android.content.Intent.createChooser(send, t("Share theme")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-    })
+            tile
+        })
+        // Share theme: Android's share sheet with the code (the code itself is not shown).
+        ListRow(t("Share theme"), "theme-share", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forward) }, onClick = {
+            val code = app.morpheus.themeCode()
+            AppState.lastShare = code
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, code)
+            context.startActivity(android.content.Intent.createChooser(send, t("Share theme")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        })
     }
     if (customOpen) CustomThemeDialog(app, t, look, attempt, { version++ }) { customOpen = false }
 }
