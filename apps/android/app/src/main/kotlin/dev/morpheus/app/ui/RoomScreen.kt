@@ -787,7 +787,7 @@ private fun MessageRow(
     val textual = body is MessageBody.Text || body is MessageBody.Notice || body is MessageBody.Emote
     var bodyLayout by remember(message.key) { mutableStateOf<Pair<Float, Float>?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val facesWidth = receiptsWidth(message.readBy) + Space.xs
+    val facesWidth = (receiptsWidth(message.readBy) + Space.xs - if (message.shield != null) shieldFaceShift(message.readBy.size) else 0.dp).coerceAtLeast(0.dp)
     val receiptsBelow = message.readBy.isNotEmpty() && textual && bodyLayout?.let { (available, lastLine) ->
         lastLine + with(density) { facesWidth.toPx() } > available
     } ?: false
@@ -1596,7 +1596,8 @@ private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier, i
     val shown = readers.take(MAX_FACES)
     // #869: one reader's face sits in the shield's column. The shield starts a row gap past the content and is 16 dp
     // wide, so the face (as wide as a state row) moves right by that gap, half the shield and half of itself.
-    val shieldShift = if (inShieldColumn && readers.size == 1) Space.md + Space.sm + face / 2f else 0.dp
+    // With two or more faces (#893) the stack shifts the same way, so its rightmost face is where a single face is and the rest stack to its left.
+    val shieldShift = if (inShieldColumn) shieldFaceShift(readers.size) else 0.dp
     // No height of its own: the faces end at the message's bottom edge.
     Box(modifier.fillMaxWidth().height(0.dp).wrapContentHeight(Alignment.Bottom, unbounded = true).offset(x = shieldShift), contentAlignment = Alignment.BottomEnd) {
         Row(
@@ -1702,4 +1703,21 @@ private fun deleteGraphemeBeforeCursor(field: androidx.compose.foundation.text.i
             delete(start, selection.start)
         }
     }
+}
+
+/**
+ * How far the read-receipt faces move right into the message's shield column (#869, #893): the shield starts a row gap past the content and is
+ * 16 dp wide, so the rightmost face (as wide as a state row) is centred there, whether it is alone or the top of a stack. A "+N" after
+ * the stack (more than MAX_FACES readers) moves it further, so the last face, not the count, is the one in the column.
+ */
+@Composable
+private fun shieldFaceShift(readers: Int): androidx.compose.ui.unit.Dp {
+    val face = uniffi.morpheus_ffi.stateRowHeight().dp
+    val faceScale = face.value / Size.avatarSm.value
+    var shift = Space.md + Space.sm + face / 2f
+    if (readers > MAX_FACES) {
+        val count = MaterialTheme.typography.labelSmall.fontSize.value * faceScale
+        shift += Space.xs * faceScale + (count * 2.5f).dp
+    }
+    return shift
 }
