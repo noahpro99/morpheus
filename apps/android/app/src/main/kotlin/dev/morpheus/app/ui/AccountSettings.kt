@@ -58,6 +58,9 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
     }
     val picker = rememberPicturePicker { square -> run(t("Picture updated.")) { app.morpheus.setOwnPicture("picture.png", square) } }
 
+    // (The picker draws nothing until it is used; first, so it leaves no gap after the last group.)
+    Column(Modifier.padding(horizontal = Space.lg)) { picker.Show() }
+
     SettingsGroup(t("Account"), "account") {
         SettingsInfoRow(
             account?.userId.orEmpty(), "settings-account-row", headlineTag = "settings-account",
@@ -65,15 +68,17 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
             leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person) },
         )
         ListRow(t("Scan Desktop QR Code"), "scan-desktop-qr", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login) }, onClick = { showQrScanner = true })
+        manage?.let { url ->
+            ListRow(t("Manage account"), "manage-account", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_manage_accounts) }, onClick = { context.openLink(url)?.let { say(it, "settings-error") } })
+        }
     }
 
     SettingsGroup(t("Edit profile"), "profile") {
         ListRow(t("Choose a picture…"), "own-picture", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_image) }, onClick = { picker.pick() })
+        if (own?.avatar != null || ownKey != null) ListRow(t("Remove picture"), "own-picture-remove", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_delete) }, enabled = !busy, onClick = { run(t("Picture removed.")) { app.morpheus.removeOwnPicture() } })
         ListRow(t("Display name"), "own-name-row", supporting = own?.name.orEmpty().ifBlank { account?.userId.orEmpty() }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { name = own?.name.orEmpty(); editingName = true })
         ListRow(t("Set status"), "own-status-row", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood) }, onClick = { app.openPage(dev.morpheus.app.PageRequest("status", "")) })
-        if (own?.avatar != null || ownKey != null) ListRow(t("Remove picture"), "own-picture-remove", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_delete) }, enabled = !busy, onClick = { run(t("Picture removed.")) { app.morpheus.removeOwnPicture() } })
     }
-    Column(Modifier.padding(horizontal = Space.lg)) { picker.Show() }
     if (editingName) {
         ConfirmDialog(
             t("Display name"), confirm = t("Save"), confirmTag = "own-name-save", confirmEnabled = !busy,
@@ -83,13 +88,6 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
         )
     }
 
-    SettingsGroup(null, "session") {
-        manage?.let { url ->
-            ListRow(t("Manage account"), "manage-account", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_manage_accounts) }, onClick = { context.openLink(url)?.let { say(it, "settings-error") } })
-        }
-        ListRow(t("Switch account"), "settings-switch-account", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_group) }, onClick = { app.openAccountSwitcher() })
-        ListRow(t("Sign out"), "settings-sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }, onClick = { app.askSignOut() })
-    }
     if (showQrScanner) {
         QrLoginSheet(app) { showQrScanner = false }
     }

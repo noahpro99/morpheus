@@ -1722,3 +1722,22 @@ fn the_avatar_button_opens_settings_and_there_is_no_you_page() {
     assert!(raw.contains("danger = true"), "Sign out is danger");
     assert!(home.contains("fun HomeProfile"), "the profile row is on Settings home");
 }
+
+/// #878: one place for each thing. Switch account and Sign out are on Settings home only (not again on the profile page), and the profile
+/// page (My Account) is reached by the profile row, so the home's list of pages does not list it a second time. The profile page keeps the
+/// account and device, Scan Desktop QR Code and the Manage account link, with the picture actions together (Choose, Remove), then the
+/// display name, then the status.
+#[test]
+fn settings_home_is_the_one_place_for_accounts_and_the_profile_page_is_not_listed_twice() {
+    let account = kotlin_source("ui/AccountSettings.kt");
+    for tag in ["settings-switch-account", "settings-sign-out", "askSignOut", "openAccountSwitcher"] {
+        assert!(!account.contains(tag), "the profile page has no {tag}: Switch account and Sign out are on Settings home");
+    }
+    for tag in ["settings-account", "scan-desktop-qr", "manage-account"] {
+        assert!(account.contains(&format!("\"{tag}\"")), "the profile page keeps {tag}");
+    }
+    let at = |tag: &str| account.find(&format!("\"{tag}\"")).unwrap_or_else(|| panic!("{tag} on the profile page"));
+    assert!(at("own-picture") < at("own-picture-remove") && at("own-picture-remove") < at("own-name-row") && at("own-name-row") < at("own-status-row"), "picture, remove picture, display name, status, in that order");
+    let home = kotlin_source("ui/SettingsScreen.kt");
+    assert!(home.contains("it.key != \"Account\""), "Settings home does not list My Account: the profile row is the way in");
+}

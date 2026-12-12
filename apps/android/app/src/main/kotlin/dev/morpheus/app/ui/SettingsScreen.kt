@@ -258,7 +258,7 @@ private val supported = listOf("Account", "Security", "Help", "Notifications", "
 /** The groups, each opening its page, with the search bar at the bottom: the quick switcher limited to settings (#631), as a list's bar opens it. */
 @Composable
 private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modifier, last: String? = null) {
-    val groups = remember { uniffi.morpheus_ffi.settingsGroups().filter { it.key in supported } }
+    val groups = remember { uniffi.morpheus_ffi.settingsGroups().filter { it.key in supported && it.key != "Account" } }
     Column(modifier.fillMaxWidth().testTag("settings-groups")) {
         val groupList = androidx.compose.foundation.lazy.rememberLazyListState()
         // Bottom-up (#482): the first group is the lowest, just above the search bar, and the rest stack upward; the list rests at the bottom.
