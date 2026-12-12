@@ -78,6 +78,46 @@
           libpulseaudio
           pipewire
         ];
+
+      # The AppImage type-2 runtime appimagetool appends to an image. It would
+      # download it while making the image, which a Nix build cannot.
+      appimageRuntimeFor =
+        pkgs:
+        pkgs.fetchurl {
+          url = "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64";
+          hash = "sha256-YXqncxTVfIuOT66cPws1r3sw1VKctp6Y9k+SUQ7ZikY=";
+        };
+
+      # appimagetool (#885) is not in this nixpkgs pin: the AppImage project's
+      # own continuous release, pinned. It is itself a type-2 AppImage, so it
+      # is run extracted (no FUSE in a Nix build or on CI).
+      appimagetoolFor =
+        pkgs:
+        pkgs.stdenv.mkDerivation {
+          pname = "appimagetool";
+          version = "continuous";
+          src = pkgs.fetchurl {
+            url = "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage";
+            hash = "sha256-6MEWnEr2bDGE1+4RBxPUvgS+/mcfo1jiwVke6EBVOwM=";
+          };
+          dontUnpack = true;
+          # The file is an ELF runtime with the squashfs appended: the fixup
+          # phase's strip would throw the squashfs away.
+          dontStrip = true;
+          dontPatchELF = true;
+          # Run it extracted: there is no FUSE in a Nix build or on CI (and
+          # scripts/package-appimage.sh sets this too).
+          installPhase = ''
+            install -Dm755 $src $out/bin/appimagetool
+          '';
+          meta = {
+            description = "Turns an AppDir into a type-2 AppImage";
+            homepage = "https://github.com/AppImage/appimagetool";
+            license = pkgs.lib.licenses.mit;
+            platforms = [ "x86_64-linux" ];
+            mainProgram = "appimagetool";
+          };
+        };
     in
     {
       formatter = forEachSystem (pkgs: pkgs.nixfmt-rfc-style);
@@ -103,6 +143,7 @@
           };
           clang = pkgs.llvmPackages_21.clang;
           desktopLibs = desktopLibsFor pkgs;
+          appimagetool = appimagetoolFor pkgs;
           # LiveKit's prebuilt libwebrtc (calls), which webrtc-sys would
           # download while building: the tag is webrtc-sys-build's WEBRTC_TAG.
           webrtc = pkgs.fetchzip {
@@ -225,9 +266,52 @@
               platforms = [ "x86_64-linux" ];
             };
           };
+
+          # The lean Linux AppImage (#885): the flake's own release build,
+          # stripped, with its .desktop file, icon and only the libraries a
+          # distribution lacks, packed by scripts/package-appimage.sh with
+          # appimagetool (not a whole-closure bundler such as `nix bundle`).
+          # The size limit is checked while it is made (180 MB; about 90 MB).
+          appimage = pkgs.stdenv.mkDerivation {
+            pname = "morpheus-appimage";
+            inherit (morpheus) version;
+            dontUnpack = true;
+            # The output is a finished AppImage (an ELF runtime with the
+            # squashfs appended): the fixup phase must not strip or re-RPATH it.
+            dontStrip = true;
+            dontPatchELF = true;
+            nativeBuildInputs = with pkgs; [
+              bash
+              binutils
+              file
+              glibc.bin # ldd
+              patchelf
+              appimagetool
+            ];
+            buildPhase = ''
+              runHook preBuild
+              export HOME=$TMPDIR
+              export MORPHEUS_VERSION=${morpheus.version}
+              export MORPHEUS_ICON=${./apps/desktop/icons/icon.png}
+              export MORPHEUS_APPIMAGE_RUNTIME=${appimageRuntimeFor pkgs}
+              export DIST=$TMPDIR/dist
+              bash ${./scripts/package-appimage.sh} ${morpheus}/lib/morpheus/morpheus-desktop
+              runHook postBuild
+            '';
+            installPhase = ''
+              mkdir -p $out
+              cp $TMPDIR/dist/*.AppImage $out/
+            '';
+            meta = {
+              description = "The Linux AppImage of the Morpheus desktop app";
+              homepage = morpheus.meta.homepage;
+              license = morpheus.meta.license;
+              platforms = [ "x86_64-linux" ];
+            };
+          };
         in
         {
-          inherit morpheus;
+          inherit morpheus appimagetool appimage;
           default = morpheus;
         }
       );
@@ -258,10 +342,22 @@
             pipewire
             wireplumber
             dbus # dbus-run-session
-          ];
+            # The AppImage packager (#885): strip/readelf, patchelf and ldd, and
+            # `file` and appimagetool (pinned by the flake, not in nixpkgs).
+            pkgs.binutils
+            pkgs.patchelf
+            pkgs.file
+            pkgs.glibc.bin
+          ] ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [ (appimagetoolFor pkgs) ];
 
           commonEnv = {
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath (desktopLibs ++ [ pkgs.libva ]);
+            # appimagetool is an AppImage: run it extracted (scripts/package-appimage.sh
+            # sets this for itself too; here for running it by hand), and give it
+            # the flake's pinned type-2 runtime instead of one downloaded while
+            # the image is made (#885).
+            APPIMAGE_EXTRACT_AND_RUN = "1";
+            MORPHEUS_APPIMAGE_RUNTIME = "${appimageRuntimeFor pkgs}";
             # Vulkan's validation layer, found but off unless asked for:
             # MORPHEUS_GPU_VALIDATION=1 (or VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation).
             VK_ADD_LAYER_PATH = "${pkgs.vulkan-validation-layers}/share/vulkan/explicit_layer.d";
