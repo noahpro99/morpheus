@@ -1,6 +1,13 @@
 package dev.morpheus.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -12,7 +19,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -103,23 +109,6 @@ fun SettingsTextField(
     )
 }
 
-/** A slider with its value to the right, on the gutter. */
-@Composable
-fun SettingsSlider(
-    value: Float,
-    onChange: (Float) -> Unit,
-    range: ClosedFloatingPointRange<Float>,
-    valueText: String,
-    tag: String,
-    valueTag: String,
-    onFinished: (() -> Unit)? = null,
-) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-        Slider(value, onChange, Modifier.weight(1f).testTag(tag), valueRange = range, onValueChangeFinished = onFinished)
-        Text(valueText, Modifier.testTag(valueTag), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
 /** A page's sections (and anything else it holds) stacked with the page's gap. */
 @Composable
 fun SettingsSections(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
@@ -174,3 +163,77 @@ fun SettingsInfoRow(
         }
     }
 }
+
+/**
+ * A choice among looks (the themes, #879) as Material 3 tiles in one rounded container of a [SettingsGroup]: `tiles` are laid
+ * `columns` to a row, each given its share of the width. The container is `tag`; its radii and the tiles' are concentric.
+ */
+@Composable
+fun SettingsTileGrid(tag: String, tiles: List<@Composable (Modifier) -> Unit>, modifier: Modifier = Modifier, columns: Int = 3) {
+    androidx.compose.material3.Surface(
+        modifier.fillMaxWidth().settingsRow().testTag(tag),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.padding(Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            for (line in tiles.chunked(columns)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    for (tile in line) tile(Modifier.weight(1f))
+                    repeat(columns - line.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One tile of a [SettingsTileGrid]: a preview (`preview`, drawn in a rounded box), the label under it, and, when it is the one in use,
+ * a primary outline and a check on the preview. It is a radio button of its group; its state reads On when chosen.
+ */
+@Composable
+fun SettingsTile(
+    label: String,
+    tag: String,
+    chosen: Boolean,
+    onPick: () -> Unit,
+    modifier: Modifier = Modifier,
+    checkTag: String = "settings-tile-check",
+    preview: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    androidx.compose.material3.Surface(
+        modifier
+            .pickable(chosen, onPick)
+            .semantics { contentDescription = label }
+            .testTag(tag),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.card),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        border = androidx.compose.foundation.BorderStroke(2.dp, if (chosen) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent),
+    ) {
+        Column(Modifier.padding(Space.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            // Concentric: the tile's 12 dp less its 8 dp padding.
+            Box(Modifier.fillMaxWidth().height(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.card - Space.sm))) {
+                preview()
+                if (chosen) {
+                    androidx.compose.material3.Surface(
+                        Modifier.align(Alignment.TopEnd).padding(Space.xs).size(20.dp).testTag(checkTag),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = MaterialTheme.colorScheme.primary,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, size = 16.dp, tint = onColour(MaterialTheme.colorScheme.primary))
+                        }
+                    }
+                }
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
+private fun Modifier.pickable(chosen: Boolean, onPick: () -> Unit): Modifier =
+    this.selectable(selected = chosen, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onPick)

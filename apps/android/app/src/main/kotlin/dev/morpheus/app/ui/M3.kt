@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -259,6 +262,84 @@ fun ToggleRow(label: String, checked: Boolean, tag: String, modifier: Modifier =
         colors = rowColours(false, false),
     )
 }
+
+/**
+ * The frame of a settings row that holds a control (a slider, a level) and so is drawn by hand: a surface on the group's container
+ * colour with the group's corners, the label and its reading on one line and `below` under them. (Not a ListItem: that merges what
+ * is in it into one node, and the reading and the control are tagged apart.)
+ */
+@Composable
+private fun ControlRow(label: String, valueText: String, tag: String, valueTag: String, modifier: Modifier, below: @Composable ColumnScope.() -> Unit) {
+    val colours = rowColours(false, false)
+    androidx.compose.material3.Surface(modifier.fillMaxWidth().settingsRow().testTag(tag), color = colours.containerColor) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.lg)) {
+                Text(label, Modifier.weight(1f), color = colours.headlineColor, style = MaterialTheme.typography.bodyLarge)
+                Text(valueText, Modifier.testTag(valueTag), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            below()
+        }
+    }
+}
+
+/**
+ * A slider as a row of a [SettingsGroup] (#879): the label and its current value on one line, the Material 3 slider under them, on
+ * the group's container colour and corners. `tag` is the slider's, `valueTag` the value's; the row is `$tag-row`.
+ */
+@Composable
+fun SettingsSlider(
+    label: String,
+    value: Float,
+    onChange: (Float) -> Unit,
+    range: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    tag: String,
+    valueTag: String,
+    modifier: Modifier = Modifier,
+    onFinished: (() -> Unit)? = null,
+) {
+    ControlRow(label, valueText, "$tag-row", valueTag, modifier) {
+        androidx.compose.material3.Slider(value, onChange, Modifier.fillMaxWidth().testTag(tag), valueRange = range, onValueChangeFinished = onFinished)
+    }
+}
+
+/**
+ * A live level as a row of a [SettingsGroup] (#879): the label and the reading, Material 3's linear progress indicator under them
+ * (and, when `marker` is given, a thin line where a threshold sits); `muted` greys the fill (below the threshold). The row is `tag`,
+ * the reading `valueTag`.
+ */
+@Composable
+fun SettingsMeter(
+    label: String,
+    progress: Float,
+    valueText: String,
+    tag: String,
+    valueTag: String,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    marker: Float? = null,
+    muted: Boolean = false,
+) {
+    ControlRow(label, valueText, tag, valueTag, modifier) {
+        Box(Modifier.fillMaxWidth().padding(vertical = Space.sm)) {
+            androidx.compose.material3.LinearProgressIndicator(
+                progress = { progress.coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
+            if (marker != null) {
+                Box(Modifier.fillMaxWidth(marker.coerceIn(0f, 1f)).height(8.dp), contentAlignment = Alignment.CenterEnd) {
+                    Box(Modifier.width(2.dp).height(8.dp).background(MaterialTheme.colorScheme.onSurface))
+                }
+            }
+        }
+        if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 
 /** An item picked among others, any number of them: a checkbox on a row that takes the tap. */
 @Composable

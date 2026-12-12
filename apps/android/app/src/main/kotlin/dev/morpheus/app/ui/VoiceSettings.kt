@@ -166,19 +166,10 @@ private fun MicCheck(app: AppModel, t: (String) -> String, inCall: Boolean) {
                 else ask.launch(android.Manifest.permission.RECORD_AUDIO)
             },
         )
+        SettingsMeter(t("Microphone level"), level, "${Math.round(level * 100)}%", "mic-test-meter", "mic-test-level", supporting = t("Shows how loud you are. Nothing is played back."))
     }
     }
     if (inCall) return
-    SettingsNote("${Math.round(level * 100)}%", tag = "mic-test-level")
-    androidx.compose.material3.LinearProgressIndicator(
-        progress = { level.coerceIn(0f, 1f) },
-        modifier = Modifier.padding(horizontal = Space.lg).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Radius.xs)),
-        color = MaterialTheme.colorScheme.primary,
-        trackColor = MaterialTheme.colorScheme.outlineVariant,
-        gapSize = 0.dp,
-        drawStopIndicator = {},
-    )
-    SettingsNote(t("Shows how loud you are. Nothing is played back."))
     test.problem?.let { SettingsNote(it, tag = "mic-test-failed", error = true) }
 }
 
@@ -230,14 +221,16 @@ private fun NoiseSuppression(app: AppModel, t: (String) -> String) {
     if (applied != null && applied != choices.firstOrNull { it.selected }?.key) SettingsNote(t("This call keeps the setting it started with."), tag = "noise-suppression-next")
 }
 
-/** The shared screen's quality (#544): the size (720p, 1080p, Source) and the frame rate, kept, used by the next share. */
+/** The shared screen's quality (#544): the size (720p, 1080p, Source) and the frame rate, two groups (#879), kept, used by the next share. */
 @Composable
 private fun ScreenShareQuality(app: AppModel, t: (String) -> String) {
     var sizes by remember { mutableStateOf(app.morpheus.shareResolutions()) }
     var rates by remember { mutableStateOf(app.morpheus.shareFrameRates()) }
-    SettingsGroup(t("Screen share quality"), "share") {
-    for (size in sizes) ChoiceRow(size.label, size.selected, "share-size-${size.key}") { app.morpheus.setShareResolution(size.key); sizes = app.morpheus.shareResolutions() }
-    for (rate in rates) ChoiceRow(rate.label, rate.selected, "share-fps-${rate.key}") { app.morpheus.setShareFrameRate(rate.key.toUInt()); rates = app.morpheus.shareFrameRates() }
+    SettingsGroup(t("Screen share resolution"), "share-size") {
+        for (size in sizes) ChoiceRow(size.label, size.selected, "share-size-${size.key}") { app.morpheus.setShareResolution(size.key); sizes = app.morpheus.shareResolutions() }
+    }
+    SettingsGroup(t("Screen share frame rate"), "share-fps") {
+        for (rate in rates) ChoiceRow(rate.label, rate.selected, "share-fps-${rate.key}") { app.morpheus.setShareFrameRate(rate.key.toUInt()); rates = app.morpheus.shareFrameRates() }
     }
 }
 
@@ -256,24 +249,19 @@ private fun InputSensitivity(app: AppModel, t: (String) -> String) {
             delay(100)
         }
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        SettingsGroup(t("Input sensitivity"), "sensitivity") {
+    SettingsGroup(t("Input sensitivity"), "sensitivity") {
         ToggleRow(t("Automatically determine sensitivity"), kept.auto, "gate-auto", supporting = t("Your voice is let through above the room's noise.")) { on ->
             app.morpheus.setInputSensitivity(on, db); kept = app.morpheus.inputSensitivity()
         }
-        }
         if (!kept.auto) {
-            SettingsSlider(db, { db = it }, -100f..0f, if (db <= -99.5f) t("Off") else "${Math.round(db)} dB", "gate-threshold", "gate-threshold-value", onFinished = { app.morpheus.setInputSensitivity(false, db); kept = app.morpheus.inputSensitivity() })
+            SettingsSlider(t("Sensitivity"), db, { db = it }, -100f..0f, if (db <= -99.5f) t("Off") else "${Math.round(db)} dB", "gate-threshold", "gate-threshold-value", onFinished = { app.morpheus.setInputSensitivity(false, db); kept = app.morpheus.inputSensitivity() })
         }
-        // The microphone test's level, against the threshold: green where the voice is let through.
-        Surface(
-            Modifier.padding(horizontal = Space.lg).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Radius.xs)).testTag("gate-meter"),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        ) {
-            val past = !kept.auto && db > heard
-            Surface(Modifier.fillMaxWidth(((heard + 100f) / 100f).coerceIn(0f, 1f)).height(8.dp), color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary) {}
-            if (!kept.auto) Surface(Modifier.fillMaxWidth(((db + 100f) / 100f).coerceIn(0f, 1f)).height(8.dp).wrapContentWidth(Alignment.End).width(2.dp), color = MaterialTheme.colorScheme.onSurface) {}
-        }
-        SettingsNote(if (heard > -99f) "${Math.round(heard)} dB" else t("Test your microphone above to see your level."), tag = "gate-level")
+        // The microphone test's level, against the threshold: grey where the voice is not let through.
+        SettingsMeter(
+            t("Input level"), (heard + 100f) / 100f, if (heard > -99f) "${Math.round(heard)} dB" else "—", "gate-meter", "gate-level",
+            supporting = if (heard > -99f) null else t("Test your microphone above to see your level."),
+            marker = if (kept.auto) null else (db + 100f) / 100f,
+            muted = !kept.auto && db > heard,
+        )
     }
 }

@@ -1560,7 +1560,9 @@ const SETTINGS_HAND_MADE: &[(&str, &str)] = &[
     ("TextButton", "an action is a `ListRow` in a group, or a `SettingsButton`"),
     ("OutlinedTextField", "an input is a `SettingsTextField`"),
     ("TextField", "an input is a `SettingsTextField`"),
-    ("Slider", "a slider is a `SettingsSlider`"),
+    ("Slider", "a slider is a `SettingsSlider` row in a group"),
+    ("LinearProgressIndicator", "a level is a `SettingsMeter` row in a group"),
+    ("OutlinedCard", "a choice among looks is a `SettingsTile` in a `SettingsTileGrid`"),
 ];
 
 /// #874: every Settings page is built from the shared settings blocks. A page that draws its own heading, button or text field (the
@@ -1569,7 +1571,7 @@ const SETTINGS_HAND_MADE: &[(&str, &str)] = &[
 #[test]
 fn settings_pages_are_made_of_the_shared_settings_blocks() {
     let blocks = kotlin_source("ui/SettingsBlocks.kt");
-    for block in ["SettingsButton", "SettingsNote", "SettingsTitle", "SettingsTextField", "SettingsSlider", "SettingsInfoRow"] {
+    for block in ["SettingsButton", "SettingsNote", "SettingsTitle", "SettingsTextField", "SettingsInfoRow", "SettingsTileGrid", "SettingsTile"] {
         assert!(blocks.contains(&format!("fun {block}(")), "the shared settings block {block} is in ui/SettingsBlocks.kt");
     }
     assert!(blocks.contains("MaterialTheme.typography.titleSmall") && blocks.contains("MaterialTheme.typography.bodyMedium"), "the blocks use the Material 3 type scale");
@@ -1602,4 +1604,38 @@ fn settings_pages_are_made_of_the_shared_settings_blocks() {
         }
     }
     assert!(found.is_empty(), "settings pages draw their own parts (#874):\n{}", found.join("\n"));
+}
+
+/// #879: a slider and a level meter on a settings page are rows of a group (the shared `SettingsSlider` and `SettingsMeter` of ui/M3.kt, on
+/// the group's container colour with the group's corners), not a bare control on the page; the themes are tiles in a "Theme" group.
+#[test]
+fn settings_sliders_and_meters_are_grouped_rows_and_themes_are_tiles() {
+    let m3 = kotlin_source("ui/M3.kt");
+    let frame = composable_body(&m3, "ControlRow");
+    assert!(frame.contains(".settingsRow()"), "a slider or meter row takes the group's corner shape by its place: {frame}");
+    assert!(frame.contains("rowColours("), "a slider or meter row sits on the group's container colour: {frame}");
+    for row in ["SettingsSlider", "SettingsMeter"] {
+        assert!(composable_body(&m3, row).contains("ControlRow("), "{row} is drawn in the shared frame");
+    }
+    assert!(composable_body(&m3, "SettingsMeter").contains("LinearProgressIndicator"), "the meter is Material 3's progress indicator");
+    for file in ["ui/VoiceSettings.kt", "ui/ThemeSettings.kt"] {
+        let code = code_only(&kotlin_source(file));
+        for call in ["SettingsSlider(", "SettingsMeter("] {
+            let mut from = 0;
+            while let Some(at) = code[from..].find(call).map(|i| i + from) {
+                from = at + call.len();
+                if code[..at].trim_end().ends_with("fun") {
+                    continue;
+                }
+                let before = &code[..at];
+                let open = before.rfind("SettingsGroup(").unwrap_or_else(|| panic!("{file}: {call} outside a SettingsGroup"));
+                let braces = before[open..].matches('{').count() as i64 - before[open..].matches('}').count() as i64;
+                assert!(braces > 0, "{file}: {call} is not inside the SettingsGroup that opened at byte {open}");
+            }
+        }
+    }
+    let voice = kotlin_source("ui/VoiceSettings.kt");
+    assert!(voice.contains("\"share-size\"") && voice.contains("\"share-fps\""), "Screen share quality is two groups, Resolution and Frame rate");
+    let theme = kotlin_source("ui/ThemeSettings.kt");
+    assert!(theme.contains("SettingsGroup(t(\"Theme\"), \"theme\")") && theme.contains("SettingsTileGrid("), "the themes are tiles in the Theme group");
 }
