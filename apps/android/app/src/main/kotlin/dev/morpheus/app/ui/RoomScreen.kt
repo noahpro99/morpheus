@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.rememberScrollState
@@ -273,6 +274,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             var pillTop by remember { mutableStateOf(0f) }
             var roomBottom by remember { mutableStateOf(0f) }
             var dockTop by remember { mutableStateOf(0f) }
+            // Where the reply or edit bar above the pill starts (NaN with none): the timeline rests above it, so the newest message is never behind it (#886).
+            var barsTop by remember { mutableStateOf(Float.NaN) }
             // The pill's vertical middle (root coordinates): the backing under the lower half starts there (#877).
             var pillMid by remember { mutableStateOf(Float.NaN) }
             val roomDensity = androidx.compose.ui.platform.LocalDensity.current
@@ -321,7 +324,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 // Starting to scroll towards older messages puts the keyboard away, for more of the conversation (#526); a draft stays, and the button row stays hidden while it does (#550).
                 onScrollOlder = { pulled = false; dev.morpheus.app.AppState.olderScrolls++; androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()); scrollKeyboard?.hide() },
                 listTag = if (threadRoot == null) "timeline" else "thread-timeline",
-                bottomInset = with(roomDensity) { (roomBottom - pillTop).toDp() } + Space.sm - 2.dp,
+                bottomInset = with(roomDensity) { (roomBottom - (if (barsTop.isNaN()) pillTop else minOf(pillTop, barsTop))).toDp() } + Space.sm - 2.dp,
                 // The jump-to-present button floats above the whole composer, as it did when the timeline ended there (#865).
                 controlsInset = with(roomDensity) { (roomBottom - dockTop).toDp() } + Space.sm,
             )
@@ -343,6 +346,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             typingLine?.let {
                 Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
+            Column(Modifier.fillMaxWidth().onGloballyPositioned { barsTop = if (it.size.height > 0) it.positionInRoot().y else Float.NaN }) {
             replyingTo?.let { reply ->
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, "reply-bar", t("Cancel reply"), "reply-cancel", { model.replyTo(null) }) {
                     if (!isDm) {
@@ -357,6 +361,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_edit, "edit-bar", t("Cancel editing"), "edit-cancel", { model.edit(null) }) {
                     Text(t("Editing your message"), Modifier.testTag("edit-banner").weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
+            }
             }
             // Messages that did not go stay here, to send again or drop (the text is not lost with the composer).
             val unsent by model.failed.collectAsState()
@@ -598,10 +603,10 @@ private fun Timeline(
             state.animateScrollToItem(at)
             model.highlight(target)
             model.clearJump()
-            kotlinx.coroutines.delay(2000)
-            model.highlight(null)
         }
     }
+    // The light goes out two seconds after it came on, whatever the list does meanwhile (a new row restarts the jump effect above).
+    LaunchedEffect(lit) { if (lit != null) { kotlinx.coroutines.delay(2000); model.highlight(null) } }
     // People you ignore are folded into a line that shows the message when tapped.
     val ignored by People.ignored.collectAsState()
     var revealed by remember { mutableStateOf(setOf<String>()) }
@@ -786,6 +791,11 @@ private fun MessageRow(
         || body is MessageBody.File
         || (body is MessageBody.Text && (body.text.length > 120 || body.text.contains('\n')))
         || message.previewUrl != null
+    // The highlight (a jumped-to or picked message, a mention) is a tinted container, rounded and inset from the screen edges, that fades in and out
+    // on the motion tokens (#886).
+    val lit = highlighted || picked
+    val tintAlpha by androidx.compose.animation.core.animateFloatAsState(if (lit) 0.6f else if (message.mentionsMe) 0.10f else 0f, androidx.compose.animation.core.tween(Motion.Long2, easing = Motion.Standard), label = "message-highlight")
+    val tint = if (!lit && message.mentionsMe) MentionGold else MaterialTheme.colorScheme.primaryContainer
     // A tap anywhere on a message offers its actions. (Not `clickable`: that
     // merges the message into one semantics node, and the tests, like a
     // screen reader, want the parts.)
@@ -793,6 +803,13 @@ private fun MessageRow(
         Modifier
             .fillMaxWidth()
             .alpha(if (message.sending) 0.6f else 1f)
+            // Drawn, not laid out: the row's own geometry is the same with or without a highlight.
+            .drawBehind {
+                if (tintAlpha > 0f) {
+                    val inset = Space.xs.toPx()
+                    drawRoundRect(tint.copy(alpha = tintAlpha), androidx.compose.ui.geometry.Offset(inset, 0f), androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height), androidx.compose.ui.geometry.CornerRadius(Radius.card.toPx()))
+                }
+            }
             .then(if (message.mentionsMe) Modifier.drawBehind { drawRect(MentionGold, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }.testTag("mention-bar") else Modifier)
             // The tap that waits for a second one is silent: only the double tap buzzes (#603). In selection mode a tap toggles, with the usual haptic.
             .pointerInput(selecting) {
@@ -817,7 +834,7 @@ private fun MessageRow(
                 top = if (compact) 2.dp else if (message.showHeader) Space.sm else 2.dp,
                 bottom = 2.dp,
             ),
-        color = if (highlighted || picked) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else if (message.mentionsMe) MentionGold.copy(alpha = 0.10f) else Color.Transparent,
+        color = Color.Transparent,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
         verticalAlignment = Alignment.Top,
     ) {
@@ -849,39 +866,46 @@ private fun MessageRow(
                 }
             }
             message.replyTo?.let { reply ->
-                val replyAccent = MaterialTheme.colorScheme.primary
+                // A compact quoted strip (#886): a leading accent bar, the reply glyph, in a group the original sender's face and name, and
+                // one line of the original; the whole strip is one tap that jumps to it. The bar is inside the strip's rounded clip.
+                val stripColour = MaterialTheme.colorScheme.surfaceContainerHigh
+                val ink = readable(MaterialTheme.colorScheme.onSurfaceVariant, stripColour)
                 Surface(
                     onClick = { model.jumpTo(reply.eventId) },
                     modifier = Modifier
-                        .padding(top = 4.dp, bottom = 4.dp)
+                        .padding(top = Space.xs, bottom = Space.xs)
                         .clip(RoundedCornerShape(Radius.sm))
-                        .drawBehind { drawRect(replyAccent, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height)) }
                         .testTag("msg-reply"),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = stripColour,
                 ) {
-                    Row(
-                        Modifier.padding(start = 12.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                    ) {
-                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, Modifier.testTag("msg-reply-icon"), size = 20.dp, tint = readable(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.surfaceContainerHigh))
-                    if (!model.room.isDm) {
-                        Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("msg-reply-avatar"), key = reply.senderAvatarKey)
-                        Text(
-                            "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ",
-                            Modifier.testTag("msg-reply-name"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(Modifier.width(Space.xs).fillMaxHeight().testTag("msg-reply-bar"), color = MaterialTheme.colorScheme.primary) {}
+                        Row(
+                            Modifier.padding(horizontal = Space.sm, vertical = Space.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                        ) {
+                            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, Modifier.testTag("msg-reply-icon"), size = 16.dp, tint = ink)
+                            if (!model.room.isDm) {
+                                Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("msg-reply-avatar"), key = reply.senderAvatarKey)
+                                Text(
+                                    "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ",
+                                    Modifier.testTag("msg-reply-name"),
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = readable(MaterialTheme.colorScheme.primary, stripColour),
+                                )
+                            }
+                            Text(
+                                reply.summary ?: "…",
+                                Modifier.weight(1f, fill = false),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = ink,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
-                    Text(
-                        reply.summary ?: "…",
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
                 }
             }
             when (val body = message.body) {
@@ -1512,10 +1536,14 @@ private object Drafts {
 @Composable
 internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: String, closeDescription: String, closeTag: String, onClose: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().testTag(barTag).padding(start = Space.lg),
+    // Opaque, in the page's own colour: messages scroll up to its top edge and never show through it (#886).
+    SurfaceRow(
+        Modifier.fillMaxWidth().testTag(barTag),
+        color = MaterialTheme.colorScheme.surface,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        fill = false,
+        contentModifier = Modifier.padding(start = Space.lg),
     ) {
         GlyphIcon(icon, Modifier.testTag("$barTag-icon"), size = 20.dp, tint = ink)
         content()
