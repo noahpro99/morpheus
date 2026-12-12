@@ -622,10 +622,13 @@ private fun Timeline(
     val ignored by People.ignored.collectAsState()
     var revealed by remember { mutableStateOf(setOf<String>()) }
     val dividerAt = items.indexOfFirst { it is TimelineRow.New }
+    // Once the history is exhausted (not while older messages load) the oldest item can come down to the middle of the screen: half the list's
+    // height of extra room above it, less the start row and half a line, so the oldest message is at the middle (#892). The newest end stays at the composer.
+    val roomAbove by androidx.compose.runtime.rememberUpdatedState(atStart && !loading)
     val listPadding = remember(densityObj, imeSpace, bottomInset) {
         object : PaddingValues {
             override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
-            override fun calculateTopPadding() = Space.sm
+            override fun calculateTopPadding() = Space.sm + if (roomAbove) with(densityObj) { (imeSpace.lastHeight / 2f).toDp() - 64.dp }.coerceAtLeast(0.dp) else 0.dp
             override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
             override fun calculateBottomPadding(): androidx.compose.ui.unit.Dp {
                 return bottomInset + with(densityObj) { (imeSpace.extraBottomPx + (imeSpace.resetTick and 0)).toDp() }
