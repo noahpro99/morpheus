@@ -53,7 +53,7 @@ fun ModViewPage(app: AppModel, page: PageRequest) {
     }
     ScreenScaffold("page-mod-view", { TopBar(t("Mod view")) }) { inner ->
     val modList = androidx.compose.foundation.lazy.rememberLazyListState()
-    androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(modList).fillMaxSize().padding(inner).padding(Space.lg).testTag("mod-list"), state = modList, verticalArrangement = Arrangement.spacedBy(Space.md)) {
+    BottomFirstList("mod-list", modList, Modifier.padding(inner).padding(Space.lg)) {
         item {
         Text(userId, Modifier.testTag("mod-user"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth().testTag("mod-reason"), singleLine = true, label = { Text(t("Reason (optional)")) })

@@ -7,12 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,8 +52,8 @@ fun SecurityScreen(app: AppModel, model: SecurityModel) {
     var key by rememberSaveable { mutableStateOf("") }
 
     ScreenScaffold("security", { TopBar(t("Encryption")) }) { inner ->
-        val pageScroll = rememberScrollState()
-        Column(Modifier.stretch(pageScroll).padding(inner).verticalScroll(pageScroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // A short page rests at the bottom, near the thumb (#868); a long one scrolls from its end.
+        BottomFirst("security-body", Modifier.padding(inner).padding(Space.lg)) {
             val current = status
             if (flow != null) {
                 panel?.let { Panel(it) { action -> model.act(action) } }

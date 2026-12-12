@@ -3,10 +3,8 @@ package dev.morpheus.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -61,7 +59,7 @@ fun ChannelOrderPage(app: AppModel, page: PageRequest) {
     ScreenScaffold("page-channel-order", { TopBar(t("Reorder channels")) }) { inner ->
         val shown = layout
         val orderList = androidx.compose.foundation.lazy.rememberLazyListState()
-        LazyColumn(Modifier.stretch(orderList).fillMaxSize().padding(inner).testTag("channel-order-list"), state = orderList) {
+        BottomFirstList("channel-order-list", orderList, Modifier.padding(inner), spacing = 0.dp) {
             if (shown != null && !shown.canEdit) item { Text(t("Only people who may change this server's channels can reorder them."), Modifier.padding(Space.lg).testTag("channel-order-note"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
             error?.let { item { Text(it, Modifier.padding(Space.lg).testTag("page-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
             items(shown?.places.orEmpty(), key = { it.id }) { place ->

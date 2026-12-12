@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
@@ -374,6 +375,52 @@ fun ScreenScaffold(tag: String, topBar: @Composable () -> Unit, modifier: Modifi
         contentWindowInsets = WindowInsets.statusBars.union(
             if (WindowInsets.isImeVisible) WindowInsets(0) else WindowInsets.navigationBars,
         ),
+        content = content,
+    )
+}
+
+/**
+ * The shared bottom-first body (#868, from the settings page #612 and short forms #697): every page, picker and short form rests its
+ * content at the bottom of the screen, near the thumb, with the room above the first item so it can come down. A body that does not fit
+ * scrolls; a short one sits low instead of floating at the top. A page with its own scroll (the settings page keeps a search hit's place)
+ * passes its `state` and `reverse`, and `contentPadding` for the room above its first item.
+ */
+@Composable
+fun BottomFirst(
+    tag: String,
+    modifier: Modifier = Modifier,
+    state: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
+    reverse: Boolean = false,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.fillMaxSize().stretch(state).verticalScroll(state, reverseScrolling = reverse).testTag(tag).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.Bottom),
+        content = content,
+    )
+}
+
+/**
+ * The same for a list of choices: it fills upward from the bottom (`Alignment.Bottom`). `reverse` makes a list that scrolls start at its
+ * last item, for a list whose newest entry belongs at the bottom.
+ */
+@Composable
+fun BottomFirstList(
+    tag: String,
+    state: androidx.compose.foundation.lazy.LazyListState,
+    modifier: Modifier = Modifier,
+    reverse: Boolean = false,
+    spacing: Dp = Space.md,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(0.dp),
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier.stretch(state).fillMaxSize().testTag(tag),
+        state = state,
+        reverseLayout = reverse,
+        verticalArrangement = Arrangement.spacedBy(spacing, Alignment.Bottom),
+        contentPadding = contentPadding,
         content = content,
     )
 }

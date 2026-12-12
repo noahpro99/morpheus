@@ -312,6 +312,7 @@ class TestBridge(private val app: Application) {
         "clock_offset" -> { AppState.clockOffsetMs = request.getLong("ms"); true }
         "older_delay" -> { AppState.olderDelayMs = request.getLong("ms"); true }
         "profile_delay" -> { AppState.profileDelayMs = request.getLong("ms"); true }
+        "people_delay" -> { AppState.peopleDelayMs = request.getLong("ms"); true }
         "image_delay" -> { AppState.imageDelayMs = request.getLong("ms"); true }
         // The e2e bridge answers a link's card with these words (after `ms`) instead of asking the homeserver, which the dev one cannot
         // preview a local page for (#852); nothing is set outside a test, so the app asks as always.

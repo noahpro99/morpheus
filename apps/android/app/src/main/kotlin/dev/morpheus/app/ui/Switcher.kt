@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.PaddingValues
@@ -66,8 +65,8 @@ fun QuickFind(model: AppModel, modifier: Modifier = Modifier, settings: Boolean 
     // The results may be scrolled until the last one is about half way down the screen, where a thumb reaches (#511): half the list's height of room above it.
     var half by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     SurfaceColumn(modifier.fillMaxSize().imePadding().testTag("switcher"), color = MaterialTheme.colorScheme.background) {
-        LazyColumn(
-            Modifier.stretch(list).weight(1f).fillMaxWidth().onSizeChanged { half = it.height / 2f }.testTag("switcher-results"), state = list, reverseLayout = true,
+        BottomFirstList(
+            "switcher-results", list, Modifier.weight(1f).fillMaxWidth().onSizeChanged { half = it.height / 2f }, reverse = true, spacing = 0.dp,
             contentPadding = PaddingValues(top = with(androidx.compose.ui.platform.LocalDensity.current) { half.toDp() }),
         ) {
             if (hits.isEmpty() && query.isNotBlank()) item(key = "nothing") {
@@ -129,10 +128,8 @@ fun InboxScreen(model: AppModel, modifier: Modifier = Modifier) {
             } else {
                 val inboxList = androidx.compose.foundation.lazy.rememberLazyListState()
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    LazyColumn(
-                        Modifier.stretch(inboxList).fillMaxSize().testTag("inbox-list"),
-                        state = inboxList,
-                        reverseLayout = true,
+                    BottomFirstList(
+                        "inbox-list", inboxList, reverse = true, spacing = 0.dp,
                         contentPadding = PaddingValues(top = maxHeight / 2),
                     ) {
                         items(invites, key = { "invite-${it.id}" }) { invite ->

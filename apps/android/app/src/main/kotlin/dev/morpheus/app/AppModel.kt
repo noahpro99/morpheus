@@ -1321,6 +1321,10 @@ object AppState {
     @Volatile
     var profileDelayMs: Long = 0L
 
+    /** What the debug bridge adds before the invite page's people suggestions are read, to see its skeleton rows (0 otherwise; #868). */
+    @Volatile
+    var peopleDelayMs: Long = 0L
+
     /** The e2e bridge holds a message picture back this long (so its blur placeholder can be seen). */
     @Volatile
     var imageDelayMs: Long = 0L

@@ -14,7 +14,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -92,7 +91,7 @@ fun NewScreen(app: AppModel) {
                 )
             }
         }
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BottomFirst("new-body", Modifier.weight(1f).padding(16.dp)) {
             when (tab) {
                 Tab.Message -> OneField(
                     "Message someone by their username, or their full Matrix ID for someone on another server.",
@@ -167,7 +166,7 @@ private fun Browse(app: AppModel, busy: Boolean, onJoin: (String, String?) -> Un
     shown?.errors?.forEach { Text(it, Modifier.testTag("discover-error"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
     if (shown != null && shown.entries.isEmpty() && !shown.loading) Text(t("No public rooms found."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     val directoryList = androidx.compose.foundation.lazy.rememberLazyListState()
-    LazyColumn(Modifier.stretch(directoryList).testTag("directory"), state = directoryList) {
+    BottomFirstList("directory", directoryList, spacing = 0.dp) {
         items(shown?.entries.orEmpty(), key = { it.id }) { room ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.material3.ListItem(
@@ -240,7 +239,7 @@ private fun Friends(app: AppModel, onMessage: (String) -> Unit) {
     if (list != null && list.isEmpty()) Text(t("No friends yet"), Modifier.testTag("no-friends"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     if (list != null && list.isNotEmpty()) Text(t("All friends — %{count}", "count" to list.size.toString()), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     val friendsList = androidx.compose.foundation.lazy.rememberLazyListState()
-    LazyColumn(Modifier.stretch(friendsList).testTag("friends"), state = friendsList) {
+    BottomFirstList("friends", friendsList, spacing = 0.dp) {
         items(list.orEmpty(), key = { it.userId }) { friend ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ListRow(
@@ -280,7 +279,7 @@ private fun CreateRoom(app: AppModel, busy: Boolean, onCreate: (String, String, 
     var chosen by remember { mutableStateOf<String?>(servers.firstOrNull { it.key == open }?.key) }
     val server = servers.firstOrNull { it.key == chosen }
     val formScroll = androidx.compose.foundation.rememberScrollState()
-    Column(modifier.stretch(formScroll).verticalScroll(formScroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier.stretch(formScroll).verticalScroll(formScroll), verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom)) {
     Text(t("CHANNEL TYPE"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
     ChoiceRow(t("Text"), !voice, "create-type-text", supporting = t("Send messages, pictures and files")) { voice = false }
     ChoiceRow(t("Voice"), voice, "create-type-voice", supporting = t("Hang out with voice, video and screen share")) { voice = true }

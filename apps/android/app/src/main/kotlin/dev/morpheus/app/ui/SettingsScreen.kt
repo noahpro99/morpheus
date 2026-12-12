@@ -116,10 +116,11 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
         if (page == null) SettingsGroups(app, t, Modifier.padding(inner), last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
         val reach = maxHeight / 2
         reachPx = with(androidx.compose.ui.platform.LocalDensity.current) { reach.roundToPx() }
-        Column(
-            Modifier.stretch(pageScroll).fillMaxSize().verticalScroll(pageScroll, reverseScrolling = true).padding(top = reach + Space.lg, bottom = Space.lg),
-            // A page rests at the bottom, near the thumb (#482): a short one sits low with room above, a long one starts scrolled to its end.
-            verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.Bottom),
+        // A page rests at the bottom, near the thumb (#482, #868): a short one sits low with room above, a long one starts scrolled to its
+        // end; the room above the first item lets a search hit come to about halfway down.
+        BottomFirst(
+            "settings-page-body", state = pageScroll, reverse = true,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = reach + Space.lg, bottom = Space.lg),
         ) {
             if (page == "Appearance") {
             ThemeSettings(app, t, look, ::attempt)
@@ -248,7 +249,10 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
         // Bottom-up (#482): the first group is the lowest, just above the search bar, and the rest stack upward; the list rests at the bottom.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         // Room above the first group (#612, #658): scrolled down, the top group comes to around halfway down the page.
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.stretch(groupList).fillMaxSize(), state = groupList, reverseLayout = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2)) {
+        BottomFirstList(
+            "settings-groups-list", groupList, reverse = true, spacing = 0.dp,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2),
+        ) {
             item(key = "settings-home-groups") {
                 // One container of the group rows, like the phone's settings (#838); the list stays bottom-first (#482): the
                 // group opened last (the first one) is the lowest, next to the hand.

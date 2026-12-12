@@ -96,15 +96,11 @@ fun RoomPageHost(app: AppModel) {
 }
 
 @Composable
-internal fun PageFrame(app: AppModel, title: String, tag: String, bottomFirst: Boolean = false, content: @Composable () -> Unit) {
+internal fun PageFrame(app: AppModel, title: String, tag: String, content: @Composable () -> Unit) {
     ScreenScaffold(tag, { TopBar(t(title)) }) { inner ->
-        if (bottomFirst) {
-            // A short form rests at the bottom, near the thumb (#697).
-            Column(Modifier.fillMaxSize().padding(inner).testTag("page-list").padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md, Alignment.Bottom)) { content() }
-            return@ScreenScaffold
-        }
-        val pageScroll = rememberScrollState()
-        Column(Modifier.stretch(pageScroll).fillMaxSize().padding(inner).testTag("page-list").verticalScroll(pageScroll).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) { content() }
+        // Every page rests its content at the bottom, near the thumb (#868, from the settings page #612 and the short form #697):
+        // a short page sits low with room above it, and a long one scrolls from its end.
+        BottomFirst("page-list", Modifier.padding(inner).padding(Space.lg)) { content() }
     }
 }
 
@@ -127,7 +123,13 @@ private fun InvitePage(app: AppModel, page: PageRequest) {
     var copied by remember { mutableStateOf(false) }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val link = remember(page.roomId) { try { app.morpheus.roomInviteLink(page.roomId) } catch (_: Exception) { "" } }
-    LaunchedEffect(typed) { suggestions = try { app.morpheus.peopleSuggestions(typed) } catch (_: Exception) { emptyList() } }
+    LaunchedEffect(typed) {
+        // A new query starts from nothing: the skeleton stands where the people will be, so the list neither flashes empty nor
+        // jumps when they land (#868).
+        suggestions = null
+        if (dev.morpheus.app.AppState.peopleDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.peopleDelayMs)
+        suggestions = try { app.morpheus.peopleSuggestions(typed) } catch (_: Exception) { emptyList() }
+    }
     PageFrame(app, "Invite people", "page-invite") {
         Text(t("Enter a full Matrix ID like @name:server"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().testTag("invite-input"), singleLine = true, placeholder = { Text("@name:server") })
@@ -142,11 +144,16 @@ private fun InvitePage(app: AppModel, page: PageRequest) {
                 OutlinedButton({ clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); dev.morpheus.app.AppState.lastCopy = link; copied = true }, Modifier.testTag("copy-invite-link")) { Text(t(if (copied) "Copied" else "Copy link")) }
             }
         }
-        // Suggestions (friends first, then DM contacts) ranked and filtered by the shared view-model helper.
+        // Suggestions (friends first, then DM contacts) ranked and filtered by the shared view-model helper. Until they are ready the
+        // page shows skeleton rows in the real rows' shape, so nothing flashes empty and nothing jumps when they arrive (#868).
         val pick = suggestions
-        if (pick != null && pick.isEmpty() && typed.isBlank()) Text(t("No friends yet. Type a full Matrix ID like @name:server."), Modifier.testTag("invite-no-friends"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        if (pick == null) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().testTag("invite-skeleton")) { SkeletonRows(6) }
+        } else if (pick.isEmpty() && typed.isBlank()) {
+            Text(t("No friends yet. Type a full Matrix ID like @name:server."), Modifier.testTag("invite-no-friends"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
         for (friend in pick.orEmpty()) {
-            Row(Modifier.fillMaxWidth().testTag("invite-friend-${friend.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Row(Modifier.fillMaxWidth().heightIn(min = RowHeight).testTag("invite-friend-${friend.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 Avatar(friend.avatar, friend.name, Size.avatar)
                 Column(Modifier.weight(1f)) {
                     Text(friend.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -506,7 +513,7 @@ private fun StatusPage(app: AppModel) {
         busy = true
         scope.launch { try { app.morpheus.setStatus(to); app.refreshStatus(); app.closePage() } catch (e: Exception) { error = e.sentence(); busy = false } }
     }
-    PageFrame(app, "Set status", "page-status", bottomFirst = true) {
+    PageFrame(app, "Set status", "page-status") {
         Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
             OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("status-input"), singleLine = true, label = { Text(t("What are you up to?")) })
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {

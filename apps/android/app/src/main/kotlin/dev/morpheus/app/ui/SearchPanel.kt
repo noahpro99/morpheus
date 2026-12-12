@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,7 +56,7 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
         val found = hits
         if (found != null && found.isEmpty()) Text(t("No messages found."), Modifier.padding(16.dp).testTag("search-none"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
         val resultsList = androidx.compose.foundation.lazy.rememberLazyListState()
-        LazyColumn(Modifier.stretch(resultsList).fillMaxSize().testTag("search-results"), state = resultsList, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        BottomFirstList("search-results", resultsList, spacing = 2.dp) {
             items(found.orEmpty(), key = { it.eventId }) { hit ->
                 Surface(onClick = { if (hit.eventId.isNotEmpty()) onPick(hit.eventId) }, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
                     androidx.compose.material3.ListItem(

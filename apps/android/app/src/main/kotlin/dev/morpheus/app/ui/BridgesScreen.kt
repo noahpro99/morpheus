@@ -7,13 +7,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -70,11 +67,8 @@ fun BridgesScreen(app: AppModel) {
 
     LaunchedEffect(note) { note?.let { Toasts.say(it, "bridges-note", long = true) } }
     ScreenScaffold("bridges-screen", { TopBar(t("Bridges")) }) { inner ->
-        val pageScroll = rememberScrollState()
-        Column(
-            Modifier.stretch(pageScroll).fillMaxSize().padding(inner).verticalScroll(pageScroll).padding(vertical = Space.lg),
-            verticalArrangement = Arrangement.spacedBy(Space.sm),
-        ) {
+        // A short page rests at the bottom, near the thumb (#868); a long one scrolls from its end.
+        BottomFirst("bridges-body", Modifier.padding(inner).padding(Space.lg)) {
             SettingsNote(t("Connect chats from other networks. Morpheus messages the bridge's bot for you and shows what to scan or type."))
             val shown = bots
             if (shown == null) {
