@@ -116,33 +116,26 @@ fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
     val page = maxHeight
     Column(Modifier.stretch(profileScroll).fillMaxSize().verticalScroll(profileScroll, reverseScrolling = true).testTag("profile-pane")) {
     Column(Modifier.fillMaxWidth().heightIn(min = page), verticalArrangement = Arrangement.Bottom) {
-        // The account card (#628): a tap opens the accounts on this phone (taps by pointerInput: a clickable would merge the card's texts into one node).
-        SurfaceColumn(
-            Modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures(onTap = { model.openAccountSwitcher() }) }
-                .semantics { onClick(t("Switch account")) { model.openAccountSwitcher(); true } }
-                .testTag("account-card")
-                .padding(Space.xl),
-            color = MaterialTheme.colorScheme.background,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            fill = false,
-        ) {
-            Avatar(own?.avatar, name, Size.avatarXl, key = ownKey)
-            Text(name, Modifier.padding(top = Space.md).testTag("profile-name"), style = MaterialTheme.typography.titleLarge)
-            Text(
-                state.account.userId,
-                Modifier.padding(top = Space.xs).testTag("account"),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         // Presence and the status, then the things about the app, then the account: shared Material 3 groups like the Settings pages (#876).
         SettingsSections(Modifier.padding(bottom = Space.lg)) {
-            SettingsGroup(null, "you-presence") {
+            // ONE row at the top (#878): the picture, the name over the account, and the presence with the status message; a tap edits the profile.
+            SettingsGroup(null, "you-profile") {
                 SettingsInfoRow(
-                    if (online) t("Online") else t("Offline"), "profile-presence", headlineTag = "profile-status",
-                    supporting = status.takeIf { it.isNotBlank() }, supportingTag = "profile-status-message",
-                    leading = { Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { Surface(Modifier.size(12.dp).clip(CircleShape), color = if (online) Identity.Green else MaterialTheme.colorScheme.onSurfaceVariant) {} } },
+                    name, "profile-row", headlineTag = "profile-name", lines = 1,
+                    supporting = state.account.userId, supportingTag = "account",
+                    leading = { Avatar(own?.avatar, name, Size.avatarLg, key = ownKey) },
+                    onClick = { model.openSettings(); model.openSettingsPage("Account", null) },
+                    more = {
+                        Row(Modifier.testTag("profile-presence"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            Surface(Modifier.size(12.dp).clip(CircleShape), color = if (online) Identity.Green else MaterialTheme.colorScheme.onSurfaceVariant) {}
+                            Text(if (online) t("Online") else t("Offline"), Modifier.testTag("profile-status"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (status.isNotBlank()) {
+                                Text("·", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(status, Modifier.weight(1f, fill = false).testTag("profile-status-message"), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    },
                 )
-                ListRow(t("Set status"), "status-button", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood) }) { model.openPage(dev.morpheus.app.PageRequest("status", "")) }
             }
             val offer by model.update.collectAsState()
             offer?.let { found ->
@@ -152,11 +145,12 @@ fun ProfilePane(model: AppModel, state: Screen.SignedIn) {
                 }
             }
             SettingsGroup(null, "you-app") {
+                ListRow(t("Set status"), "status-button", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood) }) { model.openPage(dev.morpheus.app.PageRequest("status", "")) }
                 ListRow(t("Security"), "security-button", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) }) { model.openSecurity() }
                 ListRow(t("Settings"), "settings-button", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_settings) }) { model.openSettings() }
             }
             SettingsGroup(null, "you-account") {
-                // The way to the accounts for TalkBack and a keyboard: a real row (one stop, a button), the card above taps through to the same sheet.
+                // The way to the accounts: a real row (one stop, a button).
                 ListRow(t("Switch account"), "account-switch", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more) }) { model.openAccountSwitcher() }
                 ListRow(t("Sign out"), "sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }) { model.askSignOut() }
             }

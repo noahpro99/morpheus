@@ -126,6 +126,8 @@ fun SwipeBack(
     /** What a swipe left brings in from the right (the page last opened); with it the swipe left does not go back but on, to [onNext]. */
     next: (@Composable () -> Unit)? = null,
     onNext: () -> Unit = {},
+    /** The page stays under what [onNext] opens (You under Settings, #878): the swipe is put back at rest once it has, or the next page would stay drawn over this one. */
+    restAfterNext: Boolean = false,
     /** Whether a swipe left goes back too (when there is no [next]). */
     leftGoes: Boolean = true,
     content: @Composable () -> Unit,
@@ -272,6 +274,7 @@ fun SwipeBack(
                                 if (advancing && token == advanceToken) {
                                     advancing = false
                                     onNext()
+                                    if (restAfterNext) offset.snapTo(0f)
                                 }
                             }
                         } else commit(side, native = false)

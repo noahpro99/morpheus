@@ -5,6 +5,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +60,28 @@ import uniffi.morpheus_ffi.NotifyDefaults
  */
 @Composable
 fun SettingsScreen(app: AppModel) {
+    // Opened by a tap, Settings slides in from the right over You (shared axis X, #878); brought by a swipe, it is already in place, the finger having put it there.
+    val slides = remember { dev.morpheus.app.AppState.settingsEnter }
+    val slide = remember { androidx.compose.animation.core.Animatable(if (slides) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (slides) slide.animateTo(0f, Motion.slide()) }
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxSize()
+            .layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { p.place((slide.value * p.width).toInt(), 0) } }
+            .onGloballyPositioned { dev.morpheus.app.AppState.slide(4, it.positionInWindow().x) },
+    ) { SettingsContent(app) }
+}
+
+/** Settings home as the You page shows it under the finger while a swipe left brings it in (#878): the same screen, drawn as it will rest. */
+@Composable
+fun SettingsHomePreview(app: AppModel) {
+    val last by app.lastSettingsPage.collectAsState()
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().onGloballyPositioned { dev.morpheus.app.AppState.slide(4, it.positionInWindow().x) }) {
+        SettingsLayer(app, null, last, "settings-preview")
+    }
+}
+
+@Composable
+private fun SettingsContent(app: AppModel) {
     BackHandler { app.closeSettings() }
     val page by app.settingsPage.collectAsState()
     val last by app.lastSettingsPage.collectAsState()
@@ -106,13 +131,8 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
     // Room above the first item (#612, #658): the page scrolls down until its top item is around halfway down the page; a search hit shows the start without that room.
     var reachPx by remember(page) { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(page, anchor, pageScroll.maxValue, reachPx) { if (anchor != null && pageScroll.maxValue > reachPx) pageScroll.scrollTo(pageScroll.maxValue - reachPx) }
-    val pageLabel = page?.let { key -> remember(key) { uniffi.morpheus_ffi.settingsGroups().firstOrNull { it.key == key }?.label } }
-    ScreenScaffold(tag, {
-        TopBar(
-            pageLabel?.let { t(it) } ?: t("Settings"),
-            titleTag = if (tag == "settings-screen") "settings-title" else "$tag-title",
-        )
-    }) { inner ->
+    // No title bar on a settings page (#878): the page opens on its first section, whose header names it.
+    ScreenScaffold(tag, {}) { inner ->
         if (page == null) SettingsGroups(app, t, Modifier.padding(inner), last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
         val reach = maxHeight / 2
         reachPx = with(androidx.compose.ui.platform.LocalDensity.current) { reach.roundToPx() }

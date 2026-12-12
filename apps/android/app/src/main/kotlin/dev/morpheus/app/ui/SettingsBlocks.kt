@@ -3,6 +3,10 @@ package dev.morpheus.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick as semanticsOnClick
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -142,10 +146,14 @@ fun SettingsInfoRow(
     monospace: Boolean = false,
     lines: Int = 3,
     small: Boolean = false,
+    /** A tap on the row (the You page's profile row, #878): by a tap handler, not `clickable`, which would merge the tagged texts into one node. */
+    onClick: (() -> Unit)? = null,
+    /** More under the supporting text (the presence line of the profile row). */
+    more: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     // Not a ListItem: that one merges what is in it into a single node, and the headline and the supporting line are tagged apart.
     val colours = rowColours(false, false)
-    androidx.compose.material3.Surface(modifier.fillMaxWidth().settingsRow().testTag(tag), color = colours.containerColor) {
+    androidx.compose.material3.Surface(modifier.fillMaxWidth().settingsRow().let { if (onClick != null) it.pointerInput(onClick) { detectTapGestures(onTap = { onClick() }) }.semantics { semanticsOnClick(null) { onClick(); true } } else it }.testTag(tag), color = colours.containerColor) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Space.lg, vertical = Space.md),
             verticalAlignment = Alignment.CenterVertically,
@@ -170,6 +178,7 @@ fun SettingsInfoRow(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                more?.invoke(this)
             }
         }
     }

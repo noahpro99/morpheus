@@ -69,12 +69,14 @@ fun BridgesScreen(app: AppModel) {
     LaunchedEffect(Unit) { find() }
 
     LaunchedEffect(note) { note?.let { Toasts.say(it, "bridges-note", long = true) } }
-    ScreenScaffold("bridges-screen", { TopBar(t("Bridges")) }) { inner ->
+    // No title bar (#878): the page opens on its own section header.
+    ScreenScaffold("bridges-screen", {}) { inner ->
         val pageScroll = rememberScrollState()
         Column(
             Modifier.stretch(pageScroll).fillMaxSize().padding(inner).verticalScroll(pageScroll).padding(vertical = Space.lg),
             verticalArrangement = Arrangement.spacedBy(Space.sm),
         ) {
+            SettingsTitle(t("Bridges"))
             SettingsNote(t("Connect chats from other networks. Morpheus messages the bridge's bot for you and shows what to scan or type."))
             val shown = bots
             if (shown == null) {
