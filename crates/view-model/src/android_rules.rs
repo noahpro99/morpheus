@@ -1269,7 +1269,7 @@ fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
 
     // The inbox list sits bottom-up (reverseLayout = true)
     assert!(
-        inbox_screen.contains("reverseLayout"),
+        inbox_file.contains("reverseLayout"),
         "InboxScreen should use reverseLayout = true to build up from the bottom"
     );
 
@@ -1281,11 +1281,11 @@ fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
 
     // #729: unread items rest comfortably at the bottom above the action bar with BoxWithConstraints and weight
     assert!(
-        inbox_screen.contains("BoxWithConstraints") && inbox_screen.contains("weight(1f)"),
+        inbox_file.contains("BoxWithConstraints") && inbox_screen.contains("weight(1f)"),
         "InboxScreen should wrap the list in BoxWithConstraints(Modifier.weight(1f)...) (#729)"
     );
     assert!(
-        inbox_screen.contains("contentPadding"),
+        inbox_file.contains("contentPadding"),
         "InboxScreen should have contentPadding for bottom reachability (#729)"
     );
 
