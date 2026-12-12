@@ -1403,19 +1403,25 @@ internal fun ChatActions(visible: Boolean, onCall: () -> Unit, onSearch: () -> U
         exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedAccelerate)) { it } +
             androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedAccelerate)),
     ) {
+        // When the four fit they spread between the composer pill's own edges (the same 8 dp margins), the first chip at its left edge and the
+        // last at its right; only when they do not fit are they as wide as their words, side by side, and the row scrolls (#888).
+        androidx.compose.foundation.layout.BoxWithConstraints {
+        val rowWidth = maxWidth
         Row(
             Modifier.fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .onGloballyPositioned { SwipeTouch.setHorizontalScrollerBounds(it.boundsInRoot()) }
+                .widthIn(min = rowWidth)
                 .padding(horizontal = Space.sm)
                 .padding(bottom = Space.sm)
                 .testTag("chat-actions"),
-            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            horizontalArrangement = SpreadWithMinGap(Space.sm),
         ) {
             ChatAction(dev.morpheus.app.R.drawable.ic_ms_call, t("Call"), "call-button", onCall)
             ChatAction(dev.morpheus.app.R.drawable.ic_ms_search, t("Search"), "search-button", onSearch)
             ChatAction(dev.morpheus.app.R.drawable.ic_ms_keep, t("Pins"), "pinned-button", onPins)
             ChatAction(dev.morpheus.app.R.drawable.ic_ms_info, t("Info"), "room-info-button", onInfo)
+        }
         }
     }
 }
@@ -1650,3 +1656,15 @@ private class KeyboardSpaceHolder {
     var scrolledOlderPx = 0f
 }
 
+
+/** Children spread edge to edge across the row's width, never closer than `minGap`: with no room to spare they sit `minGap` apart, side by side. */
+private class SpreadWithMinGap(private val minGap: androidx.compose.ui.unit.Dp) : Arrangement.Horizontal {
+    // The row sizes itself to its children plus this much between them, so with no room to spare the chips are laid out side by side, a gap apart.
+    override val spacing = minGap
+    override fun androidx.compose.ui.unit.Density.arrange(totalSize: Int, sizes: IntArray, layoutDirection: androidx.compose.ui.unit.LayoutDirection, outPositions: IntArray) {
+        val gaps = (sizes.size - 1).coerceAtLeast(1)
+        val gap = maxOf(minGap.roundToPx().toFloat(), (totalSize - sizes.sum()).toFloat() / gaps)
+        var x = 0f
+        sizes.forEachIndexed { i, size -> outPositions[i] = Math.round(x); x += size + gap }
+    }
+}
