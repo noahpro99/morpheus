@@ -56,6 +56,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.foundation.text.input.delete
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.lazy.LazyColumn
@@ -186,6 +187,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     // Seeded from the saved draft on the first frame so an incoming pane never lays out with the pills and shifts mid-swipe (#846).
     var composing by remember(room.id, threadRoot) { mutableStateOf(Drafts.get(draftKey).text.isNotEmpty()) }
     var pulled by remember(room.id, threadRoot) { mutableStateOf(false) }
+    // The emoji panel stands in the keyboard's place; it is up here so scrolling the timeline can put it away like the keyboard (#890).
+    var emojiPanel by remember(room.id, threadRoot) { mutableStateOf(false) }
     var boxEmpty by remember(room.id, threadRoot) { mutableStateOf(Drafts.get(draftKey).text.isEmpty()) }
     val scrollFocus = androidx.compose.ui.platform.LocalFocusManager.current
     val scrollKeyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -323,8 +326,9 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 onLearnMore = { app.openSecurity() },
                 isDm = isDm,
                 onPull = { if (boxEmpty) pulled = true },
+                panelUp = emojiPanel,
                 // Starting to scroll towards older messages puts the keyboard away, for more of the conversation (#526); a draft stays, and the button row stays hidden while it does (#550).
-                onScrollOlder = { pulled = false; dev.morpheus.app.AppState.olderScrolls++; androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()); scrollKeyboard?.hide() },
+                onScrollOlder = { pulled = false; emojiPanel = false; dev.morpheus.app.AppState.olderScrolls++; androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()); scrollKeyboard?.hide() },
                 listTag = if (threadRoot == null) "timeline" else "thread-timeline",
                 bottomInset = with(roomDensity) { (roomBottom - (if (barsTop.isNaN()) pillTop else minOf(pillTop, barsTop))).toDp() } + Space.sm - 2.dp,
                 // The jump-to-present button floats above the whole composer, as it did when the timeline ended there (#865).
@@ -390,6 +394,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 model, room.id + "|" + (threadRoot ?: ""), editing, composerFocus, title = title, dm = isDm, encrypted = encrypted, room = listed, server = serverOfRoom,
                 // (A chat that is leaving keeps its buttons as they were: the focus going with the keyboard must not bring
                 // the row back and move the composer while the chat slides away, #835.)
+                panel = emojiPanel, onPanel = { emojiPanel = it },
                 onComposing = { if (!app.slide.leaving) { composing = it; pulled = false } }, onEmpty = { boxEmpty = it }, onAttach = { picker.launch("*/*") },
                 staged = staged, onUnstage = { gone -> staged = staged.filterNot { it.id == gone.id } },
                 onToggleSpoiler = { file ->
@@ -453,6 +458,8 @@ private fun Timeline(
     onPull: () -> Unit,
     isDm: Boolean,
     onScrollOlder: () -> Unit = {},
+    // The emoji panel is up in the keyboard's place: it is the room a scroll gives back, like the keyboard's (#890).
+    panelUp: Boolean = false,
     listTag: String = "timeline",
     // The room's floating composer, from the pill's top or the bar above it down to the bottom: the list rests it above (#865).
     bottomInset: androidx.compose.ui.unit.Dp = Space.md,
@@ -474,7 +481,9 @@ private fun Timeline(
     val densityObj = androidx.compose.ui.platform.LocalDensity.current
     val imePx = (androidx.compose.foundation.layout.WindowInsets.ime.getBottom(densityObj) -
         androidx.compose.foundation.layout.WindowInsets.systemBars.union(androidx.compose.foundation.layout.WindowInsets.displayCutout).getBottom(densityObj)).coerceAtLeast(0)
-    val currentImePx by androidx.compose.runtime.rememberUpdatedState(imePx)
+    // The keyboard or the emoji panel covers the bottom: what a scroll towards older messages puts away and keeps the room of (#849, #890).
+    val coverPx = if (panelUp) maxOf(imePx, 1) else imePx
+    val currentImePx by androidx.compose.runtime.rememberUpdatedState(coverPx)
     val imeSpace = remember { KeyboardSpaceHolder() }
     // The start of a scroll towards older messages (the first item of this bottom-up list moves away from the newest), once per gesture.
     val older by androidx.compose.runtime.rememberUpdatedState(onScrollOlder)
@@ -1185,7 +1194,7 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun Composer(
     model: RoomModel, draftKey: String, editing: MessageItem?, focus: androidx.compose.ui.focus.FocusRequester,
-    title: String?, dm: Boolean, encrypted: Boolean, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, onComposing: (Boolean) -> Unit, onEmpty: (Boolean) -> Unit, onAttach: () -> Unit,
+    title: String?, dm: Boolean, encrypted: Boolean, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, panel: Boolean, onPanel: (Boolean) -> Unit, onComposing: (Boolean) -> Unit, onEmpty: (Boolean) -> Unit, onAttach: () -> Unit,
     staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit,
     // Where the pill's top is on screen (root coordinates): the timeline's content rests its gap above it (#865).
     onFieldTop: (Float) -> Unit = {},
@@ -1216,7 +1225,6 @@ private fun Composer(
     val text = field.text.toString()
     LaunchedEffect(draftKey, text) { Drafts.put(draftKey, kept()) }
     fun setText(value: String) { field.setTextAndPlaceCursorAtEnd(value) }
-    var panel by remember { mutableStateOf(false) }
     // Focused or with text: the button row is out of the way (#502). The keyboard closing (back) while the box keeps its focus lets the row return
     // (the focus stays, so a selection in the draft is kept); the keyboard coming up again, or a change of focus, takes it away again.
     var focused by remember { mutableStateOf(false) }
@@ -1274,7 +1282,7 @@ private fun Composer(
             }
         }
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
-        LaunchedEffect(touching) { if (touching && panel) { panel = false; keyboard?.show() } }
+        LaunchedEffect(touching) { if (touching && panel) { onPanel(false); keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
         SurfaceRow(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(Radius.pill)).onGloballyPositioned { onFieldTop(it.positionInRoot().y); onFieldMid(it.positionInRoot().y + it.size.height / 2f) }.testTag("composer-field"), color = fill, verticalAlignment = Alignment.CenterVertically, fill = false) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
@@ -1314,7 +1322,7 @@ private fun Composer(
         )
         androidx.compose.material3.IconButton(
             // The panel takes the keyboard's place (the keyboard goes, the panel is as tall as it was); the box again brings the keyboard back.
-            { if (panel) { panel = false; keyboard?.show() } else { panel = true; keyboard?.hide() } },
+            { if (panel) { onPanel(false); keyboard?.show() } else { onPanel(true); keyboard?.hide() } },
             Modifier.padding(end = inset).size(Size.target).semantics { contentDescription = t("Emoji") }.testTag("emoji-button"),
         ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood, tint = hint) }
         }
@@ -1333,7 +1341,7 @@ private fun Composer(
             ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_send, size = 24.dp) }
         }
     }
-    if (panel) EmojiPanel(model, panelHeight) { setText(withEmoji(text, it)) }
+    if (panel) EmojiPanel(model, panelHeight, onBackspace = { deleteGraphemeBeforeCursor(field) }) { setText(withEmoji(text, it)) }
     }
 }
 
@@ -1676,5 +1684,19 @@ private class SpreadWithMinGap(private val minGap: androidx.compose.ui.unit.Dp) 
         val gap = maxOf(minGap.roundToPx().toFloat(), (totalSize - sizes.sum()).toFloat() / gaps)
         var x = 0f
         sizes.forEachIndexed { i, size -> outPositions[i] = Math.round(x); x += size + gap }
+    }
+}
+
+/** Backspace in the composer: the selected range, or else the whole grapheme (an emoji with its skin tone, a ZWJ sequence, a flag) before the cursor (#890). */
+private fun deleteGraphemeBeforeCursor(field: androidx.compose.foundation.text.input.TextFieldState) {
+    field.edit {
+        if (!selection.collapsed) {
+            delete(selection.min, selection.max)
+        } else if (selection.start > 0) {
+            val breaks = android.icu.text.BreakIterator.getCharacterInstance()
+            breaks.setText(toString())
+            val start = breaks.preceding(selection.start).let { if (it == android.icu.text.BreakIterator.DONE) selection.start - 1 else it }
+            delete(start, selection.start)
+        }
     }
 }
