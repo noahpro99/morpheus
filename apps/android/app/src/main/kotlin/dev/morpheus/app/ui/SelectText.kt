@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,7 +48,7 @@ fun SelectTextPage(@Suppress("UNUSED_PARAMETER") app: AppModel, page: PageReques
     val context = LocalContext.current
     var value by remember { mutableStateOf(TextFieldValue(page.extra)) }
     ScreenScaffold("page-select-text", { TopBar(t("Select text")) }) { inner ->
-        Column(Modifier.fillMaxSize().padding(inner).padding(Space.lg), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+        BottomFirst("select-body", Modifier.padding(inner).padding(Space.lg)) {
             androidx.compose.material3.OutlinedTextField(
                 value, { value = it.copy(text = page.extra) },
                 Modifier.fillMaxWidth().testTag("select-text-field"),

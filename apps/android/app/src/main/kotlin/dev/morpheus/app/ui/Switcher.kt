@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.PaddingValues
@@ -100,8 +99,8 @@ fun QuickFind(
                 TextButton(onNext, Modifier.testTag("share-next")) { Text(t("Next")) }
             }
         }
-        LazyColumn(
-            Modifier.stretch(list).weight(1f).fillMaxWidth().onSizeChanged { half = it.height / 2f }.testTag("switcher-results"), state = list, reverseLayout = true,
+        BottomFirstList(
+            "switcher-results", list, Modifier.weight(1f).fillMaxWidth().onSizeChanged { half = it.height / 2f }, reverse = true, spacing = 0.dp,
             contentPadding = PaddingValues(top = with(androidx.compose.ui.platform.LocalDensity.current) { half.toDp() }),
         ) {
             if (hits.isEmpty() && query.isNotBlank()) item(key = "nothing") {
