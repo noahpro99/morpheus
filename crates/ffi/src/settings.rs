@@ -10,7 +10,7 @@ use morpheus_core::NotifyMode;
 use morpheus_view_model::{
     format,
     i18n,
-    settings::{Theme, notify_default_kind},
+    settings::{self, Theme, notify_default_kind},
     theme::{self, Palette},
     theme_share::SharedTheme,
 };
@@ -331,6 +331,24 @@ impl Morpheus {
     /// Use the saved clock (at start).
     pub fn start_clock(&self) {
         format::init_clock(&self.dir);
+    }
+
+    /// Whether the timeline draws chat bubbles (off: today's left-aligned layout).
+    pub fn chat_bubbles(&self) -> bool {
+        settings::chat_bubbles()
+    }
+
+    /// Draw the timeline as chat bubbles or as today's layout; kept.
+    pub fn set_chat_bubbles(&self, on: bool) -> Result<(), FfiError> {
+        settings::save_chat_bubbles(&self.dir, on)
+            .map_err(|err| FfiError::Failed { reason: format!("could not save the chat bubbles: {err}") })?;
+        settings::set_chat_bubbles(on);
+        Ok(())
+    }
+
+    /// Use the saved chat bubbles choice (at start).
+    pub fn start_chat_bubbles(&self) {
+        settings::init_chat_bubbles(&self.dir);
     }
 
     /// When a message was sent, as people say it ("just now", "5 min ago", "Yesterday at 3:07 PM"),

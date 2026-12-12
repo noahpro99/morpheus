@@ -570,6 +570,7 @@ impl SettingsView {
             self.glass_section(cx).into_any_element(),
             self.zoom_section(cx).into_any_element(),
             self.clock_section(cx).into_any_element(),
+            self.bubbles_section(cx).into_any_element(),
             self.language_section(cx).into_any_element(),
             self.share_section(cx).into_any_element(),
             keyboard.into_any_element(),
@@ -2482,6 +2483,35 @@ impl SettingsView {
             Some("Times show as 3:07 PM. Turn this on for 24-hour (military) time, 15:07, everywhere a time is shown."),
             vec![toggle],
             self.hl("clock"),
+        )
+    }
+
+    /// Appearance's Chat bubbles: messages in bubbles, yours on the right (off: today's layout).
+    fn bubbles_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let on = vm::chat_bubbles();
+        let toggle = toggle_row_with_tip(self, cx,
+            "chat-bubbles-row",
+            "chat-bubbles-switch",
+            ts("Chat bubbles"),
+            "",
+            Some("Draw the timeline as chat bubbles: your messages on the right, everyone else's on the left. Off keeps today's layout."),
+            on,
+            cx.listener(move |this, _, window, cx| {
+                let now = !vm::chat_bubbles();
+                vm::set_chat_bubbles(now);
+                if let Err(err) = vm::save_chat_bubbles(&this.data_dir, now) {
+                    eprintln!("morpheus-desktop: saving the chat bubbles: {err}");
+                }
+                window.refresh();
+                cx.notify();
+            }),
+        );
+        section_with_tip(
+            "Chat bubbles",
+            "bubbles",
+            Some("Messages sit in bubbles, yours on the right and everyone else's on the left."),
+            vec![toggle],
+            self.hl("bubbles"),
         )
     }
 

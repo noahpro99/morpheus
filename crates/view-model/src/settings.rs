@@ -167,6 +167,12 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
         "left-rail",
     ),
     entry(
+        "Chat bubbles",
+        "appearance layout bubbles chat messages right left own alignment",
+        SettingsPage::Appearance,
+        "bubbles",
+    ),
+    entry(
         "Transparent",
         "appearance transparent transparency opacity glass blur translucent frosted see-through acrylic mica vibrancy",
         SettingsPage::Appearance,
@@ -540,6 +546,47 @@ pub fn set_notification_content(
     } else {
         std::fs::write(path, content.key())
     }
+}
+
+// ---- chat bubbles -----------------------------------------------------------------
+
+/// Whether the timeline draws chat bubbles: your messages on the right, everyone
+/// else's on the left, in Material 3 container colours. Off is today's layout.
+/// Kept on this device, as the clock is.
+const CHAT_BUBBLES_FILE: &str = "chat_bubbles";
+static CHAT_BUBBLES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the timeline draws chat bubbles (off unless turned on).
+pub fn chat_bubbles() -> bool {
+    CHAT_BUBBLES.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Draws the timeline as chat bubbles (or today's layout) from now on.
+pub fn set_chat_bubbles(on: bool) {
+    CHAT_BUBBLES.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// What this device kept (off when nothing is kept).
+pub fn load_chat_bubbles(dir: &Path) -> bool {
+    std::fs::read_to_string(dir.join(CHAT_BUBBLES_FILE)).is_ok_and(|text| text.trim() == "1")
+}
+
+/// Keeps the choice (off is kept as no file).
+pub fn save_chat_bubbles(dir: &Path, on: bool) -> std::io::Result<()> {
+    let path = dir.join(CHAT_BUBBLES_FILE);
+    if !on {
+        return match std::fs::remove_file(path) {
+            Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err),
+            _ => Ok(()),
+        };
+    }
+    std::fs::create_dir_all(dir)?;
+    std::fs::write(path, "1")
+}
+
+/// Reads the kept choice; call once at start, before anything is drawn.
+pub fn init_chat_bubbles(dir: &Path) {
+    set_chat_bubbles(load_chat_bubbles(dir));
 }
 
 // ---- screen share sound -----------------------------------------------------------
@@ -1362,6 +1409,18 @@ mod tests {
         });
         assert_eq!(settings.overlay().enabled, false);
 
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn chat_bubbles_are_off_unless_kept_on() {
+        let dir = std::env::temp_dir().join(format!("morpheus-bubbles-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("dir");
+        assert!(!load_chat_bubbles(&dir), "off when nothing is kept");
+        save_chat_bubbles(&dir, true).expect("keep on");
+        assert!(load_chat_bubbles(&dir));
+        save_chat_bubbles(&dir, false).expect("keep off");
+        assert!(!load_chat_bubbles(&dir), "off is no file");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

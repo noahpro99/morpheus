@@ -106,3 +106,20 @@ async fn times_are_12_hour_until_the_setting_is_on_and_roll_over_with_the_clock(
     assert!(again.clock_24_hour(), "the choice is kept");
     app.set_clock_24_hour(false).expect("kept");
 }
+
+#[tokio::test]
+async fn chat_bubbles_are_off_by_default_kept_on_and_read_at_start() {
+    let dir = tempfile::tempdir().expect("dir");
+    let app = Morpheus::new(dir.path().display().to_string()).expect("app");
+    app.start_chat_bubbles();
+    assert!(!app.chat_bubbles(), "today's layout is the default");
+    app.set_chat_bubbles(true).expect("kept");
+    assert!(app.chat_bubbles(), "on at once");
+    let again = Morpheus::new(dir.path().display().to_string()).expect("app again");
+    again.start_chat_bubbles();
+    assert!(again.chat_bubbles(), "the choice is kept");
+    again.set_chat_bubbles(false).expect("kept");
+    let third = Morpheus::new(dir.path().display().to_string()).expect("app once more");
+    third.start_chat_bubbles();
+    assert!(!third.chat_bubbles(), "off again");
+}

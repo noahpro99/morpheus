@@ -1486,12 +1486,19 @@ fn body_el(
     download: Option<&Download>,
     links: &LinkHandler,
     actions: Option<&ActionHandler>,
+    bubble: Option<(u32, u32)>,
 ) -> AnyElement {
+    // In a bubble the text takes the bubble's on-colour (the M3 container's
+    // foreground), never the chat surface's.
+    let on = bubble.map_or_else(theme::text, |(_, on)| on);
+    let muted = bubble.map_or_else(theme::text_muted, |(fill, _)| {
+        crate::view_model::theme::readable_on(theme::text_muted(), fill)
+    });
     let (class, base, rich_html) = match &row.message.kind {
         MessageKind::Text { html, .. } => (
             "body",
             Base {
-                color: theme::text(),
+                color: on,
                 italic: false,
             },
             html.is_some(),
@@ -1499,7 +1506,7 @@ fn body_el(
         MessageKind::Notice { html, .. } => (
             "body notice",
             Base {
-                color: theme::text_muted(),
+                color: muted,
                 italic: false,
             },
             html.is_some(),
@@ -1507,7 +1514,7 @@ fn body_el(
         MessageKind::Emote { html, .. } => (
             "body emote",
             Base {
-                color: theme::text(),
+                color: on,
                 italic: true,
             },
             html.is_some(),
@@ -1576,7 +1583,7 @@ fn body_el(
             return video_el(body, *width, *height, *duration, pics.media.clone());
         }
         MessageKind::Redacted => {
-            return muted_body(ts("Message deleted"));
+            return muted_body(ts("Message deleted"), muted);
         }
         // On a device that can read encrypted history, keys usually arrive
         // shortly: a loading shimmer. On one that cannot, they never will
@@ -1588,8 +1595,8 @@ fn body_el(
                     .items_center()
                     .gap(px(6.0))
                     .italic()
-                    .text_color(rgb(theme::text_muted()))
-                    .child(icon("lock", 14.0).text_color(rgb(theme::text_muted())))
+                    .text_color(rgb(muted))
+                    .child(icon("lock", 14.0).text_color(rgb(muted)))
                     .child(LOCKED_TEXT)
                     .e2e("p", "body muted undecrypted locked")
                     .attr("title", LOCKED_HINT)
@@ -1604,7 +1611,11 @@ fn body_el(
                     .h(px(14.0))
                     .my(px(5.0))
                     .rounded(px(7.0))
-                    .bg(theme::fill_elevated())
+                    .bg(if bubble.is_some() {
+                        rgba(theme::alpha(muted, 0x33))
+                    } else {
+                        theme::fill_elevated()
+                    })
                     .e2e("div", "body skeleton skeleton-line undecrypted")
                     .attr("title", WAITING_HINT)
                     .attr("aria-label", "Encrypted message, waiting for keys")
@@ -1612,16 +1623,19 @@ fn body_el(
             }
         },
         MessageKind::State(text) => {
-            return muted_body(&crate::streamer::state_line(
-                text,
-                row.message.state_who.as_deref(),
-            ));
+            return muted_body(
+                &crate::streamer::state_line(text, row.message.state_who.as_deref()),
+                muted,
+            );
         }
         MessageKind::Unsupported(what) => {
-            return muted_body(&crate::view_model::i18n::tf(
-                "Unsupported: %{what}",
-                &[("what", &what.to_string())],
-            ));
+            return muted_body(
+                &crate::view_model::i18n::tf(
+                    "Unsupported: %{what}",
+                    &[("what", &what.to_string())],
+                ),
+                muted,
+            );
         }
         MessageKind::ProfileChange | MessageKind::CallPlumbing => return div().into_any_element(),
     };
@@ -1781,9 +1795,9 @@ fn collapsed_el(
         .into_any_element()
 }
 
-fn muted_body(text: &str) -> AnyElement {
+fn muted_body(text: &str, colour: u32) -> AnyElement {
     div()
-        .text_color(rgb(theme::text_muted()))
+        .text_color(rgb(colour))
         .child(text.to_owned())
         .e2e("p", "body muted")
         .text(text)
@@ -2246,6 +2260,21 @@ pub fn message_el(
             .into_any_element();
     }
 
+    // Chat bubbles (#894): your messages on the right, everyone else's on the
+    // left, each in its Material 3 container colour. Off keeps today's layout.
+    if crate::view_model::settings::chat_bubbles() {
+        return bubble_el(
+            row,
+            show_header,
+            pics,
+            download,
+            links,
+            actions,
+            receipts_below,
+            event_id,
+        );
+    }
+
     let mut main = div().flex_1().min_w_0().flex().flex_col();
     if show_header {
         let name = crate::streamer::name(
@@ -2317,7 +2346,7 @@ pub fn message_el(
     }
     main = match pics.editor.borrow_mut().take() {
         Some(editor) => main.child(editor),
-        None => main.child(body_el(row, &m.unique_id, pics, download, links, actions)),
+        None => main.child(body_el(row, &m.unique_id, pics, download, links, actions, None)),
     };
     if let Some(receipts) = receipts_below {
         main = main.child(receipts);
@@ -2458,6 +2487,357 @@ pub fn message_el(
         }
     }
     let mut line = line;
+    if pics.menu_open {
+        line = line.bg(rgba(theme::bg_hover()));
+    }
+    if pics.selected {
+        classes.push_str(" vim-selected");
+        line = line.bg(rgba(theme::bg_hover())).child(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .bottom_0()
+                .w(px(2.0))
+                .bg(rgb(theme::accent())),
+        );
+    }
+    let mut line = line.e2e("div", &classes).attr("data-event-id", event_id);
+    if pics.menu_open {
+        line = line.attr("data-menu-open", "");
+    }
+    if pics.selected {
+        line = line.attr("data-vim-selected", "");
+    }
+    if lit {
+        line = line.attr("data-mentioned", "true").attr(
+            "data-bg",
+            format!("{:08x}", theme::alpha(theme::MENTION_GOLD, 0x1a)),
+        );
+    }
+    if show_header {
+        div()
+            .w_full()
+            .pt(px(if pics.after_divider { 0.0 } else { 12.0 }))
+            .child(line)
+            .into_any_element()
+    } else {
+        line.into_any_element()
+    }
+}
+
+/// A message as a chat bubble (#894): yours on the right with no avatar or name,
+/// everyone else's on the left with their avatar on the first of a group.
+/// `show_header` is today's grouping: the first message of a sender's run.
+#[allow(clippy::too_many_arguments)]
+fn bubble_el(
+    row: &MessageRow,
+    show_header: bool,
+    pics: &Pictures,
+    download: Option<&Download>,
+    links: &LinkHandler,
+    actions: Option<&ActionHandler>,
+    receipts_below: Option<AnyElement>,
+    event_id: String,
+) -> AnyElement {
+    let m = &row.message;
+    let own = m.is_own;
+    let key = SharedString::from(format!("msg-{}", m.unique_id));
+    // The Material 3 container colours: yours primaryContainer, everyone else's surfaceContainerHigh.
+    let scheme = theme::palette().material();
+    let (fill, on) = if own {
+        (scheme.primary_container, scheme.on_primary_container)
+    } else {
+        (scheme.surface_container_high, scheme.on_surface)
+    };
+    // The timestamp sits on the bubble too, so it takes a colour that reads there.
+    let time_colour = crate::view_model::theme::readable_on(theme::text_faint(), fill);
+
+    let mut content = div().flex().flex_col().min_w_0();
+    if show_header {
+        if own {
+            // Yours show no avatar or name: just when it was sent, at the bubble's top right.
+            content = content.child(
+                div()
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(theme::INLINE_GAP))
+                    .child(
+                        div()
+                            .text_size(rem(0.75))
+                            .text_color(rgb(time_colour))
+                            .child(when(&row))
+                            .e2e("span", "time")
+                            .attr("title", full_time(m.timestamp_ms))
+                            .text(when(&row)),
+                    )
+                    .children(m.shield.as_ref().map(msg_shield)),
+            );
+        } else {
+            let name = crate::streamer::name(
+                &pics
+                    .nickname
+                    .clone()
+                    .unwrap_or_else(|| m.sender_name.clone()),
+            );
+            content = content.child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap(px(8.0))
+                    .child(
+                        sender_target(
+                            underline_on_hover(
+                                div()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(rgb(on))
+                                    .child(name.clone()),
+                                SharedString::from(format!("sender-{}", m.unique_id)),
+                                on,
+                                3.0,
+                            ),
+                            format!("sender-{}", m.unique_id),
+                            &m.unique_id,
+                            actions,
+                        )
+                        .e2e("button", "sender")
+                        .attr("title", crate::streamer::id(m.sender.as_str()))
+                        .text(name),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(theme::INLINE_GAP))
+                            .relative()
+                            .top(px(-theme::baseline_lift(1.0, 0.75)))
+                            .child(
+                                div()
+                                    .text_size(rem(0.75))
+                                    .text_color(rgb(time_colour))
+                                    .child(when(&row))
+                                    .e2e("span", "time")
+                                    .attr("title", full_time(m.timestamp_ms))
+                                    .text(when(&row)),
+                            )
+                            .children(m.shield.as_ref().map(msg_shield)),
+                    )
+                    .e2e("div", "message-meta"),
+            );
+        }
+    }
+    if let Some(reply) = &m.in_reply_to {
+        content = content.child(reply_quote(reply));
+    }
+    content = match pics.editor.borrow_mut().take() {
+        Some(editor) => content.child(editor),
+        None => content.child(body_el(
+            row,
+            &m.unique_id,
+            pics,
+            download,
+            links,
+            actions,
+            Some((fill, on)),
+        )),
+    };
+    if let Some(receipts) = receipts_below {
+        content = content.child(receipts);
+    }
+    if let Some(card) = invite_embed(row, links) {
+        content = content.child(card);
+    }
+    if let Some(card) = &pics.preview {
+        content = content.child(preview_el(card, &m.unique_id, links, actions));
+    }
+
+    // Rounded like a bubble, with the corner where it meets the sender's next
+    // message squarer on the messages that continue a group.
+    let radius = theme::RADIUS_XL;
+    let tail = if show_header { radius } else { theme::RADIUS_SM };
+    let mut bubble = div()
+        .id(ElementId::from(SharedString::from(format!(
+            "bubble-{}",
+            m.unique_id
+        ))))
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .px(px(12.0))
+        .py(px(7.0))
+        .bg(rgba(theme::alpha(fill, 0xff)));
+    bubble = if own {
+        bubble.rounded(px(radius)).rounded_tr(px(tail))
+    } else {
+        bubble.rounded(px(radius)).rounded_tl(px(tail))
+    };
+    let bubble = bubble
+        .child(content.e2e("div", "bubble-content"))
+        .e2e("div", "bubble")
+        .attr("data-bg", format!("{fill:06x}"))
+        .attr(
+            "data-role",
+            if own {
+                "primary-container"
+            } else {
+                "surface-container-high"
+            },
+        );
+
+    // Reactions and the thread chip sit under the bubble, on its side.
+    let mut main = div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .max_w(relative(0.75))
+        .child(bubble);
+    if !m.reactions.is_empty() {
+        let row = if own {
+            div().flex().justify_end()
+        } else {
+            div().flex().justify_start()
+        };
+        main = main.child(
+            row.w_full()
+                .child(reactions_el(&m.reactions, &m.unique_id, actions)),
+        );
+    }
+    if let Some(thread) = &m.thread {
+        let row = if own {
+            div().flex().justify_end()
+        } else {
+            div().flex().justify_start()
+        };
+        main = main.child(row.w_full().child(thread_chip(thread, &m.unique_id, actions)));
+    }
+    let main = main;
+
+    let group = SharedString::from("message");
+    let mut line = div()
+        .id(ElementId::from(key))
+        .group(group.clone())
+        .relative()
+        .w_full()
+        .flex()
+        .items_start()
+        .gap(px(12.0))
+        .px(px(16.0))
+        .py(px(2.0));
+    if own {
+        // Yours sit at the timeline's right padding.
+        line = line.justify_end();
+    }
+    let lit = m.mentions_me && !own;
+    line = if lit {
+        line.bg(rgba(theme::alpha(theme::MENTION_GOLD, 0x1a)))
+            .hover(|s| s.bg(rgba(theme::alpha(theme::MENTION_GOLD, 0x26))))
+    } else {
+        line.hover(|s| s.bg(rgba(theme::bg_hover())))
+    };
+    if m.is_sending() {
+        line = line.opacity(0.55);
+    }
+    if show_header && !own {
+        line = line.child(
+            avatar_button(
+                sender_target(
+                    div()
+                        .mt(px(1.0))
+                        .child(if pics.avatar_waiting && pics.avatar.is_none() {
+                            crate::media::avatar_waiting(40.0, None).into_any_element()
+                        } else {
+                            avatar(pics.avatar.clone(), &m.sender_name, 40.0, None)
+                                .into_any_element()
+                        }),
+                    format!("avatar-{}", m.unique_id),
+                    &m.unique_id,
+                    actions,
+                ),
+                pics.avatar_pressed,
+                &m.unique_id,
+                actions,
+            )
+            .e2e("button", "avatar-button")
+            .attr("data-shadow", "none")
+            .attr(
+                "data-hover-shadow",
+                format!("{HOVER_Y} {HOVER_BLUR} {HOVER_ALPHA}"),
+            )
+            .attr("title", crate::streamer::id(m.sender.as_str())),
+        );
+    } else if !own {
+        // Keep the bubbles of a run aligned in the avatar's column; the time
+        // shows there under the pointer, as today.
+        line = line.child(
+            div()
+                .relative()
+                .w(px(theme::AVATAR_SIZE))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_end()
+                .children(m.shield.as_ref().map(|shield| {
+                    div()
+                        .absolute()
+                        .left_0()
+                        .top(px((theme::REM * theme::LINE_HEIGHT - theme::SHIELD_SIZE) / 2.0))
+                        .child(msg_shield(shield))
+                }))
+                .when(m.shield.is_none(), |gutter| {
+                    gutter.child(
+                        div()
+                            .text_size(rem(0.75))
+                            .text_color(rgb(theme::text_faint()))
+                            .opacity(0.0)
+                            .group_hover(group.clone(), |s| s.opacity(1.0))
+                            .child(clock_time(m.timestamp_ms))
+                            .e2e("span", "time gutter")
+                            .attr("title", full_time(m.timestamp_ms))
+                            .text(clock_time(m.timestamp_ms)),
+                    )
+                }),
+        );
+    }
+
+    let mut classes = String::from("message bubble-row");
+    if show_header {
+        classes.push_str(" with-header");
+    }
+    if m.is_sending() {
+        classes.push_str(" pending");
+    }
+    if own {
+        classes.push_str(" own");
+    }
+    if pics.highlight {
+        classes.push_str(" jump-target");
+        line = line.bg(rgba(theme::alpha(theme::accent(), 0x2e)));
+    }
+    if lit {
+        classes.push_str(" mentioned");
+        line = line.child(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .bottom_0()
+                .w(px(2.0))
+                .bg(rgb(theme::MENTION_GOLD))
+                .e2e("div", "mention-bar"),
+        );
+    }
+    let mut line = line.child(main.e2e("div", "message-main"));
+    if let Some(actions) = actions {
+        let (menu, unique_id) = (actions.clone(), m.unique_id.clone());
+        line = line.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+            menu(RowAction::Context(event.position), &unique_id, window, cx)
+        });
+        if !m.is_local_echo {
+            line = line.child(actions_bar(m, group, actions));
+        }
+    }
     if pics.menu_open {
         line = line.bg(rgba(theme::bg_hover()));
     }
