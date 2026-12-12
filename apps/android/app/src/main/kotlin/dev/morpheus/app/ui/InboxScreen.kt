@@ -54,7 +54,7 @@ fun InboxScreen(model: AppModel, modifier: Modifier = Modifier) {
                     onInvite = model::answerInvite, onMention = model::openMention, onRoom = { model.closeInbox(); model.open(it) },
                 )
                 Row(Modifier.fillMaxWidth().padding(vertical = Space.sm), horizontalArrangement = Arrangement.Start) {
-                    SettingsButton(t("Mark read"), "mark-read", { model.markRoomsRead(rooms.map { it.id }) })
+                    SettingsButton(t("Mark read"), "mark-read", { model.markRoomsRead(rooms.map { it.id }) }, kind = SettingsButtonKind.Outlined)
                 }
             }
         }
@@ -83,7 +83,7 @@ private fun InboxMention(mention: MentionItem, index: Int, known: List<RoomItem>
 private fun InboxRoom(room: RoomItem, open: (RoomItem) -> Unit) {
     ListRow(
         room.name, "inbox-room-${room.name}",
-        supporting = if (room.highlights > 0UL) t("%{count} mentions", "count" to room.highlights.toString()) else t("%{count} unread", "count" to room.unread.toString()),
+        supporting = if (room.highlights > 0UL) (if (room.highlights == 1UL) t("1 mention") else t("%{count} mentions", "count" to room.highlights.toString())) else t("%{count} unread", "count" to room.unread.toString()),
         leading = { if (room.isDm) Avatar(room.avatar, room.name, Size.avatar, key = room.avatarKey) else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_tag) },
     ) { open(room) }
 }
@@ -97,7 +97,7 @@ private fun InboxInvite(invite: InviteItem, answer: (String, Boolean) -> Unit) {
         leading = { Avatar(invite.avatar, invite.name, Size.avatar) },
         below = {
             Row(Modifier.padding(top = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                SettingsButton(t("Accept"), "invite-accept-${invite.name}", { answer(invite.id, true) }, gutter = false)
+                SettingsButton(t("Accept"), "invite-accept-${invite.name}", { answer(invite.id, true) }, kind = SettingsButtonKind.Filled, gutter = false)
                 SettingsButton(t("Decline"), "invite-decline-${invite.name}", { answer(invite.id, false) }, kind = SettingsButtonKind.Text, gutter = false)
             }
         },
