@@ -1063,7 +1063,8 @@ private fun MessageRow(
                         first = message.reactions.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
                     ) { reactionSheet = null }
                 }
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 4 dp under the message (the column's own 2 dp gap and 2 dp here), the Space.xs token (#889).
+                Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (reaction in message.reactions) {
                         Surface(
                             onClick = { message.eventId?.let { model.react(it, reaction.key) } },
