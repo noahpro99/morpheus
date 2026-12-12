@@ -1,6 +1,6 @@
 # Releasing
 
-A release is a GitHub release `vX.Y.Z` with six desktop files and the Android APK attached, named
+A release is a GitHub release `vX.Y.Z` with seven desktop files and the Android APK attached, named
 by a GitHub milestone (`X.Y.Z`; issues that go into the release are put in it).
 The version is the workspace `version` in `Cargo.toml` (and `Cargo.lock`). The
 built-in updater reads the release's assets, so file names matter.
@@ -13,6 +13,7 @@ so the shared code keeps compiling for iOS, but never attaches it.
 | Asset | Made by |
 | --- | --- |
 | `morpheus-X.Y.Z-linux-x86_64.zip` | `linux.yml` |
+| `morpheus-X.Y.Z-linux-x86_64.AppImage` | `linux.yml` (a Nix build; see below) |
 | `morpheus-X.Y.Z-macos-arm64.zip` | `apple.yml` (macOS, arm64) |
 | `morpheus-X.Y.Z-macos-arm64.dmg` | `apple.yml` (macOS, arm64; the disk image for people, the updater uses the zip) |
 | `morpheus-X.Y.Z-macos-x86_64.zip` | `apple.yml` (macOS, x86_64) |
@@ -21,9 +22,39 @@ so the shared code keeps compiling for iOS, but never attaches it.
 | `morpheus-X.Y.Z-android-arm64.apk` | `scripts/release-android.sh`, by hand (step 6) |
 
 The desktop zips (and dmgs) are each built, run through the update self-test
-(`scripts/update-self-test.sh`) and attached by the workflow. A release is
+(`scripts/update-self-test.sh`) and attached by the workflow. The Linux
+AppImage is assembled by `scripts/package-appimage.sh` (its own job in
+`linux.yml`, from `nix build .#appimage`) and must stay under its size limit
+(180 MB, checked by the script: `scripts/package-appimage.sh --check-size
+<file>`; today's is about 90 MB). A release is
 public the moment it is published, and clients that check for updates then
-offer it, so it is published only when all seven assets are there.
+offer it, so it is published only when all eight assets are there.
+
+## The Linux AppImage (#885)
+
+`nix build .#appimage` builds the desktop release binary through the flake and
+packs it with `scripts/package-appimage.sh`: an AppDir holding the stripped
+program, `morpheus.desktop`, the icon and only the shared libraries a
+distribution does not have (the Nix build's glibc, glib, ALSA, SQLite,
+xkbcommon…; Vulkan, Wayland, X11 and the GPU drivers come from the host, like
+other AppImages), then `appimagetool` makes the type-2 image. Because the
+binary is built against Nix's newer glibc, the image carries that loader and
+its NSS/gconv modules and `AppRun` starts the program through it.
+
+It must start without Nix: check it in a plain container, where only the
+window system, Vulkan and sound libraries come from the host,
+
+```sh
+nix build .#appimage -o appimage
+docker run --rm -v "$PWD/appimage":/app ubuntu:22.04 env -u LD_LIBRARY_PATH \
+  APPIMAGE_EXTRACT_AND_RUN=1 MORPHEUS_DIAGNOSTICS_SELF_TEST=/tmp/d.txt \
+  /app/morpheus-*.AppImage
+```
+
+and once by hand on a distribution (Ubuntu WSL2, say) to the sign-in screen.
+The image may not grow past `MORPHEUS_APPIMAGE_MAX_MB` (180 MB; it is about
+90 MB): `scripts/package-appimage.sh --check-size <file>` fails the build when
+it does, and `linux.yml` runs the same check.
 
 ## Steps
 
@@ -112,7 +143,7 @@ offer it, so it is published only when all seven assets are there.
    debug key, the arm64 file is the one that ships). Then
    `gh release upload vX.Y.Z target/dist/morpheus-X.Y.Z-android-arm64.apk`.
 
-7. **Check, then publish.** All seven assets (six desktop files and the APK) must be attached:
+7. **Check, then publish.** All eight assets (seven desktop files and the APK) must be attached:
 
    ```sh
    gh release view vX.Y.Z --json assets -q '.assets[].name'
