@@ -150,6 +150,8 @@ fun SettingsInfoRow(
     onClick: (() -> Unit)? = null,
     /** More under the supporting text (the presence line of the profile row). */
     more: (@Composable ColumnScope.() -> Unit)? = null,
+    /** What ends the row (the chevron of a row that opens a page). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     // Not a ListItem: that one merges what is in it into a single node, and the headline and the supporting line are tagged apart.
     val colours = rowColours(false, false)
@@ -180,6 +182,7 @@ fun SettingsInfoRow(
                 }
                 more?.invoke(this)
             }
+            if (trailing != null) androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides colours.trailingIconColor) { trailing() }
         }
     }
 }

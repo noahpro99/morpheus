@@ -87,6 +87,8 @@ private fun SettingsContent(app: AppModel) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
             SwipeBack(
                 Modifier.fillMaxSize(),
+                // A swipe left follows the finger to the page last opened; with none yet it does nothing (it does not close Settings).
+                leftGoes = remembered != null,
                 next = remembered?.let { l -> { SettingsLayer(app, l, remembered, "settings-next") } },
                 onNext = { remembered?.let { app.openSettingsPage(it) } },
             ) { SettingsLayer(app, null, remembered, "settings-screen") }
@@ -335,6 +337,7 @@ private fun HomeProfile(app: AppModel, t: (String) -> String) {
             supporting = userId, supportingTag = "account",
             leading = { Avatar(own?.avatar, name, Size.avatarLg, key = ownKey) },
             onClick = { app.openSettingsPage("Account", null) },
+            trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
             more = {
                 Row(Modifier.testTag("profile-presence"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     Surface(Modifier.size(12.dp).clip(CircleShape), color = if (online) Identity.Green else MaterialTheme.colorScheme.onSurfaceVariant) {}
