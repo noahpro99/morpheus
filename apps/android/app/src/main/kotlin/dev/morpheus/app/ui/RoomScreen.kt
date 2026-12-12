@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.wrapContentSize
@@ -54,6 +55,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.lazy.LazyColumn
@@ -1354,7 +1356,7 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
             val showRoomIcon = !dm && server == null && !room.isVoice && !room.inServer && (room.avatar != null || room.avatarKey != null)
             if (dm || server != null || showRoomIcon) {
                 Box(if (showRoomIcon) Modifier.testTag("room-title-icon") else Modifier) {
-                    Box(Modifier.clearAndSetSemantics { }) {
+                    Box(Modifier.clearAndSetSemantics { testTag = "room-title-leading" }) {
                         if (dm) Avatar(room.avatar, title, 16.dp, key = room.avatarKey)
                         else if (server != null) ServerIcon(server.avatar, server.title, 16.dp, key = server.avatarKey)
                         else Avatar(room.avatar, title, 16.dp, key = room.avatarKey)
@@ -1369,12 +1371,19 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
             color = tint,
         )
         if (title != null) {
-            GlyphIcon(
-                if (encrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
-                Modifier.semantics(mergeDescendants = true) { }.testTag(if (encrypted) "room-title-lock" else "room-title-no-encryption"),
-                size = 16.dp,
-                tint = if (encrypted) tint else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // The lock's box is its ink (the 16 dp glyph has 2 to 3 dp of empty room each side), so the gap before it, from the name, is the same
+            // Space.xs the picture has: one spacing token for both (#887).
+            Box(
+                Modifier.width(Space.md).height(16.dp).semantics(mergeDescendants = true) { }.testTag(if (encrypted) "room-title-lock" else "room-title-no-encryption"),
+                contentAlignment = Alignment.Center,
+            ) {
+                GlyphIcon(
+                    if (encrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
+                    Modifier.requiredSize(16.dp),
+                    size = 16.dp,
+                    tint = if (encrypted) tint else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
