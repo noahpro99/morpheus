@@ -38,6 +38,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.morpheus.app.RoomModel
@@ -92,7 +98,7 @@ fun CustomEmojiImage(media: MediaHandle, size: Int) {
 
 /** The emoji panel: a search box, every category, and the custom emoji in reach. */
 @Composable
-fun EmojiPanel(model: RoomModel, height: androidx.compose.ui.unit.Dp, onPick: (String) -> Unit) {
+fun EmojiPanel(model: RoomModel, height: androidx.compose.ui.unit.Dp, onBackspace: () -> Unit, onPick: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     var panel by remember { mutableStateOf<uniffi.morpheus_ffi.EmojiPanelInfo?>(null) }
     val sections = panel?.sections.orEmpty()
@@ -102,7 +108,10 @@ fun EmojiPanel(model: RoomModel, height: androidx.compose.ui.unit.Dp, onPick: (S
         custom = model.customEmoji(query)
     }
     SurfaceColumn(Modifier.fillMaxWidth().height(height).testTag("emoji-panel"), color = MaterialTheme.colorScheme.surface) {
-        SearchField(query, { query = it }, t("Search emoji"), "emoji-search", Modifier.padding(8.dp))
+        Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SearchField(query, { query = it }, t("Search emoji"), "emoji-search", Modifier.weight(1f))
+            BackspaceKey(onBackspace)
+        }
         // The skin tone: a raised hand in each, the chosen one marked; kept on this device.
         panel?.let { shown ->
             LazyRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -139,5 +148,38 @@ fun EmojiPanel(model: RoomModel, height: androidx.compose.ui.unit.Dp, onPick: (S
                 }
             }
         }
+    }
+}
+
+/** The panel's backspace: a press deletes the emoji (the whole grapheme) before the cursor, and holding it repeats (#890). */
+@Composable
+private fun BackspaceKey(onBackspace: () -> Unit) {
+    val latest by androidx.compose.runtime.rememberUpdatedState(onBackspace)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    Surface(
+        Modifier
+            .size(Size.target)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    latest()
+                    val repeat = scope.launch {
+                        kotlinx.coroutines.delay(400)
+                        while (true) { latest(); kotlinx.coroutines.delay(50) }
+                    }
+                    tryAwaitRelease()
+                    repeat.cancel()
+                })
+            }
+            .semantics(mergeDescendants = true) {
+                role = androidx.compose.ui.semantics.Role.Button
+                contentDescription = t("Backspace")
+                onClick { latest(); true }
+            }
+            .testTag("emoji-backspace"),
+        shape = CircleShape,
+        color = Color.Transparent,
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_backspace, size = 24.dp) }
     }
 }
