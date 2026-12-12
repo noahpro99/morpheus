@@ -24,9 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -118,24 +115,16 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
         // #863: the bottom-most thing (the verify banner, or the lists) takes the navigation bar's room, so its own background
         // runs under the bar while its content stays above it.
         val verifyBanner = verifyBannerShown(model)
-        val pushBanner by model.needsPushSetup.collectAsState()
-        val leftRail by model.leftRail.collectAsState()
-        // Over the Servers tab's rail, the status bar shows the rail's own colour (the lists' surface elsewhere). A banner above the
-        // lists takes the status bar's room itself, and its own fill is what shows there, so no band is drawn for it then.
-        if (tab == Tab.Servers && !pushBanner) {
-            Surface(
-                Modifier.align(if (leftRail) Alignment.TopStart else Alignment.TopEnd).width(Size.rail)
-                    .windowInsetsTopHeight(WindowInsets.statusBars),
-                color = MaterialTheme.colorScheme.background,
-            ) {}
-        }
-        // The status bar's room is taken here, once, for every banner and list below it; the fill behind them reaches the edge.
+        // The status bar's room is taken here, once, for every banner and list below it. The page's surface shows in it, over the rail too (#884):
+        // the rail starts below the bar with its own rounded top.
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // Background notifications need a push app; warn once it is missing (#685).
             androidx.compose.runtime.LaunchedEffect(Unit) { model.refreshPushSetup() }
             PushSetupBanner(model)
             ListsPane(model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth(), navInset = !verifyBanner)
             SecurityBanner(model)
+        }
         }
         if (tab != Tab.Profile) SwipeHint(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp, start = Space.lg, end = Space.lg))
         // After an update: the new version's patch notes, once (#578).
@@ -444,7 +433,7 @@ fun ServersPane(model: AppModel, onOpenRoom: (RoomItem) -> Unit, modifier: Modif
                     EmptyState(dev.morpheus.app.R.drawable.ic_ms_tag, t("Nothing here yet"), t("Join a server or start a conversation from the search bar."), Modifier.weight(1f))
                 } else {
                     val record by model.lastChats.collectAsState()
-                    ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), topDown = leftRail, loaded = bar.loaded)
+                    ChannelList(scope, bar.invites, model, onOpenRoom, Modifier.weight(1f), selectedRoom ?: model.lastChannelIn(scope.key, record), topDown = leftRail, loaded = bar.loaded, railOnLeft = leftRail)
                 }
             }
             if (leftRail) {
@@ -644,7 +633,7 @@ private fun Rail(
 private fun ChannelList(
     scope: ScopeItem, invites: List<InviteItem>, model: AppModel, onOpenRoom: (RoomItem) -> Unit,
     modifier: Modifier, selectedRoom: String?,
-    topDown: Boolean = false, loaded: Boolean = true,
+    topDown: Boolean = false, loaded: Boolean = true, railOnLeft: Boolean? = null,
 ) {
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.listDrawn() }
     // The list is one square surface with its search bar (#862): the join's one curve is the rail's own bottom corner, never the
@@ -731,6 +720,7 @@ private fun ChannelList(
                                 onPress = { model.prefetchMenu("room:${room.id}") { model.morpheus.roomMenuRows(room.id) } },
                                 onHold = { if (!room.isVoice) model.warm(room) },
                                 modifier = order,
+                                footRailOnLeft = if (railOnLeft != null && entry === (if (topDown) entries.lastOrNull() else entries.firstOrNull())) railOnLeft else null,
                                 callName = { id ->
                                     val names by model.callNames.collectAsState()
                                     LaunchedEffect(id) { model.wantName(id) }
@@ -765,7 +755,7 @@ internal val RowHeight = 56.dp
  * slot, so a name never runs under it), at least 48 dp tall (a DM 60). `callName` names someone in the room's call.
  */
 @Composable
-fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () -> Unit, callName: @Composable (String) -> String, modifier: Modifier = Modifier, onChat: () -> Unit = {}, onPress: () -> Unit = {}, onHold: () -> Unit = {}) {
+fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () -> Unit, callName: @Composable (String) -> String, modifier: Modifier = Modifier, onChat: () -> Unit = {}, onPress: () -> Unit = {}, onHold: () -> Unit = {}, footRailOnLeft: Boolean? = null) {
     val unread = (room.unread > 0UL || room.highlights > 0UL) && !room.muted
     Surface(modifier.fillMaxWidth().pointerInput(room.id) {
         awaitEachGesture {
@@ -783,7 +773,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
             }
             if (ended == null) onHold()
         }
-    }, color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent) {
+    }, color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent, shape = rowFootShape(footRailOnLeft)) {
         // Just left (#497): my own name is out of the list at once, not when the server's echo arrives.
         val inCall = if (dev.morpheus.app.LeftCalls.hidesMe(room.id)) room.call.filter { it.userId != dev.morpheus.app.LeftCalls.me } else room.call
         Column {
@@ -902,7 +892,8 @@ private fun SecurityBanner(model: AppModel) {
 @Composable
 private fun PushSetupBanner(model: AppModel) {
     val needsSetup by model.needsPushSetup.collectAsState()
-    if (!needsSetup) return
+    val hidden by dev.morpheus.app.AppState.pushSetupHidden.collectAsState()
+    if (!needsSetup || hidden) return
     var sheetOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     androidx.compose.material3.Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.xs).testTag("push-setup-warning"),
@@ -944,12 +935,19 @@ fun InviteCard(invite: InviteItem, model: AppModel, modifier: Modifier = Modifie
 
 
 /**
- * The rail's corner where it meets the channel list at the bottom (#862): the list and its search bar are one surface, and the
+ * The rail's corners where it meets the channel list, at the bottom (#862) and the top (#884, below the status bar): the list and its search bar are one surface, and the
  * list's own corners are square, so the join's one curve belongs to the rail's fill there (bottom-left with the rail on the right,
  * bottom-right with it on the left), and the surface shows through it.
  */
 internal fun railShape(railOnLeft: Boolean): RoundedCornerShape =
-    if (railOnLeft) RoundedCornerShape(bottomEnd = Radius.lg) else RoundedCornerShape(bottomStart = Radius.lg)
+    if (railOnLeft) RoundedCornerShape(topEnd = Radius.lg, bottomEnd = Radius.lg) else RoundedCornerShape(topStart = Radius.lg, bottomStart = Radius.lg)
+
+/** The rail's corner at the list's foot, as the bottom item's highlight draws it on its own side (#884): the same radius, so the two curves meet. */
+internal fun rowFootShape(railOnLeft: Boolean?): androidx.compose.ui.graphics.Shape = when (railOnLeft) {
+    null -> androidx.compose.ui.graphics.RectangleShape
+    true -> RoundedCornerShape(bottomStart = Radius.lg)
+    false -> RoundedCornerShape(bottomEnd = Radius.lg)
+}
 
 /** The menu of a server on the rail and on the bar: what the sheet holds, and opening it (the servers screen is at its end). */
 class ServerMenu(val rows: suspend (ScopeItem) -> List<uniffi.morpheus_ffi.MenuRow>, val open: (ScopeItem) -> Unit)

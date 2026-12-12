@@ -436,6 +436,10 @@ class TestBridge(private val app: Application) {
             hook(request.getString("name"), android.util.Base64.decode(request.getString("b64"), android.util.Base64.DEFAULT))
             true
         }
+        "hide_push_setup" -> {
+            dev.morpheus.app.AppState.pushSetupHidden.value = request.getBoolean("hidden")
+            true
+        }
         "push" -> {
             dev.morpheus.app.push.Push.visible = false // as if the app were in the background
             val bytes = request.getString("body").toByteArray()

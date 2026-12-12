@@ -1349,6 +1349,9 @@ object AppState {
     @Volatile
     var colourPairs: List<Triple<String, Int, Int>> = emptyList()
 
+    /** The debug bridge hides the push-setup card (an emulator has no push app, so it always sits under the status bar): tests of what the top of the screen draws. */
+    val pushSetupHidden = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     @Volatile
     var colourSource: String = "palette"
 
