@@ -205,6 +205,10 @@ fun ListRow(
     quiet: Boolean = false,
     /** How many lines the supporting text may take before it is cut. */
     supportingLines: Int = 2,
+    /** Small text above the headline (a room name over a sender). */
+    overline: String? = null,
+    /** Content under the supporting text (an invitation's buttons). */
+    below: (@Composable () -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -219,7 +223,13 @@ fun ListRow(
             )
             .settingsRow()
             .testTag(tag),
-        supportingContent = supporting?.let { { Text(it, maxLines = supportingLines, overflow = TextOverflow.Ellipsis) } },
+        overlineContent = overline?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+        supportingContent = if (supporting == null && below == null) null else ({
+            Column {
+                if (supporting != null) Text(supporting, maxLines = supportingLines, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                below?.invoke()
+            }
+        }),
         leadingContent = leading,
         trailingContent = trailing,
         colors = rowColours(danger, selected, quiet),

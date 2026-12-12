@@ -113,6 +113,25 @@ class ScreenShots(private val light: Boolean) {
         }
     }
 
+    /** The Inbox with an invitation, two mentions and nothing else (#880), drawn by its own list. */
+    @Test
+    fun inbox_with_content() = shoot("inbox-with-content") {
+        ScreenScaffold("inbox", topBar = { TopBar("Inbox") }) { pad ->
+            androidx.compose.foundation.layout.Column(Modifier.padding(pad).fillMaxSize()) {
+                dev.morpheus.app.ui.InboxList(
+                    invites = listOf(uniffi.morpheus_ffi.InviteItem("!i:x", "Book club", null, false, "bob invited you to a room.")),
+                    mentions = listOf(
+                        uniffi.morpheus_ffi.MentionItem("\$1", "!a:x", "general", "carol", "see you at ten, @alice?", "carol in general"),
+                        uniffi.morpheus_ffi.MentionItem("\$2", "!b:x", "random", "dave", "@alice did you see the news about the release this morning, it is a long one", "dave in random"),
+                    ),
+                    rooms = emptyList(), known = emptyList(), modifier = Modifier.weight(1f),
+                    onInvite = { _, _ -> }, onMention = {}, onRoom = {},
+                )
+                SettingsButton("Mark read", "mark-read", {})
+            }
+        }
+    }
+
     @Test
     fun loading_list() = shoot("loading-list") {
         ScreenScaffold("loading", topBar = { TopBar("Rooms") }) { pad ->

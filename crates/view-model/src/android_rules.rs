@@ -1253,10 +1253,10 @@ fn skeleton_rows_match_the_real_row_shape_and_build_up_bottom_up() {
 /// #696, #729: the inbox screen is bottom-first with clear buttons at the bottom, no top bar, and reverse layout.
 #[test]
 fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
-    let switcher = kotlin_source("ui/Switcher.kt");
+    let inbox_file = kotlin_source("ui/InboxScreen.kt");
     let inbox_screen = {
-        let at = switcher.find("fun InboxScreen").expect("InboxScreen composable");
-        let rest = &switcher[at..];
+        let at = inbox_file.find("fun InboxScreen").expect("InboxScreen composable");
+        let rest = &inbox_file[at..];
         let end = rest[1..].find("\n@Composable").map(|e| e + 1).unwrap_or(rest.len());
         &rest[..end]
     };
@@ -1288,6 +1288,17 @@ fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
         inbox_screen.contains("contentPadding"),
         "InboxScreen should have contentPadding for bottom reachability (#729)"
     );
+
+    // #880: the inbox is made of the shared Material 3 blocks, nothing of its own: titled groups of list rows, M3 buttons, the shared empty
+    // state and skeleton rows; no card, no button, no heading drawn by hand.
+    for needed in ["SettingsGroup(", "ListRow(", "SettingsButton(", "EmptyState(", "SkeletonRows("] {
+        assert!(inbox_file.contains(needed), "the inbox uses the shared {needed} (#880)");
+    }
+    for banned in ["Card(", "Button(", "Text(", "SectionHeader(", "HorizontalDivider(", "Color("] {
+        let (code, _) = lex(&inbox_file);
+        let code = String::from_utf8_lossy(&code).replace("SettingsButton(", "");
+        assert!(!code.contains(banned), "the inbox draws no {banned} of its own: use the shared blocks (#880)");
+    }
 }
 
 /// #692: the composer's picture and lock sit with the text's start. They live in the floating label,
