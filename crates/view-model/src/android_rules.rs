@@ -1603,3 +1603,100 @@ fn settings_pages_are_made_of_the_shared_settings_blocks() {
     }
     assert!(found.is_empty(), "settings pages draw their own parts (#874):\n{}", found.join("\n"));
 }
+
+/// What a title bar is on the phone: the shared `TopBar` or any Material 3 top app bar, and the tags a bar's title carries.
+const TITLE_BARS: &[&str] = &["TopBar(", "TopAppBar(", "CenterAlignedTopAppBar(", "MediumTopAppBar(", "LargeTopAppBar(", "titleTag"];
+
+/// #878: no settings page has a title bar. A page opens on its first section, whose header names it (`SettingsGroup(title, ..)`,
+/// `SettingsTitle`); nothing is drawn across the top of the screen, and nothing is tagged as a page title (a test reads the page,
+/// not a bar). A room's own settings sections are the room's, not Settings pages.
+#[test]
+fn settings_pages_have_no_title_bar() {
+    let mut found = Vec::new();
+    for file in SETTINGS_PAGE_FILES.iter().chain(SETTINGS_SUBPAGE_FILES) {
+        if *file == "ui/RoomSettingsSections.kt" {
+            continue;
+        }
+        let source = kotlin_source(file);
+        let code = code_only(&source);
+        for bar in TITLE_BARS {
+            for at in find_all(code.as_bytes(), bar) {
+                // A declaration (`fun TopBar(`) is the component itself, and a longer name ending the same way is another call.
+                if code[..at].trim_end().ends_with("fun") || (at > 0 && is_ident(code.as_bytes()[at - 1])) {
+                    continue;
+                }
+                found.push(format!("{file}:{}: {bar} on a settings page: a page has no title bar, its first section's header names it", line_of(code.as_bytes(), at)));
+            }
+        }
+        for (n, line) in source.lines().enumerate() {
+            let code_line = line.split("//").next().unwrap_or("");
+            if code_line.contains("-title\"") || code_line.contains("-title\\\"") {
+                found.push(format!("{file}:{}: a settings page tags a title ({}): a page has no title bar", n + 1, line.trim()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "settings pages have a title bar (#878):\n{}", found.join("\n"));
+}
+
+/// Settings text fields that are still inline on their page (their file, their test tag): the debt this rule stops growing. Each moves
+/// into a dialog or sheet like the display name did (#878); then its line goes from here.
+const INLINE_TEXT_FIELDS_TODO: &[(&str, &str)] = &[
+    ("ui/SecuritySettings.kt", "recovery-key"),
+    ("ui/SecuritySettings.kt", "lock-custom-number"),
+    ("ui/BridgesScreen.kt", "bridge-bot-input"),
+    ("ui/BridgesScreen.kt", "bridge-answer-$id"),
+];
+
+/// The calls whose argument or trailing lambda is a dialog or a sheet: a text field inside one is not on the page.
+const DIALOG_CALLS: &[&str] = &["ConfirmDialog", "AlertDialog", "Dialog", "ModalBottomSheet", "ActionSheet"];
+
+/// The names of the calls whose `( .. )` argument list contains `at`, innermost first.
+fn enclosing_calls(shape: &[u8], at: usize) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut depth = 0i32;
+    let mut i = at;
+    while i > 0 {
+        i -= 1;
+        match shape[i] {
+            b')' => depth += 1,
+            b'(' => {
+                if depth > 0 {
+                    depth -= 1;
+                } else {
+                    names.push(ident_before(shape, i));
+                }
+            }
+            _ => {}
+        }
+    }
+    names
+}
+
+/// #878: no settings page has a text field in its rows. A value the user types (a name, a code) is a settings row (the headline, the
+/// value under it) that opens a dialog or sheet with the field, the Google settings pattern: an outlined box among rounded rows
+/// looks out of place and takes the page's rhythm with it. A `SettingsTextField` is allowed inside a dialog or sheet.
+#[test]
+fn settings_pages_have_no_inline_text_field() {
+    let mut found = Vec::new();
+    for file in SETTINGS_PAGE_FILES.iter().chain(SETTINGS_SUBPAGE_FILES) {
+        if *file == "ui/RoomSettingsSections.kt" {
+            continue;
+        }
+        let source = kotlin_source(file);
+        let code = code_only(&source);
+        let lines: Vec<&str> = source.lines().collect();
+        for at in find_all(code.as_bytes(), "SettingsTextField(") {
+            if code[..at].trim_end().ends_with("fun") {
+                continue;
+            }
+            let line = line_of(code.as_bytes(), at);
+            let in_dialog = enclosing_calls(code.as_bytes(), at).iter().chain(enclosing_lambdas(code.as_bytes(), at).iter()).any(|n| DIALOG_CALLS.contains(&n.as_str()));
+            let text = lines.get(line - 1).copied().unwrap_or("");
+            let known = INLINE_TEXT_FIELDS_TODO.iter().any(|(f, tag)| f == file && text.contains(&format!("\"{tag}\"")));
+            if !in_dialog && !known {
+                found.push(format!("{file}:{line}: a text field on the page itself: make it a settings row that opens a dialog with the field: {}", text.trim()));
+            }
+        }
+    }
+    assert!(found.is_empty(), "settings pages have an inline text field (#878):\n{}", found.join("\n"));
+}

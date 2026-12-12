@@ -374,8 +374,10 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         if (hit.page.isNotEmpty()) openSettingsPage(hit.page, hit.anchor.ifEmpty { null })
     }
 
-    fun openSettings() {
+    /** [animate] false when a swipe already brought Settings in under the finger (#878): it is then at rest at once, not slid in again. */
+    fun openSettings(animate: Boolean = true) {
         _settingsSearch.value = false
+        AppState.settingsEnter = animate
         AppState.settingsUnderSeen = false
         _settingsPage.value = null
         _settingsOpen.value = true
@@ -1399,6 +1401,8 @@ object AppState {
 
     /** #613 (the debug bridge reports it): Settings home was drawn under a page as it went. */
     @Volatile var settingsUnderSeen = false
+    /** Whether the Settings screen being opened slides in (a tap) or is already in place (a swipe brought it, #878). */
+    @Volatile var settingsEnter = true
 
     /** #599 (the debug bridge sets it): the kind (bluetooth, headphones) of a made-up headset the system plays to, or null. */
     @Volatile var fakeOutput: String? = null

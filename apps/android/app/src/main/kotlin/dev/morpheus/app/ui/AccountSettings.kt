@@ -45,8 +45,8 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
         app.refreshOwnProfile()
         manage = AppState.manageUrl ?: try { app.morpheus.ownManageUrl() } catch (_: Exception) { null }
     }
-    // The box starts with the name the account has; what is typed is kept when the profile is read again.
-    LaunchedEffect(own?.name) { if (name.isEmpty()) name = own?.name.orEmpty() }
+    // The name is edited in a dialog (#878), not in a box on the page: the field starts with the name the account has.
+    var editingName by remember { mutableStateOf(false) }
 
     fun run(done: String, call: suspend () -> Unit) {
         if (busy) return
@@ -68,16 +68,20 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
     }
 
     SettingsGroup(t("Edit profile"), "profile") {
-        ListRow(
-            own?.name.orEmpty().ifBlank { account?.userId.orEmpty() }, "own-profile",
-            leading = { Avatar(own?.avatar, own?.name.orEmpty(), Size.avatarLg, key = ownKey) },
-        )
         ListRow(t("Choose a picture…"), "own-picture", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_image) }, onClick = { picker.pick() })
+        ListRow(t("Display name"), "own-name-row", supporting = own?.name.orEmpty().ifBlank { account?.userId.orEmpty() }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { name = own?.name.orEmpty(); editingName = true })
+        ListRow(t("Set status"), "own-status-row", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood) }, onClick = { app.openPage(dev.morpheus.app.PageRequest("status", "")) })
         if (own?.avatar != null || ownKey != null) ListRow(t("Remove picture"), "own-picture-remove", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_delete) }, enabled = !busy, onClick = { run(t("Picture removed.")) { app.morpheus.removeOwnPicture() } })
     }
     Column(Modifier.padding(horizontal = Space.lg)) { picker.Show() }
-    SettingsTextField(name, { name = it }, t("Display name"), "own-name")
-    SettingsButton(t("Save"), "own-name-save", { run(t("Saved.")) { app.morpheus.setOwnName(name) } }, kind = SettingsButtonKind.Filled, enabled = !busy)
+    if (editingName) {
+        ConfirmDialog(
+            t("Display name"), confirm = t("Save"), confirmTag = "own-name-save", confirmEnabled = !busy,
+            onConfirm = { editingName = false; run(t("Saved.")) { app.morpheus.setOwnName(name) } },
+            onDismiss = { editingName = false },
+            content = { SettingsTextField(name, { name = it }, t("Display name"), "own-name", Modifier.padding(top = Space.md), gutter = false) },
+        )
+    }
 
     SettingsGroup(null, "session") {
         manage?.let { url ->
