@@ -76,6 +76,11 @@
 - **Toggle rows**: a setting that is just a toggle flips when its row is clicked anywhere (label, description, empty space), with a pointer cursor and a full-width hover over the whole row; Space/Enter on the focused row toggles. Use the shared toggle-row component, never a bare switch beside a label.
 - **Settings are searchable**: every setting is registered in the shared settings index (label, keywords, page, row id) so settings search and the command palette find it and scroll to it; the "every settings row is in the index" test enforces this for new settings.
 - **People suggestions**: anywhere friends are suggested (invites of any kind, share, new group DM, start call, people search), DM contacts are suggested too, after friends, deduplicated, from the one shared ranking in crates/view-model; never a picker's own list.
+- **Nothing on screen ever jumps (hard rule)**: a message (or any row) that is already drawn never moves unless the user's own finger, wheel or keyboard moved it. On Android and desktop alike:
+  - Late content reserves its exact space before it appears: a link preview either arrives with its message, or the message is drawn with a skeleton of the preview's exact size, or the preview waits until the next time the room is opened. Images, video and files use the size from their event (`w`/`h`) for a placeholder of that size. Reactions, read receipts, edits and "seen by" rows never change a row's height under a message the user is looking at.
+  - Loading older messages (back-pagination) keeps every visible message exactly where it was: new rows go in off-screen, above, and the scroll offset compensates in the same frame.
+  - The one exception is following the newest end: when the user is already at the bottom, a new message arriving may push the timeline up (that's what "following" means). Scrolled up, nothing moves.
+  - Every timeline/list change is covered by the shared no-jump e2e check (sample visible rows' positions every frame while content loads; any move not caused by input fails).
 - **Context menus**: every right-click menu (spell-check suggestions included) highlights the hovered item across the menu's full width. New menus use the shared menu-item component and are added to the full-width highlight e2e test.
 
 ## 5. Machine Resources
