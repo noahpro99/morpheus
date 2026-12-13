@@ -530,6 +530,9 @@ class TestBridge(private val app: Application) {
         "state" -> onMain {
             JSONObject()
                 .put("screen", AppState.screen)
+                // The system's navigation bar's room at the foot of the window (#883): what a page's content stays clear of, so a test
+                // measuring where a page rests can take it off the screen's height.
+                .put("nav_bottom", root()?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom } ?: 0)
                 .put("last_matrix_link", AppState.lastMatrixLink ?: JSONObject.NULL)
                 .put("communication_device", if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) (app.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).communicationDevice?.id?.toLong() ?: JSONObject.NULL else JSONObject.NULL)
                 .put("communication_set_by_app", dev.morpheus.app.CallModel.communicationSet?.toLong() ?: JSONObject.NULL)

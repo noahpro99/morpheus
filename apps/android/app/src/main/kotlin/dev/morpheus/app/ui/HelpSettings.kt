@@ -23,7 +23,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import dev.morpheus.app.AppModel
 import dev.morpheus.app.openLink
-import dev.morpheus.app.openUpdate
 import kotlinx.coroutines.launch
 
 /** The phone as the diagnostics name it. */
@@ -39,8 +38,10 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     val update by app.update.collectAsState()
     var diagnostics by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { diagnostics = try { app.morpheus.diagnosticsText(osName, deviceName) } catch (_: Exception) { "" } }
+    // The update notice, a release's page and a bug report are plain links (#883): opening the update manager here sent all three to
+    // ObtainX's download page instead, so "Report a bug" never reached the report.
     fun openPage(url: String) { context.openLink(url)?.let { Toasts.say(it, "settings-error", long = true) } }
-    fun open(url: String) { context.openUpdate(url)?.let { Toasts.say(it, "settings-error", long = true) } }
+    fun open(url: String) = openPage(url)
 
     var showNotes by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf<uniffi.morpheus_ffi.WhatsNew?>(null) }
