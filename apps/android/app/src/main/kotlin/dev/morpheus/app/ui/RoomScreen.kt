@@ -889,10 +889,11 @@ private fun MessageRow(
                 Surface(
                     onClick = { model.jumpTo(reply.eventId) },
                     modifier = Modifier
-                        .padding(top = Space.xs, bottom = Space.xs)
-                        .clip(RoundedCornerShape(Radius.sm))
+                        .padding(top = Space.xs)
+                        .clip(RoundedCornerShape(Radius.chip))
                         .testTag("msg-reply"),
                     color = stripColour,
+                    shape = RoundedCornerShape(Radius.chip),
                 ) {
                     Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                         Surface(Modifier.width(Space.xs).fillMaxHeight().testTag("msg-reply-bar"), color = MaterialTheme.colorScheme.primary) {}
