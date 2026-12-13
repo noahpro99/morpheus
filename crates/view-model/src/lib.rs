@@ -89,6 +89,7 @@ pub mod transcript;
 pub mod attachments;
 pub mod rich;
 pub mod rich_lines;
+pub mod no_jump;
 pub mod rows;
 pub mod search;
 pub mod share;

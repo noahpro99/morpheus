@@ -112,10 +112,27 @@ pub fn want<T: 'static>(
     if !PENDING.lock().is_ok_and(|mut p| p.insert(url.to_owned())) {
         return;
     }
-    let asking = session.url_preview(url.to_owned());
+    // A test build with a delay answers by itself after it, with a fixed card (no homeserver preview API needed).
+    let fixture = std::env::var_os("MORPHEUS_E2E_PORT").is_some()
+        && std::env::var_os("MORPHEUS_E2E_PREVIEW_DELAY_MS").is_some();
+    let asking = (!fixture).then(|| session.url_preview(url.to_owned()));
     let (session, url) = (session.clone(), url.to_owned());
     cx.spawn(async move |this, cx| {
-        let card = asking.await.ok().flatten();
+        let card = match asking {
+            Some(asking) => asking.await.ok().flatten(),
+            None => {
+                media::test_delay(cx, "MORPHEUS_E2E_PREVIEW_DELAY_MS").await;
+                Some(UrlPreview {
+                    url: url.clone(),
+                    site: Some("Fixture Site".into()),
+                    title: Some("Late preview title".into()),
+                    description: Some("A card that arrives after its message was drawn".into()),
+                    image: None,
+                    image_width: None,
+                    image_height: None,
+                })
+            }
+        };
         if let Ok(mut cards) = CARDS.lock() {
             cards.insert(url.clone(), card);
         }

@@ -343,6 +343,18 @@ pub fn decode_fit(media: &morpheus_core::Media, w: u32, h: u32) -> Option<Arc<Im
     )))
 }
 
+/// Test builds can hold a fetch back (`var` is a delay in ms, with the e2e port set), to look at what is
+/// drawn while a picture, a card or a page has not arrived: the no-jump checks need a window to watch.
+pub async fn test_delay(cx: &gpui::AsyncApp, var: &str) {
+    if std::env::var_os("MORPHEUS_E2E_PORT").is_some()
+        && let Some(ms) = std::env::var(var).ok().and_then(|v| v.parse().ok())
+    {
+        cx.background_executor()
+            .timer(std::time::Duration::from_millis(ms))
+            .await;
+    }
+}
+
 /// A fetched picture, decoded off the UI thread to fit `w` x `h` (see
 /// [`decode_fit`]); `avatar` also works out its card colour.
 pub async fn fetched(
@@ -351,6 +363,9 @@ pub async fn fetched(
     (w, h): (u32, u32),
     avatar: bool,
 ) -> Option<Arc<Image>> {
+    if !avatar {
+        test_delay(cx, "MORPHEUS_E2E_MEDIA_DELAY_MS").await;
+    }
     let bytes = fetching.await.ok().flatten()?;
     cx.background_executor()
         .spawn(async move {

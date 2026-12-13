@@ -672,14 +672,7 @@ fn blocks_in(blocks: &[Block], key: &str, scope: &str, base: Base, links: &LinkH
 /// The size an image of `width` x `height` is drawn at: its own, fitted
 /// into 420 x 360 (`.image`), else a default box.
 pub fn image_size(width: Option<u32>, height: Option<u32>) -> (f32, f32) {
-    match (width, height) {
-        (Some(w), Some(h)) if w > 0 && h > 0 => {
-            let (w, h) = (w as f32, h as f32);
-            let scale = (420.0 / w).min(360.0 / h).min(1.0);
-            ((w * scale).round(), (h * scale).round())
-        }
-        _ => (320.0, 240.0),
-    }
+    crate::view_model::no_jump::image_size(width, height)
 }
 
 fn shimmer_bar(width: f32, key: &str) -> impl IntoElement {

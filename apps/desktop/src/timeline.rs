@@ -209,6 +209,15 @@ pub struct TimelineView {
     videos: HashMap<String, gpui::Entity<crate::video::VideoPlayer>>,
     /// The room's members, to turn a typed "" into a mention pill.
     people: crate::view_model::rich::Mentions,
+    /// Late content (a link preview, receipts on their own line) a row was drawn without stays out while it is on screen (#904).
+    reserve: crate::view_model::no_jump::Reserve,
+    /// The link of each message with a preview wanted, by unique ID, to know when its card is ready.
+    preview_urls: HashMap<String, String>,
+    /// Rows kept as they were drawn because an update (an edit, a first reaction) would have changed their height under the
+    /// reader: let in when they are off screen or at the newest end (#904).
+    held: HashSet<String>,
+    /// Whether the view sat at the newest end when last drawn (read outside the list's layout, where its state is borrowed).
+    following: bool,
 }
 
 /// Where vim mode's selection goes.
@@ -335,6 +344,10 @@ impl TimelineView {
             left_at: None,
             videos: HashMap::new(),
             people: Default::default(),
+            reserve: Default::default(),
+            preview_urls: HashMap::new(),
+            held: HashSet::new(),
+            following: true,
         };
         // "5 min ago" and "Today" keep up with the clock: draw again now and then.
         cx.spawn(async move |this, cx| {
@@ -805,6 +818,33 @@ impl TimelineView {
         };
         let mut rows = group_rows(entries, self.new_marker.as_deref(), &known);
         self.seen = read_receipts(entries);
+        // An update that could change the height of a row on screen (an edit, a first reaction, another line of them)
+        // waits: the row stays as drawn until it is off screen, or it is the newest of a view that follows (#904).
+        let following = !self.away_from_present();
+        let last_message = rows
+            .iter()
+            .rposition(|r| matches!(r, Row::Message { .. }));
+        let mut held_now = HashSet::new();
+        for (ix, row) in rows.iter_mut().enumerate() {
+            let Row::Message { row: new, .. } = row else {
+                continue;
+            };
+            let Some(old) = known.get(&new.message.unique_id) else {
+                continue;
+            };
+            if Arc::ptr_eq(old, new)
+                || (following && Some(ix) == last_message)
+                || !crate::view_model::no_jump::height_may_change(old, new)
+                // Your own edit is your own doing, saved on the row you just edited.
+                || (new.message.is_own && old.blocks != new.blocks)
+                || !self.on_screen(&new.message.unique_id)
+            {
+                continue;
+            }
+            held_now.insert(new.message.unique_id.clone());
+            *new = old.clone();
+        }
+        self.held = held_now;
         if self.entries.is_empty() {
             if self.load_error.is_none() {
                 rows = vec![Row::Skeleton { older: false }];
@@ -1128,7 +1168,7 @@ impl TimelineView {
     /// The card under a message with a link, if previews are allowed here:
     /// asks the homeserver the first time, and again lays the row out when
     /// the answer (and its picture) arrive.
-    fn link_preview(&mut self, row: &MessageRow, pictures: &mut Pictures, cx: &mut Context<Self>) {
+    fn link_preview(&mut self, ix: usize, row: &MessageRow, pictures: &mut Pictures, cx: &mut Context<Self>) {
         let Some(session) = self.session.clone() else {
             return;
         };
@@ -1144,10 +1184,21 @@ impl TimelineView {
             return;
         };
         let unique_id = row.message.unique_id.clone();
+        self.preview_urls.insert(unique_id.clone(), url.clone());
         crate::link_previews::want(&session, &url, cx, move |this: &mut Self, cx| {
-            this.relayout(&unique_id, cx)
+            // A card held back changes nothing on screen: no new layout of the row until it is let in.
+            if this.reserve.held(&unique_id, crate::view_model::no_jump::Late::Preview) {
+                cx.notify();
+            } else {
+                this.relayout(&unique_id, cx)
+            }
         });
-        if let Some(preview) = crate::link_previews::card(&url) {
+        // The card is drawn only if it was ready when the message was first drawn (or the message is the newest of a view that
+        // follows): a card arriving later under a message on screen would push everything below it down (#904).
+        let newest = self.newest_end(ix);
+        let card = crate::link_previews::card(&url);
+        let shown = self.reserve.show(&row.message.unique_id, crate::view_model::no_jump::Late::Preview, card.is_some(), newest);
+        if let (true, Some(preview)) = (shown, card) {
             let image = preview
                 .image
                 .as_ref()
@@ -1253,7 +1304,7 @@ impl TimelineView {
             ..Pictures::default()
         };
         *pictures.editor.borrow_mut() = self.edit_el(&row.message.unique_id);
-        self.link_preview(&row, &mut pictures, cx);
+        self.link_preview(ix, &row, &mut pictures, cx);
         if let Some(session) = self.session.clone() {
             // Custom emoji in the text and in reactions.
             for url in crate::view_model::rich::emote_urls(&row.blocks) {
@@ -1454,17 +1505,36 @@ impl TimelineView {
                         .child(faces),
                 ));
             } else {
-                // Their own line under the text; the row grows only now.
-                receipts_below = Some(
-                    gpui::div()
-                        .w_full()
-                        .flex()
-                        .justify_end()
-                        .pt(gpui::px(2.0))
-                        .child(faces)
-                        .into_any_element(),
-                );
+                // Their own line under the text: the row is taller by it, so it is drawn only if the row was
+                // drawn with it (or is the newest of a view that follows), never added under the reader (#904).
+                let newest = self.newest_end(ix);
+                if self.reserve.show(
+                    &row.message.unique_id,
+                    crate::view_model::no_jump::Late::ReceiptsBelow,
+                    true,
+                    newest,
+                ) {
+                    receipts_below = Some(
+                        gpui::div()
+                            .w_full()
+                            .flex()
+                            .justify_end()
+                            .pt(gpui::px(2.0))
+                            .child(faces)
+                            .into_any_element(),
+                    );
+                }
             }
+        }
+        if receipts_below.is_none() {
+            // Drawn without the line: that is what it keeps while it is on screen.
+            let newest = self.newest_end(ix);
+            self.reserve.show(
+                &row.message.unique_id,
+                crate::view_model::no_jump::Late::ReceiptsBelow,
+                false,
+                newest,
+            );
         }
         let el = message::message_el(
             &row,
@@ -1969,6 +2039,8 @@ impl TimelineView {
 
 impl Render for TimelineView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.following = !self.away_from_present();
+        self.let_in_held();
         self.check_history(cx);
         if let Some((ix, want)) = self.anchor_fix {
             // The new rows above the row the view was on are measured once drawn: scroll
@@ -2814,6 +2886,62 @@ impl TimelineView {
         self.rows.iter().position(
             |row| matches!(row, Row::Message { row, .. } if row.message.unique_id == unique_id),
         )
+    }
+
+    /// Whether the row is (partly) in the view now. Rows never measured, or above the view, are not.
+    fn on_screen(&self, unique_id: &str) -> bool {
+        let Some(ix) = self.row_of(unique_id) else {
+            return false;
+        };
+        let Some(rect) = self.list.bounds_for_item(ix) else {
+            // Above the view: off screen. Below the top but not measured (just laid out again): unknown, so
+            // taken as on screen, nothing is let in under the reader's eyes.
+            return ix >= self.list.logical_scroll_top().item_ix;
+        };
+        let view = self.list.viewport_bounds();
+        rect.bottom() > view.top() && rect.top() < view.bottom()
+    }
+
+    /// The newest message of a view that follows the newest end: it may grow, pushing the timeline up (#904).
+    fn newest_end(&self, ix: usize) -> bool {
+        self.following
+            && !self.rows[ix + 1..]
+                .iter()
+                .any(|r| matches!(r, Row::Message { .. }))
+    }
+
+    /// What was held back while it was on screen and now may come in: cards and receipt lines for rows off
+    /// screen, and rows kept as drawn (an edit, a first reaction) once they are off screen or at the newest end.
+    fn let_in_held(&mut self) {
+        let mut reserve = std::mem::take(&mut self.reserve);
+        let released = reserve.release(
+            |id, late| match late {
+                crate::view_model::no_jump::Late::Preview => self
+                    .preview_urls
+                    .get(id)
+                    .is_some_and(|url| crate::link_previews::card(url).is_some()),
+                crate::view_model::no_jump::Late::ReceiptsBelow => false,
+            },
+            |id| self.on_screen(id),
+        );
+        self.reserve = reserve;
+        for id in released {
+            self.remeasure(&id);
+        }
+        let free: Vec<String> = self
+            .held
+            .iter()
+            .filter(|id| {
+                !self.on_screen(id) || self.row_of(id).is_some_and(|ix| self.newest_end(ix))
+            })
+            .cloned()
+            .collect();
+        if !free.is_empty() {
+            for id in free {
+                self.held.remove(&id);
+            }
+            self.rebuild();
+        }
     }
 
     fn remeasure(&mut self, unique_id: &str) {
