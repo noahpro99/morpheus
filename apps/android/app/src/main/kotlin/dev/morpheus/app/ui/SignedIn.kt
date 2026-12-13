@@ -646,6 +646,9 @@ private fun ChannelList(
                     if (scope.kind == ScopeKind.DMS) dev.morpheus.app.R.drawable.ic_ms_forum else dev.morpheus.app.R.drawable.ic_ms_tag,
                     if (scope.kind == ScopeKind.DMS) t("No conversations yet") else t("No channels yet"),
                     t("Start one from the search bar."),
+                    // The obvious next step: the search bar's quick switcher, where a conversation is started (or joined).
+                    actionLabel = t("Search"),
+                    onAction = { model.openSwitcher() },
                 )
             }
             return@SurfaceColumn

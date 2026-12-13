@@ -109,7 +109,7 @@ class ScreenShots(private val light: Boolean) {
     @Test
     fun empty_list() = shoot("empty-list") {
         ScreenScaffold("empty", topBar = { TopBar("DMs") }) { pad ->
-            EmptyState(R.drawable.ic_ms_forum, "No conversations yet", "Start one with the + button.", Modifier.padding(pad))
+            EmptyState(R.drawable.ic_ms_forum, "No conversations yet", "Start one from the search bar.", Modifier.padding(pad), actionLabel = "Search", onAction = {})
         }
     }
 

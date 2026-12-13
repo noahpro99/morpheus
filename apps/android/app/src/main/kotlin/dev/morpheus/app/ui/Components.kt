@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.WindowInsets
@@ -161,20 +162,52 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Nothing here yet: an icon, what it is, and what to do about it. */
+/**
+ * Nothing here yet, in Material 3 (#895): a 96 dp tonal container (secondaryContainer) with a 48 dp icon in onSecondaryContainer,
+ * a titleLarge headline and a bodyMedium supporting line centred under it (at most 280 dp wide), and the screen's obvious next
+ * step as a tonal button when there is one. It rests in the lower part of the screen, near the thumb, like every page (#471).
+ */
 @Composable
-fun EmptyState(@androidx.annotation.DrawableRes icon: Int, title: String, body: String, modifier: Modifier = Modifier, tag: String = "empty-state") {
+fun EmptyState(
+    @androidx.annotation.DrawableRes icon: Int,
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    tag: String = "empty-state",
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     SurfaceColumn(
-        modifier.fillMaxSize().padding(Space.xl).testTag(tag),
+        modifier.fillMaxSize().padding(horizontal = Space.xl, vertical = Space.xl).testTag(tag),
         color = MaterialTheme.colorScheme.surface,
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Bottom,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SurfaceBox(Modifier.size(72.dp).clip(CircleShape), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentAlignment = Alignment.Center) {
-            GlyphIcon(icon, size = 32.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        SurfaceBox(
+            Modifier.size(96.dp).testTag("empty-state-icon"),
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentAlignment = Alignment.Center,
+            shape = CircleShape,
+        ) {
+            GlyphIcon(icon, size = 48.dp, tint = MaterialTheme.colorScheme.onSecondaryContainer)
         }
-        Text(title, Modifier.padding(top = Space.lg), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-        Text(body, Modifier.padding(top = Space.xs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(
+            title,
+            Modifier.padding(top = Space.xl).widthIn(max = 280.dp),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        Text(
+            body,
+            Modifier.padding(top = Space.sm).widthIn(max = 280.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (actionLabel != null && onAction != null) {
+            SettingsButton(actionLabel, "empty-state-action", onAction, Modifier.padding(top = Space.lg), kind = SettingsButtonKind.Tonal, gutter = false)
+        }
     }
 }
 
