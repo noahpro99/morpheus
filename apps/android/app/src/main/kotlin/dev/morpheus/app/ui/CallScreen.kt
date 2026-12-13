@@ -517,9 +517,8 @@ private fun CallControls(
                 ActionSegment(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "call-more", Modifier.weight(1f)) { moreOpen = true }
             }
         }
-        // The end of the call (#899): its own wide danger-coloured pill, under the group so it stays on screen when the
-        // window is narrow.
-        HangUpPill(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { calls.hangUp() }
+        // A compact pill, centred and set apart from the group (#899): a full-width bar was easy to press by accident.
+        Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { HangUpPill(Modifier.width(120.dp)) { calls.hangUp() } }
         Text(
             timerText.orEmpty(),
             Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).testTag("call-vc-timer"),
@@ -601,7 +600,7 @@ private fun ActionSegment(@androidx.annotation.DrawableRes icon: Int, descriptio
     ) { GlyphIcon(icon) }
 }
 
-/** The end of the call (#899): its own wide danger-coloured pill, its on-colour from the scheme's error pair. */
+/** The end of the call (#899): a compact danger-coloured pill (not full width: that was easy to press by accident), its on-colour from the scheme's error pair. */
 @Composable
 private fun HangUpPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.compose.material3.FilledIconButton(
@@ -609,7 +608,7 @@ private fun HangUpPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
         modifier.height(56.dp).semantics { contentDescription = t("Hang up") }.testTag("call-hangup"),
         shape = RoundedCornerShape(Radius.pill),
         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-    ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call_end) }
+    ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call_end, size = 28.dp) }
 }
 
 /**
