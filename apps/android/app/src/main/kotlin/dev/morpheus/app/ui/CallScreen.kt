@@ -471,7 +471,7 @@ private fun CallControls(
     onChat: () -> Unit,
 ) {
     // The voice-call duration timer (#690): `uniffi.morpheus_ffi.callTimer` against the call's start, `now` ticking every
-    // second so it updates live while connected. Centred muted small text under the dock's buttons.
+    // second so it updates live while connected. Centred muted small text above the control bar (#899).
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(snapshot.startedMs) {
         while (true) {
@@ -485,6 +485,17 @@ private fun CallControls(
     var signal by remember { mutableStateOf(uniffi.morpheus_ffi.callConnectionSignal()) }
     LaunchedEffect(snapshot.phase) { while (snapshot.phase == CallPhase.CONNECTED) { signal = uniffi.morpheus_ffi.callConnectionSignal(); delay(1000) } }
     var moreOpen by remember { mutableStateOf(false) }
+    // One control bar (#899): the Material 3 expressive connected group (like the action buttons above the notifications) and,
+    // at its end, the hang-up as a pill of the same height and ends, so the two read as one balanced row. A segment keeps its
+    // 48 dp target: where the row would squeeze them below that, Share screen (then Camera) moves into More.
+    val sharing = snapshot.people.any { it.me && it.screen }
+    val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val reserved = 8.dp * 2 + 8.dp + HangUpWidth + 8.dp // the row's padding, the gap, the pill, the group's own padding
+    var dockShare = snapshot.canShareScreen
+    var dockCamera = snapshot.canSendVideo
+    fun segments() = 4 + (if (dockShare) 1 else 0) + (if (dockCamera) 1 else 0) // mute, deafen, speaker, more
+    if ((width - reserved) / segments() < Size.target) dockShare = false
+    if ((width - reserved) / segments() < Size.target) dockCamera = false
 
     // (A call that failed keeps its controls, the hang-up included: the reason is shown above, and the red end-call
     // control ends it where it always is, whether the join never got a handle or the call failed after (#843).)
@@ -497,35 +508,34 @@ private fun CallControls(
         color = MaterialTheme.colorScheme.background,
         fill = false,
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // #899: the call's controls as a Material 3 expressive connected button group, like the action buttons above
-            // the notifications: one tonal pill of segments, an active toggle filled, each segment morphing its corners
-            // while it is pressed. The segments share the dock's width so the whole row fits a narrow window (320 dp).
-            ConnectedGroup(Modifier.fillMaxWidth()) {
-                ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted, Modifier.weight(1f)) { calls.toggleMute() }
-                ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened, Modifier.weight(1f)) { calls.toggleDeafen() }
-                if (snapshot.canSendVideo) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera, Modifier.weight(1f)) { calls.toggleCamera() }
-                if (snapshot.canShareScreen) ControlSegment(if (snapshot.people.any { it.me && it.screen }) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", snapshot.people.any { it.me && it.screen }, Modifier.weight(1f)) { calls.toggleScreenShare() }
-                Box(Modifier.weight(1f)) {
-                    ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, Modifier.fillMaxWidth(), openOutput)
-                    if (outputOpen) OutputMenu(calls, closeOutput)
-                }
-                ActionSegment(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "call-more", Modifier.weight(1f)) { moreOpen = true }
-            }
-        }
-        // A compact pill, centred and set apart from the group (#899): a full-width bar was easy to press by accident.
-        Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { HangUpPill(Modifier.width(120.dp)) { calls.hangUp() } }
+        // The call's duration sits above the controls, so the bar is the last thing on the screen (#899).
         Text(
             timerText.orEmpty(),
-            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).testTag("call-vc-timer"),
+            Modifier.fillMaxWidth().padding(top = 8.dp).testTag("call-vc-timer"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium,
             textAlign = TextAlign.Center,
         )
+        run {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ConnectedGroup(Modifier.weight(1f)) {
+                    ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted, Modifier.weight(1f)) { calls.toggleMute() }
+                    ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened, Modifier.weight(1f)) { calls.toggleDeafen() }
+                    if (dockCamera) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera, Modifier.weight(1f)) { calls.toggleCamera() }
+                    if (dockShare) ControlSegment(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", sharing, Modifier.weight(1f)) { calls.toggleScreenShare() }
+                    Box(Modifier.weight(1f)) {
+                        ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, Modifier.fillMaxWidth(), openOutput)
+                        if (outputOpen) OutputMenu(calls, closeOutput)
+                    }
+                    ActionSegment(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "call-more", Modifier.weight(1f)) { moreOpen = true }
+                }
+                HangUpPill(Modifier.width(HangUpWidth)) { calls.hangUp() }
+            }
+        }
     }
 
     // #900: the rest of the controls come up from More as a Material 3 modal bottom sheet.
@@ -540,6 +550,10 @@ private fun CallControls(
             onChat = { moreOpen = false; onChat() },
             onInvite = { moreOpen = false; openInvite() },
             onSettings = { moreOpen = false; openSettings() },
+            share = if (snapshot.canShareScreen && !dockShare) ({ moreOpen = false; calls.toggleScreenShare() }) else null,
+            sharing = sharing,
+            camera = if (snapshot.canSendVideo && !dockCamera) ({ calls.toggleCamera() }) else null,
+            cameraOn = snapshot.camera,
             onClose = { moreOpen = false },
         )
     }
@@ -600,7 +614,10 @@ private fun ActionSegment(@androidx.annotation.DrawableRes icon: Int, descriptio
     ) { GlyphIcon(icon) }
 }
 
-/** The end of the call (#899): a compact danger-coloured pill (not full width: that was easy to press by accident), its on-colour from the scheme's error pair. */
+/** The hang-up's width: a short pill at the end of the control bar, the same 56 dp height as the group (#899). */
+private val HangUpWidth = 72.dp
+
+/** The end of the call (#899): a danger-coloured pill at the end of the control bar (not full width: that was easy to press by accident), its on-colour from the scheme's error pair. */
 @Composable
 private fun HangUpPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.compose.material3.FilledIconButton(
@@ -629,6 +646,11 @@ private fun MoreControlsSheet(
     onInvite: () -> Unit,
     onSettings: () -> Unit,
     onClose: () -> Unit,
+    // The controls a narrow window moves here from the bar (#899): null when they are on the bar.
+    share: (() -> Unit)? = null,
+    sharing: Boolean = false,
+    camera: (() -> Unit)? = null,
+    cameraOn: Boolean = false,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -657,6 +679,16 @@ private fun MoreControlsSheet(
                     LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", Modifier.weight(1f), onInvite)
                 }
                 LargeAction(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", Modifier.weight(1f), onSettings)
+            }
+            if (share != null || camera != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (camera != null) LargeAction(if (cameraOn) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", Modifier.weight(1f), camera)
+                    if (share != null) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", Modifier.weight(1f), share)
+                }
             }
             if (flipCamera) {
                 LargeAction(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), onFlipCamera)
