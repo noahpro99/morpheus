@@ -6,6 +6,9 @@ pub enum Error {
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 
+    #[error("the homeserver did not answer")]
+    Unanswered,
+
     #[error("core runtime task failed: {0}")]
     Join(#[from] crate::rt::JoinError),
 
