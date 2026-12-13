@@ -145,6 +145,7 @@ val LocalSettingsAnchor = staticCompositionLocalOf { SettingsAnchor(null) }
  * single row rounded all round. It sits 16 dp in from the screen's edges, its heading 12 dp below the section above (plus the
  * page's own gap). `tag` names the container, which the Android rule and the e2e test check.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsGroup(title: String?, tag: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val bounds = remember { SettingsGroupBounds() }
