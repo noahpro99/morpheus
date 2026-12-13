@@ -552,7 +552,7 @@ private fun CallControls(
             onSettings = { moreOpen = false; openSettings() },
             share = if (snapshot.canShareScreen && !dockShare) ({ moreOpen = false; calls.toggleScreenShare() }) else null,
             sharing = sharing,
-            camera = if (snapshot.canSendVideo && !dockCamera) ({ calls.toggleCamera() }) else null,
+            camera = if (snapshot.canSendVideo && !dockCamera) ({ moreOpen = false; calls.toggleCamera() }) else null,
             cameraOn = snapshot.camera,
             onClose = { moreOpen = false },
         )
