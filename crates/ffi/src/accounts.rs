@@ -75,6 +75,7 @@ impl Morpheus {
         // What was kept of the last account's lists is not this one's.
         let _ = std::fs::remove_file(self.dir.join("sidebar-cache.json"));
         crate::timeline_cache::forget(&self.dir);
+        self.clear_stash();
         if let Ok(mut rooms) = self.rooms_now.lock() {
             rooms.clear();
         }

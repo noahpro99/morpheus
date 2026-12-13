@@ -13,7 +13,7 @@ use morpheus_view_model::rows::{MessageRow, Row, read_receipts, first_unread_aft
 use crate::{FfiError, MediaHandle, Morpheus, TaskHandle, runtime};
 
 /// A message to reply to, as far as it is known.
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct ReplyItem {
     pub event_id: String,
     pub sender_name: Option<String>,
@@ -24,7 +24,7 @@ pub struct ReplyItem {
     pub summary: Option<String>,
 }
 
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct ReactionItem {
     pub key: String,
     pub count: u32,
@@ -36,7 +36,7 @@ pub struct ReactionItem {
 }
 
 /// A piece of a line of rich text with one style (#405).
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct RichRun {
     pub text: String,
     pub bold: bool,
@@ -61,7 +61,7 @@ pub enum RichKind {
 }
 
 /// A line of a message's formatted text.
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct RichLine {
     pub kind: RichKind,
     /// How many block quotes it is in.
@@ -81,7 +81,7 @@ pub enum StateTone {
 }
 
 /// How a state line ("bob joined") is drawn (#410): a Lucide icon name, its tone and the kind's name.
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct StateLook {
     pub glyph: String,
     pub tone: StateTone,
@@ -89,7 +89,7 @@ pub struct StateLook {
 }
 
 /// The shield on a message from a device that is not verified (#409).
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct ShieldItem {
     pub red: bool,
     pub reason: String,
@@ -153,7 +153,7 @@ pub enum FileKind {
 }
 
 /// A picture message.
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct ImageBody {
     /// The file name or caption.
     pub caption: String,
@@ -168,7 +168,7 @@ pub struct ImageBody {
 }
 
 /// A file, video or audio clip.
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct FileBody {
     pub name: String,
     pub kind: FileKind,
@@ -183,7 +183,7 @@ pub struct FileBody {
 }
 
 /// What a message says.
-#[derive(uniffi::Enum)]
+#[derive(Clone, uniffi::Enum)]
 pub enum MessageBody {
     /// Plain text.
     Text {
@@ -210,7 +210,7 @@ pub enum MessageBody {
 }
 
 /// A run of a message's text: plain, or a link to open.
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct TextSegment {
     pub text: String,
     pub url: Option<String>,
@@ -218,7 +218,7 @@ pub struct TextSegment {
 }
 
 /// A message row.
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct MessageItem {
     /// Stable while the message lives, also while it is still sending.
     pub key: String,
@@ -278,7 +278,7 @@ pub struct CallItem {
 }
 
 /// The chip on a thread's root: how many replies, and from whom last.
-#[derive(uniffi::Record)]
+#[derive(Clone, uniffi::Record)]
 pub struct ThreadChip {
     /// "1 reply", "3 replies".
     pub count: String,
@@ -286,7 +286,7 @@ pub struct ThreadChip {
     pub latest: Option<String>,
 }
 
-#[derive(uniffi::Enum)]
+#[derive(Clone, uniffi::Enum)]
 pub enum TimelineRow {
     Message { message: MessageItem },
     /// A day heading, e.g. "Tuesday, March 4".
@@ -586,7 +586,15 @@ impl Morpheus {
     /// The newest rows this room had when the app last ran, for drawing at once while the session is
     /// restored (no pictures); `None` when nothing is kept for it.
     pub fn cached_timeline(&self, room_id: String) -> Option<Vec<TimelineRow>> {
+        if let Some(rows) = self.stash.lock().ok().and_then(|stash| stash.get(&room_id)) {
+            return Some(rows);
+        }
         crate::timeline_cache::load(&self.dir, &room_id)
+    }
+
+    /// The device is short of memory: the rooms kept for swiping back onto go (#901).
+    pub fn trim_memory(&self) {
+        self.clear_stash();
     }
 
     /// Open a room's timeline; `listener` hears of every change, the current
@@ -612,6 +620,12 @@ impl Morpheus {
 }
 
 impl Morpheus {
+    pub(crate) fn clear_stash(&self) {
+        if let Ok(mut stash) = self.stash.lock() {
+            stash.clear();
+        }
+    }
+
     async fn open(
         &self,
         room_id: String,
@@ -633,6 +647,7 @@ impl Morpheus {
         // above the first message after it, once, and stays.
         let read_at = if is_thread { None } else { session.fully_read_at(room_id.clone()).await.ok().flatten() };
         let (dir, cache_room) = (self.dir.clone(), room_id.to_string());
+        let stash = self.stash.clone();
         let nicks = self.nicks.clone();
         let mut nick_changes = nicks.watch();
         let task = runtime().spawn(async move {
@@ -674,6 +689,9 @@ impl Morpheus {
                 // The open room's rows are kept for the next launch to draw at once (#313).
                 if !is_thread {
                     crate::timeline_cache::save(&dir, &cache_room, &items);
+                    if let Ok(mut stash) = stash.lock() {
+                        stash.put(&cache_room, &items);
+                    }
                 }
                 listener.on_rows(items);
             }

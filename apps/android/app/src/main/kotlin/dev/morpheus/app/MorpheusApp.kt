@@ -36,6 +36,12 @@ class MorpheusApp : Application() {
         }
     }
 
+    // Short of memory: the rooms kept for swiping back onto go (#901).
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) morpheus.trimMemory()
+    }
+
     override fun onCreate() {
         AppState.mark("application: onCreate")
         super.onCreate()

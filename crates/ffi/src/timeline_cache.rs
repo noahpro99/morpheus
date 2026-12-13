@@ -279,7 +279,7 @@ pub(crate) fn forget(dir: &std::path::Path) {
 mod tests {
     use super::*;
 
-    fn message(n: usize, body: MessageBody) -> TimelineRow {
+    pub(super) fn message(n: usize, body: MessageBody) -> TimelineRow {
         TimelineRow::Message {
             message: MessageItem {
                 key: format!("k{n}"), event_id: Some(format!("$e{n}")), sender_id: "@a:s".into(), sender_name: "alice".into(), sender_avatar: None, sender_avatar_key: Some("mxc://s/b".into()),
@@ -369,5 +369,85 @@ mod tests {
         forget(&dir);
         assert!(load(&dir, "!a:s").is_none());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// The rows of the last few rooms, in memory, whole (pictures and all): swiping back onto a room just left draws
+/// them on the first frame, the same ones the live timeline then pushes, so nothing loads or moves (#901). The
+/// disk cache above still serves the one room of the last run.
+pub(crate) struct Stash {
+    rooms: morpheus_view_model::lru::Lru<String, Vec<TimelineRow>>,
+}
+
+/// Rooms kept, and the rows they may hold together (a room is a few hundred rows at most).
+const STASH_ROOMS: usize = 5;
+const STASH_ROWS: usize = 2_000;
+
+impl Default for Stash {
+    fn default() -> Self {
+        Self { rooms: morpheus_view_model::lru::Lru::new(morpheus_view_model::lru::Budget { max_items: STASH_ROOMS, max_weight: STASH_ROWS }) }
+    }
+}
+
+impl Stash {
+    /// The room's rows as just pushed. Messages still sending are left out (they would show as sending until the live
+    /// rows came), and a list with no message does not replace a good one.
+    pub(crate) fn put(&mut self, room_id: &str, rows: &[TimelineRow]) {
+        let kept: Vec<TimelineRow> = rows.iter().filter(|row| !matches!(row, TimelineRow::Message { message } if message.sending)).cloned().collect();
+        if kept.iter().any(|row| matches!(row, TimelineRow::Message { .. })) {
+            let weight = kept.len();
+            self.rooms.insert(room_id.to_owned(), kept, weight);
+        }
+    }
+
+    /// The rows kept for the room, if any (it stays as recent as it was).
+    pub(crate) fn get(&self, room_id: &str) -> Option<Vec<TimelineRow>> {
+        self.rooms.get(room_id).cloned()
+    }
+
+    /// Low memory: everything goes.
+    pub(crate) fn clear(&mut self) {
+        self.rooms = Self::default().rooms;
+    }
+}
+
+#[cfg(test)]
+mod stash_tests {
+    use super::*;
+    use crate::timeline::MessageBody;
+
+    fn rows(n: usize, sending: bool) -> Vec<TimelineRow> {
+        (0..n)
+            .map(|i| match super::tests::message(i, MessageBody::Other { summary: "m".into() }) {
+                TimelineRow::Message { mut message } => {
+                    message.sending = sending;
+                    TimelineRow::Message { message }
+                }
+                other => other,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_room_just_left_comes_back_whole_and_only_the_last_few_stay() {
+        let mut stash = Stash::default();
+        for room in 0..7 {
+            stash.put(&format!("!r{room}:s"), &rows(60, false));
+        }
+        assert!(stash.get("!r0:s").is_none() && stash.get("!r1:s").is_none(), "beyond five rooms the oldest go");
+        assert_eq!(stash.get("!r6:s").expect("kept").len(), 60, "whole, not the disk cache's newest 40");
+        stash.clear();
+        assert!(stash.get("!r6:s").is_none(), "low memory drops them");
+    }
+
+    #[test]
+    fn sending_echoes_and_empty_lists_are_not_kept() {
+        let mut stash = Stash::default();
+        let mut mixed = rows(3, false);
+        mixed.extend(rows(1, true));
+        stash.put("!a:s", &mixed);
+        assert_eq!(stash.get("!a:s").expect("kept").len(), 3);
+        stash.put("!a:s", &[TimelineRow::Start]);
+        assert_eq!(stash.get("!a:s").expect("the good rows stay").len(), 3);
     }
 }
