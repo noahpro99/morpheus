@@ -190,6 +190,8 @@ pub struct Morpheus {
     pub(crate) locks: Mutex<morpheus_view_model::locks::Locks>,
     /// Your nicknames for people.
     pub(crate) nicks: Arc<crate::nicknames::Nicknames>,
+    /// The last few rooms' rows, whole, for a room swiped back onto (#901).
+    pub(crate) stash: Arc<Mutex<crate::timeline_cache::Stash>>,
 }
 
 impl Morpheus {
@@ -227,6 +229,7 @@ impl Morpheus {
             menu: Mutex::new(None),
             locks: Mutex::new(locks),
             nicks: Arc::default(),
+            stash: Arc::default(),
         }))
     }
 
@@ -283,6 +286,7 @@ impl Morpheus {
         session.logout().await?;
         let _ = std::fs::remove_file(self.dir.join("sidebar-cache.json"));
         crate::timeline_cache::forget(&self.dir);
+        self.clear_stash();
         self.clear_locks();
         Ok(())
     }
