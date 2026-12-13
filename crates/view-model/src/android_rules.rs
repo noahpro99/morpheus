@@ -1301,6 +1301,42 @@ fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
     }
 }
 
+/// #895: one shared empty state, drawn in Material 3. A 96 dp secondaryContainer circle with a 48 dp onSecondaryContainer glyph,
+/// a titleLarge headline on the surface and a bodyMedium line in onSurfaceVariant, centred and at most 280 dp wide, resting at the
+/// bottom near the thumb (like every page), with an optional tonal action. Every screen shows this one, never an empty state of its own.
+#[test]
+fn empty_states_are_the_one_shared_material_3_component() {
+    let components = kotlin_source("ui/Components.kt");
+    let body = composable_body(&components, "EmptyState");
+    for needed in [
+        "MaterialTheme.colorScheme.secondaryContainer",
+        "MaterialTheme.colorScheme.onSecondaryContainer",
+        "MaterialTheme.typography.titleLarge",
+        "MaterialTheme.typography.bodyMedium",
+        "MaterialTheme.colorScheme.onSurfaceVariant",
+        "Arrangement.Bottom",
+        "96.dp",
+        "48.dp",
+        "280.dp",
+        "\"empty-state-icon\"",
+        "\"empty-state-action\"",
+        "SettingsButtonKind.Tonal",
+    ] {
+        assert!(body.contains(needed), "the shared EmptyState draws the Material 3 empty state (#895): missing {needed}");
+    }
+    // Every screen with nothing to show shows the shared one.
+    for (file, what) in [("ui/InboxScreen.kt", "the Inbox"), ("ui/SignedIn.kt", "the lists")] {
+        assert!(kotlin_source(file).contains("EmptyState("), "{what} shows the shared EmptyState (#895)");
+    }
+    // And no screen draws an empty state of its own: the tag belongs to the component.
+    for (file, text) in kotlin_files() {
+        if file == "ui/Components.kt" {
+            continue;
+        }
+        assert!(!text.contains("\"empty-state\""), "{file} draws its own empty state: use the shared EmptyState (#895)");
+    }
+}
+
 /// #692: the composer's picture and lock sit with the text's start. They live in the floating label,
 /// which floats up and gets small on the Material You motion curve (#502), sitting directly above the
 /// input text with their left edges flush and aligned. The same labelled field is used in a thread.
