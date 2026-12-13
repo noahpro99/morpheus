@@ -8,7 +8,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.text.style.TextOverflow
 import dev.morpheus.app.People
 import dev.morpheus.app.syncStates
-import dev.morpheus.app.openUpdate
+import dev.morpheus.app.openLink
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -305,7 +305,7 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
                 offer?.let { found ->
                     val context = androidx.compose.ui.platform.LocalContext.current
                     SettingsGroup(null, "home-update") {
-                        ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openUpdate(found.link) }
+                        ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openLink(found.link) }
                     }
                 }
             }
