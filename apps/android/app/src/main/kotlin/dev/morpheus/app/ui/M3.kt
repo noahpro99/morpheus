@@ -70,6 +70,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -134,6 +135,10 @@ private val LocalSettingsGroup = staticCompositionLocalOf<SettingsGroupBounds?> 
 private val SettingsGroupCorner = Radius.sheet
 private val SettingsGroupInnerCorner = Space.xs
 
+/** The settings section a search hit opened (its `SettingsGroup` tag), or null: that section brings itself into view (#882). */
+class SettingsAnchor(val tag: String?) { var claimed = false }
+val LocalSettingsAnchor = staticCompositionLocalOf { SettingsAnchor(null) }
+
 /**
  * A settings section, drawn as Android 12+ settings draw them (#838): its heading above one rounded container of rows, the
  * first row's top corners and the last row's bottom corners large (24 dp), the rows between small (4 dp), 2 dp apart, a
@@ -143,7 +148,17 @@ private val SettingsGroupInnerCorner = Space.xs
 @Composable
 fun SettingsGroup(title: String?, tag: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val bounds = remember { SettingsGroupBounds() }
-    Column(modifier.fillMaxWidth().padding(horizontal = Space.lg)) {
+    // The section a settings search opened (#882) brings itself into view once the page has laid out, so a tall page shows it.
+    val anchor = LocalSettingsAnchor.current
+    val anchored = anchor.tag == tag
+    if (anchored) anchor.claimed = true
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    if (anchored) androidx.compose.runtime.LaunchedEffect(tag) {
+        androidx.compose.runtime.withFrameNanos { }
+        androidx.compose.runtime.withFrameNanos { }
+        bring.bringIntoView()
+    }
+    Column(modifier.fillMaxWidth().padding(horizontal = Space.lg).then(if (anchored) Modifier.bringIntoViewRequester(bring) else Modifier)) {
         if (title != null) {
             Text(
                 title,

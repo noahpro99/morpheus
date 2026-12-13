@@ -128,8 +128,12 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
     val anchor by app.settingsAnchor.collectAsState()
     // Room above the first item (#612, #658): the page scrolls down until its top item is around halfway down the page; a search hit shows the start without that room.
     var reachPx by remember(page) { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(page, anchor, pageScroll.maxValue, reachPx) { if (anchor != null && pageScroll.maxValue > reachPx) pageScroll.scrollTo(pageScroll.maxValue - reachPx) }
+    val anchorHolder = remember(page, anchor) { SettingsAnchor(anchor) }
+    // (Only for an anchor no section claimed: a section that did brings itself into view instead.)
+    LaunchedEffect(page, anchor, pageScroll.maxValue, reachPx) { if (anchor != null && pageScroll.maxValue > reachPx && !anchorHolder.claimed) pageScroll.scrollTo(pageScroll.maxValue - reachPx) }
     // No title bar on a settings page (#878): the page opens on its first section, whose header names it.
+    // The section a search hit opened brings itself into view (#882): the page start is not where a setting is on a tall page.
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsAnchor provides anchorHolder) {
     ScreenScaffold(tag, {}) { inner ->
         if (page == null) SettingsGroups(app, t, Modifier.padding(inner), last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
         val reach = maxHeight / 2
@@ -249,6 +253,7 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             if (page == "StreamerMode") StreamerPage(app, t)
         }
         }
+    }
     }
 }
 
