@@ -808,8 +808,10 @@ private fun MessageRow(
     // The highlight (a jumped-to or picked message, a mention) is a tinted container, rounded and inset from the screen edges, that fades in and out
     // on the motion tokens (#886).
     val lit = highlighted || picked
-    val tintAlpha by androidx.compose.animation.core.animateFloatAsState(if (lit) 0.6f else if (message.mentionsMe) 0.10f else 0f, androidx.compose.animation.core.tween(Motion.Long2, easing = Motion.Standard), label = "message-highlight")
-    val tint = if (!lit && message.mentionsMe) MentionGold else MaterialTheme.colorScheme.primaryContainer
+    val tintAlpha by androidx.compose.animation.core.animateFloatAsState(if (lit) 0.6f else if (message.mentionsMe) 0.45f else 0f, androidx.compose.animation.core.tween(Motion.Long2, easing = Motion.Standard), label = "message-highlight")
+    // A message for you (a mention, a reply to you) is the same tonal container in the tertiary role, with a slim rounded edge of its accent.
+    val tint = if (!lit && message.mentionsMe) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
+    val accent = MaterialTheme.colorScheme.tertiary
     // A tap anywhere on a message offers its actions. (Not `clickable`: that
     // merges the message into one semantics node, and the tests, like a
     // screen reader, want the parts.)
@@ -824,7 +826,7 @@ private fun MessageRow(
                     drawRoundRect(tint.copy(alpha = tintAlpha), androidx.compose.ui.geometry.Offset(inset, 0f), androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height), androidx.compose.ui.geometry.CornerRadius(Radius.card.toPx()))
                 }
             }
-            .then(if (message.mentionsMe) Modifier.drawBehind { drawRect(MentionGold, size = androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height)) }.testTag("mention-bar") else Modifier)
+            .then(if (message.mentionsMe) Modifier.drawBehind { drawRoundRect(accent, androidx.compose.ui.geometry.Offset(Space.xs.toPx(), Space.xs.toPx()), androidx.compose.ui.geometry.Size(Space.xs.toPx(), size.height - 2 * Space.xs.toPx()), androidx.compose.ui.geometry.CornerRadius(Radius.xs.toPx() / 2f)) }.testTag("mention-bar") else Modifier)
             // The tap that waits for a second one is silent: only the double tap buzzes (#603). In selection mode a tap toggles, with the usual haptic.
             .pointerInput(selecting) {
                 awaitEachGesture {
