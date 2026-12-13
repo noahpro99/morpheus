@@ -63,6 +63,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     var choices by remember { mutableStateOf(app.morpheus.lockTimeoutChoices()) }
     var menuExpanded by remember { mutableStateOf(false) }
     var customOpen by remember { mutableStateOf(false) }
+    var keyOpen by remember { mutableStateOf(false) }
     var number by remember { mutableStateOf("") }
     var unit by remember { mutableStateOf("minutes") }
     var showQrScanner by remember { mutableStateOf(false) }
@@ -87,14 +88,29 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             busy = false
         }
     }
-    // "Enter recovery key" on this page: the same unlock the Encryption screen does (#837).
+    // "Enter recovery key" on this page: the same unlock the Encryption screen does (#837). Its dialog closes
+    // only when the key worked, so a wrong one leaves the field to fix (#881).
     fun unlockHere() {
         if (busy || enteredKey.isBlank()) return
         busy = true
         scope.launch {
-            try { app.morpheus.recover(enteredKey.trim()); enteredKey = ""; reload++ } catch (e: Exception) { problem(e) }
+            try {
+                app.morpheus.recover(enteredKey.trim())
+                enteredKey = ""
+                keyOpen = false
+                reload++
+            } catch (e: Exception) { problem(e) }
             busy = false
         }
+    }
+    // The custom auto-lock time is typed in its dialog (#881): it closes only when the time is taken, so a range
+    // complaint leaves the number to fix.
+    fun applyCustom() {
+        try {
+            app.morpheus.setLockTimeoutCustom(number, unit)
+            choices = app.morpheus.lockTimeoutChoices()
+            customOpen = false
+        } catch (e: Exception) { problem(e) }
     }
 
     val current = status
@@ -137,8 +153,20 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
                         ListRow(t(item.label), "verify-device", supporting = t(item.note), supportingLines = 4, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_verified_user) }, enabled = !busy, onClick = { app.openSecurity() })
                     }
                     SecurityActionKind.ENTER_KEY -> {
-                        SettingsTextField(enteredKey, { enteredKey = it }, t(item.label), "recovery-key", supporting = t(item.note))
-                        SettingsButton(t("Unlock"), "recover", { unlockHere() }, kind = SettingsButtonKind.Filled, enabled = !busy && enteredKey.isNotBlank())
+                        // #881: the key is typed in a dialog the row opens, not in a box on the page.
+                        SettingsGroup(null, "action-enter-key") {
+                            ListRow(t(item.label), "recovery-key-row", supporting = t(item.note), supportingLines = 4, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, enabled = !busy, onClick = { enteredKey = ""; keyOpen = true })
+                        }
+                        if (keyOpen) {
+                            ConfirmDialog(
+                                title = t(item.label),
+                                confirm = t("Unlock"), confirmTag = "recover",
+                                confirmEnabled = !busy && enteredKey.isNotBlank(),
+                                onConfirm = { unlockHere() },
+                                onDismiss = { keyOpen = false; enteredKey = "" },
+                                content = { SettingsTextField(enteredKey, { enteredKey = it }, t("Recovery key"), "recovery-key", Modifier.padding(top = Space.md), gutter = false) },
+                            )
+                        }
                     }
                     SecurityActionKind.NEW_KEY -> SettingsGroup(null, "action-new-key") {
                         ListRow(t(item.label), "new-recovery-key-action", supporting = t(item.note), supportingLines = 4, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, enabled = !busy, onClick = { asking = Asking.CHANGE })
@@ -223,11 +251,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     }
 
     val selectedChoice = choices.firstOrNull { it.selected }
-    val currentLabel = if (customOpen || selectedChoice?.key == "custom") {
-        choices.firstOrNull { it.key == "custom" }?.label ?: t("Custom")
-    } else {
-        selectedChoice?.label ?: t("Immediately")
-    }
+    val currentLabel = selectedChoice?.label ?: t("Immediately")
     SettingsGroup(t("Locked chats"), "locked") {
         Box(Modifier.testTag("lock-timeouts")) {
             ListRow(
@@ -243,26 +267,23 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             modifier = Modifier.testTag("lock-timeout-menu"),
         ) {
             for (choice in choices) {
-                val custom = choice.key == "custom"
-                val isSelected = if (custom) customOpen || choice.selected else (!customOpen && choice.selected)
                 DropdownMenuItem(
                     text = { Text(choice.label) },
                     onClick = {
                         menuExpanded = false
-                        if (custom) {
+                        if (choice.key == "custom") {
                             customOpen = true
                         } else {
                             try {
                                 app.morpheus.setLockTimeout(choice.key)
                                 choices = app.morpheus.lockTimeoutChoices()
-                                customOpen = false
                             } catch (e: Exception) {
                                 problem(e)
                             }
                         }
                     },
                     modifier = Modifier.testTag("lock-timeout-${choice.key}"),
-                    trailingIcon = if (isSelected) {
+                    trailingIcon = if (choice.selected) {
                         { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check_fill, size = 20.dp) }
                     } else null,
                 )
@@ -271,16 +292,23 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
     }
     }
     SettingsNote(t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"))
-    if (customOpen || choices.any { it.key == "custom" && it.selected }) {
-        Column(Modifier.padding(top = Space.sm).testTag("lock-custom"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-            SettingsTextField(number, { number = it }, t("Time"), "lock-custom-number")
-            SettingsGroup(null, "lock-units") {
-                for (label in listOf("seconds", "minutes", "hours")) ChoiceRow(t(label), unit == label, "lock-unit-$label") { unit = label }
-            }
-            SettingsButton(t("Use"), "lock-custom-apply", {
-                try { app.morpheus.setLockTimeoutCustom(number, unit); choices = app.morpheus.lockTimeoutChoices() } catch (e: Exception) { problem(e) }
-            }, kind = SettingsButtonKind.Filled, enabled = number.isNotBlank())
-        }
+    if (customOpen) {
+        // #881: the custom time is a dialog (the menu's row opens it), not a box on the page.
+        ConfirmDialog(
+            title = t("Custom"),
+            confirm = t("Use"), confirmTag = "lock-custom-apply",
+            confirmEnabled = number.isNotBlank(),
+            onConfirm = { applyCustom() },
+            onDismiss = { customOpen = false },
+            content = {
+                Column(Modifier.padding(top = Space.md), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    SettingsTextField(number, { number = it }, t("Time"), "lock-custom-number", gutter = false)
+                    SettingsGroup(null, "lock-units") {
+                        for (label in listOf("seconds", "minutes", "hours")) ChoiceRow(t(label), unit == label, "lock-unit-$label") { unit = label }
+                    }
+                }
+            },
+        )
     }
     if (showQrScanner) {
         QrLoginSheet(app) { showQrScanner = false }

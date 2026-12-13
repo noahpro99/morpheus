@@ -1698,13 +1698,8 @@ fn settings_pages_have_no_title_bar() {
 }
 
 /// Settings text fields that are still inline on their page (their file, their test tag): the debt this rule stops growing. Each moves
-/// into a dialog or sheet like the display name did (#878); then its line goes from here.
-const INLINE_TEXT_FIELDS_TODO: &[(&str, &str)] = &[
-    ("ui/SecuritySettings.kt", "recovery-key"),
-    ("ui/SecuritySettings.kt", "lock-custom-number"),
-    ("ui/BridgesScreen.kt", "bridge-bot-input"),
-    ("ui/BridgesScreen.kt", "bridge-answer-$id"),
-];
+/// into a dialog or sheet like the display name did (#878); then its line goes from here. None are left (#881).
+const INLINE_TEXT_FIELDS_TODO: &[(&str, &str)] = &[];
 
 /// The calls whose argument or trailing lambda is a dialog or a sheet: a text field inside one is not on the page.
 const DIALOG_CALLS: &[&str] = &["ConfirmDialog", "AlertDialog", "Dialog", "ModalBottomSheet", "ActionSheet"];

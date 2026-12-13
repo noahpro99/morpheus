@@ -59,6 +59,7 @@ fun BridgesScreen(app: AppModel) {
     val language by app.language.collectAsState()
     var bots by remember { mutableStateOf<List<BridgeBot>?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
+    var botOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     fun find() {
@@ -103,8 +104,20 @@ fun BridgesScreen(app: AppModel) {
                     }
                 }
             }
-            SettingsTextField(typed, { typed = it }, t("Another bridge bot"), "bridge-bot-input", placeholder = t("Bot name, e.g. discordbot or @bot:example.org"))
-            SettingsButton(t("Add"), "bridge-bot-add", { add() }, kind = SettingsButtonKind.Filled, enabled = typed.isNotBlank())
+            // #881: the bot's name is typed in a dialog the row opens, not in a box on the page.
+            ListRow(t("Another bridge bot"), "bridge-bot-row", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_add) }, onClick = { botOpen = true })
+            if (botOpen) {
+                ConfirmDialog(
+                    title = t("Another bridge bot"),
+                    confirm = t("Add"), confirmTag = "bridge-bot-add",
+                    confirmEnabled = typed.isNotBlank(),
+                    onConfirm = { botOpen = false; add() },
+                    onDismiss = { botOpen = false },
+                    content = {
+                        SettingsTextField(typed, { typed = it }, t("Another bridge bot"), "bridge-bot-input", Modifier.padding(top = Space.md), gutter = false, placeholder = t("Bot name, e.g. discordbot or @bot:example.org"))
+                    },
+                )
+            }
         }
     }
 }
@@ -143,8 +156,21 @@ private fun BridgeCard(app: AppModel, bot: BridgeBot, language: String) {
         if (phase == BridgePhase.PROMPT) {
             SettingsNote(snapshot.detail.orEmpty(), tag = "bridge-question-$id")
             var answer by remember(snapshot.detail) { mutableStateOf("") }
-            SettingsTextField(answer, { answer = it }, t("Type your answer"), "bridge-answer-$id")
-            SettingsButton(t("Send"), "bridge-send-$id", { handle.answer(answer); answer = "" }, kind = SettingsButtonKind.Filled, enabled = answer.isNotBlank())
+            var answerOpen by remember(bot.bot) { mutableStateOf(false) }
+            // #881: the answer is typed in a dialog the row opens, not in a box on the page.
+            ListRow(t("Type your answer"), "bridge-answer-row-$id", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_send) }, onClick = { answerOpen = true })
+            if (answerOpen) {
+                ConfirmDialog(
+                    title = t("Type your answer"),
+                    confirm = t("Send"), confirmTag = "bridge-send-$id",
+                    confirmEnabled = answer.isNotBlank(),
+                    onConfirm = { handle.answer(answer); answer = ""; answerOpen = false },
+                    onDismiss = { answerOpen = false; answer = "" },
+                    content = {
+                        SettingsTextField(answer, { answer = it }, t("Type your answer"), "bridge-answer-$id", Modifier.padding(top = Space.md), gutter = false)
+                    },
+                )
+            }
         }
         if ((phase == BridgePhase.ERROR || phase == BridgePhase.NEEDS_LOGIN) && snapshot.detail != null) {
             SettingsNote(snapshot.detail.orEmpty(), tag = "bridge-error-$id", error = true)
