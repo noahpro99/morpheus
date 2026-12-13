@@ -112,10 +112,8 @@ fun InboxList(
 ) {
     val state = rememberLazyListState()
     BoxWithConstraints(modifier) {
-        LazyColumn(
-            Modifier.stretch(state).fillMaxSize().testTag("inbox-list"),
-            state = state,
-            reverseLayout = true,
+        BottomFirstList(
+            "inbox-list", state, reverse = true, spacing = 0.dp,
             contentPadding = PaddingValues(top = maxHeight / 2, bottom = Space.sm),
         ) {
             // The list is laid out from the bottom: the first item is the lowest, and a group's rows are given newest-last
