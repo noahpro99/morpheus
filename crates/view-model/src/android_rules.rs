@@ -1106,10 +1106,11 @@ fn composable_body(src: &str, name: &str) -> String {
     rest[..end].to_string()
 }
 
-/// #690: the voice-call duration timer shows in the expandable swipe-up controls under the buttons. It formats with
+/// #690: the voice-call duration timer shows under the dock's buttons. It formats with
 /// `uniffi.morpheus_ffi.callTimer(now, snapshot.startedMs)`, ticks every second, is centred muted small text, tagged `call-vc-timer`.
+/// #900: the rest of the controls come up from More as a Material 3 modal bottom sheet, not an expanding dock.
 #[test]
-fn call_controls_show_vc_timer_in_swipe_up_section() {
+fn call_controls_show_vc_timer_under_the_buttons_and_more_opens_a_sheet() {
     let call = kotlin_source("ui/CallScreen.kt");
 
     // The bottom call controls are `CallControls`.
@@ -1133,11 +1134,22 @@ fn call_controls_show_vc_timer_in_swipe_up_section() {
     assert!(body.contains("MaterialTheme.typography.labelMedium"), "timer uses labelMedium style (#690): {body}");
     assert!(body.contains("TextAlign.Center") || body.contains("contentAlignment = Alignment.Center") || body.contains("textAlign = androidx.compose.ui.text.style.TextAlign.Center"), "timer is centred (#690): {body}");
 
-    // ...in the expandable swipe-up section, below the buttons (after the secondary row / hang-up, inside the Box with expandAnim).
-    let buttons_at = body.find("call-settings").or_else(|| body.find("call-hangup")).expect("buttons come first");
+    // ...in the dock under its connected button group (#899), always visible: there is no expanding dock any more.
+    let buttons_at = body.find("ConnectedGroup").expect("the dock's connected group comes first");
     let timer_at = body.find("call-vc-timer").expect("timer tag");
-    assert!(buttons_at < timer_at, "timer sits below the buttons in the swipe-up section (#690): {body}");
-    assert!(body.contains("expandAnim"), "timer is in the expandable swipe-up container (#690): {body}");
+    assert!(buttons_at < timer_at, "timer sits below the dock's buttons (#690): {body}");
+    assert!(!body.contains("expandAnim"), "the dock no longer swipes open (#900): {body}");
+
+    // #900: More opens the extra controls as the shared Material 3 modal bottom sheet (its drag handle and actions tagged).
+    assert!(body.contains("moreOpen"), "More opens a sheet (#900): {body}");
+    assert!(body.contains("MoreControlsSheet("), "the extra controls are the MoreControlsSheet (#900): {body}");
+    let sheet = composable_body(&call, "MoreControlsSheet");
+    assert!(sheet.contains("ModalBottomSheet("), "the extra controls are a Material 3 modal bottom sheet (#900): {sheet}");
+    assert!(sheet.contains("testTag(\"call-more-sheet\")"), "the sheet is tagged call-more-sheet (#900): {sheet}");
+    assert!(sheet.contains("testTag(\"call-more-sheet-handle\")"), "the sheet has a drag handle (#900): {sheet}");
+    for tag in ["call-chat", "call-invite-button", "call-settings", "call-camera-flip"] {
+        assert!(sheet.contains(&format!("testTag(\"{tag}\")")) || sheet.contains(&format!("\"{tag}\"")), "the sheet keeps the {tag} action (#900): {sheet}");
+    }
 }
 
 /// #691: a fast swipe down on the call screen dismisses at once. The release velocity is real tracked velocity over a short

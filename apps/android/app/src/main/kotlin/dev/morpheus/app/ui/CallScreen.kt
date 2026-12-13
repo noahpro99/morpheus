@@ -50,8 +50,6 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.layout
-import kotlin.math.roundToInt
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,7 +60,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -474,7 +471,7 @@ private fun CallControls(
     onChat: () -> Unit,
 ) {
     // The voice-call duration timer (#690): `uniffi.morpheus_ffi.callTimer` against the call's start, `now` ticking every
-    // second so it updates live while connected. Centred muted small text in the swipe-up section below the buttons.
+    // second so it updates live while connected. Centred muted small text under the dock's buttons.
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(snapshot.startedMs) {
         while (true) {
@@ -483,58 +480,20 @@ private fun CallControls(
         }
     }
     val timerText = uniffi.morpheus_ffi.callTimer(nowMs.toULong(), snapshot.startedMs)
-    // The connection quality (#440) lives in the swipe-up section with the timer now the top bar is gone: bars, and a tap shows the round-trip delay.
+    // The connection quality (#440) sits with the extra controls behind More (#900): bars, and a tap shows the round-trip delay.
     var showPing by remember { mutableStateOf(false) }
     var signal by remember { mutableStateOf(uniffi.morpheus_ffi.callConnectionSignal()) }
     LaunchedEffect(snapshot.phase) { while (snapshot.phase == CallPhase.CONNECTED) { signal = uniffi.morpheus_ffi.callConnectionSignal(); delay(1000) } }
+    var moreOpen by remember { mutableStateOf(false) }
 
     // (A call that failed keeps its controls, the hang-up included: the reason is shown above, and the red end-call
     // control ends it where it always is, whether the join never got a handle or the call failed after (#843).)
-
-    val expandAnim = remember { androidx.compose.animation.core.Animatable(0f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var secondaryHeightPx by remember { mutableFloatStateOf(0f) }
-
-    BackHandler(enabled = expandAnim.value > 0.5f) {
-        scope.launch { expandAnim.animateTo(0f, Motion.slide()) }
-    }
-    val toggleMore = { scope.launch { expandAnim.animateTo(if (expandAnim.value > 0.5f) 0f else 1f, Motion.slide()) } }
 
     SurfaceColumn(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg))
-            .testTag("call-dock")
-            .pointerInput(Unit) {
-                // Proper velocity tracking over pointer history (#691), not the single last move before release.
-                val expandFlick = FlickTracker()
-                detectVerticalDragGestures(
-                    onDragStart = { expandFlick.reset() },
-                    onDragEnd = {
-                        val speed = expandFlick.velocity()
-                        scope.launch {
-                            val target = if (speed < -500f) 1f
-                            else if (speed > 500f) 0f
-                            else if (expandAnim.value > 0.5f) 1f
-                            else 0f
-                            expandAnim.animateTo(target, Motion.release())
-                        }
-                    },
-                    onDragCancel = {
-                        scope.launch {
-                            val target = if (expandAnim.value > 0.5f) 1f else 0f
-                            expandAnim.animateTo(target, Motion.release())
-                        }
-                    },
-                ) { change, amount ->
-                    change.consume()
-                    expandFlick.add(change, amount)
-                    if (secondaryHeightPx > 0f) {
-                        val next = (expandAnim.value - amount / secondaryHeightPx).coerceIn(0f, 1f)
-                        scope.launch { expandAnim.snapTo(next) }
-                    }
-                }
-            },
+            .testTag("call-dock"),
         color = MaterialTheme.colorScheme.background,
         fill = false,
     ) {
@@ -545,95 +504,46 @@ private fun CallControls(
         ) {
             // #899: the call's controls as a Material 3 expressive connected button group, like the action buttons above
             // the notifications: one tonal pill of segments, an active toggle filled, each segment morphing its corners
-            // while it is pressed; the hang-up is a wide danger pill of its own.
-            ConnectedGroup {
-                ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted) { calls.toggleMute() }
-                ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened) { calls.toggleDeafen() }
-                if (snapshot.canSendVideo) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera) { calls.toggleCamera() }
-                if (snapshot.canShareScreen) ControlSegment(if (snapshot.people.any { it.me && it.screen }) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", snapshot.people.any { it.me && it.screen }) { calls.toggleScreenShare() }
-                Box {
-                    ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, openOutput)
+            // while it is pressed. The segments share the dock's width so the whole row fits a narrow window (320 dp).
+            ConnectedGroup(Modifier.fillMaxWidth()) {
+                ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted, Modifier.weight(1f)) { calls.toggleMute() }
+                ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened, Modifier.weight(1f)) { calls.toggleDeafen() }
+                if (snapshot.canSendVideo) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera, Modifier.weight(1f)) { calls.toggleCamera() }
+                if (snapshot.canShareScreen) ControlSegment(if (snapshot.people.any { it.me && it.screen }) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", snapshot.people.any { it.me && it.screen }, Modifier.weight(1f)) { calls.toggleScreenShare() }
+                Box(Modifier.weight(1f)) {
+                    ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, Modifier.fillMaxWidth(), openOutput)
                     if (outputOpen) OutputMenu(calls, closeOutput)
                 }
-                ActionSegment(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "call-more") { toggleMore() }
-            }
-            HangUpPill { calls.hangUp() }
-        }
-
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clipToBounds()
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(
-                        constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity),
-                    )
-                    val fullHeight = placeable.height
-                    secondaryHeightPx = fullHeight.toFloat()
-                    val animatedHeight = (fullHeight * expandAnim.value).roundToInt()
-                    layout(placeable.width, animatedHeight) {
-                        placeable.placeRelative(0, animatedHeight - fullHeight)
-                    }
-                }
-                .graphicsLayer { alpha = expandAnim.value },
-        ) {
-            Column(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (snapshot.camera && calls.canFlipCamera) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Control(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", false) { calls.flipCamera() }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Control(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", false, onChat)
-                    if (snapshot.phase == CallPhase.CONNECTED) {
-                        Control(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", inviteOpen, openInvite)
-                    }
-                    Control(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", settingsOpen, openSettings)
-                }
-                if (snapshot.phase == CallPhase.CONNECTED) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        SignalBars(signal) { showPing = !showPing }
-                        if (showPing && signal.quality != "unknown") Text(signal.tooltip, Modifier.padding(start = 8.dp).testTag("call-signal-detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                // The voice-call duration, in the swipe-up section below the buttons (#690): centred muted small text.
-                Text(
-                    timerText.orEmpty(),
-                    Modifier.fillMaxWidth().padding(top = 4.dp).testTag("call-vc-timer"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center,
-                )
+                ActionSegment(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "call-more", Modifier.weight(1f)) { moreOpen = true }
             }
         }
+        // The end of the call (#899): its own wide danger-coloured pill, under the group so it stays on screen when the
+        // window is narrow.
+        HangUpPill(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) { calls.hangUp() }
+        Text(
+            timerText.orEmpty(),
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).testTag("call-vc-timer"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+        )
     }
-}
 
-@Composable
-private fun Control(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, on: Boolean, onClick: () -> Unit) {
-    // On: the primary colour with its on-colour; off: the raised surface with the text colour.
-    // A rounded square like the desktop's call buttons (#495), a little rounder while on: the corner morphs on the M3 spatial spring.
-    val corner by androidx.compose.animation.core.animateDpAsState(if (on) Radius.lg else Radius.md, androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.Standard), label = "corner")
-    androidx.compose.material3.FilledIconToggleButton(
-        on, { onClick() },
-        Modifier.size(48.dp).semantics { contentDescription = description }.testTag(tag),
-        shape = RoundedCornerShape(corner),
-        colors = androidx.compose.material3.IconButtonDefaults.filledIconToggleButtonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface,
-            checkedContainerColor = MaterialTheme.colorScheme.primary, checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-        ),
-    ) { GlyphIcon(icon) }
+    // #900: the rest of the controls come up from More as a Material 3 modal bottom sheet.
+    if (moreOpen) {
+        MoreControlsSheet(
+            snapshot = snapshot,
+            signal = signal,
+            showPing = showPing,
+            onSignal = { showPing = !showPing },
+            flipCamera = snapshot.camera && calls.canFlipCamera,
+            onFlipCamera = { calls.flipCamera(); moreOpen = false },
+            onChat = { moreOpen = false; onChat() },
+            onInvite = { moreOpen = false; openInvite() },
+            onSettings = { moreOpen = false; openSettings() },
+            onClose = { moreOpen = false },
+        )
+    }
 }
 
 /** The corner a segment's press morphs to and back from (#899): Material 3 expressive springs the shape rather than tweening it. */
@@ -644,8 +554,9 @@ private val SegmentMorph = androidx.compose.animation.core.spring<androidx.compo
  * holding the segments of related actions, connected by the shared container.
  */
 @Composable
-private fun ConnectedGroup(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+private fun ConnectedGroup(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
     Surface(
+        modifier,
         shape = RoundedCornerShape(Radius.pill),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -659,13 +570,13 @@ private fun ConnectedGroup(content: @Composable androidx.compose.foundation.layo
  * (a pill at rest, tightening under the finger and springing back) like the notification-shade action buttons.
  */
 @Composable
-private fun ControlSegment(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, on: Boolean, onClick: () -> Unit) {
+private fun ControlSegment(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val corner by androidx.compose.animation.core.animateDpAsState(if (pressed) Radius.md else if (on) Radius.lg else Radius.pill, SegmentMorph, label = "segment")
     androidx.compose.material3.FilledIconToggleButton(
         on, { onClick() },
-        Modifier.size(48.dp).semantics { contentDescription = description }.testTag(tag),
+        modifier.height(48.dp).semantics { contentDescription = description }.testTag(tag),
         interactionSource = press,
         shape = RoundedCornerShape(corner),
         colors = androidx.compose.material3.IconButtonDefaults.filledIconToggleButtonColors(
@@ -677,28 +588,108 @@ private fun ControlSegment(@androidx.annotation.DrawableRes icon: Int, descripti
 
 /** A segment that acts at once rather than toggling (More): the group's transparent fill, the same press morph (#899). */
 @Composable
-private fun ActionSegment(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, onClick: () -> Unit) {
+private fun ActionSegment(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val corner by androidx.compose.animation.core.animateDpAsState(if (pressed) Radius.md else Radius.pill, SegmentMorph, label = "segment")
     androidx.compose.material3.FilledIconButton(
         { onClick() },
-        Modifier.size(48.dp).semantics { contentDescription = description }.testTag(tag),
+        modifier.height(48.dp).semantics { contentDescription = description }.testTag(tag),
         interactionSource = press,
         shape = RoundedCornerShape(corner),
         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface),
     ) { GlyphIcon(icon) }
 }
 
-/** The end of the call (#899): a wide danger-coloured pill, its on-colour from the scheme's error pair. */
+/** The end of the call (#899): its own wide danger-coloured pill, its on-colour from the scheme's error pair. */
 @Composable
-private fun HangUpPill(onClick: () -> Unit) {
+private fun HangUpPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.compose.material3.FilledIconButton(
         { onClick() },
-        Modifier.size(width = 80.dp, height = 56.dp).semantics { contentDescription = t("Hang up") }.testTag("call-hangup"),
+        modifier.height(56.dp).semantics { contentDescription = t("Hang up") }.testTag("call-hangup"),
         shape = RoundedCornerShape(Radius.pill),
         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
     ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call_end) }
+}
+
+/**
+ * The extra call controls (#900): a Material 3 modal bottom sheet, its drag handle above the large actions (chat,
+ * invite, settings, flip camera) and the connection quality. A swipe down on it (or Back, or a tap on the scrim) closes
+ * it, and the call goes on.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun MoreControlsSheet(
+    snapshot: CallSnapshot,
+    signal: uniffi.morpheus_ffi.ConnectionSignal,
+    showPing: Boolean,
+    onSignal: () -> Unit,
+    flipCamera: Boolean,
+    onFlipCamera: () -> Unit,
+    onChat: () -> Unit,
+    onInvite: () -> Unit,
+    onSettings: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = state,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        dragHandle = null,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag("call-more-sheet")) {
+            Column(Modifier.fillMaxWidth().testTag("call-more-sheet-handle"), horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.BottomSheetDefaults.DragHandle()
+            }
+            Text(
+                t("More"),
+                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LargeAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", Modifier.weight(1f), onChat)
+                if (snapshot.phase == CallPhase.CONNECTED) {
+                    LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", Modifier.weight(1f), onInvite)
+                }
+                LargeAction(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", Modifier.weight(1f), onSettings)
+            }
+            if (flipCamera) {
+                LargeAction(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), onFlipCamera)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = Size.target),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SignalBars(signal, onSignal)
+                Text(t("Connection"), Modifier.padding(start = 8.dp).weight(1f), style = MaterialTheme.typography.bodyLarge)
+                if (showPing && signal.quality != "unknown") {
+                    Text(signal.tooltip, Modifier.testTag("call-signal-detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+/** A large action in the More sheet (#900): a Material 3 filled tonal pill with its icon over its label. */
+@Composable
+private fun LargeAction(@androidx.annotation.DrawableRes icon: Int, label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    androidx.compose.material3.FilledTonalButton(
+        onClick,
+        modifier.height(80.dp).semantics { contentDescription = label }.testTag(tag),
+        shape = RoundedCornerShape(Radius.pill),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            GlyphIcon(icon, size = 24.dp)
+            Text(label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 private const val SETTINGS_PANEL = "settings"
