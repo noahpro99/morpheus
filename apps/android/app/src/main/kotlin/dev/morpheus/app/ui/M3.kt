@@ -235,12 +235,13 @@ fun ListRow(
         headlineContent = { Text(headline, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null) },
         modifier = modifier
             .fillMaxWidth()
+            // The row's rounded shape before its click: the press ripple is clipped to the row's corners, not drawn square.
+            .settingsRow()
             .then(
                 if (onClick != null || onLongClick != null) {
                     Modifier.combinedClickable(enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick ?: {})
                 } else Modifier,
             )
-            .settingsRow()
             .testTag(tag),
         overlineContent = overline?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
         supportingContent = if (supporting == null && below == null) null else ({
@@ -260,7 +261,7 @@ fun ListRow(
 fun ChoiceRow(label: String, chosen: Boolean, tag: String, modifier: Modifier = Modifier, supporting: String? = null, onPick: () -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
-        modifier = modifier.fillMaxWidth().selectable(selected = chosen, role = Role.RadioButton, onClick = onPick).settingsRow().testTag(tag),
+        modifier = modifier.fillMaxWidth().settingsRow().selectable(selected = chosen, role = Role.RadioButton, onClick = onPick).testTag(tag),
         supportingContent = supporting?.let { { Text(it) } },
         leadingContent = { RadioButton(selected = chosen, onClick = null) },
         colors = rowColours(false, false),
@@ -272,7 +273,7 @@ fun ChoiceRow(label: String, chosen: Boolean, tag: String, modifier: Modifier = 
 fun ToggleRow(label: String, checked: Boolean, tag: String, modifier: Modifier = Modifier, supporting: String? = null, onToggle: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
-        modifier = modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onToggle).settingsRow().testTag(tag),
+        modifier = modifier.fillMaxWidth().settingsRow().toggleable(value = checked, role = Role.Switch, onValueChange = onToggle).testTag(tag),
         supportingContent = supporting?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null, colors = SwitchDefaults.colors()) },
         colors = rowColours(false, false),
@@ -362,7 +363,7 @@ fun SettingsMeter(
 fun CheckRow(label: String, checked: Boolean, tag: String, modifier: Modifier = Modifier, supporting: String? = null, leading: (@Composable () -> Unit)? = null, onToggle: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        modifier = modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox, onValueChange = onToggle).settingsRow().testTag(tag),
+        modifier = modifier.fillMaxWidth().settingsRow().toggleable(value = checked, role = Role.Checkbox, onValueChange = onToggle).testTag(tag),
         supportingContent = supporting?.let { { Text(it) } },
         leadingContent = leading,
         trailingContent = { Checkbox(checked = checked, onCheckedChange = null) },

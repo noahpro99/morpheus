@@ -1777,3 +1777,25 @@ fn settings_sliders_and_meters_are_grouped_rows_and_themes_are_tiles() {
     let theme = kotlin_source("ui/ThemeSettings.kt");
     assert!(theme.contains("SettingsGroup(t(\"Theme\"), \"theme\")") && theme.contains("SettingsTileGrid("), "the themes are tiles in the Theme group");
 }
+
+/// A settings row's press ripple follows its rounded corners (2026-12-13: a toggle's flash had square corners): in a row's modifier
+/// chain the shape (`.settingsRow()`, which clips to the row's corners) comes before the click (`toggleable`, `selectable`,
+/// `clickable`, `combinedClickable`), or the ripple is drawn outside the clip.
+#[test]
+fn settings_rows_clip_before_their_click() {
+    let mut found = Vec::new();
+    for (file, source) in kotlin_files() {
+        let code = code_only(&source);
+        for at in find_all(code.as_bytes(), ".settingsRow()") {
+            // The modifier chain this call sits in: back to the start of its statement (the `modifier =`/`Modifier` it grew from).
+            let start = code[..at].rfind("modifier").or_else(|| code[..at].rfind("Modifier")).unwrap_or(0);
+            let chain = &code[start..at];
+            for click in [".toggleable(", ".selectable(", ".clickable(", "combinedClickable("] {
+                if chain.contains(click) {
+                    found.push(format!("{file}:{}: {click} before .settingsRow(): the ripple isn't clipped to the row's corners", line_of(code.as_bytes(), at)));
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "settings rows click before their shape:\n{}", found.join("\n"));
+}
