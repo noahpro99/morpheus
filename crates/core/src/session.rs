@@ -154,20 +154,32 @@ impl Core {
     /// leave files open (#339).
     pub fn login_flows(&self, homeserver: String) -> CoreFuture<LoginFlows> {
         self.run(async move {
-            let client = tls_roots(Client::builder())
-                .server_name_or_homeserver_url(&homeserver)
-                .build()
-                .await?;
-            let types = client.matrix_auth().get_login_types().await?;
-            let mut flows = LoginFlows::default();
-            for flow in types.flows {
-                match flow {
-                    LoginType::Password(_) => flows.password = true,
-                    LoginType::Sso(_) => flows.sso = true,
-                    _ => {}
+            let probe = async {
+                let client = tls_roots(Client::builder())
+                    .server_name_or_homeserver_url(&homeserver)
+                    .build()
+                    .await?;
+                let types = client.matrix_auth().get_login_types().await?;
+                let mut flows = LoginFlows::default();
+                for flow in types.flows {
+                    match flow {
+                        LoginType::Password(_) => flows.password = true,
+                        LoginType::Sso(_) => flows.sso = true,
+                        _ => {}
+                    }
+                }
+                Ok(flows)
+            };
+            // The sign-in page keeps the username and password behind the answer (#812): a server that accepts the
+            // connection and never answers must not leave it without a way in. Give up, and let the page fall back
+            // to the password form as it does when the question fails.
+            match crate::rt::timeout(std::time::Duration::from_secs(15), probe).await {
+                Ok(answer) => answer,
+                Err(_) => {
+                    warn!(%homeserver, "the homeserver did not answer the login flows in time");
+                    Err(Error::Unanswered)
                 }
             }
-            Ok(flows)
         })
     }
 
