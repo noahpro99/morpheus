@@ -1289,10 +1289,12 @@ fn inbox_screen_is_bottom_first_with_clear_buttons_at_bottom() {
         "InboxScreen should have no top bar at the top of the screen"
     );
 
-    // The inbox list sits bottom-up: the shared `BottomFirstList` reversed (#868, from reverseLayout).
+    // The inbox list sits bottom-up: the shared `BottomFirstList` reversed (#868, from reverseLayout). It is drawn by `InboxList`,
+    // the same file's body the screen hands its data to.
+    let inbox_list = composable_body(&inbox_file, "InboxList");
     assert!(
-        inbox_screen.contains("reverse = true") && inbox_screen.contains("BottomFirstList("),
-        "InboxScreen should use the bottom-first list, reversed, to build up from the bottom (#868)"
+        inbox_list.contains("reverse = true") && inbox_list.contains("BottomFirstList(") && inbox_screen.contains("InboxList("),
+        "InboxScreen should use the bottom-first list, reversed, to build up from the bottom (#868): {inbox_list}"
     );
 
     // The clear/mark read action is present
@@ -1829,6 +1831,8 @@ fn settings_sliders_and_meters_are_grouped_rows_and_themes_are_tiles() {
     assert!(voice.contains("\"share-size\"") && voice.contains("\"share-fps\""), "Screen share quality is two groups, Resolution and Frame rate");
     let theme = kotlin_source("ui/ThemeSettings.kt");
     assert!(theme.contains("SettingsGroup(t(\"Theme\"), \"theme\")") && theme.contains("SettingsTileGrid("), "the themes are tiles in the Theme group");
+}
+
 /// What makes a body bottom-first: the shared scaffold (`BottomFirst` for forms, `BottomFirstList` for choices), or the bottom-first
 /// quick finder a picker hosts.
 const BOTTOM_FIRST_MARKERS: &[&str] = &["BottomFirst(", "BottomFirstList(", "QuickFind("];
@@ -1923,13 +1927,23 @@ fn every_android_page_picker_and_form_is_bottom_first() {
         ("ui/SignIn.kt", "SignInScreen"),
     ];
     for (file, name) in screens {
-        let body = composable_body(&kotlin_source(*file), *name);
+        let source = kotlin_source(*file);
+        let body = composable_body(&source, *name);
         let exempt = BOTTOM_FIRST_EXEMPT.iter().any(|(f, n, _)| f == file && n == name);
         if exempt {
             continue;
         }
+        // A screen may hand its body to a helper in the same file (the inbox's list): it is bottom-first when that helper is.
+        let delegated = source.split("\n@Composable").any(|chunk| {
+            let Some(at) = chunk.find("fun ") else { return false };
+            let helper: String = chunk[at + 4..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            !helper.is_empty()
+                && helper != *name
+                && body.contains(&format!("{helper}("))
+                && BOTTOM_FIRST_MARKERS.iter().any(|m| chunk.contains(*m))
+        });
         assert!(
-            BOTTOM_FIRST_MARKERS.iter().any(|m| body.contains(*m)),
+            delegated || BOTTOM_FIRST_MARKERS.iter().any(|m| body.contains(*m)),
             "{file}: {name} is a page, picker or form and must use the shared bottom-first scaffold (#868), or be in BOTTOM_FIRST_EXEMPT with a reason: {body}"
         );
     }
