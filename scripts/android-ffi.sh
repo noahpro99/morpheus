@@ -26,6 +26,9 @@ mkdir -p "$out/jniLibs" "$out/kotlin"
 first=""
 # The test hooks (hold the sync back) are for the builds the tests drive (the debug bridge calls them), never the shipped release.
 hooks=(); [ "$profile" = release ] || hooks=(--features test-hooks)
+# The target dir: cargo's own (target/), or CARGO_TARGET_DIR when the caller shares one across checkouts (a lane's, so the
+# dependencies are built once per lane, not once per worktree).
+tgt=${CARGO_TARGET_DIR:-target}
 strip=${ANDROID_NDK_HOME:+$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip}
 for abi in ${abis//,/ }; do
     case "$abi" in
@@ -35,7 +38,7 @@ for abi in ${abis//,/ }; do
     esac
     cargo build -p morpheus-ffi --target "$triple" --profile "$profile" "${hooks[@]}"
     mkdir -p "$out/jniLibs/$abi"
-    lib="target/$triple/$profile_dir/libmorpheus_ffi.so"
+    lib="$tgt/$triple/$profile_dir/libmorpheus_ffi.so"
     if [ "$profile" = android-dev ] && [ -x "$strip" ]; then
         # The symbol table (56 MB of 186) is only for backtraces; the library in jniLibs does without. The unstripped one
         # in target/ stays: UniFFI's metadata (the bindings below) is read from its symbols.
@@ -63,7 +66,7 @@ CARGO_TARGET_DIR=$bindgen_dir cargo build -q --manifest-path tools/uniffi-bindge
 mkdir -p "$out/libs"
 case "$first" in *x86_64-linux-android*) flavour=android-x64 ;; *) flavour=android-arm64 ;; esac
 # It sits in the download folder of the build script of this profile (a search of all of target/ took 20 s).
-jar=$(ls -t "target/$profile_dir"/build/*/out/livekit_webrtc/livekit/"$flavour"-release-webrtc*/*/libwebrtc.jar 2>/dev/null | head -n 1 || true)
-[ -n "$jar" ] || jar=$(find "target/$profile_dir" -name libwebrtc.jar -path "*/$flavour-release-webrtc*" -printf "%T@ %p\n" 2>/dev/null | sort -rn | head -n 1 | cut -d" " -f2- || true)
+jar=$(ls -t "$tgt/$profile_dir"/build/*/out/livekit_webrtc/livekit/"$flavour"-release-webrtc*/*/libwebrtc.jar 2>/dev/null | head -n 1 || true)
+[ -n "$jar" ] || jar=$(find "$tgt/$profile_dir" -name libwebrtc.jar -path "*/$flavour-release-webrtc*" -printf "%T@ %p\n" 2>/dev/null | sort -rn | head -n 1 | cut -d" " -f2- || true)
 [ -n "$jar" ] || { echo "libwebrtc.jar was not built" >&2; exit 1; }
 cp "$jar" "$out/libs/libwebrtc.jar"
