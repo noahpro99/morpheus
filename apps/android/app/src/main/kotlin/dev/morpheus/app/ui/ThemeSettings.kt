@@ -118,20 +118,15 @@ private fun CustomThemeDialog(app: AppModel, t: (String) -> String, look: Appear
     // What would be used: the previewed code's look, else the typed colour on the theme in use.
     val typed = remember(colour) { if (colour.isBlank()) null else try { uniffi.morpheus_ffi.lookSwatch(look.theme, colour).let { ThemeLook(look.theme, colour.trim().trimStart('#')) } } catch (_: Exception) { null } }
     val pending = if (colour.isNotBlank()) typed else fromCode
-    val swatch = remember(pending, look) { try { uniffi.morpheus_ffi.lookSwatch(pending?.theme ?: look.theme, pending?.colour ?: look.colour) } catch (_: Exception) { null } }
     ConfirmDialog(
-        title = t("Custom theme"), confirm = t("Use"), confirmTag = "colour-apply", confirmEnabled = pending != null,
+        title = t("Custom theme"), confirm = t("Apply"), confirmTag = "colour-apply", confirmEnabled = pending != null,
         dismiss = t("Close"),
-        onConfirm = { pending?.let { p -> attempt { MaterialYou.set(context, false); app.useAppearance(app.morpheus.useThemeLook(p.theme, p.colour)); p.colour?.let { app.morpheus.noteRecentColour(it) }; version++; changed(); colour = ""; fromCode = null } } },
+        onConfirm = { pending?.let { p -> attempt { MaterialYou.set(context, false); app.useAppearance(app.morpheus.useThemeLook(p.theme, p.colour)); p.colour?.let { app.morpheus.noteRecentColour(it) }; version++; changed(); colour = p.colour.orEmpty(); fromCode = null } } },
         onDismiss = close,
         content = {
             val panelScroll = androidx.compose.foundation.rememberScrollState()
             Column(Modifier.stretch(panelScroll).heightIn(max = 640.dp).verticalScroll(panelScroll).testTag("custom-theme"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Row(Modifier.fillMaxWidth().height(48.dp).testTag("theme-preview").semantics { stateDescription = "#" + String.format("%06x", (swatch?.chat ?: 0u).toInt() and 0xFFFFFF) }) {
-                    Surface(Modifier.weight(1f).fillMaxSize(), color = argb(swatch?.sidebar ?: 0u)) {}
-                    Surface(Modifier.weight(2f).fillMaxSize(), color = argb(swatch?.chat ?: 0u)) {}
-                }
-                ColourPicker(app.morpheus, colour, { colour = it; fromCode = null }, if (look.colour != null) "${t("Custom colour")} #${look.colour}" else t("Custom colour"), refreshKey = version, showPreview = false, showUse = false) {}
+                ColourPicker(app.morpheus, colour, { colour = it; fromCode = null }, if (look.colour != null) "${t("Custom colour")} #${look.colour}" else t("Custom colour"), refreshKey = version)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     SettingsTextField(code, { code = it }, t("Paste a theme code."), "code-input", Modifier.weight(1f), gutter = false)
                     SettingsButton(t("Preview"), "code-preview", { attempt { fromCode = app.morpheus.themeLookOfCode(code); colour = "" } }, kind = SettingsButtonKind.Text, enabled = code.isNotBlank(), gutter = false)

@@ -24,6 +24,11 @@ pub struct ThemePreview {
     pub muted: u32,
     pub accent: u32,
     pub accent_solid: u32,
+    /// The generated Material 3 scheme's own swatches (#903): the seed's primary, secondary and tertiary, and the surface.
+    pub primary: u32,
+    pub secondary: u32,
+    pub tertiary: u32,
+    pub surface: u32,
 }
 
 /// The sliders' positions for a colour typed as `#rgb` or `#rrggbb`; `None` when it is not one.
@@ -46,6 +51,7 @@ pub fn colour_from_hsv(h: f32, s: f32, v: f32) -> String {
 pub fn theme_preview(text: String) -> Option<ThemePreview> {
     parse_hex(&text).map(|c| {
         let p = derive(c);
+        let m = p.material();
         ThemePreview {
             rail: p.bg_rail,
             sidebar: p.bg_sidebar,
@@ -55,6 +61,10 @@ pub fn theme_preview(text: String) -> Option<ThemePreview> {
             muted: p.text_muted,
             accent: p.accent,
             accent_solid: p.accent_solid,
+            primary: m.primary,
+            secondary: m.secondary,
+            tertiary: m.tertiary,
+            surface: m.surface,
         }
     })
 }
