@@ -115,26 +115,31 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
         // #863: the bottom-most thing (the verify banner, or the lists) takes the navigation bar's room, so its own background
         // runs under the bar while its content stays above it.
         val verifyBanner = verifyBannerShown(model)
+        // After an update: the new version's patch notes, once (#578). The offer of a newer version comes under it (#670).
+        val whatsNew by model.whatsNew.collectAsState()
+        val offer by model.update.collectAsState()
+        var updateDismissed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        // The push setup sheet is a modal over the lists too (#685, #897).
+        var pushSheetOpen by remember { mutableStateOf(false) }
         // The status bar's room is taken here, once, for every banner and list below it. The page's surface shows in it, over the rail too (#884):
         // the rail starts below the bar with its own rounded top.
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // Background notifications need a push app; warn once it is missing (#685).
+            // Background notifications need a push app; warn once it is missing (#685). It sits at the bottom (#897), above the list bar.
             androidx.compose.runtime.LaunchedEffect(Unit) { model.refreshPushSetup() }
-            PushSetupBanner(model)
-            ListsPane(model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth(), navInset = !verifyBanner)
+            ListsPane(
+                model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth(),
+                navInset = !verifyBanner,
+                bottomBanner = { PushSetupBanner(model, pushSheetOpen) { pushSheetOpen = it } },
+            )
             SecurityBanner(model)
         }
         }
         if (tab != Tab.Profile) SwipeHint(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp, start = Space.lg, end = Space.lg))
-        // After an update: the new version's patch notes, once (#578).
-        val whatsNew by model.whatsNew.collectAsState()
+        // What is over the lists: the patch notes, then the offer of a newer version.
         whatsNew?.let { notes ->
             WhatsNewSheet(notes, onDismiss = { model.whatsNewSeen() })
         }
-        // Offer a newer version if available (#670).
-        val offer by model.update.collectAsState()
-        var updateDismissed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         if (offer != null && !updateDismissed && whatsNew == null) {
             val context = androidx.compose.ui.platform.LocalContext.current
             val manager = remember { context.installedUpdateManager() }
@@ -270,9 +275,14 @@ fun WhatsNewSheet(notes: uniffi.morpheus_ffi.WhatsNew, onDismiss: () -> Unit) {
  * the finger, a swipe past a tenth of the width (or a quick flick) commits (to the other list, or on to the last chat; which direction does what is in
  * view-model list_swipes), a shorter one springs back, and a tap on the bar slides them the same way (#459). While they are at rest only
  * the one shown is composed. The lists scroll vertically, so this takes only sideways drags. You is not one of the pages.
+ *
+ * `bottomBanner` sits above the shared list bar (the push-setup warning, #897).
  */
 @Composable
-private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenRoom: (RoomItem) -> Unit, modifier: Modifier, navInset: Boolean = true) {
+private fun ListsPane(
+    model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenRoom: (RoomItem) -> Unit, modifier: Modifier,
+    navInset: Boolean = true, bottomBanner: @Composable () -> Unit = {},
+) {
     val slide = model.slide
     // 0 is the DMs, 1 is Servers, and between is a slide.
     val place = remember { androidx.compose.animation.core.Animatable(if (tab == Tab.Dms) 0f else 1f) }
@@ -384,6 +394,8 @@ private fun ListsPane(model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenR
                 if (at < 1f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset((-at * width).toInt(), 0) }.testTag("dms-pane").then(if (tab == Tab.Profile) Modifier.clearAndSetSemantics { } else Modifier).onGloballyPositioned { dev.morpheus.app.AppState.slide(2, it.positionInWindow().x) }) { DmsPane(model, onOpenRoom, withBar = false) }
                 if (at > 0f) Box(Modifier.fillMaxSize().offset { androidx.compose.ui.unit.IntOffset(((1f - at) * width).toInt(), 0) }.testTag("servers-pane").onGloballyPositioned { dev.morpheus.app.AppState.slide(3, it.positionInWindow().x) }) { ServersPane(model, onOpenRoom, withBar = false) }
             }
+            // #897: the push-setup warning sits at the bottom of the lists, above their bar (near the thumb), not at the top.
+            bottomBanner()
             SharedListBar(model, at)
         }
     }
@@ -889,11 +901,10 @@ private fun SecurityBanner(model: AppModel) {
 /** Background notifications are off (#685): no push app is installed. Noticeable; a tap opens the setup sheet. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun PushSetupBanner(model: AppModel) {
+private fun PushSetupBanner(model: AppModel, sheetOpen: Boolean, onSheetOpen: (Boolean) -> Unit) {
     val needsSetup by model.needsPushSetup.collectAsState()
     val hidden by dev.morpheus.app.AppState.pushSetupHidden.collectAsState()
     if (!needsSetup || hidden) return
-    var sheetOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     androidx.compose.material3.Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = Space.md, vertical = Space.xs).testTag("push-setup-warning"),
         shape = RoundedCornerShape(Radius.lg),
@@ -908,9 +919,9 @@ private fun PushSetupBanner(model: AppModel) {
             selected = true,
             leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_notifications_off, tint = Identity.Warn) },
             trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
-        ) { sheetOpen = true }
+        ) { onSheetOpen(true) }
     }
-    if (sheetOpen) PushSetupSheet(model = model, onDismiss = { sheetOpen = false; model.refreshPushSetup() })
+    if (sheetOpen) PushSetupSheet(model = model, onDismiss = { onSheetOpen(false); model.refreshPushSetup() })
 }
 
 /** An invitation: who asked, to what, and the two answers. */
