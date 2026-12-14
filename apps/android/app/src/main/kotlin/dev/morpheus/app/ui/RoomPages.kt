@@ -99,8 +99,10 @@ fun RoomPageHost(app: AppModel) {
 }
 
 @Composable
+@Suppress("UNUSED_PARAMETER") // the title is the name the page was opened by (its sheet item); a page has no title bar (#896)
 internal fun PageFrame(app: AppModel, title: String, tag: String, content: @Composable () -> Unit) {
-    ScreenScaffold(tag, { TopBar(t(title)) }) { inner ->
+    // No title bar (#896): the page opens on its content, the sheet item that opened it having named it (the Settings pages' way).
+    ScreenScaffold(tag, {}) { inner ->
         // Every page rests its content at the bottom, near the thumb (#868, from the settings page #612 and the short form #697):
         // a short page sits low with room above it, and a long one scrolls from its end.
         BottomFirst("page-list", Modifier.padding(inner).padding(Space.lg)) { content() }

@@ -62,9 +62,7 @@ const EMOJI_ALLOWED: &[(&str, &str, &str)] = &[
 /// Where a back-looking icon or label is right: (file, the text, why). A back button is never right; this is for the icon used as
 /// something else (a calendar's previous month, a carousel).
 const BACK_ALLOWED: &[(&str, &str, &str)] = &[
-    ("ui/Components.kt", "navigationIcon", "TopBar optional navigation icon slot (#724)"),
-    ("ui/RoomScreen.kt", "navigationIcon", "thread top bar back navigation icon button (#724)"),
-    ("ui/RoomScreen.kt", "ic_ms_arrow_back", "thread top bar back navigation icon (#724)"),
+    ("ui/Components.kt", "navigationIcon", "TopBar's optional navigation icon slot (#724): the shared bar the screenshot previews draw, no screen calls it (#896)"),
 ];
 
 /// What marks a back button in the source.
@@ -1690,35 +1688,70 @@ fn settings_pages_are_made_of_the_shared_settings_blocks() {
 /// What a title bar is on the phone: the shared `TopBar` or any Material 3 top app bar, and the tags a bar's title carries.
 const TITLE_BARS: &[&str] = &["TopBar(", "TopAppBar(", "CenterAlignedTopAppBar(", "MediumTopAppBar(", "LargeTopAppBar(", "titleTag"];
 
-/// #878: no settings page has a title bar. A page opens on its first section, whose header names it (`SettingsGroup(title, ..)`,
-/// `SettingsTitle`); nothing is drawn across the top of the screen, and nothing is tagged as a page title (a test reads the page,
-/// not a bar). A room's own settings sections are the room's, not Settings pages.
+/// #896: the files that may draw a title bar, and why. Every other Android screen opens on its content.
+const TITLE_BAR_ALLOWED: &[(&str, &str)] = &[
+    ("ui/Components.kt", "the shared TopBar itself: the one place a bar is drawn, for the screenshot previews in src/test; no app screen calls it"),
+    ("ui/CallScreen.kt", "a call's own media chrome, not a page: #896 leaves the call screen's media UI alone"),
+];
+
+/// The top-level argument spans of the call whose `(` is at `open`: `(start, end)` inside each argument.
+fn top_level_args(shape: &[u8], open: usize) -> Vec<(usize, usize)> {
+    let end = close_paren(shape, open);
+    let mut spans = Vec::new();
+    let mut depth = 0i32;
+    let mut start = open + 1;
+    for (i, &c) in shape.iter().enumerate().take(end.saturating_sub(1)).skip(open + 1) {
+        match c {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            b',' if depth == 0 => {
+                spans.push((start, i));
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    spans.push((start, end.saturating_sub(1)));
+    spans
+}
+
+/// #896: no Android screen has a title bar. A screen opens on its content (bottom-first, #868); if it needs its name, that name is the
+/// first section header inside the content (`SmallHeading`, `SettingsGroup(title, ..)`, `SettingsTitle`), never a bar across the top
+/// and never words in the screen's top slot. Back is the system gesture, so the bar's navigation icon goes with it (#481). #878 did
+/// this for the Settings pages; this is every screen, with [`TITLE_BAR_ALLOWED`] for the ones still to move.
 #[test]
-fn settings_pages_have_no_title_bar() {
+fn screens_have_no_title_bar() {
     let mut found = Vec::new();
-    for file in SETTINGS_PAGE_FILES.iter().chain(SETTINGS_SUBPAGE_FILES) {
-        if *file == "ui/RoomSettingsSections.kt" {
+    for (file, text) in kotlin_files() {
+        if TITLE_BAR_ALLOWED.iter().any(|(f, _)| *f == file) {
             continue;
         }
-        let source = kotlin_source(file);
-        let code = code_only(&source);
+        let (code, shape) = lex(&text);
+        let code_s = String::from_utf8_lossy(&code).into_owned();
         for bar in TITLE_BARS {
-            for at in find_all(code.as_bytes(), bar) {
+            for at in find_all(&code, bar) {
                 // A declaration (`fun TopBar(`) is the component itself, and a longer name ending the same way is another call.
-                if code[..at].trim_end().ends_with("fun") || (at > 0 && is_ident(code.as_bytes()[at - 1])) {
+                if code_s[..at].trim_end().ends_with("fun") || (at > 0 && is_ident(code[at - 1])) {
                     continue;
                 }
-                found.push(format!("{file}:{}: {bar} on a settings page: a page has no title bar, its first section's header names it", line_of(code.as_bytes(), at)));
+                found.push(format!("{file}:{}: {bar} on a screen: a screen has no title bar, its first section's header names it", line_of(&code, at)));
             }
         }
-        for (n, line) in source.lines().enumerate() {
-            let code_line = line.split("//").next().unwrap_or("");
-            if code_line.contains("-title\"") || code_line.contains("-title\\\"") {
-                found.push(format!("{file}:{}: a settings page tags a title ({}): a page has no title bar", n + 1, line.trim()));
+        // A screen's top slot holds its controls (a search field), never words: a title hand-drawn there instead of a bar is no better.
+        for at in find_all(&code, "ScreenScaffold(") {
+            if code_s[..at].trim_end().ends_with("fun") {
+                continue;
+            }
+            let open = at + "ScreenScaffold".len();
+            let Some((start, end)) = top_level_args(&shape, open).into_iter().nth(1) else { continue };
+            let top = String::from_utf8_lossy(&code[start..end]).into_owned();
+            let words = top.contains("Text(") || top.contains("titleTag") || top.contains("-title\"") || top.contains("titleStyle");
+            if words {
+                found.push(format!("{file}:{}: a screen draws words in its top slot: {}", line_of(&code, at), top.trim()));
             }
         }
     }
-    assert!(found.is_empty(), "settings pages have a title bar (#878):\n{}", found.join("\n"));
+    assert!(found.is_empty(), "Android screens have a title bar (#896):\n{}", found.join("\n"));
 }
 
 /// Settings text fields that are still inline on their page (their file, their test tag): the debt this rule stops growing. Each moves

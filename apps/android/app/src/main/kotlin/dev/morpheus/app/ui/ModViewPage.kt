@@ -51,9 +51,11 @@ fun ModViewPage(app: AppModel, page: PageRequest) {
             busy = false
         }
     }
-    ScreenScaffold("page-mod-view", { TopBar(t("Mod view")) }) { inner ->
+    // No title bar (#896): the page opens on its content, and its name is the first section header inside it.
+    ScreenScaffold("page-mod-view", {}) { inner ->
     val modList = androidx.compose.foundation.lazy.rememberLazyListState()
     BottomFirstList("mod-list", modList, Modifier.padding(inner).padding(Space.lg)) {
+        item { SmallHeading(t("Mod view"), Modifier.padding(bottom = Space.sm)) }
         item {
         Text(userId, Modifier.testTag("mod-user"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth().testTag("mod-reason"), singleLine = true, label = { Text(t("Reason (optional)")) })

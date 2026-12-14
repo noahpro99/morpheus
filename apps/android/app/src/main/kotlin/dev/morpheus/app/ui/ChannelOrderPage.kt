@@ -56,10 +56,12 @@ fun ChannelOrderPage(app: AppModel, page: PageRequest) {
             } catch (e: Exception) { error = e.sentence() }
         }
     }
-    ScreenScaffold("page-channel-order", { TopBar(t("Reorder channels")) }) { inner ->
+    // No title bar (#896): the page opens on its content, and its name is the first section header inside it.
+    ScreenScaffold("page-channel-order", {}) { inner ->
         val shown = layout
         val orderList = androidx.compose.foundation.lazy.rememberLazyListState()
         BottomFirstList("channel-order-list", orderList, Modifier.padding(inner), spacing = 0.dp) {
+            item { SmallHeading(t("Reorder channels"), Modifier.padding(Space.lg)) }
             if (shown != null && !shown.canEdit) item { Text(t("Only people who may change this server's channels can reorder them."), Modifier.padding(Space.lg).testTag("channel-order-note"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
             error?.let { item { Text(it, Modifier.padding(Space.lg).testTag("page-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) } }
             items(shown?.places.orEmpty(), key = { it.id }) { place ->
