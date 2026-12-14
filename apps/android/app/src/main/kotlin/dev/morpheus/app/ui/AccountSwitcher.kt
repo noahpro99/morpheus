@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,30 +87,39 @@ fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
             Text(t("Accounts"), Modifier.padding(horizontal = Space.lg, vertical = Space.sm), style = MaterialTheme.typography.titleMedium)
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
             LazyColumn(Modifier.stretch(list).fillMaxWidth().testTag("account-list"), state = list) {
-                items(accounts, key = { it.key }) { account ->
-                    val look = AccountLooks.read(context, account.userId)
-                    // The saved name until it is known: the ID's local part.
-                    val name = (if (account.active) own?.name else null) ?: look?.name ?: account.userId.removePrefix("@").substringBefore(':')
-                    val picture = (if (account.active) ownKey else null) ?: look?.avatarKey
-                    val fill = (if (account.active) MaterialTheme.colorScheme.primary else look?.accent?.let { Color(it) })
-                    val ink = fill?.let { onColour(it) } ?: MaterialTheme.colorScheme.onSurface
-                    SurfaceRow(
-                        Modifier.fillMaxWidth().heightIn(min = 72.dp)
-                            // One stop for TalkBack ("alice, @alice:localhost, selected"): a selectable row, the current account selected.
-                            .selectable(selected = account.active, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(account) })
-                            .padding(horizontal = Space.lg, vertical = Space.sm)
-                            .testTag("account-row-${account.userId}"),
-                        color = fill ?: Color.Transparent,
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Space.lg),
-                        fill = false,
-                    ) {
-                        Avatar(if (account.active) own?.avatar else null, name, Size.avatar, key = picture, userId = account.userId)
-                        Column(Modifier.weight(1f)) {
-                            Text(name, color = ink, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            Text(account.userId, color = ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                // The accounts are one Material 3 group (#911): the current account's highlight is the group's row, rounded to
+                // its place by the shared settings-row shape (concentric with the group), not a square fill.
+                item(key = "accounts") {
+                    SettingsGroup(null, "accounts") {
+                        for (account in accounts) {
+                            val look = AccountLooks.read(context, account.userId)
+                            // The saved name until it is known: the ID's local part.
+                            val name = (if (account.active) own?.name else null) ?: look?.name ?: account.userId.removePrefix("@").substringBefore(':')
+                            val picture = (if (account.active) ownKey else null) ?: look?.avatarKey
+                            val fill = (if (account.active) MaterialTheme.colorScheme.primary else look?.accent?.let { Color(it) })
+                            val ink = fill?.let { onColour(it) } ?: MaterialTheme.colorScheme.onSurface
+                            SurfaceRow(
+                                Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                                    // The row's rounded shape comes from its place in the group; the fill is clipped to it, and the
+                                    // content keeps the row's padding (the padding is inside the surface, not around it).
+                                    .settingsRow()
+                                    // One stop for TalkBack ("alice, @alice:localhost, selected"): a selectable row, the current account selected.
+                                    .selectable(selected = account.active, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = { pick(account) })
+                                    .testTag("account-row-${account.userId}"),
+                                color = fill ?: MaterialTheme.colorScheme.surfaceContainer,
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Space.lg),
+                                fill = false,
+                                contentModifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
+                            ) {
+                                Avatar(if (account.active) own?.avatar else null, name, Size.avatar, key = picture, userId = account.userId)
+                                Column(Modifier.weight(1f)) {
+                                    Text(name, color = ink, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    Text(account.userId, color = ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                }
+                                if (account.active) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, tint = ink)
+                            }
                         }
-                        if (account.active) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, tint = ink)
                     }
                 }
             }

@@ -340,9 +340,9 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2),
         ) {
             // Ordered for the thumb (#902): in this reversed list the first item is the bottom row, so the profile row
-            // (a tap edits the profile) is first, just above the search bar; then an update when there is one, then the
-            // pages from Appearance (the most used) up to Help & Feedback, then Switch account, and at the top, far
-            // from the hand, Sign out in a group of its own (danger).
+            // (a tap edits the profile) is first, just above the search bar, with Switch account under it in the same
+            // group (#911); then an update when there is one, then the pages from Appearance (the most used) up to Help
+            // & Feedback, and at the top, far from the hand, Sign out in a group of its own (danger).
             item(key = "settings-home-profile") { HomeProfile(app, t) }
             item(key = "settings-home-update") {
                 val offer by app.update.collectAsState()
@@ -369,11 +369,6 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
                 }
                 }
             }
-            item(key = "settings-home-account") {
-                SettingsGroup(null, "home-account") {
-                    ListRow(t("Switch account"), "account-switch", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more) }) { app.openAccountSwitcher() }
-                }
-            }
             item(key = "settings-home-signout") {
                 SettingsGroup(null, "home-signout") {
                     ListRow(t("Sign out"), "sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }) { app.askSignOut() }
@@ -381,7 +376,7 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
             }
         }
         }
-        ListSearchBar(app, t("Search settings"), onOpen = { app.openSettingsSearch() })
+        ListSearchBar(app, t("Search settings"), onOpen = { app.openSettingsSearch() }, bell = false)
     }
 }
 
@@ -392,7 +387,7 @@ private fun glyphDrawable(name: String): Int? {
     return symbolDrawable(context, name)
 }
 
-/** The profile at the top of Settings (#878): the picture, the name over the account, and the presence with the status message. A tap edits the profile (My Account: picture, name, status). */
+/** The profile at the foot of Settings home (#878, #902): the picture, the name over the account, and the presence with the status message. A tap edits the profile (My Account: picture, name, status). Under it, in the same group, Switch account (#911). */
 @Composable
 private fun HomeProfile(app: AppModel, t: (String) -> String) {
     val account = app.morpheus.account()
@@ -423,5 +418,8 @@ private fun HomeProfile(app: AppModel, t: (String) -> String) {
                 }
             },
         )
+        // #911: Switch account is the profile group's own last row, so the account you switch from stays at the bottom, by
+        // the thumb, in the same Material 3 group as the profile.
+        ListRow(t("Switch account"), "account-switch", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more) }) { app.openAccountSwitcher() }
     }
 }

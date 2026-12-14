@@ -39,10 +39,11 @@ import uniffi.morpheus_ffi.ScopeKind
 /**
  * The search bar at the foot of a list (#500): a Material 3 search bar that IS the quick switcher, so a tap on it opens the switcher over every
  * room, DM, server and command, not a filter of this list. Its hint names where you are ("Search DMs", "Search <server>"). On its right the bell
- * (the inbox) and `extra`: your picture on the DMs, the server's icon on Servers.
+ * (the inbox) and `extra`: your picture on the DMs, the server's icon on Servers. `bell = false` leaves the right end empty: the settings search
+ * pill holds only the search icon and its hint (#911).
  */
 @Composable
-fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, onOpen: () -> Unit = { model.openSwitcher() }, extra: (@Composable () -> Unit)? = null) {
+fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, onOpen: () -> Unit = { model.openSwitcher() }, bell: Boolean = true, extra: (@Composable () -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     val muted = ComposerColours.hint(scheme)
     // A pill that is not a text field: a text field takes the focus when a window over it closes (a sheet, a page) and would open the
@@ -66,8 +67,8 @@ fun ListSearchBar(model: AppModel, hint: String, modifier: Modifier = Modifier, 
         androidx.compose.animation.Crossfade(hint, Modifier.weight(1f).padding(start = Space.md), label = "bar-hint") { shown ->
             Text(shown, color = muted, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Bell(model)
+        if (bell || extra != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+            if (bell) Bell(model)
             extra?.invoke()
         }
     }
