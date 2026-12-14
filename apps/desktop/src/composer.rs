@@ -1278,8 +1278,8 @@ impl Composer {
                             .into_any_element(),
                     })
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let text = composer::with_emoji(&this.draft(cx), &format!(":{code}:"));
-                        this.set_draft(&text, cx);
+                        let text = format!(":{code}:");
+                        this.input.update(cx, |input, cx| input.type_at_caret(&text, cx));
                         this.emoji_open = false;
                         this.pending_focus = true;
                         cx.notify();
@@ -1302,8 +1302,7 @@ impl Composer {
                     .hover(|s| s.bg(rgba(theme::bg_hover())))
                     .child(glyph)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let text = composer::with_emoji(&this.draft(cx), glyph);
-                        this.set_draft(&text, cx);
+                        this.input.update(cx, |input, cx| input.type_at_caret(glyph, cx));
                         this.emoji_open = false;
                         this.pending_focus = true;
                         cx.notify();

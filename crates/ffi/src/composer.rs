@@ -120,12 +120,6 @@ impl Morpheus {
     }
 }
 
-/// The draft with `glyph` added after it.
-#[uniffi::export]
-pub fn with_emoji(draft: String, glyph: String) -> String {
-    composer::with_emoji(&draft, &glyph)
-}
-
 impl RoomTimeline {
     /// The custom emoji in reach in this room: the person's own pack and the
     /// packs of their rooms.

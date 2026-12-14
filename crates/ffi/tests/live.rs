@@ -7,7 +7,7 @@
 use std::{sync::Arc, time::Duration};
 
 use morpheus_ffi::{
-    FileKind, MessageBody, MessageItem, Morpheus, ScopeKind, SuggestionKind, emoji_sections, with_emoji, MemberRow, TypingListener, Sidebar, SidebarListener, SyncListener, TimelineListener,
+    FileKind, MessageBody, MessageItem, Morpheus, ScopeKind, SuggestionKind, emoji_sections, MemberRow, TypingListener, Sidebar, SidebarListener, SyncListener, TimelineListener,
     TimelineRow,
 };
 use tokio::{sync::mpsc, time::timeout};
@@ -380,7 +380,6 @@ async fn the_composer_suggests_members_emoji_and_custom_emoji_and_sends_the_pict
     assert!(emoji_sections(String::new()).len() > 3);
     let hearts = emoji_sections("heart".into());
     assert!(hearts.iter().all(|s| !s.cells.is_empty()) && !hearts.is_empty());
-    assert_eq!(with_emoji("hi".into(), "😀".into()), "hi 😀 ");
 
     // The custom emoji is found by code, listed in the panel with a picture, and sent as one.
     let mut custom = Vec::new();

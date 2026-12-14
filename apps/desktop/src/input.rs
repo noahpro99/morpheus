@@ -316,6 +316,25 @@ impl TextInput {
         cx.notify();
     }
 
+    /// Puts `text` in at the caret as if it had been typed: a selection is replaced, the caret
+    /// ends right after it and the owner hears `Changed` (the emoji panel's pick, #916).
+    pub fn type_at_caret(&mut self, text: &str, cx: &mut Context<Self>) {
+        let before = self.buf.clone();
+        let was = self.buf.text().to_owned();
+        self.insert_text(text);
+        self.goal_x = None;
+        if self.vim_on() {
+            self.vim.settle(&mut self.buf);
+        }
+        cx.notify();
+        if self.buf.text() != was {
+            if !self.password {
+                self.vim.history.record(&before);
+            }
+            cx.emit(Changed);
+        }
+    }
+
     pub fn set_placeholder(&mut self, text: &str, cx: &mut Context<Self>) {
         if self.placeholder.as_ref() != text || self.placeholder_icon.is_some() {
             self.placeholder = text.to_owned().into();

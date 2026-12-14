@@ -71,7 +71,7 @@ pub use auth::desktop_login_check_code;
 pub use bridges::{BridgeBot, BridgeHandle, BridgeListener, BridgePhase, BridgeSnapshot};
 pub use calls::{CallCard, CallHandle, CallListener, CallListing, CallPerson, CallPhase, CallSnapshot, CameraDriver, CardKind, VideoFrame, call_camera_frame, call_screen_frame, call_set_camera_driver, call_set_screen_driver, ScreenDriver, call_timer, call_use_test_tone};
 pub use error::FfiError;
-pub use composer::{CustomEmojiItem, CustomEmojiSection, EmojiSection, SuggestionItem, SuggestionKind, emoji_sections, with_emoji};
+pub use composer::{CustomEmojiItem, CustomEmojiSection, EmojiSection, SuggestionItem, SuggestionKind, emoji_sections};
 pub use media::MediaHandle;
 pub use settings::{Appearance, LanguageChoice, MaterialItem, NotifyDefaults, PaletteItem, SettingHit, SettingsGroup, ThemeChoice, search_settings, settings_groups};
 pub use room_info::{PreviewCard, PreviewSettings, HitItem, MemberItem, MemberRow, ProfileCard, TypingListener};

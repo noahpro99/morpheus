@@ -341,6 +341,23 @@ mod tests {
     }
 
     #[test]
+    fn an_emoji_goes_in_alone_at_the_caret_with_the_caret_after_it() {
+        // #916: the emoji panel's pick is exactly the emoji, no space before it or after it, at the caret.
+        let mut b = TextBuffer::new("go");
+        b.move_to(2, false);
+        b.insert("🚀");
+        assert_eq!(b.text(), "go🚀");
+        assert_eq!(b.head(), 6);
+        b.insert("😀");
+        assert_eq!(b.text(), "go🚀😀");
+        assert_eq!(b.head(), 10);
+        b.select_range(2..6);
+        b.insert("👍");
+        assert_eq!(b.text(), "go👍😀");
+        assert_eq!(b.head(), 6);
+    }
+
+    #[test]
     fn deleting_works_by_character_and_by_word() {
         let mut b = TextBuffer::new("one two three");
         assert!(b.backspace(false));
