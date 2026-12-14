@@ -563,6 +563,7 @@ class VerticalScrollWatch : androidx.compose.ui.input.nestedscroll.NestedScrollC
  */
 suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSidewaysDrags(
     watch: VerticalScrollWatch,
+    onTouch: () -> Unit = { },
     onDragStart: (androidx.compose.ui.geometry.Offset) -> Unit = { },
     onDragEnd: () -> Unit = { },
     onDragCancel: () -> Unit = { },
@@ -570,6 +571,8 @@ suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectSidewaysDr
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        // Every touch on the lists (a tap too) says so, so an idle hint can start its wait over (#898); nothing is consumed.
+        onTouch()
         if (SwipeTouch.protectsTextGesture(down.id.value, down.uptimeMillis, down.position, viewConfiguration.doubleTapTimeoutMillis)) return@awaitEachGesture
         if (watch.scrolling() || (down.isConsumed && !SwipeTouch.startsInHorizontalScroller(down.position))) {
             // (the scroller has the touch already; the moves that follow are taken before it sees them)

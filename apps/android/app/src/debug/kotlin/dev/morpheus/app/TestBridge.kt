@@ -447,6 +447,10 @@ class TestBridge(private val app: Application) {
             dev.morpheus.app.AppState.pushSetupHidden.value = request.getBoolean("hidden")
             true
         }
+        "idle_peek" -> {
+            dev.morpheus.app.AppState.idlePeek.value = request.optBoolean("enabled", true)
+            true
+        }
         "push" -> {
             dev.morpheus.app.push.Push.visible = false // as if the app were in the background
             val bytes = request.getString("body").toByteArray()
