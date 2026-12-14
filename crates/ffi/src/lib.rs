@@ -84,7 +84,7 @@ pub use security::{
 };
 pub use sidebar::{MuteChoice, mute_choices, RoomItem, ScopeItem, ScopeKind, SectionItem, Sidebar, SidebarListener};
 pub use timeline::{
-    CallItem, FileBody, FileKind, ImageBody, MessageBody, MessageItem, ReactionItem, ReplyItem, RichKind, RichLine, RichRun, ShieldItem, StateLook, StateTone, TextSegment, ThreadChip, RoomTimeline, TimelineListener, TimelineRow,
+    CallItem, FileBody, FileKind, GalleryBody, GalleryFile, GalleryItemBody, GalleryItemKind, GalleryLayout, GallerySize, GalleryTile, ImageBody, MessageBody, MessageItem, ReactionItem, ReplyItem, RichKind, RichLine, RichRun, ShieldItem, StateLook, StateTone, TextSegment, ThreadChip, RoomTimeline, TimelineListener, TimelineRow,
 };
 
 uniffi::setup_scaffolding!();

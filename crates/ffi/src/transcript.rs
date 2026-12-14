@@ -18,6 +18,7 @@ pub fn transcript_of(messages: Vec<MessageItem>) -> String {
                 MessageBody::Notice { text, .. } => Body::Text(text.clone()),
                 MessageBody::Emote { text, .. } => Body::Text(text.clone()),
                 MessageBody::Image { image } => Body::Image(image.caption.clone()),
+                MessageBody::Gallery { gallery } => Body::Image(gallery.caption.clone()),
                 MessageBody::File { file } if file.kind == FileKind::File => Body::File(file.name.clone()),
                 MessageBody::File { file } if file.kind == FileKind::Video => Body::Video(file.name.clone()),
                 MessageBody::File { file } => Body::Audio(file.name.clone()),

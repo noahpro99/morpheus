@@ -164,6 +164,9 @@ fn row_of(row: &TimelineRow) -> Row {
                     segments: segments.iter().map(|s| Segment { text: s.text.clone(), url: s.url.clone(), spoiler: s.spoiler }).collect(),
                 },
                 MessageBody::Image { image } => Body::Other { summary: image.caption.clone() },
+                MessageBody::Gallery { gallery } => Body::Other {
+                    summary: if gallery.caption.is_empty() { format!("{} pictures", gallery.items.len()) } else { gallery.caption.clone() },
+                },
                 MessageBody::File { file } => Body::Other { summary: file.name.clone() },
                 MessageBody::Other { summary } => Body::Other { summary: summary.clone() },
             },

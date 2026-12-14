@@ -18,6 +18,7 @@ import uniffi.morpheus_ffi.SuggestionItem
 import uniffi.morpheus_ffi.emojiSections as emojiSectionsOf
 import uniffi.morpheus_ffi.TimelineListener
 import uniffi.morpheus_ffi.TimelineRow
+import dev.morpheus.app.ui.Staged
 
 /**
  * One open room: its rows (pushed by Rust whenever they change), and what the
@@ -220,6 +221,11 @@ class RoomModel(
     }
 
     fun sendFile(name: String, mime: String, bytes: ByteArray) = enqueue { it.sendFile(name, mime, bytes) }
+
+    /** Several pictures or clips as ONE gallery message (#905), the typed text its caption. */
+    fun sendGallery(caption: String, files: List<Staged>) = enqueue(caption.ifEmpty { null }) {
+        it.sendGallery(caption, files.map { file -> uniffi.morpheus_ffi.GalleryFile(file.name, file.mime, file.bytes) })
+    }
 
     fun react(eventId: String, key: String) = enqueue { it.toggleReaction(eventId, key) }
 

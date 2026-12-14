@@ -390,6 +390,12 @@ class TestBridge(private val app: Application) {
             hook(request.getString("name"), request.getString("mime"), request.getString("text").toByteArray())
             true
         }
+        // As the attach picker hands a picture or a clip over (#905): its bytes, base64.
+        "attach_image" -> {
+            val hook = RoomHooks.attach ?: error("no room is open")
+            hook(request.getString("name"), request.getString("mime"), android.util.Base64.decode(request.getString("b64"), android.util.Base64.DEFAULT))
+            true
+        }
         // The Help page's patch notes come from this feed instead of GitHub's (which turns anonymous callers away after 60 an hour).
         "release_notes_feed" -> {
             android.system.Os.setenv("MORPHEUS_RELEASE_NOTES_URL", request.getString("url"), true)

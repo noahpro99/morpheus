@@ -167,6 +167,44 @@ pub struct ImageBody {
     pub spoiler: bool,
 }
 
+/// What one item of an MSC4274 gallery is (#905), for the tile it is drawn in.
+#[derive(Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum GalleryItemKind {
+    Image,
+    Video,
+    Audio,
+    File,
+}
+
+/// One media item of a gallery message (#905): its picture or clip and the
+/// size its tile reserves from its event, before anything is fetched.
+#[derive(Clone, uniffi::Record)]
+pub struct GalleryItemBody {
+    /// The file name (or the item's caption).
+    pub name: String,
+    pub kind: GalleryItemKind,
+    pub media: Arc<MediaHandle>,
+    /// A video's poster picture, when the item has one.
+    pub thumbnail: Option<Arc<MediaHandle>>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    /// Its BlurHash: the blurred placeholder drawn while it loads (#547).
+    pub blurhash: Option<String>,
+    /// A clip's length.
+    pub duration_ms: Option<u64>,
+    /// The file's size in bytes, when the event says.
+    pub size: Option<u64>,
+    pub spoiler: bool,
+}
+
+/// An MSC4274 gallery (#905): one message of many pictures/clips, with the
+/// caption the sender typed.
+#[derive(Clone, uniffi::Record)]
+pub struct GalleryBody {
+    pub caption: String,
+    pub items: Vec<GalleryItemBody>,
+}
+
 /// A file, video or audio clip.
 #[derive(Clone, uniffi::Record)]
 pub struct FileBody {
@@ -203,6 +241,8 @@ pub enum MessageBody {
     },
     /// A picture. One record, so a new field never changes the variant's shape in Swift or Kotlin.
     Image { image: ImageBody },
+    /// An MSC4274 gallery (#905): many pictures/clips as one message.
+    Gallery { gallery: GalleryBody },
     /// A file, video or audio clip: a row to tap, which fetches it whole.
     File { file: FileBody },
     /// A deleted or unreadable message, a state change, in one line.
@@ -359,6 +399,26 @@ fn message_item(row: &MessageRow, show_header: bool, read_by: Vec<String>, sessi
             blurhash: blurhash.clone(),
             spoiler: body.starts_with("SPOILER_"),
         } },
+        MessageKind::Gallery { caption, items, .. } => MessageBody::Gallery { gallery: GalleryBody {
+            caption: caption.clone(),
+            items: items.iter().map(|item| GalleryItemBody {
+                name: item.body.clone(),
+                kind: match item.kind {
+                    morpheus_core::GalleryItemKind::Image => GalleryItemKind::Image,
+                    morpheus_core::GalleryItemKind::Video => GalleryItemKind::Video,
+                    morpheus_core::GalleryItemKind::Audio => GalleryItemKind::Audio,
+                    morpheus_core::GalleryItemKind::File => GalleryItemKind::File,
+                },
+                media: MediaHandle::new(item.media.clone(), session),
+                thumbnail: item.thumbnail.clone().map(|t| MediaHandle::new(t, session)),
+                width: item.width,
+                height: item.height,
+                blurhash: item.blurhash.clone(),
+                duration_ms: item.duration.map(|d| d.as_millis() as u64),
+                size: item.size,
+                spoiler: item.body.starts_with("SPOILER_"),
+            }).collect(),
+        } },
         MessageKind::File { body, media, size, .. } => MessageBody::File { file: FileBody {
             name: body.clone(),
             kind: FileKind::File,
@@ -512,6 +572,14 @@ fn rows_of(rows: &[Row], seen: &std::collections::HashMap<String, Vec<morpheus_c
         .collect()
 }
 
+/// A file that goes as one item of a gallery (#905): its name, its type and its bytes.
+#[derive(Clone, uniffi::Record)]
+pub struct GalleryFile {
+    pub name: String,
+    pub mime: String,
+    pub bytes: Vec<u8>,
+}
+
 /// An open room: send, reply, react, load older messages. Dropping it (or
 /// the handle of its updates) closes the timeline.
 #[derive(uniffi::Object)]
@@ -541,6 +609,15 @@ impl RoomTimeline {
     /// type follows `mime`.
     pub async fn send_file(&self, name: String, mime: String, bytes: Vec<u8>) -> Result<(), FfiError> {
         Ok(self.handle.send_attachment_bytes(name, mime, bytes).await?)
+    }
+
+    /// Upload several pictures or clips and send them as one MSC4274 gallery
+    /// (#905), with `caption` as its text.
+    pub async fn send_gallery(&self, caption: String, files: Vec<GalleryFile>) -> Result<(), FfiError> {
+        Ok(self
+            .handle
+            .send_gallery(caption, files.into_iter().map(|f| (f.name, f.mime, f.bytes)).collect(), None)
+            .await?)
     }
 
     /// Send a message as a reply to the event `reply_to`.
@@ -704,6 +781,77 @@ impl Morpheus {
             _updates: TaskHandle::new(task),
         }))
     }
+}
+
+/// One item's size from its gallery event (either may be missing).
+#[derive(Clone, Copy, uniffi::Record)]
+pub struct GallerySize {
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+}
+
+/// One tile of a gallery's grid, in the grid's own coordinates (dp).
+#[derive(Clone, uniffi::Record)]
+pub struct GalleryTile {
+    /// The gallery item it shows.
+    pub index: u32,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    /// How many items are not shown, written on this tile ("+N").
+    pub more: Option<u32>,
+}
+
+/// A gallery's grid: its own size (dp), and its tiles.
+#[derive(Clone, uniffi::Record)]
+pub struct GalleryLayout {
+    pub width: f32,
+    pub height: f32,
+    pub columns: u32,
+    pub tiles: Vec<GalleryTile>,
+}
+
+/// The grid of a gallery (#905), decided once in `view-model::gallery`: one item full width, two side by side,
+/// three or four a 2x2, more showing four with the rest counted on the last tile. `available` is in dp.
+#[uniffi::export]
+pub fn gallery_layout(available: f32, items: Vec<GallerySize>) -> GalleryLayout {
+    let sizes: Vec<(Option<u32>, Option<u32>)> = items.into_iter().map(|item| (item.width, item.height)).collect();
+    let grid = morpheus_view_model::gallery::grid(available, &sizes);
+    GalleryLayout {
+        width: grid.w,
+        height: grid.h,
+        columns: grid.columns as u32,
+        tiles: grid
+            .tiles
+            .into_iter()
+            .map(|tile| GalleryTile {
+                index: tile.index as u32,
+                x: tile.x,
+                y: tile.y,
+                w: tile.w,
+                h: tile.h,
+                more: tile.more.map(|more| more as u32),
+            })
+            .collect(),
+    }
+}
+
+/// Whether files attached together go as one gallery (#905): two or more pictures or clips, no spoilers.
+#[uniffi::export]
+pub fn files_make_gallery(mimes: Vec<String>, spoilers: Vec<bool>) -> bool {
+    let files: Vec<morpheus_view_model::composer::Attached> = mimes
+        .into_iter()
+        .zip(spoilers)
+        .map(|(mime, spoiler)| morpheus_view_model::composer::Attached {
+            id: 0,
+            name: String::new(),
+            mime,
+            bytes: Vec::new(),
+            spoiler,
+        })
+        .collect();
+    morpheus_view_model::gallery::as_gallery(&files)
 }
 
 /// Whether the timeline offers "Jump to present": `rows_above` rows lie between the newest one and the first

@@ -30,6 +30,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -136,10 +137,17 @@ import dev.morpheus.app.RoomModel
 import uniffi.morpheus_ffi.MediaHandle
 import uniffi.morpheus_ffi.MessageBody
 import uniffi.morpheus_ffi.MessageItem
+import uniffi.morpheus_ffi.GalleryBody
+import uniffi.morpheus_ffi.GalleryItemBody
+import uniffi.morpheus_ffi.GalleryItemKind
+import uniffi.morpheus_ffi.GalleryTile
 import uniffi.morpheus_ffi.RoomItem
 import uniffi.morpheus_ffi.TimelineRow
 
 private val quickReactions = listOf("👍", "❤️", "😂", "🎉", "😮")
+
+/** What the picture viewer is showing: the pictures it swipes through and the one it opens on (#905: a gallery's own items). */
+private class Viewer(val pictures: List<MediaHandle>, val start: Int)
 
 /** The tint and bar of a message that mentions you (the desktop's gold). */
 private val MentionGold = Identity.Mention
@@ -198,7 +206,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     var info by remember(room.id) { mutableStateOf(false) }
     var searching by remember(room.id) { mutableStateOf(false) }
     val typingLine by model.typing.collectAsState()
-    var viewing by remember { mutableStateOf<MediaHandle?>(null) }
+    var viewing by remember { mutableStateOf<Viewer?>(null) }
     val selection = remember(room.id, threadRoot) { MessageSelection() }
     // Files wait in the box as tiles and go with the next message, after its text (#418).
     var staged by remember(room.id, threadRoot) {
@@ -321,7 +329,16 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                     ) { app.morpheus.messageMenuRows(room.id, current) + uniffi.morpheus_ffi.MenuRow("select-messages", "Select messages", t("Select messages"), "check", false, false, false, null, emptyList()) }
                 },
                 onThread = { thread = it },
-                onImage = { viewing = it },
+                onImage = { media ->
+                    // A picture swipes through the room's pictures, as before; a gallery's tile through the gallery's own items (#905).
+                    val pictures = rows.filterIsInstance<TimelineRow.Message>().mapNotNull { (it.message.body as? MessageBody.Image)?.image?.media }
+                    viewing = Viewer(pictures.ifEmpty { listOf(media) }, pictures.indexOfFirst { it.key() == media.key() }.coerceAtLeast(0))
+                },
+                onGallery = { gallery, index ->
+                    val pictures = gallery.items.filter { it.kind == GalleryItemKind.IMAGE }.map { it.media }
+                    val tapped = gallery.items.getOrNull(index)?.media
+                    viewing = Viewer(pictures.ifEmpty { listOfNotNull(tapped) }, pictures.indexOfFirst { tapped != null && it.key() == tapped.key() }.coerceAtLeast(0))
+                },
                 onFile = { media, name -> scope.launch { context.open(media, name)?.let { model.fail(it) } } },
                 onFull = { app.openPage(dev.morpheus.app.PageRequest("full-message", room.id, message = it)) },
                 onLearnMore = { app.openSecurity() },
@@ -406,10 +423,13 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 onFieldTop = { pillTop = it },
                 onFieldMid = { pillMid = it },
             ) { text ->
-                // The text first, then each file; while a message is edited the files wait (the desktop's take_send).
-                if (text.isNotEmpty()) model.send(text)
+                // Several pictures or clips go as ONE gallery message (#905), with the typed text as its caption; the text is
+                // not a message of its own then. A single file, or the text alone, goes on its own as before.
+                val gallery = editing == null && uniffi.morpheus_ffi.filesMakeGallery(staged.map { it.mime }, staged.map { it.spoiler })
+                if (text.isNotEmpty() && !gallery) model.send(text)
                 if (editing == null) {
-                    for (file in staged) {
+                    if (gallery) model.sendGallery(text, staged)
+                    else for (file in staged) {
                         val fileName = if (file.spoiler && !file.name.startsWith("SPOILER_")) "SPOILER_${file.name}" else file.name
                         model.sendFile(fileName, file.mime, file.bytes)
                     }
@@ -429,8 +449,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             }
         } } } }
         viewing?.let { shown ->
-            val pictures = remember(rows) { rows.filterIsInstance<TimelineRow.Message>().mapNotNull { (it.message.body as? MessageBody.Image)?.image?.media } }
-            PictureViewer(pictures.ifEmpty { listOf(shown) }, pictures.indexOfFirst { it.key() == shown.key() }.coerceAtLeast(0)) { viewing = null }
+            PictureViewer(shown.pictures, shown.start) { viewing = null }
         }
     }
 }
@@ -440,6 +459,7 @@ private fun summary(body: MessageBody): String = when (body) {
     is MessageBody.Notice -> body.text
     is MessageBody.Emote -> body.text
     is MessageBody.Image -> body.image.caption
+    is MessageBody.Gallery -> body.gallery.caption.ifEmpty { t("Pictures") }
     is MessageBody.File -> body.file.name
     is MessageBody.Other -> body.summary
 }
@@ -453,6 +473,7 @@ private fun Timeline(
     onActions: (MessageItem, Boolean) -> Unit,
     onThread: (String) -> Unit,
     onImage: (MediaHandle) -> Unit,
+    onGallery: (GalleryBody, Int) -> Unit,
     onFile: (MediaHandle, String) -> Unit,
     onFull: (MessageItem) -> Unit,
     onLearnMore: () -> Unit,
@@ -670,7 +691,7 @@ private fun Timeline(
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                } else MessageRow(row.message, model, onActions, onThread, onImage, onFile, onFull, onLearnMore, lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
+                } else MessageRow(row.message, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
                     verticalAlignment = Alignment.CenterVertically,
@@ -773,6 +794,7 @@ private fun MessageRow(
     onActions: (MessageItem, Boolean) -> Unit,
     onThread: (String) -> Unit,
     onImage: (MediaHandle) -> Unit,
+    onGallery: (GalleryBody, Int) -> Unit,
     onFile: (MediaHandle, String) -> Unit,
     onFull: (MessageItem) -> Unit,
     onLearnMore: () -> Unit,
@@ -1044,6 +1066,7 @@ private fun MessageRow(
                     }
                 }
                 is MessageBody.Image -> PictureBody(body.image, onImage) { onActions(latest, true) }
+                is MessageBody.Gallery -> GalleryBodyView(body.gallery, onOpen = { index -> onGallery(body.gallery, index) }, onFile = onFile) { onActions(latest, true) }
                 is MessageBody.File -> body.file.let { body -> if (body.kind == FileKind.VIDEO) VideoCard(body) { onActions(latest, true) } else Surface(
                     onClick = { onFile(body.media, body.name) },
                     modifier = Modifier
@@ -1134,6 +1157,118 @@ private fun MessageRow(
         var shieldSheet by remember(message.key) { mutableStateOf(false) }
         message.shield?.let { MessageShield(it) { shieldSheet = true } }
         if (shieldSheet) message.shield?.let { shield -> ShieldSheet(message, shield, onLearnMore) { shieldSheet = false } }
+    }
+}
+
+@Composable
+// An MSC4274 gallery (#905): one message of many pictures/clips, in the grid `view-model::gallery` decides. Every tile is
+// drawn at its grid size from the item's own w/h from the first frame (a picture arriving fills it, so nothing moves), and a
+// picture's tile opens the viewer on the gallery's items. A clip opens the player; another file is fetched.
+private fun GalleryBodyView(gallery: GalleryBody, onOpen: (Int) -> Unit, onFile: (MediaHandle, String) -> Unit, onLongPress: () -> Unit) {
+    BoxWithConstraints(Modifier.padding(top = Space.xs)) {
+        val layout = remember(gallery.items, maxWidth) {
+            uniffi.morpheus_ffi.galleryLayout(maxWidth.value, gallery.items.map { uniffi.morpheus_ffi.GallerySize(it.width, it.height) })
+        }
+        Box(Modifier.width(layout.width.dp).height(layout.height.dp).testTag("gallery")) {
+            for (tile in layout.tiles) {
+                val item = gallery.items.getOrNull(tile.index.toInt()) ?: continue
+                GalleryTileView(item, tile, onOpen, onFile, onLongPress)
+            }
+        }
+    }
+    if (gallery.caption.isNotEmpty()) {
+        Text(
+            gallery.caption,
+            Modifier.padding(top = Space.xs).testTag("gallery-caption"),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun GalleryTileView(item: GalleryItemBody, tile: GalleryTile, onOpen: (Int) -> Unit, onFile: (MediaHandle, String) -> Unit, onLongPress: () -> Unit) {
+    val index = tile.index.toInt()
+    val open = {
+        if (item.kind == GalleryItemKind.IMAGE) onOpen(index) else onFile(item.media, item.name)
+    }
+    Surface(
+        Modifier
+            .offset(tile.x.dp, tile.y.dp)
+            .size(tile.w.dp, tile.h.dp)
+            .pointerInput(item.media.key(), index) { detectTapGestures(onLongPress = { onLongPress() }, onTap = { open() }) }
+            .semantics { onClick(if (item.kind == GalleryItemKind.IMAGE) t("Open picture") else item.name) { open(); true } }
+            .testTag("gallery-tile-$index"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(Radius.chip),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            when (item.kind) {
+                GalleryItemKind.IMAGE -> GalleryTilePicture(item)
+                GalleryItemKind.VIDEO -> GalleryTileVideo(item)
+                else -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    GlyphIcon(
+                        if (item.kind == GalleryItemKind.AUDIO) dev.morpheus.app.R.drawable.ic_ms_equalizer else dev.morpheus.app.R.drawable.ic_ms_attach_file,
+                        size = 20.dp,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        item.name,
+                        Modifier.padding(horizontal = Space.xs).testTag("gallery-name"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+            tile.more?.let { more ->
+                Surface(Modifier.fillMaxSize(), color = Identity.Scrim) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text(
+                            "+$more",
+                            Modifier.testTag("gallery-more"),
+                            color = onColour(Identity.MediaBackdrop),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GalleryTilePicture(item: GalleryItemBody) {
+    val bitmap by produceState<ImageBitmap?>(null, item.media.key()) {
+        if (dev.morpheus.app.AppState.imageDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.imageDelayMs)
+        value = Images.load(item.media, 720, 720)
+    }
+    val loaded = bitmap
+    if (loaded != null) {
+        Image(loaded, item.name, Modifier.fillMaxSize().testTag("gallery-image"), contentScale = ContentScale.Crop)
+    } else {
+        // The tile's own reserved size is the placeholder (its BlurHash, stretched, when it has one): the picture fills it
+        // and nothing on the screen moves.
+        val blur = remember(item.blurhash) { item.blurhash?.let { uniffi.morpheus_ffi.blurPlaceholderPng(it) }?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+        Box(Modifier.fillMaxSize().testTag("gallery-loading")) {
+            blur?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) }
+        }
+    }
+}
+
+@Composable
+private fun GalleryTileVideo(item: GalleryItemBody) {
+    val poster = item.thumbnail ?: item.media
+    val bitmap by produceState<ImageBitmap?>(null, poster.key()) {
+        if (dev.morpheus.app.AppState.imageDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.imageDelayMs)
+        value = Images.load(poster, 720, 720)
+    }
+    bitmap?.let { Image(it, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    Surface(Modifier.size(28.dp).clip(CircleShape), color = Identity.Scrim) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_play_arrow, size = 20.dp, tint = onColour(Identity.MediaBackdrop))
+        }
     }
 }
 
