@@ -403,10 +403,11 @@ pub struct SettingHit {
     pub anchor: String,
 }
 
-/// The desktop's settings pages, in its order (no Startup: that is for a desktop window).
+/// The settings pages as the phone lists them (#902), from the bottom of its bottom-first list up: the most likely
+/// to be used first (Appearance), the least likely last (Help & Feedback); My Account stays, behind the profile row.
 #[uniffi::export]
 pub fn settings_groups() -> Vec<SettingsGroup> {
-    morpheus_view_model::settings::SettingsPage::listed(false)
+    morpheus_view_model::settings::SettingsPage::on_the_phone()
         .into_iter()
         .map(|page| SettingsGroup { key: format!("{page:?}"), label: page.label().to_owned(), glyph: page.glyph().to_owned() })
         .collect()
@@ -426,9 +427,11 @@ mod search_tests {
     use super::*;
 
     #[test]
-    fn groups_are_the_desktops_pages_and_theme_is_found_under_appearance() {
+    fn groups_are_the_phones_order_from_the_bottom_and_theme_is_found_under_appearance() {
         let keys: Vec<String> = settings_groups().into_iter().map(|g| g.key).collect();
-        assert!(keys.starts_with(&["Account".to_owned(), "Security".to_owned()]), "{keys:?}");
+        // #902: the phone draws this list reversed from the bottom, so the most used page is the first (lowest).
+        assert_eq!(keys.first().map(String::as_str), Some("Appearance"), "Appearance is the bottom row: {keys:?}");
+        assert_eq!(keys.last().map(String::as_str), Some("Account"), "My Account is behind the profile row: {keys:?}");
         assert!(!keys.contains(&"Startup".to_owned()));
         let hits = search_settings("theme".into());
         assert!(hits.iter().any(|h| h.group == "Appearance" && h.anchor == "theme"), "{}", hits.len());

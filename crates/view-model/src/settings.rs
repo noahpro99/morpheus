@@ -84,6 +84,16 @@ impl SettingsPage {
             .filter(|page| has_window || *page != SettingsPage::Startup)
             .collect()
     }
+
+    /// The pages in the order the phone's Settings home shows them, from the bottom up (#902). The phone's page
+    /// rests at the bottom of the screen, so its order follows the thumb too: the page most likely to be used is
+    /// the lowest, nearest the hand, and the least likely is the highest. The app draws this list reversed, so
+    /// Appearance (the most used, with the themes) is the bottom row and Help & Feedback the top one. My Account
+    /// is no row on the phone (the profile row at the bottom opens it); it is kept last so no page is lost.
+    pub fn on_the_phone() -> Vec<SettingsPage> {
+        use SettingsPage::*;
+        vec![Appearance, Notifications, VoiceVideo, Security, StreamerMode, Bridges, Help, Account]
+    }
 }
 
 /// One setting the search finds: its name, other words it answers to, its
@@ -1042,6 +1052,22 @@ mod tests {
         );
         assert_eq!(SettingsPage::listed(true).len(), 9);
         assert!(!SettingsPage::listed(false).contains(&SettingsPage::Startup));
+    }
+
+    /// #902: the phone's list is ordered for the thumb (drawn reversed, rest at its bottom): the most used page is
+    /// the first (the bottom), the least used the last (the top), and no page is lost on the way.
+    #[test]
+    fn the_phone_orders_its_pages_by_how_likely_they_are_to_be_used() {
+        let pages = SettingsPage::on_the_phone();
+        assert_eq!(pages.first(), Some(&SettingsPage::Appearance), "Appearance (the themes) is the most used: the bottom row");
+        assert_eq!(pages.get(1), Some(&SettingsPage::Notifications), "Notifications above it");
+        assert_eq!(pages.get(2), Some(&SettingsPage::VoiceVideo), "Voice & Video above those");
+        assert_eq!(pages.last(), Some(&SettingsPage::Account), "My Account is behind the profile row; kept, not shown as a page");
+        let at = |page: SettingsPage| pages.iter().position(|p| *p == page).expect("a page");
+        assert!(at(SettingsPage::StreamerMode) < at(SettingsPage::Bridges), "Streamer mode above Bridges");
+        assert!(at(SettingsPage::Bridges) < at(SettingsPage::Help), "Help & Feedback is the least used: highest");
+        assert_eq!(pages.len(), SettingsPage::ALL.len() - 1, "every page but Startup is in the phone's order");
+        assert!(!pages.contains(&SettingsPage::Startup), "Startup is a desktop window's, not the phone's");
     }
 
     #[test]

@@ -60,12 +60,15 @@ import uniffi.morpheus_ffi.cameraPreviewStop
 internal fun VoicePage(app: AppModel, t: (String) -> String) {
     val inCall = app.calls.snapshot.collectAsState().value != null
     Column(Modifier.fillMaxWidth().testTag("voice-page"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        // Ordered for the thumb (#902): the microphone (its volume and test) and noise suppression are what a call
+        // mostly needs, at the bottom; the camera, sensitivity and screen-share quality above them, and the volumes
+        // kept for people (the least used) at the top.
+        KeptPeople(app, t)
+        ScreenShareQuality(app, t)
         CameraCheck(app, t, inCall)
-        MicCheck(app, t, inCall)
         InputSensitivity(app, t)
         NoiseSuppression(app, t)
-        ScreenShareQuality(app, t)
-        KeptPeople(app, t)
+        MicCheck(app, t, inCall)
     }
 }
 
