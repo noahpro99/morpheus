@@ -86,6 +86,14 @@ pub fn readable_on(preferred: u32, fill: u32) -> u32 {
     theme::readable_on(preferred, fill)
 }
 
+/// Your own chat bubble's fill (#894): `primary_container` moved towards `primary` until it
+/// stands clearly apart from `other_fill` (everyone else's bubble, `surface_container_high`),
+/// at least 3:1 (`theme::own_bubble_fill`).
+#[uniffi::export]
+pub fn own_bubble_fill(primary_container: u32, primary: u32, other_fill: u32) -> u32 {
+    theme::own_bubble_fill(primary_container, primary, other_fill)
+}
+
 /// Black or white, whichever reads on `rgb` (`theme::on_colour`): the text on any fill a screen draws.
 #[uniffi::export]
 pub fn on_colour(rgb: u32) -> u32 {

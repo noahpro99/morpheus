@@ -271,6 +271,21 @@ pub fn readable_on(preferred: u32, fill: u32) -> u32 {
     if contrast(preferred, fill) >= 4.5 { preferred } else { on_colour(fill) }
 }
 
+/// Your own chat bubble's fill (#894): `container` (the primary container) moved towards
+/// `primary` until it stands clearly apart from `other` (everyone else's bubble,
+/// `surface_container_high`), at least the 3:1 WCAG asks of a shape against its
+/// surroundings. In a brown accent the two used to look nearly the same.
+pub fn own_bubble_fill(container: u32, primary: u32, other: u32) -> u32 {
+    const APART: f32 = 3.0;
+    let mut t: f32 = 0.0;
+    let mut fill = container;
+    while contrast(fill, other) < APART && t < 1.0 {
+        t = (t + 0.05_f32).min(1.0);
+        fill = mix(container, primary, t);
+    }
+    fill
+}
+
 /// `start` with its lightness moved toward white (`lighter`) or black, hue and saturation
 /// kept, until `passes` accepts it; at the end of the scale, the white or black itself.
 fn nudge(start: u32, lighter: bool, passes: impl Fn(u32) -> bool) -> u32 {
@@ -352,11 +367,22 @@ pub struct MaterialScheme {
 }
 
 impl MaterialScheme {
+    /// The fill and the ink on it for your own chat bubble (#894): the primary
+    /// container pushed towards the primary until it stands clearly apart from
+    /// everyone else's bubble (`surface_container_high`), which in a brown
+    /// accent used to look nearly the same.
+    pub fn own_bubble(&self) -> (u32, u32) {
+        let fill = own_bubble_fill(self.primary_container, self.primary, self.surface_container_high);
+        (fill, readable_on(self.on_primary_container, fill))
+    }
+
     /// Every (role, fill, foreground drawn on it).
     pub fn pairs(&self) -> Vec<(&'static str, u32, u32)> {
+        let (bubble, on_bubble) = self.own_bubble();
         vec![
             ("primary", self.primary, self.on_primary),
             ("primary_container", self.primary_container, self.on_primary_container),
+            ("bubble_own", bubble, on_bubble),
             ("secondary", self.secondary, self.on_secondary),
             ("secondary_container", self.secondary_container, self.on_secondary_container),
             ("tertiary", self.tertiary, self.on_tertiary),
@@ -696,6 +722,26 @@ mod tests {
                 let ratio = contrast(m.on_surface_variant, fill);
                 assert!(ratio >= 4.5, "{name}: on_surface_variant on {role} {fill:06x} is {ratio:.2}:1");
             }
+        }
+    }
+
+    #[test]
+    fn your_own_bubble_stands_clearly_apart_from_everyone_elses_in_every_palette() {
+        let mut palettes = every_palette();
+        for base in sweep() {
+            palettes.push((format!("sweep {base:06x}"), derive(base)));
+        }
+        for (name, p) in palettes {
+            let m = p.material();
+            let (fill, on) = m.own_bubble();
+            let ratio = contrast(fill, m.surface_container_high);
+            assert!(
+                ratio >= 3.0,
+                "{name}: your bubble {fill:06x} is only {ratio:.2}:1 from theirs {:06x} (#894, the brown theme)",
+                m.surface_container_high
+            );
+            let ink = contrast(on, fill);
+            assert!(ink >= 4.5, "{name}: the text on your bubble {on:06x} on {fill:06x} is {ink:.2}:1");
         }
     }
 

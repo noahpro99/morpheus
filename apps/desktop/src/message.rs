@@ -2808,10 +2808,11 @@ fn bubble_el(
     let m = &row.message;
     let own = m.is_own;
     let key = SharedString::from(format!("msg-{}", m.unique_id));
-    // The Material 3 container colours: yours primaryContainer, everyone else's surfaceContainerHigh.
+    // The Material 3 container colours: yours the core's own bubble fill (the
+    // primary container, pushed clear of theirs), everyone else's surfaceContainerHigh.
     let scheme = theme::palette().material();
     let (fill, on) = if own {
-        (scheme.primary_container, scheme.on_primary_container)
+        scheme.own_bubble()
     } else {
         (scheme.surface_container_high, scheme.on_surface)
     };
@@ -2946,7 +2947,7 @@ fn bubble_el(
         .attr(
             "data-role",
             if own {
-                "primary-container"
+                "bubble-own"
             } else {
                 "surface-container-high"
             },

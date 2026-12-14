@@ -109,6 +109,7 @@ private fun SettingsContent(app: AppModel) {
 private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: String) {
     val language by app.language.collectAsState()
     val look by app.appearance.collectAsState()
+    val bubbles by app.chatBubbles.collectAsState()
     val t: (String) -> String = remember(language) { { app.t(it) } }
     var problem by remember { mutableStateOf<String?>(null) }
 
@@ -159,6 +160,13 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             var clock24 by remember { mutableStateOf(app.morpheus.clock24Hour()) }
             ToggleRow(t("24-hour time"), clock24, "clock-24-hour") { _ ->
                 attempt { app.morpheus.setClock24Hour(!clock24); clock24 = app.morpheus.clock24Hour(); dev.morpheus.app.ui.Words.changed() }
+            }
+            // Chat bubbles (#894): the shared setting, off by default; the timeline reads it as soon as it changes.
+            ToggleRow(
+                t("Chat bubbles"), bubbles, "chat-bubbles",
+                supporting = t("Messages sit in bubbles, yours on the right and everyone else's on the left."),
+            ) { on ->
+                attempt { app.setChatBubbles(on) }
             }
             }
 
