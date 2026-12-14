@@ -562,6 +562,9 @@ private fun Timeline(
     }
     // Newest first: the list is laid out from the bottom.
     val items = remember(rows) { rows.asReversed() }
+    // The newest message of a list resting at the bottom may grow and push the timeline up; every other row stays as drawn (#904).
+    val newestKey = (items.firstOrNull() as? TimelineRow.Message)?.message?.key
+    val atNewest by remember { derivedStateOf { state.firstVisibleItemIndex == 0 } }
     val atStart = rows.any { it is TimelineRow.Start }
     val sayHi = remember(rows, isDm) { uniffi.morpheus_ffi.sayHiOffered(isDm, atStart, rows.filterIsInstance<TimelineRow.Message>().map { it.message.isEvent }) }
     val nearTop by remember {
@@ -667,7 +670,7 @@ private fun Timeline(
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                } else MessageRow(row.message, model, onActions, onThread, onImage, onFile, onFull, onLearnMore, lit != null && lit == row.message.eventId)
+                } else MessageRow(row.message, model, onActions, onThread, onImage, onFile, onFull, onLearnMore, lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
                     verticalAlignment = Alignment.CenterVertically,
@@ -774,6 +777,7 @@ private fun MessageRow(
     onFull: (MessageItem) -> Unit,
     onLearnMore: () -> Unit,
     highlighted: Boolean = false,
+    newest: Boolean = false,
 ) {
     // The gesture lives as long as the message's key: it must see the message as it is now (a reaction that came since), not as it was.
     val latest by androidx.compose.runtime.rememberUpdatedState(message)
@@ -789,6 +793,8 @@ private fun MessageRow(
     var bodyLayout by remember(message.key) { mutableStateOf<Pair<Float, Float>?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val facesWidth = (receiptsWidth(message.readBy) + Space.xs - if (message.shield != null) shieldFaceShift(message.readBy.size) else 0.dp).coerceAtLeast(0.dp)
+    // Their own line makes the row taller: only if the row was drawn with the faces, never added under the reader (#904).
+    val receiptsBelowAllowed = allowedLate(message.key, { message.readBy.isNotEmpty() }, newest)
     val receiptsBelow = message.readBy.isNotEmpty() && textual && bodyLayout?.let { (available, lastLine) ->
         lastLine + with(density) { facesWidth.toPx() } > available
     } ?: false
@@ -1058,7 +1064,7 @@ private fun MessageRow(
                 } } }
             }
             // A last line that fills the width: the faces take their own line under the text, and the row grows.
-            if (receiptsBelow) ReadReceiptsBelow(message.readBy, Modifier.align(Alignment.End).padding(top = 2.dp))
+            if (receiptsBelow && receiptsBelowAllowed) ReadReceiptsBelow(message.readBy, Modifier.align(Alignment.End).padding(top = 2.dp))
             message.thread?.let { chip ->
                 Text(
                     chip.count + (chip.latest?.let { " $it" } ?: ""),
@@ -1075,20 +1081,24 @@ private fun MessageRow(
             val url = message.previewUrl
             val eventId = message.eventId
             if (url != null && eventId != null && model.previewsAllowed && eventId !in dismissed) {
-                PreviewCardView(model, url, eventId)
+                // The card is drawn only if it was ready when the row was first drawn (or the row is the newest of a following list): arriving later it would push the rows around it (#904).
+                val cardAllowed = allowedLate(message.key, { model.cachedPreview(url)?.let { c -> c.image == null || Images.memory(c.image!!.key(), 600, 400) != null } == true }, newest)
+                PreviewCardView(model, url, eventId, show = cardAllowed)
             }
+            // A reaction arriving under a message being read waits until the row is drawn again (#904).
+            val reactions = heldWhileVisible(message.reactions, newest) { old, new -> old.isEmpty() != new.isEmpty() || old.size != new.size }
             var reactionSheet by remember(message.key) { mutableStateOf<String?>(null) }
-            if (message.reactions.isNotEmpty()) {
+            if (reactions.isNotEmpty()) {
                 reactionSheet?.let { first ->
                     PeopleSheet(
                         "reactions-sheet", t("Reactions"), "reaction-by",
-                        message.reactions.map { PeopleGroup(it.key, if (it.emoji != null) "${it.count}" else "${it.key} ${it.count}", it.senders) },
-                        first = message.reactions.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
+                        reactions.map { PeopleGroup(it.key, if (it.emoji != null) "${it.count}" else "${it.key} ${it.count}", it.senders) },
+                        first = reactions.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
                     ) { reactionSheet = null }
                 }
                 // 4 dp under the message (the column's own 2 dp gap and 2 dp here), the Space.xs token (#889).
                 Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (reaction in message.reactions) {
+                    for (reaction in reactions) {
                         Surface(
                             onClick = { message.eventId?.let { model.react(it, reaction.key) } },
                             modifier = Modifier
