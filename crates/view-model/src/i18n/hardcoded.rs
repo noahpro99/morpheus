@@ -48,6 +48,9 @@ const ALLOWED: &[&str] = &[
 /// Literals that are right in English in one file: (file, text, why).
 const ALLOWED_IN: &[(&str, &str, &str)] = &[
     ("settings.rs", "Settings was closed", "the identity reset's URL channel erroring after the Settings window closed: nobody is left to see it"),
+    ("link_previews.rs", "Fixture Site", "the e2e-only fixture card behind MORPHEUS_E2E_PREVIEW_DELAY_MS (#904): never shown in normal use"),
+    ("link_previews.rs", "Late preview title", "the e2e-only fixture card behind MORPHEUS_E2E_PREVIEW_DELAY_MS (#904)"),
+    ("link_previews.rs", "A card that arrives after its message was drawn", "the e2e-only fixture card behind MORPHEUS_E2E_PREVIEW_DELAY_MS (#904)"),
     ("about.rs", "Morpheus {VERSION}", "the product name and version"),
     ("badge.rs", "Update", "a D-Bus property name"),
     ("chrome.rs", "Minimize", "a match key and the test bridge's title attribute, never drawn"),
