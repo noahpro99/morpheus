@@ -44,6 +44,18 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
         hits = model.search(query)
     }
     // No title bar: the page opens on its content, and the system back closes it (#896, #891).
+    // The chip that opened it brings the field the person came for into focus and raises the keyboard at once (#912): there is
+    // nothing to tap first, and the field is at the bottom where the keyboard leaves it.
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { focus.requestFocus() }
+        kotlinx.coroutines.delay(120)
+        keyboard?.show()
+        androidx.core.view.ViewCompat.getWindowInsetsController(view)?.show(androidx.core.view.WindowInsetsCompat.Type.ime())
+    }
     ScreenScaffold("search-panel", {}) { inner ->
         Column(Modifier.fillMaxSize().padding(inner)) {
             // The results fill upward from the bottom of the space above the field; a short list rests at the foot, a long one scrolls.
@@ -81,6 +93,7 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
             SearchField(
                 query, { query = it }, t("Search messages"), "search-input",
                 Modifier.padding(horizontal = Space.sm, vertical = Space.sm),
+                focus = focus,
             )
         }
     }

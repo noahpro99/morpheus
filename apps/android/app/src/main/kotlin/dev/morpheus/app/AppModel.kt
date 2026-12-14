@@ -1441,6 +1441,8 @@ object AppState {
 
     /** #613 (the debug bridge reports it): Settings home was drawn under a page as it went. */
     @Volatile var settingsUnderSeen = false
+    /** #912 (the debug bridge reports it): the chat was drawn under a page (Search, Pins, Info) that covers it. */
+    @Volatile var chatUnderSeen = false
     /** Whether the Settings screen being opened slides in (a tap) or is already in place (a swipe brought it, #878). */
     @Volatile var settingsEnter = true
 

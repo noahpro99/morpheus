@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.isImeVisible
@@ -170,6 +171,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     val rows = remember(allRows, hidden) { if (hidden.isEmpty()) allRows else allRows.filterNot { it is TimelineRow.Message && it.message.eventId in hidden } }
     val replyingTo by model.replyingTo.collectAsState()
     if (rows.any { it is TimelineRow.Message }) androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.roomDrawn() }
+    // The global page (Pins and the sheets' pages) over this room, if one is: the chat is composed under it (#912).
+    val overPage by app.page.collectAsState()
     // A room just joined is listed before its name is known: the title follows the list.
     val sidebar by app.sidebar.collectAsState()
     val title = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == room.id }?.name ?: room.name
@@ -260,15 +263,22 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     LaunchedEffect(newest, openNow?.id == room.id, peeking) { if (newest != null && threadRoot == null && openNow?.id == room.id && !peeking) model.markRead() }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { dev.morpheus.app.AppState.stage("room_laid_out") }.drawWithContent { dev.morpheus.app.AppState.stage("room_draw"); drawContent(); dev.morpheus.app.AppState.stage("room_drawn") }) {
-        if (searching) SwipeBack(Modifier.fillMaxSize()) { SearchPanel(model) { id ->
-            searching = false
-            if (id.isNotEmpty()) model.jumpTo(id)
-        } }
-        else if (info) SwipeBack(Modifier.fillMaxSize()) { RoomInfo(app, model, room, title) { info = false } }
-        else if (thread != null) {
-            Box(Modifier.fillMaxSize().testTag("thread-panel")) { RoomScreen(app, room, thread, onClose = { thread = null }) }
-        }
-        else RoomPages(app, room, threadRoot == null, isDm) { ScreenScaffold(if (threadRoot == null) "room-screen" else "thread-screen", {
+        // The chat is drawn first and the pages a chip opens are drawn over it (#912): swiping a page away follows the finger
+        // and shows the chat already in place under it, as every other pushed screen reveals what is behind it.
+        // While a page covers it the chat is out of the way of the screen reader and of focus, as a screen under a pushed one is:
+        // it is there to be shown, not read or typed into. (`chat-under` stays in the tree so a test can see it is composed, and
+        // `chat_under_seen` says a page is over this chat, composed here under it, so a test can see both, #912.)
+        Box(Modifier.fillMaxSize().then(
+            if (searching || info) Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { testTag = "chat-under" }
+            else Modifier.testTag("chat-under")
+        )) {
+            // (Read in composition, so the effect runs again when a page opens or closes over the chat.)
+            val pageOver = searching || info || overPage?.roomId == room.id
+            androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.chatUnderSeen = pageOver }
+            if (thread != null) {
+                Box(Modifier.fillMaxSize().testTag("thread-panel")) { RoomScreen(app, room, thread, onClose = { thread = null }) }
+            }
+            else RoomPages(app, room, threadRoot == null, isDm) { ScreenScaffold(if (threadRoot == null) "room-screen" else "thread-screen", {
             // A chat has no top bar (#502): its name is the composer's label and its buttons are the row above the composer. A thread keeps a title.
             if (threadRoot != null) TopBar(
                 t("Thread"),
@@ -456,12 +466,29 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                     visible = !composing || pulled,
                     onCall = { if (inThis) app.calls.show(true) else app.startCall(room.id, title) },
                     onSearch = { searching = true },
-                    onPins = { app.openPage(dev.morpheus.app.PageRequest("pinned", room.id)) },
-                    onInfo = { info = true },
+                    // A page over the chat takes the keyboard's room with it: the box lets go of the focus and the keyboard goes,
+                    // as it did when a page replaced the chat (#912). Search is the one that brings it up for its own field.
+                    onPins = {
+                        scrollFocus.clearFocus()
+                        scrollKeyboard?.hide()
+                        app.openPage(dev.morpheus.app.PageRequest("pinned", room.id))
+                    },
+                    onInfo = {
+                        scrollFocus.clearFocus()
+                        scrollKeyboard?.hide()
+                        info = true
+                    },
                 )
             }
             }
         } } } }
+        }
+        // A chip's page over the chat, swiped away like any pushed screen: the chat stays composed and drawn under it (#912).
+        if (searching) SwipeBack(Modifier.fillMaxSize()) { SearchPanel(model) { id ->
+            searching = false
+            if (id.isNotEmpty()) model.jumpTo(id)
+        } }
+        else if (info) SwipeBack(Modifier.fillMaxSize()) { RoomInfo(app, model, room, title) { info = false } }
         viewing?.let { shown ->
             PictureViewer(shown.pictures, shown.start) { viewing = null }
         }
