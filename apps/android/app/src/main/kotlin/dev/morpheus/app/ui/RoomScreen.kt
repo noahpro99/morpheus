@@ -292,8 +292,6 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             var dockTop by remember { mutableStateOf(0f) }
             // Where the reply or edit bar above the pill starts (NaN with none): the timeline rests above it, so the newest message is never behind it (#886).
             var barsTop by remember { mutableStateOf(Float.NaN) }
-            // The pill's vertical middle (root coordinates): the backing under the lower half starts there (#877).
-            var pillMid by remember { mutableStateOf(Float.NaN) }
             val roomDensity = androidx.compose.ui.platform.LocalDensity.current
             // Where the floating composer rests (the room's bottom edge less its pill's top), as this room has it now that its
             // first layout has measured both — or, on the frame before that, where it rested the last time this room was drawn
@@ -370,19 +368,20 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 controlsInset = with(roomDensity) { (roomBottom - dockTop).toDp() } + Space.sm,
             )
             }
-            // Behind the lower half of the composer and the pills the page colour is solid (#877): above the pill's middle the messages
-            // show through, sharp; across a short band centred on the middle they fade into the page; below it nothing of them shows,
-            // down to the screen's bottom edge. It is measured from the pill itself, so it follows a growing box, a banner and the keyboard.
+            // Behind the composer and the chips under it the composer's area has a background of its own: the page's colour,
+            // solid, as every search bar's area (the Settings search pill's, #891) — from the same 8 dp above the field that the
+            // field has below it (above the chips, or the navigation bar when they are away) down to the screen's bottom edge.
+            // The messages stop at its top; nothing of them shows through behind the field or the chips (#913, before it the
+            // lower half of the floating composer was backed and a short band faded the messages out, #877).
             val page = MaterialTheme.colorScheme.surface
-            // The chat floats on the timeline (#865): the composer, the bars above it and the button row under it rest on the
-            // room's bottom edge with no band of their own behind them, so messages scroll right up behind the pills.
+            // (The composer floats over the timeline (#865) — the timeline still runs on behind it — and the band is measured from
+            // the pill itself, so it follows a growing box, a banner and the keyboard.)
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onGloballyPositioned { dockTop = it.positionInRoot().y }.drawBehind {
-                if (pillMid.isNaN()) return@drawBehind
-                val band = 12.dp.toPx()
-                val top = (pillMid - dockTop - band / 2).coerceIn(0f, size.height)
-                val fade = band.coerceAtMost(size.height - top)
-                drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(page.copy(alpha = 0f), page), startY = top, endY = top + fade), androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, fade))
-                if (top + fade < size.height) drawRect(page, androidx.compose.ui.geometry.Offset(0f, top + fade), androidx.compose.ui.geometry.Size(size.width, size.height - top - fade))
+                // (The 8 dp above the field is over the timeline, above this column's own top: drawing there is not clipped — nothing
+                // clips the room's content — and it is what puts the field on the same background as a search bar's pill.)
+                if (dockTop <= 0f || pillTop <= 0f) return@drawBehind
+                val top = pillTop - dockTop - Space.sm.toPx()
+                drawRect(page, androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, size.height - top))
             }.padding(bottom = inner.calculateBottomPadding())) {
             typingLine?.let {
                 Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -438,7 +437,6 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 },
                 onReceive = stage,
                 onFieldTop = { pillTop = it },
-                onFieldMid = { pillMid = it },
             ) { text ->
                 // Several pictures or clips go as ONE gallery message (#905), with the typed text as its caption; the text is
                 // not a message of its own then. A single file, or the text alone, goes on its own as before.
@@ -1472,10 +1470,9 @@ private fun Composer(
     model: RoomModel, draftKey: String, editing: MessageItem?, focus: androidx.compose.ui.focus.FocusRequester,
     title: String?, dm: Boolean, encrypted: Boolean, room: RoomItem, server: uniffi.morpheus_ffi.ScopeItem?, panel: Boolean, onPanel: (Boolean) -> Unit, onComposing: (Boolean) -> Unit, onEmpty: (Boolean) -> Unit, onAttach: () -> Unit,
     staged: List<Staged>, onUnstage: (Staged) -> Unit, onToggleSpoiler: (Staged) -> Unit, onReceive: (String, String, ByteArray) -> Unit,
-    // Where the pill's top is on screen (root coordinates): the timeline's content rests its gap above it (#865).
+    // Where the pill's top is on screen (root coordinates): the composer's background starts 8 dp above it and the timeline's
+    // content rests its gap above it (#865, #913).
     onFieldTop: (Float) -> Unit = {},
-    // Where the pill's vertical middle is (root coordinates): the backing's fade is centred on it (#877).
-    onFieldMid: (Float) -> Unit = {},
     onSend: (String) -> Unit,
 ) {
     // What is typed is kept with its cursor or selected range for this chat or thread (#460), and comes back when it is opened again.
@@ -1565,7 +1562,7 @@ private fun Composer(
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
         LaunchedEffect(touching) { if (touching && panel) { onPanel(false); keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
-        SurfaceRow(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(Radius.pill)).onGloballyPositioned { onFieldTop(it.positionInRoot().y); onFieldMid(it.positionInRoot().y + it.size.height / 2f) }.testTag("composer-field"), color = fill, verticalAlignment = Alignment.CenterVertically, fill = false) {
+        SurfaceRow(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(Radius.pill)).onGloballyPositioned { onFieldTop(it.positionInRoot().y) }.testTag("composer-field"), color = fill, verticalAlignment = Alignment.CenterVertically, fill = false) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
         val composerModifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }
             .onGloballyPositioned { SwipeTouch.setTextFieldBounds(it.boundsInRoot()) }
@@ -1678,8 +1675,8 @@ internal fun ChatLabel(title: String?, dm: Boolean, encrypted: Boolean, tint: Co
 }
 
 /**
- * The composer and the button row under it stand on the page's own surface: neither the dock nor the row has a fill of
- * its own, so there is no band behind them (#534, #851); the room draws one backing behind their lower half (#877).
+ * The composer and the button row under it stand on the room's own background: neither the dock nor the row has a fill of
+ * its own, and the room draws the page's colour solid behind them, from 8 dp above the field down (#534, #851, #913).
  */
 @Composable
 internal fun ComposerDock(content: @Composable () -> Unit) {
