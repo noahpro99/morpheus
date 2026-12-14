@@ -1428,22 +1428,27 @@ private fun Composer(
     Column {
     SuggestionStrip(suggestions) { setText(it.draftAfter); suggestions = emptyList() }
     AttachmentTiles(staged, onUnstage, onToggleSpoiler)
-    // One rounded filled field (attach inside it on the left, emoji on the right) with the send button beside it, 8 dp from the
-    // edges and from each other; every colour on the field is read against the field's fill (the contrast rule, #266).
+    // One rounded filled field (attach inside it on the left, emoji on the right) with the send button 8 dp beside it;
+    // the field's side margin follows the message row's columns (#761), and every colour on it is read against the
+    // field's fill (the contrast rule, #266).
     val scheme = MaterialTheme.colorScheme
     val fill = ComposerColours.fill(scheme)
     val ink = ComposerColours.text(scheme)
     val hint = ComposerColours.hint(scheme)
+    // The pill: a plus at its start, the text, the emoji button at its end. #761: the buttons are concentric with the
+    // pill (R − r from its end and its bottom, view_model::concentric through ffi), and the pill's side margin and its
+    // text's gap are the message row's columns: the attach button's centre is on the avatar column's centre
+    // (16 dp + 20 dp = 36 dp) and the typed text starts on the message text's line (16 dp + 40 dp + 12 dp = 68 dp).
+    // Moving the composer's edge or the avatar column moves both by the same arithmetic, never a hand-picked literal.
+    val inset = remember { uniffi.morpheus_ffi.concentricEndCapInset(Radius.pill.value, Size.target.value).dp }
+    val side = (Space.lg.value + Size.avatar.value / 2 - Size.target.value / 2 - inset.value).dp
+    val textGap = (Space.lg.value + Size.avatar.value + Space.md.value - (side.value + inset.value + Size.target.value)).dp
     Row(
         // No padding at the top: the pill floats on the timeline, with its own fill the only thing behind it (#865).
-        Modifier.fillMaxWidth().padding(horizontal = Space.sm).padding(bottom = Space.sm),
+        Modifier.fillMaxWidth().padding(horizontal = side).padding(bottom = Space.sm),
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
-        // The pill: a plus at its start, the text, the emoji button at its end. The attach button has 0 dp start padding
-        // so its 48 dp circle is centred at 32 dp from the screen edge (outer 8 dp + 24 dp), aligning vertically with the message avatar
-        // (12 dp + 20 dp) (#732). The emoji button at its end is inset by the concentric rule's R - r (#504, view_model::concentric through ffi).
-        val inset = remember { uniffi.morpheus_ffi.concentricEndCapInset(28f, Size.target.value).dp }
         val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val touches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val touching by touches.collectIsPressedAsState()
@@ -1489,7 +1494,7 @@ private fun Composer(
                         focusedPlaceholderColor = hint, unfocusedPlaceholderColor = hint, focusedLabelColor = hint, unfocusedLabelColor = hint,
                         focusedLeadingIconColor = hint, unfocusedLeadingIconColor = hint, focusedTrailingIconColor = hint, unfocusedTrailingIconColor = hint,
                     ),
-                    contentPadding = PaddingValues(start = Space.xs, end = Space.xs, top = 8.dp, bottom = 8.dp)
+                    contentPadding = PaddingValues(start = textGap, end = Space.xs, top = 8.dp, bottom = 8.dp)
                 )
             }
         )
