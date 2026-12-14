@@ -313,6 +313,8 @@ class TestBridge(private val app: Application) {
         "older_delay" -> { AppState.olderDelayMs = request.getLong("ms"); true }
         "profile_delay" -> { AppState.profileDelayMs = request.getLong("ms"); true }
         "people_delay" -> { AppState.peopleDelayMs = request.getLong("ms"); true }
+        // The room search's own wait, so its skeleton rows can be seen (#891).
+        "search_delay" -> { AppState.searchDelayMs = request.getLong("ms"); true }
         "image_delay" -> { AppState.imageDelayMs = request.getLong("ms"); true }
         // A share to this chat fails, as a room that is gone would (#858): the others must still get it.
         "share_fail" -> { AppState.shareFail = request.optString("name").ifEmpty { null }; true }

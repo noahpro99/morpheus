@@ -1872,7 +1872,7 @@ fn every_android_page_picker_and_form_is_bottom_first() {
     // (mod view, channel order, select text) carry the shared scaffold themselves.
     let pushed: &[(&str, &str, bool)] = &[
         ("ui/RoomPages.kt", "InvitePage", true), ("ui/RoomPages.kt", "CreatePage", true), ("ui/RoomPages.kt", "EditPage", true), ("ui/RoomPages.kt", "PrivacyPage", true),
-        ("ui/RoomPages.kt", "ReactionsPage", true), ("ui/RoomPages.kt", "PinnedPage", true), ("ui/RoomPages.kt", "FullMessagePage", true), ("ui/SelectText.kt", "SelectTextPage", false), ("ui/RoomPages.kt", "ReportPage", true),
+        ("ui/RoomPages.kt", "ReactionsPage", true), ("ui/RoomPages.kt", "PinnedPage", false), ("ui/RoomPages.kt", "FullMessagePage", true), ("ui/SelectText.kt", "SelectTextPage", false), ("ui/RoomPages.kt", "ReportPage", true),
         ("ui/RoomPages.kt", "RenameFolderPage", true), ("ui/RoomPages.kt", "UnlockPage", true), ("ui/RoomPages.kt", "LockSetPage", true), ("ui/RoomPages.kt", "LockRemovePage", true), ("ui/RoomPages.kt", "LeavePage", true),
         ("ui/RoomPages.kt", "CategoryPage", true), ("ui/RoomPages.kt", "CreateServerPage", true), ("ui/RoomPages.kt", "StatusPage", true), ("ui/RoomPages.kt", "NicknamePage", true), ("ui/RoomPages.kt", "ProfilePage", true),
         ("ui/RoomPages.kt", "FullProfilePage", true), ("ui/ModViewPage.kt", "ModViewPage", false), ("ui/ChannelOrderPage.kt", "ChannelOrderPage", false), ("ui/LinkPreviewPage.kt", "LinkPreviewPage", true), ("ui/RoomPages.kt", "ReportUserPage", true),
@@ -1980,6 +1980,78 @@ fn every_android_page_picker_and_form_is_bottom_first() {
     }
 }
 
+/// #891: the three pages the composer's chips open are one design now: Material 3 pages made of the shared blocks, with no title
+/// bar (#896). Search is the shared search field at the very bottom under its results, each a list row with the sender and the match
+/// marked; Pins is a group of list rows with an unpin button and the shared empty state; Info is the room's header over groups of
+/// rows, Leave (danger, least used) above the members, which rest at the thumb. No page draws its own heading, button or empty state.
+#[test]
+fn the_search_pins_and_info_pages_are_material_3_on_the_shared_blocks() {
+    let bars = |body: &str, page: &str| {
+        for bar in TITLE_BARS {
+            assert!(!body.contains(bar), "{page} has a title bar ({bar}): a page opens on its content (#891, #896): {body}");
+        }
+    };
+    let hand_made = |body: &str, page: &str| {
+        for made in ["SmallHeading(", "SectionHeader(", "OutlinedTextField(", "Button(", "FilledTonalButton(", "TextButton("] {
+            assert!(!body.contains(made), "{page} draws its own {made}: use the shared Material 3 blocks (#891): {body}");
+        }
+    };
+
+    // Search: no title bar; the field rests at the bottom, under the results; a match is a list row (sender, when, the message with
+    // the match marked); nothing found is the shared empty state and a search still looking is skeleton rows of a result row's size.
+    let search_file = kotlin_source("ui/SearchPanel.kt");
+    let search = composable_body(&search_file, "SearchPanel");
+    bars(&search, "SearchPanel");
+    hand_made(&search, "SearchPanel");
+    let results = search.find("BottomFirstList(\"search-results\"").unwrap_or_else(|| panic!("the search results are the shared bottom-first list: {search}"));
+    let field = search.find("SearchField(").unwrap_or_else(|| panic!("the search field is the shared SearchField: {search}"));
+    assert!(results < field, "the search field rests at the bottom, under the results (#891): {search}");
+    for needed in ["Modifier.weight(1f)", "\"search-none\"", "EmptyState("] {
+        assert!(search.contains(needed), "the search page uses the shared Material 3 parts (#891): missing {needed}");
+    }
+    // The skeleton rows and their list items are the page's own helper, in the same file ("search-skeleton" names them).
+    for needed in ["search-skeleton", "ListItem(", "SkeletonBar(", "highlight = query"] {
+        assert!(search_file.contains(needed), "the search page uses the shared Material 3 parts (#891): missing {needed}");
+    }
+    let hit = composable_body(&search_file, "SearchHit");
+    assert!(hit.contains("ListRow(") && hit.contains("leading = { Avatar("), "a match is a list row with the sender's picture (#891): {hit}");
+    assert!(hit.contains("overline = hit.sender") && hit.contains("highlight = query"), "a match says who sent it and marks the match (#891): {hit}");
+
+    // Pins: no title bar; the pins are list rows in a group (the sender, when, the message, a picture's thumbnail), an unpin button
+    // on each, skeleton rows while they load, and the shared empty state when nothing is pinned.
+    let pages = kotlin_source("ui/RoomPages.kt");
+    let pins = composable_body(&pages, "PinnedPage");
+    bars(&pins, "PinnedPage");
+    hand_made(&pins, "PinnedPage");
+    assert!(!pins.contains("PageFrame("), "the pins page has no title bar, so it is not PageFrame (#891): {pins}");
+    for needed in ["ScreenScaffold(\"page-pinned\"", "BottomFirstList(", "\"pinned-list\"", "SettingsGroup(", "SettingsInfoRow(", "EmptyState(", "\"pinned-empty\"", "SkeletonRows(", "\"unpin-", "\"pinned-when\"", "PinnedThumb("] {
+        assert!(pins.contains(needed), "the pins page uses the shared Material 3 parts (#891): missing {needed}");
+    }
+
+    // Info: no title bar; the room's header (picture, name, topic) over groups of rows; notifications are the shared choice rows;
+    // the encryption line has its lock; Leave is danger and sits above the members, which rest at the thumb.
+    let info = kotlin_source("ui/RoomInfo.kt");
+    let body = composable_body(&info, "RoomInfo");
+    bars(&body, "RoomInfo");
+    hand_made(&body, "RoomInfo");
+    for needed in [
+        "ScreenScaffold(\"room-info-screen\", {})",
+        "BottomFirstList(", "\"room-info-list\"",
+        "SettingsGroup(t(\"Members\"), \"info-members\")",
+        "SettingsGroup(t(\"Notifications\"), \"info-notify\")",
+        "SettingsGroup(t(\"Privacy & encryption\"), \"info-privacy\")",
+        "SettingsGroup(t(\"Files\"), \"info-files\")",
+        "ChoiceRow(", "ListRow(", "SettingsInfoRow(",
+        "SkeletonRows(", "\"member-heading\"", "\"info-name\"", "\"info-lock\"", "\"leave-room\"",
+    ] {
+        assert!(body.contains(needed), "the info page uses the shared Material 3 parts (#891): missing {needed}");
+    }
+    let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("the info page has {what}: {body}"));
+    assert!(at("\"info-header\"") < at("\"info-members\""), "the room's header is above the sections (#891)");
+    assert!(at("t(\"Members\")") < at("\"leave-room\""), "the info list is laid out from the bottom, so Leave comes after the members in the source and sits above them on screen (#891)");
+    let leave = &body[at("\"leave-room\"")..];
+    assert!(leave.contains("danger = true"), "Leave reads as the error action (#891): {leave}");
+}
 /// A settings row's press ripple follows its rounded corners (2026-12-13: a toggle's flash had square corners): in a row's modifier
 /// chain the shape (`.settingsRow()`, which clips to the row's corners) comes before the click (`toggleable`, `selectable`,
 /// `clickable`, `combinedClickable`), or the ripple is drawn outside the clip.

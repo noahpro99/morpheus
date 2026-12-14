@@ -1,10 +1,11 @@
 //! Per-message actions that live on the room rather than the timeline:
 //! pinning, reporting, forwarding, and the unread flag.
 
+use matrix_sdk::ruma::events::room::message::{MessageType, RoomMessageEventContent};
 use matrix_sdk::ruma::{OwnedEventId, OwnedUserId};
 use serde_json::Value;
 
-use crate::{CoreFuture, Error, OwnedRoomId, Session};
+use crate::{CoreFuture, Error, MediaRef, OwnedRoomId, Session};
 
 /// A pinned message, rendered from the stored event.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +15,10 @@ pub struct PinnedMessage {
     pub sender: Option<OwnedUserId>,
     /// Plain body, or a short description for non-text events.
     pub body: String,
+    /// When it was sent (`origin_server_ts`), for the row's time; none when the event could not be fetched.
+    pub timestamp_ms: Option<u64>,
+    /// The picture of an image message, for the row's thumbnail (#891).
+    pub image: Option<MediaRef>,
 }
 
 impl Session {
@@ -49,6 +54,8 @@ impl Session {
                         event_id,
                         sender: None,
                         body: "(message not available)".into(),
+                        timestamp_ms: None,
+                        image: None,
                     });
                     continue;
                 };
@@ -56,6 +63,7 @@ impl Session {
                     .get("sender")
                     .and_then(Value::as_str)
                     .and_then(|s| s.parse().ok());
+                let timestamp_ms = json.get("origin_server_ts").and_then(Value::as_u64);
                 let content = json.get("content").cloned().unwrap_or(Value::Null);
                 let body = content
                     .get("body")
@@ -67,10 +75,21 @@ impl Session {
                             .map(|t| format!("({t})"))
                             .unwrap_or_else(|| "(event)".into())
                     });
+                // An image's own picture (plain or encrypted), for the pinned row's thumbnail.
+                let image = serde_json::from_value::<RoomMessageEventContent>(content)
+                    .ok()
+                    .and_then(|message| match message.msgtype {
+                        MessageType::Image(image) => {
+                            Some(MediaRef::from_source(image.source.clone()))
+                        }
+                        _ => None,
+                    });
                 out.push(PinnedMessage {
                     event_id,
                     sender,
                     body,
+                    timestamp_ms,
+                    image,
                 });
             }
             Ok(out)

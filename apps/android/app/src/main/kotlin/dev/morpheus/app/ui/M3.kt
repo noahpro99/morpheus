@@ -229,11 +229,42 @@ fun ListRow(
     overline: String? = null,
     /** Content under the supporting text (an invitation's buttons). */
     below: (@Composable () -> Unit)? = null,
+    /** How many lines the headline may take before it is cut. */
+    headlineLines: Int = 1,
+    /** A word to mark in the headline (a search's match): every occurrence takes the primary colour in a highlighted patch (#891). */
+    highlight: String? = null,
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
+    // The headline with the search's match marked (nothing when there is no match): the excerpt keeps the match visible (#891).
+    val markInk = MaterialTheme.colorScheme.onPrimaryContainer
+    val markFill = MaterialTheme.colorScheme.primaryContainer
+    val marked = remember(headline, highlight, markInk, markFill) {
+        val word = highlight?.trim().orEmpty()
+        if (word.isEmpty()) null else androidx.compose.ui.text.buildAnnotatedString {
+            append(headline)
+            var from = 0
+            while (from < headline.length) {
+                val at = headline.indexOf(word, from, ignoreCase = true)
+                if (at < 0) break
+                addStyle(
+                    androidx.compose.ui.text.SpanStyle(
+                        color = markInk,
+                        background = markFill,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    ),
+                    at,
+                    at + word.length,
+                )
+                from = at + word.length
+            }
+        }
+    }
     ListItem(
-        headlineContent = { Text(headline, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null) },
+        headlineContent = {
+            if (marked != null) Text(marked, maxLines = headlineLines, overflow = TextOverflow.Ellipsis, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null)
+            else Text(headline, maxLines = headlineLines, overflow = TextOverflow.Ellipsis, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null)
+        },
         modifier = modifier
             .fillMaxWidth()
             // The row's rounded shape before its click: the press ripple is clipped to the row's corners, not drawn square.

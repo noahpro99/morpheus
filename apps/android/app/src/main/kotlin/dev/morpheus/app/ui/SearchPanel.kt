@@ -1,38 +1,34 @@
 package dev.morpheus.app.ui
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.material3.Surface
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.morpheus.app.RoomModel
 import uniffi.morpheus_ffi.HitItem
 
-/** Search this room's messages; a tap on a result goes to the message. */
+/**
+ * Search this room's messages (#891): the Material 3 search field rests at the bottom of the screen, near the thumb, over a
+ * result for each match — the sender's picture, who and when, and the message with the match marked. The results fill upward
+ * from the bottom; there is no title bar (the page opens on its content, and the system back closes it). Nothing found and the
+ * search still looking each say so in place: the shared empty state, and skeleton rows of a result row's own size while it looks.
+ */
 @Composable
 fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
@@ -43,31 +39,91 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
             hits = null
             return@LaunchedEffect
         }
-        kotlinx.coroutines.delay(250)
+        hits = null
+        kotlinx.coroutines.delay(if (dev.morpheus.app.AppState.searchDelayMs > 0) dev.morpheus.app.AppState.searchDelayMs else 250)
         hits = model.search(query)
     }
-    ScreenScaffold("search-panel", {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            SearchField(query, { query = it }, t("Search messages"), "search-input", Modifier.weight(1f).padding(horizontal = Space.sm, vertical = Space.sm))
-        }
-    }) { inner ->
-      Column(Modifier.fillMaxSize().padding(inner)) {
-        Text(t("Searches the messages this device has loaded."), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        val found = hits
-        if (found != null && found.isEmpty()) Text(t("No messages found."), Modifier.padding(16.dp).testTag("search-none"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-        val resultsList = androidx.compose.foundation.lazy.rememberLazyListState()
-        BottomFirstList("search-results", resultsList, spacing = 2.dp) {
-            items(found.orEmpty(), key = { it.eventId }) { hit ->
-                Surface(onClick = { if (hit.eventId.isNotEmpty()) onPick(hit.eventId) }, modifier = Modifier.fillMaxWidth(), color = Color.Transparent) {
-                    androidx.compose.material3.ListItem(
-                        headlineContent = { Text(hit.body, maxLines = 3, overflow = TextOverflow.Ellipsis) },
-                        modifier = Modifier.testTag("search-hit"),
-                        overlineContent = { Text(hit.sender + "  " + hit.`when`, fontWeight = FontWeight.Bold, maxLines = 1) },
-                        colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = Color.Transparent),
+    // No title bar: the page opens on its content, and the system back closes it (#896, #891).
+    ScreenScaffold("search-panel", {}) { inner ->
+        Column(Modifier.fillMaxSize().padding(inner)) {
+            // The results fill upward from the bottom of the space above the field; a short list rests at the foot, a long one scrolls.
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                val found = hits
+                val resultsList = androidx.compose.foundation.lazy.rememberLazyListState()
+                when {
+                    query.isBlank() -> Unit
+                    found == null -> Column(
+                        Modifier.fillMaxSize().fillMaxWidth(),
+                        verticalArrangement = Arrangement.Bottom,
+                    ) { SearchSkeleton() }
+                    found.isEmpty() -> EmptyState(
+                        dev.morpheus.app.R.drawable.ic_ms_search,
+                        t("No messages found."),
+                        t("Searches the messages this device has loaded."),
+                        tag = "search-none",
                     )
+                    else -> BottomFirstList("search-results", resultsList, spacing = 0.dp) {
+                        items(found, key = { it.eventId }) { hit ->
+                            SearchHit(hit, query, onPick)
+                        }
+                    }
                 }
             }
+            // The search field at the very bottom, where the thumb is (#891).
+            if (query.isBlank()) {
+                Text(
+                    t("Searches the messages this device has loaded."),
+                    Modifier.padding(horizontal = Space.lg, vertical = Space.sm).testTag("search-hint"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            SearchField(
+                query, { query = it }, t("Search messages"), "search-input",
+                Modifier.padding(horizontal = Space.sm, vertical = Space.sm),
+            )
         }
-      }
+    }
+}
+
+/** One match: the sender's picture, who and when over it, and the message with the match marked (a tap goes to it). */
+@Composable
+private fun SearchHit(hit: HitItem, query: String, onPick: (String) -> Unit) {
+    ListRow(
+        excerpt(hit.body, query),
+        "search-hit",
+        overline = hit.sender + "  ·  " + hit.`when`,
+        highlight = query,
+        leading = { Avatar(null, hit.sender, Size.avatar) },
+        onClick = { if (hit.eventId.isNotEmpty()) onPick(hit.eventId) },
+    )
+}
+
+/**
+ * The words of `body` around its first match, so a long message still shows the match (a match further in would be cut off):
+ * a character of the body before and after, with `…` where the body was cut.
+ */
+private fun excerpt(body: String, query: String, width: Int = 80): String {
+    val word = query.trim()
+    val at = if (word.isEmpty()) -1 else body.indexOf(word, ignoreCase = true)
+    if (at < 0 || body.length <= width) return body
+    val start = (at - width / 3).coerceIn(0, (body.length - width).coerceAtLeast(0))
+    val end = (start + width).coerceAtMost(body.length)
+    return (if (start > 0) "…" else "") + body.substring(start, end) + (if (end < body.length) "…" else "")
+}
+
+/** A result row's place while the search looks: the Material 3 list item with the same slots and so the same size, in grey. */
+@Composable
+private fun SearchSkeleton() {
+    Column(Modifier.fillMaxWidth().testTag("search-skeleton")) {
+        repeat(5) {
+            androidx.compose.material3.ListItem(
+                headlineContent = { SkeletonBar(180.dp, 16.dp) },
+                modifier = Modifier.fillMaxWidth().testTag("search-skeleton-row"),
+                overlineContent = { SkeletonBar(120.dp, 12.dp) },
+                leadingContent = { SkeletonBar(Size.avatar, Size.avatar, round = true) },
+                colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            )
+        }
     }
 }

@@ -273,7 +273,7 @@ pub struct ServerProfile {
     pub name: String,
 }
 
-/// One pinned message of a room, as the pinned list shows it (#413).
+/// One pinned message of a room, as the pinned list shows it (#413, #891).
 #[derive(uniffi::Record)]
 pub struct PinnedItem {
     pub event_id: String,
@@ -281,17 +281,34 @@ pub struct PinnedItem {
     pub sender: Option<String>,
     /// The text, or a short description of what is not text.
     pub body: String,
+    /// When it was sent (`YYYY-MM-DD HH:MM`); `None` when the message could not be fetched.
+    pub when: Option<String>,
+    /// The picture of an image message, for the row's thumbnail.
+    pub image: Option<Arc<MediaHandle>>,
 }
 
 #[uniffi::export]
 impl Morpheus {
     /// The room's pinned messages, the newest pin first (the desktop's pinned list).
     pub async fn pinned_messages(&self, room_id_of: String) -> Result<Vec<PinnedItem>, FfiError> {
-        let pins = self.session()?.pinned_messages(room_id(&room_id_of)?).await?;
+        let session = self.session()?;
+        let pins = session.pinned_messages(room_id(&room_id_of)?).await?;
         Ok(pins
             .into_iter()
             .rev()
-            .map(|pin| PinnedItem { event_id: pin.event_id.to_string(), sender: pin.sender.map(|s| s.localpart().to_owned()), body: pin.body })
+            .map(|pin| PinnedItem {
+                event_id: pin.event_id.to_string(),
+                sender: pin.sender.map(|s| s.localpart().to_owned()),
+                body: pin.body,
+                when: pin.timestamp_ms.map(|ms| {
+                    format!(
+                        "{} {}",
+                        morpheus_view_model::format::calendar_date(ms),
+                        morpheus_view_model::format::clock_time(ms)
+                    )
+                }),
+                image: pin.image.map(|m| MediaHandle::new(m, &session)),
+            })
             .collect())
     }
 
