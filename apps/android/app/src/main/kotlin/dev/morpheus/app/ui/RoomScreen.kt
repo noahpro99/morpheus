@@ -732,21 +732,23 @@ private fun Timeline(
                         androidx.compose.material3.FilledTonalButton({ model.send(uniffi.morpheus_ffi.sayHiGreeting()) }, Modifier.testTag("say-hi")) { Text(t("Say hi! 👋")) }
                     }
                 }
-                // The desktop's: a red line edge to edge with the NEW pill at its right end, centred on it.
+                // #918: the red line runs across the timeline with the NEW badge centred on it, as the date dividers' label is.
                 TimelineRow.New -> Row(
-                    Modifier.fillMaxWidth().padding(top = Space.sm, bottom = Space.sm, end = 8.dp).testTag("new-divider"),
+                    Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm).testTag("new-divider"),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
                     HorizontalDivider(Modifier.weight(1f).testTag("new-line"), color = MaterialTheme.colorScheme.error)
                     Surface(color = MaterialTheme.colorScheme.error, shape = androidx.compose.foundation.shape.RoundedCornerShape(Radius.xs)) {
                         Text(
                             t("NEW"),
                             Modifier.padding(horizontal = Space.sm, vertical = 1.dp).testTag("new-pill"),
-                            color = MaterialTheme.colorScheme.onError,
+                            color = onColour(MaterialTheme.colorScheme.error),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                         )
                     }
+                    HorizontalDivider(Modifier.weight(1f).testTag("new-line"), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
