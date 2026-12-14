@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.horizontalDrag
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -830,7 +831,7 @@ private fun MessageRow(
                 // The accent edge is cut by the same rounded shape as the tint, so its ends follow the corners.
                 val inset = Space.xs.toPx()
                 val band = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(inset, 0f, size.width - inset, size.height, androidx.compose.ui.geometry.CornerRadius(Radius.card.toPx()))) }
-                androidx.compose.ui.graphics.drawscope.clipPath(band) { drawRect(accent, androidx.compose.ui.geometry.Offset(inset, 0f), androidx.compose.ui.geometry.Size(Space.xs.toPx(), size.height)) }
+                clipPath(band) { drawRect(accent, androidx.compose.ui.geometry.Offset(inset, 0f), androidx.compose.ui.geometry.Size(Space.xs.toPx(), size.height)) }
             }.testTag("mention-bar") else Modifier)
             // The tap that waits for a second one is silent: only the double tap buzzes (#603). In selection mode a tap toggles, with the usual haptic.
             .pointerInput(selecting) {
