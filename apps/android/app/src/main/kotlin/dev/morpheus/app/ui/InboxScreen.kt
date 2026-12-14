@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -23,10 +22,11 @@ import uniffi.morpheus_ffi.InviteItem
 import uniffi.morpheus_ffi.MentionItem
 import uniffi.morpheus_ffi.RoomItem
 
-// The Inbox the bell opens (#880): Material 3 list items in the same titled, rounded groups as Settings. From the bottom, where the
-// thumb is: the invitations waiting for an answer, the messages that mentioned you, the rooms with news; each group's newest row at
-// its foot, its title above it. "Mark read" rests at the bottom. The rows are the shared ones (ListRow, SettingsGroup, SettingsButton),
-// the colours the theme's roles, the type its typography.
+// The Inbox the bell opens (#880): Material 3 list items in the same titled, rounded groups as Settings, on the one page colour
+// a Settings page has — the groups are the page's only containers and nothing sits on top of it (#896, #907). From the bottom,
+// where the thumb is: the invitations waiting for an answer, the messages that mentioned you, the rooms with news; each group's
+// newest row at its foot, its title above it. "Mark read" rests at the bottom. The rows are the shared ones (ListRow,
+// SettingsGroup, SettingsButton), the colours the theme's roles, the type its typography.
 
 /**
  * The inbox: invitations (answered here with Accept and Decline), the mentions since the app started (a tap opens the message's chat)
@@ -40,8 +40,9 @@ fun InboxScreen(model: AppModel, modifier: Modifier = Modifier) {
     val known = bar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.distinctBy { it.id }.orEmpty()
     val rooms = known.filter { !it.muted && (it.unread > 0UL || it.highlights > 0UL) }.sortedByDescending { it.highlights }
     val invites = bar?.invites.orEmpty()
-    ScreenScaffold("inbox-screen", { TopBar(t("Inbox"), onTitle = { model.closeInbox() }) }, modifier) { inner ->
-        SurfaceColumn(Modifier.padding(inner).fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    // No title bar, and no surface of its own: the one page colour a Settings page has (#896, #907).
+    ScreenScaffold("inbox-screen", {}, modifier) { inner ->
+        Column(Modifier.padding(inner).fillMaxSize()) {
             val nothing = rooms.isEmpty() && invites.isEmpty() && mentions.isEmpty()
             if (nothing && bar?.loaded != true) {
                 // The lists are still coming: rows' worth of grey, resting at the bottom like the rows will.
