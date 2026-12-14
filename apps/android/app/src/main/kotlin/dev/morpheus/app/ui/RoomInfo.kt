@@ -50,10 +50,10 @@ import uniffi.morpheus_ffi.ProfileCard
 import uniffi.morpheus_ffi.RoomItem
 
 /**
- * A room's details, in Material 3 and bottom-first (#891): the room's header (its picture, name and topic) at the top, and the
- * page resting its sections near the thumb — from the bottom up: the members (most used; a tap opens their card), notifications,
- * privacy & encryption, files, and Leave (least used, and dangerous) at the top of the list, in the error colour. There is no
- * title bar: the page opens on its room, and the system back closes it (#896).
+ * A room's details, in Material 3 and bottom-first (#891): one scrolling list of grouped sections, resting at the thumb — from the
+ * bottom up: the members (most used; a tap opens their card), notifications, privacy & encryption, files, Leave (least used, and
+ * dangerous, in the error colour) and, directly above it as the list's first content, the room's header (its picture, name and
+ * topic). Nothing is pinned above the scroll: no title bar, and the header scrolls with the rest. The system back closes it (#896).
  */
 @Composable
 fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onClose: () -> Unit) {
@@ -75,31 +75,9 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
 
     Box(Modifier.fillMaxSize().testTag("room-info")) {
         LaunchedEffect(problem) { problem?.let { Toasts.say(it, "info-error", long = true) } }
-        // The room itself, always in view: its picture, its name and its topic, on the page's first group (not a title bar, #891).
+        // The page is its scrolling content, bottom-first like Settings (#891): nothing is pinned above it, not even the room's header.
         ScreenScaffold("room-info-screen", {}) { inner ->
             Column(Modifier.fillMaxSize().padding(inner)) {
-                SettingsGroup(null, "info-header") {
-                    SettingsInfoRow(
-                        title, "info-header-row",
-                        headlineTag = "info-name",
-                        supporting = room.topic,
-                        supportingTag = "info-topic",
-                        large = true,
-                        leading = { Avatar(room.avatar, title, Size.avatarLg) },
-                    )
-                    // A real lock (or crossed lock) icon before the line; the icon and text take the on-surface variant colour.
-                    SettingsInfoRow(
-                        if (room.isEncrypted) t("End-to-end encrypted") else t("Not encrypted"),
-                        "info-encryption-row",
-                        headlineTag = "info-encryption",
-                        leading = {
-                            GlyphIcon(
-                                if (room.isEncrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
-                                Modifier.testTag("info-lock"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                    )
-                }
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val infoList = androidx.compose.foundation.lazy.rememberLazyListState()
                     BottomFirstList(
@@ -107,7 +85,8 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2, bottom = Space.sm),
                     ) {
                         // A reversed list is laid out from its bottom: the first item is the lowest. So from the thumb up: the
-                        // members (most used), notifications, privacy & encryption, files, and Leave at the top (least used, dangerous).
+                        // members (most used), notifications, privacy & encryption, files, Leave (least used, dangerous) and the
+                        // room's header at the very top, directly above Leave.
                         item {
                             SettingsGroup(t("Members"), "info-members") {
                                 val list = members
@@ -181,6 +160,32 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
                                                 }
                                             }
                                         }
+                                    },
+                                )
+                            }
+                        }
+                        item {
+                            // The room itself is the page's first content, directly above Leave at the very top of the list (the least-used
+                            // and dangerous action sits just under it): no title bar, and nothing pinned above the scroll (#891, #896).
+                            SettingsGroup(null, "info-header") {
+                                SettingsInfoRow(
+                                    title, "info-header-row",
+                                    headlineTag = "info-name",
+                                    supporting = room.topic,
+                                    supportingTag = "info-topic",
+                                    large = true,
+                                    leading = { Avatar(room.avatar, title, Size.avatarLg) },
+                                )
+                                // A real lock (or crossed lock) icon before the line; the icon and text take the on-surface variant colour.
+                                SettingsInfoRow(
+                                    if (room.isEncrypted) t("End-to-end encrypted") else t("Not encrypted"),
+                                    "info-encryption-row",
+                                    headlineTag = "info-encryption",
+                                    leading = {
+                                        GlyphIcon(
+                                            if (room.isEncrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
+                                            Modifier.testTag("info-lock"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     },
                                 )
                             }
