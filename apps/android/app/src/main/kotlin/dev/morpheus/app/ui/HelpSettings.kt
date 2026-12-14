@@ -46,6 +46,16 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     var showNotes by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf<uniffi.morpheus_ffi.WhatsNew?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Ordered for the thumb (#902): the version, what's new and the bug report (the ways to get help, the most used) are
+    // at the bottom; the community link and then the diagnostics to copy are above them.
+    SettingsGroup(t("Diagnostics"), "diagnostics") {
+        SettingsInfoRow(diagnostics, "help-diagnostics-row", headlineTag = "help-diagnostics", small = true, lines = 30)
+        ListRow(t("Copy all"), "help-diag-copy", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_content_copy) }, onClick = { clipboard.setText(AnnotatedString(diagnostics)) })
+    }
+    // The Morpheus community space, opened in the app as any matrix.to link is (#795).
+    SettingsGroup(null, "help-community") {
+        ListRow(t("Get help"), "help-get-help", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forum) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = { app.openMatrixLink(info.spaceLink) })
+    }
     SettingsGroup(t("Help & Feedback"), "help") {
     SettingsInfoRow(info.versionLine, "help-version-row", headlineTag = "help-version", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_info) })
     update?.let { offer ->
@@ -72,13 +82,5 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     }
     if (showNotes && notes != null) {
         WhatsNewSheet(notes!!, onDismiss = { showNotes = false })
-    }
-    // The Morpheus community space, opened in the app as any matrix.to link is (#795).
-    SettingsGroup(null, "help-community") {
-        ListRow(t("Get help"), "help-get-help", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forum) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = { app.openMatrixLink(info.spaceLink) })
-    }
-    SettingsGroup(t("Diagnostics"), "diagnostics") {
-        SettingsInfoRow(diagnostics, "help-diagnostics-row", headlineTag = "help-diagnostics", small = true, lines = 30)
-        ListRow(t("Copy all"), "help-diag-copy", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_content_copy) }, onClick = { clipboard.setText(AnnotatedString(diagnostics)) })
     }
 }

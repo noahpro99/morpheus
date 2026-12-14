@@ -113,6 +113,119 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         } catch (e: Exception) { problem(e) }
     }
 
+    if (asking != Asking.NONE) {
+        if (asking == Asking.CHANGE) {
+            ConfirmDialog(
+                title = t("New recovery key"),
+                text = t("Your old key stops working: devices you sign in to later need the new key to read your encrypted history. Make a new key?"),
+                confirm = t("Create new key"), confirmTag = "confirm-new-key",
+                onConfirm = { makeKey { app.morpheus.changeRecoveryKey() } },
+                onDismiss = { asking = Asking.NONE },
+                confirmEnabled = !busy,
+            )
+        } else {
+            // "Identity reset" (#837 round 3): the consequences in plain words, then the account
+            // password (or, on a single-sign-on server, approval in the browser).
+            val copy = securityCopy()
+            val context = androidx.compose.ui.platform.LocalContext.current
+            ConfirmDialog(
+                title = t("Identity reset"),
+                text = t(copy.identityResetWarning),
+                textTag = "confirm-identity-reset",
+                confirm = t(copy.identityResetButton), confirmTag = "reset-my-identity",
+                onConfirm = {
+                    val opener = object : uniffi.morpheus_ffi.UrlLauncher {
+                        override fun openUrl(url: String): Boolean = context.openLink(url) == null
+                    }
+                    makeKey { app.morpheus.resetIdentity(password, opener) }
+                },
+                onDismiss = { asking = Asking.NONE; password = "" },
+                danger = true,
+                confirmEnabled = !busy,
+                content = {
+                    SettingsTextField(password, { password = it }, t("Password"), "reset-password", gutter = false, secret = true)
+                },
+            )
+        }
+    }
+
+    SettingsGroup(null, "scan") {
+        ListRow(t("Scan Desktop QR Code"), "scan-desktop-qr-security", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login) }, onClick = { showQrScanner = true })
+    }
+
+    val selectedChoice = choices.firstOrNull { it.selected }
+    val currentLabel = selectedChoice?.label ?: t("Immediately")
+    SettingsGroup(t("Locked chats"), "locked") {
+        Box(Modifier.testTag("lock-timeouts")) {
+            ListRow(
+                t("Lock after"), "lock-timeout-selector",
+                supporting = currentLabel,
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
+                trailing = { GlyphIcon(if (menuExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down) },
+                onClick = { menuExpanded = !menuExpanded },
+            )
+        DropdownMenu(
+            expanded = menuExpanded,
+            onDismissRequest = { menuExpanded = false },
+            modifier = Modifier.testTag("lock-timeout-menu"),
+        ) {
+            for (choice in choices) {
+                DropdownMenuItem(
+                    text = { Text(choice.label) },
+                    onClick = {
+                        menuExpanded = false
+                        if (choice.key == "custom") {
+                            customOpen = true
+                        } else {
+                            try {
+                                app.morpheus.setLockTimeout(choice.key)
+                                choices = app.morpheus.lockTimeoutChoices()
+                            } catch (e: Exception) {
+                                problem(e)
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("lock-timeout-${choice.key}"),
+                    trailingIcon = if (choice.selected) {
+                        { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check_fill, size = 20.dp) }
+                    } else null,
+                )
+            }
+        }
+    }
+    }
+    SettingsNote(t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"))
+    val list = devices
+    val currentDevice = list?.firstOrNull { it.isCurrent }
+    val otherDevices = list?.filter { !it.isCurrent }.orEmpty()
+    val collapsedDevices = listOfNotNull(currentDevice) + otherDevices.take(2)
+    val hasMore = list != null && list.size > collapsedDevices.size
+    val shown = if (list == null) emptyList() else if (devicesExpanded) listOfNotNull(currentDevice) + otherDevices else collapsedDevices
+    SettingsGroup(t("Devices signed into Matrix"), "devices") {
+        Column(Modifier.testTag("device-list")) {
+            if (list == null) {
+                SkeletonRows(count = 2, avatars = false)
+            } else {
+                for (device in shown) {
+                    ListRow(
+                        device.name.ifBlank { device.id }, "device-row-${device.id}",
+                        supporting = device.id + " · " + if (device.verified) t("verified") else t("unverified"),
+                        leading = { GlyphIcon(deviceIcon(device.name)) },
+                        trailing = if (device.isCurrent) { { Text(t("this device"), Modifier.testTag("device-this"), style = MaterialTheme.typography.labelMedium) } } else null,
+                    )
+                }
+            }
+        }
+    }
+    if (hasMore) {
+        SettingsButton(
+            if (devicesExpanded) t("Show fewer") else t("Show all devices"), if (devicesExpanded) "devices-collapse" else "devices-expand",
+            { devicesExpanded = !devicesExpanded }, kind = SettingsButtonKind.Text,
+            icon = if (devicesExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
+        )
+    }
+    // Ordered for the thumb (#902): this device's encryption and the ways to fix it are what the page is for, so they
+    // are the lowest, at the bottom; the devices, the locked chats and Scan Desktop QR Code are above them.
     val current = status
     SettingsGroup(t("Encryption"), "encryption") {
         if (current == null) {
@@ -181,117 +294,6 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             }
         }
     }
-    if (asking != Asking.NONE) {
-        if (asking == Asking.CHANGE) {
-            ConfirmDialog(
-                title = t("New recovery key"),
-                text = t("Your old key stops working: devices you sign in to later need the new key to read your encrypted history. Make a new key?"),
-                confirm = t("Create new key"), confirmTag = "confirm-new-key",
-                onConfirm = { makeKey { app.morpheus.changeRecoveryKey() } },
-                onDismiss = { asking = Asking.NONE },
-                confirmEnabled = !busy,
-            )
-        } else {
-            // "Identity reset" (#837 round 3): the consequences in plain words, then the account
-            // password (or, on a single-sign-on server, approval in the browser).
-            val copy = securityCopy()
-            val context = androidx.compose.ui.platform.LocalContext.current
-            ConfirmDialog(
-                title = t("Identity reset"),
-                text = t(copy.identityResetWarning),
-                textTag = "confirm-identity-reset",
-                confirm = t(copy.identityResetButton), confirmTag = "reset-my-identity",
-                onConfirm = {
-                    val opener = object : uniffi.morpheus_ffi.UrlLauncher {
-                        override fun openUrl(url: String): Boolean = context.openLink(url) == null
-                    }
-                    makeKey { app.morpheus.resetIdentity(password, opener) }
-                },
-                onDismiss = { asking = Asking.NONE; password = "" },
-                danger = true,
-                confirmEnabled = !busy,
-                content = {
-                    SettingsTextField(password, { password = it }, t("Password"), "reset-password", gutter = false, secret = true)
-                },
-            )
-        }
-    }
-
-    val list = devices
-    val currentDevice = list?.firstOrNull { it.isCurrent }
-    val otherDevices = list?.filter { !it.isCurrent }.orEmpty()
-    val collapsedDevices = listOfNotNull(currentDevice) + otherDevices.take(2)
-    val hasMore = list != null && list.size > collapsedDevices.size
-    val shown = if (list == null) emptyList() else if (devicesExpanded) listOfNotNull(currentDevice) + otherDevices else collapsedDevices
-    SettingsGroup(t("Devices signed into Matrix"), "devices") {
-        Column(Modifier.testTag("device-list")) {
-            if (list == null) {
-                SkeletonRows(count = 2, avatars = false)
-            } else {
-                for (device in shown) {
-                    ListRow(
-                        device.name.ifBlank { device.id }, "device-row-${device.id}",
-                        supporting = device.id + " · " + if (device.verified) t("verified") else t("unverified"),
-                        leading = { GlyphIcon(deviceIcon(device.name)) },
-                        trailing = if (device.isCurrent) { { Text(t("this device"), Modifier.testTag("device-this"), style = MaterialTheme.typography.labelMedium) } } else null,
-                    )
-                }
-            }
-        }
-    }
-    if (hasMore) {
-        SettingsButton(
-            if (devicesExpanded) t("Show fewer") else t("Show all devices"), if (devicesExpanded) "devices-collapse" else "devices-expand",
-            { devicesExpanded = !devicesExpanded }, kind = SettingsButtonKind.Text,
-            icon = if (devicesExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
-        )
-    }
-    SettingsGroup(null, "scan") {
-        ListRow(t("Scan Desktop QR Code"), "scan-desktop-qr-security", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login) }, onClick = { showQrScanner = true })
-    }
-
-    val selectedChoice = choices.firstOrNull { it.selected }
-    val currentLabel = selectedChoice?.label ?: t("Immediately")
-    SettingsGroup(t("Locked chats"), "locked") {
-        Box(Modifier.testTag("lock-timeouts")) {
-            ListRow(
-                t("Lock after"), "lock-timeout-selector",
-                supporting = currentLabel,
-                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
-                trailing = { GlyphIcon(if (menuExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down) },
-                onClick = { menuExpanded = !menuExpanded },
-            )
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            modifier = Modifier.testTag("lock-timeout-menu"),
-        ) {
-            for (choice in choices) {
-                DropdownMenuItem(
-                    text = { Text(choice.label) },
-                    onClick = {
-                        menuExpanded = false
-                        if (choice.key == "custom") {
-                            customOpen = true
-                        } else {
-                            try {
-                                app.morpheus.setLockTimeout(choice.key)
-                                choices = app.morpheus.lockTimeoutChoices()
-                            } catch (e: Exception) {
-                                problem(e)
-                            }
-                        }
-                    },
-                    modifier = Modifier.testTag("lock-timeout-${choice.key}"),
-                    trailingIcon = if (choice.selected) {
-                        { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check_fill, size = 20.dp) }
-                    } else null,
-                )
-            }
-        }
-    }
-    }
-    SettingsNote(t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"))
     if (customOpen) {
         // #881: the custom time is a dialog (the menu's row opens it), not a box on the page.
         ConfirmDialog(

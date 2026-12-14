@@ -1556,6 +1556,28 @@ fn settings_list_is_bottom_first() {
     );
 }
 
+/// #902: because a settings page rests at the bottom (#868), its order follows the thumb too: the row most likely
+/// to be used is the lowest, the least likely the highest. On Settings home (a reversed bottom-first list, so its
+/// first item is the bottom row) the profile row must be the first and Sign out the last, the top row. The phone's
+/// page order (`SettingsPage::on_the_phone`, bottom-up) is held by the view-model unit test; the #902 e2e measures
+/// the rows on the phone.
+#[test]
+fn settings_home_is_ordered_for_the_thumb() {
+    let settings = kotlin_source("ui/SettingsScreen.kt");
+    let body = composable_body(&settings, "SettingsGroups");
+    assert!(body.contains("for (group in groups.asReversed())"), "the home draws the phone's page list reversed (its first page is the lowest): {body}");
+    let home: Vec<&str> = body
+        .match_indices("item(key = \"settings-home-")
+        .map(|(at, _)| {
+            let rest = &body[at + "item(key = \"settings-home-".len()..];
+            &rest[..rest.find('"').expect("the item's key ends with a quote")]
+        })
+        .collect();
+    assert_eq!(home.first().copied(), Some("profile"), "the list is reversed, so the profile row must be the first item: the bottom row, just above the search bar (#902): {home:?}");
+    assert_eq!(home.last().copied(), Some("signout"), "Sign out must be the last item: the top row, far from the thumb (#902): {home:?}");
+    assert!(home.contains(&"groups"), "the pages sit between them: {home:?}");
+}
+
 // #695, #732: the composer's TextField start padding and attach icon alignment.
 // In MessageRow, the avatar center is at 32.dp from the screen edge (Space.md 12.dp + Size.avatar 40.dp / 2 = 32.dp),
 // and message text starts at 64.dp (Space.md 12.dp + Size.avatar 40.dp + Space.md 12.dp = 64.dp).

@@ -145,12 +145,20 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = reach + Space.lg, bottom = Space.lg),
         ) {
             if (page == "Appearance") {
-            ThemeSettings(app, t, look, ::attempt)
+            // Ordered for the thumb (#902): Theme, the most fun and most used (and its Custom colour picker), is lowest,
+            // at the bottom of the page; Language, Time format, Zoom and Layout are above it.
+            SettingsGroup(t("Language"), "language") {
+            for (choice in app.morpheus.languages()) {
+                ChoiceRow(choice.name, app.morpheus.languageChoice() == choice.code, "language-${choice.code}") {
+                    attempt { app.useLanguage(choice.code) }
+                }
+            }
+            }
 
-            SettingsGroup(t("Layout"), "layout") {
-            val leftRail by app.leftRail.collectAsState()
-            ToggleRow(t("Left rail and top-down lists"), leftRail, "left-rail") { _ ->
-                attempt { app.setLeftRail(!leftRail) }
+            SettingsGroup(t("Time format"), "time") {
+            var clock24 by remember { mutableStateOf(app.morpheus.clock24Hour()) }
+            ToggleRow(t("24-hour time"), clock24, "clock-24-hour") { _ ->
+                attempt { app.morpheus.setClock24Hour(!clock24); clock24 = app.morpheus.clock24Hour(); dev.morpheus.app.ui.Words.changed() }
             }
             }
 
@@ -165,51 +173,39 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             ListRow(t("Reset"), "zoom-reset", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }, onClick = { app.stepZoom(0) })
             }
 
-            SettingsGroup(t("Time format"), "time") {
-            var clock24 by remember { mutableStateOf(app.morpheus.clock24Hour()) }
-            ToggleRow(t("24-hour time"), clock24, "clock-24-hour") { _ ->
-                attempt { app.morpheus.setClock24Hour(!clock24); clock24 = app.morpheus.clock24Hour(); dev.morpheus.app.ui.Words.changed() }
+            SettingsGroup(t("Layout"), "layout") {
+            val leftRail by app.leftRail.collectAsState()
+            ToggleRow(t("Left rail and top-down lists"), leftRail, "left-rail") { _ ->
+                attempt { app.setLeftRail(!leftRail) }
             }
             }
 
-            SettingsGroup(t("Language"), "language") {
-            for (choice in app.morpheus.languages()) {
-                ChoiceRow(choice.name, app.morpheus.languageChoice() == choice.code, "language-${choice.code}") {
-                    attempt { app.useLanguage(choice.code) }
-                }
-            }
-            }
+            ThemeSettings(app, t, look, ::attempt)
             }
 
             if (page == "Notifications") {
-            // What notifications do on this device (#449).
+            // What notifications do on this device (#449). Ordered for the thumb (#902): the device's own switches are the
+            // most used, at the bottom; above them what a notification shows, the defaults for DMs and rooms, and at the
+            // top the link previews.
             var device by remember { mutableStateOf(app.morpheus.notifyDevice()) }
             val context = androidx.compose.ui.platform.LocalContext.current
-            SettingsGroup(t("Notifications"), "notifications") {
-            ToggleRow(t("Notifications on this device"), device.enabled, "notify-device") { _ ->
-                attempt { app.morpheus.setNotifyEnabled(!device.enabled); device = app.morpheus.notifyDevice() }
-            }
-            ToggleRow(t("Message sounds"), device.sounds, "notify-sounds") { _ ->
-                attempt { app.morpheus.setNotifySounds(!device.sounds); device = app.morpheus.notifyDevice() }
-            }
-            // The system's own page for this app's notification channels (their sound, importance and lock-screen look).
-            ListRow(t("System notification settings"), "notify-system", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_settings) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = {
-                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            })
-            }
-            SettingsGroup(t("What a notification shows"), "notify-content") {
-            for (choice in remember { app.morpheus.notifyContentChoices() }) {
-                ChoiceRow(choice.label, device.content == choice.key, "notify-content-${choice.key}") {
-                    attempt { app.morpheus.setNotifyContent(choice.key); device = app.morpheus.notifyDevice() }
-                }
-            }
-            }
+            var previews by remember { mutableStateOf(app.morpheus.previewSettings()) }
             var defaults by remember { mutableStateOf<NotifyDefaults?>(null) }
             LaunchedEffect(Unit) { try { defaults = app.morpheus.notifyDefaults() } catch (_: Exception) {} }
             val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+            SettingsGroup(t("Link previews"), "previews") {
+            ToggleRow(t("Show a card under messages with a link"), previews.enabled, "previews-enabled") { _ ->
+                attempt { app.morpheus.setPreviewSettings(!previews.enabled, previews.inEncrypted); previews = app.morpheus.previewSettings() }
+            }
+            ToggleRow(t("Also in encrypted rooms (the homeserver is told the link)"), previews.inEncrypted, "previews-encrypted") { _ ->
+                attempt { app.morpheus.setPreviewSettings(previews.enabled, !previews.inEncrypted); previews = app.morpheus.previewSettings() }
+            }
+            }
+
             val shown = defaults
             if (shown != null) {
-                for ((dm, label, current) in listOf(Triple(true, "Direct messages", shown.dms), Triple(false, "Group rooms", shown.rooms))) {
+                for ((dm, label, current) in listOf(Triple(false, "Group rooms", shown.rooms), Triple(true, "Direct messages", shown.dms))) {
                     SettingsGroup(t(label), if (dm) "notify-dms" else "notify-rooms") {
                     for ((mode, words) in listOf("all" to "All messages", "mentions" to "Only mentions")) {
                         ChoiceRow(t(words), current == mode, "notify-${if (dm) "dms" else "rooms"}-$mode") {
@@ -227,14 +223,25 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
                 }
             }
 
-            SettingsGroup(t("Link previews"), "previews") {
-            var previews by remember { mutableStateOf(app.morpheus.previewSettings()) }
-            ToggleRow(t("Show a card under messages with a link"), previews.enabled, "previews-enabled") { _ ->
-                attempt { app.morpheus.setPreviewSettings(!previews.enabled, previews.inEncrypted); previews = app.morpheus.previewSettings() }
+            SettingsGroup(t("What a notification shows"), "notify-content") {
+            for (choice in remember { app.morpheus.notifyContentChoices() }) {
+                ChoiceRow(choice.label, device.content == choice.key, "notify-content-${choice.key}") {
+                    attempt { app.morpheus.setNotifyContent(choice.key); device = app.morpheus.notifyDevice() }
+                }
             }
-            ToggleRow(t("Also in encrypted rooms (the homeserver is told the link)"), previews.inEncrypted, "previews-encrypted") { _ ->
-                attempt { app.morpheus.setPreviewSettings(previews.enabled, !previews.inEncrypted); previews = app.morpheus.previewSettings() }
             }
+
+            SettingsGroup(t("Notifications"), "notifications") {
+            ToggleRow(t("Notifications on this device"), device.enabled, "notify-device") { _ ->
+                attempt { app.morpheus.setNotifyEnabled(!device.enabled); device = app.morpheus.notifyDevice() }
+            }
+            ToggleRow(t("Message sounds"), device.sounds, "notify-sounds") { _ ->
+                attempt { app.morpheus.setNotifySounds(!device.sounds); device = app.morpheus.notifyDevice() }
+            }
+            // The system's own page for this app's notification channels (their sound, importance and lock-screen look).
+            ListRow(t("System notification settings"), "notify-system", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_settings) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = {
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            })
             }
             }
 
@@ -276,21 +283,23 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
             "settings-groups-list", groupList, reverse = true, spacing = 0.dp,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2),
         ) {
-            // Lowest, next to the hand (#482, bottom-first): Sign out in a group of its own (danger), over it Switch account, over that the
-            // pages, then an update when there is one, and at the top the profile row (#878: the avatar button opens this screen, there is no You page).
-            item(key = "settings-home-signout") {
-                SettingsGroup(null, "home-signout") {
-                    ListRow(t("Sign out"), "sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }) { app.askSignOut() }
-                }
-            }
-            item(key = "settings-home-account") {
-                SettingsGroup(null, "home-account") {
-                    ListRow(t("Switch account"), "account-switch", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more) }) { app.openAccountSwitcher() }
+            // Ordered for the thumb (#902): in this reversed list the first item is the bottom row, so the profile row
+            // (a tap edits the profile) is first, just above the search bar; then an update when there is one, then the
+            // pages from Appearance (the most used) up to Help & Feedback, then Switch account, and at the top, far
+            // from the hand, Sign out in a group of its own (danger).
+            item(key = "settings-home-profile") { HomeProfile(app, t) }
+            item(key = "settings-home-update") {
+                val offer by app.update.collectAsState()
+                offer?.let { found ->
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    SettingsGroup(null, "home-update") {
+                        ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openLink(found.link) }
+                    }
                 }
             }
             item(key = "settings-home-groups") {
                 // One container of the group rows, like the phone's settings (#838); the list stays bottom-first (#482): the
-                // group opened last (the first one) is the lowest, next to the hand.
+                // pages are ordered by likely use (#902), Appearance lowest next to the hand, Help & Feedback highest.
                 SettingsGroup(null, "home") {
                 for (group in groups.asReversed()) {
                 val icon = glyphDrawable(group.glyph)
@@ -304,16 +313,16 @@ private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modif
                 }
                 }
             }
-            item(key = "settings-home-update") {
-                val offer by app.update.collectAsState()
-                offer?.let { found ->
-                    val context = androidx.compose.ui.platform.LocalContext.current
-                    SettingsGroup(null, "home-update") {
-                        ListRow(found.headline, "update-notice", supporting = found.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { context.openLink(found.link) }
-                    }
+            item(key = "settings-home-account") {
+                SettingsGroup(null, "home-account") {
+                    ListRow(t("Switch account"), "account-switch", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_unfold_more) }) { app.openAccountSwitcher() }
                 }
             }
-            item(key = "settings-home-profile") { HomeProfile(app, t) }
+            item(key = "settings-home-signout") {
+                SettingsGroup(null, "home-signout") {
+                    ListRow(t("Sign out"), "sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }) { app.askSignOut() }
+                }
+            }
         }
         }
         ListSearchBar(app, t("Search settings"), onOpen = { app.openSettingsSearch() })
