@@ -156,7 +156,7 @@ fun LinkedText(
 
 /** The card under a message with a link: site, title, description and picture; a tap opens the page. */
 @Composable
-fun PreviewCardView(model: RoomModel, url: String, eventId: String) {
+fun PreviewCardView(model: RoomModel, url: String, eventId: String, show: Boolean = true) {
     val context = LocalContext.current
     // A card this run already fetched is drawn at once: a chat the swipe composes again never grows it under the finger (#852).
     val card by produceState<uniffi.morpheus_ffi.PreviewCard?>(model.cachedPreview(url), url) { if (!model.knownPreview(url)) value = model.preview(url) }
@@ -166,6 +166,8 @@ fun PreviewCardView(model: RoomModel, url: String, eventId: String) {
     val bitmap by produceState<ImageBitmap?>(image?.let { Images.memory(it.key(), 600, 400) }, image?.key()) {
         if (image != null && value == null) value = Images.load(image, 600, 400)
     }
+    // Held back (#904): fetched and kept for the next time the row is drawn, nothing on screen.
+    if (!show) return
     Surface(
         Modifier
             .padding(top = 8.dp)
