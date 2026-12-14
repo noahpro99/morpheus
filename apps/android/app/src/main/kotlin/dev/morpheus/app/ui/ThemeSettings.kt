@@ -134,7 +134,7 @@ private fun CustomThemeSheet(app: AppModel, t: (String) -> String, look: Appeara
             }
             val panelScroll = androidx.compose.foundation.rememberScrollState()
             Column(
-                Modifier.stretch(panelScroll).fillMaxWidth().heightIn(max = 520.dp).verticalScroll(panelScroll).testTag("custom-theme").padding(top = Space.md),
+                Modifier.stretch(panelScroll).fillMaxWidth().heightIn(max = 600.dp).verticalScroll(panelScroll).testTag("custom-theme").padding(top = Space.md),
                 verticalArrangement = Arrangement.spacedBy(Space.md),
             ) {
                 ColourPicker(app.morpheus, colour, { colour = it; fromCode = null }, if (look.colour != null) "${t("Custom colour")} #${look.colour}" else t("Custom colour"), refreshKey = version)
