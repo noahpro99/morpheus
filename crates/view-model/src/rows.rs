@@ -169,11 +169,11 @@ pub fn group_rows(
     rows
 }
 
-/// Who has read up to each message, by `unique_id`: the SDK puts a person's
-/// read receipt on the latest event they have read, which may be their own
-/// (a join, or a message of theirs sent after reading). Each person shows on
-/// the last message of someone else at or before it, once, as the newest
-/// place they have read to.
+/// Who has read up to each message, by `unique_id`: a person reads up to the later of
+/// their newest explicit receipt (the SDK puts it on the latest event they have read) and
+/// their own newest message in the room (#917): sending a message means they were there,
+/// even when their client sent no receipt for it. Each person shows on the last message at
+/// or before that, once, as the newest place they have read to.
 pub fn read_receipts(entries: &Vector<TimelineEntry>) -> HashMap<String, Vec<morpheus_core::OwnedUserId>> {
     let messages: Vec<&Message> = entries
         .iter()
@@ -182,10 +182,15 @@ pub fn read_receipts(entries: &Vector<TimelineEntry>) -> HashMap<String, Vec<mor
             _ => None,
         })
         .collect();
-    // Each person's newest receipt, in the order they come.
+    // Each person's newest receipt, in the order they come. A person's own newest message is
+    // a receipt too (#917); `read_by` never holds one's own, so it is added here for every
+    // sender but the viewer (whose face would be their own). State lines (a join, a name
+    // change) are not messages they wrote: they do not count.
     let mut newest: Vec<(morpheus_core::OwnedUserId, usize)> = Vec::new();
     for (at, message) in messages.iter().enumerate() {
-        for user in &message.read_by {
+        let own_message = !message.is_own && !matches!(message.kind, MessageKind::State(_));
+        let readers = message.read_by.iter().chain(own_message.then_some(&message.sender));
+        for user in readers {
             match newest.iter_mut().find(|(u, _)| u == user) {
                 Some(slot) => slot.1 = at,
                 None => newest.push((user.clone(), at)),
@@ -194,10 +199,11 @@ pub fn read_receipts(entries: &Vector<TimelineEntry>) -> HashMap<String, Vec<mor
     }
     let mut seen: HashMap<String, Vec<morpheus_core::OwnedUserId>> = HashMap::new();
     for (user, at) in newest {
-        let shown = messages[..=at]
-            .iter()
-            .rev()
-            .find(|m| !m.kind.is_hidden() && m.sender != user);
+        let shown = messages[..=at].iter().rev().find(|m| {
+            // A receipt that landed on one's own state line (a join, say) belongs under the
+            // last message before it, never on the line itself.
+            !m.kind.is_hidden() && (m.sender != user || !matches!(m.kind, MessageKind::State(_)))
+        });
         if let Some(message) = shown {
             seen.entry(message.unique_id.clone()).or_default().push(user);
         }
@@ -415,11 +421,44 @@ mod tests {
         }
     }
 
+    fn own(entry: TimelineEntry) -> TimelineEntry {
+        match entry {
+            TimelineEntry::Message(mut message) => {
+                message.is_own = true;
+                TimelineEntry::Message(message)
+            }
+            other => other,
+        }
+    }
+
+    #[test]
+    fn a_person_has_read_up_to_their_own_newest_message_even_without_a_receipt() {
+        // Bob's last receipt is on alice's first message; he then sends his own, and his
+        // client sends no receipt for it. Sending it means he was there, so he has read
+        // up to it and his face is on it (#917).
+        let entries: Vector<TimelineEntry> = [
+            read_by(own(message_by("a1", "@alice:localhost", 1, text("did you see this"))), &["@bob:localhost"]),
+            own(message_by("a2", "@alice:localhost", 2, text("and this"))),
+            message_by("b1", "@bob:localhost", 3, text("i see it")),
+        ]
+        .into_iter()
+        .collect();
+        let seen = read_receipts(&entries);
+        let names = |id: &str| {
+            let mut names = seen.get(id).map(|u| u.iter().map(|u| u.as_str().to_owned()).collect::<Vec<_>>()).unwrap_or_default();
+            names.sort();
+            names
+        };
+        assert_eq!(names("b1"), vec!["@bob:localhost"], "sending b1 means bob read up to it: {seen:?}");
+        assert_eq!(names("a1"), Vec::<String>::new(), "his face moved down off it: {seen:?}");
+        assert_eq!(names("a2"), Vec::<String>::new(), "you never show your own face (a2 is alice's): {seen:?}");
+    }
+
     #[test]
     fn a_receipt_on_ones_own_message_goes_back_to_the_last_message_of_someone_else() {
         let entries: Vector<TimelineEntry> = [
-            message_by("a1", "@alice:localhost", 1, text("did you see this")),
-            message_by("a2", "@alice:localhost", 2, text("and this")),
+            own(message_by("a1", "@alice:localhost", 1, text("did you see this"))),
+            own(message_by("a2", "@alice:localhost", 2, text("and this"))),
             // Bob joined after reading: his receipt sits on his own join, which says he has read a2.
             read_by(message_by("b1", "@bob:localhost", 3, MessageKind::State("bob joined".into())), &["@bob:localhost"]),
         ]
@@ -433,9 +472,9 @@ mod tests {
     #[test]
     fn a_receipt_on_a_message_stays_on_it_and_each_person_shows_once() {
         let entries: Vector<TimelineEntry> = [
-            read_by(message_by("a1", "@alice:localhost", 1, text("one")), &["@bob:localhost"]),
+            read_by(own(message_by("a1", "@alice:localhost", 1, text("one"))), &["@bob:localhost"]),
             message_by("b1", "@bob:localhost", 2, text("two")),
-            read_by(message_by("a2", "@alice:localhost", 3, text("three")), &["@carol:localhost", "@bob:localhost"]),
+            read_by(own(message_by("a2", "@alice:localhost", 3, text("three"))), &["@carol:localhost", "@bob:localhost"]),
         ]
         .into_iter()
         .collect();
