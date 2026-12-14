@@ -109,6 +109,7 @@ private fun SettingsContent(app: AppModel) {
 private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: String) {
     val language by app.language.collectAsState()
     val look by app.appearance.collectAsState()
+    val bubbles by app.chatBubbles.collectAsState()
     val t: (String) -> String = remember(language) { { app.t(it) } }
     var problem by remember { mutableStateOf<String?>(null) }
 
@@ -151,6 +152,13 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             val leftRail by app.leftRail.collectAsState()
             ToggleRow(t("Left rail and top-down lists"), leftRail, "left-rail") { _ ->
                 attempt { app.setLeftRail(!leftRail) }
+            }
+            // Chat bubbles (#894): the shared setting, off by default; the timeline reads it as soon as it changes.
+            ToggleRow(
+                t("Chat bubbles"), bubbles, "chat-bubbles",
+                supporting = t("Messages sit in bubbles, yours on the right and everyone else's on the left."),
+            ) { on ->
+                attempt { app.setChatBubbles(on) }
             }
             }
 

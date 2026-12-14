@@ -58,16 +58,18 @@ fun LinkedText(
     maxLines: Int = Int.MAX_VALUE,
     lines: List<uniffi.morpheus_ffi.RichLine> = emptyList(),
     color: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified,
+    // The fill the text sits on (a chat bubble, #894): when given, every ink here reads on it.
+    onFill: androidx.compose.ui.graphics.Color? = null,
     italic: Boolean = false,
     onLayout: ((TextLayoutResult?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scheme = MaterialTheme.colorScheme
     val labelSmallSize = MaterialTheme.typography.labelSmall.fontSize
-    val muted = scheme.onSurfaceVariant
-    val raised = scheme.surfaceContainerHigh
-    val accent = scheme.primary
-    val rich = remember(lines, scheme, labelSmallSize) { if (lines.isEmpty()) null else richOf(lines, muted, raised, accent, muted, faintSize = labelSmallSize) }
+    val muted = onFill?.let { readable(scheme.onSurfaceVariant, it) } ?: scheme.onSurfaceVariant
+    val raised = if (onFill != null) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
+    val accent = onFill?.let { readable(scheme.primary, it) } ?: scheme.primary
+    val rich = remember(lines, scheme, labelSmallSize, onFill) { if (lines.isEmpty()) null else richOf(lines, muted, raised, accent, muted, faintSize = labelSmallSize) }
     val segments = when (body) {
         is MessageBody.Text -> body.segments
         is MessageBody.Notice -> body.segments
@@ -106,18 +108,22 @@ fun LinkedText(
     }
     val linked = if (rich != null) text.getStringAnnotations(LINK, 0, text.length).isNotEmpty() else segments.any { it.url != null || it.spoiler }
     val baseStyle = MaterialTheme.typography.bodyLarge.copy(
-        color = if (color != androidx.compose.ui.graphics.Color.Unspecified) color else androidx.compose.ui.graphics.Color.Unspecified,
+        color = when {
+            color != androidx.compose.ui.graphics.Color.Unspecified -> color
+            onFill != null -> onFill
+            else -> androidx.compose.ui.graphics.Color.Unspecified
+        },
         fontStyle = if (italic) FontStyle.Italic else null,
     )
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     if (!linked) {
-        Text(text, Modifier.blockBackdrop(text, { layout }, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant).semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), onTextLayout = { layout = it; onLayout?.invoke(it) }, style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+        Text(text, Modifier.blockBackdrop(text, { layout }, raised, muted).semantics { if (sending) stateDescription = "sending"; if (sendState.isNotEmpty()) this.sendState = sendState }.testTag("msg-body"), inlineContent = rich?.inline ?: emptyMap(), onTextLayout = { layout = it; onLayout?.invoke(it) }, style = baseStyle, maxLines = maxLines, overflow = TextOverflow.Ellipsis)
         return
     }
     Text(
         text,
         Modifier
-            .blockBackdrop(text, { layout }, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
+            .blockBackdrop(text, { layout }, raised, muted)
             .pointerInput(text) {
                 // Only a tap that lands on a link or spoiler is this text's: anything else is left for the message (a double tap, a long press).
                 awaitEachGesture {

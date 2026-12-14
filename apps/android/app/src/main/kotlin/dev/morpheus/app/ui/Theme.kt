@@ -281,6 +281,18 @@ object ComposerColours {
     fun hint(s: ColorScheme): Color = readable(s.onSurfaceVariant, fill(s))
 }
 
+/** The fills of a chat bubble (#894): your own stands clearly apart from everyone else's, in every theme and custom accent. */
+object BubbleColours {
+    /** Everyone else's bubble: the Material 3 surface container high. */
+    fun fillOther(s: ColorScheme): Color = s.surfaceContainerHigh
+
+    /** Yours: the primary container pushed towards the primary until it is at least 3:1 from theirs (the core's rule). */
+    fun fillOwn(s: ColorScheme): Color = opaqueColour(uniffi.morpheus_ffi.ownBubbleFill(s.primaryContainer.rgb(), s.primary.rgb(), s.surfaceContainerHigh.rgb()))
+
+    /** The text on your bubble. */
+    fun onOwn(s: ColorScheme): Color = readable(s.onPrimaryContainer, fillOwn(s))
+}
+
 /** Text styles the Material roles do not have: the desktop's room event line, on the shared state-row height (#569). */
 object Lines {
     val stateLine: androidx.compose.ui.text.TextStyle @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.6.sp, lineHeight = uniffi.morpheus_ffi.stateRowHeight().sp)

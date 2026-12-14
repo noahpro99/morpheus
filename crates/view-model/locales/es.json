@@ -315,6 +315,8 @@
   "Theme": "Tema",
   "Layout": "Diseño",
   "Left rail and top-down lists": "Barra izquierda y listas de arriba a abajo",
+  "Chat bubbles": "Burbujas de chat",
+  "Messages sit in bubbles, yours on the right and everyone else's on the left.": "Los mensajes van en burbujas: los tuyos a la derecha y los de los demás a la izquierda.",
   "Seen by %{names}": "Visto por %{names}",
   "Servers": "Servidores",
   "Add": "Añadir",

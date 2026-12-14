@@ -166,6 +166,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     }
     val allRows by model.rows.collectAsState()
     val hidden by model.hidden.collectAsState()
+    // Chat bubbles (#894): the shared Appearance setting; off is today's layout.
+    val bubbles by app.chatBubbles.collectAsState()
     val rows = remember(allRows, hidden) { if (hidden.isEmpty()) allRows else allRows.filterNot { it is TimelineRow.Message && it.message.eventId in hidden } }
     val replyingTo by model.replyingTo.collectAsState()
     if (rows.any { it is TimelineRow.Message }) androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.roomDrawn() }
@@ -313,7 +315,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             Box(Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()).onGloballyPositioned { roomBottom = it.positionInRoot().y + it.size.height }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalProfileRoom provides room.id, LocalSelection provides selection) {
             Timeline(
-                model, rows, Modifier.fillMaxSize(),
+                model, rows, Modifier.fillMaxSize(), bubbles = bubbles,
                 onActions = { message, held ->
                     // What the sheet is about: the message as it is now (a sent one still pending is replaced when the server has it).
                     var current = message
@@ -485,6 +487,8 @@ private fun Timeline(
     model: RoomModel,
     rows: List<TimelineRow>,
     modifier: Modifier,
+    // Chat bubbles (#894): each message in its own Material 3 bubble, yours on the right; off is today's layout.
+    bubbles: Boolean = false,
     onActions: (MessageItem, Boolean) -> Unit,
     onThread: (String) -> Unit,
     onImage: (MediaHandle) -> Unit,
@@ -706,7 +710,7 @@ private fun Timeline(
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                } else MessageRow(row.message, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
+                } else MessageRow(row.message, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
                     verticalAlignment = Alignment.CenterVertically,
@@ -813,6 +817,7 @@ private fun MessageRow(
     onFile: (MediaHandle, String) -> Unit,
     onFull: (MessageItem) -> Unit,
     onLearnMore: () -> Unit,
+    bubbles: Boolean,
     highlighted: Boolean = false,
     newest: Boolean = false,
 ) {
@@ -830,11 +835,11 @@ private fun MessageRow(
     var bodyLayout by remember(message.key) { mutableStateOf<Pair<Float, Float>?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val facesWidth = (receiptsWidth(message.readBy) + Space.xs - if (message.shield != null) shieldFaceShift(message.readBy.size) else 0.dp).coerceAtLeast(0.dp)
-    // Their own line makes the row taller: only if the row was drawn with the faces, never added under the reader (#904).
-    val receiptsBelowAllowed = allowedLate(message.key, { message.readBy.isNotEmpty() }, newest)
     val receiptsBelow = message.readBy.isNotEmpty() && textual && bodyLayout?.let { (available, lastLine) ->
         lastLine + with(density) { facesWidth.toPx() } > available
     } ?: false
+    // Their own line makes the row taller: only if the row was drawn with the faces, never added under the reader (#904).
+    val receiptsBelowAllowed = allowedLate(message.key, { message.readBy.isNotEmpty() }, newest)
     val onBodyLayout: (androidx.compose.ui.text.TextLayoutResult?) -> Unit = { result ->
         val metrics: Pair<Float, Float>? = result
             ?.takeIf { it.lineCount > 0 && it.layoutInput.constraints.hasBoundedWidth }
@@ -845,6 +850,7 @@ private fun MessageRow(
         if (metrics != null && metrics != bodyLayout) bodyLayout = metrics
     }
     val compact = message.state != null && body is MessageBody.Other
+    val isCall = message.call != null || message.state?.glyph == "phone"
     val isMediaOrLong = body is MessageBody.Image
         || body is MessageBody.File
         || (body is MessageBody.Text && (body.text.length > 120 || body.text.contains('\n')))
@@ -856,6 +862,303 @@ private fun MessageRow(
     // A message for you (a mention, a reply to you) is the same tonal container in the tertiary role, with a slim rounded edge of its accent.
     val tint = if (!lit && message.mentionsMe) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
     val accent = MaterialTheme.colorScheme.tertiary
+    // Chat bubbles (#894): off, the timeline keeps today's layout exactly. On, each message is a Material 3 bubble —
+    // yours on the right in a fill that stands clear of theirs, everyone else's on the left with their avatar on the
+    // first of a group — and the tail corner is squarer on the messages that continue a group.
+    val scheme = MaterialTheme.colorScheme
+    val own = message.isOwn
+    val bubble = bubbles && !compact && !isCall
+    val bubbleFill = if (own) BubbleColours.fillOwn(scheme) else BubbleColours.fillOther(scheme)
+    val bubbleInk = if (own) BubbleColours.onOwn(scheme) else scheme.onSurface
+    // Inside a bubble the secondary ink must read on its fill, not on the timeline.
+    val bubbleMuted = if (bubble) readable(scheme.onSurfaceVariant, bubbleFill) else scheme.onSurfaceVariant
+    val bubbleRadius = Radius.lg
+    val bubbleShape = RoundedCornerShape(
+        topStart = if (!own && !message.showHeader) Radius.xs else bubbleRadius,
+        topEnd = if (own && !message.showHeader) Radius.xs else bubbleRadius,
+        bottomStart = bubbleRadius,
+        bottomEnd = bubbleRadius,
+    )
+    var shieldSheet by remember(message.key) { mutableStateOf(false) }
+    var reactionSheet by remember(message.key) { mutableStateOf<String?>(null) }
+
+    // What every layout above draws, in order: the name and time, the reply, the body, the faces and the card.
+    val header: @Composable () -> Unit = {
+        if (message.showHeader && !compact && !isCall) {
+            if (bubble && own) {
+                // Yours show no avatar or name: just when it was sent, at the bubble's end.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        whenSent(message.timestampMs.toLong(), rememberNow()),
+                        Modifier.testTag("msg-time"),
+                        color = bubbleMuted,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    message.shield?.let { MessageShield(it) { shieldSheet = true } }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        dev.morpheus.app.Streamer.name(message.senderName),
+                        Modifier.alignByBaseline().testTag("msg-sender").senderTaps(message),
+                        color = readable(colourOf(message.senderId, scheme), if (bubble) bubbleFill else scheme.background),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        whenSent(message.timestampMs.toLong(), rememberNow()),
+                        Modifier.alignByBaseline().testTag("msg-time"),
+                        color = if (bubble) bubbleMuted else scheme.onSurfaceVariant.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    if (bubble) message.shield?.let { MessageShield(it) { shieldSheet = true } }
+                }
+            }
+        }
+    }
+    val replyStrip: @Composable () -> Unit = {
+        message.replyTo?.let { reply ->
+            // A compact quoted strip (#886): a leading accent bar, the reply glyph, in a group the original sender's face and name, and
+            // one line of the original; the whole strip is one tap that jumps to it. The bar is inside the strip's rounded clip.
+            // In a bubble the strip takes the highest container, so it still stands out from the bubble's own fill.
+            val stripColour = if (bubble) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
+            val ink = readable(scheme.onSurfaceVariant, stripColour)
+            Surface(
+                onClick = { model.jumpTo(reply.eventId) },
+                modifier = Modifier
+                    .padding(top = Space.xs)
+                    .clip(RoundedCornerShape(Radius.chip))
+                    .testTag("msg-reply"),
+                color = stripColour,
+                shape = RoundedCornerShape(Radius.chip),
+            ) {
+                Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(Modifier.width(Space.xs).fillMaxHeight().testTag("msg-reply-bar"), color = MaterialTheme.colorScheme.primary) {}
+                    Row(
+                        Modifier.padding(horizontal = Space.sm, vertical = Space.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                    ) {
+                        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, Modifier.testTag("msg-reply-icon"), size = 16.dp, tint = ink)
+                        if (!model.room.isDm) {
+                            Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("msg-reply-avatar"), key = reply.senderAvatarKey)
+                            Text(
+                                "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ",
+                                Modifier.testTag("msg-reply-name"),
+                                maxLines = 1,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = readable(MaterialTheme.colorScheme.primary, stripColour),
+                            )
+                        }
+                        Text(
+                            reply.summary ?: "…",
+                            Modifier.weight(1f, fill = false),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = ink,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    val messageBody: @Composable () -> Unit = {
+        when (val shown = message.body) {
+            is MessageBody.Text -> {
+                // A very long message shows its first lines and a bar that opens the whole text on a page (#408).
+                val lines = message.collapsedLines
+                LinkedText(shown, message.edited, message.sending, message.sendState, maxLines = lines?.toInt() ?: Int.MAX_VALUE, lines = message.lines, color = if (bubble) bubbleInk else Color.Unspecified, onFill = if (bubble) bubbleFill else null, onLayout = onBodyLayout)
+                if (lines != null) {
+                    TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
+                }
+            }
+            is MessageBody.Notice -> {
+                val lines = message.collapsedLines
+                LinkedText(shown, message.edited, message.sending, message.sendState, maxLines = lines?.toInt() ?: Int.MAX_VALUE, lines = message.lines, color = if (bubble) bubbleMuted else scheme.onSurfaceVariant, onFill = if (bubble) bubbleFill else null, onLayout = onBodyLayout)
+                if (lines != null) {
+                    TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
+                }
+            }
+            is MessageBody.Emote -> {
+                val lines = message.collapsedLines
+                LinkedText(shown, message.edited, message.sending, message.sendState, maxLines = lines?.toInt() ?: Int.MAX_VALUE, lines = message.lines, italic = true, color = if (bubble) bubbleInk else Color.Unspecified, onFill = if (bubble) bubbleFill else null, onLayout = onBodyLayout)
+                if (lines != null) {
+                    TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
+                }
+            }
+            is MessageBody.Other -> {
+                if (isCall) {
+                    val isEnded = message.call?.ended ?: (message.state?.kind == "call-ended")
+                    val kind = message.state?.kind ?: if (isEnded) "call-ended" else "call-started"
+                    val drawable = if (isEnded) dev.morpheus.app.R.drawable.ic_ms_call_end else dev.morpheus.app.R.drawable.ic_ms_call
+                    val tone = if (isEnded) MaterialTheme.colorScheme.onSurfaceVariant else Identity.Green
+                    val name = if (isEnded) "quiet" else "good"
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .testTag("call-card"),
+                        shape = RoundedCornerShape(Radius.chip),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.md),
+                        ) {
+                            SurfaceBox(
+                                Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape),
+                                color = if (isEnded) MaterialTheme.colorScheme.surfaceContainerHighest else Identity.Green.copy(alpha = 0.15f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                GlyphIcon(
+                                    drawable,
+                                    modifier = Modifier
+                                        .semantics { stateDescription = "$kind $name" }
+                                        .testTag("state-icon"),
+                                    size = Size.stateIcon,
+                                    tint = tone,
+                                )
+                            }
+                            val statusText = if (message.call != null) {
+                                if (isEnded) {
+                                    val dur = message.call?.duration
+                                    if (dur != null) {
+                                        t("Call ended · lasted %{duration}", "duration" to dur)
+                                    } else {
+                                        t("Call ended")
+                                    }
+                                } else {
+                                    t("Started a call")
+                                }
+                            } else {
+                                shown.summary
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    statusText,
+                                    modifier = Modifier.testTag("msg-body"),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        dev.morpheus.app.Streamer.name(message.senderName),
+                                        modifier = Modifier.alignByBaseline().testTag("msg-sender"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Text(
+                                        whenSent(message.timestampMs.toLong(), rememberNow()),
+                                        modifier = Modifier.alignByBaseline().testTag("msg-time"),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    StateOrText(shown.summary, message.state) { Avatar(message.senderAvatar, message.senderName, Size.stateIcon, Modifier.testTag("msg-avatar"), key = message.senderAvatarKey, userId = message.senderId) }
+                }
+            }
+            is MessageBody.Image -> PictureBody(shown.image, onImage) { onActions(latest, true) }
+            is MessageBody.Gallery -> GalleryBodyView(shown.gallery, onOpen = { index -> onGallery(shown.gallery, index) }, onFile = onFile) { onActions(latest, true) }
+            is MessageBody.File -> shown.file.let { file -> if (file.kind == FileKind.VIDEO) VideoCard(file) { onActions(latest, true) } else Surface(
+                onClick = { onFile(file.media, file.name) },
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .clip(RoundedCornerShape(Radius.chip)),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                GlyphIcon(
+                    when (file.kind) { FileKind.VIDEO -> dev.morpheus.app.R.drawable.ic_ms_play_arrow; FileKind.AUDIO -> dev.morpheus.app.R.drawable.ic_ms_equalizer; else -> dev.morpheus.app.R.drawable.ic_ms_attach_file },
+                    size = 20.dp,
+                )
+                Text(file.name + (size(file.size).let { if (it.isEmpty()) "" else " ($it)" }), Modifier.testTag("msg-file"), style = MaterialTheme.typography.bodyLarge)
+            } } }
+        }
+    }
+    val preview: @Composable () -> Unit = {
+        val dismissed by model.dismissed.collectAsState()
+        val url = message.previewUrl
+        val eventId = message.eventId
+        if (url != null && eventId != null && model.previewsAllowed && eventId !in dismissed) {
+            // The card is drawn only if it was ready when the row was first drawn (or the row is the newest of a following list): arriving later it would push the rows around it (#904).
+            val cardAllowed = allowedLate(message.key, { model.cachedPreview(url)?.let { c -> c.image == null || Images.memory(c.image!!.key(), 600, 400) != null } == true }, newest)
+            PreviewCardView(model, url, eventId, show = cardAllowed)
+        }
+    }
+    val threadChip: @Composable () -> Unit = {
+        message.thread?.let { chip ->
+            Text(
+                chip.count + (chip.latest?.let { " $it" } ?: ""),
+                Modifier
+                    .padding(top = 8.dp)
+                    .pointerInput(message.key) { detectTapGestures { message.eventId?.let(onThread) } }
+                    .semantics { onClick("Open thread") { message.eventId?.let(onThread); true } }
+                    .testTag("thread-chip"),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+    val reactions: @Composable () -> Unit = {
+        // A reaction arriving under a message being read waits until the row is drawn again (#904).
+        val held = heldWhileVisible(message.reactions, newest) { old, new -> old.isEmpty() != new.isEmpty() || old.size != new.size }
+        if (held.isNotEmpty()) {
+            reactionSheet?.let { first ->
+                PeopleSheet(
+                    "reactions-sheet", t("Reactions"), "reaction-by",
+                    held.map { PeopleGroup(it.key, if (it.emoji != null) "${it.count}" else "${it.key} ${it.count}", it.senders) },
+                    first = held.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
+                ) { reactionSheet = null }
+            }
+            // 4 dp under the message (the column's own 2 dp gap and 2 dp here), the Space.xs token (#889).
+            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (reaction in held) {
+                    Surface(
+                        onClick = { message.eventId?.let { model.react(it, reaction.key) } },
+                        modifier = Modifier
+                            .longPress { reactionSheet = reaction.key }
+                            // One stop for TalkBack ("👍 1, you reacted", a button that adds or takes back the reaction, a long press for who reacted).
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                if (reaction.mine) stateDescription = t("You reacted")
+                            }
+                            .testTag("reaction-${reaction.key}"),
+                        color = if (reaction.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent,
+                        shape = RoundedCornerShape(Radius.card),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, if (reaction.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            val emoji = reaction.emoji
+                            if (emoji != null) EmoteImage(emoji, Modifier.size(20.dp), "reaction-emote")
+                            Text(if (emoji != null) "${reaction.count}" else "${reaction.key} ${reaction.count}", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // A tap anywhere on a message offers its actions. (Not `clickable`: that
     // merges the message into one semantics node, and the tests, like a
     // screen reader, want the parts.)
@@ -901,281 +1204,75 @@ private fun MessageRow(
                 bottom = 2.dp,
             ),
         color = Color.Transparent,
-        horizontalArrangement = Arrangement.spacedBy(Space.md),
+        horizontalArrangement = if (bubble && own) Arrangement.End else Arrangement.spacedBy(Space.md),
         verticalAlignment = Alignment.Top,
     ) {
-        if (compact) {
-        } else if (message.showHeader) {
-            Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = Space.xs), key = message.senderAvatarKey, userId = message.senderId)
+        if (!compact) {
+            if (!bubble || !own) {
+                if (message.showHeader) {
+                    Avatar(message.senderAvatar, message.senderName, Size.avatar, Modifier.testTag("msg-avatar").padding(top = Space.xs), key = message.senderAvatarKey, userId = message.senderId)
+                } else {
+                    Spacer(Modifier.width(Size.avatar))
+                }
+            }
+        }
+        if (bubble) {
+            // At most three quarters of the timeline: the row's remaining width, taken as the cap.
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                val cap = maxWidth * 0.75f
+                Column(
+                    Modifier.widthIn(max = cap),
+                    horizontalAlignment = if (own) Alignment.End else Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Surface(
+                        modifier = Modifier.testTag(if (own) "bubble-own" else "bubble-other"),
+                        shape = bubbleShape,
+                        color = bubbleFill,
+                    ) {
+                        Column(
+                            Modifier.padding(horizontal = Space.md, vertical = Space.sm),
+                            horizontalAlignment = if (own) Alignment.End else Alignment.Start,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            header()
+                            replyStrip()
+                            messageBody()
+                            // A last line that fills the width: the faces take their own line under the text, and the row grows.
+                            if (receiptsBelow && receiptsBelowAllowed) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ReadReceiptsBelow(message.readBy, Modifier.padding(top = 2.dp)) }
+                            preview()
+                            // The receipts overlay the bubble's bottom edge without adding height.
+                            if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, inShieldColumn = message.shield != null)
+                        }
+                    }
+                    // Reactions and the thread chip sit under the bubble, on its side.
+                    reactions()
+                    threadChip()
+                }
+            }
         } else {
-            Spacer(Modifier.width(Size.avatar))
-        }
-        // The receipts overlay the content's bottom edge without adding height.
-        Box(Modifier.weight(1f)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val isCall = message.call != null || message.state?.glyph == "phone"
-            if (message.showHeader && !compact && !isCall) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        dev.morpheus.app.Streamer.name(message.senderName),
-                        Modifier.alignByBaseline().testTag("msg-sender").senderTaps(message),
-                        color = readable(colourOf(message.senderId, MaterialTheme.colorScheme), MaterialTheme.colorScheme.background),
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        whenSent(message.timestampMs.toLong(), rememberNow()),
-                        Modifier.alignByBaseline().testTag("msg-time"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                        style = MaterialTheme.typography.labelSmall,
-                    )
+            // The receipts overlay the content's bottom edge without adding height.
+            Box(Modifier.weight(1f)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    header()
+                    replyStrip()
+                    messageBody()
+                    // A last line that fills the width: the faces take their own line under the text, and the row grows.
+                    if (receiptsBelow && receiptsBelowAllowed) ReadReceiptsBelow(message.readBy, Modifier.align(Alignment.End).padding(top = 2.dp))
+                    threadChip()
+                    preview()
+                    reactions()
                 }
+                if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd), inShieldColumn = message.shield != null)
             }
-            message.replyTo?.let { reply ->
-                // A compact quoted strip (#886): a leading accent bar, the reply glyph, in a group the original sender's face and name, and
-                // one line of the original; the whole strip is one tap that jumps to it. The bar is inside the strip's rounded clip.
-                val stripColour = MaterialTheme.colorScheme.surfaceContainerHigh
-                val ink = readable(MaterialTheme.colorScheme.onSurfaceVariant, stripColour)
-                Surface(
-                    onClick = { model.jumpTo(reply.eventId) },
-                    modifier = Modifier
-                        .padding(top = Space.xs)
-                        .clip(RoundedCornerShape(Radius.chip))
-                        .testTag("msg-reply"),
-                    color = stripColour,
-                    shape = RoundedCornerShape(Radius.chip),
-                ) {
-                    Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(Modifier.width(Space.xs).fillMaxHeight().testTag("msg-reply-bar"), color = MaterialTheme.colorScheme.primary) {}
-                        Row(
-                            Modifier.padding(horizontal = Space.sm, vertical = Space.xs),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Space.xs),
-                        ) {
-                            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, Modifier.testTag("msg-reply-icon"), size = 16.dp, tint = ink)
-                            if (!model.room.isDm) {
-                                Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("msg-reply-avatar"), key = reply.senderAvatarKey)
-                                Text(
-                                    "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ",
-                                    Modifier.testTag("msg-reply-name"),
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = readable(MaterialTheme.colorScheme.primary, stripColour),
-                                )
-                            }
-                            Text(
-                                reply.summary ?: "…",
-                                Modifier.weight(1f, fill = false),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = ink,
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                        }
-                    }
-                }
-            }
-            when (val body = message.body) {
-                is MessageBody.Text -> {
-                    // A very long message shows its first lines and a bar that opens the whole text on a page (#408).
-                    val shown = message.collapsedLines
-                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, onLayout = onBodyLayout)
-                    if (shown != null) {
-                        TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
-                    }
-                }
-                is MessageBody.Notice -> {
-                    val shown = message.collapsedLines
-                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, color = MaterialTheme.colorScheme.onSurfaceVariant, onLayout = onBodyLayout)
-                    if (shown != null) {
-                        TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
-                    }
-                }
-                is MessageBody.Emote -> {
-                    val shown = message.collapsedLines
-                    LinkedText(body, message.edited, message.sending, message.sendState, maxLines = shown?.toInt() ?: Int.MAX_VALUE, lines = message.lines, italic = true, onLayout = onBodyLayout)
-                    if (shown != null) {
-                        TextButton({ onFull(message) }, Modifier.testTag("show-more")) { Text(t("Show more")) }
-                    }
-                }
-                is MessageBody.Other -> {
-                    if (isCall) {
-                        val isEnded = message.call?.ended ?: (message.state?.kind == "call-ended")
-                        val kind = message.state?.kind ?: if (isEnded) "call-ended" else "call-started"
-                        val drawable = if (isEnded) dev.morpheus.app.R.drawable.ic_ms_call_end else dev.morpheus.app.R.drawable.ic_ms_call
-                        val tone = if (isEnded) MaterialTheme.colorScheme.onSurfaceVariant else Identity.Green
-                        val name = if (isEnded) "quiet" else "good"
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp)
-                                .testTag("call-card"),
-                            shape = RoundedCornerShape(Radius.chip),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = Space.md, vertical = Space.sm),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Space.md),
-                            ) {
-                                SurfaceBox(
-                                    Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape),
-                                    color = if (isEnded) MaterialTheme.colorScheme.surfaceContainerHighest else Identity.Green.copy(alpha = 0.15f),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    GlyphIcon(
-                                        drawable,
-                                        modifier = Modifier
-                                            .semantics { stateDescription = "$kind $name" }
-                                            .testTag("state-icon"),
-                                        size = Size.stateIcon,
-                                        tint = tone,
-                                    )
-                                }
-                                val statusText = if (message.call != null) {
-                                    if (isEnded) {
-                                        val dur = message.call?.duration
-                                        if (dur != null) {
-                                            t("Call ended · lasted %{duration}", "duration" to dur)
-                                        } else {
-                                            t("Call ended")
-                                        }
-                                    } else {
-                                        t("Started a call")
-                                    }
-                                } else {
-                                    body.summary
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        statusText,
-                                        modifier = Modifier.testTag("msg-body"),
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            dev.morpheus.app.Streamer.name(message.senderName),
-                                            modifier = Modifier.alignByBaseline().testTag("msg-sender"),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                        Text(
-                                            whenSent(message.timestampMs.toLong(), rememberNow()),
-                                            modifier = Modifier.alignByBaseline().testTag("msg-time"),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        StateOrText(body.summary, message.state) { Avatar(message.senderAvatar, message.senderName, Size.stateIcon, Modifier.testTag("msg-avatar"), key = message.senderAvatarKey, userId = message.senderId) }
-                    }
-                }
-                is MessageBody.Image -> PictureBody(body.image, onImage) { onActions(latest, true) }
-                is MessageBody.Gallery -> GalleryBodyView(body.gallery, onOpen = { index -> onGallery(body.gallery, index) }, onFile = onFile) { onActions(latest, true) }
-                is MessageBody.File -> body.file.let { body -> if (body.kind == FileKind.VIDEO) VideoCard(body) { onActions(latest, true) } else Surface(
-                    onClick = { onFile(body.media, body.name) },
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .clip(RoundedCornerShape(Radius.chip)),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
-                    GlyphIcon(
-                        when (body.kind) { FileKind.VIDEO -> dev.morpheus.app.R.drawable.ic_ms_play_arrow; FileKind.AUDIO -> dev.morpheus.app.R.drawable.ic_ms_equalizer; else -> dev.morpheus.app.R.drawable.ic_ms_attach_file },
-                        size = 20.dp,
-                    )
-                    Text(body.name + (size(body.size).let { if (it.isEmpty()) "" else " ($it)" }), Modifier.testTag("msg-file"), style = MaterialTheme.typography.bodyLarge)
-                } } }
-            }
-            // A last line that fills the width: the faces take their own line under the text, and the row grows.
-            if (receiptsBelow && receiptsBelowAllowed) ReadReceiptsBelow(message.readBy, Modifier.align(Alignment.End).padding(top = 2.dp))
-            message.thread?.let { chip ->
-                Text(
-                    chip.count + (chip.latest?.let { " $it" } ?: ""),
-                    Modifier
-                        .padding(top = 8.dp)
-                        .pointerInput(message.key) { detectTapGestures { message.eventId?.let(onThread) } }
-                        .semantics { onClick("Open thread") { message.eventId?.let(onThread); true } }
-                        .testTag("thread-chip"),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            val dismissed by model.dismissed.collectAsState()
-            val url = message.previewUrl
-            val eventId = message.eventId
-            if (url != null && eventId != null && model.previewsAllowed && eventId !in dismissed) {
-                // The card is drawn only if it was ready when the row was first drawn (or the row is the newest of a following list): arriving later it would push the rows around it (#904).
-                val cardAllowed = allowedLate(message.key, { model.cachedPreview(url)?.let { c -> c.image == null || Images.memory(c.image!!.key(), 600, 400) != null } == true }, newest)
-                PreviewCardView(model, url, eventId, show = cardAllowed)
-            }
-            // A reaction arriving under a message being read waits until the row is drawn again (#904).
-            val reactions = heldWhileVisible(message.reactions, newest) { old, new -> old.isEmpty() != new.isEmpty() || old.size != new.size }
-            var reactionSheet by remember(message.key) { mutableStateOf<String?>(null) }
-            if (reactions.isNotEmpty()) {
-                reactionSheet?.let { first ->
-                    PeopleSheet(
-                        "reactions-sheet", t("Reactions"), "reaction-by",
-                        reactions.map { PeopleGroup(it.key, if (it.emoji != null) "${it.count}" else "${it.key} ${it.count}", it.senders) },
-                        first = reactions.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
-                    ) { reactionSheet = null }
-                }
-                // 4 dp under the message (the column's own 2 dp gap and 2 dp here), the Space.xs token (#889).
-                Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (reaction in reactions) {
-                        Surface(
-                            onClick = { message.eventId?.let { model.react(it, reaction.key) } },
-                            modifier = Modifier
-                                .longPress { reactionSheet = reaction.key }
-                                // One stop for TalkBack ("👍 1, you reacted", a button that adds or takes back the reaction, a long press for who reacted).
-                                .semantics(mergeDescendants = true) {
-                                    role = Role.Button
-                                    if (reaction.mine) stateDescription = t("You reacted")
-                                }
-                                .testTag("reaction-${reaction.key}"),
-                            color = if (reaction.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent,
-                            shape = RoundedCornerShape(Radius.card),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (reaction.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                val emoji = reaction.emoji
-                                if (emoji != null) EmoteImage(emoji, Modifier.size(20.dp), "reaction-emote")
-                                Text(if (emoji != null) "${reaction.count}" else "${reaction.key} ${reaction.count}", style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd), inShieldColumn = message.shield != null)
         }
         if (selecting) SelectMark(picked)
         // A tap on the shield opens the sheet that explains the message (#866); it lives in the row like the reaction sheet does.
-        var shieldSheet by remember(message.key) { mutableStateOf(false) }
-        message.shield?.let { MessageShield(it) { shieldSheet = true } }
+        // (In a bubble the shield sits in the message's own header, on its fill.)
+        if (!bubble) message.shield?.let { MessageShield(it) { shieldSheet = true } }
         if (shieldSheet) message.shield?.let { shield -> ShieldSheet(message, shield, onLearnMore) { shieldSheet = false } }
     }
 }
-
 @Composable
 // An MSC4274 gallery (#905): one message of many pictures/clips, in the grid `view-model::gallery` decides. Every tile is
 // drawn at its grid size from the item's own w/h from the first frame (a picture arriving fills it, so nothing moves), and a

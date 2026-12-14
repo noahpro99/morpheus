@@ -419,6 +419,15 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     )
     val leftRail: StateFlow<Boolean> = _leftRail.asStateFlow()
 
+    /** Chat bubbles (#894): messages as Material 3 bubbles, yours on the right; off is today's layout. Shared with the other apps. */
+    private val _chatBubbles = MutableStateFlow(run { morpheus.startChatBubbles(); morpheus.chatBubbles() })
+    val chatBubbles: StateFlow<Boolean> = _chatBubbles.asStateFlow()
+
+    fun setChatBubbles(on: Boolean) {
+        morpheus.setChatBubbles(on)
+        _chatBubbles.value = morpheus.chatBubbles()
+    }
+
     fun setLeftRail(on: Boolean) {
         kept?.edit()?.putBoolean("left_rail", on)?.apply()
         _leftRail.value = on
