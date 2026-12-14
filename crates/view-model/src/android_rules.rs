@@ -1982,8 +1982,9 @@ fn every_android_page_picker_and_form_is_bottom_first() {
 
 /// #891: the three pages the composer's chips open are one design now: Material 3 pages made of the shared blocks, with no title
 /// bar (#896). Search is the shared search field at the very bottom under its results, each a list row with the sender and the match
-/// marked; Pins is a group of list rows with an unpin button and the shared empty state; Info is the room's header over groups of
-/// rows, Leave (danger, least used) above the members, which rest at the thumb. No page draws its own heading, button or empty state.
+/// marked; Pins is a group of list rows with an unpin button and the shared empty state; Info is one scrolling bottom-first list of
+/// groups, Leave (danger, least used) above the members (which rest at the thumb) and the room's header the list's first content,
+/// directly above Leave, so nothing is pinned above the scroll. No page draws its own heading, button or empty state.
 #[test]
 fn the_search_pins_and_info_pages_are_material_3_on_the_shared_blocks() {
     let bars = |body: &str, page: &str| {
@@ -2028,8 +2029,9 @@ fn the_search_pins_and_info_pages_are_material_3_on_the_shared_blocks() {
         assert!(pins.contains(needed), "the pins page uses the shared Material 3 parts (#891): missing {needed}");
     }
 
-    // Info: no title bar; the room's header (picture, name, topic) over groups of rows; notifications are the shared choice rows;
-    // the encryption line has its lock; Leave is danger and sits above the members, which rest at the thumb.
+    // Info: no title bar; one scrolling list of groups, notifications as the shared choice rows; the encryption line has its lock;
+    // Leave is danger and sits above the members, which rest at the thumb; the room's header (picture, name, topic) is the list's
+    // first content at the top, directly above Leave, so nothing is pinned above the scroll.
     let info = kotlin_source("ui/RoomInfo.kt");
     let body = composable_body(&info, "RoomInfo");
     bars(&body, "RoomInfo");
@@ -2047,7 +2049,7 @@ fn the_search_pins_and_info_pages_are_material_3_on_the_shared_blocks() {
         assert!(body.contains(needed), "the info page uses the shared Material 3 parts (#891): missing {needed}");
     }
     let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("the info page has {what}: {body}"));
-    assert!(at("\"info-header\"") < at("\"info-members\""), "the room's header is above the sections (#891)");
+    assert!(at("t(\"Members\")") < at("\"info-header\"") && at("\"leave-room\"") < at("\"info-header\""), "the room's header is the list's first content at the top, after Leave in the source because a reversed list is drawn from its bottom (#891)");
     assert!(at("t(\"Members\")") < at("\"leave-room\""), "the info list is laid out from the bottom, so Leave comes after the members in the source and sits above them on screen (#891)");
     let leave = &body[at("\"leave-room\"")..];
     assert!(leave.contains("danger = true"), "Leave reads as the error action (#891): {leave}");
