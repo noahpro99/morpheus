@@ -485,6 +485,7 @@ private fun Timeline(
     val coverPx = if (panelUp) maxOf(imePx, 1) else imePx
     val currentImePx by androidx.compose.runtime.rememberUpdatedState(coverPx)
     val imeSpace = remember { KeyboardSpaceHolder() }
+    androidx.compose.runtime.SideEffect { imeSpace.covered = coverPx > 0 }
     // The start of a scroll towards older messages (the first item of this bottom-up list moves away from the newest), once per gesture.
     val older by androidx.compose.runtime.rememberUpdatedState(onScrollOlder)
     LaunchedEffect(state) {
@@ -501,7 +502,9 @@ private fun Timeline(
                 if (currentImePx > 0) {
                     imeSpace.anchorHeight = imeSpace.lastHeight
                     imeSpace.anchorInsetPx = imeSpace.lastInsetPx
-                    imeSpace.scrolledOlderPx = 0f
+                    imeSpace.giftedPx = 0
+                    // (The few px the finger had moved before this point count too: they are already scrolled away.)
+                    imeSpace.scrolledOlderPx = (pos - from).coerceAtLeast(0L).toFloat()
                     imeSpace.keeping = true
                 }
                 older()
@@ -523,22 +526,17 @@ private fun Timeline(
             val index = v[1]
             val offset = v[2]
             when {
-                // The space is out of view below the newest message: give it back, and move the scroll position back by what
-                // the content no longer has below it in the same frame, so nothing on screen moves. From here on the list
-                // ends at the newest message: the empty space can never be scrolled back onto.
-                space > 0 && imeSpace.scrolledOlderPx >= space -> {
-                    imeSpace.keeping = false
-                    imeSpace.extraBottomPx = 0
+                // What the finger has scrolled towards older messages is taken off the kept space as it goes (#906): the space under the
+                // newest message only ever shrinks, and the scroll position moves back by the same amount in the same frame so nothing on
+                // screen moves. Scrolling back towards the newest never brings it back, and there is no springing back at the end.
+                imeSpace.scrolledOlderPx > 0f && (space > 0 || imeSpace.covered) -> {
+                    // (While the keyboard is still going its space is still growing: what is scrolled then is taken off all the same.)
+                    val taken = if (imeSpace.covered) imeSpace.scrolledOlderPx else minOf(space.toFloat(), imeSpace.scrolledOlderPx)
+                    imeSpace.scrolledOlderPx -= taken
+                    imeSpace.giftedPx += taken.toInt()
+                    if (!imeSpace.covered && space - taken.toInt() <= 0) { imeSpace.keeping = false; imeSpace.extraBottomPx = 0; imeSpace.ceilingPx = Int.MAX_VALUE; imeSpace.giftedPx = 0 }
                     imeSpace.resetTick++
-                    state.dispatchRawDelta(-space.toFloat())
-                }
-                // Back at the newest: the space folds away.
-                space > 0 && !going && index == 0 && offset == 0 -> {
-                    imeSpace.keeping = false
-                    androidx.compose.animation.core.animate(space.toFloat(), 0f) { value, _ ->
-                        imeSpace.extraBottomPx = value.toInt()
-                        imeSpace.resetTick++
-                    }
+                    state.dispatchRawDelta(-taken)
                 }
             }
         }
@@ -554,7 +552,7 @@ private fun Timeline(
             // How far the list itself has been scrolled towards older messages since the keyboard's space was kept (#849):
             // it is out of view once that is the space's own height.
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                if (imeSpace.keeping && currentImePx == 0 && consumed.y != 0f) imeSpace.scrolledOlderPx += consumed.y
+                if (imeSpace.keeping && consumed.y != 0f) imeSpace.scrolledOlderPx = maxOf(0f, imeSpace.scrolledOlderPx + consumed.y)
                 return androidx.compose.ui.geometry.Offset.Zero
             }
         }
@@ -642,9 +640,13 @@ private fun Timeline(
         // over moves the newest message's rest, so with it kept as padding the messages on screen stay exactly put.
         val insetPx = with(densityObj) { bottomInset.toPx() }
         imeSpace.lastInsetPx = insetPx
-        val space = if (imeSpace.keeping) {
-            (constraints.maxHeight - imeSpace.anchorHeight - (insetPx - imeSpace.anchorInsetPx).toInt()).coerceAtLeast(0)
+        val rawSpace = if (imeSpace.keeping) {
+            (constraints.maxHeight - imeSpace.anchorHeight - (insetPx - imeSpace.anchorInsetPx).toInt() - imeSpace.giftedPx).coerceAtLeast(0)
         } else 0
+        // While the keyboard is animating away the space grows to its full size; from the moment it is gone, never above what it has been.
+        val kept = if (imeSpace.keeping && !imeSpace.covered) minOf(rawSpace, imeSpace.ceilingPx) else rawSpace
+        if (imeSpace.keeping && !imeSpace.covered) imeSpace.ceilingPx = kept else imeSpace.ceilingPx = Int.MAX_VALUE
+        val space = kept
         if (space != imeSpace.extraBottomPx) { imeSpace.extraBottomPx = space; imeSpace.resetTick++ }
         val placeable = measurable.measure(constraints)
         layout(placeable.width, placeable.height) { placeable.place(0, 0) }
@@ -1676,6 +1678,11 @@ private class KeyboardSpaceHolder {
     var lastHeight = 0
     var lastInsetPx = 0f
     var extraBottomPx = 0
+    // The most the kept space may be once the keyboard (or panel) is gone: it only ever shrinks from there, never grows back (#906).
+    var ceilingPx = Int.MAX_VALUE
+    // What scrolling towards older messages has taken off the kept space so far (#906).
+    var giftedPx = 0
+    var covered = true
     var resetTick by androidx.compose.runtime.mutableIntStateOf(0)
     // How far the list has been scrolled towards older messages since the keyboard's space was kept, in px.
     var scrolledOlderPx = 0f
