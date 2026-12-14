@@ -826,7 +826,12 @@ private fun MessageRow(
                     drawRoundRect(tint.copy(alpha = tintAlpha), androidx.compose.ui.geometry.Offset(inset, 0f), androidx.compose.ui.geometry.Size(size.width - 2 * inset, size.height), androidx.compose.ui.geometry.CornerRadius(Radius.card.toPx()))
                 }
             }
-            .then(if (message.mentionsMe) Modifier.drawBehind { drawRoundRect(accent, androidx.compose.ui.geometry.Offset(Space.xs.toPx(), Space.xs.toPx()), androidx.compose.ui.geometry.Size(Space.xs.toPx(), size.height - 2 * Space.xs.toPx()), androidx.compose.ui.geometry.CornerRadius(Radius.xs.toPx() / 2f)) }.testTag("mention-bar") else Modifier)
+            .then(if (message.mentionsMe) Modifier.drawBehind {
+                // The accent edge is cut by the same rounded shape as the tint, so its ends follow the corners.
+                val inset = Space.xs.toPx()
+                val band = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(inset, 0f, size.width - inset, size.height, androidx.compose.ui.geometry.CornerRadius(Radius.card.toPx()))) }
+                androidx.compose.ui.graphics.drawscope.clipPath(band) { drawRect(accent, androidx.compose.ui.geometry.Offset(inset, 0f), androidx.compose.ui.geometry.Size(Space.xs.toPx(), size.height)) }
+            }.testTag("mention-bar") else Modifier)
             // The tap that waits for a second one is silent: only the double tap buzzes (#603). In selection mode a tap toggles, with the usual haptic.
             .pointerInput(selecting) {
                 awaitEachGesture {
@@ -1461,9 +1466,9 @@ private fun ChatAction(@androidx.annotation.DrawableRes icon: Int, label: String
         // The look the row had (#502): a filled tonal pill, its radius half its height (the concentric rule's end cap), no outline.
         shape = CircleShape,
         colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            leadingIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = ComposerColours.fill(MaterialTheme.colorScheme),
+            labelColor = ComposerColours.text(MaterialTheme.colorScheme),
+            leadingIconContentColor = ComposerColours.text(MaterialTheme.colorScheme),
         ),
         border = null,
     )
