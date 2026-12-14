@@ -193,14 +193,48 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
 
             if (page == "Notifications") {
             // What notifications do on this device (#449). Ordered for the thumb (#902): the device's own switches are the
-            // most used, at the bottom; above them what a notification shows, the defaults for DMs and rooms, and at the
-            // top the link previews.
+            // most used, at the bottom; above them what a notification shows, the link previews, and at the very top the
+            // defaults for rooms and DMs. Those two need the homeserver (#914): they are a request, so they arrive a moment
+            // after the page opens, and they sit at the bottom-first page's far end, where new rows go off-screen above the
+            // viewport, behind grey rows of the choices' exact size from the first frame: no row already drawn ever moves.
             var device by remember { mutableStateOf(app.morpheus.notifyDevice()) }
             val context = androidx.compose.ui.platform.LocalContext.current
             var previews by remember { mutableStateOf(app.morpheus.previewSettings()) }
             var defaults by remember { mutableStateOf<NotifyDefaults?>(null) }
-            LaunchedEffect(Unit) { try { defaults = app.morpheus.notifyDefaults() } catch (_: Exception) {} }
+            LaunchedEffect(Unit) {
+                // Slow on purpose in a test, so the grey rows can be seen (#914).
+                if (dev.morpheus.app.AppState.notifyDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.notifyDelayMs)
+                try { defaults = app.morpheus.notifyDefaults() } catch (_: Exception) {}
+            }
             val scope = androidx.compose.runtime.rememberCoroutineScope()
+
+            val shown = defaults
+            for ((dm, label) in listOf(false to "Group rooms", true to "Direct messages")) {
+                val current = when {
+                    shown == null -> null
+                    dm -> shown.dms
+                    else -> shown.rooms
+                }
+                SettingsGroup(t(label), if (dm) "notify-dms" else "notify-rooms") {
+                    if (current == null) {
+                        // The choices are not known yet: two rows of their exact size hold their place (#914).
+                        for (i in 0 until 2) ChoiceSkeleton("notify-skeleton-${if (dm) "dms" else "rooms"}-$i")
+                    } else {
+                        for ((mode, words) in listOf("all" to "All messages", "mentions" to "Only mentions")) {
+                            ChoiceRow(t(words), current == mode, "notify-${if (dm) "dms" else "rooms"}-$mode") {
+                                scope.launch {
+                                    try {
+                                        app.morpheus.setNotifyDefault(dm, mode)
+                                        defaults = app.morpheus.notifyDefaults()
+                                    } catch (e: Exception) {
+                                        problem = e.sentence()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             SettingsGroup(t("Link previews"), "previews") {
             ToggleRow(t("Show a card under messages with a link"), previews.enabled, "previews-enabled") { _ ->
@@ -209,26 +243,6 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             ToggleRow(t("Also in encrypted rooms (the homeserver is told the link)"), previews.inEncrypted, "previews-encrypted") { _ ->
                 attempt { app.morpheus.setPreviewSettings(previews.enabled, !previews.inEncrypted); previews = app.morpheus.previewSettings() }
             }
-            }
-
-            val shown = defaults
-            if (shown != null) {
-                for ((dm, label, current) in listOf(Triple(false, "Group rooms", shown.rooms), Triple(true, "Direct messages", shown.dms))) {
-                    SettingsGroup(t(label), if (dm) "notify-dms" else "notify-rooms") {
-                    for ((mode, words) in listOf("all" to "All messages", "mentions" to "Only mentions")) {
-                        ChoiceRow(t(words), current == mode, "notify-${if (dm) "dms" else "rooms"}-$mode") {
-                            scope.launch {
-                                try {
-                                    app.morpheus.setNotifyDefault(dm, mode)
-                                    defaults = app.morpheus.notifyDefaults()
-                                } catch (e: Exception) {
-                                    problem = e.sentence()
-                                }
-                            }
-                        }
-                    }
-                    }
-                }
             }
 
             SettingsGroup(t("What a notification shows"), "notify-content") {
@@ -274,6 +288,21 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
 }
 
 private fun argb(v: UInt) = opaqueColour(v)
+
+/**
+ * A choice row before its words are known (#914): a real [androidx.compose.material3.ListItem] in the group's colours, so it
+ * is exactly the size of the [ChoiceRow] that replaces it — its radio's circle and one line of text, in grey. Drawn from the
+ * first frame where the row will be, so nothing the page already shows moves when the words arrive.
+ */
+@Composable
+private fun ChoiceSkeleton(tag: String) {
+    androidx.compose.material3.ListItem(
+        headlineContent = { SkeletonBar(120.dp, 16.dp) },
+        leadingContent = { SkeletonBar(20.dp, 20.dp, round = true) },
+        modifier = Modifier.fillMaxWidth().settingsRow().testTag(tag),
+        colors = rowColours(false, false),
+    )
+}
 
 /** What the phone has under each of the desktop's groups. */
 private val supported = listOf("Account", "Security", "Help", "Notifications", "Appearance", "Bridges", "VoiceVideo", "StreamerMode")
