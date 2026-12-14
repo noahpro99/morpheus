@@ -1,6 +1,5 @@
 package dev.morpheus.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -131,20 +129,3 @@ fun MeButton(model: AppModel, modifier: Modifier = Modifier) {
     ) { Avatar(own?.avatar, name, BarButtonSize, Modifier.testTag("me-avatar"), key = ownKey) }
 }
 
-/** Said once, the first time the lists show: the lists and the last chats are a swipe away. It goes after a few seconds, a swipe or a tap. */
-@Composable
-fun SwipeHint(model: AppModel, modifier: Modifier = Modifier) {
-    val show by model.swipeHint.collectAsState()
-    if (!show) return
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(8000)
-        model.dismissSwipeHint()
-    }
-    // Not a Surface: that one takes every touch that lands on it, and the hint sits over the search bar, whose buttons must work at once.
-    Text(
-        t("Swipe left or right to go between your DMs and your servers"),
-        modifier.testTag("swipe-hint").clip(CircleShape).background(MaterialTheme.colorScheme.inverseSurface).padding(horizontal = Space.lg, vertical = Space.md),
-        color = MaterialTheme.colorScheme.inverseOnSurface,
-        style = MaterialTheme.typography.bodyMedium,
-    )
-}

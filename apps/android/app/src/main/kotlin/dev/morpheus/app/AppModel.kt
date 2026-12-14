@@ -575,16 +575,6 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         AppState.screen = _screen.value.name()
     }
 
-    /** The first-time hint that the lists are a swipe apart (shown once, #500). */
-    private val _swipeHint = MutableStateFlow(kept?.getString("swipe-hint-seen", null) == null)
-    val swipeHint: StateFlow<Boolean> = _swipeHint.asStateFlow()
-
-    fun dismissSwipeHint() {
-        if (!_swipeHint.value) return
-        keep("swipe-hint-seen", "1")
-        _swipeHint.value = false
-    }
-
     private val _newOpen = MutableStateFlow(false)
     val newOpen: StateFlow<Boolean> = _newOpen.asStateFlow()
 
@@ -753,6 +743,15 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     private val _securityOpen = MutableStateFlow(false)
     val securityOpen: StateFlow<Boolean> = _securityOpen.asStateFlow()
 
+    /**
+     * Whether a page, sheet or chat covers the lists (#898): the idle peek toward the DMs waits while one does (and
+     * while the keyboard is up, which the lists' screen reads for itself).
+     */
+    val listsCovered: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(
+        openRoom, sheet, inboxOpen, newOpen, settingsOpen, reorderOpen, securityOpen, switcherOpen,
+    ) { values -> values.any { it != null && it != false } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     fun openSecurity() {
         _securityOpen.value = true
         AppState.screen = "security"
@@ -810,8 +809,19 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     private val _tab = MutableStateFlow(kept?.getString("tab", null)?.let { name -> Tab.entries.firstOrNull { it.name == name } } ?: Tab.Servers)
     val tab: StateFlow<Tab> = _tab.asStateFlow()
 
+    /** Swipes to the DMs so far (#898): after a few the idle peek toward them has taught the gesture and stops (remembered). */
+    private val _dmSwipes = MutableStateFlow(kept?.getString("dm-swipes", null)?.toIntOrNull() ?: 0)
+    val dmSwipes: StateFlow<Int> = _dmSwipes.asStateFlow()
+
+    fun noteSwipedToDms() {
+        if (_dmSwipes.value >= IDLE_PEEK_SWIPES) return
+        val swipes = _dmSwipes.value + 1
+        keep("dm-swipes", swipes.toString())
+        _dmSwipes.value = swipes
+    }
+
     fun selectTab(tab: Tab) {
-        dismissSwipeHint()
+        if (tab == Tab.Dms && _tab.value != Tab.Dms) noteSwipedToDms()
         keep("tab", tab.name)
         // The bar on a room's channels pane: a tab leaves the room for it.
         if (_room.value != null) closeRoom()
@@ -1281,6 +1291,9 @@ object People {
 /** The kept-key remembering a dismissed push-setup warning (#685). */
 private const val PUSH_SETUP_DISMISSED = "push-setup-dismissed"
 
+/** How many swipes to the DMs it takes before the idle peek toward them is no longer needed (#898). */
+internal const val IDLE_PEEK_SWIPES = 3
+
 /** What the e2e bridge reports as the app's state (debug builds read it; nothing else does). */
 object AppState {
     /** The sync state the offline bar last saw ("running", "offline", ...), for the bridge. */
@@ -1357,6 +1370,9 @@ object AppState {
 
     /** The debug bridge hides the push-setup card (an emulator has no push app, so it always sits under the status bar): tests of what the top of the screen draws. */
     val pushSetupHidden = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** The idle peek toward the DMs (#898) may run: the tests that measure the lists turn it off, since it moves them after a still wait. */
+    val idlePeek = kotlinx.coroutines.flow.MutableStateFlow(true)
 
     @Volatile
     var colourSource: String = "palette"

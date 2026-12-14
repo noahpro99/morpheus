@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -119,8 +120,9 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
         val whatsNew by model.whatsNew.collectAsState()
         val offer by model.update.collectAsState()
         var updateDismissed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-        // The push setup sheet is a modal over the lists too (#685, #897).
+        // The push setup sheet is a modal over the lists too (#685, #897): the idle peek (#898) waits while it is up.
         var pushSheetOpen by remember { mutableStateOf(false) }
+        val covered = pushSheetOpen || whatsNew != null || (offer != null && !updateDismissed && whatsNew == null)
         // The status bar's room is taken here, once, for every banner and list below it. The page's surface shows in it, over the rail too (#884):
         // the rail starts below the bar with its own rounded top.
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -130,12 +132,12 @@ fun SignedInScreen(model: AppModel, state: Screen.SignedIn, restoring: Boolean =
             ListsPane(
                 model, tab, state, onOpenRoom, Modifier.weight(1f).fillMaxWidth(),
                 navInset = !verifyBanner,
+                quiet = !covered,
                 bottomBanner = { PushSetupBanner(model, pushSheetOpen) { pushSheetOpen = it } },
             )
             SecurityBanner(model)
         }
         }
-        if (tab != Tab.Profile) SwipeHint(model, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 88.dp, start = Space.lg, end = Space.lg))
         // What is over the lists: the patch notes, then the offer of a newer version.
         whatsNew?.let { notes ->
             WhatsNewSheet(notes, onDismiss = { model.whatsNewSeen() })
@@ -276,12 +278,14 @@ fun WhatsNewSheet(notes: uniffi.morpheus_ffi.WhatsNew, onDismiss: () -> Unit) {
  * view-model list_swipes), a shorter one springs back, and a tap on the bar slides them the same way (#459). While they are at rest only
  * the one shown is composed. The lists scroll vertically, so this takes only sideways drags. You is not one of the pages.
  *
- * `bottomBanner` sits above the shared list bar (the push-setup warning, #897).
+ * `bottomBanner` sits above the shared list bar (the push-setup warning, #897); `quiet` is false while something is over the lists
+ * (the idle peek toward the DMs waits then, #898).
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ListsPane(
     model: AppModel, tab: Tab, state: Screen.SignedIn, onOpenRoom: (RoomItem) -> Unit, modifier: Modifier,
-    navInset: Boolean = true, bottomBanner: @Composable () -> Unit = {},
+    navInset: Boolean = true, quiet: Boolean = true, bottomBanner: @Composable () -> Unit = {},
 ) {
     val slide = model.slide
     // 0 is the DMs, 1 is Servers, and between is a slide.
@@ -290,6 +294,44 @@ private fun ListsPane(
     var dragging by remember { mutableStateOf(false) }
     var before by remember { mutableStateOf(tab) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // #898: sitting still on the channel list peeks the DMs, like TikTok peeking the next video: after ~6 s with no touch
+    // the panes come part of the way toward the DMs and spring back, so the swipe is known without a toast. A touch starts
+    // the wait over, a page/sheet/chat or the keyboard holds it off, it is off when animations are off, and after a few
+    // swipes to the DMs (remembered) it stops.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val animationsOn = remember {
+        android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+    }
+    val peekAllowed by dev.morpheus.app.AppState.idlePeek.collectAsState()
+    val dmSwipes by model.dmSwipes.collectAsState()
+    val covered by model.listsCovered.collectAsState()
+    val imeUp = androidx.compose.foundation.layout.WindowInsets.isImeVisible
+    // Every touch on the lists signals this (from the swipe handler's own gesture, so no second pointer handler sits on the
+    // lists and a tap right after a swipe still lands, #633): it starts the wait over, without recomposing anything (#898).
+    val touches = remember { kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED) }
+    val canPeek = peekAllowed && animationsOn && !imeUp && !covered && quiet && tab == Tab.Servers && dmSwipes < dev.morpheus.app.IDLE_PEEK_SWIPES
+    LaunchedEffect(canPeek) {
+        if (!canPeek) return@LaunchedEffect
+        try {
+            while (true) {
+                // The wait is the touch-free six seconds: a touch during it starts it over.
+                if (kotlinx.coroutines.withTimeoutOrNull(6_000) { touches.receive() } != null) continue
+                if (place.value != 1f || dragging || model.peeking.value) continue
+                // A hair's width composes the DMs pane, so its first long frame passes before the peek moves (as a tab switch does).
+                place.snapTo(1f - 0.001f)
+                androidx.compose.runtime.withFrameNanos { }
+                androidx.compose.runtime.withFrameNanos { }
+                place.animateTo(0.78f, androidx.compose.animation.core.tween(420, easing = Motion.StandardDecelerate))
+                kotlinx.coroutines.delay(160)
+                place.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow))
+            }
+        } finally {
+            // What took the peek away (a touch, a page over the lists, the keyboard) leaves them at rest, never part-way (#898).
+            if (!dragging && place.value != 1f) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { place.snapTo(1f) }
+            }
+        }
+    }
     LaunchedEffect(tab, settle) {
         if (tab == Tab.Profile) {
             place.snapTo(0f)
@@ -315,7 +357,9 @@ private fun ListsPane(
     }
     val haptic = androidx.compose.ui.platform.LocalView.current
     val scrollWatch = remember { VerticalScrollWatch() }
-    BoxWithConstraints(modifier.clipToBounds().tracksSidewaysTouches().nestedScroll(scrollWatch).pointerInput(model, tab) {
+    BoxWithConstraints(modifier.clipToBounds().tracksSidewaysTouches().nestedScroll(scrollWatch)
+        // (The idle peek's wait starts over on every touch: the drag handler below says so, in its own gesture, #898.)
+        .pointerInput(model, tab) {
         if (tab == Tab.Profile) return@pointerInput
         val drag = SwipeDrag(haptic)
         var startPlace = 0f
@@ -333,6 +377,7 @@ private fun ListsPane(
             slide.dragging = false
         }
         detectSidewaysDrags(scrollWatch,
+            onTouch = { touches.trySend(Unit) },
             onDragStart = {
                 if (model.peeking.value || slide.f.value > 0f) endPeek()
                 drag.start()
