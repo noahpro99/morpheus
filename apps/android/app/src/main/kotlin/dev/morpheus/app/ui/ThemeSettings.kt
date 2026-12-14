@@ -18,7 +18,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -104,12 +103,15 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
             context.startActivity(android.content.Intent.createChooser(send, t("Share theme")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         })
     }
-    if (customOpen) CustomThemeDialog(app, t, look, attempt, { version++ }) { customOpen = false }
+    if (customOpen) CustomThemeSheet(app, t, look, attempt, { version++ }) { customOpen = false }
 }
 
-/** The Custom panel: a colour (or a pasted theme code, previewed first), what it would look like, and recent colours. */
+/** The Custom panel, a Material 3 bottom sheet (#903): it comes up from the foot of the screen at its full width, so the wheel sits in
+ * thumb reach and Apply is a filled button at its own foot; the content scrolls when the screen is short, and a drag down, Close or
+ * the back key dismisses it. A colour (or a pasted theme code, previewed first), what it would look like, and recent colours. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun CustomThemeDialog(app: AppModel, t: (String) -> String, look: Appearance, attempt: (() -> Unit) -> Unit, changed: () -> Unit, close: () -> Unit) {
+private fun CustomThemeSheet(app: AppModel, t: (String) -> String, look: Appearance, attempt: (() -> Unit) -> Unit, changed: () -> Unit, close: () -> Unit) {
     val context = LocalContext.current
     var colour by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -118,20 +120,37 @@ private fun CustomThemeDialog(app: AppModel, t: (String) -> String, look: Appear
     // What would be used: the previewed code's look, else the typed colour on the theme in use.
     val typed = remember(colour) { if (colour.isBlank()) null else try { uniffi.morpheus_ffi.lookSwatch(look.theme, colour).let { ThemeLook(look.theme, colour.trim().trimStart('#')) } } catch (_: Exception) { null } }
     val pending = if (colour.isNotBlank()) typed else fromCode
-    ConfirmDialog(
-        title = t("Custom theme"), confirm = t("Apply"), confirmTag = "colour-apply", confirmEnabled = pending != null,
-        dismiss = t("Close"),
-        onConfirm = { pending?.let { p -> attempt { MaterialYou.set(context, false); app.useAppearance(app.morpheus.useThemeLook(p.theme, p.colour)); p.colour?.let { app.morpheus.noteRecentColour(it) }; version++; changed(); colour = p.colour.orEmpty(); fromCode = null } } },
-        onDismiss = close,
-        content = {
+    val sheet = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = sheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(start = Space.lg, end = Space.sm, top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Custom theme"), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                SettingsButton(t("Close"), "dialog-cancel", { close() }, kind = SettingsButtonKind.Text, gutter = false)
+            }
             val panelScroll = androidx.compose.foundation.rememberScrollState()
-            Column(Modifier.stretch(panelScroll).heightIn(max = 640.dp).verticalScroll(panelScroll).testTag("custom-theme"), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+            Column(
+                Modifier.stretch(panelScroll).fillMaxWidth().heightIn(max = 520.dp).verticalScroll(panelScroll).testTag("custom-theme").padding(top = Space.md),
+                verticalArrangement = Arrangement.spacedBy(Space.md),
+            ) {
                 ColourPicker(app.morpheus, colour, { colour = it; fromCode = null }, if (look.colour != null) "${t("Custom colour")} #${look.colour}" else t("Custom colour"), refreshKey = version)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                Row(Modifier.padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     SettingsTextField(code, { code = it }, t("Paste a theme code."), "code-input", Modifier.weight(1f), gutter = false)
                     SettingsButton(t("Preview"), "code-preview", { attempt { fromCode = app.morpheus.themeLookOfCode(code); colour = "" } }, kind = SettingsButtonKind.Text, enabled = code.isNotBlank(), gutter = false)
                 }
             }
-        },
-    )
+            // Apply at the sheet's foot, within a thumb's reach, whatever the content's height.
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md)) {
+                SettingsButton(
+                    t("Apply"), "colour-apply",
+                    onClick = { pending?.let { p -> attempt { MaterialYou.set(context, false); app.useAppearance(app.morpheus.useThemeLook(p.theme, p.colour)); p.colour?.let { app.morpheus.noteRecentColour(it) }; version++; changed(); colour = p.colour.orEmpty(); fromCode = null } } },
+                    modifier = Modifier.fillMaxWidth(), kind = SettingsButtonKind.Filled, enabled = pending != null, gutter = false,
+                )
+            }
+        }
+    }
 }
