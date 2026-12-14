@@ -6,6 +6,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -128,6 +128,8 @@ private fun ColourWheel(h: Float, s: Float, v: Float, onPick: (Float, Float) -> 
     val latestPick by rememberUpdatedState(onPick)
     val lastTick = remember { intArrayOf(-1) }
     val ring = remember { List(13) { i -> opaqueColour(java.lang.Long.parseLong(uniffi.morpheus_ffi.colourFromHsv(i * 30f, 1f, 1f), 16).toUInt()) } }
+    // Hue 0's own colour: the wheel's sweep starts and ends there, and the join is painted in it (see the drawing below).
+    val wheelRed = remember { opaqueColour(java.lang.Long.parseLong(uniffi.morpheus_ffi.colourFromHsv(0f, 1f, 1f), 16).toUInt()) }
     val thumb = opaqueColour(java.lang.Long.parseLong(uniffi.morpheus_ffi.colourFromHsv(h, s, v), 16).toUInt())
     val ringColour = MaterialTheme.colorScheme.surface
     val wheelLabel = t("Colour wheel")
@@ -171,6 +173,10 @@ private fun ColourWheel(h: Float, s: Float, v: Float, onPick: (Float, Float) -> 
         ) {
             val radius = size.minDimension / 2f
             drawCircle(brush = Brush.sweepGradient(ring), radius = radius)
+            // The sweep starts and ends on the ray to the right (hue 0). Skia joins its two ends with a one-pixel line of the wrong
+            // colour there. That ray is red on both sides (the hue barely moves across the join), so its wedge is painted in that red
+            // under the light of the middle: the seam cannot show.
+            drawArc(color = wheelRed, startAngle = -1.5f, sweepAngle = 3f, useCenter = true)
             drawCircle(brush = Brush.radialGradient(listOf(Identity.MediaLight, Identity.MediaLight.copy(alpha = 0f)), radius = radius), radius = radius)
             val angle = Math.toRadians(h.toDouble())
             val at = Offset((size.width / 2f + cos(angle).toFloat() * s * radius), (size.height / 2f + sin(angle).toFloat() * s * radius))
@@ -181,11 +187,17 @@ private fun ColourWheel(h: Float, s: Float, v: Float, onPick: (Float, Float) -> 
     }
 }
 
-/** A row of Material 3 filter chips, each a seed colour with its own swatch: the preset seeds, or the colours used lately. */
+/** A row of Material 3 filter chips, each a seed colour with its own swatch: the preset seeds, or the colours used lately. They wrap onto
+ * as many lines as they need (`FlowRow`): no chip is ever cut off at the sheet's edge. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColourChips(colours: List<String>, selected: String, tagPrefix: String, onPick: (String) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.sm), modifier = Modifier.fillMaxWidth().testTag("$tagPrefix-colours")) {
-        items(colours) { hex ->
+    FlowRow(
+        Modifier.fillMaxWidth().testTag("$tagPrefix-colours"),
+        horizontalArrangement = Arrangement.spacedBy(Space.sm),
+        verticalArrangement = Arrangement.spacedBy(Space.sm),
+    ) {
+        colours.forEach { hex ->
             FilterChip(
                 selected = hex.equals(selected, ignoreCase = true),
                 onClick = { onPick(hex) },
