@@ -166,18 +166,6 @@ pub fn accept(draft: &str, choice: &Suggestion) -> String {
     format!("{}{}", &draft[..keep], choice.insert())
 }
 
-/// The draft with `glyph` (and a space) added at the end, a space first if
-/// the draft does not end in one: what the emoji panel does.
-pub fn with_emoji(draft: &str, glyph: &str) -> String {
-    let mut text = draft.to_owned();
-    if !text.is_empty() && !text.ends_with(' ') {
-        text.push(' ');
-    }
-    text.push_str(glyph);
-    text.push(' ');
-    text
-}
-
 /// The draft with `@name ` added at the end ("Mention" from a member's menu).
 pub fn with_mention(draft: &str, name: &str) -> String {
     let clean = name.trim().strip_prefix('@').unwrap_or(name.trim());
@@ -486,10 +474,7 @@ mod tests {
     }
 
     #[test]
-    fn the_emoji_panel_and_mention_append_with_spacing() {
-        assert_eq!(with_emoji("", "🚀"), "🚀 ");
-        assert_eq!(with_emoji("go", "🚀"), "go 🚀 ");
-        assert_eq!(with_emoji("go ", "🚀"), "go 🚀 ");
+    fn a_mention_appends_with_spacing() {
         assert_eq!(with_mention("hi", "bob"), "hi @bob ");
         assert_eq!(with_mention("", "bob"), "@bob ");
         assert_eq!(with_mention("hi", "@bob"), "hi @bob ");

@@ -87,7 +87,6 @@ import kotlinx.coroutines.launch
 import uniffi.morpheus_ffi.FileKind
 import uniffi.morpheus_ffi.ImageBody
 import uniffi.morpheus_ffi.SuggestionItem
-import uniffi.morpheus_ffi.withEmoji
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -1622,7 +1621,7 @@ private fun Composer(
             ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_send, size = 24.dp) }
         }
     }
-    if (panel) EmojiPanel(model, panelHeight, onBackspace = { deleteGraphemeBeforeCursor(field) }) { setText(withEmoji(text, it)) }
+    if (panel) EmojiPanel(model, panelHeight, onBackspace = { deleteGraphemeBeforeCursor(field) }) { glyph -> insertAtCursor(field, glyph) }
     }
 }
 
@@ -1999,6 +1998,16 @@ private class SpreadWithMinGap(private val minGap: androidx.compose.ui.unit.Dp) 
         val gap = maxOf(minGap.roundToPx().toFloat(), (totalSize - sizes.sum()).toFloat() / gaps)
         var x = 0f
         sizes.forEachIndexed { i, size -> outPositions[i] = Math.round(x); x += size + gap }
+    }
+}
+
+/** The emoji panel's pick: exactly `glyph` in at the cursor (a selection is replaced), the caret right after it, and nothing else — no space before it or after it (#916). */
+private fun insertAtCursor(field: androidx.compose.foundation.text.input.TextFieldState, glyph: String) {
+    field.edit {
+        val start = selection.min
+        val end = selection.max
+        replace(start, end, glyph)
+        if (glyph.isNotEmpty()) placeCursorAfterCharAt(start + glyph.length - 1)
     }
 }
 
