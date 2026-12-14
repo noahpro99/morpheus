@@ -14,7 +14,9 @@ use gpui::{
     StyledImage as _, StyledText, TextRun, UnderlineStyle, Window, div, font, img, prelude::*, px,
     relative, rgb, rgba,
 };
-use morpheus_core::{Message, MessageKind, Reaction, Shield, StateKind, ThreadSummary};
+use morpheus_core::{
+    GalleryItem, GalleryItemKind, Message, MessageKind, Reaction, Shield, StateKind, ThreadSummary,
+};
 
 use crate::hover_underline::underline_on_hover;
 use crate::{
@@ -53,6 +55,8 @@ pub struct Pictures {
     pub avatar_waiting: bool,
     /// An image message's picture, or a video's thumbnail.
     pub media: Option<Arc<Image>>,
+    /// A gallery's pictures or video thumbnails, by item (missing until fetched).
+    pub gallery: Vec<Option<Arc<Image>>>,
     /// Whether this device can read encrypted history: a message it cannot
     /// decrypt is a locked row or a loading shimmer by it.
     pub keys: KeyAccess,
@@ -1312,6 +1316,225 @@ fn image_el(
     div().flex().child(element).into_any_element()
 }
 
+/// An MSC4274 gallery (#905): one message of many pictures/clips, in the
+/// grid `view_model::gallery` decides. Every tile is drawn at its grid size
+/// from the first frame (a picture arriving fills it, nothing moves), and a
+/// click opens the viewer on its item.
+fn gallery_el(
+    items: &[GalleryItem],
+    pictures: &[Option<Arc<Image>>],
+    key: &str,
+    body_width: f32,
+    bubble: Option<(u32, u32)>,
+    actions: Option<&ActionHandler>,
+    scope: &SpoilerScope,
+) -> AnyElement {
+    // A bubble is 75% of the body at most, with its padding.
+    let available = if bubble.is_some() {
+        (body_width * 0.75 - 24.0).clamp(80.0, crate::view_model::gallery::MAX_WIDTH)
+    } else {
+        body_width.clamp(80.0, crate::view_model::gallery::MAX_WIDTH)
+    };
+    let sizes: Vec<(Option<u32>, Option<u32>)> =
+        items.iter().map(|item| (item.width, item.height)).collect();
+    let grid = crate::view_model::gallery::grid(available, &sizes);
+    let mut tiles = Vec::with_capacity(grid.tiles.len());
+    for tile in &grid.tiles {
+        let Some(item) = items.get(tile.index) else {
+            continue;
+        };
+        let picture = pictures.get(tile.index).cloned().flatten();
+        let is_spoiler = crate::view_model::spoilers::is_spoiler_name(&item.body);
+        let spoiler_key = format!("{key}#{}", tile.index);
+        let covered = is_spoiler && !spoiler_revealed(scope, &spoiler_key);
+        let more = tile.more;
+        let mut el = div()
+            .id(SharedString::from(format!("gallery-{key}-{}", tile.index)))
+            .absolute()
+            .left(px(tile.x))
+            .top(px(tile.y))
+            .w(px(tile.w))
+            .h(px(tile.h))
+            .min_w_0()
+            .rounded(px(theme::RADIUS))
+            .overflow_hidden()
+            .bg(theme::fill_input())
+            .child(Shape {
+                w: tile.w,
+                h: tile.h,
+            });
+        if let Some(picture) = picture {
+            el = el.child(
+                img(crate::media::drawn(picture))
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Cover)
+                    .e2e("img", "gallery-image")
+                    .attr("alt", item.body.clone())
+                    .attr("title", item.body.clone()),
+            );
+        } else if let Some(blur) = item.blurhash.as_deref().and_then(blur_image) {
+            el = el.child(
+                img(crate::media::drawn(blur))
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Fill),
+            );
+        }
+        match item.kind {
+            GalleryItemKind::Video => {
+                el = el.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            div()
+                                .size(px(34.0))
+                                .rounded_full()
+                                .bg(rgba(0x000000a6))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_color(rgb(theme::OVERLAY_TEXT))
+                                .child("▶")
+                                .e2e("span", "gallery-play"),
+                        ),
+                );
+            }
+            GalleryItemKind::Audio | GalleryItemKind::File => {
+                let glyph = if item.kind == GalleryItemKind::Audio {
+                    "🎵"
+                } else {
+                    "📎"
+                };
+                el = el.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(4.0))
+                        .p(px(6.0))
+                        .text_size(rem(0.75))
+                        .text_color(rgb(theme::text_muted()))
+                        .child(div().text_size(rem(1.2)).child(glyph))
+                        .child(
+                            div()
+                                .max_w_full()
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .child(item.body.clone())
+                                .e2e("span", "gallery-name")
+                                .text(item.body.clone()),
+                        ),
+                );
+            }
+            GalleryItemKind::Image if more.is_none() => {
+                el = el.cursor_pointer();
+            }
+            GalleryItemKind::Image => {}
+        }
+        if let Some(more) = more {
+            el = el.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(rgba(0x000000a6))
+                    .text_size(rem(1.2))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(theme::OVERLAY_TEXT))
+                    .child(format!("+{more}"))
+                    .e2e("span", "gallery-more")
+                    .text(format!("+{more}")),
+            );
+        }
+        if covered {
+            el = el.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(rgba(theme::alpha(theme::OVER_VIDEO, 0xa6)))
+                    .rounded(px(theme::RADIUS))
+                    .child(
+                        div()
+                            .px(px(10.0))
+                            .py(px(4.0))
+                            .rounded(px(theme::RADIUS_LG))
+                            .bg(rgba(theme::alpha(theme::OVER_VIDEO, 0xdd)))
+                            .text_color(rgb(theme::on(theme::OVER_VIDEO)))
+                            .font_weight(FontWeight::BOLD)
+                            .text_size(rem(0.75))
+                            .child(t("SPOILER"))
+                            .e2e("span", "spoiler-badge"),
+                    ),
+            );
+        }
+        if let (Some(actions), false) = (actions, covered) {
+            let actions = actions.clone();
+            let key = key.to_owned();
+            let scope = scope.clone();
+            let spoiler_key = spoiler_key.clone();
+            let index = tile.index;
+            let kind = item.kind;
+            el = el.cursor_pointer().on_click(move |_, window, cx| {
+                if is_spoiler && !spoiler_revealed(&scope, &spoiler_key) {
+                    reveal_spoiler(&scope, &spoiler_key);
+                    window.refresh();
+                    return;
+                }
+                match kind {
+                    GalleryItemKind::Video => {
+                        actions(RowAction::PlayGalleryVideo(index), &key, window, cx)
+                    }
+                    GalleryItemKind::Image => {
+                        actions(RowAction::OpenGalleryItem(index), &key, window, cx)
+                    }
+                    GalleryItemKind::Audio | GalleryItemKind::File => {
+                        actions(RowAction::Download, &key, window, cx)
+                    }
+                }
+            });
+        }
+        tiles.push(
+            el.e2e("div", "gallery-tile")
+                .attr("data-index", format!("{}", tile.index))
+                .attr("data-w", format!("{:.0}", tile.w))
+                .attr("data-h", format!("{:.0}", tile.h))
+                .attr("data-item-w", item.width.map_or_else(String::new, |w| w.to_string()))
+                .attr("data-item-h", item.height.map_or_else(String::new, |h| h.to_string())),
+        );
+    }
+    let mut gallery = div()
+        .id(SharedString::from(format!("gallery-{key}")))
+        .relative()
+        .w(px(grid.w))
+        .h(px(grid.h))
+        .flex_none()
+        .mt(px(4.0))
+        .children(tiles)
+        .e2e("div", "gallery");
+    if !items.is_empty() {
+        gallery = gallery.attr("data-count", format!("{}", items.len()));
+    }
+    gallery.into_any_element()
+}
+
 fn video_el(
     body: &str,
     width: Option<u32>,
@@ -1480,6 +1703,7 @@ fn body_el(
     links: &LinkHandler,
     actions: Option<&ActionHandler>,
     bubble: Option<(u32, u32)>,
+    body_width: f32,
 ) -> AnyElement {
     // In a bubble the text takes the bubble's on-colour (the M3 container's
     // foreground), never the chat surface's.
@@ -1529,6 +1753,38 @@ fn body_el(
                 open,
                 pics.spoiler_scope.clone().unwrap_or_default(),
             );
+        }
+        MessageKind::Gallery {
+            caption, items, ..
+        } => {
+            let gallery = gallery_el(
+                items,
+                &pics.gallery,
+                key,
+                body_width,
+                bubble,
+                actions,
+                &pics.spoiler_scope.clone().unwrap_or_default(),
+            );
+            return div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .min_w_0()
+                .child(gallery)
+                .when(!caption.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .mt(px(4.0))
+                            .max_w(px(body_width.clamp(80.0, 420.0)))
+                            .text_size(rem(1.0))
+                            .text_color(rgb(on))
+                            .child(caption.clone())
+                            .e2e("div", "gallery-caption")
+                            .text(caption.clone()),
+                    )
+                })
+                .into_any_element();
         }
         MessageKind::File { body, size, .. } => {
             let meta = size.map(human_size).unwrap_or_default();
@@ -1819,6 +2075,10 @@ pub enum RowAction {
     AvatarPress(bool),
     /// A picture clicked: opens it full size.
     OpenImage,
+    /// A tile of a gallery clicked: its item, in the viewer on the gallery.
+    OpenGalleryItem(usize),
+    /// A clip of a gallery clicked: its full-screen player.
+    PlayGalleryVideo(usize),
     /// A long message's "Show more": the whole text full screen.
     Expand,
     /// A reaction chip clicked: adds our reaction, or takes it back.
@@ -2037,6 +2297,7 @@ pub fn message_el(
     links: &LinkHandler,
     actions: Option<&ActionHandler>,
     receipts_below: Option<AnyElement>,
+    body_width: f32,
 ) -> AnyElement {
     let m = &row.message;
     let event_id = match &m.id {
@@ -2265,6 +2526,7 @@ pub fn message_el(
             actions,
             receipts_below,
             event_id,
+            body_width,
         );
     }
 
@@ -2339,7 +2601,16 @@ pub fn message_el(
     }
     main = match pics.editor.borrow_mut().take() {
         Some(editor) => main.child(editor),
-        None => main.child(body_el(row, &m.unique_id, pics, download, links, actions, None)),
+        None => main.child(body_el(
+            row,
+            &m.unique_id,
+            pics,
+            download,
+            links,
+            actions,
+            None,
+            body_width,
+        )),
     };
     if let Some(receipts) = receipts_below {
         main = main.child(receipts);
@@ -2532,6 +2803,7 @@ fn bubble_el(
     actions: Option<&ActionHandler>,
     receipts_below: Option<AnyElement>,
     event_id: String,
+    body_width: f32,
 ) -> AnyElement {
     let m = &row.message;
     let own = m.is_own;
@@ -2634,6 +2906,7 @@ fn bubble_el(
             links,
             actions,
             Some((fill, on)),
+            body_width,
         )),
     };
     if let Some(receipts) = receipts_below {

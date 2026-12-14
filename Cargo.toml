@@ -18,8 +18,10 @@ morpheus-ffi = { path = "crates/ffi" }
 
 # Shared by every platform; the stores and logins are added per target in
 # crates/core (a browser has IndexedDB, and no local server for SSO).
-matrix-sdk = { version = "0.19.1", default-features = false, features = ["e2e-encryption", "automatic-room-key-forwarding", "markdown", "qrcode", "experimental-send-custom-to-device"] }
-matrix-sdk-ui = "0.19.1"
+matrix-sdk = { version = "0.19.1", default-features = false, features = ["e2e-encryption", "automatic-room-key-forwarding", "markdown", "qrcode", "experimental-send-custom-to-device", "unstable-msc4274"] }
+# MSC4274 galleries (#905): `dm.filament.gallery` messages, one message of
+# many images/videos with an optional caption.
+matrix-sdk-ui = { version = "0.19.1", features = ["unstable-msc4274"] }
 
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "time", "fs"] }
 futures-util = "0.3"

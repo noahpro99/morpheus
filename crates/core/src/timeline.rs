@@ -6,7 +6,10 @@ use matrix_sdk::ruma::{
     api::client::receipt::create_receipt::v3::ReceiptType,
     events::{
         StateEventType,
-        room::message::{FormattedBody, MessageFormat, MessageType, RoomMessageEventContent},
+        room::message::{
+            FormattedBody, GalleryItemType, GalleryMessageEventContent, MessageFormat, MessageType,
+            RoomMessageEventContent,
+        },
     },
 };
 use matrix_sdk_ui::timeline::{
@@ -221,6 +224,13 @@ pub enum MessageKind {
         mime: Option<String>,
         duration: Option<Duration>,
     },
+    /// MSC4274: one message of many images/videos/files, with an optional caption (#905).
+    Gallery {
+        caption: String,
+        /// The caption with its formatting, when it has any.
+        html: Option<String>,
+        items: Vec<GalleryItem>,
+    },
     Redacted,
     UnableToDecrypt,
     /// A membership or state change, already phrased as a sentence.
@@ -233,6 +243,31 @@ pub enum MessageKind {
     /// who is in a call), but kept so read markers can still land on it.
     CallPlumbing,
     Unsupported(String),
+}
+
+/// One media item of an MSC4274 gallery (#905): an image, video, audio clip
+/// or file, with the size its tile reserves from its event.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GalleryItem {
+    pub body: String,
+    pub kind: GalleryItemKind,
+    pub media: MediaRef,
+    pub thumbnail: Option<MediaRef>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub blurhash: Option<String>,
+    pub duration: Option<Duration>,
+    pub size: Option<u64>,
+    pub mime: Option<String>,
+}
+
+/// What a gallery item is, for the tile it is drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GalleryItemKind {
+    Image,
+    Video,
+    Audio,
+    File,
 }
 
 /// Summary of a call event in the timeline (#665).
@@ -866,6 +901,13 @@ impl MessageKind {
             Self::File { body, .. } => format!("📎 {body}"),
             Self::Video { body, .. } => format!("🎞 {body}"),
             Self::Audio { body, .. } => format!("🎵 {body}"),
+            Self::Gallery { caption, items, .. } => {
+                if caption.is_empty() {
+                    format!("🖼 {} images", items.len())
+                } else {
+                    format!("🖼 {caption}")
+                }
+            }
             Self::Redacted => "Message deleted".into(),
             Self::UnableToDecrypt => "Unable to decrypt".into(),
             Self::State(text) => text.clone(),
@@ -882,6 +924,92 @@ impl MessageKind {
                 Some(body)
             }
             _ => None,
+        }
+    }
+
+    /// An MSC4274 gallery: its caption and every item, each with the size its
+    /// tile reserves (#905).
+    fn from_gallery(gallery: &GalleryMessageEventContent) -> Self {
+        let items = gallery
+            .itemtypes
+            .iter()
+            .filter_map(|item| match item {
+                GalleryItemType::Image(image) => Some(GalleryItem {
+                    body: image.body.clone(),
+                    kind: GalleryItemKind::Image,
+                    media: MediaRef::from_source(image.source.clone()),
+                    thumbnail: None,
+                    width: image
+                        .info
+                        .as_ref()
+                        .and_then(|i| i.width)
+                        .and_then(uint_to_u32),
+                    height: image
+                        .info
+                        .as_ref()
+                        .and_then(|i| i.height)
+                        .and_then(uint_to_u32),
+                    blurhash: image.info.as_ref().and_then(|i| i.blurhash.clone()),
+                    duration: None,
+                    size: image.info.as_ref().and_then(|i| i.size).map(u64::from),
+                    mime: image.info.as_ref().and_then(|i| i.mimetype.clone()),
+                }),
+                GalleryItemType::Video(video) => Some(GalleryItem {
+                    body: video.body.clone(),
+                    kind: GalleryItemKind::Video,
+                    media: MediaRef::from_source(video.source.clone()),
+                    thumbnail: video
+                        .info
+                        .as_ref()
+                        .and_then(|i| i.thumbnail_source.clone())
+                        .map(MediaRef::from_source),
+                    width: video
+                        .info
+                        .as_ref()
+                        .and_then(|i| i.width)
+                        .and_then(uint_to_u32),
+                    height: video
+                        .info
+                        .as_ref()
+                        .and_then(|i| i.height)
+                        .and_then(uint_to_u32),
+                    blurhash: video.info.as_ref().and_then(|i| i.blurhash.clone()),
+                    duration: video.info.as_ref().and_then(|i| i.duration),
+                    size: video.info.as_ref().and_then(|i| i.size).map(u64::from),
+                    mime: video.info.as_ref().and_then(|i| i.mimetype.clone()),
+                }),
+                GalleryItemType::Audio(audio) => Some(GalleryItem {
+                    body: audio.body.clone(),
+                    kind: GalleryItemKind::Audio,
+                    media: MediaRef::from_source(audio.source.clone()),
+                    thumbnail: None,
+                    width: None,
+                    height: None,
+                    blurhash: None,
+                    duration: audio.info.as_ref().and_then(|i| i.duration),
+                    size: audio.info.as_ref().and_then(|i| i.size).map(u64::from),
+                    mime: audio.info.as_ref().and_then(|i| i.mimetype.clone()),
+                }),
+                GalleryItemType::File(file) => Some(GalleryItem {
+                    body: file.body.clone(),
+                    kind: GalleryItemKind::File,
+                    media: MediaRef::from_source(file.source.clone()),
+                    thumbnail: None,
+                    width: None,
+                    height: None,
+                    blurhash: None,
+                    duration: None,
+                    size: file.info.as_ref().and_then(|i| i.size).map(u64::from),
+                    mime: file.info.as_ref().and_then(|i| i.mimetype.clone()),
+                }),
+                // A gallery item type this client does not know: no tile.
+                _ => None,
+            })
+            .collect();
+        Self::Gallery {
+            caption: gallery.body.clone(),
+            html: sanitized_html(gallery.formatted.as_ref()),
+            items,
         }
     }
 
@@ -950,6 +1078,7 @@ impl MessageKind {
                         mime: audio.info.as_ref().and_then(|i| i.mimetype.clone()),
                         duration: audio.info.as_ref().and_then(|i| i.duration),
                     },
+                    MessageType::Gallery(gallery) => Self::from_gallery(gallery),
                     other => Self::Unsupported(other.msgtype().to_owned()),
                 },
                 MsgLikeKind::Redacted => Self::Redacted,
@@ -1203,6 +1332,65 @@ impl TimelineHandle {
             timeline
                 .send_attachment(AttachmentSource::Data { bytes, filename }, mime, config)
                 .await?;
+            Ok(())
+        })
+    }
+
+    /// Upload several pictures/clips and send them as one MSC4274 gallery
+    /// (#905), with `caption` as the message's text. Each item keeps its file
+    /// name, MIME type and size, so a client can reserve its tile at once.
+    pub fn send_gallery(
+        &self,
+        caption: String,
+        files: Vec<(String, String, Vec<u8>)>,
+        in_reply_to: Option<OwnedEventId>,
+    ) -> CoreFuture<()> {
+        let timeline = self.timeline.clone();
+        self.core.run(async move {
+            use matrix_sdk::attachment::{AttachmentInfo, BaseFileInfo, BaseImageInfo, BaseVideoInfo};
+            use matrix_sdk::ruma::events::room::message::TextMessageEventContent;
+            use matrix_sdk_ui::timeline::GalleryConfig;
+            let body = caption.trim().to_owned();
+            let mut gallery = GalleryConfig::new();
+            for (filename, mime, bytes) in files {
+                let mime = mime
+                    .parse::<mime_guess::Mime>()
+                    .ok()
+                    .filter(|m| m.type_() != mime_guess::mime::STAR)
+                    .unwrap_or_else(|| mime_guess::from_path(&filename).first_or_octet_stream());
+                let size = matrix_sdk::ruma::UInt::new(bytes.len() as u64);
+                let info = if mime.type_() == mime_guess::mime::IMAGE {
+                    crate::blur::image_info(&bytes, mime.essence_str()).unwrap_or_else(|| {
+                        AttachmentInfo::Image(BaseImageInfo {
+                            size,
+                            ..BaseImageInfo::default()
+                        })
+                    })
+                } else if mime.type_() == mime_guess::mime::VIDEO {
+                    AttachmentInfo::Video(BaseVideoInfo {
+                        size,
+                        ..BaseVideoInfo::default()
+                    })
+                } else if mime.type_() == mime_guess::mime::AUDIO {
+                    AttachmentInfo::Audio(matrix_sdk::attachment::BaseAudioInfo {
+                        size,
+                        ..Default::default()
+                    })
+                } else {
+                    AttachmentInfo::File(BaseFileInfo { size })
+                };
+                gallery = gallery.add_item(matrix_sdk_ui::timeline::GalleryItemInfo {
+                    source: AttachmentSource::Data { bytes, filename },
+                    content_type: mime,
+                    attachment_info: info,
+                    caption: None,
+                    thumbnail: None,
+                });
+            }
+            gallery = gallery
+                .caption(Some(TextMessageEventContent::plain(body)))
+                .in_reply_to(in_reply_to);
+            timeline.send_gallery(gallery).await?;
             Ok(())
         })
     }

@@ -655,13 +655,36 @@ impl Composer {
             .iter()
             .map(|e| (e.shortcode.clone(), e.url.clone()))
             .collect();
+        let typing = handle.stop_typing();
+        // Several pictures or clips go as one MSC4274 gallery (#905), with
+        // the typed text as its caption; anything else goes as before.
+        if crate::view_model::gallery::as_gallery(&files) {
+            let (in_reply_to, caption) = match text {
+                Some((SendKind::Reply(event_id), body)) => (Some(event_id), body),
+                Some((_, body)) => (None, body),
+                None => (None, String::new()),
+            };
+            let files = files
+                .into_iter()
+                .map(|file| (file.name, file.mime, file.bytes))
+                .collect();
+            let sending = handle.send_gallery(caption, files, in_reply_to);
+            cx.spawn(async move |_, _| {
+                let _ = typing.await;
+                if let Err(err) = sending.await {
+                    eprintln!("morpheus-desktop: sending gallery: {err}");
+                }
+            })
+            .detach();
+            cx.notify();
+            return;
+        }
         // Sending first: the message shows (greyed) the moment it is queued.
         let sending = text.map(|(kind, body)| match kind {
             SendKind::Text => handle.send_text_with(body, emotes),
             SendKind::Reply(event_id) => handle.send_reply_with(body, event_id, emotes),
             SendKind::Edit(id) => handle.edit_with(id, body, emotes),
         });
-        let typing = handle.stop_typing();
         cx.spawn(async move |_, _| {
             let _ = typing.await;
             if let Some(sending) = sending
@@ -775,14 +798,41 @@ impl Composer {
         let picking = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
-            multiple: false,
+            multiple: true,
             prompt: Some(ts("Attach a file").into()),
             filters: Vec::new(),
         });
-        cx.spawn(async move |_, _| {
+        cx.spawn(async move |_, cx| {
             let Ok(Ok(Some(paths))) = picking.await else {
                 return;
             };
+            // Several pictures or clips picked at once go as one gallery (#905).
+            let media: Vec<(String, String, Vec<u8>)> = {
+                let reading = paths.clone();
+                cx.background_spawn(async move {
+                    reading
+                        .into_iter()
+                        .filter_map(|path| {
+                            let name = path
+                                .file_name()
+                                .map(|n| n.to_string_lossy().into_owned())
+                                .unwrap_or_else(|| "file".into());
+                            let mime = mime_of(&name);
+                            if !mime.starts_with("image/") && !mime.starts_with("video/") {
+                                return None;
+                            }
+                            Some((name, mime.to_owned(), std::fs::read(path).ok()?))
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await
+            };
+            if paths.len() >= 2 && media.len() == paths.len() {
+                if let Err(err) = handle.send_gallery(String::new(), media, None).await {
+                    eprintln!("morpheus-desktop: attaching gallery: {err}");
+                }
+                return;
+            }
             for path in paths {
                 if let Err(err) = handle.send_attachment(path).await {
                     eprintln!("morpheus-desktop: attaching: {err}");
