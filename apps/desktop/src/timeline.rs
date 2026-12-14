@@ -27,8 +27,8 @@ use gpui::{
     relative, rgb,
 };
 use morpheus_core::{
-    MediaRef, Message, MessageId, MessageKind, OpenTimeline, OwnedEventId, OwnedRoomId,
-    OwnedUserId, Session, TimelineEntry, TimelineHandle, Vector,
+    GalleryItemKind, MediaRef, Message, MessageId, MessageKind, OpenTimeline, OwnedEventId,
+    OwnedRoomId, OwnedUserId, Session, TimelineEntry, TimelineHandle, Vector,
 };
 
 use crate::{
@@ -1330,6 +1330,25 @@ impl TimelineView {
             MessageKind::Image { media, .. } => {
                 pictures.media = self.picture(media, (800, 600), cx);
             }
+            MessageKind::Gallery { items, .. } => {
+                // Each tile's picture or clip thumbnail, at the size its tile
+                // reserves: nothing waits for it (#905).
+                pictures.gallery = items
+                    .iter()
+                    .map(|item| match item.kind {
+                        GalleryItemKind::Image => self.picture(
+                            &item.media,
+                            (item.width.unwrap_or(800), item.height.unwrap_or(600)),
+                            cx,
+                        ),
+                        GalleryItemKind::Video => item
+                            .thumbnail
+                            .as_ref()
+                            .and_then(|thumb| self.picture(thumb, (480, 320), cx)),
+                        GalleryItemKind::Audio | GalleryItemKind::File => None,
+                    })
+                    .collect();
+            }
             MessageKind::Video {
                 media,
                 thumbnail,
@@ -1544,6 +1563,7 @@ impl TimelineView {
             &self.links,
             Some(&self.actions),
             receipts_below,
+            body_width,
         );
         match receipts_overlay {
             Some(overlay) => gpui::div()
@@ -1674,6 +1694,72 @@ impl TimelineView {
                         at,
                     ));
                 }
+            }
+            RowAction::OpenGalleryItem(index) => {
+                let MessageKind::Gallery { items, .. } = &message.kind else {
+                    return;
+                };
+                // The viewer walks the gallery's pictures only, in their
+                // order, from the one clicked (#905).
+                let mut images = Vec::new();
+                let mut at = None;
+                for (i, item) in items.iter().enumerate() {
+                    if item.kind == GalleryItemKind::Image {
+                        if i == index {
+                            at = Some(images.len());
+                        }
+                        images.push(crate::lightbox::GalleryImage {
+                            media: item.media.clone(),
+                            body: item.body.clone(),
+                            width: item.width,
+                            height: item.height,
+                        });
+                    }
+                }
+                if let Some(at) = at {
+                    cx.emit(TimelineEvent::OpenImage(images, at));
+                }
+            }
+            RowAction::PlayGalleryVideo(index) => {
+                let MessageKind::Gallery { items, .. } = &message.kind else {
+                    return;
+                };
+                let Some(item) = items.get(index) else {
+                    return;
+                };
+                let Some(session) = self.session.clone() else {
+                    return;
+                };
+                let key = format!("{}#{index}", message.unique_id);
+                let player = match self.videos.get(&key) {
+                    Some(player) => player.clone(),
+                    None => {
+                        let (media, body, width, height, duration) = (
+                            item.media.clone(),
+                            item.body.clone(),
+                            item.width,
+                            item.height,
+                            item.duration,
+                        );
+                        let player = cx.new(|cx| {
+                            crate::video::VideoPlayer::new(
+                                Some(session), media, body, width, height, duration, cx,
+                            )
+                        });
+                        cx.subscribe(
+                            &player,
+                            |_, player, event: &crate::video::VideoEvent, cx| {
+                                if matches!(event, crate::video::VideoEvent::Fullscreen) {
+                                    cx.emit(TimelineEvent::FullscreenVideo(player));
+                                }
+                            },
+                        )
+                        .detach();
+                        self.videos.insert(key, player.clone());
+                        player
+                    }
+                };
+                cx.emit(TimelineEvent::FullscreenVideo(player));
             }
         }
     }

@@ -91,8 +91,9 @@ pub use session_store::SessionStoreKind;
 pub use session_store::{keychain_self_test, take_keychain_notice};
 pub use spaces::{History, Privacy, RoomProfile};
 pub use timeline::{
-    format_call_duration, history_requests, pair_call_events, CallPairing, CallSummary, Message, MessageId, MessageKind,
-    OpenTimeline, RawCallEnd, RawCallStart, Reaction, ReplyPreview, Shield, StateKind, ThreadSummary,
+    format_call_duration, history_requests, pair_call_events, CallPairing, CallSummary, GalleryItem,
+    GalleryItemKind, Message, MessageId, MessageKind, OpenTimeline, RawCallEnd, RawCallStart,
+    Reaction, ReplyPreview, Shield, StateKind, ThreadSummary,
     TimelineEntry, TimelineHandle, TimelineUpdates,
 };
 pub use typing::TypingUpdates;
