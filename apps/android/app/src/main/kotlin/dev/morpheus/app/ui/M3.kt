@@ -924,7 +924,7 @@ private fun edgeToEdgeDialog(win: Window, view: View) {
     }
 }
 
-private fun View.findDialogWindow(): Window? {
+internal fun View.findDialogWindow(): Window? {
     var v: View? = this
     while (v != null) {
         if (v is DialogWindowProvider) return v.window

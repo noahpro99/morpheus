@@ -11,20 +11,27 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import dev.morpheus.app.downloadMedia
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,17 +72,45 @@ private const val TAP_ZOOM = 2.5f
 @Composable
 fun PictureViewer(pictures: List<MediaHandle>, start: Int, onClose: () -> Unit) {
     // A window of its own: the chat's swipe back to its list never sees the finger that pages through the pictures.
-    androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { PictureViewerContent(pictures, start, onClose) }
+    // The dialog's window reports no system-bar insets of its own (#919), so the room they take is read here, in the
+    // app's own composition, and handed to the viewer's chrome.
+    val density = LocalDensity.current
+    val top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val bottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { PictureViewerContent(pictures, start, onClose, top, bottom) }
 }
 
 @Composable
-private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClose: () -> Unit) {
+private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClose: () -> Unit, topInset: androidx.compose.ui.unit.Dp, bottomInset: androidx.compose.ui.unit.Dp) {
     val pager = rememberPagerState(initialPage = start.coerceIn(0, (pictures.size - 1).coerceAtLeast(0))) { pictures.size }
     var zoomed by remember { mutableStateOf(false) }
     val position = "${pager.currentPage + 1}/${pictures.size}"
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptic = LocalView.current
+    // #919: a dialog's window is laid out in the display's safe area (below the status bar and its cutout) but sized like
+    // the whole display, so its foot — and anything resting there, the Download pill especially — is drawn past the bottom
+    // edge of the screen. Put the window on the display's own frame (as the activity's window is): the picture fills the
+    // screen, edge to edge, and its chrome is laid out against the screen's real bottom, above the navigation bar.
+    DisposableEffect(haptic) {
+        val window = haptic.findDialogWindow()
+        window?.let {
+            val attrs = it.attributes
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                attrs.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (android.os.Build.VERSION.SDK_INT >= 28) {
+                attrs.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            it.attributes = attrs
+            it.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            // White bar icons over the black the picture is drawn on.
+            androidx.core.view.WindowCompat.getInsetsController(it, haptic).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
+        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN) }
+    }
     val drag = remember { SwipeDrag(haptic) }
     val offsetX = remember { Animatable(0f) }
     val offsetY = remember { Animatable(0f) }
@@ -211,7 +246,7 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
             }
         }
         if (pictures.size > 1) {
-            Surface(modifier = Modifier.align(Alignment.TopCenter).padding(top = Space.xl).testTag("viewer-count"), color = Identity.MediaBackdrop.copy(alpha = 0.5f), shape = CircleShape) {
+            Surface(modifier = Modifier.align(Alignment.TopCenter).padding(top = topInset + Space.xl).testTag("viewer-count"), color = Identity.MediaBackdrop.copy(alpha = 0.5f), shape = CircleShape) {
                 Text(
                     "${pager.currentPage + 1} / ${pictures.size}",
                     Modifier.padding(horizontal = Space.md, vertical = Space.xs),
@@ -220,11 +255,11 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
                 )
             }
         }
-        Surface(modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(bottom = Space.md, end = Space.md), color = Identity.MediaBackdrop.copy(alpha = 0.5f), shape = CircleShape) {
-        IconAction(
-            dev.morpheus.app.R.drawable.ic_ms_download,
-            t("Download"),
-            "viewer-download",
+        // #919: saving the picture is what the viewer is for, so it is said in words and sits in reach of the thumb: an
+        // opaque Material 3 tonal pill (its fill and its word are the theme's own secondary-container pair, which the
+        // theme keeps in contrast, so the label reads on it in every theme over any picture), with the download icon and
+        // the word, centred at the foot of the picture just above the navigation bar.
+        FilledTonalButton(
             onClick = {
                 val media = pictures.getOrNull(pager.currentPage)
                 if (media != null) {
@@ -234,8 +269,15 @@ private fun PictureViewerContent(pictures: List<MediaHandle>, start: Int, onClos
                     }
                 }
             },
-            tint = onColour(Identity.MediaBackdrop),
-        )
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomInset + Space.md)
+                .heightIn(min = Size.target)
+                .testTag("viewer-download"),
+            shape = RoundedCornerShape(Radius.pill),
+        ) {
+            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_download, size = 20.dp)
+            Text(t("Download"), Modifier.padding(start = Space.sm), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
