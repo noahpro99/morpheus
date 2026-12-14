@@ -7,8 +7,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.aspectRatio
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import dev.morpheus.app.AppModel
 import dev.morpheus.app.PageRequest
 import dev.morpheus.app.sentence
@@ -301,7 +304,11 @@ private fun ReactionsPage(app: AppModel, page: PageRequest) {
     }
 }
 
-/** A room's pinned messages, newest pin first, each with a button that unpins it (#413). */
+/**
+ * A room's pinned messages (#413), redesigned in Material 3 and bottom-first (#891): each pin is a list row in the page's group —
+ * the sender's picture (or the picture itself), who sent it, when, and the message — with a button that unpins it. Nothing pinned
+ * shows the shared empty state ("All caught up"), and the rows fill upward from the bottom near the thumb. No title bar (#896).
+ */
 @Composable
 private fun PinnedPage(app: AppModel, page: PageRequest) {
     var pins by remember { mutableStateOf<List<uniffi.morpheus_ffi.PinnedItem>?>(null) }
@@ -314,21 +321,82 @@ private fun PinnedPage(app: AppModel, page: PageRequest) {
             kotlinx.coroutines.delay(2000)
         }
     }
-    PageFrame(app, "Pinned messages", "page-pinned") {
-        val list = pins
-        if (list != null && list.isEmpty()) Text(t("Nothing pinned yet. Long-press a message to pin it."), Modifier.testTag("pinned-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-        for (pin in list.orEmpty()) {
-            Row(Modifier.fillMaxWidth().testTag("pinned-item"), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    pin.sender?.let { Text(it, Modifier.testTag("pinned-sender"), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, style = MaterialTheme.typography.bodyLarge) }
-                    Text(pin.body, Modifier.testTag("pinned-body"), style = MaterialTheme.typography.bodyLarge)
+    LaunchedEffect(error) { error?.let { Toasts.say(it, "page-error", long = true) } }
+    // No title bar: the page opens on its pins, and the system back closes it (#891, #896).
+    ScreenScaffold("page-pinned", {}) { inner ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
+            val list = pins
+            when {
+                // The pins are still coming: rows of their own shape and place, resting where they will be (#694).
+                list == null -> Column(Modifier.fillMaxSize().fillMaxWidth(), verticalArrangement = Arrangement.Bottom) { SkeletonRows(4) }
+                list.isEmpty() -> EmptyState(
+                    dev.morpheus.app.R.drawable.ic_ms_keep,
+                    t("All caught up"),
+                    t("Nothing pinned yet. Long-press a message to pin it."),
+                    tag = "pinned-empty",
+                )
+                else -> {
+                    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+                    BottomFirstList(
+                        "pinned-list", state, reverse = true, spacing = 0.dp,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2, bottom = Space.sm),
+                    ) {
+                        item {
+                            SettingsGroup(t("Pinned messages"), "pinned-group") {
+                                // A reversed list is laid out from its bottom: the newest pin (the first of the list) sits at its foot.
+                                for (pin in list.asReversed()) {
+                                    SettingsInfoRow(
+                                        pin.body, "pinned-item",
+                                        headlineTag = "pinned-body",
+                                        supporting = pin.sender.orEmpty().ifEmpty { null },
+                                        supportingTag = "pinned-sender",
+                                        leading = { PinnedThumb(pin) },
+                                        more = {
+                                            pin.`when`?.let {
+                                                Text(it, Modifier.testTag("pinned-when"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                                            }
+                                        },
+                                        trailing = {
+                                            IconAction(dev.morpheus.app.R.drawable.ic_ms_keep_off, t("Unpin"), "unpin-${pin.eventId}", {
+                                                scope.launch {
+                                                    try {
+                                                        app.morpheus.unpinMessage(page.roomId, pin.eventId)
+                                                        pins = app.morpheus.pinnedMessages(page.roomId)
+                                                    } catch (e: Exception) {
+                                                        error = e.sentence()
+                                                    }
+                                                }
+                                            })
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-                IconAction(dev.morpheus.app.R.drawable.ic_ms_keep_off, t("Unpin"), "unpin-${pin.eventId}", {
-                    scope.launch { try { app.morpheus.unpinMessage(page.roomId, pin.eventId); pins = app.morpheus.pinnedMessages(page.roomId) } catch (e: Exception) { error = e.sentence() } }
-                })
             }
         }
-        Note(null, error)
+    }
+}
+
+/** A pin's picture: an image's thumbnail when it has one, else the sender's picture (or the pin glyph). Its size is the avatar's. */
+@Composable
+private fun PinnedThumb(pin: uniffi.morpheus_ffi.PinnedItem) {
+    val media = pin.image
+    if (media == null) {
+        Avatar(null, pin.sender.orEmpty(), Size.avatar)
+        return
+    }
+    val bitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, media.key()) {
+        value = Images.load(media, 96, 96)
+    }
+    androidx.compose.material3.Surface(
+        Modifier.size(Size.avatar).clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.chip)).testTag("pinned-thumb"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        bitmap?.let {
+            androidx.compose.foundation.Image(it, pin.body, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        }
     }
 }
 

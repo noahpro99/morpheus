@@ -135,6 +135,8 @@ fun SettingsInfoRow(
     monospace: Boolean = false,
     lines: Int = 3,
     small: Boolean = false,
+    /** The headline in the title type (a page's header row: the room's name, #891). */
+    large: Boolean = false,
     /** A tap on the row (the You page's profile row, #878): by a tap handler, not `clickable`, which would merge the tagged texts into one node. */
     onClick: (() -> Unit)? = null,
     /** More under the supporting text (the presence line of the profile row). */
@@ -158,7 +160,11 @@ fun SettingsInfoRow(
                     maxLines = lines,
                     color = colours.headlineColor,
                     fontFamily = if (monospace) androidx.compose.ui.text.font.FontFamily.Monospace else null,
-                    style = if (small) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge,
+                    style = when {
+                        large -> MaterialTheme.typography.titleLarge
+                        small -> MaterialTheme.typography.bodySmall
+                        else -> MaterialTheme.typography.bodyLarge
+                    },
                 )
                 if (supporting != null) {
                     Text(

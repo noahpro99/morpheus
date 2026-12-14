@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,7 +49,12 @@ import uniffi.morpheus_ffi.MemberRow
 import uniffi.morpheus_ffi.ProfileCard
 import uniffi.morpheus_ffi.RoomItem
 
-/** A room's details: what it is, how it notifies, who is in it (a tap opens their card), and leaving it. */
+/**
+ * A room's details, in Material 3 and bottom-first (#891): the room's header (its picture, name and topic) at the top, and the
+ * page resting its sections near the thumb — from the bottom up: the members (most used; a tap opens their card), notifications,
+ * privacy & encryption, files, and Leave (least used, and dangerous) at the top of the list, in the error colour. There is no
+ * title bar: the page opens on its room, and the system back closes it (#896).
+ */
 @Composable
 fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onClose: () -> Unit) {
     BackHandler { onClose() }
@@ -69,68 +75,116 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
 
     Box(Modifier.fillMaxSize().testTag("room-info")) {
         LaunchedEffect(problem) { problem?.let { Toasts.say(it, "info-error", long = true) } }
-        ScreenScaffold("room-info-screen", { TopBar(t("Room details")) }) { inner ->
-            val infoList = androidx.compose.foundation.lazy.rememberLazyListState()
-            BottomFirstList("room-info-list", infoList, Modifier.padding(inner), spacing = 0.dp) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(Space.xs), modifier = Modifier.padding(top = Space.md)) {
-                        Text(title, Modifier.padding(horizontal = Space.lg).testTag("info-name"), style = MaterialTheme.typography.titleLarge)
-                        room.topic?.let { Text(it, Modifier.padding(horizontal = Space.lg).testTag("info-topic"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
-                        // A real lock (or crossed lock) icon (not an emoji) before the line; the icon and text take the on-surface variant colour.
-                        Row(Modifier.padding(horizontal = Space.lg), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            GlyphIcon(if (room.isEncrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption, Modifier.testTag("info-lock"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                if (room.isEncrypted) t("End-to-end encrypted") else t("Not encrypted"),
-                                Modifier.testTag("info-encryption"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+        // The room itself, always in view: its picture, its name and its topic, on the page's first group (not a title bar, #891).
+        ScreenScaffold("room-info-screen", {}) { inner ->
+            Column(Modifier.fillMaxSize().padding(inner)) {
+                SettingsGroup(null, "info-header") {
+                    SettingsInfoRow(
+                        title, "info-header-row",
+                        headlineTag = "info-name",
+                        supporting = room.topic,
+                        supportingTag = "info-topic",
+                        large = true,
+                        leading = { Avatar(room.avatar, title, Size.avatarLg) },
+                    )
+                    // A real lock (or crossed lock) icon before the line; the icon and text take the on-surface variant colour.
+                    SettingsInfoRow(
+                        if (room.isEncrypted) t("End-to-end encrypted") else t("Not encrypted"),
+                        "info-encryption-row",
+                        headlineTag = "info-encryption",
+                        leading = {
+                            GlyphIcon(
+                                if (room.isEncrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
+                                Modifier.testTag("info-lock"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        }
-                        SmallHeading(t("Notifications"), Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg))
-                        for ((key, words) in listOf("all" to "All messages", "mentions" to "Only mentions", "mute" to "Muted")) {
-                            ChoiceRow(t(words), mode == key, "room-notify-$key") {
-                                mode = key
-                                model.setNotifyMode(key)
-                            }
-                        }
-                        SmallHeading(t("Members"), Modifier.padding(start = Space.lg, end = Space.lg, top = Space.lg))
-                        if (members == null && problem == null) Text(t("Loading…"), Modifier.padding(horizontal = Space.lg), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                    }
+                        },
+                    )
                 }
-                items(members.orEmpty()) { row ->
-                    when (row) {
-                        is MemberRow.Heading -> Text(row.title, Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm).testTag("member-heading"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                        is MemberRow.Member -> ListRow(
-                            dev.morpheus.app.Streamer.name(row.member.name), "member-${row.member.name}",
-                            leading = { Avatar(row.member.avatar, row.member.name, 36.dp) },
-                            // The desktop's member menu, as the members pane had it before the pane went (#469).
-                            onLongClick = {
-                                app.openSheet(row.member.name, onOutcome = { o -> if (o is uniffi.morpheus_ffi.MenuOutcome.OpenRoom) app.openRoomWhenKnown(o.roomId) }) { app.morpheus.memberMenuRows(model.room.id, row.member.userId) }
-                            },
-                        ) {
-                            app.openProfile(row.member.userId, row.member.name, row.member.avatar, model.room.id)
-                        }
-                    }
-                }
-                item {
-                    Column(Modifier.padding(horizontal = Space.lg, vertical = Space.xl)) {
-                        androidx.compose.material3.FilledTonalButton(
-                            {
-                                if (!sure) {
-                                    sure = true
-                                } else {
-                                    scope.launch {
-                                        try {
-                                            app.morpheus.leaveRoom(room.id)
-                                            app.closeRoom()
-                                        } catch (e: Exception) {
-                                            problem = e.sentence()
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val infoList = androidx.compose.foundation.lazy.rememberLazyListState()
+                    BottomFirstList(
+                        "room-info-list", infoList, reverse = true, spacing = 0.dp,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2, bottom = Space.sm),
+                    ) {
+                        // A reversed list is laid out from its bottom: the first item is the lowest. So from the thumb up: the
+                        // members (most used), notifications, privacy & encryption, files, and Leave at the top (least used, dangerous).
+                        item {
+                            SettingsGroup(t("Members"), "info-members") {
+                                val list = members
+                                if (list == null && problem == null) {
+                                    // The members are still coming: rows of their own shape and place, so nothing jumps (#694).
+                                    SkeletonRows(3)
+                                }
+                                for (row in list.orEmpty()) {
+                                    when (row) {
+                                        is MemberRow.Heading -> Text(row.title, Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm).testTag("member-heading"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+                                        is MemberRow.Member -> ListRow(
+                                            dev.morpheus.app.Streamer.name(row.member.name), "member-${row.member.name}",
+                                            leading = { Avatar(row.member.avatar, row.member.name, 36.dp) },
+                                            // The desktop's member menu, as the members pane had it before the pane went (#469).
+                                            onLongClick = {
+                                                app.openSheet(row.member.name, onOutcome = { o -> if (o is uniffi.morpheus_ffi.MenuOutcome.OpenRoom) app.openRoomWhenKnown(o.roomId) }) { app.morpheus.memberMenuRows(model.room.id, row.member.userId) }
+                                            },
+                                        ) {
+                                            app.openProfile(row.member.userId, row.member.name, row.member.avatar, model.room.id)
                                         }
                                     }
                                 }
-                            },
-                            Modifier.testTag("leave-room"),
-                            // A destructive action reads as one: the error container (the scheme's own pair), not the accent.
-                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
-                        ) { Text(if (sure) t("Tap again to leave") else t("Leave room")) }
+                            }
+                        }
+                        item {
+                            SettingsGroup(t("Notifications"), "info-notify") {
+                                for ((key, words) in listOf("all" to "All messages", "mentions" to "Only mentions", "mute" to "Muted")) {
+                                    ChoiceRow(t(words), mode == key, "room-notify-$key") {
+                                        mode = key
+                                        model.setNotifyMode(key)
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            SettingsGroup(t("Privacy & encryption"), "info-privacy") {
+                                ListRow(
+                                    t("Who can join"), "info-privacy-row",
+                                    supporting = t("History for new members"),
+                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
+                                    trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
+                                ) { app.openPage(dev.morpheus.app.PageRequest("privacy", room.id)) }
+                            }
+                        }
+                        item {
+                            SettingsGroup(t("Files"), "info-files") {
+                                SettingsInfoRow(
+                                    t("Files shared in this room are in the chat."), "info-files-row",
+                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_folder) },
+                                )
+                            }
+                        }
+                        item {
+                            // Leave sits at the top of the list, away from the thumb: the least-used and most dangerous action (#891).
+                            SettingsGroup(null, "info-leave") {
+                                ListRow(
+                                    if (sure) t("Tap again to leave") else t("Leave room"),
+                                    "leave-room",
+                                    danger = true,
+                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) },
+                                    onClick = {
+                                        if (!sure) {
+                                            sure = true
+                                        } else {
+                                            scope.launch {
+                                                try {
+                                                    app.morpheus.leaveRoom(room.id)
+                                                    app.closeRoom()
+                                                } catch (e: Exception) {
+                                                    problem = e.sentence()
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
