@@ -1357,6 +1357,10 @@ object AppState {
     @Volatile
     var searchDelayMs: Long = 0L
 
+    /** What the debug bridge holds the Notifications page's defaults back by, to see its skeleton rows (0 otherwise; #914). */
+    @Volatile
+    var notifyDelayMs: Long = 0L
+
     /** The e2e bridge holds a message picture back this long (so its blur placeholder can be seen). */
     @Volatile
     var imageDelayMs: Long = 0L
