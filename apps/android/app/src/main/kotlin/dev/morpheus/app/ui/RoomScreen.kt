@@ -809,7 +809,7 @@ private fun MessageRow(
     // The highlight (a jumped-to or picked message, a mention) is a tinted container, rounded and inset from the screen edges, that fades in and out
     // on the motion tokens (#886).
     val lit = highlighted || picked
-    val tintAlpha by androidx.compose.animation.core.animateFloatAsState(if (lit) 0.6f else if (message.mentionsMe) 0.45f else 0f, androidx.compose.animation.core.tween(Motion.Long2, easing = Motion.Standard), label = "message-highlight")
+    val tintAlpha by androidx.compose.animation.core.animateFloatAsState(if (lit) 0.6f else if (message.mentionsMe) 0.25f else 0f, androidx.compose.animation.core.tween(Motion.Long2, easing = Motion.Standard), label = "message-highlight")
     // A message for you (a mention, a reply to you) is the same tonal container in the tertiary role, with a slim rounded edge of its accent.
     val tint = if (!lit && message.mentionsMe) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
     val accent = MaterialTheme.colorScheme.tertiary
