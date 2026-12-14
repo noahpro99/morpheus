@@ -468,10 +468,13 @@ fun ConfirmDialog(
     )
 }
 
-/** A screen: a Material 3 Scaffold with its top bar, on the surface colour. `tag` is the screen's test tag. */
+/** A screen: a Material 3 Scaffold with its top bar, on the surface colour. `tag` is the screen's test tag. `keyboardKept` says a
+ *  chat keeps the keyboard's whole room as it leaves (#835): the app is laid out as if the keyboard were gone and the chat is given
+ *  that room itself, bar and all, so the navigation bar's room must not be asked for again under it — the same frame the keyboard
+ *  goes, or the chat grew by the bar mid-swipe (#908). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun ScreenScaffold(tag: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier, content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit) {
+fun ScreenScaffold(tag: String, topBar: @Composable () -> Unit, modifier: Modifier = Modifier, keyboardKept: Boolean = false, content: @Composable (androidx.compose.foundation.layout.PaddingValues) -> Unit) {
     androidx.compose.material3.Scaffold(
         modifier.fillMaxSize().testTag(tag),
         topBar = topBar,
@@ -481,7 +484,7 @@ fun ScreenScaffold(tag: String, topBar: @Composable () -> Unit, modifier: Modifi
         // clear of them: below the status bar (or the top bar, which takes that room itself) and above the navigation bar. With
         // the keyboard up the root has already lifted the app, so the navigation bar's room is not asked for again.
         contentWindowInsets = WindowInsets.statusBars.union(
-            if (WindowInsets.isImeVisible) WindowInsets(0) else WindowInsets.navigationBars,
+            if (WindowInsets.isImeVisible || keyboardKept) WindowInsets(0) else WindowInsets.navigationBars,
         ),
         content = content,
     )

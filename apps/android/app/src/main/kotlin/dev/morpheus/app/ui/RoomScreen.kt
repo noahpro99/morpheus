@@ -281,7 +281,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                     }
                 },
             )
-        }) { inner ->
+        }, keyboardKept = app.slide.keepingKeyboard) { inner ->
             // Where the pill's top is and where the room's bottom edge is (in the root's coordinates): the timeline's content
             // rests that far up, less the 2 dp a message keeps under its text, so the newest message's text rests the pill's
             // own 8 dp above it (#865). Bars above the pill (a reply, an edit) grow over the messages instead.
@@ -293,6 +293,21 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // The pill's vertical middle (root coordinates): the backing under the lower half starts there (#877).
             var pillMid by remember { mutableStateOf(Float.NaN) }
             val roomDensity = androidx.compose.ui.platform.LocalDensity.current
+            // Where the floating composer rests (the room's bottom edge less its pill's top), as this room has it now that its
+            // first layout has measured both — or, on the frame before that, where it rested the last time this room was drawn
+            // (#908). A chat composed again (a peek after a tap, a swipe back in) is drawn from its first frame with its
+            // timeline already at rest, so nothing in the pane moves as the pane comes in.
+            val gapPx = roomBottom - (if (barsTop.isNaN()) pillTop else minOf(pillTop, barsTop))
+            val restPx = if (roomBottom > 0f && gapPx > 0f) gapPx else ComposerRest.of(room.id)
+            // #908: the room's composer and its own bottom edge are measured now (its first layout set both), so where the
+            // timeline rests is known: the pane may be drawn as the chat (Root holds it back until then, so its first drawn
+            // frame is its resting one).
+            androidx.compose.runtime.SideEffect {
+                if (roomBottom > 0f && gapPx > 0f) {
+                    ComposerRest.put(room.id, gapPx)
+                    if (app.slide.measured != room.id) app.slide.measured = room.id
+                }
+            }
             // The timeline runs the room's whole height, under the floating composer and the transparent navigation bar (#865,
             // #863): only the top of the scaffold's insets is taken here, and the dock below keeps clear of the bar itself.
             Box(Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()).onGloballyPositioned { roomBottom = it.positionInRoot().y + it.size.height }) {
@@ -348,7 +363,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 // Starting to scroll towards older messages puts the keyboard away, for more of the conversation (#526); a draft stays, and the button row stays hidden while it does (#550).
                 onScrollOlder = { pulled = false; emojiPanel = false; dev.morpheus.app.AppState.olderScrolls++; androidx.core.view.ViewCompat.getWindowInsetsController(scrollView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()); scrollKeyboard?.hide() },
                 listTag = if (threadRoot == null) "timeline" else "thread-timeline",
-                bottomInset = with(roomDensity) { (roomBottom - (if (barsTop.isNaN()) pillTop else minOf(pillTop, barsTop))).toDp() } + Space.sm - 2.dp,
+                bottomInset = with(roomDensity) { restPx.toDp() } + Space.sm - 2.dp,
                 // The jump-to-present button floats above the whole composer, as it did when the timeline ended there (#865).
                 controlsInset = with(roomDensity) { (roomBottom - dockTop).toDp() } + Space.sm,
             )
@@ -847,6 +862,7 @@ private fun MessageRow(
     SurfaceRow(
         Modifier
             .fillMaxWidth()
+            .testTag("message-row")
             .alpha(if (message.sending) 0.6f else 1f)
             // Drawn, not laid out: the row's own geometry is the same with or without a highlight.
             .drawBehind {
@@ -1709,6 +1725,19 @@ private fun RoomPages(app: AppModel, room: RoomItem, panes: Boolean, isDm: Boole
             }
         }
     }) { chat() }
+}
+
+/**
+ * Where each room's floating composer last rested, in px: the room's bottom edge less the top of the composer's pill (#908). A
+ * room composed again (a peek after a tap, a swipe back in) is drawn from its first frame with the timeline already resting
+ * where it will: the rest is measured in that room's first layout, which is one frame after the frame it has to be right in.
+ */
+private object ComposerRest {
+    private val rests = HashMap<String, Float>()
+
+    fun of(room: String): Float = rests[room] ?: 0f
+
+    fun put(room: String, rest: Float) { rests[room] = rest }
 }
 
 /** The unsent text of each chat and thread, with the cursor or selection it was left with (kept while the app runs). */

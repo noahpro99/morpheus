@@ -1642,4 +1642,18 @@ class ChatSlide {
      * into view as the list shows, so the list moved. True from the close until a couple of frames after the list is revealed.
      */
     var listsQuiet by androidx.compose.runtime.mutableStateOf(false)
+    /**
+     * The room whose composer and room's own bottom have been measured once (#908): the timeline's rest depends on where
+     * the floating composer and the room's bottom edge are, which only a layout knows. A chat brushed in (a peek) is
+     * composed on the very frame its pane reaches the finger, so drawn right then its messages rest where the unmeasured
+     * inset leaves them — 144 dp low — and jump up a frame later. Root draws the pane as the chat only once its room has
+     * measured itself, so its first drawn frame is its resting one. Cleared when the page is let go.
+     */
+    var measured by androidx.compose.runtime.mutableStateOf<String?>(null)
+    /**
+     * The chat keeps the keyboard's whole room as it is swiped away (#835): it had a keyboard up under it when the swipe began,
+     * so the app above is laid out as if the keyboard were already gone and the chat is given that room whole, navigation bar
+     * and all (the keyboard covered the bar too), and the bar's room is not asked for again under it (#908).
+     */
+    val keepingKeyboard: Boolean get() = leaving && leavingInset > leavingBase
 }
