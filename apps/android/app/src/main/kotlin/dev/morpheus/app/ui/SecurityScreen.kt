@@ -51,9 +51,11 @@ fun SecurityScreen(app: AppModel, model: SecurityModel) {
     val newKey by model.newKey.collectAsState()
     var key by rememberSaveable { mutableStateOf("") }
 
-    ScreenScaffold("security", { TopBar(t("Encryption")) }) { inner ->
+    // No title bar (#896): the page opens on its content, and its name is the first section header inside it.
+    ScreenScaffold("security", {}) { inner ->
         // A short page rests at the bottom, near the thumb (#868); a long one scrolls from its end.
         BottomFirst("security-body", Modifier.padding(inner).padding(Space.lg)) {
+            SmallHeading(t("Encryption"))
             val current = status
             if (flow != null) {
                 panel?.let { Panel(it) { action -> model.act(action) } }

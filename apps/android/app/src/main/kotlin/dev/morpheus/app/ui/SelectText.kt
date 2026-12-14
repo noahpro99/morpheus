@@ -47,8 +47,10 @@ private fun copyToClipboard(context: android.content.Context, text: String) {
 fun SelectTextPage(@Suppress("UNUSED_PARAMETER") app: AppModel, page: PageRequest) {
     val context = LocalContext.current
     var value by remember { mutableStateOf(TextFieldValue(page.extra)) }
-    ScreenScaffold("page-select-text", { TopBar(t("Select text")) }) { inner ->
+    // No title bar (#896): the page opens on its content, and its name is the first section header inside it.
+    ScreenScaffold("page-select-text", {}) { inner ->
         BottomFirst("select-body", Modifier.padding(inner).padding(Space.lg)) {
+            SmallHeading(t("Select text"))
             androidx.compose.material3.OutlinedTextField(
                 value, { value = it.copy(text = page.extra) },
                 Modifier.fillMaxWidth().testTag("select-text-field"),

@@ -74,7 +74,8 @@ fun NewScreen(app: AppModel) {
     }
 
     LaunchedEffect(problem) { problem?.let { Toasts.say(it, "new-error", long = true) } }
-    ScreenScaffold("new-screen", { TopBar(t("New")) }) { inner ->
+    // No title bar (#896): the screen opens on its tabs, which name what it does.
+    ScreenScaffold("new-screen", {}) { inner ->
       Column(Modifier.fillMaxSize().padding(inner)) {
         // Material 3 tabs that scroll, so every label is whole.
         androidx.compose.material3.ScrollableTabRow(

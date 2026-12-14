@@ -59,9 +59,11 @@ fun ReorderScreen(app: AppModel) {
         next.add(at + by, next.removeAt(at))
         app.setRailOrder(next)
     }
-    ScreenScaffold("reorder-screen", { TopBar(t("Servers")) }) { inner ->
+    // No title bar (#896): the screen opens on its content, and its name is the first section header inside it.
+    ScreenScaffold("reorder-screen", {}) { inner ->
         val rowsList = androidx.compose.foundation.lazy.rememberLazyListState()
         BottomFirstList("reorder-list", rowsList, Modifier.padding(inner), spacing = 0.dp) {
+            item { SmallHeading(t("Servers"), Modifier.padding(Space.lg)) }
             items(rows, key = { it.key }) { row ->
                 val at = rows.indexOf(row)
                 if (row.folderId == null) {

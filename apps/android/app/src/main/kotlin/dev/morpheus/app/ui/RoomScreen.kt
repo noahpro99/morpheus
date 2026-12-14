@@ -278,21 +278,9 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             if (thread != null) {
                 Box(Modifier.fillMaxSize().testTag("thread-panel")) { RoomScreen(app, room, thread, onClose = { thread = null }) }
             }
-            else RoomPages(app, room, threadRoot == null, isDm) { ScreenScaffold(if (threadRoot == null) "room-screen" else "thread-screen", {
-            // A chat has no top bar (#502): its name is the composer's label and its buttons are the row above the composer. A thread keeps a title.
-            if (threadRoot != null) TopBar(
-                t("Thread"),
-                titleTag = "thread-title",
-                navigationIcon = {
-                    IconButton(onClick = {
-                        thread = null
-                        onClose()
-                    }) {
-                        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_arrow_back)
-                    }
-                },
-            )
-        }, keyboardKept = app.slide.keepingKeyboard) { inner ->
+            // A chat has no top bar (#502), and a thread has none either (#896): both open on their content, the root message heading
+            // the thread. Back is the system gesture, and it closes the thread (the BackHandler above).
+            else RoomPages(app, room, threadRoot == null, isDm) { ScreenScaffold(if (threadRoot == null) "room-screen" else "thread-screen", {}, keyboardKept = app.slide.keepingKeyboard) { inner ->
             // Where the pill's top is and where the room's bottom edge is (in the root's coordinates): the timeline's content
             // rests that far up, less the 2 dp a message keeps under its text, so the newest message's text rests the pill's
             // own 8 dp above it (#865). Bars above the pill (a reply, an edit) grow over the messages instead.

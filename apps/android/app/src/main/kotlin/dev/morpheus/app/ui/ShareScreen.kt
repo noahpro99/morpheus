@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -76,8 +77,9 @@ private fun ShareCompose(model: AppModel, share: Share, targets: List<ShareTarge
     // Back leaves the preview for the picks; while it sends, back waits so the summary is not lost.
     BackHandler { if (!sending) leave() }
     val state = rememberLazyListState()
-    SurfaceColumn(Modifier.fillMaxSize().imePadding().testTag("share-compose"), color = MaterialTheme.colorScheme.background) {
-        TopBar(t("Send to %{count} chats", "count" to targets.size.toString()))
+    SurfaceColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding().testTag("share-compose"), color = MaterialTheme.colorScheme.background) {
+        // No title bar (#896): the page opens on its content, and its name is the first section header inside it.
+        SmallHeading(t("Send to %{count} chats", "count" to targets.size.toString()), Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
         OutlinedTextField(
             message,
             { message = it },
