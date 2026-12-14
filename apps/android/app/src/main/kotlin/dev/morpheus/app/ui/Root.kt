@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -230,20 +231,29 @@ private fun RootContent(model: AppModel) {
                             val shownRoom = lastRoom
                             if (shownRoom != null && (open != null || at > 0.001f || warm != null)) {
                                 val sign = if (slide.leaveSign != 0) slide.leaveSign else if (uniffi.morpheus_ffi.chatEdgeIsLeft(shownRoom.isDm)) -1 else 1
-                                // The keyboard's room the chat had when its swipe began: the app is laid out as if the keyboard were
-                                // already gone (above), and the chat keeps exactly that room, so neither pane re-lays-out as the
-                                // keyboard slides away and the list behind shows at its full height (#835).
+                                // The chat keeps the keyboard's whole room while it is swiped away: the app above is laid out as if
+                                // the keyboard were already gone, so the chat is given exactly the room it had with the keyboard up
+                                // (bar and all: the keyboard covered the bar), and neither it nor the list behind re-lays-out as
+                                // the keyboard slides away (#835, #908).
                                 val leaving = slide.leaving || (open == null && at > 0.001f)
-                                val keep = if (leaving) (slide.leavingInset - slide.leavingBase).coerceAtLeast(0) else 0
+                                val keep = if (leaving && slide.keepingKeyboard) slide.leavingInset else 0
                                 val keepDp = with(androidx.compose.ui.platform.LocalDensity.current) { keep.toDp() }
+                                // #908: what rests inside the room (its composer and the timeline above them) is placed from
+                                // measurements taken in its first layout. A chat brushed in (a peek) is composed on the very frame
+                                // its pane reaches the finger, and drawn right then its messages rest where the unmeasured inset
+                                // leaves them and jump up a frame later. Until the room has measured itself the page is its
+                                // surface alone: no content, and it is not the chat pane yet.
+                                val measured = slide.measured == shownRoom.id
                                 Surface(
                                     Modifier.fillMaxSize()
                                         .layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { p.place((sign * (1f - at) * p.width).toInt(), 0) } }
-                                        .testTag("chat-page")
+                                        .then(if (measured) Modifier.testTag("chat-page") else Modifier)
                                         .onGloballyPositioned { dev.morpheus.app.AppState.slide(1, it.positionInWindow().x) },
                                     color = MaterialTheme.colorScheme.background,
                                 ) {
-                                    Box(Modifier.fillMaxSize().then(if (keep > 0) Modifier.padding(bottom = keepDp) else Modifier)) { androidx.compose.runtime.key(shownRoom.id) { RoomScreen(model, shownRoom, covered = pushed && listsDrawn) } }
+                                    // The page is let go: the room it held is measured no more, and the next one starts over (#908).
+                                    androidx.compose.runtime.DisposableEffect(shownRoom.id) { onDispose { if (slide.measured == shownRoom.id) slide.measured = null } }
+                                    Box(Modifier.fillMaxSize().then(if (keep > 0) Modifier.padding(bottom = keepDp) else Modifier).then(if (measured) Modifier else Modifier.graphicsLayer { alpha = 0f })) { androidx.compose.runtime.key(shownRoom.id) { RoomScreen(model, shownRoom, covered = pushed && listsDrawn) } }
                                 }
                             }
                             RoomPageHost(model)
