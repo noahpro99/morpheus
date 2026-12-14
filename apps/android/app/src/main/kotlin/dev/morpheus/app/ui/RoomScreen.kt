@@ -1433,48 +1433,65 @@ internal fun ChatActions(visible: Boolean, onCall: () -> Unit, onSearch: () -> U
         exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedAccelerate)) { it } +
             androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedAccelerate)),
     ) {
-        // When the four fit they spread between the composer pill's own edges (the same 8 dp margins), the first chip at its left edge and the
-        // last at its right; only when they do not fit are they as wide as their words, side by side, and the row scrolls (#888).
+        // The four chips are equal in width and fill the row between the composer pill's own edges (the same 8 dp margins), 8 dp apart, each
+        // one's icon and label centred; only when an equal share cannot hold the widest chip's whole label are they as wide as their words
+        // and the row scrolls sideways, so no label is ever cut (#888, #870).
         androidx.compose.foundation.layout.BoxWithConstraints {
-        val rowWidth = maxWidth
-        Row(
+        val available = constraints.maxWidth
+        androidx.compose.ui.layout.Layout(
+            {
+                ChatAction(dev.morpheus.app.R.drawable.ic_ms_call, t("Call"), "call-button", onCall)
+                ChatAction(dev.morpheus.app.R.drawable.ic_ms_search, t("Search"), "search-button", onSearch)
+                ChatAction(dev.morpheus.app.R.drawable.ic_ms_keep, t("Pins"), "pinned-button", onPins)
+                ChatAction(dev.morpheus.app.R.drawable.ic_ms_info, t("Info"), "room-info-button", onInfo)
+            },
             Modifier.fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .onGloballyPositioned { SwipeTouch.setHorizontalScrollerBounds(it.boundsInRoot()) }
-                .widthIn(min = rowWidth)
-                .padding(horizontal = Space.sm)
                 .padding(bottom = Space.sm)
                 .testTag("chat-actions"),
-            horizontalArrangement = SpreadWithMinGap(Space.sm),
-        ) {
-            ChatAction(dev.morpheus.app.R.drawable.ic_ms_call, t("Call"), "call-button", onCall)
-            ChatAction(dev.morpheus.app.R.drawable.ic_ms_search, t("Search"), "search-button", onSearch)
-            ChatAction(dev.morpheus.app.R.drawable.ic_ms_keep, t("Pins"), "pinned-button", onPins)
-            ChatAction(dev.morpheus.app.R.drawable.ic_ms_info, t("Info"), "room-info-button", onInfo)
+        ) { measurables, _ ->
+            val gap = Space.sm.roundToPx()
+            val edge = Space.sm.roundToPx()
+            val height = Size.target.roundToPx()
+            val natural = measurables.map { it.maxIntrinsicWidth(height) }
+            val share = (available - 2 * edge - gap * (measurables.size - 1)) / measurables.size
+            val fits = natural.max() <= share
+            // (The leftover pixels go to the first chips, so the row ends exactly at the pill's right edge; the scrolling case keeps the roomier chip it always had.)
+            val extra = if (fits) available - 2 * edge - gap * (measurables.size - 1) - share * measurables.size else 0
+            val widths = if (fits) List(measurables.size) { share + if (it < extra) 1 else 0 } else natural.map { it + edge }
+            val total = if (fits) available else edge * 2 + widths.sum() + gap * (measurables.size - 1)
+            val placeables = measurables.mapIndexed { i, m -> m.measure(androidx.compose.ui.unit.Constraints.fixed(widths[i], height)) }
+            layout(total, height) {
+                var x = edge
+                placeables.forEach { it.placeRelative(x, 0); x += it.width + gap }
+            }
         }
         }
     }
 }
 
-/** One of the row's chips: a Material 3 assist chip, sized to its icon and its whole label (#870), with a 48 dp tap target. */
+/** One of the row's chips: a Material 3 tonal pill with its icon and label centred in it, a 48 dp tap target (#870). */
 @Composable
 private fun ChatAction(@androidx.annotation.DrawableRes icon: Int, label: String, tag: String, onClick: () -> Unit) {
-    androidx.compose.material3.AssistChip(
+    Surface(
         onClick = onClick,
-        label = { Text(label) },
-        leadingIcon = { GlyphIcon(icon, size = 20.dp) },
-        modifier = Modifier.height(Size.target).testTag(tag),
+        modifier = Modifier.testTag(tag),
         // The look the row had (#502): a filled tonal pill, its radius half its height (the concentric rule's end cap), no outline.
         shape = CircleShape,
-        colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
-            containerColor = ComposerColours.fill(MaterialTheme.colorScheme),
-            labelColor = ComposerColours.text(MaterialTheme.colorScheme),
-            leadingIconContentColor = ComposerColours.text(MaterialTheme.colorScheme),
-        ),
-        border = null,
-    )
+        color = ComposerColours.fill(MaterialTheme.colorScheme),
+        contentColor = ComposerColours.text(MaterialTheme.colorScheme),
+    ) {
+        Row(
+            Modifier.padding(horizontal = Space.sm),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlyphIcon(icon, Modifier.testTag("$tag-icon"), size = 20.dp)
+            Text(label, Modifier.testTag("$tag-label"), maxLines = 1, style = MaterialTheme.typography.labelLarge)
+        }
+    }
 }
-
 /**
  * A room as the phone has it: the chat alone, and a swipe either way takes it back to its list (the DMs for a DM, Servers for a
  * channel), the chat following the finger off the screen (#469, #464). A thread has no swipe. Nothing opens the member list by swipe.
@@ -1575,7 +1592,7 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: 
     // Opaque, in the page's own colour: messages scroll up to its top edge and never show through it (#886).
     SurfaceRow(
         Modifier.fillMaxWidth().testTag(barTag),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.background,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
         fill = false,
