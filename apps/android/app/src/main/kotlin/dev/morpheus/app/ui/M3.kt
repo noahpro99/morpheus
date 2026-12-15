@@ -233,6 +233,8 @@ fun ListRow(
     headlineLines: Int = 1,
     /** A word to mark in the headline (a search's match): every occurrence takes the primary colour in a highlighted patch (#891). */
     highlight: String? = null,
+    /** The test tag of the headline text alone, where a test measures where a row's text starts (not the whole row). */
+    headlineTag: String? = null,
     onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -260,10 +262,11 @@ fun ListRow(
             }
         }
     }
+    val headlineModifier = if (headlineTag != null) Modifier.testTag(headlineTag) else Modifier
     ListItem(
         headlineContent = {
-            if (marked != null) Text(marked, maxLines = headlineLines, overflow = TextOverflow.Ellipsis, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null)
-            else Text(headline, maxLines = headlineLines, overflow = TextOverflow.Ellipsis, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null)
+            if (marked != null) Text(marked, headlineModifier, maxLines = headlineLines, overflow = TextOverflow.Ellipsis, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null)
+            else Text(headline, headlineModifier, maxLines = headlineLines, overflow = TextOverflow.Ellipsis, fontWeight = if (strong) androidx.compose.ui.text.font.FontWeight.Bold else null)
         },
         modifier = modifier
             .fillMaxWidth()
