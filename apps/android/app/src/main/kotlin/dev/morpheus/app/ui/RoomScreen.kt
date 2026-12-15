@@ -1219,7 +1219,8 @@ private fun MessageRow(
                     first = held.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
                 ) { reactionSheet = null }
             }
-            // 4 dp under the message (the column's own 2 dp gap and 2 dp here), the Space.xs token (#889).
+            // 4 dp under the message (the column's own 2 dp gap and 2 dp here), the Space.xs token (#889). It comes first in the
+            // column, before the faces' own line, so a message with read receipts still hugs its pills (#920).
             Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (reaction in held) {
                     Surface(
@@ -1330,15 +1331,16 @@ private fun MessageRow(
                             header()
                             replyStrip()
                             messageBody()
-                            // A last line that fills the width: the faces take their own line under the text, and the row grows.
-                            if (receiptsBelow && receiptsBelowAllowed) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ReadReceiptsBelow(message.readBy, Modifier.padding(top = 2.dp)) }
                             preview()
+                            // The pills hug the body, before the faces' own line (#920).
+                            reactions()
+                            // A last line that fills the width: the faces take their own line under the text (and its pills), and the row grows.
+                            if (receiptsBelow && receiptsBelowAllowed) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { ReadReceiptsBelow(message.readBy, Modifier.padding(top = 2.dp)) }
                             // The receipts overlay the bubble's bottom edge without adding height.
                             if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, inShieldColumn = message.shield != null)
                         }
                     }
-                    // Reactions and the thread chip sit under the bubble, on its side.
-                    reactions()
+                    // The thread chip sits under the bubble, on its side (the pills hug the text inside it, #920).
                     threadChip()
                 }
             }
@@ -1349,11 +1351,12 @@ private fun MessageRow(
                     header()
                     replyStrip()
                     messageBody()
-                    // A last line that fills the width: the faces take their own line under the text, and the row grows.
-                    if (receiptsBelow && receiptsBelowAllowed) ReadReceiptsBelow(message.readBy, Modifier.align(Alignment.End).padding(top = 2.dp))
                     threadChip()
                     preview()
+                    // Right under the body, before the faces' own line, so the gap never depends on receipts (#920).
                     reactions()
+                    // A last line that fills the width: the faces take their own line under the text (and its pills), and the row grows.
+                    if (receiptsBelow && receiptsBelowAllowed) ReadReceiptsBelow(message.readBy, Modifier.align(Alignment.End).padding(top = 2.dp))
                 }
                 if (message.readBy.isNotEmpty() && !receiptsBelow) ReadReceipts(message.readBy, Modifier.align(Alignment.BottomEnd), inShieldColumn = message.shield != null)
             }
