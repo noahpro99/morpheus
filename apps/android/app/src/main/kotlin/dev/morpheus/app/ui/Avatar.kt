@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -113,6 +114,16 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
     val memberMenu = LocalOpenMemberMenu.current
     val tap: (() -> Unit)? = if (userId != null && openProfile != null) ({ openProfile(userId, name, media, profileRoom) }) else null
     val longTap: (() -> Unit)? = if (userId != null && memberMenu != null && profileRoom != null) ({ memberMenu(userId, name, profileRoom) }) else null
+    // A picture that can be pressed buzzes its own tap haptic (#930): the screen's global one silences a message row's
+    // taps (for the double tap that replies, #603), and that silence used to swallow the picture's too.
+    val view = LocalView.current
+    val tapHere: (() -> Unit)? = tap?.let { open ->
+        {
+            Haptics.ownTap = true
+            Haptics.tap(view)
+            open()
+        }
+    }
     val shape = if (square) RoundedCornerShape(corner ?: (size * 0.3f)) else CircleShape
     val px = with(LocalDensity.current) { size.roundToPx() }
     val cacheKey = media?.key() ?: key
@@ -129,7 +140,7 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
         androidx.compose.runtime.LaunchedEffect(shown) { AppState.avatarsDrawn++ }
         if (cacheKey != null) androidx.compose.runtime.SideEffect { Images.drawn.add("$cacheKey@${px * 2}x${px * 2}") }
         if (tap != null) {
-            Surface(onClick = tap, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = Color.Transparent) {
+            Surface(onClick = tapHere!!, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = Color.Transparent) {
                 Image(shown, name, Modifier.fillMaxSize().semantics { stateDescription = "avatar-loaded" }, contentScale = ContentScale.Crop)
             }
         } else {
@@ -175,7 +186,7 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
             }
         }
         if (tap != null) {
-            Surface(onClick = tap, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = fill) {
+            Surface(onClick = tapHere!!, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = fill) {
                 AvatarLetter(glyph, size, bounds, paint)
             }
         } else {
