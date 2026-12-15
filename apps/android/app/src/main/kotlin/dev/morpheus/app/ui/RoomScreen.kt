@@ -784,9 +784,11 @@ private fun Timeline(
                 } else {
                     // #924: a row drawn with its name header keeps it while it is on screen. An older page landing above the oldest loaded message can
                     // make it a continuation of the new rows above it; without this the header would vanish and the row shrink under the reader's eye.
-                    // Once the row has scrolled away and is composed afresh it takes the grouping as it now is.
-                    var drawnHeader by remember { mutableStateOf(row.message.showHeader) }
-                    if (row.message.showHeader) drawnHeader = true
+                    // #922: the header a row was drawn with is remembered for the run, not only for this composition: a chat drawn again (a peek
+                    // under the finger, a swipe back in after a tap and back) draws its rows exactly as they rested, headers and all, so nothing
+                    // in it moves as its pane comes in.
+                    var drawnHeader by remember { mutableStateOf(row.message.showHeader || DrawnHeaders.has(row.message.eventId ?: row.message.key)) }
+                    if (row.message.showHeader) { drawnHeader = true; DrawnHeaders.add(row.message.eventId ?: row.message.key) }
                     val shown = if (drawnHeader && !row.message.showHeader) row.message.copy(showHeader = true) else row.message
                     MessageRow(shown, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, isDm, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
                 }
@@ -891,7 +893,10 @@ private suspend fun androidx.compose.foundation.lazy.LazyListState.jumpToPresent
 }
 
 private fun rowKey(row: TimelineRow): String = when (row) {
-    is TimelineRow.Message -> row.message.key
+    // #922: a message's row is its event, so a chat opened again (a peek under the finger, a swipe back in) finds the same
+    // rows it rested with: a reopened timeline gives the event a new item id, and keyed by that every row was new, the list
+    // lost the row it was anchored on and the rows drawn again took the grouping of a fresh page (a header come or gone).
+    is TimelineRow.Message -> "m${row.message.eventId ?: row.message.key}"
     is TimelineRow.Date -> "date-${row.timestampMs}"
     TimelineRow.Start -> "start"
     TimelineRow.New -> "new"
@@ -1938,6 +1943,25 @@ private object ComposerRest {
     fun of(room: String): Float = rests[room] ?: 0f
 
     fun put(room: String, rest: Float) { rests[room] = rest }
+}
+
+/**
+ * The messages a chat has drawn with their name header (#924, #922): a row drawn with a header keeps it, and a chat drawn again
+ * (a peek under the finger, a swipe back in) draws the header it rested with, so the row keeps its height and nothing in the pane
+ * moves as it comes in. Keyed by the message's event id, which is the same in every timeline the chat is opened in (the
+ * timeline's own item id is a per-timeline counter, so the same event gets a new one on a re-open); a message still sending has
+ * none, and its key is stable enough until the server's echo brings one. The oldest keys go once a long run has kept a few
+ * thousand, so the map cannot grow without end.
+ */
+private object DrawnHeaders {
+    private const val KEEP = 4096
+    private val keys = java.util.LinkedHashSet<String>()
+
+    fun has(key: String): Boolean = keys.contains(key)
+
+    fun add(key: String) {
+        if (keys.add(key) && keys.size > KEEP) keys.remove(keys.iterator().next())
+    }
 }
 
 /** The unsent text of each chat and thread, with the cursor or selection it was left with (kept while the app runs). */
