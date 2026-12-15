@@ -2,11 +2,13 @@ package dev.morpheus.app.ui
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
@@ -96,8 +98,16 @@ fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
                             // The saved name until it is known: the ID's local part.
                             val name = (if (account.active) own?.name else null) ?: look?.name ?: account.userId.removePrefix("@").substringBefore(':')
                             val picture = (if (account.active) ownKey else null) ?: look?.avatarKey
-                            val fill = (if (account.active) MaterialTheme.colorScheme.primary else look?.accent?.let { Color(it) })
-                            val ink = fill?.let { onColour(it) } ?: MaterialTheme.colorScheme.onSurface
+                            // The current account is Material 3's selected row (#911): the tonal secondaryContainer, its ink the
+                            // matching onSecondaryContainer through the core's contrast helper, so the avatar stands out of the
+                            // row instead of drowning in the saturated primary. The other accounts keep their own theme colour.
+                            val selectedFill = MaterialTheme.colorScheme.secondaryContainer
+                            val fill = (if (account.active) selectedFill else look?.accent?.let { Color(it) })
+                            val ink = if (account.active) {
+                                readable(MaterialTheme.colorScheme.onSecondaryContainer, selectedFill)
+                            } else {
+                                fill?.let { onColour(it) } ?: MaterialTheme.colorScheme.onSurface
+                            }
                             SurfaceRow(
                                 Modifier.fillMaxWidth().heightIn(min = 72.dp)
                                     // The row's rounded shape comes from its place in the group; the fill is clipped to it, and the
@@ -112,9 +122,13 @@ fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
                                 fill = false,
                                 contentModifier = Modifier.padding(horizontal = Space.lg, vertical = Space.sm),
                             ) {
-                                Avatar(if (account.active) own?.avatar else null, name, Size.avatar, key = picture, userId = account.userId)
+                                Avatar(
+                                    if (account.active) own?.avatar else null, name, Size.avatar,
+                                    modifier = Modifier.testTag("account-avatar-${account.userId}"),
+                                    key = picture, userId = account.userId,
+                                )
                                 Column(Modifier.weight(1f)) {
-                                    Text(name, color = ink, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    Text(name, Modifier.testTag("account-name-${account.userId}"), color = ink, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     Text(account.userId, color = ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                                 if (account.active) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, tint = ink)
@@ -123,8 +137,25 @@ fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
                     }
                 }
             }
-            ListRow(t("Add an account"), "account-add", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_add) }) { onClose(); model.beginAddAccount() }
-            ListRow(t("Sign out"), "account-sign-out", danger = true, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) }) { onClose(); model.askSignOut() }
+            // The same Material 3 list item as the account row (#911): the group's 16 dp inset, then the item's own 16 dp start,
+            // the avatar's 40 dp leading slot and 16 dp to the text, so their icons sit on the avatar's column and their
+            // labels start where the account's name does.
+            ListRow(
+                t("Add an account"), "account-add", modifier = Modifier.padding(horizontal = Space.lg), headlineTag = "account-add-label",
+                leading = {
+                    Box(Modifier.size(Size.avatar), contentAlignment = Alignment.Center) {
+                        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_add, Modifier.testTag("account-add-icon"))
+                    }
+                },
+            ) { onClose(); model.beginAddAccount() }
+            ListRow(
+                t("Sign out"), "account-sign-out", modifier = Modifier.padding(horizontal = Space.lg), danger = true, headlineTag = "account-sign-out-label",
+                leading = {
+                    Box(Modifier.size(Size.avatar), contentAlignment = Alignment.Center) {
+                        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout, Modifier.testTag("account-sign-out-icon"))
+                    }
+                },
+            ) { onClose(); model.askSignOut() }
         }
     }
 }
