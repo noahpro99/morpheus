@@ -1868,10 +1868,12 @@ private object Drafts {
 @Composable
 internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: String, closeDescription: String, closeTag: String, onClose: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
-    // Opaque, in the page's own colour: messages scroll up to its top edge and never show through it (#886).
+    // Opaque, in the composer's own background — the chat page's surface, which the room draws behind the field and the chips
+    // (#913) — so the banner, the field and the chips are one block with no darker band between them: messages scroll up to the
+    // block's top edge and never show through it (#886, #851).
     SurfaceRow(
         Modifier.fillMaxWidth().testTag(barTag),
-        color = MaterialTheme.colorScheme.background,
+        color = MaterialTheme.colorScheme.surface,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
         fill = false,
