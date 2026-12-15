@@ -286,14 +286,21 @@ class TestBridge(private val app: Application) {
                     if (via != null) {
                         val pts = (0 until via.length()).map { via.getJSONArray(it).let { p -> p.getDouble(0).toFloat() to p.getDouble(1).toFloat() } }
                         swipePath(listOf(s.getDouble("x1").toFloat() to s.getDouble("y1").toFloat()) + pts + (s.getDouble("x2").toFloat() to s.getDouble("y2").toFloat()), s.getLong("ms"))
-                    } else swipe(s.getDouble("x1").toFloat(), s.getDouble("y1").toFloat(), s.getDouble("x2").toFloat(), s.getDouble("y2").toFloat(), s.getLong("ms"), false, 0, steps = s.optInt("steps", 12))
+                    } else repeat(s.optInt("repeat", 1)) {
+                        // `fling` lifts while still moving; `repeat` flicks in a row, `gap` ms apart (#924: a page landing mid-fling).
+                        val fling = s.optBoolean("fling", false)
+                        swipe(s.getDouble("x1").toFloat(), s.getDouble("y1").toFloat(), s.getDouble("x2").toFloat(), s.getDouble("y2").toFloat(), s.getLong("ms"), fling, 0, exactTimestamps = fling, steps = s.optInt("steps", 12))
+                        Thread.sleep(s.optLong("gap", 0))
+                    }
                 }.start()
             }
             val until = SystemClock.uptimeMillis() + request.optLong("ms", 900)
             val out = JSONArray()
             var bytes = 0
+            // `only`: just the nodes with these tags, so a long run fits the answer's size.
+            val only = request.optJSONArray("only")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
             while (SystemClock.uptimeMillis() < until) {
-                val row = onMain { drawnNodes() }
+                val row = onMain { drawnNodes(only) }
                 out.put(row)
                 // A long swipe at 10 ms is a lot of frames: enough is kept to see it move and settle, not the whole answer held forever.
                 bytes += row.toString().length
@@ -699,10 +706,11 @@ class TestBridge(private val app: Application) {
      * offsets, #852) and the pane it is in: `[[tag, text, pane, x, y, width, height], ...]`. Compact, because a swipe is sampled
      * every 10 ms and the whole answer has to be held on both sides.
      */
-    private fun drawnNodes(): JSONArray {
+    private fun drawnNodes(only: Set<String>? = null): JSONArray {
         val row = JSONArray()
         for (node in nodes()) {
             val pane = paneOf[node] ?: continue
+            if (only != null && node.config.getOrNull(SemanticsProperties.TestTag) !in only) continue
             val size = node.size
             if (size.width <= 0 || size.height <= 0) continue
             val at = offsets[node] ?: intArrayOf(0, 0)
