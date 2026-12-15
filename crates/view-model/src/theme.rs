@@ -254,6 +254,33 @@ pub fn from_hsv(h: f32, s: f32, v: f32) -> u32 {
     pack([(r + m) * 255.0, (g + m) * 255.0, (b + m) * 255.0])
 }
 
+/// How far the hue turns between the wheel's haptic ticks (the phone's wheel ticks every
+/// 30°, twelve of them around the circle).
+pub const WHEEL_TICK_DEGREES: f32 = 30.0;
+
+/// The hue (degrees, 0 up to 360) and saturation (0 to 1) a pick `dx`, `dy` from the middle
+/// of a wheel of `radius` makes: hue 0 to the right and increasing clockwise (screen y grows
+/// down), saturation from the middle out to the rim. The inverse of [`wheel_offset`].
+pub fn wheel_pick(dx: f32, dy: f32, radius: f32) -> (f32, f32) {
+    let saturation = (dx.hypot(dy) / radius.max(1.0)).clamp(0.0, 1.0);
+    let hue = dy.atan2(dx).to_degrees().rem_euclid(360.0);
+    (hue, saturation)
+}
+
+/// Where the thumb for `h` (degrees), `s` (0 to 1) sits from the middle of a wheel of
+/// `radius`, as `dx`, `dy` (the inverse of [`wheel_pick`]).
+pub fn wheel_offset(h: f32, s: f32, radius: f32) -> (f32, f32) {
+    let (sin, cos) = h.to_radians().sin_cos();
+    let s = s.clamp(0.0, 1.0);
+    (cos * s * radius, sin * s * radius)
+}
+
+/// The wheel's tick (0 up to 12) the hue `h` is nearest, so the phone can buzz once per
+/// [`WHEEL_TICK_DEGREES`] crossed.
+pub fn wheel_tick(h: f32) -> u32 {
+    (h.rem_euclid(360.0) / WHEEL_TICK_DEGREES) as u32
+}
+
 /// `0xRRGGBBAA` laid over the opaque `bg`: what shows where a translucent wash is drawn.
 pub fn over(rgba: u32, bg: u32) -> u32 {
     mix(bg, rgba >> 8, (rgba & 0xff) as f32 / 255.0)
@@ -677,6 +704,30 @@ pub fn derive(base: u32) -> Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_wheel_picks_hue_and_saturation_and_puts_the_thumb_back() {
+        // The phone's wheel: straight left of the middle is cyan, and 50 px out on a 90 px
+        // radius wheel is 56% saturation (#923's e2e drags it there).
+        let (hue, saturation) = wheel_pick(-50.0, 0.0, 90.0);
+        assert!((hue - 180.0).abs() < 0.01, "straight left is cyan: {hue}");
+        assert_eq!((saturation * 100.0).round() as i32, 56);
+        // Down the screen is 90°, the middle is the white centre.
+        assert!((wheel_pick(0.0, 10.0, 90.0).0 - 90.0).abs() < 0.01);
+        assert_eq!(wheel_pick(0.0, 0.0, 90.0), (0.0, 0.0));
+        // The rim is full saturation, and nothing outside it goes past 1.
+        assert_eq!(wheel_pick(200.0, 0.0, 90.0).1, 1.0);
+        // A thumb is where its colour is, and reading that back gives the colour again.
+        let (dx, dy) = wheel_offset(219.0, 0.71, 90.0);
+        let (hue, saturation) = wheel_pick(dx, dy, 90.0);
+        assert!((hue - 219.0).abs() < 0.01, "{hue}");
+        assert!((saturation - 0.71).abs() < 0.001, "{saturation}");
+        // Twelve ticks around the circle.
+        assert_eq!(wheel_tick(0.0), 0);
+        assert_eq!(wheel_tick(29.9), 0);
+        assert_eq!(wheel_tick(30.0), 1);
+        assert_eq!(wheel_tick(359.0), 11);
+    }
 
     /// Every palette a screen can draw with: the themes and colours derived from
     /// the extremes and the middle (a very light accent included).

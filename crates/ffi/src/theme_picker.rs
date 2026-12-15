@@ -46,6 +46,42 @@ pub fn colour_from_hsv(h: f32, s: f32, v: f32) -> String {
     format!("{:06x}", from_hsv(h, s, v))
 }
 
+/// A pick on the colour wheel: its hue (degrees) and saturation (0 to 1).
+#[derive(Debug, Clone, Copy, uniffi::Record)]
+pub struct WheelPick {
+    pub h: f32,
+    pub s: f32,
+}
+
+/// Where a colour's thumb sits on the wheel, from its middle.
+#[derive(Debug, Clone, Copy, uniffi::Record)]
+pub struct WheelOffset {
+    pub dx: f32,
+    pub dy: f32,
+}
+
+/// The hue and saturation of a pick `dx`, `dy` from the middle of a wheel of `radius`
+/// (hue 0 to the right, clockwise; saturation from the middle out), the same sum both
+/// apps draw their wheel with (#903, #923).
+#[uniffi::export]
+pub fn colour_wheel_pick(dx: f32, dy: f32, radius: f32) -> WheelPick {
+    let (h, s) = theme::wheel_pick(dx, dy, radius);
+    WheelPick { h, s }
+}
+
+/// Where the thumb for `h`, `s` sits from the middle of a wheel of `radius`.
+#[uniffi::export]
+pub fn colour_wheel_offset(h: f32, s: f32, radius: f32) -> WheelOffset {
+    let (dx, dy) = theme::wheel_offset(h, s, radius);
+    WheelOffset { dx, dy }
+}
+
+/// The wheel's tick (0 up to 12) the hue `h` is nearest, for the phone's haptic tick.
+#[uniffi::export]
+pub fn colour_wheel_tick(h: f32) -> u32 {
+    theme::wheel_tick(h)
+}
+
 /// The palette a custom colour derives, for the preview; `None` when `text` is not a colour.
 #[uniffi::export]
 pub fn theme_preview(text: String) -> Option<ThemePreview> {
@@ -101,6 +137,16 @@ mod tests {
         assert_eq!(colour_from_hsv(h.h, h.s, h.v), "2a4d8f");
         assert!(colour_hsv("blue-ish".into()).is_none());
         assert_eq!(colour_from_hsv(0.0, 1.0, 1.0), "ff0000");
+    }
+
+    #[test]
+    fn the_wheel_sums_are_the_shared_ones() {
+        let pick = colour_wheel_pick(-50.0, 0.0, 90.0);
+        assert!((pick.h - 180.0).abs() < 0.01);
+        assert_eq!((pick.s * 100.0).round() as i32, 56);
+        let at = colour_wheel_offset(180.0, 0.5, 90.0);
+        assert!((at.dx + 45.0).abs() < 0.01 && at.dy.abs() < 0.01);
+        assert_eq!(colour_wheel_tick(30.0), 1);
     }
 
     #[test]
