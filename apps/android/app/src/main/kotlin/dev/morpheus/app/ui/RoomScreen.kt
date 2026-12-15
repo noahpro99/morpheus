@@ -173,8 +173,9 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     // A room just joined is listed before its name is known: the title follows the list.
     val sidebar by app.sidebar.collectAsState()
     val title = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == room.id }?.name ?: room.name
-    // (A direct message just made is listed before its account data says it is one: read the list as it is now.)
-    val isDm = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == room.id }?.isDm ?: room.isDm
+    // A room's direct-or-not is the model's answer (the room's own m.direct targets over ffi), not this screen reading its lists:
+    // a DM just made is a DM as soon as the model says so, and the reply row never names the obvious person (#766).
+    val isDm by model.isDm.collectAsState()
     val encrypted = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == room.id }?.isEncrypted ?: room.isEncrypted
     // What the composer's label shows before the name (#502): the person's picture for a DM, the server's icon for a channel.
     val listed = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == room.id } ?: room
@@ -285,18 +286,29 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
         }, keyboardKept = app.slide.keepingKeyboard) { inner ->
             // Where the pill's top is and where the room's bottom edge is (in the root's coordinates): the timeline's content
             // rests that far up, less the 2 dp a message keeps under its text, so the newest message's text rests the pill's
-            // own 8 dp above it (#865). Bars above the pill (a reply, an edit) grow over the messages instead.
+            // own 8 dp above it (#865). Bars above the pill (a reply, an edit) take their room from the timeline too, so messages
+            // stop at the top of the bar (#886, #766).
             var pillTop by remember { mutableStateOf(0f) }
             var roomBottom by remember { mutableStateOf(0f) }
             var dockTop by remember { mutableStateOf(0f) }
-            // Where the reply or edit bar above the pill starts (NaN with none): the timeline rests above it, so the newest message is never behind it (#886).
+            // Where the reply or edit bar above the pill starts (NaN with none). The bar is opaque and takes its room from the
+            // timeline, so the newest message rests on its top and is never behind it (#886): the timeline follows the newest end
+            // and is pushed up by the bar's growth, and a chat scrolled up takes the growth off the bottom without moving a row
+            // (#766). It never floats over the messages.
             var barsTop by remember { mutableStateOf(Float.NaN) }
+            var barsHeight by remember { mutableStateOf(0f) }
             val roomDensity = androidx.compose.ui.platform.LocalDensity.current
+            // The room the bars take, known before they are laid out: one is a line of text beside a 48 dp button (#766). Taking it
+            // on the very frame a bar appears keeps the newest message on the bar's top from that frame; a measured top only
+            // arrives a frame later, which showed the newest message behind the bar for one frame. Once the bar has been measured
+            // its own height wins (a bigger font, two bars at once).
+            val barsOpen = replyingTo != null || editing != null
+            val barRoomPx = if (barsOpen && barsHeight > 0f) barsHeight else with(roomDensity) { Size.target.toPx() }
             // Where the floating composer rests (the room's bottom edge less its pill's top), as this room has it now that its
             // first layout has measured both — or, on the frame before that, where it rested the last time this room was drawn
             // (#908). A chat composed again (a peek after a tap, a swipe back in) is drawn from its first frame with its
             // timeline already at rest, so nothing in the pane moves as the pane comes in.
-            val gapPx = roomBottom - (if (barsTop.isNaN()) pillTop else minOf(pillTop, barsTop))
+            val gapPx = roomBottom - (if (barsOpen && pillTop > 0f) minOf(pillTop, pillTop - barRoomPx) else pillTop)
             val restPx = if (roomBottom > 0f && gapPx > 0f) gapPx else ComposerRest.of(room.id)
             // #908: the room's composer and its own bottom edge are measured now (its first layout set both), so where the
             // timeline rests is known: the pane may be drawn as the chat (Root holds it back until then, so its first drawn
@@ -385,7 +397,10 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             typingLine?.let {
                 Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("typing-line"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             }
-            Column(Modifier.fillMaxWidth().onGloballyPositioned { barsTop = if (it.size.height > 0) it.positionInRoot().y else Float.NaN }) {
+            Column(Modifier.fillMaxWidth().onGloballyPositioned {
+                barsTop = if (it.size.height > 0) it.positionInRoot().y else Float.NaN
+                barsHeight = it.size.height.toFloat()
+            }) {
             replyingTo?.let { reply ->
                 ComposerBanner(dev.morpheus.app.R.drawable.ic_ms_reply, "reply-bar", t("Cancel reply"), "reply-cancel", { model.replyTo(null) }) {
                     if (!isDm) {
@@ -670,13 +685,21 @@ private fun Timeline(
     // Once the history is exhausted (not while older messages load) the oldest item can come down to the middle of the screen: half the list's
     // height of extra room above it, less the start row and half a line, so the oldest message is at the middle (#892). The newest end stays at the composer.
     val roomAbove by androidx.compose.runtime.rememberUpdatedState(atStart && !loading)
-    val listPadding = remember(densityObj, imeSpace, bottomInset) {
+    // The room the floating composer and the bars above it take below the newest message. At the newest end it is taken at once:
+    // a list following the bottom is pushed up by it (AGENTS.md section 4's exception). Scrolled up, taking new room would move
+    // every message already drawn, so the padding holds where it was and the room is taken again at the newest end: the growth
+    // goes off the bottom without a row moving (#766).
+    val followingBottom by remember { derivedStateOf { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 } }
+    var newestInset by remember { mutableStateOf(bottomInset) }
+    if (followingBottom) newestInset = bottomInset
+    val listInset = if (followingBottom) bottomInset else newestInset
+    val listPadding = remember(densityObj, imeSpace, listInset) {
         object : PaddingValues {
             override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
             override fun calculateTopPadding() = Space.sm + if (roomAbove) with(densityObj) { (imeSpace.lastHeight / 2f).toDp() - 64.dp }.coerceAtLeast(0.dp) else 0.dp
             override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
             override fun calculateBottomPadding(): androidx.compose.ui.unit.Dp {
-                return bottomInset + with(densityObj) { (imeSpace.extraBottomPx + (imeSpace.resetTick and 0)).toDp() }
+                return listInset + with(densityObj) { (imeSpace.extraBottomPx + (imeSpace.resetTick and 0)).toDp() }
             }
         }
     }
@@ -685,7 +708,7 @@ private fun Timeline(
         // The keyboard's room is the height the timeline has gained since the scroll began, from the height it had with the
         // keyboard up, less the inset under the floating composer that the system bars take back (#865): only what is left
         // over moves the newest message's rest, so with it kept as padding the messages on screen stay exactly put.
-        val insetPx = with(densityObj) { bottomInset.toPx() }
+        val insetPx = with(densityObj) { listInset.toPx() }
         imeSpace.lastInsetPx = insetPx
         val space = if (imeSpace.keeping) {
             (constraints.maxHeight - imeSpace.anchorHeight - (insetPx - imeSpace.anchorInsetPx).toInt() - imeSpace.takenPx).coerceAtLeast(0)
@@ -718,7 +741,7 @@ private fun Timeline(
                     var drawnHeader by remember { mutableStateOf(row.message.showHeader) }
                     if (row.message.showHeader) drawnHeader = true
                     val shown = if (drawnHeader && !row.message.showHeader) row.message.copy(showHeader = true) else row.message
-                    MessageRow(shown, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
+                    MessageRow(shown, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, isDm, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
                 }
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
@@ -828,6 +851,7 @@ private fun MessageRow(
     onFile: (MediaHandle, String) -> Unit,
     onFull: (MessageItem) -> Unit,
     onLearnMore: () -> Unit,
+    isDm: Boolean,
     bubbles: Boolean,
     highlighted: Boolean = false,
     newest: Boolean = false,
@@ -951,7 +975,7 @@ private fun MessageRow(
                         horizontalArrangement = Arrangement.spacedBy(Space.xs),
                     ) {
                         GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_reply, Modifier.testTag("msg-reply-icon"), size = 16.dp, tint = ink)
-                        if (!model.room.isDm) {
+                        if (!isDm) {
                             Avatar(reply.senderAvatar, reply.senderName ?: "", 16.dp, Modifier.testTag("msg-reply-avatar"), key = reply.senderAvatarKey)
                             Text(
                                 "${dev.morpheus.app.Streamer.name(reply.senderName ?: "")}: ",
