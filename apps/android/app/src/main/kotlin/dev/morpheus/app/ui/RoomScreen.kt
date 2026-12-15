@@ -1219,9 +1219,9 @@ private fun MessageRow(
                     first = held.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
                 ) { reactionSheet = null }
             }
-            // 4 dp under the message (the column's own 2 dp gap and 2 dp here), the Space.xs token (#889). It comes first in the
-            // column, before the faces' own line, so a message with read receipts still hugs its pills (#920).
-            Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 2 dp under the message (the column's own gap; the line height's trailing leading is trimmed, #920). It comes
+            // first in the column, before the faces' own line, so a message with read receipts still hugs its pills.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (reaction in held) {
                     Surface(
                         onClick = { message.eventId?.let { model.react(it, reaction.key) } },

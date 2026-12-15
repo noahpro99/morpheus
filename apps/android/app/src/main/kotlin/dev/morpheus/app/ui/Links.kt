@@ -36,6 +36,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -114,6 +115,9 @@ fun LinkedText(
             else -> androidx.compose.ui.graphics.Color.Unspecified
         },
         fontStyle = if (italic) FontStyle.Italic else null,
+        // A line height of 24 sp leaves leading under the last line that the eye reads as air below the words: the
+        // reaction pills hug the text (#920), so the last line keeps only the font's own descent below its glyphs.
+        lineHeightStyle = LineHeightStyle(alignment = LineHeightStyle.Alignment.Center, trim = LineHeightStyle.Trim.LastLineBottom),
     )
     var layout by remember(text) { mutableStateOf<TextLayoutResult?>(null) }
     if (!linked) {
