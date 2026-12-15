@@ -46,6 +46,9 @@ sealed interface Screen {
 
 /** Signing in, restoring and signing out; the rest of the app lives under [Screen.SignedIn]. */
 class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = null) : ViewModel() {
+    /** How many rooms whose timelines stay open for a swipe back (#901, #922). */
+    private val KEPT_ROOMS = 4
+
     init {
         People.morpheus = morpheus
     }
@@ -172,6 +175,36 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
 
     fun cool() {
         _warm.value = null
+    }
+
+    /**
+     * The rooms just left, their timelines still open (#922, #901): a chat that comes back (a swipe under the finger, a tap and
+     * back) is the same chat with the rows it rested with. A timeline opened again for it starts from the newest page, so the
+     * older rows it had loaded went away for a moment (and a date divider appeared at the page's start, the channel's "Today"),
+     * under the finger's first move. Kept for the last few rooms; letting one go stops its Rust side.
+     */
+    private val keptRooms = object : java.util.LinkedHashMap<String, RoomModel>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, RoomModel>): Boolean {
+            if (size <= KEPT_ROOMS) return false
+            eldest.value.close()
+            return true
+        }
+    }
+
+    /** The model of [room] (or of the thread on it), the one that was open if it still is: a chat drawn again keeps its rows (#922). */
+    fun roomModel(room: RoomItem, threadRoot: String? = null): RoomModel {
+        val key = room.id + "|" + (threadRoot ?: "")
+        keptRooms[key]?.let { return it }
+        val model = RoomModel(morpheus, room, threadRoot, ready = { awaitSession() })
+        keptRooms[key] = model
+        return model
+    }
+
+    /** Let every kept room go: another account is in front, or the app is short of memory (#901). */
+    fun forgetRoomModels() {
+        val models = keptRooms.values.toList()
+        keptRooms.clear()
+        models.forEach { it.close() }
     }
 
     /** Open a room; a locked one asks for its password first (a page), then opens through [openUnlocked]. */
@@ -1181,6 +1214,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** Another account is the signed-in one now (the ffi switched): start from its lists. */
     fun accountChanged() {
         val account = morpheus.account() ?: return
+        forgetRoomModels()
         _room.value = null
         _newOpen.value = false
         AppState.room = ""
@@ -1239,6 +1273,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     private fun signOutNow() {
         // The screen goes first: its listeners stop with it, and the sign-in
         // screen is there while the server is told.
+        forgetRoomModels()
         _newOpen.value = false
         _room.value = null
         AppState.room = ""
