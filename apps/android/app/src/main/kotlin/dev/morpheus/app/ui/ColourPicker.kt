@@ -45,11 +45,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.morpheus.app.R
 import uniffi.morpheus_ffi.Morpheus
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** The seed a picker that has no colour yet starts from: the app's own blue, so the wheel and the preview are never empty. */
 private const val DEFAULT_SEED = "2a4d8f"
@@ -149,15 +145,11 @@ private fun ColourWheel(h: Float, s: Float, v: Float, onPick: (Float, Float) -> 
                         var last = down
                         fun pick(at: Offset) {
                             val radius = minOf(size.width, size.height) / 2f
-                            val dx = at.x - size.width / 2f
-                            val dy = at.y - size.height / 2f
-                            val saturation = (sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
-                            var hue = Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())).toFloat()
-                            if (hue < 0f) hue += 360f
-                            val tick = (hue / 30f).toInt()
+                            val picked = uniffi.morpheus_ffi.colourWheelPick(at.x - size.width / 2f, at.y - size.height / 2f, radius)
+                            val tick = uniffi.morpheus_ffi.colourWheelTick(picked.h).toInt()
                             if (lastTick[0] != -1 && lastTick[0] != tick) Haptics.tick(view)
                             lastTick[0] = tick
-                            latestPick(hue, saturation)
+                            latestPick(picked.h, picked.s)
                         }
                         pick(down.position)
                         while (last.pressed) {
@@ -178,8 +170,8 @@ private fun ColourWheel(h: Float, s: Float, v: Float, onPick: (Float, Float) -> 
             // under the light of the middle: the seam cannot show.
             drawArc(color = wheelRed, startAngle = -1.5f, sweepAngle = 3f, useCenter = true)
             drawCircle(brush = Brush.radialGradient(listOf(Identity.MediaLight, Identity.MediaLight.copy(alpha = 0f)), radius = radius), radius = radius)
-            val angle = Math.toRadians(h.toDouble())
-            val at = Offset((size.width / 2f + cos(angle).toFloat() * s * radius), (size.height / 2f + sin(angle).toFloat() * s * radius))
+            val offset = uniffi.morpheus_ffi.colourWheelOffset(h, s, radius)
+            val at = Offset(size.width / 2f + offset.dx, size.height / 2f + offset.dy)
             val thumbRadius = 8.dp.toPx()
             drawCircle(color = ringColour, radius = thumbRadius + 4.dp.toPx(), center = at, style = Stroke(width = 4.dp.toPx()))
             drawCircle(color = thumb, radius = thumbRadius, center = at)

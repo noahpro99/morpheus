@@ -2102,10 +2102,11 @@ impl SettingsView {
     }
 }
 
-/// One colour of the picker grid: hue across, lightness down (yellow column excluded).
+/// One colour of the picker grid: hue across, lightness down (yellow column excluded). Two
+/// rows rather than five, so the wheel's picker still fits below the theme tiles (#923).
 fn colour_grid() -> Vec<Vec<u32>> {
     use crate::view_model::theme::from_hsl;
-    [0.25, 0.4, 0.55, 0.7, 0.85]
+    [0.32, 0.68]
         .into_iter()
         .map(|l| {
             (0..12)
@@ -2114,6 +2115,50 @@ fn colour_grid() -> Vec<Vec<u32>> {
                 .collect()
         })
         .collect()
+}
+
+/// The picker's hue/saturation wheel (#923), drawn once as a PNG: hue around the rim (0 to
+/// the right, clockwise, as [`crate::view_model::theme::wheel_pick`] reads it) and saturation
+/// from the white middle out, the same wheel the phone draws. Decoded once and kept.
+fn wheel_image() -> std::sync::Arc<gpui::Image> {
+    use crate::view_model::theme::{from_hsv, mix, wheel_pick};
+    static WHEEL: std::sync::OnceLock<std::sync::Arc<gpui::Image>> = std::sync::OnceLock::new();
+    WHEEL
+        .get_or_init(|| {
+            // Twice the 180 px it is drawn at, so it stays sharp.
+            const SIDE: u32 = 360;
+            let middle = SIDE as f32 / 2.0;
+            let mut pixels = Vec::with_capacity((SIDE * SIDE * 4) as usize);
+            for y in 0..SIDE {
+                for x in 0..SIDE {
+                    let (dx, dy) = (x as f32 + 0.5 - middle, y as f32 + 0.5 - middle);
+                    let distance = dx.hypot(dy);
+                    let (hue, saturation) = wheel_pick(dx, dy, middle);
+                    let base = from_hsv(hue, saturation, 1.0);
+                    // White at the middle, fading out to the rim: the wheel's own light.
+                    let light = 1.0 - (distance / middle).min(1.0);
+                    let colour = mix(base, 0xffffff, light * 0.9);
+                    let alpha = ((middle - distance + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8;
+                    pixels.extend_from_slice(&[
+                        (colour >> 16) as u8,
+                        (colour >> 8) as u8,
+                        colour as u8,
+                        alpha,
+                    ]);
+                }
+            }
+            let mut bytes = Vec::new();
+            {
+                let mut encoder = png::Encoder::new(&mut bytes, SIDE, SIDE);
+                encoder.set_color(png::ColorType::Rgba);
+                encoder.set_depth(png::BitDepth::Eight);
+                if let Ok(mut writer) = encoder.write_header() {
+                    let _ = writer.write_image_data(&pixels);
+                }
+            }
+            std::sync::Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Png, bytes))
+        })
+        .clone()
 }
 
 impl SettingsView {
@@ -2214,68 +2259,258 @@ impl SettingsView {
             .into_any_element()
     }
 
-    /// The three HSV sliders for the colour being made.
-    fn hsv_sliders(&self, cx: &mut Context<Self>) -> AnyElement {
+    /// The colour being made, as the phone's picker (#903, #923): the hue/saturation wheel,
+    /// then the brightness slider.
+    fn colour_controls(&self, cx: &mut Context<Self>) -> AnyElement {
         use crate::view_model::theme::from_hsv;
-        let (h, s, v) = self.hsv;
-        let track = |stops: Vec<(u32, u32)>| -> AnyElement {
-            div()
-                .absolute()
-                .inset_0()
-                .flex()
-                .children(stops.into_iter().map(|(from, to)| {
-                    div().h_full().flex_1().bg(gpui::linear_gradient(
-                        90.0,
-                        gpui::linear_color_stop(rgb(from), 0.0),
-                        gpui::linear_color_stop(rgb(to), 1.0),
-                    ))
-                }))
-                .into_any_element()
-        };
-        let rainbow = track(
-            (0..6)
-                .map(|i| {
-                    (
-                        from_hsv(i as f32 * 60.0, 1.0, 1.0),
-                        from_hsv((i + 1) as f32 * 60.0, 1.0, 1.0),
-                    )
-                })
-                .collect(),
-        );
-        let saturation = track(vec![(from_hsv(h, 0.0, v), from_hsv(h, 1.0, v))]);
-        let value = track(vec![(0x000000, from_hsv(h, s, 1.0))]); // fixed: the value track starts at black
+        let v = self.hsv.2;
+        let track = div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .child(div().h_full().flex_1().bg(gpui::linear_gradient(
+                90.0,
+                gpui::linear_color_stop(rgb(0x000000), 0.0),
+                gpui::linear_color_stop(rgb(from_hsv(self.hsv.0, self.hsv.1, 1.0)), 1.0),
+            )))
+            .into_any_element();
         div()
             .flex()
             .flex_col()
-            .gap(px(6.0))
-            .child(self.hsv_slider(
-                0,
-                "hue",
-                ts("Hue"),
-                h / 360.0,
-                format!("{}", h.round() as i32),
-                rainbow,
-                cx,
-            ))
-            .child(self.hsv_slider(
-                1,
-                "sat",
-                ts("Saturation"),
-                s,
-                format!("{}%", (s * 100.0).round() as i32),
-                saturation,
-                cx,
-            ))
+            .gap(px(8.0))
+            .child(self.colour_wheel(cx))
             .child(self.hsv_slider(
                 2,
-                "val",
-                ts("Value"),
+                "brightness",
+                ts("Brightness"),
                 v,
                 format!("{}%", (v * 100.0).round() as i32),
-                value,
+                track,
                 cx,
             ))
             .into_any_element()
+    }
+
+    /// The hue/saturation wheel (#923): hue around the rim (0 to the right, clockwise) and
+    /// saturation from the white middle out, with the thumb where the colour sits. A click or
+    /// drag anywhere on it picks that colour live (kept when the button lets go); the arrow
+    /// keys turn the hue and the brightness.
+    fn colour_wheel(&self, cx: &mut Context<Self>) -> AnyElement {
+        use crate::view_model::theme::wheel_offset;
+        const SIZE: f32 = 180.0;
+        let (h, s) = (self.hsv.0, self.hsv.1);
+        let bounds = self.wheel_bounds.clone();
+        let pick_at = {
+            let bounds = bounds.clone();
+            move |pos: gpui::Point<gpui::Pixels>| -> Option<(f32, f32, f32)> {
+                let b = bounds.get();
+                let width = f32::from(b.size.width);
+                let height = f32::from(b.size.height);
+                let radius = width.min(height) / 2.0;
+                (radius > 0.0).then(|| {
+                    (
+                        f32::from(pos.x) - (f32::from(b.origin.x) + width / 2.0),
+                        f32::from(pos.y) - (f32::from(b.origin.y) + height / 2.0),
+                        radius,
+                    )
+                })
+            }
+        };
+        let moved = pick_at.clone();
+        // The thumb sits where the colour is; on the first frame the bounds are not known yet,
+        // so it waits at the middle (the next frame puts it right).
+        let b = bounds.get();
+        let width = f32::from(b.size.width);
+        let radius = if width > 0.0 {
+            width.min(f32::from(b.size.height)) / 2.0
+        } else {
+            SIZE / 2.0
+        };
+        let (dx, dy) = wheel_offset(h, s, radius);
+        let thumb = crate::view_model::theme::from_hsv(h, s, self.hsv.2);
+        div()
+            .relative()
+            .size(px(SIZE))
+            .flex_none()
+            .cursor_pointer()
+            .child(
+                gpui::img(crate::media::drawn(wheel_image()))
+                    .size_full()
+                    .object_fit(gpui::ObjectFit::Fill),
+            )
+            .child(
+                canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {})
+                    .absolute()
+                    .inset_0(),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .left(px(SIZE / 2.0 + dx - 8.0))
+                    .top(px(SIZE / 2.0 + dy - 8.0))
+                    .size(px(16.0))
+                    .rounded_full()
+                    .bg(rgb(thumb))
+                    .border_2()
+                    .border_color(rgb(0xffffff))
+                    .e2e("div", "colour-wheel-thumb"),
+            )
+            .track_focus(&self.wheel_focus)
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                let key = event.keystroke.key.as_str();
+                if matches!(key, "left" | "right" | "up" | "down") {
+                    cx.stop_propagation();
+                    this.nudge_wheel(key, cx);
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                    cx.stop_propagation();
+                    this.wheel_focus.focus(window);
+                    if let Some((dx, dy, radius)) = pick_at(event.position) {
+                        this.drag_wheel(Some((dx, dy)), radius, false, cx);
+                    }
+                }),
+            )
+            .on_mouse_move(cx.listener(
+                move |this, event: &gpui::MouseMoveEvent, _, cx| {
+                    if event.pressed_button == Some(MouseButton::Left)
+                        && let Some((dx, dy, radius)) = moved(event.position)
+                    {
+                        this.drag_wheel(Some((dx, dy)), radius, false, cx);
+                    }
+                },
+            ))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &gpui::MouseUpEvent, _, cx| this.keep_custom(cx)),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _: &gpui::MouseUpEvent, _, cx| this.keep_custom(cx)),
+            )
+            .e2e("div", "colour-wheel")
+            .attr("data-hue", format!("{}", h.round() as i32))
+            .attr("data-sat", format!("{}", (s * 100.0).round() as i32))
+            .attr(
+                "data-centre",
+                format!(
+                    "{:.0},{:.0}",
+                    f32::from(b.origin.x) + f32::from(b.size.width) / 2.0,
+                    f32::from(b.origin.y) + f32::from(b.size.height) / 2.0
+                ),
+            )
+            .focusable(&self.wheel_focus)
+            .into_any_element()
+    }
+
+    /// The theme the colour makes (#923): a small chat in it, with the generated scheme's
+    /// primary, secondary, tertiary and surface swatches under it, as the phone shows it.
+    fn colour_preview(&self) -> Option<AnyElement> {
+        use crate::view_model::theme::derive;
+        // With no custom colour yet the preview shows the app's own blue, so the picker is
+        // never empty (as the phone's).
+        let p = derive(self.custom.unwrap_or(0x2a4d8f));
+        let m = p.material();
+        let mut swatches = Vec::new();
+        for (class, label, fill) in [
+            ("scheme-primary", ts("Primary"), m.primary),
+            ("scheme-secondary", ts("Secondary"), m.secondary),
+            ("scheme-tertiary", ts("Tertiary"), m.tertiary),
+            ("scheme-surface", ts("Surface"), m.surface),
+        ] {
+            swatches.push(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .child(
+                        div()
+                            .h(px(20.0))
+                            .rounded(px(theme::RADIUS_SM))
+                            .bg(rgb(fill))
+                            .e2e("div", class),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(0.7 * theme::REM))
+                            .text_color(rgb(theme::text_muted()))
+                            .child(label),
+                    ),
+            );
+        }
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .flex()
+                        .w_full()
+                        .h(px(110.0))
+                        .rounded(px(theme::RADIUS_LG))
+                        .overflow_hidden()
+                        .child(div().w(px(12.0)).h_full().bg(rgb(p.bg_rail)))
+                        .child(
+                            div()
+                                .w(px(76.0))
+                                .h_full()
+                                .bg(rgb(p.bg_sidebar))
+                                .flex()
+                                .flex_col()
+                                .gap(px(5.0))
+                                .p(px(8.0))
+                                .child(
+                                    div()
+                                        .text_size(px(0.75 * theme::REM))
+                                        .text_color(rgb(p.text))
+                                        .child("# general"),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(px(0.75 * theme::REM))
+                                        .text_color(rgb(p.text_muted))
+                                        .child("# random"),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .h_full()
+                                .bg(rgb(p.bg_chat))
+                                .flex()
+                                .flex_col()
+                                .gap(px(5.0))
+                                .p(px(8.0))
+                                .child(
+                                    div().text_size(px(0.78 * theme::REM)).text_color(rgb(p.text)).child(ts("Hello there")),
+                                )
+                                .child(
+                                    div().text_size(px(0.78 * theme::REM)).text_color(rgb(p.text_muted)).child(ts("A quieter line")),
+                                )
+                                .child(
+                                    div()
+                                        .ml_auto()
+                                        .px(px(10.0))
+                                        .py(px(3.0))
+                                        .rounded(px(theme::RADIUS_SM))
+                                        .bg(rgb(p.accent_solid))
+                                        .text_size(px(0.75 * theme::REM))
+                                        .text_color(rgb(crate::view_model::theme::on_colour(p.accent_solid)))
+                                        .child(ts("Send")),
+                                ),
+                        ),
+                )
+                .child(div().flex().gap(px(8.0)).children(swatches))
+                .e2e("div", "colour-preview")
+                .attr("data-bg", format!("{:06x}", p.bg_chat))
+                .attr("data-color", format!("{:06x}", p.text))
+                .into_any_element(),
+        )
     }
 
     /// A tile of the theme row: the swatch, the label under it, and a ring while selected.
@@ -3029,29 +3264,66 @@ impl SettingsView {
     fn custom_popover(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.colour_open.then(|| {
             let grid = self.colour_grid_view(cx);
-            // The picker on the left, the preview beside it (so the pop-up fits a window), the
-            // history under both.
+            // The picker on the left, the preview of the theme it makes beside it (so the
+            // pop-up fits a window), the history under both. The hex box sits behind an
+            // "Enter hex" row, then the wheel and its brightness, then the presets (#923).
+            let hex_row = div()
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .child(
+                    div()
+                        .flex_none()
+                        .text_size(px(0.85 * theme::REM))
+                        .text_color(rgb(theme::text_muted()))
+                        .child(ts("Enter hex")),
+                )
+                .child(div().w(px(180.0)).child(self.colour_input.clone()))
+                .e2e("div", "colour-hex-row");
+            let apply = button("colour-apply", "Apply", Kind::Primary, "")
+                .child(icon("check", 16.0).text_color(rgb(theme::on_accent_solid())))
+                .child(ts("Apply"))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.keep_custom(cx);
+                    this.set_colour_open(false, cx);
+                }))
+                .e2e("button", "colour-apply")
+                .text(ts("Apply"));
             let picker = div()
                 .flex()
                 .flex_col()
-                .gap(px(10.0))
+                .gap(px(6.0))
                 .w(px(304.0))
                 .flex_none()
-                .child(div().w(px(180.0)).child(self.colour_input.clone()))
-                .child(self.hsv_sliders(cx))
+                .child(hex_row)
+                .child(self.colour_controls(cx))
                 .child(grid);
             let side = div()
                 .flex()
                 .flex_col()
-                .gap(px(10.0))
+                .gap(px(8.0))
                 .w(px(280.0))
                 .flex_none()
+                .children(self.colour_preview())
+                .child(muted(
+                    ts("Pick a hue and a brightness; the theme follows."),
+                    "muted colour-picker-note",
+                ))
                 .children(self.import_block(cx))
                 .children(self.panel_preview(cx));
+            // Apply sits with the colours used lately, under the picker: one row, so the
+            // pop-up still fits below the theme tiles in a short window.
+            let foot = div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .w(px(600.0))
+                .child(div().flex_1().min_w_0().child(self.history_list(cx)))
+                .child(apply);
             let content = div()
                 .flex()
                 .flex_col()
-                .gap(px(10.0))
+                .gap(px(6.0))
                 .child(
                     div()
                         .flex()
@@ -3060,7 +3332,7 @@ impl SettingsView {
                         .child(picker)
                         .child(side),
                 )
-                .child(self.history_list(cx))
+                .child(foot)
                 .into_any_element();
             let this = cx.entity().downgrade();
             let closer = this.clone();
@@ -3139,6 +3411,8 @@ impl SettingsView {
             .flex_wrap()
             .items_center()
             .gap(px(6.0))
+            .w_full()
+            .min_w_0()
             .max_h(px(104.0))
             .overflow_y_scroll()
             .children(items.into_iter().filter_map(|item| {
@@ -3182,9 +3456,9 @@ impl SettingsView {
                         .e2e(
                             "button",
                             if item.selected {
-                                "history-option selected"
+                                "history-option selected recent-colour"
                             } else {
-                                "history-option"
+                                "history-option recent-colour"
                             },
                         )
                         .attr("data-colour", key)
@@ -3197,6 +3471,8 @@ impl SettingsView {
             .flex()
             .flex_col()
             .gap(px(6.0))
+            .w_full()
+            .min_w_0()
             .child(
                 div()
                     .text_size(px(0.8 * theme::REM))

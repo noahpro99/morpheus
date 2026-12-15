@@ -250,6 +250,10 @@ pub struct SettingsView {
     /// follows that click and must not reopen it).
     colour_open: bool,
     colour_focus: FocusHandle,
+    /// The colour wheel's own focus, so the arrow keys reach it (#923), and where it was
+    /// laid out last frame, so a drag's place is read from its middle.
+    wheel_focus: FocusHandle,
+    wheel_bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
     colour_focus_pending: bool,
     colour_closed_at: Option<gpui::Point<gpui::Pixels>>,
     colour_pressed_outside: std::rc::Rc<std::cell::Cell<bool>>,
@@ -413,6 +417,62 @@ impl SettingsView {
         } else {
             cx.emit(CustomColourLive(colour));
         }
+        cx.notify();
+    }
+
+    /// The colour wheel picked at `at` (`dx`, `dy` from its middle) on a wheel of `radius`:
+    /// its hue and saturation show at once, and the colour is kept when `commit` (the button
+    /// let go). The brightness is left alone (#923).
+    pub(crate) fn drag_wheel(
+        &mut self,
+        at: Option<(f32, f32)>,
+        radius: f32,
+        commit: bool,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::view_model::theme::{from_hsv, hex, wheel_pick};
+        let mut hsv = self.hsv;
+        if let Some((dx, dy)) = at {
+            let (hue, saturation) = wheel_pick(dx, dy, radius);
+            hsv.0 = hue;
+            hsv.1 = saturation;
+        }
+        self.hsv = hsv;
+        self.hsv_dragging = !commit;
+        let colour = from_hsv(hsv.0, hsv.1, hsv.2);
+        self.custom = Some(colour);
+        let text = hex(colour);
+        self.colour_input
+            .update(cx, |input, cx| input.set_value(&text, cx));
+        self.redraw_inputs(cx);
+        if commit {
+            cx.emit(CustomColourChosen(colour));
+        } else {
+            cx.emit(CustomColourLive(colour));
+        }
+        cx.notify();
+    }
+
+    /// The wheel's arrow keys (#923): left and right turn the hue four degrees, up and down
+    /// the brightness two percent, the colour following at once and kept.
+    pub(crate) fn nudge_wheel(&mut self, key: &str, cx: &mut Context<Self>) {
+        use crate::view_model::theme::{from_hsv, hex};
+        let mut hsv = self.hsv;
+        match key {
+            "left" => hsv.0 = (hsv.0 - 4.0).rem_euclid(360.0),
+            "right" => hsv.0 = (hsv.0 + 4.0).rem_euclid(360.0),
+            "up" => hsv.2 = (hsv.2 + 0.02).min(1.0),
+            "down" => hsv.2 = (hsv.2 - 0.02).max(0.0),
+            _ => return,
+        }
+        self.hsv = hsv;
+        let colour = from_hsv(hsv.0, hsv.1, hsv.2);
+        self.custom = Some(colour);
+        let text = hex(colour);
+        self.colour_input
+            .update(cx, |input, cx| input.set_value(&text, cx));
+        self.redraw_inputs(cx);
+        cx.emit(CustomColourChosen(colour));
         cx.notify();
     }
 
@@ -597,6 +657,8 @@ impl SettingsView {
             colour_input,
             colour_open: false,
             colour_focus: cx.focus_handle(),
+            wheel_focus: cx.focus_handle(),
+            wheel_bounds: Default::default(),
             colour_focus_pending: false,
             colour_closed_at: None,
             colour_pressed_outside: Default::default(),
