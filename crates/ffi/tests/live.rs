@@ -1171,8 +1171,9 @@ async fn opening_a_room_and_closing_it_reads_it_in_the_list_and_on_the_server() 
     alices.mark_read().await.expect("mark read");
     drop(alices);
     until(&mut sidebar_rx, "the row is read", |s: &Sidebar| unread_of(s) == Some(0)).await;
+    // (Bob's own message counts as read by bob now (#917), so the wait is for alice's receipt, not for any face.)
     let rows = until(&mut bob_rows, "alice's receipt", |rows: &Vec<TimelineRow>| {
-        rows.iter().any(|row| matches!(row, TimelineRow::Message { message } if matches!(&message.body, MessageBody::Text { text, .. } if *text == stamp) && !message.read_by.is_empty()))
+        rows.iter().any(|row| matches!(row, TimelineRow::Message { message } if matches!(&message.body, MessageBody::Text { text, .. } if *text == stamp) && message.read_by.iter().any(|u| u.starts_with("@alice:"))))
     })
     .await;
     assert!(!rows.is_empty());
@@ -1453,8 +1454,9 @@ async fn opening_a_room_reads_what_the_list_knows_without_its_timeline() {
     let _bs = bob_app.watch_sidebar(bob_sidebar).await.expect("bob's sidebar");
     until(&mut bob_sidebar_rx, "bob's room", |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).any(|r| r.id == id)).await;
     let _bobs = bob_app.open_room(id.clone(), rows).await.expect("bob opens");
+    // (Bob's own message counts as read by bob now (#917): wait for alice's receipt by name.)
     until(&mut bob_rows, "alice's receipt", |rows: &Vec<TimelineRow>| {
-        rows.iter().any(|row| matches!(row, TimelineRow::Message { message } if matches!(&message.body, MessageBody::Text { text, .. } if text == "read on open") && !message.read_by.is_empty()))
+        rows.iter().any(|row| matches!(row, TimelineRow::Message { message } if matches!(&message.body, MessageBody::Text { text, .. } if text == "read on open") && message.read_by.iter().any(|u| u.starts_with("@alice:"))))
     })
     .await;
 }
