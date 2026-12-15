@@ -184,11 +184,12 @@ pub fn read_receipts(entries: &Vector<TimelineEntry>) -> HashMap<String, Vec<mor
         .collect();
     // Each person's newest receipt, in the order they come. A person's own newest message is
     // a receipt too (#917); `read_by` never holds one's own, so it is added here for every
-    // sender but the viewer (whose face would be their own). State lines (a join, a name
-    // change) are not messages they wrote: they do not count.
+    // sender but the viewer (whose face would be their own). State lines (a join) and hidden
+    // ones (a name change, call plumbing) are not messages they wrote: they do not count.
     let mut newest: Vec<(morpheus_core::OwnedUserId, usize)> = Vec::new();
     for (at, message) in messages.iter().enumerate() {
-        let own_message = !message.is_own && !matches!(message.kind, MessageKind::State(_));
+        let own_message =
+            !message.is_own && !message.kind.is_hidden() && !matches!(message.kind, MessageKind::State(_));
         let readers = message.read_by.iter().chain(own_message.then_some(&message.sender));
         for user in readers {
             match newest.iter_mut().find(|(u, _)| u == user) {
