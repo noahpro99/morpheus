@@ -111,7 +111,7 @@ pub fn entry_is_stale(entry: &str) -> bool {
 /// Linux, by kind of exe: dev builds leave things alone; a store exe leaves
 /// the package's own entry in charge and only claims a free scheme; both
 /// remove a stale entry of ours. Returns whether it wrote an entry.
-pub fn register_for(apps: &Path, exe: &Path, debug: bool, xdg_mime: &str) -> std::io::Result<bool> {
+pub fn register_for(apps: &Path, exe: &Path, debug: bool, xdg_mime: &dyn XdgMime) -> std::io::Result<bool> {
     let kind = exe_kind(exe, debug);
     if kind == ExeKind::Installed {
         return register_linux(apps, exe, xdg_mime);
@@ -126,23 +126,47 @@ pub fn register_for(apps: &Path, exe: &Path, debug: bool, xdg_mime: &str) -> std
     Ok(false)
 }
 
-fn claim_if_free(xdg_mime: &str) {
-    let current = std::process::Command::new(xdg_mime)
-        .args(["query", "default", MIME])
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned());
+/// Asking the desktop which app owns a URL scheme: only [`register`] runs a
+/// program; tests pass a recorder and spawn nothing.
+///
+/// (Spawning is why this is a trait: a unit test that execs a script it just
+/// wrote sometimes loses the race with a sibling test's fork, which holds the
+/// write open, and the exec fails with "Text file busy" ~1 run in 5, #928.)
+pub trait XdgMime {
+    /// `xdg-mime query default <mime>`, trimmed: `None` when it could not be
+    /// asked.
+    fn default_for(&self, mime: &str) -> Option<String>;
+
+    /// `xdg-mime default <desktop> <mime>`.
+    fn make_default(&self, desktop: &str, mime: &str);
+}
+
+/// The real thing: the `xdg-mime` program at this path.
+impl XdgMime for String {
+    fn default_for(&self, mime: &str) -> Option<String> {
+        std::process::Command::new(self.as_str())
+            .args(["query", "default", mime])
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned())
+    }
+
+    fn make_default(&self, desktop: &str, mime: &str) {
+        let _ = std::process::Command::new(self.as_str()).args(["default", desktop, mime]).status();
+    }
+}
+
+fn claim_if_free(xdg_mime: &dyn XdgMime) {
+    let current = xdg_mime.default_for(MIME);
     if should_become_default(current.as_deref()) && current.as_deref() != Some(DESKTOP_FILE) {
-        let _ = std::process::Command::new(xdg_mime)
-            .args(["default", DESKTOP_FILE, MIME])
-            .status();
+        xdg_mime.make_default(DESKTOP_FILE, MIME);
     }
 }
 
 /// Linux: write the entry under `apps` if it changed, and become the default
 /// handler through `xdg_mime` if nobody else is. Returns whether it wrote.
-pub fn register_linux(apps: &Path, exe: &Path, xdg_mime: &str) -> std::io::Result<bool> {
+pub fn register_linux(apps: &Path, exe: &Path, xdg_mime: &dyn XdgMime) -> std::io::Result<bool> {
     let wanted = desktop_entry(exe);
     let path = apps.join(DESKTOP_FILE);
     let existing = std::fs::read_to_string(&path).ok();
@@ -151,16 +175,9 @@ pub fn register_linux(apps: &Path, exe: &Path, xdg_mime: &str) -> std::io::Resul
         std::fs::create_dir_all(apps)?;
         std::fs::write(&path, wanted)?;
     }
-    let current = std::process::Command::new(xdg_mime)
-        .args(["query", "default", MIME])
-        .output()
-        .ok()
-        .filter(|out| out.status.success())
-        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned());
+    let current = xdg_mime.default_for(MIME);
     if should_become_default(current.as_deref()) && current.as_deref() != Some(DESKTOP_FILE) {
-        let _ = std::process::Command::new(xdg_mime)
-            .args(["default", DESKTOP_FILE, MIME])
-            .status();
+        xdg_mime.make_default(DESKTOP_FILE, MIME);
     }
     Ok(write)
 }
@@ -255,45 +272,67 @@ mod tests {
         assert_eq!(key_action(Some(old_launcher), launcher), KeyAction::Write);
     }
 
-    /// A fake `xdg-mime` in a temp dir (answering `query` with `answer` and
-    /// logging `default` calls), so nothing touches the real session.
-    #[cfg(unix)]
-    fn fake_xdg(dir: &Path, answer: &str) -> String {
-        use std::os::unix::fs::PermissionsExt;
-        let script = dir.join("xdg-mime");
-        let log = dir.join("calls.log");
-        std::fs::write(
-            &script,
-            format!(
-                "#!/bin/sh\nif [ \"$1\" = query ]; then echo '{answer}'; else echo \"$@\" >> '{}'; fi\n",
-                log.display()
-            ),
-        )
-        .expect("script");
-        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-        script.display().to_string()
+    /// Stands in for `xdg-mime`: it answers what it is told and notes the
+    /// defaults it is asked to take. Nothing is written or spawned, so a busy
+    /// machine cannot make the test fail (#928).
+    struct FakeXdg {
+        answer: std::cell::RefCell<String>,
+        claims: std::cell::RefCell<Vec<String>>,
     }
 
-    #[cfg(unix)]
-    #[test]
-    fn registering_writes_once_and_claims_only_a_free_scheme() {
-        let dir = std::env::temp_dir().join(format!("morpheus-scheme-{}", std::process::id()));
+    impl FakeXdg {
+        fn new(answer: &str) -> Self {
+            Self { answer: std::cell::RefCell::new(answer.to_owned()), claims: Default::default() }
+        }
+
+        /// The `"<desktop> <mime>"` pairs it was told to make default.
+        fn claims(&self) -> Vec<String> {
+            self.claims.borrow().clone()
+        }
+    }
+
+    impl XdgMime for FakeXdg {
+        fn default_for(&self, _mime: &str) -> Option<String> {
+            Some(self.answer.borrow().clone())
+        }
+
+        fn make_default(&self, desktop: &str, mime: &str) {
+            self.claims.borrow_mut().push(format!("{desktop} {mime}"));
+            *self.answer.borrow_mut() = desktop.to_owned();
+        }
+    }
+
+    /// A directory of this test's own (unique per test and per run), so no two
+    /// tests in one process can ever share a path.
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "morpheus-scheme-{tag}-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).expect("dir");
+        dir
+    }
+
+    #[test]
+    fn registering_writes_once_and_claims_only_a_free_scheme() {
+        let dir = temp_dir("registering");
         let exe = Path::new("/opt/morpheus/morpheus-desktop");
         let apps = dir.join("applications");
         // Free: written and made the default.
-        let free = fake_xdg(&dir, "");
+        let free = FakeXdg::new("");
         assert!(register_linux(&apps, exe, &free).expect("first"));
         assert!(!register_linux(&apps, exe, &free).expect("second"), "unchanged");
-        let calls = std::fs::read_to_string(dir.join("calls.log")).expect("log");
-        assert!(calls.contains("default morpheus.desktop x-scheme-handler/matrix"));
+        assert_eq!(free.claims(), ["morpheus.desktop x-scheme-handler/matrix"]);
+        assert!(std::fs::read_to_string(apps.join(DESKTOP_FILE)).is_ok_and(|text| text == desktop_entry(exe)));
         // Element's: the entry is still kept right, but the default is left.
-        std::fs::remove_file(dir.join("calls.log")).expect("clear");
-        let other = fake_xdg(&dir, "element-desktop.desktop");
+        let other = FakeXdg::new("element-desktop.desktop");
         let moved = Path::new("/elsewhere/morpheus-desktop");
         assert!(register_linux(&apps, moved, &other).expect("moved"));
-        assert!(!dir.join("calls.log").exists(), "took the default from Element");
+        assert!(other.claims().is_empty(), "took the default from Element");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -318,25 +357,21 @@ mod tests {
         assert!(!entry_is_stale("[Desktop Entry]\nName=Other\nExec=/x/target/debug/foo\n"));
     }
 
-    #[cfg(unix)]
     #[test]
     fn dev_and_store_exes_write_nothing_and_clear_stale_entries() {
-        let dir = std::env::temp_dir().join(format!("morpheus-scheme-skip-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).expect("dir");
+        let dir = temp_dir("kinds");
         let apps = dir.join("applications");
-        let xdg = fake_xdg(&dir, "");
+        let xdg = FakeXdg::new("");
         // Dev: nothing written, nothing claimed.
         let dev = Path::new("/home/a/m/target/debug/morpheus-desktop");
         assert!(!register_for(&apps, dev, false, &xdg).expect("dev"));
         assert!(!apps.join(DESKTOP_FILE).exists());
-        assert!(!dir.join("calls.log").exists());
+        assert!(xdg.claims().is_empty());
         // Store: nothing written, default claimed for the package's entry.
         let store = Path::new("/nix/store/abc-morpheus/bin/morpheus-desktop");
         assert!(!register_for(&apps, store, false, &xdg).expect("store"));
         assert!(!apps.join(DESKTOP_FILE).exists());
-        let calls = std::fs::read_to_string(dir.join("calls.log")).expect("log");
-        assert!(calls.contains("default morpheus.desktop x-scheme-handler/matrix"));
+        assert_eq!(xdg.claims(), ["morpheus.desktop x-scheme-handler/matrix"]);
         // A stale entry of ours is removed, a good one is kept.
         std::fs::create_dir_all(&apps).expect("apps");
         std::fs::write(apps.join(DESKTOP_FILE), desktop_entry(dev)).expect("stale");
