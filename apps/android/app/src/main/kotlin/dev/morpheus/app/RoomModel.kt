@@ -100,6 +100,15 @@ class RoomModel(
     private val _replyingTo = MutableStateFlow<MessageItem?>(null)
     val replyingTo: StateFlow<MessageItem?> = _replyingTo.asStateFlow()
 
+    private val _isDm = MutableStateFlow(room.isDm)
+
+    /**
+     * Whether this room is a direct message, from the shared model (the room's own `m.direct` targets over ffi), never the
+     * screen's own reading of its lists: the reply row's name and the sent quote's follow it (#766). A DM made a moment ago is
+     * known as one as soon as the model says so, with the next rows it pushes.
+     */
+    val isDm: StateFlow<Boolean> = _isDm.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
@@ -149,6 +158,8 @@ class RoomModel(
                         dev.morpheus.app.AppState.stage("rows_last", last = true)
                         _rows.value = rows
                         _live.value = true
+                        // A DM the list did not have yet is known as one once the room's own state says so (#766).
+                        if (!_isDm.value) _isDm.value = morpheus.roomIsDm(room.id, room.isDm)
                     }
                 }
                 timeline = if (threadRoot == null) morpheus.openRoom(room.id, listener) else morpheus.openThread(room.id, threadRoot, listener)

@@ -1174,6 +1174,12 @@ impl Session {
         })
     }
 
+    /// Whether a room is a direct message, as the room's own state says (its `m.direct` targets): the one answer every UI asks the
+    /// model for, instead of guessing from a list of rooms. `None` while this session does not know the room yet (#766).
+    pub fn is_direct_message(&self, room_id: &crate::OwnedRoomId) -> Option<bool> {
+        self.client.get_room(room_id).map(|room| room.direct_targets_length() > 0)
+    }
+
     /// The app came to the front: a sync that failed or stopped while it was away is started at once (not after the retry's back-off, which
     /// grows while nothing can be reached), so the lists and the bar catch up as soon as the person is looking.
     pub fn resume_sync(&self) -> CoreFuture<()> {

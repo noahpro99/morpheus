@@ -696,6 +696,17 @@ impl Morpheus {
     }
 }
 
+#[uniffi::export]
+impl Morpheus {
+    /// Whether a room is a direct message, from the shared model (the room's own `m.direct` targets), never the app's own reading of
+    /// its lists (#766). `fallback` is what the app's list last said, for a room this session does not know yet.
+    pub fn room_is_dm(&self, room_id: String, fallback: bool) -> bool {
+        let Ok(session) = self.session() else { return fallback };
+        let Ok(id) = OwnedRoomId::try_from(room_id.as_str()) else { return fallback };
+        session.is_direct_message(&id).unwrap_or(fallback)
+    }
+}
+
 impl Morpheus {
     pub(crate) fn clear_stash(&self) {
         if let Ok(mut stash) = self.stash.lock() {
