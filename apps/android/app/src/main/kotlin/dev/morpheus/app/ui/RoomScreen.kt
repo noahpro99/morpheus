@@ -721,7 +721,12 @@ private fun Timeline(
     val dividerAt = items.indexOfFirst { it is TimelineRow.New }
     // Once the history is exhausted (not while older messages load) the oldest item can come down to the middle of the screen: half the list's
     // height of extra room above it, less the start row and half a line, so the oldest message is at the middle (#892). The newest end stays at the composer.
-    val roomAbove by androidx.compose.runtime.rememberUpdatedState(atStart && !loading)
+    // While older messages load the oldest loaded message may be pulled down just the same (#931): the room above it is there before the page lands,
+    // and the page lands above it, out of view, so nothing drawn moves. At the room's start the room above the first message only ever shrinks (#931):
+    // scrolling back towards the newest takes it off a cap, and dragging down again cannot bring it back.
+    val roomAbove by androidx.compose.runtime.rememberUpdatedState(atStart || waitingForOlder)
+    val atStartNow by androidx.compose.runtime.rememberUpdatedState(atStart && !waitingForOlder)
+    val topRoom = remember { TopRoomHolder() }
     // The room the floating composer and the bars above it take below the newest message. At the newest end it is taken at once:
     // a list following the bottom is pushed up by it (AGENTS.md section 4's exception). Scrolled up, taking new room would move
     // every message already drawn, so the padding holds where it was and the room is taken again at the newest end: the growth
@@ -733,7 +738,12 @@ private fun Timeline(
     val listPadding = remember(densityObj, imeSpace, listInset) {
         object : PaddingValues {
             override fun calculateLeftPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
-            override fun calculateTopPadding() = Space.sm + if (roomAbove) with(densityObj) { (imeSpace.lastHeight / 2f).toDp() - 64.dp }.coerceAtLeast(0.dp) else 0.dp
+            override fun calculateTopPadding(): androidx.compose.ui.unit.Dp {
+                if (!roomAbove) return Space.sm
+                val full = with(densityObj) { (imeSpace.lastHeight / 2f).toDp() - 64.dp }.coerceAtLeast(0.dp)
+                val cap = topRoom.capPx
+                return Space.sm + if (cap >= 0) minOf(full, with(densityObj) { cap.toDp() }) else full
+            }
             override fun calculateRightPadding(layoutDirection: androidx.compose.ui.unit.LayoutDirection) = 0.dp
             override fun calculateBottomPadding(): androidx.compose.ui.unit.Dp {
                 return listInset + with(densityObj) { (imeSpace.extraBottomPx + (imeSpace.resetTick and 0)).toDp() }
@@ -757,7 +767,7 @@ private fun Timeline(
     // Nothing yet: placeholders where the messages will be.
     if (rows.isEmpty()) Column(Modifier.align(Alignment.BottomStart).padding(bottom = Space.lg)) { SkeletonRows(7) }
     LazyColumn(
-        Modifier.stretch(state).fillMaxSize().nestedScroll(pullDown).testTag(listTag),
+        Modifier.stretch(state).fillMaxSize().nestedScroll(pullDown).onGloballyPositioned { topRoom.listTop = it.positionInRoot().y }.testTag(listTag),
         state = state,
         reverseLayout = true,
         contentPadding = listPadding,
@@ -789,8 +799,18 @@ private fun Timeline(
                     Text(dayLabel(row.timestampMs.toLong(), rememberNow()), Modifier.testTag("date-divider"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold))
                     HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
                 }
-                TimelineRow.Start -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                TimelineRow.Start -> Column(Modifier.onGloballyPositioned { c ->
+                    // The room above the first message only shrinks (#931): what is left of it is the most the next drag may bring back.
+                    if (atStartNow) {
+                        val gap = c.positionInRoot().y - topRoom.listTop - with(densityObj) { Space.sm.toPx() }
+                        val before = topRoom.lastGap
+                        topRoom.lastGap = gap
+                        if (before != null && gap < before - 0.5f) topRoom.capPx = minOf(if (topRoom.capPx >= 0) topRoom.capPx else Int.MAX_VALUE, gap.coerceAtLeast(0f).toInt())
+                    }
+                }.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.md)) {
                     // No words here: the list's native stretch says it is the start (#524). A 1 dp marker is what the tests look for.
+                    // Out of the list (scrolled away), the room above the start is all there again for the next time it is pulled into view.
+                    DisposableEffect(Unit) { onDispose { topRoom.capPx = -1; topRoom.lastGap = null } }
                     Spacer(Modifier.height(1.dp).testTag("timeline-start"))
                     // An empty direct message offers a greeting (#421).
                     if (sayHi) {
@@ -2042,6 +2062,13 @@ private object KeyboardHeight {
 }
 
 /** Tracks the keyboard space kept as scrollable bottom padding when a scroll hides the keyboard (#849). */
+// The room above the timeline's first message (#931): the most it may be, in px (-1: all of it), and where the first message was last seen.
+private class TopRoomHolder {
+    var capPx by androidx.compose.runtime.mutableIntStateOf(-1)
+    var listTop = 0f
+    var lastGap: Float? = null
+}
+
 private class KeyboardSpaceHolder {
     var keeping = false
     var anchorHeight = 0
