@@ -1221,30 +1221,34 @@ private fun MessageRow(
             }
             // 2 dp under the message (the column's own gap; the line height's trailing leading is trimmed, #920). It comes
             // first in the column, before the faces' own line, so a message with read receipts still hugs its pills.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (reaction in held) {
-                    Surface(
-                        onClick = { message.eventId?.let { model.react(it, reaction.key) } },
-                        modifier = Modifier
-                            .longPress { reactionSheet = reaction.key }
-                            // One stop for TalkBack ("👍 1, you reacted", a button that adds or takes back the reaction, a long press for who reacted).
-                            .semantics(mergeDescendants = true) {
-                                role = Role.Button
-                                if (reaction.mine) stateDescription = t("You reacted")
-                            }
-                            .testTag("reaction-${reaction.key}"),
-                        color = if (reaction.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent,
-                        shape = RoundedCornerShape(Radius.card),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, if (reaction.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
-                    ) {
-                        Row(
-                            Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            // A clickable Material Surface enforces a 48 dp minimum touch target around its 28 dp chip, and that invisible
+            // padding above the chip is what the eye saw as air under the last line (#920). The chip itself is the target.
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (reaction in held) {
+                        Surface(
+                            onClick = { message.eventId?.let { model.react(it, reaction.key) } },
+                            modifier = Modifier
+                                .longPress { reactionSheet = reaction.key }
+                                // One stop for TalkBack ("👍 1, you reacted", a button that adds or takes back the reaction, a long press for who reacted).
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
+                                    if (reaction.mine) stateDescription = t("You reacted")
+                                }
+                                .testTag("reaction-${reaction.key}"),
+                            color = if (reaction.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent,
+                            shape = RoundedCornerShape(Radius.card),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, if (reaction.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
                         ) {
-                            val emoji = reaction.emoji
-                            if (emoji != null) EmoteImage(emoji, Modifier.size(20.dp), "reaction-emote")
-                            Text(if (emoji != null) "${reaction.count}" else "${reaction.key} ${reaction.count}", style = MaterialTheme.typography.bodyMedium)
+                            Row(
+                                Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                val emoji = reaction.emoji
+                                if (emoji != null) EmoteImage(emoji, Modifier.size(20.dp), "reaction-emote")
+                                Text(if (emoji != null) "${reaction.count}" else "${reaction.key} ${reaction.count}", style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }
