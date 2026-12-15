@@ -668,7 +668,14 @@ private fun Timeline(
     androidx.compose.runtime.SideEffect {
         val was = lastInsetPx[0]
         lastInsetPx[0] = insetPxNow
-        if (insetPxNow != was && !pinned) state.dispatchRawDelta(insetPxNow - was)
+        if (insetPxNow == was || pinned) return@SideEffect
+        // While the keyboard's kept space is held under the newest message (#849, #906), the composer growing takes that growth out
+        // of the space in the same frame: the list's own bottom padding changes by the inset change LESS what the space gives back,
+        // and only that real change may come off the scroll. Taking the whole inset back would move every message down by the part
+        // the kept space absorbed (#915; with #924's headers and #906's shrinking space this is the offset the reply strip meets).
+        val spaceNow = if (imeSpace.keeping) (imeSpace.extraBottomPx - (insetPxNow - was).toInt()).coerceAtLeast(0) else 0
+        val change = (insetPxNow - was) + (spaceNow - imeSpace.extraBottomPx)
+        if (change != 0f) state.dispatchRawDelta(change)
     }
     LaunchedEffect(state) {
         var sawGoing = false
