@@ -155,10 +155,11 @@ private val MentionGold = Identity.Mention
 /** A room: its messages (newest at the bottom), a composer, and what a tap on a message offers. */
 @Composable
 fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClose: () -> Unit = { app.closeRoom() }, covered: Boolean = false) {
-    val model = remember(room.id, threadRoot) { RoomModel(app.morpheus, room, threadRoot, ready = { app.awaitSession() }) }
+    // #922: the model (and its live timeline) outlives this composition for the last few rooms, so a chat drawn again for a
+    // swipe keeps exactly the rows it rested with; AppModel lets it go when another account is in front or it is evicted.
+    val model = remember(room.id, threadRoot) { app.roomModel(room, threadRoot) }
     androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.stage("room_screen") }
     var thread by remember(room.id) { mutableStateOf<String?>(null) }
-    DisposableEffect(model) { onDispose { model.close() } }
     // Whether a room is composed (under the call screen too, #572): the debug bridge reports it.
     DisposableEffect(Unit) {
         dev.morpheus.app.AppState.chatComposed = true
@@ -909,14 +910,19 @@ private fun MessageRow(
     // #821: the faces never cover the text. They sit at the row's bottom edge beside a last line that leaves room for
     // them; a last line that fills the width moves them to their own line under it (the row grows only then).
     val textual = body is MessageBody.Text || body is MessageBody.Notice || body is MessageBody.Emote
-    var bodyLayout by remember(message.key) { mutableStateOf<Pair<Float, Float>?>(null) }
+    // #922: a message's row is its event, the same in every timeline it is opened in; its remembered state (the text it was
+    // measured from, a trapped sheet) follows that, not the timeline's own per-instance item id.
+    val rowId = message.eventId ?: message.key
+    // #922: the measure a row was last drawn with is remembered for the run, so a row drawn again draws its faces where they
+    // rest from its first frame instead of measuring them null for a frame (the receipts' own line came and went, 23 dp).
+    var bodyLayout by remember(rowId) { mutableStateOf(BodyLayouts.of(rowId, body)) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val facesWidth = (receiptsWidth(message.readBy) + Space.xs - if (message.shield != null) shieldFaceShift(message.readBy.size) else 0.dp).coerceAtLeast(0.dp)
     val receiptsBelow = message.readBy.isNotEmpty() && textual && bodyLayout?.let { (available, lastLine) ->
         lastLine + with(density) { facesWidth.toPx() } > available
     } ?: false
     // Their own line makes the row taller: only if the row was drawn with the faces, never added under the reader (#904).
-    val receiptsBelowAllowed = allowedLate(message.key, { message.readBy.isNotEmpty() }, newest)
+    val receiptsBelowAllowed = allowedLate(rowId, { message.readBy.isNotEmpty() }, newest)
     val onBodyLayout: (androidx.compose.ui.text.TextLayoutResult?) -> Unit = { result ->
         val metrics: Pair<Float, Float>? = result
             ?.takeIf { it.lineCount > 0 && it.layoutInput.constraints.hasBoundedWidth }
@@ -924,7 +930,7 @@ private fun MessageRow(
                 val last = it.lineCount - 1
                 it.layoutInput.constraints.maxWidth.toFloat() to (it.getLineRight(last) - it.getLineLeft(last))
             }
-        if (metrics != null && metrics != bodyLayout) bodyLayout = metrics
+        if (metrics != null && metrics != bodyLayout) { bodyLayout = metrics; BodyLayouts.put(rowId, body, metrics) }
     }
     val compact = message.state != null && body is MessageBody.Other
     val isCall = message.call != null || message.state?.glyph == "phone"
@@ -956,8 +962,8 @@ private fun MessageRow(
         bottomStart = bubbleRadius,
         bottomEnd = bubbleRadius,
     )
-    var shieldSheet by remember(message.key) { mutableStateOf(false) }
-    var reactionSheet by remember(message.key) { mutableStateOf<String?>(null) }
+    var shieldSheet by remember(rowId) { mutableStateOf(false) }
+    var reactionSheet by remember(rowId) { mutableStateOf<String?>(null) }
 
     // What every layout above draws, in order: the name and time, the reply, the body, the faces and the card.
     val header: @Composable () -> Unit = {
@@ -1175,7 +1181,7 @@ private fun MessageRow(
         val eventId = message.eventId
         if (url != null && eventId != null && model.previewsAllowed && eventId !in dismissed) {
             // The card is drawn only if it was ready when the row was first drawn (or the row is the newest of a following list): arriving later it would push the rows around it (#904).
-            val cardAllowed = allowedLate(message.key, { model.cachedPreview(url)?.let { c -> c.image == null || Images.memory(c.image!!.key(), 600, 400) != null } == true }, newest)
+            val cardAllowed = allowedLate(rowId, { model.cachedPreview(url)?.let { c -> c.image == null || Images.memory(c.image!!.key(), 600, 400) != null } == true }, newest)
             PreviewCardView(model, url, eventId, show = cardAllowed)
         }
     }
@@ -1934,6 +1940,33 @@ private object DrawnHeaders {
 
     fun add(key: String) {
         if (keys.add(key) && keys.size > KEEP) keys.remove(keys.iterator().next())
+    }
+}
+
+/**
+ * The text measure each message's body was last drawn with (#922): whether the read-receipt faces fit beside the last line is
+ * decided from the text's width and its last line's width, which only a layout gives. A row drawn again (a chat a swipe brings
+ * back is composed anew, and a timeline reopened gives every event a new item id) measured null on its first frame, so its faces
+ * dropped to an overlay and the row under the finger changed height by 23 dp. The measure is kept for the run by the message's
+ * event id (the same in every timeline) and the body it was measured from, so an edit is measured again.
+ */
+private object BodyLayouts {
+    private const val KEEP = 4096
+
+    private class Measured(val body: Any, val available: Float, val lastLine: Float)
+
+    private val kept = object : java.util.LinkedHashMap<String, Measured>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Measured>): Boolean = size > KEEP
+    }
+
+    /** (the width the text had, the width of its last line) as it was last drawn, when it was the same body. */
+    fun of(id: String, body: Any): Pair<Float, Float>? =
+        kept[id]?.takeIf { it.body == body }?.let { it.available to it.lastLine }
+
+    fun put(id: String, body: Any, measured: Pair<Float, Float>) {
+        val old = kept[id]
+        if (old != null && old.body == body && old.available == measured.first && old.lastLine == measured.second) return
+        kept[id] = Measured(body, measured.first, measured.second)
     }
 }
 
