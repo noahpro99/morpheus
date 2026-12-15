@@ -379,7 +379,8 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             }
             // Behind the composer and the chips under it the composer's area has a background of its own: the page's colour,
             // solid, as every search bar's area (the Settings search pill's, #891) — from the same 8 dp above the field that the
-            // field has below it (above the chips, or the navigation bar when they are away) down to the screen's bottom edge.
+            // field has below it (above the chips, or the navigation bar when they are away) down to the screen's bottom edge,
+            // and 8 dp above a reply or edit strip when one is open, so the strip sits inside it with equal gaps (#915).
             // The messages stop at its top; nothing of them shows through behind the field or the chips (#913, before it the
             // lower half of the floating composer was backed and a short band faded the messages out, #877).
             val page = MaterialTheme.colorScheme.surface
@@ -389,7 +390,10 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 // (The 8 dp above the field is over the timeline, above this column's own top: drawing there is not clipped — nothing
                 // clips the room's content — and it is what puts the field on the same background as a search bar's pill.)
                 if (dockTop <= 0f || pillTop <= 0f) return@drawBehind
-                val top = pillTop - dockTop - Space.sm.toPx()
+                // A reply or edit strip sits inside the composer's background, with its own 8 dp above it to this top edge as
+                // below it to the field (#915): the block starts 8 dp above the strip, not 8 dp above the field.
+                val blockTop = if (barsTop.isNaN()) pillTop else minOf(pillTop, barsTop)
+                val top = blockTop - dockTop - Space.sm.toPx()
                 drawRect(page, androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, size.height - top))
             }.padding(bottom = inner.calculateBottomPadding())) {
             typingLine?.let {
@@ -655,6 +659,17 @@ private fun Timeline(
     // bottom unpins it; coming back to the bottom pins it again.
     var userScrolling by remember { mutableStateOf(false) }
     var pinned by remember { mutableStateOf(true) }
+    // The composer's growth (a reply strip opening, a longer box) changes the room the list keeps under the newest message
+    // (#915, #865). At the newest end that push follows the composer; scrolled up it would shift every message already drawn,
+    // so the scroll position takes the change back before the frame is laid out: nothing on screen moves (AGENTS.md section 4).
+    val insetPxNow = with(densityObj) { bottomInset.toPx() }
+    // The inset as it was last drawn (a plain holder: it is not read while composing, so changing it must not recompose).
+    val lastInsetPx = remember { floatArrayOf(insetPxNow) }
+    androidx.compose.runtime.SideEffect {
+        val was = lastInsetPx[0]
+        lastInsetPx[0] = insetPxNow
+        if (insetPxNow != was && !pinned) state.dispatchRawDelta(insetPxNow - was)
+    }
     LaunchedEffect(state) {
         var sawGoing = false
         launch { state.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { userScrolling = true; sawGoing = false } } }
@@ -1904,9 +1919,10 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: 
     val ink = MaterialTheme.colorScheme.onSurfaceVariant
     // Opaque, in the composer's own background — the chat page's surface, which the room draws behind the field and the chips
     // (#913) — so the banner, the field and the chips are one block with no darker band between them: messages scroll up to the
-    // block's top edge and never show through it (#886, #851).
+    // block's top edge and never show through it (#886, #851). It keeps the field's own 8 dp below it (#915), so the banner has
+    // the same gap above it (to the background's top edge) as below it (to the field).
     SurfaceRow(
-        Modifier.fillMaxWidth().testTag(barTag),
+        Modifier.fillMaxWidth().padding(bottom = Space.sm).testTag(barTag),
         color = MaterialTheme.colorScheme.surface,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
