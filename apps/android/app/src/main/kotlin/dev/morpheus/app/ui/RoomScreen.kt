@@ -712,7 +712,15 @@ private fun Timeline(
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                } else MessageRow(row.message, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
+                } else {
+                    // #924: a row drawn with its name header keeps it while it is on screen. An older page landing above the oldest loaded message can
+                    // make it a continuation of the new rows above it; without this the header would vanish and the row shrink under the reader's eye.
+                    // Once the row has scrolled away and is composed afresh it takes the grouping as it now is.
+                    var drawnHeader by remember { mutableStateOf(row.message.showHeader) }
+                    if (row.message.showHeader) drawnHeader = true
+                    val shown = if (drawnHeader && !row.message.showHeader) row.message.copy(showHeader = true) else row.message
+                    MessageRow(shown, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
+                }
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
                     verticalAlignment = Alignment.CenterVertically,
