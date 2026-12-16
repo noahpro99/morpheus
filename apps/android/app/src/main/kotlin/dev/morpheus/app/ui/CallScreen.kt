@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items as listItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,6 +111,7 @@ fun CallScreen(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit = {}
 private const val ScrimAlpha = 0.32f
 
 /** The call: a card for each person (and each shared screen), and the controls. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Unit, onDismiss: () -> Unit = {}, onProgress: (Float) -> Unit) {
     BackHandler { if (snapshot.phase == CallPhase.FAILED) calls.dismiss() else { calls.letGo(); calls.show(false) } }
@@ -249,6 +253,18 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         }
     }
     var menuCard by remember { mutableStateOf<CallCard?>(null) }
+    // #932: the call's controls live in a standard (not modal) Material 3 bottom sheet that is always open: its peek is the row
+    // of the main buttons, a swipe up on its handle reveals the rest (the duration and the extra controls), and it never hides
+    // (skipHiddenState: a swipe down settles back on the peek).
+    val sheet = androidx.compose.material3.rememberStandardBottomSheetState(
+        initialValue = androidx.compose.material3.SheetValue.PartiallyExpanded,
+        skipHiddenState = true,
+    )
+    val scaffold = androidx.compose.material3.rememberBottomSheetScaffoldState(bottomSheetState = sheet)
+    // A phone's back (Escape) collapses the expanded sheet to its peek first, the call going on.
+    BackHandler(enabled = sheet.currentValue == androidx.compose.material3.SheetValue.Expanded) {
+        scope.launch { sheet.partialExpand() }
+    }
     SurfaceColumn(
         Modifier.fillMaxSize()
             .onSizeChanged { height = it.height.toFloat().coerceAtLeast(1f) }
@@ -287,57 +303,88 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
             ) {}
         }
         snapshot.error?.let { Text(it, Modifier.padding(16.dp).testTag("call-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
-        // The volume panels are drawn in place of the cards (not as popups, which the e2e bridge cannot see).
-        val screenPanel = panel?.startsWith(SCREEN_PREFIX) == true
-        val person = panel?.removePrefix(SCREEN_PREFIX)?.let { id -> snapshot.people.firstOrNull { it.userId == id } }
-        if (panel == SETTINGS_PANEL) {
-            CallSettings(calls) { panel = null }
-        } else if (panel == INVITE_PANEL) {
-            InvitePanel(calls, snapshot) { panel = null }
-        } else if (panel != null && person != null) {
-            CardMenuPanel(calls, snapshot, person, screenPanel) { panel = null }
-        } else if (snapshot.cards.firstOrNull { it.key == focused } != null) {
-            FocusedCard(calls, snapshot, snapshot.cards.first { it.key == focused }) { focused = null }
-        } else {
-            val cardGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-            LazyVerticalGrid(
-                GridCells.Fixed(if (snapshot.cards.size <= 1) 1 else 2),
-                Modifier.stretch(cardGrid).weight(1f).padding(8.dp),
-                state = cardGrid,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-            ) {
-                items(snapshot.cards, key = { it.key }) { card ->
-                    Card(
-                        calls,
-                        snapshot,
-                        card,
-                        card.userId in hidden,
-                        focus = { focused = card.key },
-                        openMenu = { menuCard = card },
-                        openVolume = { id ->
-                            menuCard = snapshot.cards.firstOrNull { c -> c.userId == id.removePrefix(SCREEN_PREFIX) || c.key == id } ?: card
-                        },
+        androidx.compose.material3.BottomSheetScaffold(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            sheetContent = {
+                // Scrollable, as a standard sheet's content is: it is measured in full (so the part below the peek is laid out,
+                // ready for the swipe up) and a long content still fits a short screen.
+                val scroll = rememberScrollState()
+                Column(Modifier.fillMaxWidth().stretch(scroll).verticalScroll(scroll)) {
+                    CallControls(
+                        calls = calls,
+                        snapshot = snapshot,
+                        speaker = speaker,
+                        openOutput = { panel = if (panel == OUTPUT_PANEL) null else OUTPUT_PANEL },
+                        outputOpen = panel == OUTPUT_PANEL,
+                        closeOutput = { panel = null },
+                        openSettings = { panel = SETTINGS_PANEL },
+                        openInvite = { panel = INVITE_PANEL },
+                        onChat = onChat,
+                        // An action in the expanded part puts the sheet back on its peek (as #900's More sheet closed), so the
+                        // panel or the picture it opens has the whole call screen and nothing of the sheet covers it.
+                        collapse = { scope.launch { sheet.partialExpand() } },
                     )
+                }
+            },
+            scaffoldState = scaffold,
+            sheetPeekHeight = CallPeek,
+            // #932 (user, 2026-12-15): it must LOOK like a Material 3 bottom sheet barely open, not a bar above the buttons: its own
+            // surface a shade off the call's backdrop (surfaceContainerLow), the M3 large sheet's 28 dp rounded top corners, and the
+            // M3 drag handle (32x4 dp) centred at its top; no divider line. The theme layer draws no line there, so there is none.
+            sheetShape = RoundedCornerShape(topStart = Radius.sheetTop, topEnd = Radius.sheetTop),
+            sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            // The tag goes on the handle itself: the scaffold merges its drag-handle box into one semantics node (a test reads it
+            // in the unmerged tree), and the M3 handle stays its own 32x4 dp pill, centred by the scaffold. A `fillMaxWidth` here
+            // would stretch the handle's own Surface across the sheet (a plain bar, what the user saw), so there is none.
+            sheetDragHandle = {
+                androidx.compose.material3.BottomSheetDefaults.DragHandle(
+                    modifier = Modifier.testTag("call-controls-sheet-handle"),
+                )
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            // The cards (or a panel drawn in their place) above the sheet; the volume panels are drawn in place of the cards
+            // (not as popups, which the e2e bridge cannot see).
+            Column(Modifier.fillMaxSize().padding(it)) {
+                val screenPanel = panel?.startsWith(SCREEN_PREFIX) == true
+                val person = panel?.removePrefix(SCREEN_PREFIX)?.let { id -> snapshot.people.firstOrNull { it.userId == id } }
+                if (panel == SETTINGS_PANEL) {
+                    CallSettings(calls) { panel = null }
+                } else if (panel == INVITE_PANEL) {
+                    InvitePanel(calls, snapshot) { panel = null }
+                } else if (panel != null && person != null) {
+                    CardMenuPanel(calls, snapshot, person, screenPanel) { panel = null }
+                } else if (snapshot.cards.firstOrNull { it.key == focused } != null) {
+                    FocusedCard(calls, snapshot, snapshot.cards.first { it.key == focused }) { focused = null }
+                } else {
+                    val cardGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                    LazyVerticalGrid(
+                        GridCells.Fixed(if (snapshot.cards.size <= 1) 1 else 2),
+                        Modifier.stretch(cardGrid).weight(1f).padding(8.dp),
+                        state = cardGrid,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    ) {
+                        items(snapshot.cards, key = { it.key }) { card ->
+                            Card(
+                                calls,
+                                snapshot,
+                                card,
+                                card.userId in hidden,
+                                focus = { focused = card.key },
+                                openMenu = { menuCard = card },
+                                openVolume = { id ->
+                                    menuCard = snapshot.cards.firstOrNull { c -> c.userId == id.removePrefix(SCREEN_PREFIX) || c.key == id } ?: card
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
         menuCard?.let { card ->
             CardMenuSheet(calls, snapshot, card, onFocus = { focused = card.key }, onClose = { menuCard = null })
         }
-        CallControls(
-            calls = calls,
-            snapshot = snapshot,
-            speaker = speaker,
-            openOutput = { panel = if (panel == OUTPUT_PANEL) null else OUTPUT_PANEL },
-            outputOpen = panel == OUTPUT_PANEL,
-            closeOutput = { panel = null },
-            openSettings = { panel = if (panel == SETTINGS_PANEL) null else SETTINGS_PANEL },
-            settingsOpen = panel == SETTINGS_PANEL,
-            openInvite = { panel = if (panel == INVITE_PANEL) null else INVITE_PANEL },
-            inviteOpen = panel == INVITE_PANEL,
-            onChat = onChat,
-        )
     }
 }
 
@@ -465,13 +512,12 @@ private fun CallControls(
     outputOpen: Boolean,
     closeOutput: () -> Unit,
     openSettings: () -> Unit,
-    settingsOpen: Boolean,
     openInvite: () -> Unit,
-    inviteOpen: Boolean,
     onChat: () -> Unit,
+    collapse: () -> Unit,
 ) {
     // The voice-call duration timer (#690): `uniffi.morpheus_ffi.callTimer` against the call's start, `now` ticking every
-    // second so it updates live while connected. Centred muted small text above the control bar (#899).
+    // second so it updates live while connected. In the sheet's expanded part (#932): hidden until it is swiped up for more.
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(snapshot.startedMs) {
         while (true) {
@@ -480,83 +526,91 @@ private fun CallControls(
         }
     }
     val timerText = uniffi.morpheus_ffi.callTimer(nowMs.toULong(), snapshot.startedMs)
-    // The connection quality (#440) sits with the extra controls behind More (#900): bars, and a tap shows the round-trip delay.
+    // The connection quality (#440) sits in the sheet's expanded part (#932): bars, and a tap shows the round-trip delay.
     var showPing by remember { mutableStateOf(false) }
     var signal by remember { mutableStateOf(uniffi.morpheus_ffi.callConnectionSignal()) }
     LaunchedEffect(snapshot.phase) { while (snapshot.phase == CallPhase.CONNECTED) { signal = uniffi.morpheus_ffi.callConnectionSignal(); delay(1000) } }
-    var moreOpen by remember { mutableStateOf(false) }
     // One control bar (#899): the Material 3 expressive connected group (like the action buttons above the notifications) and,
     // at its end, the hang-up as a pill of the same height and ends, so the two read as one balanced row. A segment keeps its
-    // 48 dp target: where the row would squeeze them below that, Share screen (then Camera) moves into More.
+    // 48 dp target: where the row would squeeze them below that, Share screen (then Camera) waits in the expanded part.
     val sharing = snapshot.people.any { it.me && it.screen }
     val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
     val reserved = 8.dp * 2 + 8.dp + HangUpWidth + 8.dp // the row's padding, the gap, the pill, the group's own padding
     var dockShare = snapshot.canShareScreen
     var dockCamera = snapshot.canSendVideo
-    fun segments() = 4 + (if (dockShare) 1 else 0) + (if (dockCamera) 1 else 0) // mute, deafen, speaker, more
+    fun segments() = 3 + (if (dockShare) 1 else 0) + (if (dockCamera) 1 else 0) // mute, deafen, speaker
     if ((width - reserved) / segments() < Size.target) dockShare = false
     if ((width - reserved) / segments() < Size.target) dockCamera = false
 
     // (A call that failed keeps its controls, the hang-up included: the reason is shown above, and the red end-call
     // control ends it where it always is, whether the join never got a handle or the call failed after (#843).)
 
-    SurfaceColumn(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = Radius.lg, topEnd = Radius.lg))
-            .testTag("call-dock"),
-        color = MaterialTheme.colorScheme.background,
-        fill = false,
-    ) {
-        // The call's duration sits above the controls, so the bar is the last thing on the screen (#899).
-        Text(
-            timerText.orEmpty(),
-            Modifier.fillMaxWidth().padding(top = 8.dp).testTag("call-vc-timer"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center,
-        )
-        run {
+    Column(Modifier.fillMaxWidth().testTag("call-dock")) {
+        // The sheet's peek (#932): the top row, always on screen at the foot of the call.
+        Row(
+            Modifier.fillMaxWidth().testTag("call-controls-peek").padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ConnectedGroup(Modifier.weight(1f)) {
+                ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted, Modifier.weight(1f)) { calls.toggleMute() }
+                ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened, Modifier.weight(1f)) { calls.toggleDeafen() }
+                if (dockCamera) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera, Modifier.weight(1f)) { calls.toggleCamera() }
+                if (dockShare) ControlSegment(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", sharing, Modifier.weight(1f)) { calls.toggleScreenShare() }
+                ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, Modifier.weight(1f), openOutput)
+            }
+            HangUpPill(Modifier.width(HangUpWidth)) { calls.hangUp() }
+        }
+        // #932: what a swipe up on the sheet's handle reveals: the call's duration and the rest of the controls (they were
+        // behind #900's More button, which is gone).
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            Text(
+                timerText.orEmpty(),
+                Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("call-vc-timer"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+            )
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ConnectedGroup(Modifier.weight(1f)) {
-                    ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted, Modifier.weight(1f)) { calls.toggleMute() }
-                    ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened, Modifier.weight(1f)) { calls.toggleDeafen() }
-                    if (dockCamera) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera, Modifier.weight(1f)) { calls.toggleCamera() }
-                    if (dockShare) ControlSegment(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", sharing, Modifier.weight(1f)) { calls.toggleScreenShare() }
-                    Box(Modifier.weight(1f)) {
-                        ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, Modifier.fillMaxWidth(), openOutput)
-                        if (outputOpen) OutputMenu(calls, closeOutput)
-                    }
-                    ActionSegment(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "call-more", Modifier.weight(1f)) { moreOpen = true }
+                LargeAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", Modifier.weight(1f)) { collapse(); onChat() }
+                if (snapshot.phase == CallPhase.CONNECTED) {
+                    LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", Modifier.weight(1f)) { collapse(); openInvite() }
                 }
-                HangUpPill(Modifier.width(HangUpWidth)) { calls.hangUp() }
+                LargeAction(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", Modifier.weight(1f)) { collapse(); openSettings() }
+            }
+            if (snapshot.canSendVideo || snapshot.canShareScreen) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // A narrow window moves them here from the bar (#899); on a wide one they are in the peek already.
+                    if (snapshot.canSendVideo && !dockCamera) LargeAction(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", Modifier.weight(1f)) { collapse(); calls.toggleCamera() }
+                    if (snapshot.canShareScreen && !dockShare) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", Modifier.weight(1f)) { collapse(); calls.toggleScreenShare() }
+                }
+            }
+            if (snapshot.camera && calls.canFlipCamera) {
+                LargeAction(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { collapse(); calls.flipCamera() }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = Size.target),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SignalBars(signal, { showPing = !showPing })
+                Text(t("Connection"), Modifier.padding(start = 8.dp).weight(1f), style = MaterialTheme.typography.bodyLarge)
+                if (showPing && signal.quality != "unknown") {
+                    Text(signal.tooltip, Modifier.testTag("call-signal-detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }
 
-    // #900: the rest of the controls come up from More as a Material 3 modal bottom sheet.
-    if (moreOpen) {
-        MoreControlsSheet(
-            snapshot = snapshot,
-            signal = signal,
-            showPing = showPing,
-            onSignal = { showPing = !showPing },
-            flipCamera = snapshot.camera && calls.canFlipCamera,
-            onFlipCamera = { calls.flipCamera(); moreOpen = false },
-            onChat = { moreOpen = false; onChat() },
-            onInvite = { moreOpen = false; openInvite() },
-            onSettings = { moreOpen = false; openSettings() },
-            share = if (snapshot.canShareScreen && !dockShare) ({ moreOpen = false; calls.toggleScreenShare() }) else null,
-            sharing = sharing,
-            camera = if (snapshot.canSendVideo && !dockCamera) ({ moreOpen = false; calls.toggleCamera() }) else null,
-            cameraOn = snapshot.camera,
-            onClose = { moreOpen = false },
-        )
-    }
+    // #932: where the call's sound goes is its own modal bottom sheet, the outputs as radio rows.
+    if (outputOpen) OutputSheet(calls, closeOutput)
 }
 
 /** The corner a segment's press morphs to and back from (#899): Material 3 expressive springs the shape rather than tweening it. */
@@ -599,23 +653,11 @@ private fun ControlSegment(@androidx.annotation.DrawableRes icon: Int, descripti
     ) { GlyphIcon(icon) }
 }
 
-/** A segment that acts at once rather than toggling (More): the group's transparent fill, the same press morph (#899). */
-@Composable
-private fun ActionSegment(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val pressed by press.collectIsPressedAsState()
-    val corner by androidx.compose.animation.core.animateDpAsState(if (pressed) Radius.md else Radius.pill, SegmentMorph, label = "segment")
-    androidx.compose.material3.FilledIconButton(
-        { onClick() },
-        modifier.height(48.dp).semantics { contentDescription = description }.testTag(tag),
-        interactionSource = press,
-        shape = RoundedCornerShape(corner),
-        colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface),
-    ) { GlyphIcon(icon) }
-}
-
 /** The hang-up's width: a short pill at the end of the control bar, the same 56 dp height as the group (#899). */
 private val HangUpWidth = 72.dp
+
+/** #932: the peek of the call's control sheet: its drag handle (48 dp) and the row of the main controls (56 dp + its 8 dp paddings). */
+private val CallPeek = 120.dp
 
 /** The end of the call (#899): a danger-coloured pill at the end of the control bar (not full width: that was easy to press by accident), its on-colour from the scheme's error pair. */
 @Composable
@@ -628,84 +670,6 @@ private fun HangUpPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
     ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call_end, size = 28.dp) }
 }
 
-/**
- * The extra call controls (#900): a Material 3 modal bottom sheet, its drag handle above the large actions (chat,
- * invite, settings, flip camera) and the connection quality. A swipe down on it (or Back, or a tap on the scrim) closes
- * it, and the call goes on.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun MoreControlsSheet(
-    snapshot: CallSnapshot,
-    signal: uniffi.morpheus_ffi.ConnectionSignal,
-    showPing: Boolean,
-    onSignal: () -> Unit,
-    flipCamera: Boolean,
-    onFlipCamera: () -> Unit,
-    onChat: () -> Unit,
-    onInvite: () -> Unit,
-    onSettings: () -> Unit,
-    onClose: () -> Unit,
-    // The controls a narrow window moves here from the bar (#899): null when they are on the bar.
-    share: (() -> Unit)? = null,
-    sharing: Boolean = false,
-    camera: (() -> Unit)? = null,
-    cameraOn: Boolean = false,
-) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = state,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        dragHandle = null,
-    ) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag("call-more-sheet")) {
-            Column(Modifier.fillMaxWidth().testTag("call-more-sheet-handle"), horizontalAlignment = Alignment.CenterHorizontally) {
-                androidx.compose.material3.BottomSheetDefaults.DragHandle()
-            }
-            Text(
-                t("More"),
-                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-            )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LargeAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", Modifier.weight(1f), onChat)
-                if (snapshot.phase == CallPhase.CONNECTED) {
-                    LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", Modifier.weight(1f), onInvite)
-                }
-                LargeAction(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", Modifier.weight(1f), onSettings)
-            }
-            if (share != null || camera != null) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (camera != null) LargeAction(if (cameraOn) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", Modifier.weight(1f), camera)
-                    if (share != null) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", Modifier.weight(1f), share)
-                }
-            }
-            if (flipCamera) {
-                LargeAction(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), onFlipCamera)
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = Size.target),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SignalBars(signal, onSignal)
-                Text(t("Connection"), Modifier.padding(start = 8.dp).weight(1f), style = MaterialTheme.typography.bodyLarge)
-                if (showPing && signal.quality != "unknown") {
-                    Text(signal.tooltip, Modifier.testTag("call-signal-detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-    }
-}
 
 /** A large action in the More sheet (#900): a Material 3 filled tonal pill with its icon over its label. */
 @Composable
@@ -794,9 +758,13 @@ private fun ColumnScope.CallSettings(calls: CallModel, close: () -> Unit) {
     }
 }
 
-/** Where the call's sound goes (#496, #561): a compact menu anchored to the speaker button, an icon on each output (loudspeaker, earpiece, headphones, Bluetooth, USB), the current one checked; a headset coming or going updates the list. */
+/**
+ * Where the call's sound goes (#496, #561, #932): its own modal Material 3 bottom sheet, the outputs as radio list items (an
+ * icon on each, the current one chosen); a headset coming or going updates the list. A pick moves the sound and closes it.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun OutputMenu(calls: CallModel, close: () -> Unit) {
+private fun OutputSheet(calls: CallModel, close: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -808,16 +776,26 @@ private fun OutputMenu(calls: CallModel, close: () -> Unit) {
         audio.registerAudioDeviceCallback(watch, null)
         onDispose { audio.unregisterAudioDeviceCallback(watch) }
     }
-    androidx.compose.material3.DropdownMenu(true, close, Modifier.testTag("output-panel")) {
-        tick
-        for (route in calls.routes()) {
-            androidx.compose.material3.DropdownMenuItem(
-                { Text(route.label, style = MaterialTheme.typography.bodyLarge) },
-                { calls.chooseRoute(route.key); tick++; close() },
-                Modifier.semantics { stateDescription = if (route.on) "On" else "Off" }.testTag("route-${route.key}"),
-                leadingIcon = { GlyphIcon(routeIcon(route.kind), Modifier.testTag("route-icon-${route.key}"), size = 20.dp) },
-                trailingIcon = if (route.on) ({ GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, size = 20.dp, tint = MaterialTheme.colorScheme.primary) }) else null,
+    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag("output-panel")) {
+            Text(
+                t("Sound output"),
+                Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
             )
+            tick
+            for (route in calls.routes()) {
+                ListItem(
+                    headlineContent = { Text(route.label, style = MaterialTheme.typography.bodyLarge) },
+                    leadingContent = { GlyphIcon(routeIcon(route.kind), Modifier.testTag("route-icon-${route.key}"), size = 24.dp) },
+                    trailingContent = { androidx.compose.material3.RadioButton(selected = route.on, onClick = null) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(route.on, role = Role.RadioButton) { calls.chooseRoute(route.key); tick++; close() }
+                        .testTag("route-${route.key}"),
+                )
+            }
         }
     }
 }

@@ -244,6 +244,8 @@ object Radius {
     val card = 12.dp
     val lg = 16.dp
     val sheet = 24.dp
+    /** The M3 large sheet's top corners (#932: the call's control sheet is a standard bottom sheet, 28 dp at its top). */
+    val sheetTop = 28.dp
     val pill = 28.dp
 }
 

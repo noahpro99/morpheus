@@ -1104,13 +1104,13 @@ fn composable_body(src: &str, name: &str) -> String {
     rest[..end].to_string()
 }
 
-/// #690/#899: the voice-call duration timer shows above the dock's control bar, which ends with the hang-up in the same row, so the
-/// bottom of the call reads as one balanced bar. The timer formats with
-/// `uniffi.morpheus_ffi.callTimer(now, snapshot.startedMs)`, ticks every second, is centred muted small text, tagged `call-vc-timer`.
-/// A window too narrow for 48 dp segments moves Share screen (then Camera) into More. #900: the rest of the controls come up from More
-/// as a Material 3 modal bottom sheet, not an expanding dock.
+/// #690/#899/#932: the call's controls are a persistent Material 3 standard bottom sheet whose peek is the top row of buttons (the
+/// connected group with the hang-up a pill at its end, one balanced row), and whose expanded part holds the voice-call duration
+/// timer and the rest of the controls (chat, invite, settings, the camera's flip, the folded Share screen and Camera), with no More
+/// button. The timer formats with `uniffi.morpheus_ffi.callTimer(now, snapshot.startedMs)`, ticks every second, is centred muted
+/// small text, tagged `call-vc-timer`.
 #[test]
-fn call_controls_show_vc_timer_above_the_bar_with_the_hang_up_at_its_end_and_more_opens_a_sheet() {
+fn call_controls_live_in_a_persistent_sheet_with_the_timer_in_its_expanded_part() {
     let call = kotlin_source("ui/CallScreen.kt");
 
     // The bottom call controls are `CallControls`.
@@ -1134,30 +1134,69 @@ fn call_controls_show_vc_timer_above_the_bar_with_the_hang_up_at_its_end_and_mor
     assert!(body.contains("MaterialTheme.typography.labelMedium"), "timer uses labelMedium style (#690): {body}");
     assert!(body.contains("TextAlign.Center") || body.contains("contentAlignment = Alignment.Center") || body.contains("textAlign = androidx.compose.ui.text.style.TextAlign.Center"), "timer is centred (#690): {body}");
 
-    // ...above the dock's connected button group (#899 follow-up), always visible: there is no expanding dock any more.
+    // #932: the peek is the top row of buttons, the group taking the rest of its width with the hang-up a pill at its end.
+    let peek_at = body.find("testTag(\"call-controls-peek\")").expect("the sheet's peek row");
     let buttons_at = body.find("ConnectedGroup").expect("the dock's connected group");
-    let timer_at = body.find("call-vc-timer").expect("timer tag");
-    assert!(timer_at < buttons_at, "timer sits above the dock's control bar (#899): {body}");
-    // The hang-up is a pill at the end of that same row, the group taking the rest of its width.
+    assert!(peek_at < buttons_at, "the top row is the part of the sheet that is always on screen (#932): {body}");
     assert!(body.contains("ConnectedGroup(Modifier.weight(1f))"), "the group takes the row's rest (#899): {body}");
     assert!(body.contains("HangUpPill(Modifier.width(HangUpWidth))"), "the hang-up is a pill at the end of the bar (#899): {body}");
-    // A segment keeps its 48 dp target: Share screen (then Camera) move into More rather than squeeze the bar (#899).
-    assert!(body.contains("if ((width - reserved) / segments() < Size.target) dockShare = false"), "Share screen folds into More when the bar is too narrow (#899): {body}");
-    assert!(body.contains("if ((width - reserved) / segments() < Size.target) dockCamera = false"), "Camera folds into More when the bar is still too narrow (#899): {body}");
-    assert!(body.contains("share = if (snapshot.canShareScreen && !dockShare)"), "More offers the folded Share screen (#899): {body}");
-    assert!(body.contains("camera = if (snapshot.canSendVideo && !dockCamera)"), "More offers the folded Camera (#899): {body}");
+    // A segment keeps its 48 dp target: Share screen (then Camera) wait in the expanded part rather than squeeze the row (#899).
+    assert!(body.contains("if ((width - reserved) / segments() < Size.target) dockShare = false"), "Share screen moves off the row when it is too narrow (#899): {body}");
+    assert!(body.contains("if ((width - reserved) / segments() < Size.target) dockCamera = false"), "Camera moves off the row when it is still too narrow (#899): {body}");
+    assert!(body.contains("if (snapshot.canShareScreen && !dockShare)"), "the expanded part offers the folded Share screen (#899): {body}");
+    assert!(body.contains("if (snapshot.canSendVideo && !dockCamera)"), "the expanded part offers the folded Camera (#899): {body}");
     assert!(!body.contains("expandAnim"), "the dock no longer swipes open (#900): {body}");
 
-    // #900: More opens the extra controls as the shared Material 3 modal bottom sheet (its drag handle and actions tagged).
-    assert!(body.contains("moreOpen"), "More opens a sheet (#900): {body}");
-    assert!(body.contains("MoreControlsSheet("), "the extra controls are the MoreControlsSheet (#900): {body}");
-    let sheet = composable_body(&call, "MoreControlsSheet");
-    assert!(sheet.contains("ModalBottomSheet("), "the extra controls are a Material 3 modal bottom sheet (#900): {sheet}");
-    assert!(sheet.contains("testTag(\"call-more-sheet\")"), "the sheet is tagged call-more-sheet (#900): {sheet}");
-    assert!(sheet.contains("testTag(\"call-more-sheet-handle\")"), "the sheet has a drag handle (#900): {sheet}");
+    // #932: the timer lives in the sheet's expanded part, below the peek, not above the top row.
+    let timer_at = body.find("call-vc-timer").expect("timer tag");
+    assert!(peek_at < timer_at, "timer sits below the sheet's peek, in its expanded part (#932): {body}");
+    // ...and so does the rest of the controls (chat, invite, settings, the camera's flip), with no More button at all.
     for tag in ["call-chat", "call-invite-button", "call-settings", "call-camera-flip"] {
-        assert!(sheet.contains(&format!("testTag(\"{tag}\")")) || sheet.contains(&format!("\"{tag}\"")), "the sheet keeps the {tag} action (#900): {sheet}");
+        let at = body.find(&format!("\"{tag}\"")).unwrap_or_else(|| panic!("the sheet keeps the {tag} action (#932): {body}"));
+        assert!(timer_at < at || peek_at < at, "{tag} is in the expanded part (#932): {body}");
     }
+    assert!(!body.contains("call-more"), "there is no More button any more (#932): {body}");
+    assert!(!body.contains("moreOpen"), "nothing is hidden behind More any more (#932): {body}");
+    assert!(!call.contains("MoreControlsSheet("), "the modal More sheet is gone (#932)");
+
+    // #932: the controls are a persistent Material 3 standard bottom sheet: a peek that is always shown, a drag handle above it,
+    // and it never hides (skipHiddenState), so a swipe down only returns it to the peek; its content scrolls like a sheet's.
+    let panel = composable_body(&call, "CallPanel");
+    assert!(panel.contains("BottomSheetScaffold("), "the controls are a Material 3 standard bottom sheet, not a modal one (#932): {panel}");
+    assert!(panel.contains("rememberStandardBottomSheetState("), "the sheet is a standard sheet's state (#932): {panel}");
+    assert!(panel.contains("skipHiddenState = true"), "the sheet never hides: a swipe down settles on its peek (#932): {panel}");
+    assert!(panel.contains("sheetPeekHeight = CallPeek"), "the peek shows the top row of buttons (#932): {panel}");
+    assert!(panel.contains("testTag(\"call-controls-sheet-handle\")"), "the sheet has a drag handle to swipe it up (#932): {panel}");
+    assert!(panel.contains("Modifier.testTag(\"call-controls-sheet-handle\")"), "the drag handle is tagged (#932): {panel}");
+    assert!(panel.contains("BottomSheetDefaults.DragHandle("), "the handle is Material 3's own pill (#932): {panel}");
+    assert!(!panel.contains("fillMaxWidth().testTag(\"call-controls-sheet-handle\")"), "the handle is not stretched across the sheet by a fillMaxWidth: its own 32 dp Surface stays a pill, centred by the scaffold (#932): {panel}");
+    assert!(panel.contains(".verticalScroll("), "the sheet's content scrolls when it is taller than the screen (#932): {panel}");
+    // (User, 2026-12-15) it must LOOK like an M3 bottom sheet barely open: its own surface, the 28 dp rounded top corners, no line.
+    assert!(panel.contains("sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow"), "the sheet has M3's own surface, a shade off the call's backdrop (#932): {panel}");
+    assert!(panel.contains("sheetShape = RoundedCornerShape(topStart = Radius.sheetTop, topEnd = Radius.sheetTop)"), "the sheet's top corners are the M3 large sheet's 28 dp (#932): {panel}");
+    assert!(panel.contains("Radius.sheetTop"), "the top corners are the named 28 dp M3 large sheet radius (#932): {panel}");
+    assert!(kotlin_source("ui/Theme.kt").contains("val sheetTop = 28.dp"), "28 dp is the M3 large sheet's top corner (#932)");
+    assert!(!panel.contains("HorizontalDivider") && !panel.contains("Divider("), "no divider line across the sheet (#932): {panel}");
+    assert!(body.contains("call-controls-peek"), "the sheet's peek row is tagged (#932): {body}");
+    // Back (Escape) collapses the expanded sheet before it leaves the call.
+    assert!(panel.contains("BackHandler(enabled = sheet.currentValue == androidx.compose.material3.SheetValue.Expanded)"), "back collapses the expanded sheet first (#932): {panel}");
+    assert!(panel.contains("sheet.partialExpand()"), "back returns the sheet to its peek (#932): {panel}");
+}
+
+/// #932: the audio output switcher is its own modal Material 3 bottom sheet, the outputs as radio list items (one chosen), not a
+/// compact menu at the speaker button or a dialog.
+#[test]
+fn the_output_switcher_is_a_modal_bottom_sheet_of_radio_rows() {
+    let call = kotlin_source("ui/CallScreen.kt");
+    let sheet = composable_body(&call, "OutputSheet");
+    assert!(sheet.contains("ModalBottomSheet("), "the outputs are a Material 3 bottom sheet (#932): {sheet}");
+    assert!(sheet.contains("testTag(\"output-panel\")"), "the sheet is tagged output-panel (#932): {sheet}");
+    assert!(sheet.contains("ListItem("), "each output is a list item (#932): {sheet}");
+    assert!(sheet.contains(".selectable(route.on, role = Role.RadioButton)"), "the outputs are radio rows with one chosen (#932): {sheet}");
+    assert!(sheet.contains("RadioButton(selected = route.on"), "a radio button says which output is the chosen one (#932): {sheet}");
+    assert!(sheet.contains("testTag(\"route-${route.key}\")"), "each output row keeps its route tag (#932): {sheet}");
+    assert!(sheet.contains("testTag(\"route-icon-${route.key}\")"), "each output keeps its icon (#932): {sheet}");
+    assert!(!call.contains("DropdownMenu("), "the compact menu at the speaker button is gone (#932)");
 }
 
 /// #691: a fast swipe down on the call screen dismisses at once. The release velocity is real tracked velocity over a short
