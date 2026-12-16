@@ -292,6 +292,9 @@ private fun RootContent(model: AppModel) {
             rings.lastOrNull()?.takeIf { screen is Screen.SignedIn }?.let { ring ->
                 Box(Modifier.align(Alignment.TopCenter).statusBarsPadding()) { RingCard(ring, { model.answerRing(ring) }, { model.declineRing(ring) }) }
             }
+            // The first-run setup (#934), over everything once signed in (Settings too, when reopened from Help).
+            val onboarding by model.onboarding.collectAsState()
+            if (screen is Screen.SignedIn && onboarding != null) OnboardingScreen(model)
         }
         } }
     }

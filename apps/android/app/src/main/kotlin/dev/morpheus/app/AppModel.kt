@@ -399,6 +399,74 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     val settingsSearchOpen: StateFlow<Boolean> = _settingsSearch.asStateFlow()
     fun openSettingsSearch() { _settingsSearch.value = true }
     fun closeSettingsSearch() { _settingsSearch.value = false }
+
+    // ---- first-run setup (#934) ------------------------------------------------------------
+    // A device that has never been set up shows a short flow after its first sign-in: the theme, the layout,
+    // your profile, notifications. The steps and the "seen" mark are Rust's (`view_model::onboarding`), shared
+    // with the desktop; this draws them with the Settings rows. Reopening it from Settings > Help shows the
+    // same overlay over Settings, not over the lists.
+
+    private val _onboarding = MutableStateFlow<uniffi.morpheus_ffi.OnboardingStep?>(null)
+
+    /** The setup step on screen, or null when the flow is closed. */
+    val onboarding: StateFlow<uniffi.morpheus_ffi.OnboardingStep?> = _onboarding.asStateFlow()
+
+    /** Whether the flow was opened from Settings > Help (it closes back onto Settings). */
+    @Volatile var onboardingReopened = false
+        private set
+
+    /** Shows the flow after this sign-in when this device has never seen it. */
+    fun maybeOpenOnboarding() {
+        if (_onboarding.value != null) return
+        if (morpheus.onboardingDue()) _onboarding.value = uniffi.morpheus_ffi.OnboardingStep.THEME
+    }
+
+    /** Settings > Help: show the flow again from the first step. */
+    fun openOnboarding() {
+        onboardingReopened = true
+        _onboarding.value = uniffi.morpheus_ffi.OnboardingStep.THEME
+    }
+
+    /** The step on screen, if the flow is up. */
+    fun onboardingStep(): uniffi.morpheus_ffi.OnboardingStep? = _onboarding.value
+
+    /** Next: the following step, or the end of the flow after the last one. */
+    fun onboardingNext() {
+        val step = _onboarding.value ?: return
+        val next = step.next(morpheus.onboardingSteps())
+        if (next == null) finishOnboarding() else _onboarding.value = next
+    }
+
+    /** Back: the step before this one; nothing on the first. */
+    fun onboardingBack() {
+        val step = _onboarding.value ?: return
+        _onboarding.value = step.previous(morpheus.onboardingSteps())
+    }
+
+    /** Skip / Set up later / Done: keep what was picked and land on the lists (or on Settings when reopened). */
+    fun finishOnboarding() {
+        if (_onboarding.value == null) return
+        markOnboardingSeen()
+        _onboarding.value = null
+        onboardingReopened = false
+    }
+
+    /** The setup is done on this device, whatever is on screen (also the e2e harness's way past it). */
+    fun markOnboardingSeen() {
+        try { morpheus.markOnboardingSeen() } catch (_: Exception) {}
+        _onboarding.value = null
+        onboardingReopened = false
+    }
+
+    private fun uniffi.morpheus_ffi.OnboardingStep.previous(steps: List<uniffi.morpheus_ffi.OnboardingStep>): uniffi.morpheus_ffi.OnboardingStep? {
+        val at = steps.indexOf(this)
+        return if (at > 0) steps[at - 1] else null
+    }
+
+    private fun uniffi.morpheus_ffi.OnboardingStep.next(steps: List<uniffi.morpheus_ffi.OnboardingStep>): uniffi.morpheus_ffi.OnboardingStep? {
+        val at = steps.indexOf(this)
+        return if (at >= 0 && at + 1 < steps.size) steps[at + 1] else null
+    }
     fun settingsSearch(query: String): List<uniffi.morpheus_ffi.SwitcherHit> = uniffi.morpheus_ffi.switcherSearchSettings(query)
 
     /** A hit of the Settings search: its page, scrolled to the setting (#626); the search closes, Back is Settings. */
@@ -964,9 +1032,10 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
 
     init {
         AppState.matrixLinks = { openMatrixLink(it) }
+        AppState.skipOnboarding = { markOnboardingSeen() }
         // Feed the active list from the Rust side; a cleared list (#689) stays empty until the new account's data arrives.
         rawSidebarUpstream.onEach { _rawSidebar.value = it }.launchIn(viewModelScope)
-        _screen.onEach { AppState.screen = it.name(); if (it is Screen.SignedIn) { AppState.sessionBack(); loadOwnProfile(); startUpdateChecks(); Streamer.update(morpheus); LeftCalls.me = it.account.userId }; signedInChanged(it) }.launchIn(viewModelScope)
+        _screen.onEach { AppState.screen = it.name(); if (it is Screen.SignedIn) { AppState.sessionBack(); loadOwnProfile(); startUpdateChecks(); Streamer.update(morpheus); LeftCalls.me = it.account.userId; maybeOpenOnboarding() } else _onboarding.value = null; signedInChanged(it) }.launchIn(viewModelScope)
         kotlinx.coroutines.flow.combine(pendingRoom, sidebar) { id, bar -> id to bar }.onEach { (id, bar) ->
             val room = bar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == id }
             if (room != null) {
@@ -1275,6 +1344,14 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         // screen is there while the server is told.
         forgetRoomModels()
         _newOpen.value = false
+        // A signed-out app starts on the lists when someone signs in again: none of the pushed screens stay over them (#934).
+        _settingsSearch.value = false
+        _settingsPage.value = null
+        _bridgesOpen.value = false
+        _settingsOpen.value = false
+        // The next sign-in starts on Servers and its Rooms scope, as a fresh device does.
+        _scopeKey.value = "rooms"
+        _tab.value = Tab.Servers
         _room.value = null
         AppState.room = ""
         _screen.value = Screen.SignedOut
@@ -1422,6 +1499,10 @@ object AppState {
 
     /** The debug bridge hides the push-setup card (an emulator has no push app, so it always sits under the status bar): tests of what the top of the screen draws. */
     val pushSetupHidden = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** The setup flow is skipped for a test that only wanted a signed-in app (#934): mark it seen and close it. */
+    @Volatile
+    var skipOnboarding: (() -> Unit)? = null
 
     /** The idle peek toward the DMs (#898) may run: the tests that measure the lists turn it off, since it moves them after a still wait. */
     val idlePeek = kotlinx.coroutines.flow.MutableStateFlow(true)

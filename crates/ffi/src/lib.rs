@@ -39,6 +39,7 @@ mod mentions;
 mod mod_view;
 mod menus;
 mod nicknames;
+mod onboarding;
 mod profiles;
 mod people;
 mod push;
@@ -73,6 +74,7 @@ pub use calls::{CallCard, CallHandle, CallListener, CallListing, CallPerson, Cal
 pub use error::FfiError;
 pub use composer::{CustomEmojiItem, CustomEmojiSection, EmojiSection, SuggestionItem, SuggestionKind, emoji_sections};
 pub use media::MediaHandle;
+pub use onboarding::OnboardingStep;
 pub use settings::{Appearance, LanguageChoice, MaterialItem, NotifyDefaults, PaletteItem, SettingHit, SettingsGroup, ThemeChoice, search_settings, settings_groups};
 pub use room_info::{PreviewCard, PreviewSettings, HitItem, MemberItem, MemberRow, ProfileCard, TypingListener};
 pub use people::{RailRowItem, DirectoryItem, DirectoryPage, FriendItem, InviteItem};

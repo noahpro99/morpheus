@@ -76,6 +76,9 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
             }
         }
     }
+    ListRow(t("Set up your app again"), "help-onboarding", supporting = t("Theme, layout, profile and notifications, as when you first signed in"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_palette) }) {
+        app.openOnboarding()
+    }
     ListRow(t("Report a bug"), "help-report-bug", supporting = t("Opens a report with the diagnostics below filled in"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_bug_report) }) {
         app.reportBug(osName, deviceName) { openPage(it) }
     }

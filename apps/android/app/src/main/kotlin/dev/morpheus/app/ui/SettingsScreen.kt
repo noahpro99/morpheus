@@ -109,7 +109,6 @@ private fun SettingsContent(app: AppModel) {
 private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: String) {
     val language by app.language.collectAsState()
     val look by app.appearance.collectAsState()
-    val bubbles by app.chatBubbles.collectAsState()
     val t: (String) -> String = remember(language) { { app.t(it) } }
     var problem by remember { mutableStateOf<String?>(null) }
 
@@ -161,32 +160,9 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             ToggleRow(t("24-hour time"), clock24, "clock-24-hour") { _ ->
                 attempt { app.morpheus.setClock24Hour(!clock24); clock24 = app.morpheus.clock24Hour(); dev.morpheus.app.ui.Words.changed() }
             }
-            // Chat bubbles (#894): the shared setting, off by default; the timeline reads it as soon as it changes.
-            ToggleRow(
-                t("Chat bubbles"), bubbles, "chat-bubbles",
-                supporting = t("Messages sit in bubbles, yours on the right and everyone else's on the left."),
-            ) { on ->
-                attempt { app.setChatBubbles(on) }
-            }
             }
 
-            val zoom by app.uiZoom.collectAsState()
-            SettingsGroup(t("Zoom"), "zoom") {
-            ListRow(zoom.label, "zoom-value", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_open_in_full) }, trailing = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    IconAction(dev.morpheus.app.R.drawable.ic_ms_remove, t("Zoom out"), "zoom-out", { app.stepZoom(-1) })
-                    IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Zoom in"), "zoom-in", { app.stepZoom(1) })
-                }
-            })
-            ListRow(t("Reset"), "zoom-reset", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }, onClick = { app.stepZoom(0) })
-            }
-
-            SettingsGroup(t("Layout"), "layout") {
-            val leftRail by app.leftRail.collectAsState()
-            ToggleRow(t("Left rail and top-down lists"), leftRail, "left-rail") { _ ->
-                attempt { app.setLeftRail(!leftRail) }
-            }
-            }
+            LayoutSettings(app, t, ::attempt)
 
             ThemeSettings(app, t, look, ::attempt)
             }
@@ -197,8 +173,6 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             // defaults for rooms and DMs. Those two need the homeserver (#914): they are a request, so they arrive a moment
             // after the page opens, and they sit at the bottom-first page's far end, where new rows go off-screen above the
             // viewport, behind grey rows of the choices' exact size from the first frame: no row already drawn ever moves.
-            var device by remember { mutableStateOf(app.morpheus.notifyDevice()) }
-            val context = androidx.compose.ui.platform.LocalContext.current
             var previews by remember { mutableStateOf(app.morpheus.previewSettings()) }
             var defaults by remember { mutableStateOf<NotifyDefaults?>(null) }
             LaunchedEffect(Unit) {
@@ -245,26 +219,7 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
             }
             }
 
-            SettingsGroup(t("What a notification shows"), "notify-content") {
-            for (choice in remember { app.morpheus.notifyContentChoices() }) {
-                ChoiceRow(choice.label, device.content == choice.key, "notify-content-${choice.key}") {
-                    attempt { app.morpheus.setNotifyContent(choice.key); device = app.morpheus.notifyDevice() }
-                }
-            }
-            }
-
-            SettingsGroup(t("Notifications"), "notifications") {
-            ToggleRow(t("Notifications on this device"), device.enabled, "notify-device") { _ ->
-                attempt { app.morpheus.setNotifyEnabled(!device.enabled); device = app.morpheus.notifyDevice() }
-            }
-            ToggleRow(t("Message sounds"), device.sounds, "notify-sounds") { _ ->
-                attempt { app.morpheus.setNotifySounds(!device.sounds); device = app.morpheus.notifyDevice() }
-            }
-            // The system's own page for this app's notification channels (their sound, importance and lock-screen look).
-            ListRow(t("System notification settings"), "notify-system", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_settings) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = {
-                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-            })
-            }
+            NotificationSettings(app, t, ::attempt)
             }
 
             if (page == "VoiceVideo") {
@@ -288,6 +243,70 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
 }
 
 private fun argb(v: UInt) = opaqueColour(v)
+
+/**
+ * Appearance's layout rows, together so the first-run setup (#934) shows exactly what Settings > Appearance
+ * shows (#894 chat bubbles, #542 zoom, #655 the rail): the same groups, rows and tags, no second implementation.
+ */
+@Composable
+fun LayoutSettings(app: AppModel, t: (String) -> String, attempt: (() -> Unit) -> Unit) {
+    val bubbles by app.chatBubbles.collectAsState()
+    SettingsGroup(t("Chat bubbles"), "bubbles") {
+        // Chat bubbles (#894): the shared setting, off by default; the timeline reads it as soon as it changes.
+        ToggleRow(
+            t("Chat bubbles"), bubbles, "chat-bubbles",
+            supporting = t("Messages sit in bubbles, yours on the right and everyone else's on the left."),
+        ) { on ->
+            attempt { app.setChatBubbles(on) }
+        }
+    }
+    val zoom by app.uiZoom.collectAsState()
+    SettingsGroup(t("Zoom"), "zoom") {
+        ListRow(zoom.label, "zoom-value", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_open_in_full) }, trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                IconAction(dev.morpheus.app.R.drawable.ic_ms_remove, t("Zoom out"), "zoom-out", { app.stepZoom(-1) })
+                IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Zoom in"), "zoom-in", { app.stepZoom(1) })
+            }
+        })
+        ListRow(t("Reset"), "zoom-reset", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }, onClick = { app.stepZoom(0) })
+    }
+    SettingsGroup(t("Layout"), "layout") {
+        val leftRail by app.leftRail.collectAsState()
+        ToggleRow(t("Left rail and top-down lists"), leftRail, "left-rail") { _ ->
+            attempt { app.setLeftRail(!leftRail) }
+        }
+    }
+}
+
+/**
+ * Notifications' device rows, together so the first-run setup (#934) shows exactly the rows Settings > Notifications
+ * shows (#449, #914): what a notification may show, and this device's own notifications and sounds.
+ */
+@Composable
+fun NotificationSettings(app: AppModel, t: (String) -> String, attempt: (() -> Unit) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var device by remember { mutableStateOf(app.morpheus.notifyDevice()) }
+    SettingsGroup(t("What a notification shows"), "notify-content") {
+        for (choice in remember { app.morpheus.notifyContentChoices() }) {
+            ChoiceRow(choice.label, device.content == choice.key, "notify-content-${choice.key}") {
+                attempt { app.morpheus.setNotifyContent(choice.key); device = app.morpheus.notifyDevice() }
+            }
+        }
+    }
+    SettingsGroup(t("Notifications"), "notifications") {
+        ToggleRow(t("Notifications on this device"), device.enabled, "notify-device") { _ ->
+            attempt { app.morpheus.setNotifyEnabled(!device.enabled); device = app.morpheus.notifyDevice() }
+        }
+        ToggleRow(t("Message sounds"), device.sounds, "notify-sounds") { _ ->
+            attempt { app.morpheus.setNotifySounds(!device.sounds); device = app.morpheus.notifyDevice() }
+        }
+        // The system's own page for this app's notification channels (their sound, importance and lock-screen look).
+        ListRow(t("System notification settings"), "notify-system", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_settings) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = {
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        })
+    }
+}
+
 
 /**
  * A choice row before its words are known (#914): a real [androidx.compose.material3.ListItem] in the group's colours, so it
