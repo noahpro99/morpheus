@@ -305,9 +305,6 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // (#766). It never floats over the messages.
             var barsTop by remember { mutableFloatStateOf(Float.NaN) }
             var barsHeight by remember { mutableFloatStateOf(0f) }
-            // The height of the typing line's own slot (see below): it is laid out whether or not someone types, so the
-            // timeline always leaves its room and the line appearing or going moves nothing (#921).
-            var typingSlotPx by remember { mutableFloatStateOf(0f) }
             val roomDensity = androidx.compose.ui.platform.LocalDensity.current
             // The room the bars take, known before they are laid out: one is a line of text beside a 48 dp button (#766) plus the
             // 8 dp gap it keeps under it to the field (#915). Taking it on the very frame a bar appears keeps the newest message
@@ -320,16 +317,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // first layout has measured both — or, on the frame before that, where it rested the last time this room was drawn
             // (#908). A chat composed again (a peek after a tap, a swipe back in) is drawn from its first frame with its
             // timeline already at rest, so nothing in the pane moves as the pane comes in.
-            // The typing line's slot is always laid out (#921), so it is always part of where the timeline rests: the newest
-            // message can never be drawn under the line, and the line appearing or going changes nothing. It sits above the
-            // bars (the slot has its own 8 dp under it, like the bars have under them).
-            val slotRoomPx = typingSlotPx + with(roomDensity) { Space.sm.toPx() }
-            val barsRoomPx = if (barsOpen) barRoomPx else 0f
-            val topAbove = when {
-                pillTop > 0f && typingSlotPx > 0f -> pillTop - barsRoomPx - slotRoomPx
-                barsOpen && pillTop > 0f -> pillTop - barRoomPx
-                else -> pillTop
-            }
+            val topAbove = if (barsOpen && pillTop > 0f) pillTop - barRoomPx else pillTop
             val gapPx = if (roomBottom > 0f && topAbove > 0f) roomBottom - topAbove else 0f
             val restPx = if (roomBottom > 0f && gapPx > 0f) gapPx else ComposerRest.of(room.id)
             // #908: the room's composer and its own bottom edge are measured now (its first layout set both), so where the
@@ -415,29 +403,31 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 // (The 8 dp above the field is over the timeline, above this column's own top: drawing there is not clipped — nothing
                 // clips the room's content — and it is what puts the field on the same background as a search bar's pill.)
                 if (dockTop <= 0f || pillTop <= 0f) return@drawBehind
-                // The whole composer block — the typing line's reserved slot, a reply or edit strip, the field and the chips —
-                // sits inside the background (#913, #915, #921): its top edge is 8 dp above the topmost of them (the slot).
+                // The whole composer block (a reply or edit strip, the field, the chips) sits inside the background (#913, #915): its top
+                // edge is 8 dp above the topmost of them. Nobody typing adds no room above it (#941).
                 val blockTop = if (topAbove > 0f) topAbove else if (barsTop.isNaN()) pillTop else minOf(pillTop, barsTop)
                 val top = blockTop - dockTop - Space.sm.toPx()
                 drawRect(page, androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, size.height - top))
             }.padding(bottom = inner.calculateBottomPadding())) {
-            // The typing line has a slot of its own above the composer, there whether or not anyone types (#921): the timeline
-            // rests above it, so the line is never drawn over a message, and its appearing or going moves nothing. The slot's
-            // height is the line's own; a transparent non-breaking space keeps it while nobody is typing.
-            Box(Modifier.fillMaxWidth().testTag("typing-slot").onGloballyPositioned { typingSlotPx = it.size.height.toFloat() }) {
+            // The typing line takes no room of its own (#941: a reserved line stacked on the 8 dp above the field made the gap far
+            // too big): it is laid out one pixel high (a node with no size has no place on screen for the tests to read) and drawn
+            // just above the background's top edge, on a small pill of its own, so its appearing or going moves nothing, and nobody
+            // typing leaves exactly the 8 dp (#913).
+            Box(Modifier.fillMaxWidth().testTag("typing-slot").layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+                layout(placeable.width, 1) { placeable.place(0, -placeable.height - Space.sm.roundToPx()) }
+            }) {
                 val typing = typingLine
-                Text(
-                    typing ?: "\u00A0",
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 2.dp)
-                        .then(if (typing != null) Modifier.testTag("typing-line") else Modifier.clearAndSetSemantics {}),
-                    color = if (typing == null) Color.Transparent else MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                )
+                if (typing != null) {
+                    Surface(
+                        Modifier.padding(horizontal = 16.dp),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Text(typing, Modifier.padding(horizontal = 12.dp, vertical = 2.dp).testTag("typing-line"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    }
+                }
             }
-            Spacer(Modifier.height(Space.sm))
             Column(Modifier.fillMaxWidth().onGloballyPositioned {
                 barsTop = if (it.size.height > 0) it.positionInRoot().y else Float.NaN
                 barsHeight = it.size.height.toFloat()
@@ -2257,3 +2247,4 @@ private fun shieldFaceShift(readers: Int): androidx.compose.ui.unit.Dp {
     }
     return shift
 }
+
