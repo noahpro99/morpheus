@@ -228,7 +228,7 @@ fun SkeletonBar(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.
     ) {}
 }
 
-/** One skeleton row, the real row's shape and size: RowHeight tall (a Material 3 one-line list item, #570), its icon centred on the RowIconLine, one line of title (#694, #807). */
+/** One skeleton row (the real one's shape and size): RowHeight tall (a Material 3 one-line list item, #570), its icon centred on the RowIconLine, one line of title (#694, #807). */
 @Composable
 fun SkeletonItem(i: Int, avatars: Boolean, modifier: Modifier = Modifier) {
     Row(Modifier.height(RowHeight).fillMaxWidth().then(modifier), verticalAlignment = Alignment.CenterVertically) {
