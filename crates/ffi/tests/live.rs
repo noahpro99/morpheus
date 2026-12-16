@@ -1506,6 +1506,74 @@ async fn opening_a_room_marked_unread_clears_the_flag_and_an_unflagged_one_sends
     }
 }
 
+/// #929: a channel whose newest event is the person's own (sent from another device) may still have someone else's
+/// messages before it unread. Opening the channel must leave it read: the row loses its count, and a receipt goes
+/// while the list still counts something. It used to be skipped as "my own message is read by me", so the unread
+/// state stayed.
+#[tokio::test]
+async fn a_room_whose_newest_event_is_my_own_does_not_keep_its_unread_count() {
+    let Ok(homeserver) = std::env::var("MORPHEUS_TEST_HOMESERVER") else {
+        return;
+    };
+    use matrix_sdk::ruma::events::room::message::RoomMessageEventContent;
+    let (_d1, alice) = signed_in(&homeserver, "alice").await;
+    let (sidebar, mut sidebar_rx) = Feed::new();
+    let _sidebar = alice.watch_sidebar(sidebar).await.expect("sidebar");
+    let id = alice.create_room(format!("ffi own newest {}", std::process::id()), String::new()).await.expect("create");
+    let unread_of = |s: &Sidebar| s.scopes.iter().flat_map(|s| &s.sections).flat_map(|s| &s.rooms).find(|r| r.id == id).map(|r| r.unread);
+    until(&mut sidebar_rx, "the room", |s: &Sidebar| unread_of(s).is_some()).await;
+    let bob = bob_client(&homeserver).await;
+    let room_id: matrix_sdk::ruma::OwnedRoomId = id.as_str().try_into().expect("id");
+    bob.join_room_by_id(&room_id).await.expect("bob joins");
+    let theirs = bob.get_room(&room_id).expect("room");
+    theirs.send(RoomMessageEventContent::text_plain("not read yet, one")).await.expect("send");
+    theirs.send(RoomMessageEventContent::text_plain("not read yet, two")).await.expect("send");
+    let two = until(&mut sidebar_rx, "two unread", |s: &Sidebar| unread_of(s).unwrap_or(0) >= 2).await;
+    // Her own newest message, from another of her devices: the room's newest event is hers, bob's two stay unread.
+    let other = matrix_sdk::Client::builder().homeserver_url(&homeserver).build().await.expect("client");
+    other.matrix_auth().login_username("alice", "alice-password").send().await.expect("alice's other device");
+    let other_room = other.join_room_by_id(&room_id).await.expect("her other device's room");
+    other_room.send(RoomMessageEventContent::text_plain("mine, the newest")).await.expect("send");
+    // The app has the room's timeline (a channel visited before): her message is its newest row.
+    let (rows, mut app_rows) = Feed::new();
+    let opened = alice.open_room(id.clone(), rows).await.expect("the room opens");
+    until(&mut app_rows, "her own newest message", |rows: &Vec<TimelineRow>| {
+        rows.iter().any(|row| matches!(row, TimelineRow::Message { message } if matches!(&message.body, MessageBody::Text { text, .. } if text == "mine, the newest")))
+    })
+    .await;
+    drop(opened);
+    // What the list says right before the open is the badge the person sees; a sync may settle it in between.
+    let mut latest = two;
+    let settle = std::time::Instant::now() + Duration::from_millis(1500);
+    loop {
+        let left = settle.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        match tokio::time::timeout(left, sidebar_rx.recv()).await {
+            Ok(Some(s)) => latest = s,
+            _ => break,
+        }
+    }
+    let before = unread_of(&latest).unwrap_or(0);
+    // Opening the channel reads what was unread before her message: the receipt goes while the list still counts
+    // something, and the row's count goes with it.
+    let sent = alice.read_opened(id.clone()).await.expect("read");
+    assert!(!(before > 0) || sent, "the row says {before} unread, so the open must send the receipt");
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    let mut after = before;
+    loop {
+        let left = deadline.saturating_duration_since(std::time::Instant::now());
+        let Ok(next) = tokio::time::timeout(left, sidebar_rx.recv()).await else { break };
+        let Some(s) = next else { break };
+        after = unread_of(&s).unwrap_or(after);
+        if after == 0 {
+            break;
+        }
+    }
+    assert_eq!(after, 0, "the row keeps its count after the open (it said {before}; the open sent a receipt: {sent})");
+}
+
 /// A message that comes in while an open is being read is not read unseen (#595): the open starts, another person posts at once, and the
 /// late message stays unread whichever came first.
 #[tokio::test]
