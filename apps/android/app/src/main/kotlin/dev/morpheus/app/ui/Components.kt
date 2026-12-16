@@ -87,12 +87,16 @@ private fun Pill(text: String, fill: Color, content: Color, tag: String, modifie
 }
 
 
-/** An icon that is a button: a Material 3 IconButton (a 48 dp target with a ripple), described for screen readers (and the tests, by `tag`). */
+/**
+ * A bare icon button (an icon in a 48 dp touch target) that says what it does: `tag` is the button's. `enabled` greys it where the
+ * action is not available (a channel's arrow at the end of its list, #927).
+ */
 @Composable
-fun IconAction(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Color.Unspecified) {
+fun IconAction(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Color.Unspecified, enabled: Boolean = true) {
     IconButton(
         onClick,
         modifier.size(Size.target).semantics { contentDescription = description }.testTag(tag),
+        enabled = enabled,
     ) { GlyphIcon(icon, tint = tint) }
 }
 

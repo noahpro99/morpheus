@@ -78,6 +78,17 @@ fun SettingsNote(text: String, modifier: Modifier = Modifier, tag: String? = nul
     )
 }
 
+/** A section's chevron: the arrow that ends a settings row that opens a page (#927). */
+@Composable
+fun SettingsChevron(tag: String? = null, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    GlyphIcon(
+        dev.morpheus.app.R.drawable.ic_ms_chevron_right,
+        Modifier.let { if (tag != null) it.testTag(tag) else it },
+        size = 20.dp,
+        tint = tint,
+    )
+}
+
 /** A section's title outside a container (over a control that is not a list item): the same type and colour as [SettingsGroup]'s. */
 @Composable
 fun SettingsTitle(title: String, modifier: Modifier = Modifier) {
@@ -110,6 +121,38 @@ fun SettingsTextField(
         placeholder = placeholder?.let { { Text(it) } },
         supportingText = supporting?.let { { Text(it) } },
         visualTransformation = if (secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else VisualTransformation.None,
+    )
+}
+
+/**
+ * A dialog with one text field, opened by a settings row (#881, #927): a page shows its value on the row, and the row opens this
+ * to type it. The Google settings pattern the Settings pages use, so a page keeps its rhythm of rounded rows.
+ */
+@Composable
+fun SettingsTextDialog(
+    title: String,
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    fieldTag: String,
+    confirm: String,
+    confirmTag: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    confirmEnabled: Boolean = true,
+    placeholder: String? = null,
+    secret: Boolean = false,
+) {
+    ConfirmDialog(
+        title = title,
+        confirm = confirm,
+        confirmTag = confirmTag,
+        confirmEnabled = confirmEnabled,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        content = {
+            SettingsTextField(value, onChange, label, fieldTag, Modifier.padding(top = Space.md), gutter = false, secret = secret, placeholder = placeholder)
+        },
     )
 }
 

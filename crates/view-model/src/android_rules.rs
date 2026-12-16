@@ -1733,6 +1733,66 @@ fn settings_pages_are_made_of_the_shared_settings_blocks() {
     assert!(found.is_empty(), "settings pages draw their own parts (#874):\n{}", found.join("\n"));
 }
 
+/// The pages the long-press sheets open (#927): they are settings pages too, made of the shared blocks rather than of their own
+/// headings, buttons and fields (the loose outlined fields, the small filled Save at the left, the full-width outlined buttons
+/// these pages had before this rule).
+const SHEET_PAGE_BODIES: &[(&str, &str)] = &[
+    ("ui/RoomPages.kt", "InvitePage"),
+    ("ui/RoomPages.kt", "CreatePage"),
+    ("ui/RoomPages.kt", "EditPage"),
+    ("ui/RoomPages.kt", "PrivacyPage"),
+    ("ui/RoomPages.kt", "ReportPage"),
+    ("ui/RoomPages.kt", "ReportUserPage"),
+    ("ui/RoomPages.kt", "NicknamePage"),
+    ("ui/RoomPages.kt", "StatusPage"),
+    ("ui/RoomPages.kt", "LockSetPage"),
+    ("ui/RoomPages.kt", "LockRemovePage"),
+    ("ui/RoomPages.kt", "CreateServerPage"),
+    ("ui/RoomPages.kt", "CategoryPage"),
+    ("ui/RoomPages.kt", "ProfilePage"),
+    ("ui/RoomPages.kt", "LeavePage"),
+    ("ui/RoomPages.kt", "RenameFolderPage"),
+    ("ui/RoomPages.kt", "ReactionsPage"),
+    ("ui/RoomPages.kt", "FullProfilePage"),
+    ("ui/ChannelOrderPage.kt", "ChannelOrderPage"),
+    ("ui/ModViewPage.kt", "ModViewPage"),
+    ("ui/RoomSettingsSections.kt", "PermissionsSection"),
+    ("ui/RoomSettingsSections.kt", "EmojiSection"),
+];
+
+/// #927: the pages a sheet opens are the Settings pages' Material 3 blocks: each one is built of `SettingsGroup`s of rows, and draws
+/// none of its own headings, buttons, fields or cards — a value the user types is typed in the dialog its row opens (#881), and the
+/// page's action is a row (the last one, at the foot near the thumb, #902).
+#[test]
+fn the_pages_the_sheets_open_are_made_of_the_shared_settings_blocks() {
+    for (file, page) in SHEET_PAGE_BODIES {
+        let source = kotlin_source(file);
+        let body = composable_body(&code_only(&source), page);
+        assert!(!body.is_empty(), "{file}: {page} is not a composable?");
+        assert!(body.contains("SettingsGroup("), "{file}: {page} is made of SettingsGroups (#927): {body}");
+        let rows = ["ListRow(", "ToggleRow(", "ChoiceRow(", "CheckRow(", "SettingsInfoRow("].iter().any(|row| body.contains(row));
+        assert!(rows, "{file}: {page} holds its things in rows of its groups (#927): {body}");
+        // The page itself draws no heading, button, field, slider or card: each has its shared block (SettingsBlocks.kt, M3.kt).
+        for (call, why) in [
+            ("SmallHeading(", "a section title is a `SettingsGroup(title, tag)`"),
+            ("SectionHeader(", "a section title is a `SettingsGroup(title, tag)`"),
+            ("Button(", "an action is a `ListRow`, or a `SettingsButton`"),
+            ("OutlinedButton(", "an action is a `ListRow`, or a `SettingsButton`"),
+            ("FilledTonalButton(", "an action is a `ListRow`, or a `SettingsButton`"),
+            ("TextButton(", "an action is a `ListRow`, or a `SettingsButton`"),
+            ("OutlinedTextField(", "the text is typed in the dialog its row opens (`SettingsTextDialog`, #881)"),
+            ("TextField(", "the text is typed in the dialog its row opens (`SettingsTextDialog`, #881)"),
+            ("Slider(", "a slider is a `SettingsSlider` row in a group"),
+            ("LinearProgressIndicator(", "a level is a `SettingsMeter` row in a group"),
+            ("OutlinedCard(", "a choice among looks is a `SettingsTile` in a `SettingsTileGrid`"),
+        ] {
+            assert!(!body.contains(call), "{file}: {page} draws {call} itself (#927): {why}: {body}");
+        }
+        // And no text field of its own at all: every field is inside the dialog its row opens.
+        assert!(!body.contains("SettingsTextField("), "{file}: {page} keeps a text field on the page itself (#881, #927): {body}");
+    }
+}
+
 /// What a title bar is on the phone: the shared `TopBar` or any Material 3 top app bar, and the tags a bar's title carries.
 const TITLE_BARS: &[&str] = &["TopBar(", "TopAppBar(", "CenterAlignedTopAppBar(", "MediumTopAppBar(", "LargeTopAppBar(", "titleTag"];
 

@@ -853,7 +853,6 @@
   "Use this picture": "Usar esta imagen",
   "That file is not a picture Morpheus can show.": "Ese archivo no es una imagen que Morpheus pueda mostrar.",
   "Create category": "Crear categoría",
-  "Picture chosen": "Imagen elegida",
   "Unlock": "Desbloquear",
   "Lock with a password…": "Bloquear con una contraseña…",
   "Remove lock…": "Quitar el bloqueo…",
@@ -1131,5 +1130,10 @@
   "Sent to 1 chat": "Enviado a 1 chat",
   "Sent to %{count} chats": "Enviado a %{count} chats",
   "Sent to %{sent} of %{total}; not sent to %{names}": "Enviado a %{sent} de %{total}; no enviado a %{names}",
-  "Not sent to %{names}": "No enviado a %{names}"
+  "Not sent to %{names}": "No enviado a %{names}",
+  "Invite by Matrix ID": "Invitar por ID de Matrix",
+  "Invite link": "Enlace de invitación",
+  "Move down": "Bajar",
+  "Move into another category": "Mover a otra categoría",
+  "Move up": "Subir"
 }
