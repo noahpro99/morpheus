@@ -779,6 +779,12 @@ private fun Timeline(
         }
     }
     Box(modifier.layout { measurable, constraints ->
+        // The room above the keyboard shrinking while scrolled away from the newest end moves no message (#943): the list rests on its
+        // bottom edge, so it would carry every row up with the edge. The shrink is seen here, in the very layout pass that draws it, and
+        // the scroll position takes the same amount back before the list is measured: the keyboard just covers more. At the newest end
+        // the list follows the keyboard as before, and a scroll's own kept space (#906) does its own work.
+        val shrink = imeSpace.lastHeight - constraints.maxHeight
+        if (shrink > 0 && imeSpace.lastHeight > 0 && !imeSpace.keeping && (state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0)) state.takeBack(shrink)
         imeSpace.lastHeight = constraints.maxHeight
         // The keyboard's room is the height the timeline has gained since the scroll began, from the height it had with the
         // keyboard up, less the inset under the floating composer that the system bars take back (#865): only what is left
@@ -2248,3 +2254,19 @@ private fun shieldFaceShift(readers: Int): androidx.compose.ui.unit.Dp {
     return shift
 }
 
+/**
+ * Scrolls `d` px further towards the older messages, asked for the list's next measure (so it can be called from a layout pass): the
+ * rows come down by `d`. The first visible row's offset may grow past its own height; the rows' sizes are walked to the right index.
+ */
+private fun androidx.compose.foundation.lazy.LazyListState.takeBack(d: Int) {
+    val visible = layoutInfo.visibleItemsInfo
+    var index = firstVisibleItemIndex
+    var offset = firstVisibleItemScrollOffset + d
+    while (true) {
+        val size = visible.firstOrNull { it.index == index }?.size ?: break
+        if (offset < size || visible.none { it.index == index + 1 }) break
+        offset -= size
+        index++
+    }
+    requestScrollToItem(index, offset)
+}
