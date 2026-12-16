@@ -104,8 +104,9 @@ internal fun PageFrame(app: AppModel, title: String, tag: String, content: @Comp
     // No title bar (#896): the page opens on its content, the sheet item that opened it having named it (the Settings pages' way).
     ScreenScaffold(tag, {}) { inner ->
         // Every page rests its content at the bottom, near the thumb (#868, from the settings page #612 and the short form #697):
-        // a short page sits low with room above it, and a long one scrolls from its end.
-        BottomFirst("page-list", Modifier.padding(inner).padding(Space.lg)) { content() }
+        // a short page sits low with room above it, and a long one scrolls from its end. The 16 dp gutter is the sections' (#927):
+        // a `SettingsGroup` takes it itself, so the frame only keeps the page's room above and below its content.
+        BottomFirst("page-list", Modifier.padding(inner).padding(vertical = Space.lg)) { content() }
     }
 }
 
@@ -117,9 +118,14 @@ internal fun Note(ok: String?, error: String?) {
     LaunchedEffect(error) { error?.let { Toasts.say(it, "page-error", long = true) } }
 }
 
+/**
+ * Invite people (#425, #927): the people the shared ranking suggests (friends first, then DM contacts) and the room's link as
+ * settings rows, and a full Matrix ID taken in the dialog its row opens (#881), the row at the foot near the thumb (#902).
+ */
 @Composable
 private fun InvitePage(app: AppModel, page: PageRequest) {
     var typed by remember { mutableStateOf("") }
+    var typing by remember { mutableStateOf(false) }
     var ok by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -135,74 +141,137 @@ private fun InvitePage(app: AppModel, page: PageRequest) {
         if (dev.morpheus.app.AppState.peopleDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.peopleDelayMs)
         suggestions = try { app.morpheus.peopleSuggestions(typed) } catch (_: Exception) { emptyList() }
     }
-    PageFrame(app, "Invite people", "page-invite") {
-        Text(t("Enter a full Matrix ID like @name:server"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().testTag("invite-input"), singleLine = true, placeholder = { Text("@name:server") })
-        Button({
-            scope.launch {
-                try { ok = app.morpheus.invitePeople(page.roomId, typed); error = null; typed = "" } catch (e: Exception) { error = e.message; ok = null }
-            }
-        }, Modifier.testTag("invite-send")) { Text(t("Invite")) }
-        if (link.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Text(link, Modifier.weight(1f).testTag("invite-link"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                OutlinedButton({ clipboard.setText(androidx.compose.ui.text.AnnotatedString(link)); dev.morpheus.app.AppState.lastCopy = link; copied = true }, Modifier.testTag("copy-invite-link")) { Text(t(if (copied) "Copied" else "Copy link")) }
-            }
+    fun invite(who: String) {
+        scope.launch {
+            try { ok = app.morpheus.invitePeople(page.roomId, who); error = null; typed = "" } catch (e: Exception) { error = e.message; ok = null }
         }
+    }
+    PageFrame(app, "Invite people", "page-invite") {
         // Suggestions (friends first, then DM contacts) ranked and filtered by the shared view-model helper. Until they are ready the
         // page shows skeleton rows in the real rows' shape, so nothing flashes empty and nothing jumps when they arrive (#868).
         val pick = suggestions
         if (pick == null) {
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().testTag("invite-skeleton")) { SkeletonRows(6) }
-        } else if (pick.isEmpty() && typed.isBlank()) {
-            Text(t("No friends yet. Type a full Matrix ID like @name:server."), Modifier.testTag("invite-no-friends"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        }
-        for (friend in pick.orEmpty()) {
-            Row(Modifier.fillMaxWidth().heightIn(min = RowHeight).testTag("invite-friend-${friend.name}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Avatar(friend.avatar, friend.name, Size.avatar)
-                Column(Modifier.weight(1f)) {
-                    Text(friend.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (friend.subtitle.isNotBlank()) Text(friend.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = Space.lg).testTag("invite-skeleton")) { SkeletonRows(6) }
+        } else if (pick.isNotEmpty()) {
+            SettingsGroup(t("People"), "invite-people") {
+                for (friend in pick) {
+                    ListRow(
+                        friend.name,
+                        "invite-friend-${friend.name}",
+                        supporting = friend.subtitle.ifBlank { null },
+                        leading = { Avatar(friend.avatar, friend.name, Size.avatar) },
+                        trailing = if (friend.userId in invited) ({
+                            Text(t("Invited"), Modifier.testTag("invite-done-${friend.name}"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }) else null,
+                        enabled = friend.userId !in invited,
+                        onClick = if (friend.userId in invited) null else ({
+                            scope.launch {
+                                try { ok = app.morpheus.invitePeople(page.roomId, friend.userId); error = null; invited = invited + friend.userId } catch (e: Exception) { error = e.message; ok = null }
+                            }
+                        }),
+                    )
                 }
-                if (friend.userId in invited) Text(t("Invited"), Modifier.testTag("invite-done-${friend.name}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                else TextButton({
-                    scope.launch {
-                        try { ok = app.morpheus.invitePeople(page.roomId, friend.userId); error = null; invited = invited + friend.userId } catch (e: Exception) { error = e.message; ok = null }
-                    }
-                }, Modifier.testTag("invite-pick-${friend.name}")) { Text(t("Invite")) }
             }
         }
+        if (pick != null && pick.isEmpty() && typed.isBlank()) {
+            SettingsNote(t("No friends yet. Type a full Matrix ID like @name:server."), tag = "invite-no-friends")
+        }
+        if (link.isNotEmpty()) {
+            SettingsGroup(t("Invite link"), "invite-link") {
+                SettingsInfoRow(link, "invite-link-row", headlineTag = "invite-link", monospace = true, small = true, lines = 1)
+                ListRow(
+                    t("Copy link"), "copy-invite-link",
+                    supporting = if (copied) t("Copied") else null,
+                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_content_copy) },
+                    onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(link))
+                        dev.morpheus.app.AppState.lastCopy = link
+                        copied = true
+                    },
+                )
+            }
+        }
+        SettingsGroup(t("Invite by Matrix ID"), "invite-id") {
+            ListRow(
+                t("Invite by Matrix ID"), "invite-id-row",
+                supporting = typed.ifBlank { t("Enter a full Matrix ID like @name:server") },
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person_add) },
+                trailing = { SettingsChevron() },
+                onClick = { typing = true },
+            )
+        }
+        // The ID is typed in the dialog its row opens (#881); its Invite sends it.
+        if (typing) SettingsTextDialog(
+            title = t("Invite by Matrix ID"), value = typed, onChange = { typed = it },
+            label = t("Enter a full Matrix ID like @name:server"), fieldTag = "invite-input",
+            placeholder = "@name:server", confirm = t("Invite"), confirmTag = "invite-send",
+            confirmEnabled = typed.isNotBlank(),
+            onConfirm = { val who = typed; typing = false; invite(who) },
+            onDismiss = { typing = false },
+        )
         Note(ok, error)
     }
 }
 
+/**
+ * Create room (#424, #927): the name and the topic as settings rows (a row opens the dialog the value is typed in, #881), and the
+ * page's action as the last row, at the foot of the page near the thumb (#868).
+ */
 @Composable
 private fun CreatePage(app: AppModel, page: PageRequest) {
     var name by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Create room", "page-create") {
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("create-name"), singleLine = true, label = { Text(t("Name")) })
-        OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth().testTag("create-topic"), label = { Text(t("Topic")) })
-        Button({
-            scope.launch {
-                try {
-                    val id = app.morpheus.createChannelIn(name, topic, page.roomId.ifEmpty { null })
-                    app.closePage()
-                    app.openRoomWhenKnown(id)
-                } catch (e: Exception) { error = e.message }
-            }
-        }, Modifier.testTag("create-submit")) { Text(t("Create room")) }
+        SettingsGroup(t("Create room"), "create") {
+            ListRow(t("Name"), "create-name-row", supporting = name.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { editing = "name" })
+            ListRow(t("Topic"), "create-topic-row", supporting = topic.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_tag) }, onClick = { editing = "topic" })
+        }
+        SettingsGroup(null, "create-submit") {
+            ListRow(
+                t("Create room"), "create-submit",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_add) },
+                enabled = name.isNotBlank(),
+                onClick = {
+                    scope.launch {
+                        try {
+                            val id = app.morpheus.createChannelIn(name, topic, page.roomId.ifEmpty { null })
+                            app.closePage()
+                            app.openRoomWhenKnown(id)
+                        } catch (e: Exception) { error = e.message }
+                    }
+                },
+            )
+        }
+        editing?.let { which ->
+            val onName = which == "name"
+            SettingsTextDialog(
+                title = t(if (onName) "Name" else "Topic"),
+                value = if (onName) name else topic,
+                onChange = { if (onName) name = it else topic = it },
+                label = t(if (onName) "Name" else "Topic"),
+                fieldTag = if (onName) "create-name" else "create-topic",
+                confirm = t("Done"), confirmTag = if (onName) "create-name-save" else "create-topic-save",
+                onConfirm = { editing = null },
+                onDismiss = { editing = null },
+            )
+        }
         Note(null, error)
     }
 }
 
+/**
+ * Edit room (#422, #927): the room's picture, name and topic as list rows (the name and the topic are typed in the dialog their row
+ * opens, #881), and the room's other settings (Permissions, Custom emoji) as rows that open their pages — the Settings blocks' way.
+ */
 @Composable
 private fun EditPage(app: AppModel, page: PageRequest) {
     var details by remember { mutableStateOf<RoomDetails?>(null) }
     var name by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<String?>(null) }
     var ok by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -214,30 +283,56 @@ private fun EditPage(app: AppModel, page: PageRequest) {
             } catch (e: Exception) { error = e.message }
         }
     }
+    fun save() {
+        scope.launch {
+            try { app.morpheus.editRoom(page.roomId, name, topic); ok = t("Saved."); error = null } catch (e: Exception) { error = e.message; ok = null }
+        }
+    }
     LaunchedEffect(Unit) {
         try { details = app.morpheus.roomDetails(page.roomId).also { name = it.name; topic = it.topic } } catch (e: Exception) { error = e.message }
     }
     PageFrame(app, if (details?.isSpace == true) "Server settings" else "Edit room", "page-edit") {
-        details?.let { d ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                Avatar(d.avatar, d.name, Size.avatarLg)
-                TextButton({ picker.pick() }, Modifier.testTag("edit-picture")) { Text(t("Choose a picture…")) }
-            }
-        }
         picker.Show()
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("edit-name"), singleLine = true, label = { Text(t("Name")) })
-        OutlinedTextField(topic, { topic = it }, Modifier.fillMaxWidth().testTag("edit-topic"), label = { Text(t("Topic")) })
-        Button({
-            scope.launch {
-                try { app.morpheus.editRoom(page.roomId, name, topic); ok = t("Saved."); error = null } catch (e: Exception) { error = e.message; ok = null }
-            }
-        }, Modifier.testTag("edit-save")) { Text(t("Save")) }
+        val d = details
+        SettingsGroup(t("Edit room"), "edit") {
+            ListRow(
+                t("Choose a picture…"), "edit-picture",
+                supporting = d?.name,
+                leading = { if (d != null) Avatar(d.avatar, d.name, Size.avatar) else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_image) },
+                onClick = { picker.pick() },
+            )
+            ListRow(t("Name"), "edit-name-row", supporting = name.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { editing = "name" })
+            ListRow(t("Topic"), "edit-topic-row", supporting = topic.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_tag) }, onClick = { editing = "topic" })
+        }
+        SettingsGroup(null, "edit-more") {
+            ListRow(t("Permissions"), "edit-permissions", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_shield) }, trailing = { SettingsChevron() }, onClick = { app.openPage(PageRequest("permissions", page.roomId)) })
+            ListRow(t("Custom emoji"), "edit-emoji", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood) }, trailing = { SettingsChevron() }, onClick = { app.openPage(PageRequest("emoji", page.roomId)) })
+        }
+        // The page's action, its last row at the foot near the thumb (#902): the name and the topic are kept together.
+        SettingsGroup(null, "edit-save") {
+            ListRow(t("Save"), "edit-save", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check) }, onClick = { save() })
+        }
+        editing?.let { which ->
+            val onName = which == "name"
+            SettingsTextDialog(
+                title = t(if (onName) "Name" else "Topic"),
+                value = if (onName) name else topic,
+                onChange = { if (onName) name = it else topic = it },
+                label = t(if (onName) "Name" else "Topic"),
+                fieldTag = if (onName) "edit-name" else "edit-topic",
+                confirm = t("Done"), confirmTag = if (onName) "edit-name-save" else "edit-topic-save",
+                onConfirm = { editing = null },
+                onDismiss = { editing = null },
+            )
+        }
         Note(ok, error)
-        OutlinedButton({ app.openPage(PageRequest("permissions", page.roomId)) }, Modifier.fillMaxWidth().testTag("edit-permissions")) { Text(t("Permissions")) }
-        OutlinedButton({ app.openPage(PageRequest("emoji", page.roomId)) }, Modifier.fillMaxWidth().testTag("edit-emoji")) { Text(t("Custom emoji")) }
     }
 }
 
+/**
+ * Privacy & encryption (#422, #927): who may join and what new members see as two groups of choice rows, the Save action as a row,
+ * and the encryption section under them — the Settings blocks' sections, bottom-first.
+ */
 @Composable
 private fun PrivacyPage(app: AppModel, page: PageRequest) {
     var info by remember { mutableStateOf<PrivacyInfo?>(null) }
@@ -254,36 +349,48 @@ private fun PrivacyPage(app: AppModel, page: PageRequest) {
     PageFrame(app, "Privacy & encryption", "page-privacy") {
         info?.let { i ->
             if (i.hasJoinAndHistory) {
-                SectionHeader(t("Who can join"))
-                for (c in i.joinChoices) ChoiceRow(c.label, join == c.key, "privacy-join-${c.key}") { join = c.key }
-                SectionHeader(t("History for new members"))
-                for (c in i.historyChoices) ChoiceRow(c.label, history == c.key, "privacy-history-${c.key}") { history = c.key }
-                Button({
-                    scope.launch {
-                        try { app.morpheus.setPrivacy(page.roomId, join, history); ok = t("Saved."); error = null; reload++ } catch (e: Exception) { error = e.message; ok = null }
-                    }
-                }, Modifier.testTag("privacy-save")) { Text(t("Save")) }
+                SettingsGroup(t("Who can join"), "privacy-join") {
+                    for (c in i.joinChoices) ChoiceRow(c.label, join == c.key, "privacy-join-${c.key}") { join = c.key }
+                }
+                SettingsGroup(t("History for new members"), "privacy-history") {
+                    for (c in i.historyChoices) ChoiceRow(c.label, history == c.key, "privacy-history-${c.key}") { history = c.key }
+                }
             }
             if (i.hasEncryption) {
-                SectionHeader(t("Encryption"))
-                when (i.encrypted) {
-                    null -> Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-                    true -> Text(i.encryptionNote, Modifier.testTag("privacy-encryption"), style = MaterialTheme.typography.bodyLarge)
-                    false -> {
-                        Text(i.encryptionNote, Modifier.testTag("privacy-encryption"), style = MaterialTheme.typography.bodyLarge)
-                        TextButton({ confirming = true }, Modifier.testTag("privacy-encrypt")) { Text(t("Turn on encryption")) }
-                        // Turning it on cannot be undone: a dialog says so first.
-                        if (confirming) ConfirmDialog(
-                            title = t("Turn on encryption"), text = i.encryptionWarning, textTag = "privacy-warning",
-                            confirm = t("Turn on encryption"), confirmTag = "privacy-encrypt-confirm", danger = true,
-                            onDismiss = { confirming = false },
-                            onConfirm = {
-                                scope.launch {
-                                    try { app.morpheus.turnOnEncryption(page.roomId); confirming = false; reload++ } catch (e: Exception) { error = e.message; confirming = false }
-                                }
-                            },
-                        )
+                SettingsGroup(t("Encryption"), "privacy-encryption-group") {
+                    when (i.encrypted) {
+                        null -> SettingsInfoRow("…", "privacy-encryption-row", headlineTag = "privacy-encryption")
+                        true -> SettingsInfoRow(i.encryptionNote, "privacy-encryption-row", headlineTag = "privacy-encryption", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) })
+                        false -> {
+                            SettingsInfoRow(i.encryptionNote, "privacy-encryption-row", headlineTag = "privacy-encryption", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_no_encryption) })
+                            // Turning it on cannot be undone: a dialog says so first.
+                            ListRow(t("Turn on encryption"), "privacy-encrypt", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) }, onClick = { confirming = true })
+                        }
                     }
+                }
+                if (confirming && i.encrypted == false) ConfirmDialog(
+                    title = t("Turn on encryption"), text = i.encryptionWarning, textTag = "privacy-warning",
+                    confirm = t("Turn on encryption"), confirmTag = "privacy-encrypt-confirm", danger = true,
+                    onDismiss = { confirming = false },
+                    onConfirm = {
+                        scope.launch {
+                            try { app.morpheus.turnOnEncryption(page.roomId); confirming = false; reload++ } catch (e: Exception) { error = e.message; confirming = false }
+                        }
+                    },
+                )
+            }
+            // The page's action, its last row at the foot near the thumb (#902).
+            if (i.hasJoinAndHistory) {
+                SettingsGroup(null, "privacy-save") {
+                    ListRow(
+                        t("Save"), "privacy-save",
+                        leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check) },
+                        onClick = {
+                            scope.launch {
+                                try { app.morpheus.setPrivacy(page.roomId, join, history); ok = t("Saved."); error = null; reload++ } catch (e: Exception) { error = e.message; ok = null }
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -291,16 +398,20 @@ private fun PrivacyPage(app: AppModel, page: PageRequest) {
     }
 }
 
+/** Who reacted (#336, #927): one settings row per reaction, the emoji and its count over who reacted. */
 @Composable
 private fun ReactionsPage(app: AppModel, page: PageRequest) {
     val names by People.names.collectAsState()
     val message = page.message
     LaunchedEffect(message?.key) { message?.reactions?.flatMap { it.senders }?.forEach { People.want(it) } }
     PageFrame(app, "View reactions", "page-reactions") {
-        for (reaction in message?.reactions.orEmpty()) {
-            Column(Modifier.fillMaxWidth().testTag("reaction-${reaction.key}"), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Text("${reaction.key}  ${reaction.count}", style = MaterialTheme.typography.titleMedium)
-                Text(reaction.senders.joinToString(", ") { People.nameOf(it, names) }, Modifier.testTag("reaction-people-${reaction.key}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        SettingsGroup(null, "reactions") {
+            for (reaction in message?.reactions.orEmpty()) {
+                SettingsInfoRow(
+                    "${reaction.key}  ${reaction.count}", "reaction-${reaction.key}",
+                    supporting = reaction.senders.joinToString(", ") { People.nameOf(it, names) },
+                    supportingTag = "reaction-people-${reaction.key}",
+                )
             }
         }
     }
@@ -410,173 +521,166 @@ private fun FullMessagePage(app: AppModel, page: PageRequest) {
         message?.body?.let {
             val color = if (it is MessageBody.Notice) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui.graphics.Color.Unspecified
             val italic = it is MessageBody.Emote
-            LinkedText(it, message.edited, sending = false, lines = message.lines, color = color, italic = italic)
+            // The page's gutter (#927): the frame keeps only the room above and below, so the message takes its own 16 dp.
+            Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg)) { LinkedText(it, message.edited, sending = false, lines = message.lines, color = color, italic = italic) }
         }
     }
 }
 
+/**
+ * Report a message (#368, #927): why, typed in the dialog its row opens (#881), and the report itself as the page's last row.
+ */
 @Composable
 private fun ReportPage(app: AppModel, page: PageRequest) {
     var reason by remember { mutableStateOf("") }
     var ok by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Report message", "page-report") {
-        Text(t("Tell the admins of the server what is wrong with this message."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth().testTag("report-reason"), label = { Text(t("Reason")) })
-        Button({
-            scope.launch {
-                try { app.morpheus.reportMessage(page.roomId, page.extra, reason); ok = t("Reported."); error = null } catch (e: Exception) { error = e.message; ok = null }
-            }
-        }, Modifier.testTag("report-send")) { Text(t("Report")) }
+        SettingsNote(t("Tell the admins of the server what is wrong with this message."))
+        SettingsGroup(t("Report message"), "report") {
+            ListRow(t("Reason"), "report-reason-row", supporting = reason.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { typing = true })
+            ListRow(
+                t("Report"), "report-send",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_flag) },
+                onClick = {
+                    scope.launch {
+                        try { app.morpheus.reportMessage(page.roomId, page.extra, reason); ok = t("Reported."); error = null } catch (e: Exception) { error = e.message; ok = null }
+                    }
+                },
+            )
+        }
+        if (typing) SettingsTextDialog(
+            title = t("Reason"), value = reason, onChange = { reason = it }, label = t("Reason"),
+            fieldTag = "report-reason", confirm = t("Done"), confirmTag = "report-reason-save",
+            onConfirm = { typing = false }, onDismiss = { typing = false },
+        )
         Note(ok, error)
     }
 }
 
+/** Rename a rail folder (#559 follow-up, #927): the name as a row, typed in its dialog, then Save at the foot of the page. */
 @Composable
 private fun RenameFolderPage(app: AppModel, page: PageRequest) {
     var name by remember { mutableStateOf(page.extra) }
+    var typing by remember { mutableStateOf(false) }
     PageFrame(app, "Rename folder", "page-rename-folder") {
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("rename-input"), singleLine = true, label = { Text(t("Name")) })
-        Button({ app.renameFolder(page.roomId, name); app.closePage() }, Modifier.testTag("rename-save"), enabled = name.isNotBlank()) { Text(t("Save")) }
+        SettingsGroup(t("Name"), "rename") {
+            ListRow(t("Name"), "rename-input-row", supporting = name.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { typing = true })
+            ListRow(t("Save"), "rename-save", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check) }, enabled = name.isNotBlank(), onClick = { app.renameFolder(page.roomId, name); app.closePage() })
+        }
+        if (typing) SettingsTextDialog(
+            title = t("Name"), value = name, onChange = { name = it }, label = t("Name"),
+            fieldTag = "rename-input", confirm = t("Done"), confirmTag = "rename-input-save",
+            onConfirm = { typing = false }, onDismiss = { typing = false },
+        )
     }
 }
 
 /**
- * A picture in a square frame to drag and zoom (the desktop's crop: `view_model::crop` through ffi). "Use" hands back
- * the square as a PNG; "Cancel" drops the picture.
+ * Leaving a server (#927): what it means and the action, as a settings group's rows — the description an information row, the leave
+ * itself the danger row at the foot of the page (danger takes its ink from the theme's error pair, #4).
  */
-@Composable
-private fun CropPicture(frame: uniffi.morpheus_ffi.CropFrame, onUse: (ByteArray) -> Unit, onCancel: () -> Unit) {
-    val bitmap = remember(frame) {
-        val bytes = frame.picture()
-        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-    }
-    var tick by remember { mutableIntStateOf(0) }
-    var framePx by remember { mutableFloatStateOf(1f) }
-    val scope = rememberCoroutineScope()
-    Column(Modifier.testTag("crop"), verticalArrangement = Arrangement.spacedBy(Space.md)) {
-        Text(t("Drag the picture and zoom to choose what shows."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        SurfaceBox(
-            Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .onSizeChanged { framePx = it.width.toFloat() }
-                .pointerInput(frame) {
-                    detectDragGestures { change, drag ->
-                        change.consume()
-                        frame.panBy(drag.x, drag.y, framePx)
-                        tick++
-                    }
-                }
-                .testTag("crop-frame"),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            tick
-            if (bitmap != null) {
-                val offset = frame.offset(framePx)
-                val shown = frame.shownSize(framePx)
-                androidx.compose.foundation.Image(
-                    bitmap, null,
-                    Modifier
-                        .offset { androidx.compose.ui.unit.IntOffset(offset.x.toInt(), offset.y.toInt()) }
-                        .requiredSize(with(androidx.compose.ui.platform.LocalDensity.current) { shown.x.toDp() }, with(androidx.compose.ui.platform.LocalDensity.current) { shown.y.toDp() }),
-                    contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
-                )
-            }
-        }
-        androidx.compose.material3.Slider(frame.zoomFraction().also { tick }, { frame.setZoomFraction(it); tick++ }, Modifier.testTag("crop-zoom"))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-            Button({ scope.launch { onUse(frame.cut()) } }, Modifier.testTag("crop-use")) { Text(t("Use this picture")) }
-            TextButton(onCancel, Modifier.testTag("crop-cancel")) { Text(t("Cancel")) }
-        }
-    }
-}
-
-/** What a page does with a picture the person chose: the crop first, then the square. */
-@Composable
-internal fun rememberPicturePicker(onSquare: (ByteArray) -> Unit): PicturePicker {
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
-    var frame by remember { mutableStateOf<uniffi.morpheus_ffi.CropFrame?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val take: (ByteArray) -> Unit = { bytes ->
-        val opened = uniffi.morpheus_ffi.openCrop(bytes)
-        if (opened == null) error = t("That file is not a picture Morpheus can show.") else { frame = opened; error = null }
-    }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) scope.launch { context.read(uri)?.let { take(it.bytes) } }
-    }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        RoomHooks.picture = { _, bytes -> take(bytes) }
-        onDispose { RoomHooks.picture = null }
-    }
-    return PicturePicker({ launcher.launch("image/*") }, frame, error, { frame = null }) { bytes -> frame = null; onSquare(bytes) }
-}
-
-internal class PicturePicker(val pick: () -> Unit, val frame: uniffi.morpheus_ffi.CropFrame?, val error: String?, val cancel: () -> Unit, val use: (ByteArray) -> Unit) {
-    @Composable
-    fun Show() {
-        error?.let { Text(it, Modifier.testTag("page-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-        frame?.let { CropPicture(it, use, cancel) }
-    }
-}
-
 @Composable
 private fun LeavePage(app: AppModel, page: PageRequest) {
     val info = remember { app.morpheus.leaveServerInfo(page.roomId) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Leave server", "page-leave") {
-        Text(info.title, Modifier.testTag("leave-title"), style = MaterialTheme.typography.titleMedium)
-        Text(info.body, Modifier.testTag("leave-body"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
-        Button({
-            scope.launch {
-                try { app.morpheus.leaveServer(page.roomId); app.closePage(); app.selectTab(dev.morpheus.app.Tab.Servers) } catch (e: Exception) { error = e.message }
-            }
-        }, Modifier.testTag("leave-server"), colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) { Text(t("Leave server")) }
+        SettingsGroup(t("Leave server"), "leave") {
+            SettingsInfoRow(info.title, "leave-title-row", headlineTag = "leave-title")
+            SettingsInfoRow(info.body, "leave-body-row", headlineTag = "leave-body")
+            ListRow(
+                t("Leave server"), "leave-server",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) },
+                danger = true,
+                onClick = {
+                    scope.launch {
+                        try { app.morpheus.leaveServer(page.roomId); app.closePage(); app.selectTab(dev.morpheus.app.Tab.Servers) } catch (e: Exception) { error = e.message }
+                    }
+                },
+            )
+        }
         Note(null, error)
     }
 }
 
+/**
+ * Create category (#424, #927): the category's name as a row (typed in the dialog it opens, #881) and the action as the last row.
+ */
 @Composable
 private fun CategoryPage(app: AppModel, page: PageRequest) {
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Create category", "page-category") {
-        Text(app.morpheus.createCategoryBlurb(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("category-name"), singleLine = true, label = { Text(t("Name")) })
-        Button({
-            scope.launch { try { app.morpheus.createCategory(page.roomId, name); app.closePage() } catch (e: Exception) { error = e.message } }
-        }, Modifier.testTag("category-submit")) { Text(t("Create category")) }
+        SettingsNote(app.morpheus.createCategoryBlurb())
+        SettingsGroup(t("Create category"), "category") {
+            ListRow(t("Name"), "category-name-row", supporting = name.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { typing = true })
+            ListRow(
+                t("Create category"), "category-submit",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_create_new_folder) },
+                enabled = name.isNotBlank(),
+                onClick = {
+                    scope.launch { try { app.morpheus.createCategory(page.roomId, name); app.closePage() } catch (e: Exception) { error = e.message } }
+                },
+            )
+        }
+        if (typing) SettingsTextDialog(
+            title = t("Name"), value = name, onChange = { name = it }, label = t("Name"),
+            fieldTag = "category-name", confirm = t("Done"), confirmTag = "category-name-save",
+            onConfirm = { typing = false }, onDismiss = { typing = false },
+        )
         Note(null, error)
     }
 }
 
+/**
+ * Create server (#487, #927): the server's name as a row (typed in its dialog, #881), with the page's action under it and the
+ * explanation above, so a short form rests at the bottom near the thumb (#868).
+ */
 @Composable
 private fun CreateServerPage(app: AppModel) {
     var name by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Create server", "page-create-server") {
-        Text(app.morpheus.createServerBlurb(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("server-name"), singleLine = true, label = { Text(t("Name")) })
-        Button({
-            busy = true
-            scope.launch { try { app.morpheus.createServer(name); app.closePage() } catch (e: Exception) { error = e.sentence(); busy = false } }
-        }, Modifier.testTag("server-submit"), enabled = name.isNotBlank() && !busy) { Text(t("Create server")) }
+        SettingsNote(app.morpheus.createServerBlurb())
+        SettingsGroup(t("Create server"), "create-server") {
+            ListRow(t("Name"), "server-name-row", supporting = name.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { typing = true })
+            ListRow(
+                t("Create server"), "server-submit",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_add) },
+                enabled = name.isNotBlank() && !busy,
+                onClick = {
+                    busy = true
+                    scope.launch { try { app.morpheus.createServer(name); app.closePage() } catch (e: Exception) { error = e.sentence(); busy = false } }
+                },
+            )
+        }
+        if (typing) SettingsTextDialog(
+            title = t("Name"), value = name, onChange = { name = it }, label = t("Name"),
+            fieldTag = "server-name", confirm = t("Done"), confirmTag = "server-name-save",
+            onConfirm = { typing = false }, onDismiss = { typing = false },
+        )
         Note(null, error)
     }
 }
 
+/**
+ * Set status (#697, #927): the status as a row (typed in its dialog, #881), with Clear under it when there is one, and Save as the
+ * page's last row — the whole page rests at the bottom near the thumb (#868).
+ */
 @Composable
 private fun StatusPage(app: AppModel) {
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { try { text = app.morpheus.ownStatus() } catch (_: Exception) {} }
     fun save(to: String) {
@@ -584,35 +688,58 @@ private fun StatusPage(app: AppModel) {
         scope.launch { try { app.morpheus.setStatus(to); app.refreshStatus(); app.closePage() } catch (e: Exception) { error = e.sentence(); busy = false } }
     }
     PageFrame(app, "Set status", "page-status") {
-        Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("status-input"), singleLine = true, label = { Text(t("What are you up to?")) })
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Button({ save(text) }, Modifier.testTag("status-save"), enabled = !busy) { Text(t("Save")) }
-                TextButton({ save("") }, Modifier.testTag("status-clear"), enabled = !busy) { Text(t("Clear status")) }
-            }
-            Note(null, error)
+        SettingsGroup(t("Set status"), "status") {
+            ListRow(t("What are you up to?"), "status-row", supporting = text.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood) }, onClick = { typing = true })
+            if (text.isNotBlank()) ListRow(t("Clear status"), "status-clear", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_close) }, enabled = !busy, onClick = { save("") })
+            ListRow(t("Save"), "status-save", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check) }, enabled = !busy && text.isNotBlank(), onClick = { save(text) })
         }
+        if (typing) SettingsTextDialog(
+            title = t("Set status"), value = text, onChange = { text = it }, label = t("What are you up to?"),
+            fieldTag = "status-input", confirm = t("Done"), confirmTag = "status-input-save",
+            onConfirm = { typing = false }, onDismiss = { typing = false },
+        )
+        Note(null, error)
     }
 }
 
+/**
+ * A nickname in this room (#454, #927): the note about who sees it, the nickname as a row (typed in its dialog, #881) and Save.
+ */
 @Composable
 private fun NicknamePage(app: AppModel, page: PageRequest) {
     var text by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(page.roomId) { try { text = app.morpheus.nicknameOf(page.roomId) } catch (_: Exception) {} }
     PageFrame(app, "Set nickname", "page-nickname") {
-        Text(app.morpheus.nicknameBlurb(page.extra), Modifier.testTag("nickname-blurb"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().testTag("nickname-input"), singleLine = true, label = { Text(t("Nickname")) })
-        Button({
-            busy = true
-            scope.launch { try { app.morpheus.setNickname(page.roomId, text); app.nicknamesChanged(); app.closePage() } catch (e: Exception) { error = e.sentence(); busy = false } }
-        }, Modifier.testTag("nickname-save"), enabled = !busy) { Text(t("Save")) }
+        SettingsNote(app.morpheus.nicknameBlurb(page.extra), tag = "nickname-blurb")
+        SettingsGroup(t("Nickname"), "nickname") {
+            ListRow(t("Nickname"), "nickname-row", supporting = text.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { typing = true })
+            ListRow(
+                t("Save"), "nickname-save",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check) },
+                enabled = !busy,
+                onClick = {
+                    busy = true
+                    scope.launch { try { app.morpheus.setNickname(page.roomId, text); app.nicknamesChanged(); app.closePage() } catch (e: Exception) { error = e.sentence(); busy = false } }
+                },
+            )
+        }
+        if (typing) SettingsTextDialog(
+            title = t("Nickname"), value = text, onChange = { text = it }, label = t("Nickname"),
+            fieldTag = "nickname-input", confirm = t("Done"), confirmTag = "nickname-input-save",
+            onConfirm = { typing = false }, onDismiss = { typing = false },
+        )
         Note(null, error)
     }
 }
 
+/**
+ * A person's whole profile (#456, #927): who they are, their status, and the servers you share with them — settings rows, with the
+ * Message action as the last row of the page, at the foot near the thumb (#868).
+ */
 @Composable
 private fun FullProfilePage(app: AppModel, page: PageRequest) {
     var found by remember { mutableStateOf<uniffi.morpheus_ffi.FullProfile?>(null) }
@@ -622,41 +749,68 @@ private fun FullProfilePage(app: AppModel, page: PageRequest) {
     PageFrame(app, "Profile", "page-full-profile") {
         val profile = found
         if (profile != null) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                Avatar(profile.avatar, profile.name, Size.avatarXl)
-                Text(profile.name, Modifier.testTag("full-profile-name"), style = MaterialTheme.typography.titleLarge)
-                Text(profile.userId, Modifier.testTag("full-profile-id"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                profile.status?.let { Text(it, Modifier.testTag("full-profile-status"), style = MaterialTheme.typography.bodyLarge) }
-                if (profile.isMe) Text(t("This is you"), Modifier.testTag("full-profile-me"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            SettingsGroup(null, "full-profile") {
+                SettingsInfoRow(
+                    profile.name, "full-profile-row",
+                    headlineTag = "full-profile-name",
+                    supporting = profile.userId, supportingTag = "full-profile-id",
+                    leading = { Avatar(profile.avatar, profile.name, Size.avatar) },
+                    large = true,
+                )
+                profile.status?.let { SettingsInfoRow(it, "full-profile-status-row", headlineTag = "full-profile-status") }
+                if (profile.isMe) SettingsInfoRow(t("This is you"), "full-profile-me-row", headlineTag = "full-profile-me")
             }
             if (!profile.isMe) {
-                SectionHeader(profile.mutualHeading, Modifier.testTag("full-profile-mutual"))
-                for (server in profile.servers) Text(server, Modifier.testTag("full-profile-server-$server"), style = MaterialTheme.typography.bodyLarge)
-                Button({
-                    scope.launch { try { app.closePage(); app.openNewRoom(app.morpheus.startDm(profile.userId)) } catch (e: Exception) { error = e.sentence() } }
-                }, Modifier.fillMaxWidth().testTag("full-profile-message")) { Text(t("Message")) }
+                SettingsGroup(profile.mutualHeading, "full-profile-mutual") {
+                    for (server in profile.servers) SettingsInfoRow(server, "full-profile-server-row-$server", headlineTag = "full-profile-server-$server")
+                    ListRow(
+                        t("Message"), "full-profile-message",
+                        leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chat_bubble) },
+                        onClick = {
+                            scope.launch { try { app.closePage(); app.openNewRoom(app.morpheus.startDm(profile.userId)) } catch (e: Exception) { error = e.sentence() } }
+                        },
+                    )
+                }
             }
         }
         Note(null, error)
     }
 }
 
+/**
+ * Report a person's profile (#927): why, typed in the dialog its row opens (#881), and the report as the page's last row.
+ */
 @Composable
 private fun ReportUserPage(app: AppModel, page: PageRequest) {
     var reason by remember { mutableStateOf("") }
     var ok by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     PageFrame(app, "Report user profile", "page-report-user") {
-        Text(t("Tell the admins of the server what is wrong with this person's profile."), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth().testTag("report-user-reason"), label = { Text(t("Reason")) })
-        Button({
-            scope.launch { try { ok = app.morpheus.reportUser(page.roomId, reason); error = null } catch (e: Exception) { error = e.sentence(); ok = null } }
-        }, Modifier.testTag("report-user-send")) { Text(t("Report")) }
+        SettingsNote(t("Tell the admins of the server what is wrong with this person's profile."))
+        SettingsGroup(t("Report user profile"), "report-user") {
+            ListRow(t("Reason"), "report-user-reason-row", supporting = reason.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { typing = true })
+            ListRow(
+                t("Report"), "report-user-send",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_flag) },
+                onClick = {
+                    scope.launch { try { ok = app.morpheus.reportUser(page.roomId, reason); error = null } catch (e: Exception) { error = e.sentence(); ok = null } }
+                },
+            )
+        }
+        if (typing) SettingsTextDialog(
+            title = t("Reason"), value = reason, onChange = { reason = it }, label = t("Reason"),
+            fieldTag = "report-user-reason", confirm = t("Done"), confirmTag = "report-user-reason-save",
+            onConfirm = { typing = false }, onDismiss = { typing = false },
+        )
         Note(ok, error)
     }
 }
 
+/**
+ * A per-server profile (#451, #927): the name typed in the dialog its row opens (#881), the picture row, and Save as the last row.
+ */
 @Composable
 private fun ProfilePage(app: AppModel, page: PageRequest) {
     var blurb by remember { mutableStateOf("") }
@@ -664,88 +818,146 @@ private fun ProfilePage(app: AppModel, page: PageRequest) {
     var square by remember { mutableStateOf<ByteArray?>(null) }
     var ok by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val picker = rememberPicturePicker { bytes -> square = bytes }
     LaunchedEffect(Unit) {
         try { app.morpheus.serverProfile(page.roomId).let { blurb = it.blurb; name = it.name } } catch (e: Exception) { error = e.message }
     }
     PageFrame(app, "Edit per-server profile", "page-profile") {
-        Text(blurb, Modifier.testTag("profile-blurb"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("profile-name"), singleLine = true, label = { Text(t("Name")) })
-        TextButton({ picker.pick() }, Modifier.testTag("profile-picture")) { Text(if (square == null) t("Choose a picture…") else t("Picture chosen")) }
+        SettingsNote(blurb, tag = "profile-blurb")
+        SettingsGroup(t("Profile"), "profile") {
+            ListRow(t("Name"), "profile-name-row", supporting = name.ifBlank { t("None") }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { typing = true })
+            ListRow(t("Change picture"), "profile-picture", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_image) }, trailing = { SettingsChevron() }, onClick = { picker.pick() })
+            ListRow(
+                t("Save"), "profile-save",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check) },
+                onClick = {
+                    scope.launch {
+                        try { app.morpheus.saveServerProfile(page.roomId, name, "picture.png", square ?: ByteArray(0)); ok = t("Saved for this server."); error = null } catch (e: Exception) { error = e.message; ok = null }
+                    }
+                },
+            )
+        }
         picker.Show()
-        Button({
-            scope.launch {
-                try { app.morpheus.saveServerProfile(page.roomId, name, "picture.png", square ?: ByteArray(0)); ok = t("Saved for this server."); error = null } catch (e: Exception) { error = e.message; ok = null }
-            }
-        }, Modifier.testTag("profile-save")) { Text(t("Save")) }
+        if (typing) SettingsTextDialog(
+            title = t("Name"), value = name, onChange = { name = it }, label = t("Name"),
+            fieldTag = "profile-name", confirm = t("Done"), confirmTag = "profile-name-save",
+            onConfirm = { typing = false }, onDismiss = { typing = false },
+        )
         Note(ok, error)
     }
 }
 
+/**
+ * The lock's password (#542, #927): the note about the lock, the password as a row (typed in its dialog, #881) and Unlock as the
+ * page's last row — a short form at the bottom, near the thumb (#868). A wrong password leaves the dialog open to try again.
+ */
 @Composable
 private fun UnlockPage(app: AppModel, page: PageRequest) {
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val sidebar by app.sidebar.collectAsState()
     val words = remember { app.morpheus.lockWords() }
+    fun unlock() {
+        scope.launch {
+            try {
+                if (app.morpheus.unlockRoom(page.roomId, password)) {
+                    app.locksChanged()
+                    val room = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == page.roomId }
+                    app.closePage()
+                    room?.let { app.openUnlocked(it) }
+                } else error = t("That is not the password.")
+            } catch (e: Exception) { error = e.message }
+        }
+    }
     PageFrame(app, page.extra.ifEmpty { "Locked" }, "page-unlock") {
-        Text(words.lockedTitle, Modifier.testTag("unlock-title"), style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(
-            password, { password = it }, Modifier.fillMaxWidth().testTag("unlock-input"), singleLine = true, label = { Text(t("Password")) },
-            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        SettingsGroup(words.lockedTitle, "unlock") {
+            ListRow(t("Password"), "unlock-password-row", supporting = if (password.isEmpty()) t("None") else "••••••••", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, onClick = { typing = true })
+            ListRow(t("Unlock"), "unlock-submit", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock_open) }, enabled = password.isNotEmpty(), onClick = { unlock() })
+        }
+        if (typing) SettingsTextDialog(
+            title = t("Password"), value = password, onChange = { password = it }, label = t("Password"),
+            fieldTag = "unlock-input", confirm = t("Done"), confirmTag = "unlock-password-save", secret = true,
+            onConfirm = { typing = false }, onDismiss = { typing = false },
         )
-        Button({
-            scope.launch {
-                try {
-                    if (app.morpheus.unlockRoom(page.roomId, password)) {
-                        app.locksChanged()
-                        val room = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == page.roomId }
-                        app.closePage()
-                        room?.let { app.openUnlocked(it) }
-                    } else error = t("That is not the password.")
-                } catch (e: Exception) { error = e.message }
-            }
-        }, Modifier.testTag("unlock-submit")) { Text(t("Unlock")) }
         Note(null, error)
     }
 }
 
+/**
+ * Lock a room with a password (#542, #927): the note, the password and its repeat as rows (each typed in the dialog it opens, #881),
+ * and the action as the page's last row.
+ */
 @Composable
 private fun LockSetPage(app: AppModel, page: PageRequest) {
     var password by remember { mutableStateOf("") }
     var again by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val words = remember { app.morpheus.lockWords() }
     PageFrame(app, "Lock with a password…", "page-lock-set") {
-        Text(words.blurb, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        val hide = androidx.compose.ui.text.input.PasswordVisualTransformation()
-        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth().testTag("lock-password"), singleLine = true, label = { Text(t("Password")) }, visualTransformation = hide)
-        OutlinedTextField(again, { again = it }, Modifier.fillMaxWidth().testTag("lock-again"), singleLine = true, label = { Text(t("Password again")) }, visualTransformation = hide)
-        Button({
-            scope.launch { try { app.morpheus.setLock(page.roomId, password, again); app.closePage() } catch (e: Exception) { error = e.message } }
-        }, Modifier.testTag("lock-set-submit")) { Text(t("Lock with a password…")) }
+        SettingsNote(words.blurb)
+        SettingsGroup(t("Lock with a password…"), "lock-set") {
+            ListRow(t("Password"), "lock-password-row", supporting = if (password.isEmpty()) t("None") else "••••••••", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, onClick = { typing = "password" })
+            ListRow(t("Password again"), "lock-again-row", supporting = if (again.isEmpty()) t("None") else "••••••••", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, onClick = { typing = "again" })
+            ListRow(
+                t("Lock with a password…"), "lock-set-submit",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
+                onClick = {
+                    scope.launch { try { app.morpheus.setLock(page.roomId, password, again); app.closePage() } catch (e: Exception) { error = e.message } }
+                },
+            )
+        }
+        typing?.let { which ->
+            val onPassword = which == "password"
+            SettingsTextDialog(
+                title = t(if (onPassword) "Password" else "Password again"),
+                value = if (onPassword) password else again,
+                onChange = { if (onPassword) password = it else again = it },
+                label = t(if (onPassword) "Password" else "Password again"),
+                fieldTag = if (onPassword) "lock-password" else "lock-again",
+                confirm = t("Done"), confirmTag = if (onPassword) "lock-password-save" else "lock-again-save",
+                secret = true,
+                onConfirm = { typing = null }, onDismiss = { typing = null },
+            )
+        }
         Note(null, error)
     }
 }
 
+/**
+ * Take a lock away (#542, #927): the forgotten password's note, the password as a row (typed in its dialog, #881) and the action.
+ */
 @Composable
 private fun LockRemovePage(app: AppModel, page: PageRequest) {
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var typing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val words = remember { app.morpheus.lockWords() }
     PageFrame(app, "Remove lock…", "page-lock-remove") {
-        OutlinedTextField(
-            password, { password = it }, Modifier.fillMaxWidth().testTag("lock-remove-password"), singleLine = true, label = { Text(t("Password")) },
-            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+        SettingsNote(words.forgot)
+        SettingsGroup(t("Remove lock…"), "lock-remove") {
+            ListRow(t("Password"), "lock-remove-password-row", supporting = if (password.isEmpty()) t("None") else "••••••••", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, onClick = { typing = true })
+            ListRow(
+                t("Remove lock"), "lock-remove-submit",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock_open) },
+                danger = true,
+                onClick = {
+                    scope.launch { try { app.morpheus.removeLock(page.roomId, password); app.closePage() } catch (e: Exception) { error = e.message } }
+                },
+            )
+        }
+        if (typing) SettingsTextDialog(
+            title = t("Password"), value = password, onChange = { password = it }, label = t("Password"),
+            fieldTag = "lock-remove-password", confirm = t("Done"), confirmTag = "lock-remove-password-save",
+            secret = true,
+            onConfirm = { typing = false }, onDismiss = { typing = false },
         )
-        Text(words.forgot, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-        Button({
-            scope.launch { try { app.morpheus.removeLock(page.roomId, password); app.closePage() } catch (e: Exception) { error = e.message } }
-        }, Modifier.testTag("lock-remove-submit")) { Text(t("Remove lock…")) }
         Note(null, error)
     }
 }
