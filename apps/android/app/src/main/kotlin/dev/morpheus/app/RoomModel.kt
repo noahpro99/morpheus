@@ -238,7 +238,24 @@ class RoomModel(
         it.sendGallery(caption, files.map { file -> uniffi.morpheus_ffi.GalleryFile(file.name, file.mime, file.bytes) })
     }
 
-    fun react(eventId: String, key: String) = enqueue { it.toggleReaction(eventId, key) }
+    /**
+     * The reactions this screen tapped, by message and key, kept for a few seconds: your own reaction is your own input, so its
+     * pill shows at once and the row may grow for it (#938), while everything else waits as it was drawn (#904).
+     */
+    private val _reactionTaps = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    val reactionTaps: StateFlow<Map<String, Set<String>>> = _reactionTaps.asStateFlow()
+
+    fun react(eventId: String, key: String) {
+        _reactionTaps.value = _reactionTaps.value + (eventId to (_reactionTaps.value[eventId].orEmpty() + key))
+        // Kept only long enough for the pill to be drawn once: the local echo comes back in a frame or two, and from then on the
+        // row is as drawn, so only other people's reactions wait.
+        scope.launch {
+            kotlinx.coroutines.delay(3_000)
+            val left = _reactionTaps.value[eventId].orEmpty() - key
+            _reactionTaps.value = if (left.isEmpty()) _reactionTaps.value - eventId else _reactionTaps.value + (eventId to left)
+        }
+        enqueue { it.toggleReaction(eventId, key) }
+    }
 
     /** Older messages, one request at a time. */
     fun loadOlder() {

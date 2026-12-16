@@ -984,6 +984,8 @@ private fun MessageRow(
     )
     var shieldSheet by remember(rowId) { mutableStateOf(false) }
     var reactionSheet by remember(rowId) { mutableStateOf<String?>(null) }
+    // The reactions this screen just tapped on this message are the reader's own input: their pills show at once (#938).
+    val taps by model.reactionTaps.collectAsState()
 
     // What every layout above draws, in order: the name and time, the reply, the body, the faces and the card.
     val header: @Composable () -> Unit = {
@@ -1220,14 +1222,17 @@ private fun MessageRow(
         }
     }
     val reactions: @Composable () -> Unit = {
-        // A reaction arriving under a message being read waits until the row is drawn again (#904).
-        val held = heldWhileVisible(message.reactions, newest) { old, new -> old.isEmpty() != new.isEmpty() || old.size != new.size }
-        if (held.isNotEmpty()) {
+        // The reader's own reaction is their own input: a pill this screen just tapped shows at once, and the row may grow for it
+        // (#938). Everything else — another person's pill, or this account's from another device — waits until the row is drawn
+        // again (#904).
+        val tapped = message.eventId?.let { taps[it] }.orEmpty()
+        val pills = reactionsWhileVisible(message.reactions, newest, tapped)
+        if (pills.isNotEmpty()) {
             reactionSheet?.let { first ->
                 PeopleSheet(
                     "reactions-sheet", t("Reactions"), "reaction-by",
-                    held.map { PeopleGroup(it.key, if (it.emoji != null) "${it.count}" else "${it.key} ${it.count}", it.senders) },
-                    first = held.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
+                    pills.map { PeopleGroup(it.key, if (it.emoji != null) "${it.count}" else "${it.key} ${it.count}", it.senders) },
+                    first = pills.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
                 ) { reactionSheet = null }
             }
             // 2 dp under the message (the column's own gap; the line height's trailing leading is trimmed, #920). It comes
@@ -1236,7 +1241,7 @@ private fun MessageRow(
             // padding above the chip is what the eye saw as air under the last line (#920). The chip itself is the target.
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (reaction in held) {
+                    for (reaction in pills) {
                         Surface(
                             onClick = { message.eventId?.let { model.react(it, reaction.key) } },
                             modifier = Modifier
