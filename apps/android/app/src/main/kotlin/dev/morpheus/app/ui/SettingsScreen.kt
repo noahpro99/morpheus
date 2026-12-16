@@ -73,11 +73,11 @@ fun SettingsScreen(app: AppModel) {
         Modifier.fillMaxSize()
             .layout { m, c -> val p = m.measure(c); layout(p.width, p.height) { p.place((slide.value * p.width).toInt(), 0) } }
             .onGloballyPositioned { dev.morpheus.app.AppState.slide(4, it.positionInWindow().x) },
-    ) { SettingsContent(app) }
+    ) { SettingsContent(app, androidx.compose.foundation.lazy.rememberLazyListState()) }
 }
 
 @Composable
-private fun SettingsContent(app: AppModel) {
+private fun SettingsContent(app: AppModel, groupList: androidx.compose.foundation.lazy.LazyListState) {
     BackHandler { app.closeSettings() }
     val page by app.settingsPage.collectAsState()
     val last by app.lastSettingsPage.collectAsState()
@@ -89,24 +89,24 @@ private fun SettingsContent(app: AppModel) {
                 Modifier.fillMaxSize(),
                 // A swipe left follows the finger to the page last opened; with none yet it does nothing (it does not close Settings).
                 leftGoes = remembered != null,
-                next = remembered?.let { l -> { SettingsLayer(app, l, remembered, "settings-next") } },
+                next = remembered?.let { l -> { SettingsLayer(app, l, remembered, "settings-next", groupList) } },
                 onNext = { remembered?.let { app.openSettingsPage(it) } },
-            ) { SettingsLayer(app, null, remembered, "settings-screen") }
+            ) { SettingsLayer(app, null, remembered, "settings-screen", groupList) }
             // The Settings search is the quick switcher limited to settings (#631): over the list, swiped away like it, Back closes it.
             if (searching) SwipeBack(Modifier.fillMaxSize()) { QuickFind(app, settings = true) }
         }
     } else {
         SwipeBack(
             Modifier.fillMaxSize(),
-            under = { androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.settingsUnderSeen = true }; SettingsLayer(app, null, page, "settings-under") },
+            under = { androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.settingsUnderSeen = true }; SettingsLayer(app, null, page, "settings-under", groupList) },
             leftGoes = false,
-        ) { SettingsLayer(app, page, last, "settings-screen") }
+        ) { SettingsLayer(app, page, last, "settings-screen", groupList) }
     }
 }
 
 /** One whole Settings screen: its bar and the list of groups (`page` null) or one group. `last` is the group the list marks. */
 @Composable
-private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: String) {
+private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: String, groupList: androidx.compose.foundation.lazy.LazyListState) {
     val language by app.language.collectAsState()
     val look by app.appearance.collectAsState()
     val t: (String) -> String = remember(language) { { app.t(it) } }
@@ -135,7 +135,7 @@ private fun SettingsLayer(app: AppModel, page: String?, last: String?, tag: Stri
     // The section a search hit opened brings itself into view (#882): the page start is not where a setting is on a tall page.
     androidx.compose.runtime.CompositionLocalProvider(LocalSettingsAnchor provides anchorHolder) {
     ScreenScaffold(tag, {}) { inner ->
-        if (page == null) SettingsGroups(app, t, Modifier.padding(inner), last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
+        if (page == null) SettingsGroups(app, t, Modifier.padding(inner), groupList, last) else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(inner)) {
         val reach = maxHeight / 2
         reachPx = with(androidx.compose.ui.platform.LocalDensity.current) { reach.roundToPx() }
         // A page rests at the bottom, near the thumb (#482, #868): a short one sits low with room above, a long one starts scrolled to its
@@ -328,10 +328,9 @@ private val supported = listOf("Account", "Security", "Help", "Notifications", "
 
 /** The groups, each opening its page, with the search bar at the bottom: the quick switcher limited to settings (#631), as a list's bar opens it. */
 @Composable
-private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modifier, last: String? = null) {
+private fun SettingsGroups(app: AppModel, t: (String) -> String, modifier: Modifier, groupList: androidx.compose.foundation.lazy.LazyListState, last: String? = null) {
     val groups = remember { uniffi.morpheus_ffi.settingsGroups().filter { it.key in supported && it.key != "Account" } }
     Column(modifier.fillMaxWidth().testTag("settings-groups")) {
-        val groupList = androidx.compose.foundation.lazy.rememberLazyListState()
         // Bottom-up (#482): the first group is the lowest, just above the search bar, and the rest stack upward; the list rests at the bottom.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
         // Room above the first group (#612, #658): scrolled down, the top group comes to around halfway down the page.
