@@ -113,7 +113,7 @@ class CallService : Service() {
         val px = 192
         val bitmap = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bitmap)
-        val (fill, ink) = dev.morpheus.app.ui.avatarColours(name, dev.morpheus.app.ui.Palette.scheme)
+        val (fill, ink) = dev.morpheus.app.ui.avatarColours(name, dev.morpheus.app.ui.themeScheme())
         canvas.drawCircle(px / 2f, px / 2f, px / 2f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = fill.toArgb() })
         val glyph = name.trimStart('#', '@', ' ').take(1).uppercase()
         if (glyph.isNotEmpty()) {
