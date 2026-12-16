@@ -303,12 +303,13 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // timeline always leaves its room and the line appearing or going moves nothing (#921).
             var typingSlotPx by remember { mutableStateOf(0f) }
             val roomDensity = androidx.compose.ui.platform.LocalDensity.current
-            // The room the bars take, known before they are laid out: one is a line of text beside a 48 dp button (#766). Taking it
-            // on the very frame a bar appears keeps the newest message on the bar's top from that frame; a measured top only
-            // arrives a frame later, which showed the newest message behind the bar for one frame. Once the bar has been measured
-            // its own height wins (a bigger font, two bars at once).
+            // The room the bars take, known before they are laid out: one is a line of text beside a 48 dp button (#766) plus the
+            // 8 dp gap it keeps under it to the field (#915). Taking it on the very frame a bar appears keeps the newest message
+            // on the bar's top from that frame; a measured top only arrives a frame later, which showed the newest message behind
+            // the bar for one frame (or, with the gap, 8 dp too low for one frame). Once the bar has been measured its own height
+            // wins (a bigger font, two bars at once).
             val barsOpen = replyingTo != null || editing != null
-            val barRoomPx = if (barsOpen && barsHeight > 0f) barsHeight else with(roomDensity) { Size.target.toPx() }
+            val barRoomPx = if (barsOpen && barsHeight > 0f) barsHeight else with(roomDensity) { (Size.target + Space.sm).toPx() }
             // Where the floating composer rests (the room's bottom edge less its pill's top), as this room has it now that its
             // first layout has measured both — or, on the frame before that, where it rested the last time this room was drawn
             // (#908). A chat composed again (a peek after a tap, a swipe back in) is drawn from its first frame with its
