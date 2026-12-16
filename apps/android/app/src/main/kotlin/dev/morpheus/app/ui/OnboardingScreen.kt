@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,8 +38,9 @@ import uniffi.morpheus_ffi.OnboardingStep
  * The first-run setup (#934): a short, skippable flow after the first sign-in on a device, over the lists. Each step
  * draws the rows Settings already has (theme tiles, the layout toggles and zoom, the profile picture and name, the
  * notification switches); the steps and the "seen" mark are Rust's (`view_model::onboarding`). It rests at the bottom
- * (#868): the step's rows and the Next button in the thumb's reach, the Skip at the top. Back goes a step back (and
- * closes on the first), as the back key does.
+ * (#868, #896): the step's name is the first section header inside the bottom-first content, its rows rest above the
+ * progress dots and Set up later, and the buttons sit just above the navigation bar in the thumb's reach. Back goes a
+ * step back (and closes on the first), as the back key does.
  */
 @Composable
 fun OnboardingScreen(app: AppModel) {
@@ -69,30 +70,9 @@ fun OnboardingScreen(app: AppModel) {
     }
 
     Surface(Modifier.fillMaxSize().testTag("onboarding"), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            // The title, the step, and the way out, in one row at the top (far from the thumb).
-            Row(Modifier.fillMaxWidth().padding(start = Space.lg, end = Space.sm, top = Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(t("Set up Morpheus"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("onboarding-title"))
-                    Text(app.morpheus.onboardingTitle(current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("onboarding-step-name"))
-                }
-                SettingsButton(t("Set up later"), "onboarding-skip", { app.finishOnboarding() }, kind = SettingsButtonKind.Text, gutter = false)
-            }
-            // How far along the flow is: one dot per step, the one on screen filled.
-            Row(Modifier.fillMaxWidth().padding(vertical = Space.sm), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                for ((index, _) in steps.withIndex()) {
-                    val here = index == at
-                    Surface(
-                        modifier = Modifier.padding(horizontal = Space.xs)
-                            .size(if (here) 12.dp else 8.dp)
-                            .testTag("onboarding-dot-$index")
-                            .semantics { selected = here },
-                        shape = CircleShape,
-                        color = if (here) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ) {}
-                }
-            }
-            // The step's own rows, resting at the bottom near the thumb: the same groups Settings shows.
+        Column(Modifier.fillMaxSize()) {
+            // The step's own rows, resting at the bottom near the thumb: the same groups Settings shows, under the
+            // step's name as the content's first section header (no title bar, #896).
             val key = when (current) {
                 OnboardingStep.THEME -> "theme"
                 OnboardingStep.LAYOUT -> "layout"
@@ -101,6 +81,7 @@ fun OnboardingScreen(app: AppModel) {
             }
             Box(Modifier.weight(1f).fillMaxWidth().testTag("onboarding-step-$key")) {
                 BottomFirst("onboarding-body", contentPadding = PaddingValues(top = Space.lg, bottom = Space.lg)) {
+                    SettingsTitle(app.morpheus.onboardingTitle(current), Modifier.testTag("onboarding-step-name"))
                     when (current) {
                         OnboardingStep.THEME -> ThemeSettings(app, t, look, ::attempt, share = false)
                         OnboardingStep.LAYOUT -> LayoutSettings(app, t, ::attempt)
@@ -109,9 +90,33 @@ fun OnboardingScreen(app: AppModel) {
                     }
                 }
             }
-            // The step's own buttons at the foot, in the thumb's reach.
+            // The flow's name, how far along it is (one dot per step, the one on screen filled) and Set up later, in
+            // the thumb's reach just above the step buttons.
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
+                Modifier.fillMaxWidth().padding(start = Space.lg, end = Space.sm, top = Space.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(t("Set up Morpheus"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("onboarding-title"))
+                    Row(Modifier.padding(top = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        for ((index, _) in steps.withIndex()) {
+                            val here = index == at
+                            Surface(
+                                modifier = Modifier.padding(horizontal = Space.xs)
+                                    .size(if (here) 12.dp else 8.dp)
+                                    .testTag("onboarding-dot-$index")
+                                    .semantics { selected = here },
+                                shape = CircleShape,
+                                color = if (here) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            ) {}
+                        }
+                    }
+                }
+                SettingsButton(t("Set up later"), "onboarding-skip", { app.finishOnboarding() }, kind = SettingsButtonKind.Text, gutter = false)
+            }
+            // The step's own buttons at the foot, clear of the navigation bar, in the thumb's reach.
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.lg, vertical = Space.md),
                 horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 if (at > 0) {
