@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.morpheus.app.AppModel
+import dev.morpheus.app.Biometrics
 import dev.morpheus.app.PageRequest
 import dev.morpheus.app.sentence
 import dev.morpheus.app.People
@@ -850,114 +851,154 @@ private fun ProfilePage(app: AppModel, page: PageRequest) {
 }
 
 /**
- * The lock's password (#542, #927): the note about the lock, the password as a row (typed in its dialog, #881) and Unlock as the
- * page's last row — a short form at the bottom, near the thumb (#868). A wrong password leaves the dialog open to try again.
+ * The lock's unlock screen (#542, #935): the phone's own screen lock (fingerprint or device credential), not an app password.
+ * The page carries no chat content and no field; a failure or dismiss keeps the chat locked, and Unlock (the page's last row)
+ * or coming back to the app opens the phone's prompt again.
  */
 @Composable
 private fun UnlockPage(app: AppModel, page: PageRequest) {
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var typing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val activity = remember(context) { Biometrics.activityOf(context) }
+    val foreground by dev.morpheus.app.AppState.foregroundFlow.collectAsState()
+    var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val sidebar by app.sidebar.collectAsState()
     val words = remember { app.morpheus.lockWords() }
-    fun unlock() {
-        scope.launch {
-            try {
-                if (app.morpheus.unlockRoom(page.roomId, password)) {
+    // The phone's own prompt opens over this blank lock screen (no chat content, no app password); a dismiss or
+    // failure keeps the chat locked, and the button (or coming back to the app) opens the prompt again.
+    fun attempt() {
+        if (busy || activity == null) return
+        busy = true
+        Biometrics.authenticate(activity, t("Unlock this chat"), t("Use your fingerprint or screen lock")) { ok ->
+            if (!ok) {
+                busy = false
+                return@authenticate
+            }
+            scope.launch {
+                try {
+                    app.morpheus.unlockRoomBiometric(page.roomId)
                     app.locksChanged()
-                    val room = sidebar?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == page.roomId }
-                    app.closePage()
-                    room?.let { app.openUnlocked(it) }
-                } else error = t("That is not the password.")
-            } catch (e: Exception) { error = e.message }
+                    val room = app.sidebar.value?.scopes?.flatMap { it.sections }?.flatMap { it.rooms }?.firstOrNull { it.id == page.roomId }
+                    if (app.page.value === page) {
+                        app.closePage()
+                        room?.let { app.openUnlocked(it) }
+                    }
+                } catch (_: Exception) {
+                } finally {
+                    busy = false
+                }
+            }
         }
     }
-    PageFrame(app, page.extra.ifEmpty { "Locked" }, "page-unlock") {
+    LaunchedEffect(foreground) { if (foreground) attempt() }
+    PageFrame(app, page.extra.ifEmpty { t("Locked") }, "page-unlock") {
         SettingsGroup(words.lockedTitle, "unlock") {
-            ListRow(t("Password"), "unlock-password-row", supporting = if (password.isEmpty()) t("None") else "••••••••", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, onClick = { typing = true })
-            ListRow(t("Unlock"), "unlock-submit", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock_open) }, enabled = password.isNotEmpty(), onClick = { unlock() })
+            ListRow(
+                t("Unlock"), "unlock-submit",
+                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock_open) },
+                enabled = !busy,
+                onClick = { attempt() },
+            )
         }
-        if (typing) SettingsTextDialog(
-            title = t("Password"), value = password, onChange = { password = it }, label = t("Password"),
-            fieldTag = "unlock-input", confirm = t("Done"), confirmTag = "unlock-password-save", secret = true,
-            onConfirm = { typing = false }, onDismiss = { typing = false },
-        )
-        Note(null, error)
     }
 }
 
 /**
- * Lock a room with a password (#542, #927): the note, the password and its repeat as rows (each typed in the dialog it opens, #881),
- * and the action as the page's last row.
+ * Lock a room with the phone's own screen lock (#542, #935, #927): a settings note and the action as the page's last row,
+ * near the thumb (#902). A phone with no screen lock is told one is needed and offered Android's security settings there.
  */
 @Composable
 private fun LockSetPage(app: AppModel, page: PageRequest) {
-    var password by remember { mutableStateOf("") }
-    var again by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val foreground by dev.morpheus.app.AppState.foregroundFlow.collectAsState()
     var error by remember { mutableStateOf<String?>(null) }
-    var typing by remember { mutableStateOf<String?>(null) }
+    var available by remember { mutableStateOf(Biometrics.available(context)) }
     val scope = rememberCoroutineScope()
-    val words = remember { app.morpheus.lockWords() }
-    PageFrame(app, "Lock with a password…", "page-lock-set") {
-        SettingsNote(words.blurb)
-        SettingsGroup(t("Lock with a password…"), "lock-set") {
-            ListRow(t("Password"), "lock-password-row", supporting = if (password.isEmpty()) t("None") else "••••••••", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, onClick = { typing = "password" })
-            ListRow(t("Password again"), "lock-again-row", supporting = if (again.isEmpty()) t("None") else "••••••••", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, onClick = { typing = "again" })
-            ListRow(
-                t("Lock with a password…"), "lock-set-submit",
-                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
-                onClick = {
-                    scope.launch { try { app.morpheus.setLock(page.roomId, password, again); app.closePage() } catch (e: Exception) { error = e.message } }
-                },
+    LaunchedEffect(foreground) { available = Biometrics.available(context) }
+    PageFrame(app, t("Lock with fingerprint…"), "page-lock-set") {
+        if (!available) {
+            SettingsNote(
+                t("To lock a chat, set a screen lock (PIN, pattern, password or biometrics) on this phone first."),
+                tag = "lock-needs-screen-lock",
             )
-        }
-        typing?.let { which ->
-            val onPassword = which == "password"
-            SettingsTextDialog(
-                title = t(if (onPassword) "Password" else "Password again"),
-                value = if (onPassword) password else again,
-                onChange = { if (onPassword) password = it else again = it },
-                label = t(if (onPassword) "Password" else "Password again"),
-                fieldTag = if (onPassword) "lock-password" else "lock-again",
-                confirm = t("Done"), confirmTag = if (onPassword) "lock-password-save" else "lock-again-save",
-                secret = true,
-                onConfirm = { typing = null }, onDismiss = { typing = null },
-            )
+            SettingsGroup(t("Lock with fingerprint…"), "lock-set") {
+                ListRow(
+                    t("Open phone security settings"), "lock-open-security-settings",
+                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
+                    trailing = { SettingsChevron() },
+                    onClick = {
+                        val intent = android.content.Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        try { context.startActivity(intent) } catch (_: Exception) {}
+                    },
+                )
+            }
+        } else {
+            SettingsNote(t("This chat will open only with your fingerprint or screen lock, on this device: its messages are hidden from the list, notifications, the inbox and search while it is locked. Locks hide this chat in Morpheus on this device; they don't encrypt it further, and other devices are not affected."))
+            SettingsGroup(t("Lock with fingerprint…"), "lock-set") {
+                ListRow(
+                    t("Lock with fingerprint…"), "lock-set-submit",
+                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
+                    onClick = {
+                        scope.launch {
+                            try {
+                                app.morpheus.setLockBiometric(page.roomId)
+                                app.locksChanged()
+                                app.lockIfOpen(page.roomId)
+                                app.closePage()
+                            } catch (e: Exception) {
+                                error = e.message
+                            }
+                        }
+                    },
+                )
+            }
         }
         Note(null, error)
     }
 }
 
 /**
- * Take a lock away (#542, #927): the forgotten password's note, the password as a row (typed in its dialog, #881) and the action.
+ * Take a lock away (#542, #935, #927): what removing the lock means and the action as a settings row, asking the phone's own
+ * screen lock first.
  */
 @Composable
 private fun LockRemovePage(app: AppModel, page: PageRequest) {
-    var password by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val activity = remember(context) { Biometrics.activityOf(context) }
     var error by remember { mutableStateOf<String?>(null) }
-    var typing by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val words = remember { app.morpheus.lockWords() }
-    PageFrame(app, "Remove lock…", "page-lock-remove") {
-        SettingsNote(words.forgot)
+    fun remove() {
+        if (busy || activity == null) return
+        busy = true
+        Biometrics.authenticate(activity, t("Remove lock"), t("Use your fingerprint or screen lock")) { ok ->
+            if (!ok) {
+                busy = false
+                return@authenticate
+            }
+            scope.launch {
+                try {
+                    app.morpheus.removeLockBiometric(page.roomId)
+                    app.locksChanged()
+                    app.closePage()
+                } catch (e: Exception) {
+                    error = e.message
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+    PageFrame(app, t("Remove lock…"), "page-lock-remove") {
+        SettingsNote(t("Remove the lock from this chat? Its messages will show again without the phone's screen lock."))
         SettingsGroup(t("Remove lock…"), "lock-remove") {
-            ListRow(t("Password"), "lock-remove-password-row", supporting = if (password.isEmpty()) t("None") else "••••••••", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key) }, onClick = { typing = true })
             ListRow(
-                t("Remove lock"), "lock-remove-submit",
+                t("Remove lock…"), "lock-remove-submit",
                 leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock_open) },
                 danger = true,
-                onClick = {
-                    scope.launch { try { app.morpheus.removeLock(page.roomId, password); app.closePage() } catch (e: Exception) { error = e.message } }
-                },
+                enabled = !busy,
+                onClick = { remove() },
             )
         }
-        if (typing) SettingsTextDialog(
-            title = t("Password"), value = password, onChange = { password = it }, label = t("Password"),
-            fieldTag = "lock-remove-password", confirm = t("Done"), confirmTag = "lock-remove-password-save",
-            secret = true,
-            onConfirm = { typing = false }, onDismiss = { typing = false },
-        )
         Note(null, error)
     }
 }

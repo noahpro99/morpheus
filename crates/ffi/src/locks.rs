@@ -93,6 +93,30 @@ impl Morpheus {
         Ok(right)
     }
 
+    /// Put a lock on a room with no app password (Android): the phone's own screen lock
+    /// (`BiometricPrompt`) opens it. Closed at once.
+    pub fn set_lock_biometric(&self, room_id: String) {
+        self.with_locks(|locks| locks.add_without_password(&room_id));
+        self.keep_locks();
+    }
+
+    /// Open a locked room after the phone's own screen lock succeeded (Android); whether it had a lock.
+    pub fn unlock_room_biometric(&self, room_id: String) -> bool {
+        self.with_locks(|locks| {
+            let had = locks.has_lock(&room_id);
+            if had {
+                locks.unlock(&room_id);
+            }
+            had
+        })
+    }
+
+    /// Take a lock off after the phone's own screen lock succeeded (Android).
+    pub fn remove_lock_biometric(&self, room_id: String) {
+        self.with_locks(|locks| locks.remove(&room_id));
+        self.keep_locks();
+    }
+
     /// Close an open lock at once ("Lock now").
     pub fn lock_room(&self, room_id: String) {
         self.with_locks(|locks| locks.lock(&room_id));

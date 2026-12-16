@@ -229,7 +229,10 @@ private fun RootContent(model: AppModel) {
                                 }
                             }
                             val shownRoom = lastRoom
-                            if (shownRoom != null && (open != null || at > 0.001f || warm != null)) {
+                            // A chat the lock-after timer just closed is not drawn at all, even while its slide leaves: nothing of it
+                            // shows behind the blank lock screen (#935).
+                            val shownLocked = shownRoom != null && model.morpheus.lockState(shownRoom.id).locked
+                            if (shownRoom != null && !shownLocked && (open != null || at > 0.001f || warm != null)) {
                                 val sign = if (slide.leaveSign != 0) slide.leaveSign else if (uniffi.morpheus_ffi.chatEdgeIsLeft(shownRoom.isDm)) -1 else 1
                                 // The chat keeps the keyboard's whole room while it is swiped away: the app above is laid out as if
                                 // the keyboard were already gone, so the chat is given exactly the room it had with the keyboard up

@@ -467,6 +467,24 @@ class TestBridge(private val app: Application) {
             dev.morpheus.app.AppState.idlePeek.value = request.optBoolean("enabled", true)
             true
         }
+        // #935: stand in for the phone's BiometricPrompt and its screen-lock check. `result`: "success"/"failure"/"system";
+        // `available`: true/false/null (null asks Android again); `prompts` resets the count.
+        "biometric" -> {
+            if (request.has("result")) {
+                dev.morpheus.app.AppState.biometricResult = when (request.optString("result")) {
+                    "success" -> true
+                    "failure" -> false
+                    else -> null
+                }
+            }
+            if (request.has("available")) {
+                dev.morpheus.app.AppState.biometricAvailable = if (request.isNull("available")) null else request.getBoolean("available")
+            }
+            if (request.has("prompts")) dev.morpheus.app.AppState.biometricPrompts = request.getInt("prompts")
+            JSONObject()
+                .put("prompts", dev.morpheus.app.AppState.biometricPrompts)
+                .put("available", dev.morpheus.app.Biometrics.available(app))
+        }
         "push" -> {
             dev.morpheus.app.push.Push.visible = false // as if the app were in the background
             val bytes = request.getString("body").toByteArray()
@@ -634,6 +652,7 @@ class TestBridge(private val app: Application) {
                 .put("float_taps", AppState.floatTaps)
                 .put("float_disposed", AppState.floatDisposed)
                 .put("lock_ticks", AppState.lockTicks)
+                .put("biometric_prompts", AppState.biometricPrompts)
                 .put("sidebar_ticks", uniffi.morpheus_ffi.sidebarTickStats()[0].toLong())
                 .put("sidebar_tick_ms", uniffi.morpheus_ffi.sidebarTickStats()[1].toLong() / 1_000_000)
                 .put("offline_samples", AppState.offlineSamples)

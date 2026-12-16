@@ -1,7 +1,7 @@
 package dev.morpheus.app
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -14,7 +14,7 @@ import androidx.lifecycle.ViewModelProvider
 import dev.morpheus.app.ui.MorpheusTheme
 import dev.morpheus.app.ui.Root
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private var modelMade = false
     private val model: AppModel by viewModels {
         object : ViewModelProvider.Factory {
@@ -125,21 +125,22 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        AppState.foreground = false
+        // The lock-after clock starts when the app is left, and an unlocked chat left past its time closes while away (#935).
+        if (modelMade) model.appBackgrounded() else AppState.setAppForeground(false)
         // The camera is for a call on screen: it stops when the app is left, unless picture-in-picture keeps the call in view.
         if (modelMade && !isInPictureInPictureMode) model.calls.appLeft()
     }
 
     override fun onStart() {
         super.onStart()
-        AppState.foreground = true
         // (The first start has nothing to bring back: the model is not made yet.)
         if (modelMade) {
+            model.appForegrounded()
             model.calls.appBack()
             model.ringModel.onScreen()
             // A push app may have been installed while away (#685): re-check the background-notifications warning.
             model.refreshPushSetup()
-        }
+        } else AppState.setAppForeground(true)
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

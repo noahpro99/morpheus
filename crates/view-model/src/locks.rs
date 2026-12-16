@@ -268,6 +268,13 @@ impl Locks {
         self.away.remove(room);
     }
 
+    /// Put a lock on the room that has no app password: on Android the phone's own screen lock
+    /// opens it (through the system's BiometricPrompt), so the lock only has to be kept closed
+    /// like any other.
+    pub fn add_without_password(&mut self, room: &str) {
+        self.add(room, String::new());
+    }
+
     /// Take the lock off.
     pub fn remove(&mut self, room: &str) {
         self.hashes.remove(room);
@@ -415,6 +422,20 @@ mod tests {
         assert!(verify_password(&a, "same") && verify_password(&b, "same"));
         assert!(!verify_password(&a, "other"));
         assert!(!verify_password("not a hash", "same"));
+    }
+
+    #[test]
+    fn a_lock_without_a_password_keeps_the_chat_locked_and_survives_a_restart() {
+        let dir = temp_dir("no-password");
+        let mut locks = Locks::default();
+        locks.add_without_password("!r:s");
+        assert!(locks.has_lock("!r:s") && locks.is_locked("!r:s"), "closed as soon as it is put on");
+        locks.unlock("!r:s");
+        assert!(!locks.is_locked("!r:s"), "the phone's prompt opened it");
+        locks.save(&dir).expect("save");
+        let again = Locks::load(&dir);
+        assert!(again.has_lock("!r:s") && again.is_locked("!r:s"), "closed after a restart");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
