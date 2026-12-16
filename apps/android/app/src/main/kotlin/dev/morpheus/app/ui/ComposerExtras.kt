@@ -62,11 +62,9 @@ fun SuggestionStrip(items: List<SuggestionItem>, onPick: (SuggestionItem) -> Uni
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items(items, key = { it.kind.name + it.label + it.detail }) { item ->
-            Surface(onClick = { onPick(item) }, modifier = Modifier, color = Color.Transparent) {
+            Surface(onClick = { onPick(item) }, modifier = Modifier.testTag("suggestion-${item.label}"), color = Color.Transparent) {
             Row(
-                Modifier
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
-                    .testTag("suggestion-${item.label}"),
+                Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {

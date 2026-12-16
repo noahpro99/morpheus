@@ -1223,7 +1223,8 @@ private fun MessageRow(
                 onClick = { onFile(file.media, file.name) },
                 modifier = Modifier
                     .padding(top = 8.dp)
-                    .clip(RoundedCornerShape(Radius.chip)),
+                    .clip(RoundedCornerShape(Radius.chip))
+                    .testTag("msg-file"),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
@@ -1235,7 +1236,7 @@ private fun MessageRow(
                     when (file.kind) { FileKind.VIDEO -> dev.morpheus.app.R.drawable.ic_ms_play_arrow; FileKind.AUDIO -> dev.morpheus.app.R.drawable.ic_ms_equalizer; else -> dev.morpheus.app.R.drawable.ic_ms_attach_file },
                     size = 20.dp,
                 )
-                Text(file.name + (size(file.size).let { if (it.isEmpty()) "" else " ($it)" }), Modifier.testTag("msg-file"), style = MaterialTheme.typography.bodyLarge)
+                Text(file.name + (size(file.size).let { if (it.isEmpty()) "" else " ($it)" }), style = MaterialTheme.typography.bodyLarge)
             } } }
         }
     }
