@@ -63,6 +63,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -261,6 +263,19 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         skipHiddenState = true,
     )
     val scaffold = androidx.compose.material3.rememberBottomSheetScaffoldState(bottomSheetState = sheet)
+    // #932 (review, 2026-12-15): a standard sheet measures its content in full (the swipe up moves it by that height) and paints
+    // it from the sheet's top, so at rest the hidden part is laid out past the window. It used to show in the navigation bar's
+    // band, where the window still draws under the scaffold (the timer read "0:00" at the very bottom of the screen, under the
+    // gesture bar). Only what the sheet has actually raised is drawn: the handle and the visible part of the sheet's content.
+    var scaffoldHeight by remember { mutableFloatStateOf(0f) }
+    val sheetRaised = sheet.targetValue == androidx.compose.material3.SheetValue.Expanded || sheet.currentValue == androidx.compose.material3.SheetValue.Expanded
+    val sheetClip = Modifier.drawWithContent {
+        val peek = CallPeek.toPx()
+        val handle = CallSheetHandle.toPx()
+        val offset = runCatching { sheet.requireOffset() }.getOrElse { scaffoldHeight - peek }
+        val visible = (scaffoldHeight - offset - handle).coerceIn(0f, size.height)
+        clipRect(right = size.width, bottom = visible) { this@drawWithContent.drawContent() }
+    }
     // A phone's back (Escape) collapses the expanded sheet to its peek first, the call going on.
     BackHandler(enabled = sheet.currentValue == androidx.compose.material3.SheetValue.Expanded) {
         scope.launch { sheet.partialExpand() }
@@ -288,6 +303,9 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         color = MaterialTheme.colorScheme.surface,
         contentModifier = Modifier.statusBarsPadding().navigationBarsPadding(),
     ) {
+        // #932 (review, 2026-12-15): this is the swipe-down-to-minimise grip (#474), not a second sheet handle: the whole call
+        // screen follows a pull down (to the floating strip), and this pill marks where to take hold of it. Keep it; the sheet's
+        // own handle is the one on its surface, at the foot.
         Box(
             Modifier
                 .fillMaxWidth()
@@ -304,16 +322,17 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         }
         snapshot.error?.let { Text(it, Modifier.padding(16.dp).testTag("call-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge) }
         androidx.compose.material3.BottomSheetScaffold(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().onSizeChanged { scaffoldHeight = it.height.toFloat() },
             sheetContent = {
                 // Scrollable, as a standard sheet's content is: it is measured in full (so the part below the peek is laid out,
                 // ready for the swipe up) and a long content still fits a short screen.
                 val scroll = rememberScrollState()
-                Column(Modifier.fillMaxWidth().stretch(scroll).verticalScroll(scroll)) {
+                Column(Modifier.fillMaxWidth().then(sheetClip).stretch(scroll).verticalScroll(scroll)) {
                     CallControls(
                         calls = calls,
                         snapshot = snapshot,
                         speaker = speaker,
+                        open = sheetRaised,
                         openOutput = { panel = if (panel == OUTPUT_PANEL) null else OUTPUT_PANEL },
                         outputOpen = panel == OUTPUT_PANEL,
                         closeOutput = { panel = null },
@@ -508,6 +527,8 @@ private fun CallControls(
     calls: CallModel,
     snapshot: CallSnapshot,
     speaker: Boolean,
+    // Whether the sheet has left its peek (it is swiped up or on its way): what belongs to its expanded part is drawn then.
+    open: Boolean,
     openOutput: () -> Unit,
     outputOpen: Boolean,
     closeOutput: () -> Unit,
@@ -563,14 +584,22 @@ private fun CallControls(
         }
         // #932: what a swipe up on the sheet's handle reveals: the call's duration and the rest of the controls (they were
         // behind #900's More button, which is gone).
+        // #932 (review, 2026-12-15): the timer is the expanded part's first line, so at rest it is not drawn at all (it used to
+        // show at the very bottom of the screen, in the gesture bar's band). It is composed once the sheet is on its way up, into
+        // a line reserved at the same height either way, so nothing under it moves when it appears.
+        val timerLine = with(androidx.compose.ui.platform.LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-            Text(
-                timerText.orEmpty(),
-                Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("call-vc-timer"),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.Center,
-            )
+            Box(Modifier.fillMaxWidth().height(timerLine + 8.dp), contentAlignment = Alignment.Center) {
+                if (open) {
+                    Text(
+                        timerText.orEmpty(),
+                        Modifier.fillMaxWidth().testTag("call-vc-timer"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelMedium,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -658,6 +687,9 @@ private val HangUpWidth = 72.dp
 
 /** #932: the peek of the call's control sheet: its drag handle (48 dp) and the row of the main controls (56 dp + its 8 dp paddings). */
 private val CallPeek = 120.dp
+
+/** #932: the sheet's drag handle's box, as Material 3 draws it: the 4 dp pill between 22 dp of padding either side. */
+private val CallSheetHandle = 48.dp
 
 /** The end of the call (#899): a danger-coloured pill at the end of the control bar (not full width: that was easy to press by accident), its on-colour from the scheme's error pair. */
 @Composable
@@ -790,6 +822,9 @@ private fun OutputSheet(calls: CallModel, close: () -> Unit) {
                     headlineContent = { Text(route.label, style = MaterialTheme.typography.bodyLarge) },
                     leadingContent = { GlyphIcon(routeIcon(route.kind), Modifier.testTag("route-icon-${route.key}"), size = 24.dp) },
                     trailingContent = { androidx.compose.material3.RadioButton(selected = route.on, onClick = null) },
+                    // #932 (review, 2026-12-15): the rows span the sheet, so they sit on its own surface: Material 3's ListItem
+                    // paints `surface`, a second full-width band lighter than the sheet (surfaceContainerLow) in light and dark.
+                    colors = rowColours(danger = false, selected = false),
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectable(route.on, role = Role.RadioButton) { calls.chooseRoute(route.key); tick++; close() }

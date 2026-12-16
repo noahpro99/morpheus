@@ -1181,6 +1181,14 @@ fn call_controls_live_in_a_persistent_sheet_with_the_timer_in_its_expanded_part(
     // Back (Escape) collapses the expanded sheet before it leaves the call.
     assert!(panel.contains("BackHandler(enabled = sheet.currentValue == androidx.compose.material3.SheetValue.Expanded)"), "back collapses the expanded sheet first (#932): {panel}");
     assert!(panel.contains("sheet.partialExpand()"), "back returns the sheet to its peek (#932): {panel}");
+    // #932 (review, 2026-12-15): a standard sheet lays its content out in full from the sheet's top, so at rest the hidden part
+    // waits past the window; the call screen's scaffold stops at the navigation bar while the window still draws under it, so the
+    // sheet draws only the part it has raised (the timer showed at the very bottom of the screen, under the gesture bar), and the
+    // timer of the expanded part is not composed at rest at all, its line reserved at the same height either way.
+    assert!(panel.contains("drawWithContent"), "the sheet draws only the part it has raised (#932): {panel}");
+    assert!(panel.contains("sheet.requireOffset()"), "the raised height is the sheet's own offset (#932): {panel}");
+    assert!(body.contains(".height(timerLine + 8.dp)"), "the timer's line is reserved at the same height whether or not it is drawn (#932): {body}");
+    assert!(body.contains("if (open)"), "the timer is composed only once the sheet is on its way up (#932): {body}");
 }
 
 /// #932: the audio output switcher is its own modal Material 3 bottom sheet, the outputs as radio list items (one chosen), not a
@@ -1196,6 +1204,7 @@ fn the_output_switcher_is_a_modal_bottom_sheet_of_radio_rows() {
     assert!(sheet.contains("RadioButton(selected = route.on"), "a radio button says which output is the chosen one (#932): {sheet}");
     assert!(sheet.contains("testTag(\"route-${route.key}\")"), "each output row keeps its route tag (#932): {sheet}");
     assert!(sheet.contains("testTag(\"route-icon-${route.key}\")"), "each output keeps its icon (#932): {sheet}");
+    assert!(sheet.contains("rowColours("), "the output rows sit on the sheet's own surface, not on a second full-width fill (#932): {sheet}");
     assert!(!call.contains("DropdownMenu("), "the compact menu at the speaker button is gone (#932)");
 }
 
