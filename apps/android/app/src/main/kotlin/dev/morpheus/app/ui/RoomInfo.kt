@@ -351,13 +351,16 @@ private fun OwnProfileEdit(app: AppModel, card: ProfileCard, request: dev.morphe
         }
     }
     val picker = rememberPicturePicker { square -> run(t("Picture updated.")) { app.morpheus.setOwnPicture("picture.png", square) } }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.OutlinedTextField(name, { name = it }, Modifier.weight(1f).testTag("card-own-name"), singleLine = true, label = { Text(t("Display name")) })
-        Button({ run(t("Saved.")) { app.morpheus.setOwnName(name) } }, Modifier.testTag("card-own-name-save"), enabled = !busy && name.isNotBlank() && name != card.name) { Text(t("Save")) }
+    // One Column (the card's own 8 dp spacing), so the function emits from one source (compose-rules).
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.OutlinedTextField(name, { name = it }, Modifier.weight(1f).testTag("card-own-name"), singleLine = true, label = { Text(t("Display name")) })
+            Button({ run(t("Saved.")) { app.morpheus.setOwnName(name) } }, Modifier.testTag("card-own-name-save"), enabled = !busy && name.isNotBlank() && name != card.name) { Text(t("Save")) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.OutlinedButton({ picker.pick() }, Modifier.testTag("card-own-picture")) { Text(t("Change picture")) }
+            androidx.compose.material3.OutlinedButton({ onClose(); app.closeRoom(); app.openSettings(); app.openSettingsPage("Account") }, Modifier.testTag("card-manage-account")) { Text(t("Manage account")) }
+        }
+        picker.Show()
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.material3.OutlinedButton({ picker.pick() }, Modifier.testTag("card-own-picture")) { Text(t("Change picture")) }
-        androidx.compose.material3.OutlinedButton({ onClose(); app.closeRoom(); app.openSettings(); app.openSettingsPage("Account") }, Modifier.testTag("card-manage-account")) { Text(t("Manage account")) }
-    }
-    picker.Show()
 }

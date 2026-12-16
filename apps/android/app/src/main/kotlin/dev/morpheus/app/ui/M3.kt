@@ -324,7 +324,7 @@ fun ToggleRow(label: String, checked: Boolean, tag: String, modifier: Modifier =
  * is in it into one node, and the reading and the control are tagged apart.)
  */
 @Composable
-private fun ControlRow(label: String, valueText: String, tag: String, valueTag: String, modifier: Modifier, below: @Composable ColumnScope.() -> Unit) {
+private fun ControlRow(label: String, valueText: String, tag: String, valueTag: String, modifier: Modifier = Modifier, below: @Composable ColumnScope.() -> Unit) {
     val colours = rowColours(false, false)
     androidx.compose.material3.Surface(modifier.fillMaxWidth().settingsRow().testTag(tag), color = colours.containerColor) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
@@ -1146,7 +1146,7 @@ object Motion {
  */
 @Composable
 internal fun Modifier.onEndCap(pill: () -> androidx.compose.ui.geometry.Rect?, atStart: Boolean): Modifier {
-    var shift by remember { mutableStateOf(0f) }
+    var shift by remember { mutableFloatStateOf(0f) }
     return this
         .offset { IntOffset(shift.roundToInt(), 0) }
         .onGloballyPositioned { at ->
@@ -1182,11 +1182,11 @@ fun Modifier.senderTaps(message: uniffi.morpheus_ffi.MessageItem): Modifier {
 @Composable
 fun SurfaceColumn(
     modifier: Modifier = Modifier,
+    contentModifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     fill: Boolean = true,
-    contentModifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) = Surface(modifier, color = color) { Column(contentModifier.then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth()), verticalArrangement = verticalArrangement, horizontalAlignment = horizontalAlignment, content = content) }
 
@@ -1194,11 +1194,11 @@ fun SurfaceColumn(
 @Composable
 fun SurfaceRow(
     modifier: Modifier = Modifier,
+    contentModifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
     horizontalArrangement: Arrangement.Horizontal = Arrangement.Start,
     verticalAlignment: Alignment.Vertical = Alignment.Top,
     fill: Boolean = true,
-    contentModifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) = Surface(modifier, color = color) { androidx.compose.foundation.layout.Row(contentModifier.then(if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth()), horizontalArrangement, verticalAlignment, content = content) }
 
@@ -1206,12 +1206,12 @@ fun SurfaceRow(
 @Composable
 fun SurfaceBox(
     modifier: Modifier = Modifier,
+    contentModifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.surface,
     contentAlignment: Alignment = Alignment.TopStart,
     shape: Shape = androidx.compose.ui.graphics.RectangleShape,
     border: androidx.compose.foundation.BorderStroke? = null,
     fill: Boolean = true,
-    contentModifier: Modifier = Modifier,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) = Surface(modifier, shape = shape, color = color, border = border) { Box(contentModifier.then(if (fill) Modifier.fillMaxSize() else Modifier), contentAlignment = contentAlignment, content = content) }
 

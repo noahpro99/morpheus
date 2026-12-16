@@ -289,6 +289,8 @@ extension MessageItem {
             return text
         case let .image(image):
             return image.caption
+        case let .gallery(gallery):
+            return gallery.caption.isEmpty ? "\(gallery.items.count) pictures" : gallery.caption
         case let .file(file):
             return file.name
         case let .other(summary):

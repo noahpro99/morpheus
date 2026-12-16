@@ -2,61 +2,48 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ModifierMissing:AccountSettings.kt$AccountPage</ID>
-    <ID>ModifierMissing:ChannelOrderPage.kt$ChannelOrderPage</ID>
-    <ID>ModifierMissing:HelpSettings.kt$HelpPage</ID>
-    <ID>ModifierMissing:LinkPreviewPage.kt$LinkPreviewPage</ID>
-    <ID>ModifierMissing:ModViewPage.kt$ModViewPage</ID>
-    <ID>ModifierMissing:RoomSettingsSections.kt$EmojiSection</ID>
-    <ID>ModifierMissing:RoomSettingsSections.kt$PermissionsSection</ID>
-    <ID>ModifierMissing:SecuritySettings.kt$SecurityPage</ID>
-    <ID>MultipleEmitters:AccountSettings.kt$AccountPage</ID>
-    <ID>MultipleEmitters:HelpSettings.kt$HelpPage</ID>
-    <ID>MultipleEmitters:RoomSettingsSections.kt$EmojiSection</ID>
-    <ID>MultipleEmitters:RoomSettingsSections.kt$PermissionsSection</ID>
-    <ID>MultipleEmitters:SecuritySettings.kt$SecurityPage</ID>
-    <ID>UnstableCollections:SignedIn.kt$List&lt;uniffi.morpheus_ffi.RailRowItem&gt;</ID>
     <ID>ComposableParamOrder:Components.kt$SkeletonRows</ID>
     <ID>ComposableParamOrder:Components.kt$UnreadBadge</ID>
     <ID>ComposableParamOrder:M3.kt$ConfirmDialog</ID>
-    <ID>CompositionLocalAllowlist:Avatar.kt$LocalOpenProfile</ID>
-    <ID>CompositionLocalAllowlist:Avatar.kt$LocalProfileRoom</ID>
+    <ID>CompositionLocalAllowlist:M3.kt$LocalSettingsAnchor</ID>
+    <ID>CompositionLocalAllowlist:M3.kt$LocalSettingsGroup</ID>
     <ID>CompositionLocalAllowlist:SelectText.kt$LocalSelection</ID>
     <ID>ContentSlotReused:RoomScreen.kt$chat</ID>
     <ID>LambdaParameterEventTrailing:M3.kt$onPick</ID>
     <ID>LambdaParameterEventTrailing:M3.kt$onToggle</ID>
     <ID>LambdaParameterInRestartableEffect:ActionSheet.kt$onGone</ID>
     <ID>LambdaParameterInRestartableEffect:RoomInfo.kt$onClose</ID>
-    <ID>LambdaParameterInRestartableEffect:RoomTools.kt$onError</ID>
+    <ID>ModifierMissing:AccountSettings.kt$ProfileSettings</ID>
     <ID>ModifierMissing:Attachments.kt$AttachmentTiles</ID>
     <ID>ModifierMissing:BridgesScreen.kt$BridgesScreen</ID>
     <ID>ModifierMissing:CallScreen.kt$CallScreen</ID>
+    <ID>ModifierMissing:ChannelOrderPage.kt$ChannelOrderPage</ID>
     <ID>ModifierMissing:ChatBits.kt$StateOrText</ID>
     <ID>ModifierMissing:ColourPicker.kt$ColourPicker</ID>
     <ID>ModifierMissing:Components.kt$SkeletonBar</ID>
     <ID>ModifierMissing:ComposerExtras.kt$CustomEmojiImage</ID>
     <ID>ModifierMissing:ComposerExtras.kt$EmojiPanel</ID>
     <ID>ModifierMissing:ComposerExtras.kt$SuggestionStrip</ID>
-    <ID>ModifierMissing:FastScroll.kt$FastScroll</ID>
+    <ID>ModifierMissing:LinkPreviewPage.kt$LinkPreviewPage</ID>
     <ID>ModifierMissing:Links.kt$LinkedText</ID>
     <ID>ModifierMissing:Links.kt$PreviewCardView</ID>
     <ID>ModifierMissing:MediaBodies.kt$VideoCard</ID>
+    <ID>ModifierMissing:ModViewPage.kt$ModViewPage</ID>
     <ID>ModifierMissing:NewScreen.kt$NewScreen</ID>
-    <ID>ModifierMissing:ReorderPage.kt$ReorderPage</ID>
+    <ID>ModifierMissing:OnboardingScreen.kt$OnboardingScreen</ID>
+    <ID>ModifierMissing:PictureCrop.kt$PicturePicker$Show</ID>
     <ID>ModifierMissing:ReorderScreen.kt$ReorderScreen</ID>
     <ID>ModifierMissing:RingCard.kt$RingCard</ID>
     <ID>ModifierMissing:RoomInfo.kt$RoomInfo</ID>
-    <ID>ModifierMissing:RoomPages.kt$PicturePicker$Show</ID>
     <ID>ModifierMissing:RoomScreen.kt$RoomScreen</ID>
-    <ID>ModifierMissing:RoomTools.kt$EmojiPackSection</ID>
-    <ID>ModifierMissing:RoomTools.kt$FriendPicker</ID>
-    <ID>ModifierMissing:RoomTools.kt$PermissionsSection</ID>
-    <ID>ModifierMissing:Root.kt$Root</ID>
     <ID>ModifierMissing:SearchPanel.kt$SearchPanel</ID>
     <ID>ModifierMissing:SecurityScreen.kt$SecurityScreen</ID>
+    <ID>ModifierMissing:SecuritySettings.kt$SecurityPage</ID>
     <ID>ModifierMissing:SelectText.kt$SelectMark</ID>
     <ID>ModifierMissing:SelectText.kt$SelectTextPage</ID>
     <ID>ModifierMissing:SelectText.kt$SelectionBar</ID>
+    <ID>ModifierMissing:SettingsBlocks.kt$SettingsTextDialog</ID>
+    <ID>ModifierMissing:SettingsScreen.kt$LayoutSettings</ID>
     <ID>ModifierMissing:SettingsScreen.kt$SettingsScreen</ID>
     <ID>ModifierMissing:ShareScreen.kt$ShareScreen</ID>
     <ID>ModifierMissing:SignIn.kt$SignInScreen</ID>
@@ -65,28 +52,32 @@
     <ID>ModifierWithoutDefault:Components.kt$modifier</ID>
     <ID>ModifierWithoutDefault:MediaBodies.kt$modifier</ID>
     <ID>ModifierWithoutDefault:RichText.kt$modifier</ID>
-    <ID>ModifierWithoutDefault:RoomScreen.kt$modifier</ID>
     <ID>ModifierWithoutDefault:SettingsScreen.kt$modifier</ID>
     <ID>ModifierWithoutDefault:SignedIn.kt$modifier</ID>
     <ID>MultipleEmitters:NewScreen.kt$Browse</ID>
     <ID>MultipleEmitters:NewScreen.kt$Friends</ID>
     <ID>MultipleEmitters:NewScreen.kt$OneField</ID>
-    <ID>MultipleEmitters:VoiceSettings.kt$CameraCheck</ID>
-    <ID>MultipleEmitters:VoiceSettings.kt$KeptPeople</ID>
-    <ID>MultipleEmitters:VoiceSettings.kt$MicCheck</ID>
-    <ID>MutableStateAutoboxing:FastScroll.kt$mutableStateOf(0)</ID>
     <ID>UnstableCollections:Attachments.kt$List&lt;Staged&gt;</ID>
+    <ID>UnstableCollections:ColourPicker.kt$List&lt;String&gt;</ID>
     <ID>UnstableCollections:ComposerExtras.kt$List&lt;SuggestionItem&gt;</ID>
+    <ID>UnstableCollections:InboxScreen.kt$List&lt;InviteItem&gt;</ID>
+    <ID>UnstableCollections:InboxScreen.kt$List&lt;MentionItem&gt;</ID>
+    <ID>UnstableCollections:InboxScreen.kt$List&lt;RoomItem&gt;</ID>
     <ID>UnstableCollections:Links.kt$List&lt;uniffi.morpheus_ffi.RichLine&gt;</ID>
-    <ID>UnstableCollections:PictureViewer.kt$List&lt;MediaHandle&gt;</ID>
+    <ID>UnstableCollections:NoJump.kt$List&lt;ReactionItem&gt;</ID>
+    <ID>UnstableCollections:NoJump.kt$Set&lt;String&gt;</ID>
     <ID>UnstableCollections:PeopleSheet.kt$List&lt;PeopleGroup&gt;</ID>
+    <ID>UnstableCollections:PictureViewer.kt$List&lt;MediaHandle&gt;</ID>
     <ID>UnstableCollections:ReorderScreen.kt$List&lt;RailRowItem&gt;</ID>
     <ID>UnstableCollections:RoomScreen.kt$List&lt;Staged&gt;</ID>
     <ID>UnstableCollections:RoomScreen.kt$List&lt;String&gt;</ID>
     <ID>UnstableCollections:RoomScreen.kt$List&lt;TimelineRow&gt;</ID>
     <ID>UnstableCollections:SelectText.kt$List&lt;uniffi.morpheus_ffi.MessageItem&gt;</ID>
-    <ID>UnstableCollections:ShareScreen.kt$List&lt;ShareTarget&gt;</ID>
+    <ID>UnstableCollections:SettingsBlocks.kt$List&lt;@Composable (Modifier) -&gt; Unit&gt;</ID>
+    <ID>UnstableCollections:ShareScreen.kt$List&lt;ShareTargetPick&gt;</ID>
     <ID>UnstableCollections:SignedIn.kt$List&lt;InviteItem&gt;</ID>
     <ID>UnstableCollections:SignedIn.kt$List&lt;ScopeItem&gt;</ID>
+    <ID>UnstableCollections:SignedIn.kt$List&lt;uniffi.morpheus_ffi.RailRowItem&gt;</ID>
+    <ID>UnstableCollections:Switcher.kt$Map&lt;String, String&gt;</ID>
   </CurrentIssues>
 </SmellBaseline>

@@ -200,6 +200,8 @@ dependencies {
     // The phone's own screen lock for a locked chat's unlock prompt (#935): BiometricPrompt with
     // BIOMETRIC_STRONG | DEVICE_CREDENTIAL (fingerprint/face or the phone's PIN/pattern/password).
     implementation("androidx.biometric:biometric:1.1.0")
+    // biometric pulls an old androidx.fragment; registerForActivityResult (MainActivity) needs 1.3.0 or newer (lintVitalRelease).
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     // Installs the baseline profile (src/main/baseline-prof.txt) on first run, for builds that do not come through Play.
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     implementation("androidx.core:core-ktx:1.13.1")

@@ -51,7 +51,7 @@ fun InboxScreen(model: AppModel, modifier: Modifier = Modifier) {
                 EmptyState(dev.morpheus.app.R.drawable.ic_ms_inbox, t("All caught up"), t("Mentions and unread rooms show here."))
             } else {
                 InboxList(
-                    invites, mentions, rooms, known, Modifier.weight(1f).fillMaxWidth(),
+                    invites, mentions, rooms, known, modifier = Modifier.weight(1f).fillMaxWidth(),
                     onInvite = model::answerInvite, onMention = model::openMention, onRoom = { model.closeInbox(); model.open(it) },
                 )
                 Row(Modifier.fillMaxWidth().padding(vertical = Space.sm), horizontalArrangement = Arrangement.Start) {
@@ -108,8 +108,9 @@ private fun InboxInvite(invite: InviteItem, answer: (String, Boolean) -> Unit) {
 /** The inbox's groups, bottom-first, as a list that knows nothing of the app (so the screenshot test draws it as it is). */
 @Composable
 fun InboxList(
-    invites: List<InviteItem>, mentions: List<MentionItem>, rooms: List<RoomItem>, known: List<RoomItem>, modifier: Modifier = Modifier,
+    invites: List<InviteItem>, mentions: List<MentionItem>, rooms: List<RoomItem>, known: List<RoomItem>,
     onInvite: (String, Boolean) -> Unit, onMention: (MentionItem) -> Unit, onRoom: (RoomItem) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val state = rememberLazyListState()
     BoxWithConstraints(modifier) {

@@ -605,11 +605,11 @@ private fun CallControls(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LargeAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", Modifier.weight(1f)) { collapse(); onChat() }
+                LargeAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", { collapse(); onChat() }, Modifier.weight(1f))
                 if (snapshot.phase == CallPhase.CONNECTED) {
-                    LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", Modifier.weight(1f)) { collapse(); openInvite() }
+                    LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", { collapse(); openInvite() }, Modifier.weight(1f))
                 }
-                LargeAction(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", Modifier.weight(1f)) { collapse(); openSettings() }
+                LargeAction(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", { collapse(); openSettings() }, Modifier.weight(1f))
             }
             if (snapshot.canSendVideo || snapshot.canShareScreen) {
                 Row(
@@ -618,12 +618,12 @@ private fun CallControls(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // A narrow window moves them here from the bar (#899); on a wide one they are in the peek already.
-                    if (snapshot.canSendVideo && !dockCamera) LargeAction(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", Modifier.weight(1f)) { collapse(); calls.toggleCamera() }
-                    if (snapshot.canShareScreen && !dockShare) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", Modifier.weight(1f)) { collapse(); calls.toggleScreenShare() }
+                    if (snapshot.canSendVideo && !dockCamera) LargeAction(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", { collapse(); calls.toggleCamera() }, Modifier.weight(1f))
+                    if (snapshot.canShareScreen && !dockShare) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", { collapse(); calls.toggleScreenShare() }, Modifier.weight(1f))
                 }
             }
             if (snapshot.camera && calls.canFlipCamera) {
-                LargeAction(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) { collapse(); calls.flipCamera() }
+                LargeAction(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", { collapse(); calls.flipCamera() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = Size.target),
@@ -705,7 +705,7 @@ private fun HangUpPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
 
 /** A large action in the More sheet (#900): a Material 3 filled tonal pill with its icon over its label. */
 @Composable
-private fun LargeAction(@androidx.annotation.DrawableRes icon: Int, label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun LargeAction(@androidx.annotation.DrawableRes icon: Int, label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     androidx.compose.material3.FilledTonalButton(
         onClick,
         modifier.height(80.dp).semantics { contentDescription = label }.testTag(tag),

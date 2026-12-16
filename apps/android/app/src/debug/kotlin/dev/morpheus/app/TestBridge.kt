@@ -532,7 +532,7 @@ class TestBridge(private val app: Application) {
             JSONObject().put("actions", JSONArray(titles)).put("importance", manager.getNotificationChannel(n.channelId).importance)
                 .put("big_content", n.extras.getCharSequence(android.app.Notification.EXTRA_BIG_TEXT) != null)
                 .put("large_icon", read(largeIcon) ?: JSONObject.NULL)
-                .put("person_icon", read(person?.icon) ?: JSONObject.NULL)
+                .put("person_icon", read(if (android.os.Build.VERSION.SDK_INT >= 28) person?.icon else null) ?: JSONObject.NULL)
         }
         // The call sounds played so far (#439), by key; "clear" forgets them first.
         "call_sounds" -> {

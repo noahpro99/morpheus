@@ -80,10 +80,10 @@ fun SettingsNote(text: String, modifier: Modifier = Modifier, tag: String? = nul
 
 /** A section's chevron: the arrow that ends a settings row that opens a page (#927). */
 @Composable
-fun SettingsChevron(tag: String? = null, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+fun SettingsChevron(modifier: Modifier = Modifier, tag: String? = null, tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     GlyphIcon(
         dev.morpheus.app.R.drawable.ic_ms_chevron_right,
-        Modifier.let { if (tag != null) it.testTag(tag) else it },
+        modifier.let { if (tag != null) it.testTag(tag) else it },
         size = 20.dp,
         tint = tint,
     )

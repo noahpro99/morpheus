@@ -94,6 +94,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -295,18 +296,18 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // rests that far up, less the 2 dp a message keeps under its text, so the newest message's text rests the pill's
             // own 8 dp above it (#865). Bars above the pill (a reply, an edit) take their room from the timeline too, so messages
             // stop at the top of the bar (#886, #766).
-            var pillTop by remember { mutableStateOf(0f) }
-            var roomBottom by remember { mutableStateOf(0f) }
-            var dockTop by remember { mutableStateOf(0f) }
+            var pillTop by remember { mutableFloatStateOf(0f) }
+            var roomBottom by remember { mutableFloatStateOf(0f) }
+            var dockTop by remember { mutableFloatStateOf(0f) }
             // Where the reply or edit bar above the pill starts (NaN with none). The bar is opaque and takes its room from the
             // timeline, so the newest message rests on its top and is never behind it (#886): the timeline follows the newest end
             // and is pushed up by the bar's growth, and a chat scrolled up takes the growth off the bottom without moving a row
             // (#766). It never floats over the messages.
-            var barsTop by remember { mutableStateOf(Float.NaN) }
-            var barsHeight by remember { mutableStateOf(0f) }
+            var barsTop by remember { mutableFloatStateOf(Float.NaN) }
+            var barsHeight by remember { mutableFloatStateOf(0f) }
             // The height of the typing line's own slot (see below): it is laid out whether or not someone types, so the
             // timeline always leaves its room and the line appearing or going moves nothing (#921).
-            var typingSlotPx by remember { mutableStateOf(0f) }
+            var typingSlotPx by remember { mutableFloatStateOf(0f) }
             val roomDensity = androidx.compose.ui.platform.LocalDensity.current
             // The room the bars take, known before they are laid out: one is a line of text beside a 48 dp button (#766) plus the
             // 8 dp gap it keeps under it to the field (#915). Taking it on the very frame a bar appears keeps the newest message
@@ -345,7 +346,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             Box(Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()).onGloballyPositioned { roomBottom = it.positionInRoot().y + it.size.height }) {
             androidx.compose.runtime.CompositionLocalProvider(LocalProfileRoom provides room.id, LocalSelection provides selection) {
             Timeline(
-                model, rows, Modifier.fillMaxSize(), bubbles = bubbles,
+                model, rows, modifier = Modifier.fillMaxSize(), bubbles = bubbles,
                 sheetOpen = sheet != null && active,
                 onActions = { message, held ->
                     // What the sheet is about: the message as it is now (a sent one still pending is replaced when the server has it).
@@ -555,9 +556,6 @@ private fun summary(body: MessageBody): String = when (body) {
 private fun Timeline(
     model: RoomModel,
     rows: List<TimelineRow>,
-    modifier: Modifier,
-    // Chat bubbles (#894): each message in its own Material 3 bubble, yours on the right; off is today's layout.
-    bubbles: Boolean = false,
     onActions: (MessageItem, Boolean) -> Unit,
     onThread: (String) -> Unit,
     onImage: (MediaHandle) -> Unit,
@@ -567,6 +565,9 @@ private fun Timeline(
     onLearnMore: () -> Unit,
     onPull: () -> Unit,
     isDm: Boolean,
+    modifier: Modifier = Modifier,
+    // Chat bubbles (#894): each message in its own Material 3 bubble, yours on the right; off is today's layout.
+    bubbles: Boolean = false,
     onScrollOlder: () -> Unit = {},
     // The emoji panel is up in the keyboard's place: it is the room a scroll gives back, like the keyboard's (#890).
     panelUp: Boolean = false,
@@ -1436,24 +1437,27 @@ private fun MessageRow(
 // drawn at its grid size from the item's own w/h from the first frame (a picture arriving fills it, so nothing moves), and a
 // picture's tile opens the viewer on the gallery's items. A clip opens the player; another file is fetched.
 private fun GalleryBodyView(gallery: GalleryBody, onOpen: (Int) -> Unit, onFile: (MediaHandle, String) -> Unit, onLongPress: () -> Unit) {
-    BoxWithConstraints(Modifier.padding(top = Space.xs)) {
-        val layout = remember(gallery.items, maxWidth) {
-            uniffi.morpheus_ffi.galleryLayout(maxWidth.value, gallery.items.map { uniffi.morpheus_ffi.GallerySize(it.width, it.height) })
-        }
-        Box(Modifier.width(layout.width.dp).height(layout.height.dp).testTag("gallery")) {
-            for (tile in layout.tiles) {
-                val item = gallery.items.getOrNull(tile.index.toInt()) ?: continue
-                GalleryTileView(item, tile, onOpen, onFile, onLongPress)
+    // One Column, so the function emits from one source (compose-rules); it stacks the grid and the caption as the parent did.
+    Column {
+        BoxWithConstraints(Modifier.padding(top = Space.xs)) {
+            val layout = remember(gallery.items, maxWidth) {
+                uniffi.morpheus_ffi.galleryLayout(maxWidth.value, gallery.items.map { uniffi.morpheus_ffi.GallerySize(it.width, it.height) })
+            }
+            Box(Modifier.width(layout.width.dp).height(layout.height.dp).testTag("gallery")) {
+                for (tile in layout.tiles) {
+                    val item = gallery.items.getOrNull(tile.index.toInt()) ?: continue
+                    GalleryTileView(item, tile, onOpen, onFile, onLongPress)
+                }
             }
         }
-    }
-    if (gallery.caption.isNotEmpty()) {
-        Text(
-            gallery.caption,
-            Modifier.padding(top = Space.xs).testTag("gallery-caption"),
-            color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        if (gallery.caption.isNotEmpty()) {
+            Text(
+                gallery.caption,
+                Modifier.padding(top = Space.xs).testTag("gallery-caption"),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
 }
 
@@ -1535,10 +1539,13 @@ private fun GalleryTileVideo(item: GalleryItemBody) {
         if (dev.morpheus.app.AppState.imageDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.imageDelayMs)
         value = Images.load(poster, 720, 720)
     }
-    bitmap?.let { Image(it, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-    Surface(Modifier.size(28.dp).clip(CircleShape), color = Identity.Scrim) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_play_arrow, size = 20.dp, tint = onColour(Identity.MediaBackdrop))
+    // One Box (the tile's own, filled and centred), so the function emits from one source (compose-rules).
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        bitmap?.let { Image(it, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        Surface(Modifier.size(28.dp).clip(CircleShape), color = Identity.Scrim) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_play_arrow, size = 20.dp, tint = onColour(Identity.MediaBackdrop))
+            }
         }
     }
 }
@@ -1671,6 +1678,7 @@ private fun Composer(
     val composing = (focused && !dismissed) || text.isNotEmpty() || panel
     val composingChanged by androidx.compose.runtime.rememberUpdatedState(onComposing)
     LaunchedEffect(composing, text) { composingChanged(composing) }
+    val panelChanged by androidx.compose.runtime.rememberUpdatedState(onPanel)
     val emptyChanged by androidx.compose.runtime.rememberUpdatedState(onEmpty)
     LaunchedEffect(text.isEmpty()) { emptyChanged(text.isEmpty()) }
     var suggestions by remember { mutableStateOf<List<SuggestionItem>>(emptyList()) }
@@ -1714,7 +1722,7 @@ private fun Composer(
             }
         }
         // A touch on the box while the emoji panel stands in the keyboard's place brings the keyboard back and closes the panel (#484).
-        LaunchedEffect(touching) { if (touching && panel) { onPanel(false); keyboard?.show() } }
+        LaunchedEffect(touching) { if (touching && panel) { panelChanged(false); keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
         SurfaceRow(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(Radius.pill)).onGloballyPositioned { onFieldTop(it.positionInRoot().y) }.testTag("composer-field"), color = fill, verticalAlignment = Alignment.CenterVertically, fill = false) {
         IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
