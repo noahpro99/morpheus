@@ -1298,7 +1298,7 @@ fn account_change_immediately_clears_sidebar_so_skeletons_show_during_switch() {
 fn skeleton_rows_match_the_real_row_shape_and_build_up_bottom_up() {
     let components = kotlin_source("ui/Components.kt");
     let signed_in = kotlin_source("ui/SignedIn.kt");
-    let rows = composable_body(&components, "SkeletonRows");
+    let rows = format!("{}{}", composable_body(&components, "SkeletonItem"), composable_body(&components, "SkeletonRows"));
 
     // A skeleton row is the real row's shape: RowHeight (56 dp) tall, the icon centred on the row's icon line, one line of text.
     assert!(rows.contains("Modifier.height(RowHeight)"), "skeleton rows are RowHeight (56 dp) tall like the real rows (#694): {rows}");
@@ -1319,29 +1319,22 @@ fn skeleton_rows_match_the_real_row_shape_and_build_up_bottom_up() {
     assert!(!servers.contains("padding(top = Space.xl)"), "ServersPane's skeleton columns have no top padding offset (#694): {servers}");
 }
 
-/// #807: a server's "More channels" loading rows are the real unjoined rows' exact 56 dp shape, drawn as
-/// individual list items in the bottom-first order from the shared placeholder count, so nothing moves when they land.
+/// #807: a server's "More channels" loading rows are the shared skeleton item (the real row's exact 56 dp shape), drawn as
+/// individual list items in the bottom-first order from the shared placeholder count, and the real rows are the same 56 dp list row.
 #[test]
 fn more_channels_skeleton_rows_match_the_real_unjoined_rows() {
+    let components = kotlin_source("ui/Components.kt");
+    let skeleton = composable_body(&components, "SkeletonItem");
+    assert!(skeleton.contains("Modifier.height(RowHeight)") || skeleton.contains("modifier.height(RowHeight)"), "a skeleton row is the real row's 56 dp height (#807): {skeleton}");
     let signed_in = kotlin_source("ui/SignedIn.kt");
-    let skeleton = composable_body(&signed_in, "UnjoinedChannelSkeletonRow");
-    assert!(
-        skeleton.contains("Modifier.height(RowHeight)"),
-        "a More channels skeleton row is the real row's 56 dp height (#807): {skeleton}"
-    );
-    assert!(
-        skeleton.contains("Modifier.width(RowIconLine * 2 - RowGlyph / 2)"),
-        "its glyph slot matches UnjoinedChannelRow's (#807): {skeleton}"
-    );
-    assert!(
-        skeleton.contains("SkeletonBar(RowGlyph, RowGlyph, round = false)"),
-        "the glyph is a grey mark of the real glyph's size (#807): {skeleton}"
-    );
+    let real = composable_body(&signed_in, "UnjoinedChannelRow");
+    assert!(real.contains("modifier.height(RowHeight)") && real.contains("ListRow("), "the real unjoined row is a 56 dp shared list row (#807): {real}");
     let list = composable_body(&signed_in, "ChannelList");
     assert!(
         !list.contains("SkeletonRows(3, avatars = false)"),
         "More channels draws real row-sized skeleton items, not one box of shared skeleton rows (#807): {list}"
     );
+    assert!(list.contains("SkeletonItem("), "More channels draws one skeleton item per reserved row (#807): {list}");
     assert!(
         list.contains("scope.unjoinedPlaceholder"),
         "More channels reserves its real rows from the shared placeholder count (#807): {list}"

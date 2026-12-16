@@ -717,6 +717,7 @@ pub mod tests {
         let all = [server.clone(), news.clone(), invited.clone()];
         assert_eq!(unjoined_placeholder_count(&all, &Scope::Space(server.id.clone())), 3);
         assert_eq!(unjoined_placeholder_count(&all, &Scope::Rooms), 0, "only a server has More channels");
+        invited.invited = false;
         let all_joined = [server.clone(), news, general, archive, invited];
         assert_eq!(unjoined_placeholder_count(&all_joined, &Scope::Space(server.id)), 0);
     }

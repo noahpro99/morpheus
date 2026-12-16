@@ -787,10 +787,7 @@ private fun ChannelList(
                     when (val entry = entries[insertionIndex]) {
                         is ChannelEntry.Header -> SectionHeader(entry.title, order)
                         is ChannelEntry.Invite -> InviteCard(entry.invite, model, order)
-                        is ChannelEntry.MoreChannelsSkeleton -> UnjoinedChannelSkeletonRow(
-                            entry.index,
-                            modifier = order.testTag("more-channels-skeleton"),
-                        )
+                        is ChannelEntry.MoreChannelsSkeleton -> SkeletonItem(entry.index, avatars = false, modifier = order.testTag("more-channels-skeleton"))
                         is ChannelEntry.Unjoined -> UnjoinedChannelRow(
                             entry.channel,
                             onClick = { model.joinUnjoined(entry.channel.id, entry.channel.via) },
@@ -832,24 +829,6 @@ private sealed interface ChannelEntry {
     data class MoreChannelsSkeleton(val index: Int, override val key: String) : ChannelEntry
 }
 
-/** A "More channels" row before its name is known (#807): the real [UnjoinedChannelRow]'s exact 56 dp row and columns, grey. */
-@Composable
-private fun UnjoinedChannelSkeletonRow(index: Int, modifier: Modifier = Modifier) {
-    val nameWidth = (112 + (index * 31) % 72).dp
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(RowHeight)
-            .padding(end = Space.md),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(RowIconLine * 2 - RowGlyph / 2), contentAlignment = Alignment.Center) {
-            SkeletonBar(RowGlyph, RowGlyph, round = false)
-        }
-        SkeletonBar(nameWidth, 16.dp)
-    }
-}
-
 @Composable
 private fun UnjoinedChannelRow(
     channel: uniffi.morpheus_ffi.UnjoinedChannel,
@@ -857,26 +836,18 @@ private fun UnjoinedChannelRow(
     modifier: Modifier = Modifier,
 ) {
     val glyph = if (channel.isVoice) dev.morpheus.app.R.drawable.ic_ms_volume_up else dev.morpheus.app.R.drawable.ic_ms_tag
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(RowHeight)
-            .clickable(onClick = onClick)
-            .padding(end = Space.md)
-            .testTag("unjoined-${channel.name}"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.width(RowIconLine * 2 - RowGlyph / 2), contentAlignment = Alignment.Center) {
-            GlyphIcon(glyph, tint = Palette.Muted)
-        }
-        Text(
-            channel.name,
-            color = Palette.Muted,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    // The same 56 dp one-line Material list row as a joined channel, its icon on the same line (#566, #807).
+    ListRow(
+        channel.name, "unjoined-${channel.name}",
+        modifier = modifier.height(RowHeight),
+        quiet = true,
+        leading = {
+            Row(Modifier.padding(start = RowIconLine - Space.lg - RowGlyph / 2), verticalAlignment = Alignment.CenterVertically) {
+                GlyphIcon(glyph, size = RowGlyph, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        onClick = onClick,
+    )
 }
 
 /** Where the left icons of a row are centred, from the panel's edge: the line of the search bar's search icon (#566). */
