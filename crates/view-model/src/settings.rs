@@ -380,6 +380,12 @@ pub const SETTINGS_INDEX: &[SettingEntry] = &[
         SettingsPage::Help,
         "get-help",
     ),
+    entry(
+        "Set up your app again",
+        "setup onboarding first run theme layout profile notifications",
+        SettingsPage::Help,
+        "setup",
+    ),
 ];
 
 /// The settings matching every word of `query`, in their name or the other

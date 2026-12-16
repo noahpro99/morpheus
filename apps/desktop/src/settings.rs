@@ -182,6 +182,10 @@ pub struct SettingsView {
     /// "Show debug info" is open (kept while the dialog is open).
     diag_open: bool,
     open: bool,
+    /// The first-run setup (#934) step on screen, if any. Its steps and the device's "seen" mark are
+    /// `view_model::onboarding`'s, shared with the phone; each step draws the Settings rows.
+    onboarding_step: Option<morpheus_view_model::onboarding::Step>,
+    onboarding_scroll: ScrollHandle,
     page: SettingsPage,
     status: Option<Result<EncryptionStatus, String>>,
     /// Whether the friends, nicknames and notes are sealed, and what the buttons said.
@@ -611,11 +615,18 @@ impl SettingsView {
             .as_ref()
             .map(|s| morpheus_view_model::settings::load_overlay_settings(&s.dir))
             .unwrap_or_else(|| morpheus_view_model::settings::load_overlay_settings(&data_dir));
+        let onboarding_step = if session.is_some() && onboarding_due(&data_dir) {
+            Some(morpheus_view_model::onboarding::Step::Theme)
+        } else {
+            None
+        };
         Self {
             session,
             diag_timer: false,
             diag_open: false,
             open: false,
+            onboarding_step,
+            onboarding_scroll: ScrollHandle::new(),
             page: SettingsPage::Account,
             status: None,
             private_state: None,
@@ -757,6 +768,224 @@ impl SettingsView {
             self.set_up_when_ready = false;
             cx.notify();
         }
+    }
+
+    /// Settings > Help asks for the first-run setup again (#934): it opens over Settings, from the first step.
+    pub(super) fn start_onboarding(&mut self, cx: &mut Context<Self>) {
+        self.onboarding_step = Some(morpheus_view_model::onboarding::Step::Theme);
+        self.colour_open = false;
+        self.onboarding_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
+        cx.notify();
+    }
+
+    /// The setup's Next: the following step, or the end of the flow after the last one.
+    pub(super) fn onboarding_next(&mut self, cx: &mut Context<Self>) {
+        if self.colour_open {
+            self.set_colour_open(false, cx);
+        }
+        let Some(step) = self.onboarding_step else {
+            return;
+        };
+        match step.next() {
+            Some(next) => {
+                self.onboarding_step = Some(next);
+                self.onboarding_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
+                cx.notify();
+            }
+            None => self.onboarding_finish(cx),
+        }
+    }
+
+    /// The setup's Back: the step before this one (the caller draws Back only after the first).
+    pub(super) fn onboarding_back(&mut self, cx: &mut Context<Self>) {
+        if self.colour_open {
+            self.set_colour_open(false, cx);
+        }
+        if let Some(previous) = self.onboarding_step.and_then(|step| step.previous()) {
+            self.onboarding_step = Some(previous);
+            self.onboarding_scroll.set_offset(gpui::point(px(0.0), px(0.0)));
+            cx.notify();
+        }
+    }
+
+    /// Skip / Set up later / Done / Escape on the first step: keep what was picked, land on the lists (or
+    /// back on Settings when it was reopened from Help), and mark this device as set up.
+    pub(super) fn onboarding_finish(&mut self, cx: &mut Context<Self>) {
+        if self.onboarding_step.is_none() {
+            return;
+        }
+        if let Err(err) = morpheus_view_model::onboarding::mark_seen(&self.data_dir) {
+            eprintln!("morpheus-desktop: saving the first-run setup: {err}");
+        }
+        self.onboarding_step = None;
+        self.colour_open = false;
+        cx.notify();
+    }
+
+    fn onboarding_panel(
+        &mut self,
+        step: morpheus_view_model::onboarding::Step,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        use crate::view_model::i18n::ts;
+        use morpheus_view_model::onboarding::Step;
+        // The flow is a modal over the app (or over Settings when reopened from Help): it takes the focus
+        // when nothing has it yet, so Escape and Tab reach it.
+        if let Some(root) = cx
+            .try_global::<crate::shell::RootFocus>()
+            .map(|r| r.0.clone())
+        {
+            if window.focused(cx).is_none_or(|held| held == root) {
+                window.focus(&self.focus);
+            }
+        }
+        let body: gpui::AnyElement = match step {
+            Step::Theme => self.theme_section(cx),
+            Step::Layout => div()
+                .flex()
+                .flex_col()
+                .child(self.bubbles_section(cx))
+                .child(self.zoom_section(cx))
+                .into_any_element(),
+            Step::Profile => self.profile_section(cx),
+            Step::Notifications => self.notifications_device_section(cx),
+        };
+        let at = step.index();
+        let last = step.next().is_none();
+        let mut dots: Vec<gpui::AnyElement> = Vec::new();
+        for dot in Step::ALL {
+            let here = dot == step;
+            let classes = if here {
+                format!("onboarding-dot onboarding-dot-{} selected", dot.index())
+            } else {
+                format!("onboarding-dot onboarding-dot-{}", dot.index())
+            };
+            dots.push(
+                div()
+                    .size(px(if here { 10.0 } else { 8.0 }))
+                    .rounded_full()
+                    .bg(rgb(if here {
+                        theme::accent_solid()
+                    } else {
+                        theme::bg_elevated()
+                    }))
+                    .e2e("div", &classes)
+                    .attr("data-step", dot.key())
+                    .into_any_element(),
+            );
+        }
+        let title_text = ts("Set up Morpheus");
+        let title = div()
+            .text_size(px(1.15 * theme::REM))
+            .font_weight(FontWeight::BOLD)
+            .child(title_text)
+            .e2e("h1", "onboarding-title")
+            .text(title_text);
+        let name_text = step.title();
+        let name = div()
+            .text_color(rgb(theme::text_muted()))
+            .child(name_text)
+            .e2e("span", "onboarding-step-name")
+            .text(name_text);
+        let skip_text = ts("Set up later");
+        let skip = button("onboarding-skip", skip_text, Kind::Secondary, "onboarding-skip")
+            .child(skip_text)
+            .on_click(cx.listener(|this, _, _, cx| this.onboarding_finish(cx)))
+            .e2e("button", "secondary onboarding-skip")
+            .text(skip_text);
+        let next_text = if last { ts("Done") } else { ts("Next") };
+        let next = button("onboarding-next", next_text, Kind::Primary, "onboarding-next")
+            .child(next_text)
+            .on_click(cx.listener(|this, _, _, cx| this.onboarding_next(cx)))
+            .e2e("button", "primary onboarding-next")
+            .text(next_text);
+        let back_text = ts("Back");
+        let back = button("onboarding-back", back_text, Kind::Secondary, "onboarding-back")
+            .child(back_text)
+            .on_click(cx.listener(|this, _, _, cx| this.onboarding_back(cx)))
+            .e2e("button", "secondary onboarding-back")
+            .text(back_text);
+        let footer = div()
+            .flex()
+            .w_full()
+            .gap(px(8.0))
+            .when(at > 0, |d| d.child(div().flex_1().child(back)))
+            .child(div().flex_1().child(next));
+        let panel = div()
+            .id("onboarding")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                if event.keystroke.key == "escape" {
+                    if this.colour_open {
+                        this.set_colour_open(false, cx);
+                    } else {
+                        // Escape closes the modal, like Set up later: keep what was picked and mark the device set up.
+                        this.onboarding_finish(cx);
+                    }
+                }
+            }))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .w(px(720.0))
+            .h_full()
+            .max_h(px(720.0))
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .rounded(px(theme::RADIUS_XL))
+            .bg(theme::solid_chat())
+            .border_1()
+            .border_color(theme::fill_elevated())
+            .shadow_lg()
+            .child(
+                div()
+                    .flex()
+                    .w_full()
+                    .items_center()
+                    .gap(px(12.0))
+                    .px(px(24.0))
+                    .pt(px(20.0))
+                    .child(div().flex().flex_col().gap(px(2.0)).flex_1().child(title).child(name))
+                    .child(skip),
+            )
+            .child(
+                div()
+                    .flex()
+                    .w_full()
+                    .items_center()
+                    .justify_center()
+                    .gap(px(6.0))
+                    .py(px(12.0))
+                    .children(dots),
+            )
+            .child(
+                div()
+                    .id("onboarding-body")
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.onboarding_scroll)
+                    .child(body)
+                    .e2e("div", "onboarding-body"),
+            )
+            .child(div().p(px(20.0)).child(footer))
+            .e2e("div", "onboarding")
+            .attr("radius", theme::radius_attr(theme::RADIUS_XL));
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .p(px(24.0))
+            .bg(rgba(0x0000008c))
+            .occlude()
+            .child(panel)
+            .e2e("div", "onboarding-overlay")
+            .into_any_element()
     }
 
     /// The status and the device list, read again.
@@ -2100,8 +2329,21 @@ fn device_row(device: &Device) -> impl IntoElement {
         .e2e("li", "device")
 }
 
+/// Whether this device shows the first-run setup after this sign-in (#934). A test harness marks the
+/// device set up with `MORPHEUS_E2E_SKIP_ONBOARDING=1`; the setup's own e2e turns that off again.
+fn onboarding_due(dir: &std::path::Path) -> bool {
+    #[cfg(feature = "e2e")]
+    if std::env::var("MORPHEUS_E2E_SKIP_ONBOARDING").is_ok_and(|v| v == "1" || v == "true") {
+        return false;
+    }
+    morpheus_view_model::onboarding::due(dir)
+}
+
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(step) = self.onboarding_step {
+            return self.onboarding_panel(step, window, cx);
+        }
         if !self.open {
             return div().into_any_element();
         }
