@@ -899,6 +899,7 @@ fn reply_quote(reply: &morpheus_core::ReplyPreview) -> impl IntoElement {
         .unwrap_or_else(|| "…".into());
     let mut quote = div()
         .flex()
+        .min_w_0()
         .gap(px(6.0))
         .mb(px(2.0))
         .pl(px(8.0))
@@ -922,7 +923,6 @@ fn reply_quote(reply: &morpheus_core::ReplyPreview) -> impl IntoElement {
             div()
                 .flex_1()
                 .min_w_0()
-                .truncate()
                 .child(summary.clone())
                 .e2e("span", "")
                 .text(summary.clone()),
