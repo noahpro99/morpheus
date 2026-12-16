@@ -1,7 +1,6 @@
 package dev.morpheus.app.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -89,6 +88,14 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
                         Row(Modifier.fillMaxSize()) {
                             Surface(Modifier.weight(1f).fillMaxSize(), color = argb(entry.sidebar)) {}
                             Surface(Modifier.weight(2f).fillMaxSize(), color = argb(entry.chat)) {}
+                        }
+                    } else if (entry.kind == ThemeRowItemKind.CUSTOM) {
+                        // A big palette icon on the swatch (#936), its ink picked by contrast for that fill.
+                        val fill = MaterialTheme.colorScheme.primaryContainer
+                        Surface(Modifier.fillMaxSize(), color = fill) {
+                            Box(contentAlignment = Alignment.Center) {
+                                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_palette, Modifier.testTag("theme-custom-palette"), size = 32.dp, tint = onColour(fill))
+                            }
                         }
                     } else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.primaryContainer) {}
                 }

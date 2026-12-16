@@ -228,7 +228,7 @@ fun SettingsTile(
     ) {
         Column(Modifier.padding(Space.sm), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Space.sm)) {
             // Concentric: the tile's 12 dp less its 8 dp padding.
-            Box(Modifier.fillMaxWidth().height(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.card - Space.sm))) {
+            Box(Modifier.fillMaxWidth().height(48.dp).testTag("$tag-preview").clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.card - Space.sm))) {
                 preview()
                 if (chosen) {
                     androidx.compose.material3.Surface(
