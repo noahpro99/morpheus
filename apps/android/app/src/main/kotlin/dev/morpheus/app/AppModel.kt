@@ -101,6 +101,45 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         lockWake.trySend(Unit)
     }
 
+    /** The panes' room menu with this phone's wording: locking a chat uses the phone's own screen lock, not an app password. */
+    fun androidRoomMenu(rows: List<uniffi.morpheus_ffi.MenuRow>): List<uniffi.morpheus_ffi.MenuRow> =
+        rows.map { row -> if (row.id == "Lock with a password…") row.copy(id = "Lock with fingerprint…", label = t("Lock with fingerprint…")) else row }
+
+    /** Time passed while the app was in the background: a room left open past the lock-after time closes now, and shows its blank lock screen. */
+    fun appBackgrounded() {
+        AppState.setAppForeground(false)
+        roomsLocked(morpheus.lockTick(null))
+    }
+
+    fun appForegrounded() {
+        AppState.setAppForeground(true)
+        // Check the away time before looking at the room again (looking at it normally stops the clock).
+        roomsLocked(morpheus.lockTick(null))
+        locksChanged()
+    }
+
+    /** Close any open room the locks just closed, and put its blank lock screen over the lists. */
+    private fun roomsLocked(closed: List<String>) {
+        for (id in closed) lockOpenRoom(id)
+    }
+
+    private fun lockOpenRoom(roomId: String) {
+        val room = _room.value ?: return
+        if (room.id != roomId) return
+        _room.value = null
+        _warm.value = null
+        _peeking.value = false
+        keep("room", null)
+        AppState.room = ""
+        AppState.screen = _screen.value.name()
+        _page.value = PageRequest("unlock", room.id, room.name)
+    }
+
+    /** After a lock was put on (or "Lock now"): if that room is the open one, it closes and asks for the phone's screen lock. */
+    fun lockIfOpen(roomId: String) {
+        if (_room.value?.id == roomId && morpheus.lockState(roomId).locked) lockOpenRoom(roomId)
+    }
+
     /** Join the call in a room: after the microphone is allowed (asked first when it is not). */
     fun startCall(roomId: String, roomName: String) {
         val app = morpheusApp ?: return
@@ -338,7 +377,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         viewModelScope.launch {
             try {
                 when (val outcome = morpheus.runMenuItem(path)) {
-                    is uniffi.morpheus_ffi.MenuOutcome.Done -> refreshRail()
+                    is uniffi.morpheus_ffi.MenuOutcome.Done -> { refreshRail(); _room.value?.id?.let { lockIfOpen(it) } }
                     is uniffi.morpheus_ffi.MenuOutcome.Copy -> {
                         val clipboard = morpheusApp?.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
                         clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("", outcome.text))
@@ -1050,7 +1089,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
                 if (morpheus.lockHasOpen()) {
                     kotlinx.coroutines.delay(500)
                     AppState.lockTicks++
-                    morpheus.lockTick(_room.value?.id)
+                    roomsLocked(morpheus.lockTick(if (AppState.foreground) _room.value?.id else null))
                 } else {
                     lockWake.receive()
                 }
@@ -1645,6 +1684,21 @@ object AppState {
     /** The app is on screen (set by the activity's start and stop): background work waits for it. */
     @Volatile
     var foreground: Boolean = true
+
+    /** The same, for screens that must only show the phone's prompt while the app is in front (Compose observes it). */
+    val foregroundFlow = kotlinx.coroutines.flow.MutableStateFlow(true)
+    fun setAppForeground(value: Boolean) {
+        foreground = value
+        foregroundFlow.value = value
+    }
+
+    /** The bridge's stand-in for the phone's BiometricPrompt (debug builds): what the next prompt answers, whether the phone has a screen lock (null = ask Android). */
+    @Volatile
+    var biometricResult: Boolean? = null
+    @Volatile
+    var biometricAvailable: Boolean? = null
+    @Volatile
+    var biometricPrompts: Int = 0
 
     /** Times the password locks were ticked and the offline bar sampled since the app started (the debug bridge reads them: an idle app must not poll). */
     @Volatile

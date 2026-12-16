@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.morpheus.app.AppModel
+import dev.morpheus.app.AppState
+import dev.morpheus.app.Biometrics
 import dev.morpheus.app.openLink
 import dev.morpheus.app.sentence
 import kotlinx.coroutines.launch
@@ -155,6 +158,9 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
 
     val selectedChoice = choices.firstOrNull { it.selected }
     val currentLabel = selectedChoice?.label ?: t("Immediately")
+    val settingsContext = androidx.compose.ui.platform.LocalContext.current
+    val foreground by AppState.foregroundFlow.collectAsState()
+    val canLock = remember(foreground) { Biometrics.available(settingsContext) }
     SettingsGroup(t("Locked chats"), "locked") {
         Box(Modifier.testTag("lock-timeouts")) {
             ListRow(
@@ -194,7 +200,11 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         }
     }
     }
-    SettingsNote(t("A chat locked with a password (its menu, Lock with a password) opens again with the password only. Unlocked, it locks itself when you have not been looking at it for:"))
+    if (canLock) {
+        SettingsNote(t("A chat locked with your fingerprint or screen lock (its menu, Lock with fingerprint) opens again with your fingerprint or screen lock only. Unlocked, it locks itself when you have not been looking at it for:"))
+    } else {
+        SettingsNote(t("To lock a chat, set a screen lock (PIN, pattern, password or biometrics) on this phone first."), tag = "lock-needs-screen-lock")
+    }
     val list = devices
     val currentDevice = list?.firstOrNull { it.isCurrent }
     val otherDevices = list?.filter { !it.isCurrent }.orEmpty()

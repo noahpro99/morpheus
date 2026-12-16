@@ -197,6 +197,9 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")
+    // The phone's own screen lock for a locked chat's unlock prompt (#935): BiometricPrompt with
+    // BIOMETRIC_STRONG | DEVICE_CREDENTIAL (fingerprint/face or the phone's PIN/pattern/password).
+    implementation("androidx.biometric:biometric:1.1.0")
     // Installs the baseline profile (src/main/baseline-prof.txt) on first run, for builds that do not come through Play.
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
     implementation("androidx.core:core-ktx:1.13.1")
