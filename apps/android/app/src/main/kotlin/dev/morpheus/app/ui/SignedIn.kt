@@ -734,7 +734,11 @@ private fun ChannelList(
             val reverseLayout = !topDown
             // One grey row per child the server lists that we are not in yet, so the real rows land
             // exactly where the skeletons stood and nothing already drawn moves (#807, AGENTS.md §4).
-            val placeholders = if (scope.unjoinedLoading && scope.kind == ScopeKind.SERVER) scope.unjoinedPlaceholder.toInt() else 0
+            // Latched: joined rooms still arriving make the count fall, but a drawn placeholder stays until the real rows replace it.
+            val latch = remember(scope.key) { intArrayOf(0) }
+            val loadingPlaceholders = scope.unjoinedLoading && scope.kind == ScopeKind.SERVER
+            latch[0] = if (loadingPlaceholders) maxOf(latch[0], scope.unjoinedPlaceholder.toInt()) else 0
+            val placeholders = latch[0]
             // One flat list of everything in insertion order; `key` keys Compose, `traversalIndex` is assigned separately.
             val entries: List<ChannelEntry> = buildList {
                 if (topDown) {

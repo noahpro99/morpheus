@@ -140,6 +140,8 @@ pub struct Shell {
     pub directory: Vec<SpaceRoom>,
     /// True while the first `/hierarchy` fetch for the selected server is in flight.
     pub directory_loading: bool,
+    /// The skeleton count drawn for the server whose "More channels" is loading, kept from dropping (#807).
+    pub placeholder_latch: std::cell::RefCell<(String, usize)>,
     pub avatars: Avatars,
     /// The open room's messages.
     pub timeline: Option<(OwnedRoomId, Entity<TimelineView>)>,
@@ -635,6 +637,7 @@ impl Shell {
             accounts: Vec::new(),
             directory: Vec::new(),
             directory_loading: false,
+            placeholder_latch: Default::default(),
             avatars: Avatars::default(),
             timeline: None,
             timeline_cache: crate::view_model::lru::Lru::new(TIMELINE_CACHE),

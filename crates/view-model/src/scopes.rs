@@ -364,6 +364,20 @@ pub fn unjoined_placeholder_count(rooms: &[RoomSummary], scope: &Scope) -> usize
         .count()
 }
 
+/// The skeleton count a server draws while its hierarchy loads, latched so it never drops (#807, AGENTS.md §4): joined rooms
+/// still arriving from the first sync make `now` fall (a room counted as unjoined turns out joined), but a placeholder that
+/// is already drawn stays until the real rows replace them. `latch` is the (server key, highest count drawn); a new server or
+/// a finished load starts it over.
+pub fn latched_placeholders(latch: &mut (String, usize), key: &str, loading: bool, now: usize) -> usize {
+    if !loading || latch.0 != key {
+        *latch = (key.to_owned(), 0);
+    }
+    if loading {
+        latch.1 = latch.1.max(now);
+    }
+    latch.1
+}
+
 /// Sort the rooms of a scope (`dms` and `channels`, already filtered by the
 /// caller) into the channel list: inside a server its channels follow the
 /// server's own order, nested servers become headed categories, and the
@@ -701,6 +715,17 @@ pub mod tests {
         // Unmuted again: the dot is back, red for its mention.
         quiet.muted = false;
         assert_eq!(view_of(&[server, news, quiet]), (true, true, 0), "unmuted: back");
+    }
+
+    #[test]
+    fn the_placeholder_count_never_drops_while_joined_rooms_arrive() {
+        let mut latch = (String::new(), 0);
+        assert_eq!(latched_placeholders(&mut latch, "a", true, 3), 3);
+        assert_eq!(latched_placeholders(&mut latch, "a", true, 2), 3, "a joined room arriving keeps the drawn placeholder");
+        assert_eq!(latched_placeholders(&mut latch, "a", true, 5), 5);
+        assert_eq!(latched_placeholders(&mut latch, "b", true, 1), 1, "another server starts over");
+        assert_eq!(latched_placeholders(&mut latch, "b", false, 0), 0);
+        assert_eq!(latched_placeholders(&mut latch, "b", true, 1), 1, "a later load starts over");
     }
 
     #[test]

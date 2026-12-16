@@ -259,13 +259,17 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     } else if shell.directory_loading && matches!(scope, Scope::Space(_)) {
         // One grey row per child the server lists that we are not in yet: the real rows'
         // exact size and place, so nothing already drawn moves when the hierarchy lands (#807, AGENTS.md §4).
-        let placeholders = morpheus_view_model::scopes::unjoined_placeholder_count(&shell.rooms, scope);
+        let now = morpheus_view_model::scopes::unjoined_placeholder_count(&shell.rooms, scope);
+        let placeholders = morpheus_view_model::scopes::latched_placeholders(&mut shell.placeholder_latch.borrow_mut(), &scope.key(), true, now);
         if placeholders > 0 {
             list = list.child(section("More channels", "more-channels"));
             list = list.child(unjoined_skeletons(placeholders));
         }
     }
 
+    if !shell.directory_loading {
+        morpheus_view_model::scopes::latched_placeholders(&mut shell.placeholder_latch.borrow_mut(), "", false, 0);
+    }
     let list = scroll_on_drag::<DraggedRoom>(list, cx);
     let list = scroll_on_drag::<DraggedCategory>(list, cx);
 
