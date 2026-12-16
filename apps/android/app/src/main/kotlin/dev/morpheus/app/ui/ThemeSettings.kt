@@ -127,8 +127,8 @@ private fun CustomThemeSheet(app: AppModel, t: (String) -> String, look: Appeara
     // What would be used: the previewed code's look, else the typed colour on the theme in use.
     val typed = remember(colour) { if (colour.isBlank()) null else try { uniffi.morpheus_ffi.lookSwatch(look.theme, colour).let { ThemeLook(look.theme, colour.trim().trimStart('#')) } } catch (_: Exception) { null } }
     val pending = if (colour.isNotBlank()) typed else fromCode
-    val sheet = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    androidx.compose.material3.ModalBottomSheet(
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
         onDismissRequest = close,
         sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
