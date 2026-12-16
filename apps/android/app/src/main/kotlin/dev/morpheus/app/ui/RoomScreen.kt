@@ -1003,18 +1003,24 @@ private fun MessageRow(
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                    // #910: the time is measured first, so a long sender name never squeezes it into wrapped lines
+                    // that stretch the header (and put a blank gap above the first message); the name takes the rest and ellipsises.
                     Text(
                         dev.morpheus.app.Streamer.name(message.senderName),
-                        Modifier.alignByBaseline().testTag("msg-sender").senderTaps(message),
+                        Modifier.weight(1f, fill = false).alignByBaseline().testTag("msg-sender").senderTaps(message),
                         color = readable(colourOf(message.senderId, scheme), if (bubble) bubbleFill else scheme.background),
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         whenSent(message.timestampMs.toLong(), rememberNow()),
                         Modifier.alignByBaseline().testTag("msg-time"),
                         color = if (bubble) bubbleMuted else scheme.onSurfaceVariant.copy(alpha = 0.75f),
                         style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                     if (bubble) message.shield?.let { MessageShield(it) { shieldSheet = true } }
                 }
