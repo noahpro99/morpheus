@@ -255,11 +255,11 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Avatar(card?.avatar ?: request.avatar, card?.name ?: request.name, 56.dp)
                 Column {
-                    Surface(onClick = { copy(card?.name ?: request.name) }, color = Color.Transparent) {
-                        Text(dev.morpheus.app.Streamer.name(card?.name ?: request.name), Modifier.testTag("card-name"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Surface(onClick = { copy(card?.name ?: request.name) }, modifier = Modifier.testTag("card-name"), color = Color.Transparent) {
+                        Text(dev.morpheus.app.Streamer.name(card?.name ?: request.name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
-                    Surface(onClick = { copy(userId) }, color = Color.Transparent) {
-                        Text(dev.morpheus.app.Streamer.id(userId), Modifier.testTag("card-id"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    Surface(onClick = { copy(userId) }, modifier = Modifier.testTag("card-id"), color = Color.Transparent) {
+                        Text(dev.morpheus.app.Streamer.id(userId), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }

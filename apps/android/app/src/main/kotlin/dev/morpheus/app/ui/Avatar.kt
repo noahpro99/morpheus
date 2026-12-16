@@ -140,12 +140,12 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
         androidx.compose.runtime.LaunchedEffect(shown) { AppState.avatarsDrawn++ }
         if (cacheKey != null) androidx.compose.runtime.SideEffect { Images.drawn.add("$cacheKey@${px * 2}x${px * 2}") }
         if (tap != null) {
-            Surface(onClick = tapHere!!, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = Color.Transparent) {
-                Image(shown, name, Modifier.fillMaxSize().semantics { stateDescription = "avatar-loaded" }, contentScale = ContentScale.Crop)
+            Surface(onClick = tapHere!!, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier).semantics { stateDescription = "avatar-loaded" }, shape = shape, color = Color.Transparent) {
+                Image(shown, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         } else {
-            Surface(modifier = modifier.size(size).clip(shape), shape = shape, color = Color.Transparent) {
-                Image(shown, name, Modifier.fillMaxSize().semantics { stateDescription = "avatar-loaded" }, contentScale = ContentScale.Crop)
+            Surface(modifier = modifier.size(size).clip(shape).semantics { stateDescription = "avatar-loaded" }, shape = shape, color = Color.Transparent) {
+                Image(shown, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
     } else {
