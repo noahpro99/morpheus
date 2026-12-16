@@ -55,7 +55,7 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
  * first-run setup (#934) reuses for its profile step. No second implementation.
  */
 @Composable
-fun ProfileSettings(app: AppModel, t: (String) -> String, say: (String, String) -> Unit) {
+fun ProfileSettings(app: AppModel, t: (String) -> String, say: (String, String) -> Unit, onboarding: Boolean = false) {
     val own by app.ownProfile.collectAsState()
     val ownKey by app.ownAvatarKey.collectAsState()
     val account = app.morpheus.account()
@@ -78,7 +78,7 @@ fun ProfileSettings(app: AppModel, t: (String) -> String, say: (String, String) 
     // (The picker draws nothing until it is used; first, so it leaves no gap after the last group.)
     Column(Modifier.padding(horizontal = Space.lg)) { picker.Show() }
 
-    SettingsGroup(t("Edit profile"), "profile") {
+    SettingsGroup(if (onboarding) null else t("Edit profile"), "profile") {
         ListRow(t("Choose a picture…"), "own-picture", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_image) }, onClick = { picker.pick() })
         if (own?.avatar != null || ownKey != null) ListRow(t("Remove picture"), "own-picture-remove", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_delete) }, enabled = !busy, onClick = { run(t("Picture removed.")) { app.morpheus.removeOwnPicture() } })
         ListRow(t("Display name"), "own-name-row", supporting = own?.name.orEmpty().ifBlank { account?.userId.orEmpty() }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { name = own?.name.orEmpty(); editingName = true })

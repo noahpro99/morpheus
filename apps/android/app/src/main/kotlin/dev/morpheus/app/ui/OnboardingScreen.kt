@@ -81,12 +81,16 @@ fun OnboardingScreen(app: AppModel) {
             }
             Box(Modifier.weight(1f).fillMaxWidth().testTag("onboarding-step-$key")) {
                 BottomFirst("onboarding-body", contentPadding = PaddingValues(top = Space.lg, bottom = Space.lg)) {
-                    SettingsTitle(app.morpheus.onboardingTitle(current), Modifier.testTag("onboarding-step-name"))
+                    // Each step shows its name once: the theme group's own header already is the step's name; the other
+                    // steps draw the step heading here and their rows drop any group header repeating it.
+                    if (current != OnboardingStep.THEME) {
+                        SettingsTitle(app.morpheus.onboardingTitle(current), Modifier.testTag("onboarding-step-name"))
+                    }
                     when (current) {
                         OnboardingStep.THEME -> ThemeSettings(app, t, look, ::attempt, share = false)
-                        OnboardingStep.LAYOUT -> LayoutSettings(app, t, ::attempt)
-                        OnboardingStep.PROFILE -> ProfileSettings(app, t) { text, tag -> Toasts.say(text, tag, long = tag == "settings-error") }
-                        OnboardingStep.NOTIFICATIONS -> NotificationSettings(app, t, ::attempt)
+                        OnboardingStep.LAYOUT -> LayoutSettings(app, t, ::attempt, onboarding = true)
+                        OnboardingStep.PROFILE -> ProfileSettings(app, t, say = { text, tag -> Toasts.say(text, tag, long = tag == "settings-error") }, onboarding = true)
+                        OnboardingStep.NOTIFICATIONS -> NotificationSettings(app, t, ::attempt, onboarding = true)
                     }
                 }
             }
