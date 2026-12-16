@@ -257,8 +257,13 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             list = list.child(unjoined_row(shell, cx, room));
         }
     } else if shell.directory_loading && matches!(scope, Scope::Space(_)) {
-        list = list.child(section("More channels", "more-channels"));
-        list = list.child(unjoined_skeletons());
+        // One grey row per child the server lists that we are not in yet: the real rows'
+        // exact size and place, so nothing already drawn moves when the hierarchy lands (#807, AGENTS.md §4).
+        let placeholders = morpheus_view_model::scopes::unjoined_placeholder_count(&shell.rooms, scope);
+        if placeholders > 0 {
+            list = list.child(section("More channels", "more-channels"));
+            list = list.child(unjoined_skeletons(placeholders));
+        }
     }
 
     let list = scroll_on_drag::<DraggedRoom>(list, cx);
@@ -1086,9 +1091,12 @@ fn room_button(
     tagged
 }
 
-fn unjoined_skeletons() -> impl IntoElement {
+fn unjoined_skeletons(count: usize) -> impl IntoElement {
+    // The real row's line height is GPUI's default (phi * font size, rounded), so a grey bar of
+    // that height inside the same flex row gives each skeleton row the real row's exact height.
+    let line = (theme::REM * 1.618_034).round();
     let mut col = div().flex().flex_col().gap(px(2.0));
-    for width in [112.0_f32, 92.0, 128.0] {
+    for (i, width) in (0..count).map(|i| (i, 92.0 + ((i * 31) % 48) as f32)) {
         col = col.child(
             div()
                 .flex()
@@ -1099,17 +1107,25 @@ fn unjoined_skeletons() -> impl IntoElement {
                 .rounded(px(theme::RADIUS_SM))
                 .child(
                     div()
-                        .w(px(16.0))
-                        .h(px(16.0))
+                        .w(px(20.0))
                         .flex_none()
-                        .rounded(px(3.0))
-                        .bg(gpui::rgba(theme::bg_hover()))
-                        .e2e("div", "skeleton skeleton-glyph"),
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            div()
+                                .w(px(18.0))
+                                .h(px(18.0))
+                                .flex_none()
+                                .rounded(px(3.0))
+                                .bg(gpui::rgba(theme::bg_hover()))
+                                .e2e("div", "skeleton skeleton-glyph"),
+                        ),
                 )
                 .child(
                     div()
                         .w(px(width))
-                        .h(px(12.0))
+                        .h(px(line))
                         .rounded(px(6.0))
                         .bg(gpui::rgba(theme::bg_hover()))
                         .e2e("div", "skeleton skeleton-bar"),

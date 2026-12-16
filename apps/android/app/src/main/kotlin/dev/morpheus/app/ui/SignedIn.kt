@@ -732,6 +732,9 @@ private fun ChannelList(
             // TalkBack reads a reverse-layout list bottom-up unless told otherwise (#607): the list is one
             // traversal group and every item carries a traversalIndex in visual top-to-bottom order.
             val reverseLayout = !topDown
+            // One grey row per child the server lists that we are not in yet, so the real rows land
+            // exactly where the skeletons stood and nothing already drawn moves (#807, AGENTS.md §4).
+            val placeholders = if (scope.unjoinedLoading && scope.kind == ScopeKind.SERVER) scope.unjoinedPlaceholder.toInt() else 0
             // One flat list of everything in insertion order; `key` keys Compose, `traversalIndex` is assigned separately.
             val entries: List<ChannelEntry> = buildList {
                 if (topDown) {
@@ -746,9 +749,9 @@ private fun ChannelList(
                     if (scope.unjoined.isNotEmpty()) {
                         add(ChannelEntry.Header(t("More channels"), "more-channels-heading"))
                         for (channel in scope.unjoined) add(ChannelEntry.Unjoined(channel, "unjoined-${channel.id}"))
-                    } else if (scope.unjoinedLoading && scope.kind == ScopeKind.SERVER) {
+                    } else if (placeholders > 0) {
                         add(ChannelEntry.Header(t("More channels"), "more-channels-heading"))
-                        add(ChannelEntry.MoreChannelsSkeleton("more-channels-skeleton"))
+                        for (i in 0 until placeholders) add(ChannelEntry.MoreChannelsSkeleton(i, "more-channels-skeleton-$i"))
                     }
                 } else {
                     for ((index, section) in scope.sections.withIndex()) {
@@ -758,8 +761,9 @@ private fun ChannelList(
                     if (scope.unjoined.isNotEmpty()) {
                         for (channel in scope.unjoined.asReversed()) add(ChannelEntry.Unjoined(channel, "unjoined-${channel.id}"))
                         add(ChannelEntry.Header(t("More channels"), "more-channels-heading"))
-                    } else if (scope.unjoinedLoading && scope.kind == ScopeKind.SERVER) {
-                        add(ChannelEntry.MoreChannelsSkeleton("more-channels-skeleton"))
+                    } else if (placeholders > 0) {
+                        // Bottom-first: the lowest skeleton row sits where the last real row lands, with the heading above it.
+                        for (i in (0 until placeholders).reversed()) add(ChannelEntry.MoreChannelsSkeleton(i, "more-channels-skeleton-$i"))
                         add(ChannelEntry.Header(t("More channels"), "more-channels-heading"))
                     }
                     if (invites.isNotEmpty()) {
@@ -783,9 +787,10 @@ private fun ChannelList(
                     when (val entry = entries[insertionIndex]) {
                         is ChannelEntry.Header -> SectionHeader(entry.title, order)
                         is ChannelEntry.Invite -> InviteCard(entry.invite, model, order)
-                        is ChannelEntry.MoreChannelsSkeleton -> Box(order.testTag("more-channels-skeleton")) {
-                            SkeletonRows(3, avatars = false)
-                        }
+                        is ChannelEntry.MoreChannelsSkeleton -> UnjoinedChannelSkeletonRow(
+                            entry.index,
+                            modifier = order.testTag("more-channels-skeleton"),
+                        )
                         is ChannelEntry.Unjoined -> UnjoinedChannelRow(
                             entry.channel,
                             onClick = { model.joinUnjoined(entry.channel.id, entry.channel.via) },
@@ -824,7 +829,25 @@ private sealed interface ChannelEntry {
     data class Room(val room: RoomItem, override val key: String) : ChannelEntry
     data class Invite(val invite: InviteItem, override val key: String) : ChannelEntry
     data class Unjoined(val channel: uniffi.morpheus_ffi.UnjoinedChannel, override val key: String) : ChannelEntry
-    data class MoreChannelsSkeleton(override val key: String) : ChannelEntry
+    data class MoreChannelsSkeleton(val index: Int, override val key: String) : ChannelEntry
+}
+
+/** A "More channels" row before its name is known (#807): the real [UnjoinedChannelRow]'s exact 56 dp row and columns, grey. */
+@Composable
+private fun UnjoinedChannelSkeletonRow(index: Int, modifier: Modifier = Modifier) {
+    val nameWidth = (112 + (index * 31) % 72).dp
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(RowHeight)
+            .padding(end = Space.md),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(RowIconLine * 2 - RowGlyph / 2), contentAlignment = Alignment.Center) {
+            SkeletonBar(RowGlyph, RowGlyph, round = false)
+        }
+        SkeletonBar(nameWidth, 16.dp)
+    }
 }
 
 @Composable

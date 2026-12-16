@@ -186,6 +186,7 @@ pub(crate) fn decode(text: &str) -> Option<Sidebar> {
                     })
                     .collect(),
                 unjoined_loading: false,
+                unjoined_placeholder: 0,
             })
             .collect(),
         invites: Vec::new(),
@@ -217,6 +218,7 @@ mod tests {
                 sections: vec![SectionItem { title: Some("Text".into()), rooms: vec![room] }],
                 unjoined: Vec::new(),
                 unjoined_loading: false,
+                unjoined_placeholder: 0,
             }],
             invites: Vec::new(),
             loaded: true,

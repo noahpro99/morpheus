@@ -346,6 +346,24 @@ pub fn unjoined_channels(rooms: &[RoomSummary], directory: &[SpaceRoom]) -> Vec<
         .collect()
 }
 
+/// How many skeleton rows a server's "More channels" section reserves while
+/// its `/hierarchy` listing loads (#807, AGENTS.md §4): one for each child the
+/// server lists that the account is not joined to, so the grey rows stand in
+/// the real rows' exact place and nothing already drawn moves when they land.
+pub fn unjoined_placeholder_count(rooms: &[RoomSummary], scope: &Scope) -> usize {
+    let Scope::Space(space_id) = scope else {
+        return 0;
+    };
+    let Some(space) = rooms.iter().find(|r| &r.id == space_id) else {
+        return 0;
+    };
+    space
+        .space_children
+        .iter()
+        .filter(|child| !rooms.iter().any(|known| &known.id == *child && !known.invited))
+        .count()
+}
+
 /// Sort the rooms of a scope (`dms` and `channels`, already filtered by the
 /// caller) into the channel list: inside a server its channels follow the
 /// server's own order, nested servers become headed categories, and the
@@ -683,6 +701,24 @@ pub mod tests {
         // Unmuted again: the dot is back, red for its mention.
         quiet.muted = false;
         assert_eq!(view_of(&[server, news, quiet]), (true, true, 0), "unmuted: back");
+    }
+
+    #[test]
+    fn unjoined_placeholder_count_matches_the_listed_children_not_joined() {
+        let mut server = room("!s:x", "Projects");
+        server.is_space = true;
+        let news = room("!news:x", "projects-news");
+        let general = room("!general:x", "projects-general");
+        let archive = room("!archive:x", "projects-archive");
+        let mut invited = room("!invited:x", "projects-invited");
+        invited.invited = true;
+        // general, archive and invited are not joined (an invited room still shows as More channels); news is joined.
+        server.space_children = vec![news.id.clone(), general.id.clone(), archive.id.clone(), invited.id.clone()];
+        let all = [server.clone(), news.clone(), invited.clone()];
+        assert_eq!(unjoined_placeholder_count(&all, &Scope::Space(server.id.clone())), 3);
+        assert_eq!(unjoined_placeholder_count(&all, &Scope::Rooms), 0, "only a server has More channels");
+        let all_joined = [server.clone(), news, general, archive, invited];
+        assert_eq!(unjoined_placeholder_count(&all_joined, &Scope::Space(server.id)), 0);
     }
 
     #[test]

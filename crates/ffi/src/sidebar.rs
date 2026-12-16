@@ -83,6 +83,8 @@ pub struct ScopeItem {
     pub sections: Vec<SectionItem>,
     pub unjoined: Vec<UnjoinedChannel>,
     pub unjoined_loading: bool,
+    /// How many skeleton rows stand in for the unjoined channels while their `/hierarchy` listing loads (#807).
+    pub unjoined_placeholder: u32,
 }
 
 /// Everything the channel list shows, as of now.
@@ -168,6 +170,11 @@ fn scope_item(view: ScopeView, rooms: &[RoomSummary], session: &morpheus_core::S
     } else {
         (Vec::new(), false)
     };
+    let unjoined_placeholder = if unjoined_loading {
+        morpheus_view_model::scopes::unjoined_placeholder_count(rooms, &view.scope) as u32
+    } else {
+        0
+    };
     ScopeItem {
         key: view.scope.key(),
         kind: match view.scope {
@@ -186,6 +193,7 @@ fn scope_item(view: ScopeView, rooms: &[RoomSummary], session: &morpheus_core::S
         sections,
         unjoined,
         unjoined_loading,
+        unjoined_placeholder,
     }
 }
 
