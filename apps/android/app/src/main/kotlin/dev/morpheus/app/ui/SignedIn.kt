@@ -1017,7 +1017,8 @@ fun rememberServerMenu(model: AppModel): ServerMenu = remember(model) {
 
 /**
  * The search bar under the two lists: one bar that stays put while the lists slide (#565), its hint and its button crossfading between the DMs
- * (your picture) and the server the Servers page is on (its icon).
+ * (your picture) and the server the Servers page is on (its icon). The Rooms scope (the rooms in no server) is nobody's server: its end button
+ * is your picture too, opening Settings as on the DMs (#937).
  */
 @Composable
 private fun SharedListBar(model: AppModel, at: Float) {
@@ -1026,14 +1027,16 @@ private fun SharedListBar(model: AppModel, at: Float) {
     val key by model.scopeKey.collectAsState()
     val scopes = sidebar?.scopes?.filter { it.kind != ScopeKind.DMS }.orEmpty()
     val scope = scopes.firstOrNull { it.key == key } ?: scopes.firstOrNull()
+    // No server is open on the Rooms scope, so there is nothing to fade to: the picture stays as the DMs' does (#937).
+    val rooms = scope?.kind == ScopeKind.ROOMS
     val menu = rememberServerMenu(model)
     val hint = if (dms) t("Search DMs") else if (scope == null) t("Search") else t("Search %{name}", "name" to scope.title)
     // The picture and the server's icon are the same size in the same place (one box), and fade into each other as the lists slide: the picture
     // by 1 - progress, the icon by progress (#596).
     ListSearchBar(model, hint) {
         androidx.compose.foundation.layout.Box(Modifier.padding(end = (Size.target - BarButtonSize) / 2).size(Size.target)) {
-            val meAlpha = (1f - at).coerceIn(0f, 1f)
-            val serverAlpha = at.coerceIn(0f, 1f)
+            val meAlpha = if (rooms) 1f else (1f - at).coerceIn(0f, 1f)
+            val serverAlpha = if (rooms) 0f else at.coerceIn(0f, 1f)
             androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.barFade(at, meAlpha, serverAlpha) }
             if (meAlpha > 0f) Box(Modifier.graphicsLayer { alpha = meAlpha }) { MeButton(model) }
             if (serverAlpha > 0f && scope != null) Box(Modifier.graphicsLayer { alpha = serverAlpha }) { ServerButton(scope, { menu.open(scope) }, padded = false) }
