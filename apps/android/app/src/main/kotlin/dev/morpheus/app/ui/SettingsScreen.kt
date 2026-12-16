@@ -249,7 +249,7 @@ private fun argb(v: UInt) = opaqueColour(v)
  * shows (#894 chat bubbles, #542 zoom, #655 the rail): the same groups, rows and tags, no second implementation.
  */
 @Composable
-fun LayoutSettings(app: AppModel, t: (String) -> String, attempt: (() -> Unit) -> Unit) {
+fun LayoutSettings(app: AppModel, t: (String) -> String, attempt: (() -> Unit) -> Unit, onboarding: Boolean = false) {
     val bubbles by app.chatBubbles.collectAsState()
     SettingsGroup(t("Chat bubbles"), "bubbles") {
         // Chat bubbles (#894): the shared setting, off by default; the timeline reads it as soon as it changes.
@@ -270,7 +270,7 @@ fun LayoutSettings(app: AppModel, t: (String) -> String, attempt: (() -> Unit) -
         })
         ListRow(t("Reset"), "zoom-reset", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }, onClick = { app.stepZoom(0) })
     }
-    SettingsGroup(t("Layout"), "layout") {
+    SettingsGroup(if (onboarding) null else t("Layout"), "layout") {
         val leftRail by app.leftRail.collectAsState()
         ToggleRow(t("Left rail and top-down lists"), leftRail, "left-rail") { _ ->
             attempt { app.setLeftRail(!leftRail) }
@@ -283,7 +283,7 @@ fun LayoutSettings(app: AppModel, t: (String) -> String, attempt: (() -> Unit) -
  * shows (#449, #914): what a notification may show, and this device's own notifications and sounds.
  */
 @Composable
-fun NotificationSettings(app: AppModel, t: (String) -> String, attempt: (() -> Unit) -> Unit) {
+fun NotificationSettings(app: AppModel, t: (String) -> String, attempt: (() -> Unit) -> Unit, onboarding: Boolean = false) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var device by remember { mutableStateOf(app.morpheus.notifyDevice()) }
     SettingsGroup(t("What a notification shows"), "notify-content") {
@@ -293,7 +293,7 @@ fun NotificationSettings(app: AppModel, t: (String) -> String, attempt: (() -> U
             }
         }
     }
-    SettingsGroup(t("Notifications"), "notifications") {
+    SettingsGroup(if (onboarding) null else t("Notifications"), "notifications") {
         ToggleRow(t("Notifications on this device"), device.enabled, "notify-device") { _ ->
             attempt { app.morpheus.setNotifyEnabled(!device.enabled); device = app.morpheus.notifyDevice() }
         }
