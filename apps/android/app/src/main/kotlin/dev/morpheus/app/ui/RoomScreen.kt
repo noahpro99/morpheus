@@ -171,6 +171,9 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
     val bubbles by app.chatBubbles.collectAsState()
     val rows = remember(allRows, hidden) { if (hidden.isEmpty()) allRows else allRows.filterNot { it is TimelineRow.Message && it.message.eventId in hidden } }
     val replyingTo by model.replyingTo.collectAsState()
+    // A long-press sheet is a window of its own: while it is up the keyboard goes away, and a reply from it brings the
+    // keyboard back (#933). The timeline keeps the keyboard's space across that cycle while scrolled up.
+    val sheet by app.sheet.collectAsState()
     if (rows.any { it is TimelineRow.Message }) androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.roomDrawn() }
     // The global page (Pins and the sheets' pages) over this room, if one is: the chat is composed under it (#912).
     val overPage by app.page.collectAsState()
@@ -337,6 +340,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             androidx.compose.runtime.CompositionLocalProvider(LocalProfileRoom provides room.id, LocalSelection provides selection) {
             Timeline(
                 model, rows, Modifier.fillMaxSize(), bubbles = bubbles,
+                sheetOpen = sheet != null && active,
                 onActions = { message, held ->
                     // What the sheet is about: the message as it is now (a sent one still pending is replaced when the server has it).
                     var current = message
@@ -560,6 +564,8 @@ private fun Timeline(
     onScrollOlder: () -> Unit = {},
     // The emoji panel is up in the keyboard's place: it is the room a scroll gives back, like the keyboard's (#890).
     panelUp: Boolean = false,
+    // A long-press sheet is up over the chat: its own window takes the keyboard away, and replying from it brings it back (#933).
+    sheetOpen: Boolean = false,
     listTag: String = "timeline",
     // The room's floating composer, from the pill's top or the bar above it down to the bottom: the list rests it above (#865).
     bottomInset: androidx.compose.ui.unit.Dp = Space.md,
@@ -585,6 +591,18 @@ private fun Timeline(
     val coverPx = if (panelUp) maxOf(imePx, 1) else imePx
     val currentImePx by androidx.compose.runtime.rememberUpdatedState(coverPx)
     val imeSpace = remember { KeyboardSpaceHolder() }
+    // The sheet takes the keyboard away and the reply from it brings it back (#933). Scrolled away from the newest, keep the
+    // keyboard's space for that cycle as #906 does for a scroll that hides it, so neither its going nor the reply strip opening
+    // moves a row already drawn. (At the newest end the keyboard's room may come and go with the list following it.)
+    LaunchedEffect(sheetOpen) {
+        if (!sheetOpen || imeSpace.keeping || currentImePx <= 0) return@LaunchedEffect
+        if (state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) return@LaunchedEffect
+        imeSpace.anchorHeight = imeSpace.lastHeight
+        imeSpace.anchorInsetPx = imeSpace.lastInsetPx
+        imeSpace.takenPx = 0
+        imeSpace.sawGone = false
+        imeSpace.keeping = true
+    }
     // The start of a scroll towards older messages (the first item of this bottom-up list moves away from the newest), once per gesture.
     val older by androidx.compose.runtime.rememberUpdatedState(onScrollOlder)
     LaunchedEffect(state) {
@@ -699,24 +717,8 @@ private fun Timeline(
     if (followingBottom) newestInset = bottomInset
     val listInset = if (followingBottom) bottomInset else newestInset
     // The composer's growth (a reply strip opening, a longer box) changes the room the list keeps under the newest message
-    // (#915, #865). At the newest end that push follows the composer; scrolled up it would shift every message already drawn,
-    // so the scroll position takes the change back before the frame is laid out: nothing on screen moves (AGENTS.md section 4).
-    // Only a change of the list's own bottom padding (`listInset`) moves a row: scrolled up, that padding is held in place (#766).
-    val insetPxNow = with(densityObj) { listInset.toPx() }
-    // The inset as it was last drawn (a plain holder: it is not read while composing, so changing it must not recompose).
-    val lastInsetPx = remember { floatArrayOf(insetPxNow) }
-    androidx.compose.runtime.SideEffect {
-        val was = lastInsetPx[0]
-        lastInsetPx[0] = insetPxNow
-        if (insetPxNow == was || pinned) return@SideEffect
-        // While the keyboard's kept space is held under the newest message (#849, #906), the composer growing takes that growth out
-        // of the space in the same frame: the list's own bottom padding changes by the inset change LESS what the space gives back,
-        // and only that real change may come off the scroll. Taking the whole inset back would move every message down by the part
-        // the kept space absorbed (#915; with #924's headers and #906's shrinking space this is the offset the reply strip meets).
-        val spaceNow = if (imeSpace.keeping) (imeSpace.extraBottomPx - (insetPxNow - was).toInt()).coerceAtLeast(0) else 0
-        val change = (insetPxNow - was) + (spaceNow - imeSpace.extraBottomPx)
-        if (change != 0f) state.dispatchRawDelta(change)
-    }
+    // (#915, #865). At the newest end that push follows the composer; scrolled up the list's own bottom inset stays where it
+    // was (#766), so the drawn rows do not move (AGENTS.md section 4).
     LaunchedEffect(state) {
         var sawGoing = false
         launch { state.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) { userScrolling = true; sawGoing = false } } }
