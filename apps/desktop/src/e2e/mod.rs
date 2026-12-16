@@ -87,7 +87,7 @@ impl Scrollable for HandleProbe {
 pub use bridge::{run_ended, start, take_picked};
 #[cfg(feature = "e2e")]
 #[allow(unused_imports)]
-pub use tag::{E2eExt, Tagged, frame, text_links};
+pub use tag::{E2eExt, Tagged, frame, rendered_text, text_links};
 
 #[cfg(not(feature = "e2e"))]
 mod off {
@@ -113,6 +113,13 @@ mod off {
         pub fn scrollable(self, _probe: std::rc::Rc<dyn super::Scrollable>) -> Self {
             self
         }
+    }
+
+    /// Text whose rendered layout is recorded for a test (feature off: the
+    /// element itself).
+    #[inline(always)]
+    pub fn rendered_text<E: IntoElement>(inner: E, _layout: &gpui::TextLayout) -> E {
+        inner
     }
 
     /// Text with links in it (feature off: the element itself).
@@ -149,7 +156,7 @@ mod off {
 }
 #[cfg(not(feature = "e2e"))]
 #[allow(unused_imports)]
-pub use off::{E2eExt, Tagged, frame, text_links};
+pub use off::{E2eExt, Tagged, frame, rendered_text, text_links};
 
 /// What `selector` matches in the last frame, as `(text, centre)`: for
 /// widget tests, which click at the centre and read the text.

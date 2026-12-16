@@ -919,14 +919,20 @@ fn reply_quote(reply: &morpheus_core::ReplyPreview) -> impl IntoElement {
                 .text(name),
         );
     quote = match &reply.summary {
-        Some(summary) => quote.child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(summary.clone())
-                .e2e("span", "")
-                .text(summary.clone()),
-        ),
+        Some(summary) => {
+            let styled = StyledText::new(summary.clone());
+            let layout = styled.layout().clone();
+            quote.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .line_clamp(2)
+                    .text_ellipsis()
+                    .child(e2e::rendered_text(styled, &layout))
+                    .e2e("span", "")
+                    .text(summary.clone()),
+            )
+        }
         None => quote.child(
             div()
                 .w(px(120.0))
