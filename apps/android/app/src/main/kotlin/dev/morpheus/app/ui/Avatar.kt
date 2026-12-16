@@ -40,6 +40,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.CompositionLocalProvider
 import dev.morpheus.app.AppState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -139,12 +141,16 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
     if (shown != null) {
         androidx.compose.runtime.LaunchedEffect(shown) { AppState.avatarsDrawn++ }
         if (cacheKey != null) androidx.compose.runtime.SideEffect { Images.drawn.add("$cacheKey@${px * 2}x${px * 2}") }
+        val loaded = Modifier.semantics { stateDescription = "avatar-loaded" }
         if (tap != null) {
-            Surface(onClick = tapHere!!, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier).semantics { stateDescription = "avatar-loaded" }, shape = shape, color = Color.Transparent) {
-                Image(shown, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            // The picture is its own size (40 dp), not a 48 dp Material touch target around it: its slot stays on the row's columns.
+            CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
+                Surface(onClick = tapHere!!, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier).then(loaded), shape = shape, color = Color.Transparent) {
+                    Image(shown, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                }
             }
         } else {
-            Surface(modifier = modifier.size(size).clip(shape).semantics { stateDescription = "avatar-loaded" }, shape = shape, color = Color.Transparent) {
+            Surface(modifier = modifier.size(size).clip(shape).then(loaded), shape = shape, color = Color.Transparent) {
                 Image(shown, name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             }
         }
@@ -186,8 +192,10 @@ fun Avatar(media: MediaHandle?, name: String, size: Dp, modifier: Modifier = Mod
             }
         }
         if (tap != null) {
-            Surface(onClick = tapHere!!, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = fill) {
-                AvatarLetter(glyph, size, bounds, paint)
+            CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
+                Surface(onClick = tapHere!!, modifier = modifier.size(size).clip(shape).then(if (longTap != null) Modifier.longPress(longTap!!) else Modifier), shape = shape, color = fill) {
+                    AvatarLetter(glyph, size, bounds, paint)
+                }
             }
         } else {
             Surface(modifier = modifier.size(size).clip(shape), shape = shape, color = fill) {

@@ -14,7 +14,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,6 +81,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -103,6 +105,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 // The Material 3 pieces every screen is built from (#404): list rows, the three selection controls, the toast, the confirm dialog.
@@ -1216,4 +1219,28 @@ fun SurfaceBox(
  * A long press on an M3 Surface that also takes a tap: material3 1.3's Surface has `onClick` only, so the long press is a
  * gesture on the same shared surface (#857). The tap still goes to the Surface's own onClick; this consumes only a held press.
  */
-fun Modifier.longPress(action: () -> Unit): Modifier = this.pointerInput(action) { detectTapGestures(onLongPress = { action() }) }
+fun Modifier.longPress(action: () -> Unit): Modifier = this.pointerInput(action) {
+    awaitEachGesture {
+        // Seen in the Initial pass, before the Surface's own clickable consumes the down: a held press is ours, a tap stays theirs.
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val slop = viewConfiguration.touchSlop
+        var ended = false
+        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (true) {
+                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                if (change == null || !change.pressed || (change.position - down.position).getDistance() > slop) {
+                    ended = true
+                    break
+                }
+            }
+        }
+        if (ended) return@awaitEachGesture
+        action()
+        // Consume the rest of the gesture so the release does not also count as a tap.
+        while (true) {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+            change.consume()
+            if (!change.pressed) break
+        }
+    }
+}
