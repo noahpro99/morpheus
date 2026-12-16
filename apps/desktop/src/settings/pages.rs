@@ -365,6 +365,12 @@ impl SettingsView {
             ],
             self.hl("room-defaults"),
         );
+        vec![defaults.into_any_element(), self.notifications_device_section(cx)]
+    }
+
+    /// Notifications' "This device" section: this computer's notifications, sounds and what they show.
+    /// Shared with the first-run setup's Notifications step (#934).
+    pub(super) fn notifications_device_section(&self, cx: &mut Context<Self>) -> AnyElement {
         let on_here = self.on_here;
         let sounds_here = self.sounds_here;
         let mut device = vec![
@@ -435,17 +441,19 @@ impl SettingsView {
             self.hl("notification-content"),
             shows,
         ));
-        let device = section_with_tip(
+        section_with_tip(
             "This device",
             "device-notifications",
             Some("Configure desktop notifications and sound alerts on this computer."),
             device,
             self.hl("device-notifications") || self.hl("notification-content"),
-        );
-        vec![defaults.into_any_element(), device.into_any_element()]
+        )
+        .into_any_element()
     }
 
-    pub(super) fn appearance_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// Appearance's theme row: the built-in themes, the newest custom colour, then Custom with its
+    /// picker popover. Shared with the first-run setup's Theme step (#934).
+    pub(super) fn theme_section(&self, cx: &mut Context<Self>) -> AnyElement {
         use crate::view_model::{
             theme_history::Look,
             theme_row::{ThemeRowKind, theme_row},
@@ -490,6 +498,18 @@ impl SettingsView {
                     .left(px(0.0))
                     .child(popover)
             }));
+        section_with_tip(
+            "Theme",
+            "theme",
+            Some("Choose a color scheme or customize accent colors and backgrounds."),
+            vec![row.into_any_element()],
+            self.hl("theme"),
+        )
+        .into_any_element()
+    }
+
+    pub(super) fn appearance_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let theme = self.theme_section(cx);
         let vim_on = crate::vim::enabled();
         let vim = toggle_row_with_tip(self, cx,
             "vim-mode",
@@ -559,14 +579,7 @@ impl SettingsView {
             self.hl("link-previews-section"),
         );
         let sections = vec![
-            section_with_tip(
-                "Theme",
-                "theme",
-                Some("Choose a color scheme or customize accent colors and backgrounds."),
-                vec![row.into_any_element()],
-                self.hl("theme"),
-            )
-            .into_any_element(),
+            theme,
             self.glass_section(cx).into_any_element(),
             self.zoom_section(cx).into_any_element(),
             self.clock_section(cx).into_any_element(),
@@ -1312,6 +1325,12 @@ impl SettingsView {
             }))
             .e2e("button", "primary help-get-help")
             .text(t("Get help"));
+        let setup_btn = button("help-onboarding", "Set up your app again", Kind::Secondary, "help-onboarding")
+            .child(icon("palette", 16.0).text_color(rgb(theme::text())))
+            .child(t("Set up your app again"))
+            .on_click(cx.listener(|this, _, _, cx| this.start_onboarding(cx)))
+            .e2e("button", "secondary help-onboarding")
+            .text(t("Set up your app again"));
         vec![
             section(
                 "Get help",
@@ -1321,6 +1340,20 @@ impl SettingsView {
                     div().flex().child(get_help_btn).into_any_element(),
                 ],
                 self.hl("get-help"),
+            )
+            .into_any_element(),
+            section(
+                "Setup",
+                "setup",
+                vec![
+                    muted(
+                        &t("Theme, layout, profile and notifications, as when you first signed in"),
+                        "muted",
+                    )
+                    .into_any_element(),
+                    div().flex().child(setup_btn).into_any_element(),
+                ],
+                self.hl("setup"),
             )
             .into_any_element(),
             section(
@@ -1891,7 +1924,9 @@ impl SettingsView {
         );
     }
 
-    pub(super) fn edit_profile_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    /// The Profile section: the picture and the display name (#808), shared with the first-run setup's
+    /// Your profile step (#934).
+    pub(super) fn profile_section(&self, cx: &mut Context<Self>) -> AnyElement {
         let busy = self.profile_busy;
         let note = self.profile_note.as_ref().map(|note| match note {
             Ok(text) => super::note(text, "ok", theme::ok()).into_any_element(),
@@ -2088,15 +2123,18 @@ impl SettingsView {
             profile_children.push(note_el);
         }
 
-        let profile_section = section_with_tip(
+        section_with_tip(
             "Profile",
             "profile-picture",
             Some("Your display name and avatar picture shown to other users."),
             profile_children,
             self.hl("profile-picture") || self.hl("profile-name"),
         )
-        .into_any_element();
+        .into_any_element()
+    }
 
+    pub(super) fn edit_profile_page(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let profile_section = self.profile_section(cx);
         let activity = self.activity_sections(cx);
         vec![profile_section].into_iter().chain(activity).collect()
     }
@@ -2722,7 +2760,7 @@ impl SettingsView {
     }
 
     /// Appearance's Chat bubbles: messages in bubbles, yours on the right (off: today's layout).
-    fn bubbles_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn bubbles_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let on = vm::chat_bubbles();
         let toggle = toggle_row_with_tip(self, cx,
             "chat-bubbles-row",
@@ -2751,7 +2789,7 @@ impl SettingsView {
     }
 
     /// Appearance's Zoom: how big the whole window is drawn (also Ctrl+Plus, Ctrl+Minus, Ctrl+0).
-    fn zoom_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn zoom_section(&self, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::view_model::ui_zoom as zoom;
         let now = crate::ui_zoom::percent();
         let step = |id: &'static str,
