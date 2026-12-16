@@ -48,7 +48,7 @@ private fun argb(v: UInt) = opaqueColour(v)
  */
 @Composable
 @Suppress("ModifierMissing", "MultipleEmitters") // a settings section: the host lays it out, its rows and dialog are one unit
-fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attempt: (() -> Unit) -> Unit) {
+fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attempt: (() -> Unit) -> Unit, share: Boolean = true) {
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     var customOpen by remember { mutableStateOf(false) }
@@ -103,7 +103,7 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
             tile
         })
         // Share theme: Android's share sheet with the code (the code itself is not shown).
-        ListRow(t("Share theme"), "theme-share", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forward) }, onClick = {
+        if (share) ListRow(t("Share theme"), "theme-share", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forward) }, onClick = {
             val code = app.morpheus.themeCode()
             AppState.lastShare = code
             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, code)

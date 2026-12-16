@@ -71,6 +71,7 @@ pub mod mini_call;
 pub mod mod_view;
 pub mod nav;
 pub mod notices;
+pub mod onboarding;
 pub mod nicknames;
 pub mod ringing;
 pub mod room_dialogs;

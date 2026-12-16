@@ -458,6 +458,11 @@ class TestBridge(private val app: Application) {
             dev.morpheus.app.AppState.pushSetupHidden.value = request.getBoolean("hidden")
             true
         }
+        // #934: a test that only wanted a signed-in app says this device has set up already, and the first-run flow closes.
+        "onboarding_skip" -> {
+            dev.morpheus.app.AppState.skipOnboarding?.invoke()
+            true
+        }
         "idle_peek" -> {
             dev.morpheus.app.AppState.idlePeek.value = request.optBoolean("enabled", true)
             true

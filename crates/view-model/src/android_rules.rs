@@ -63,6 +63,7 @@ const EMOJI_ALLOWED: &[(&str, &str, &str)] = &[
 /// something else (a calendar's previous month, a carousel).
 const BACK_ALLOWED: &[(&str, &str, &str)] = &[
     ("ui/Components.kt", "navigationIcon", "TopBar's optional navigation icon slot (#724): the shared bar the screenshot previews draw, no screen calls it (#896)"),
+    ("ui/OnboardingScreen.kt", "onboarding-back", "the first-run setup's Back goes a step back within the flow (#934), its own step control, not a screen's navigation; system back does the same, and Skip leaves the flow"),
 ];
 
 /// What marks a back button in the source.
