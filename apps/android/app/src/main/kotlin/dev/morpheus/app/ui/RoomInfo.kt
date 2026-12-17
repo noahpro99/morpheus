@@ -84,57 +84,33 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
                         "room-info-list", infoList, reverse = true, spacing = 0.dp,
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2, bottom = Space.sm),
                     ) {
-                        // A reversed list is laid out from its bottom: the first item is the lowest. So from the thumb up: the
-                        // members (most used), notifications, privacy & encryption, files, Leave (least used, dangerous) and the
-                        // room's header at the very top, directly above Leave.
+                        // A reversed list is laid out from its bottom: the first item is the lowest. So, from the thumb up, the page is
+                        // the reverse of what it was (#951): the room's header (its picture, name, topic) at the bottom where the page rests,
+                        // Leave, files, privacy & encryption, notifications, and at the very top the people, so a long member list extends
+                        // upward and is scrolled up through. Each group of people is one rounded group, each row with its role at the far right.
                         item {
-                            SettingsGroup(t("Members"), "info-members") {
-                                val list = members
-                                if (list == null && problem == null) {
-                                    // The members are still coming: rows of their own shape and place, so nothing jumps (#694).
-                                    SkeletonRows(3)
-                                }
-                                for (row in list.orEmpty()) {
-                                    when (row) {
-                                        is MemberRow.Heading -> Text(row.title, Modifier.padding(start = Space.lg, end = Space.lg, top = Space.sm).testTag("member-heading"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-                                        is MemberRow.Member -> ListRow(
-                                            dev.morpheus.app.Streamer.name(row.member.name), "member-${row.member.name}",
-                                            leading = { Avatar(row.member.avatar, row.member.name, 36.dp) },
-                                            // The desktop's member menu, as the members pane had it before the pane went (#469).
-                                            onLongClick = {
-                                                app.openSheet(row.member.name, onOutcome = { o -> if (o is uniffi.morpheus_ffi.MenuOutcome.OpenRoom) app.openRoomWhenKnown(o.roomId) }) { app.morpheus.memberMenuRows(model.room.id, row.member.userId) }
-                                            },
-                                        ) {
-                                            app.openProfile(row.member.userId, row.member.name, row.member.avatar, model.room.id)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        item {
-                            SettingsGroup(t("Notifications"), "info-notify") {
-                                for ((key, words) in listOf("all" to "All messages", "mentions" to "Only mentions", "mute" to "Muted")) {
-                                    ChoiceRow(t(words), mode == key, "room-notify-$key") {
-                                        model.setNotifyMode(key)
-                                    }
-                                }
-                            }
-                        }
-                        item {
-                            SettingsGroup(t("Privacy & encryption"), "info-privacy") {
-                                ListRow(
-                                    t("Who can join"), "info-privacy-row",
-                                    supporting = t("History for new members"),
-                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
-                                    trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
-                                ) { app.openPage(dev.morpheus.app.PageRequest("privacy", room.id)) }
-                            }
-                        }
-                        item {
-                            SettingsGroup(t("Files"), "info-files") {
+                            // The room itself is the page's first content, directly above Leave at the very top of the list (the least-used
+                            // and dangerous action sits just under it): no title bar, and nothing pinned above the scroll (#891, #896).
+                            SettingsGroup(null, "info-header") {
                                 SettingsInfoRow(
-                                    t("Files shared in this room are in the chat."), "info-files-row",
-                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_folder) },
+                                    title, "info-header-row",
+                                    headlineTag = "info-name",
+                                    supporting = room.topic,
+                                    supportingTag = "info-topic",
+                                    large = true,
+                                    leading = { Avatar(room.avatar, title, Size.avatarLg) },
+                                )
+                                // A real lock (or crossed lock) icon before the line; the icon and text take the on-surface variant colour.
+                                SettingsInfoRow(
+                                    if (room.isEncrypted) t("End-to-end encrypted") else t("Not encrypted"),
+                                    "info-encryption-row",
+                                    headlineTag = "info-encryption",
+                                    leading = {
+                                        GlyphIcon(
+                                            if (room.isEncrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
+                                            Modifier.testTag("info-lock"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -164,29 +140,67 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
                             }
                         }
                         item {
-                            // The room itself is the page's first content, directly above Leave at the very top of the list (the least-used
-                            // and dangerous action sits just under it): no title bar, and nothing pinned above the scroll (#891, #896).
-                            SettingsGroup(null, "info-header") {
+                            SettingsGroup(t("Files"), "info-files") {
                                 SettingsInfoRow(
-                                    title, "info-header-row",
-                                    headlineTag = "info-name",
-                                    supporting = room.topic,
-                                    supportingTag = "info-topic",
-                                    large = true,
-                                    leading = { Avatar(room.avatar, title, Size.avatarLg) },
+                                    t("Files shared in this room are in the chat."), "info-files-row",
+                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_folder) },
                                 )
-                                // A real lock (or crossed lock) icon before the line; the icon and text take the on-surface variant colour.
-                                SettingsInfoRow(
-                                    if (room.isEncrypted) t("End-to-end encrypted") else t("Not encrypted"),
-                                    "info-encryption-row",
-                                    headlineTag = "info-encryption",
-                                    leading = {
-                                        GlyphIcon(
-                                            if (room.isEncrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
-                                            Modifier.testTag("info-lock"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    },
-                                )
+                            }
+                        }
+                        item {
+                            SettingsGroup(t("Privacy & encryption"), "info-privacy") {
+                                ListRow(
+                                    t("Who can join"), "info-privacy-row",
+                                    supporting = t("History for new members"),
+                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
+                                    trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
+                                ) { app.openPage(dev.morpheus.app.PageRequest("privacy", room.id)) }
+                            }
+                        }
+                        item {
+                            SettingsGroup(t("Notifications"), "info-notify") {
+                                for ((key, words) in listOf("all" to "All messages", "mentions" to "Only mentions", "mute" to "Muted")) {
+                                    ChoiceRow(t(words), mode == key, "room-notify-$key") {
+                                        model.setNotifyMode(key)
+                                    }
+                                }
+                            }
+                        }
+                        // The people: one rounded group per kind (Admins, Moderators, Members, ...), the first kind at the top of the page, so
+                        // the groups are emitted from the last to the first. Until they are known, a group of skeleton rows holds the place (#694).
+                        val list = members
+                        if (list == null) {
+                            if (problem == null) item { SettingsGroup(t("Members"), "info-members") { SkeletonRows(3) } }
+                        } else {
+                            val sections = mutableListOf<Pair<String, MutableList<uniffi.morpheus_ffi.MemberItem>>>()
+                            for (row in list) {
+                                when (row) {
+                                    is MemberRow.Heading -> sections.add(row.title to mutableListOf())
+                                    is MemberRow.Member -> {
+                                        if (sections.isEmpty()) sections.add(t("Members") to mutableListOf())
+                                        sections.last().second.add(row.member)
+                                    }
+                                }
+                            }
+                            for ((at, section) in sections.withIndex().reversed()) {
+                                item(key = "members-$at") {
+                                    SettingsGroup(section.first, "info-members-$at") {
+                                        for (member in section.second) {
+                                            ListRow(
+                                                dev.morpheus.app.Streamer.name(member.name), "member-${member.name}",
+                                                leading = { Avatar(member.avatar, member.name, 36.dp) },
+                                                // The role on the far right (#951): Admin, Mod or Member, in the quiet ink.
+                                                trailing = { Text(roleWord(member.role), Modifier.testTag("member-role-${member.name}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) },
+                                                // The desktop's member menu, as the members pane had it before the pane went (#469).
+                                                onLongClick = {
+                                                app.openSheet(member.name, onOutcome = { o -> if (o is uniffi.morpheus_ffi.MenuOutcome.OpenRoom) app.openRoomWhenKnown(o.roomId) }) { app.morpheus.memberMenuRows(model.room.id, member.userId) }
+                                                },
+                                            ) {
+                                                app.openProfile(member.userId, member.name, member.avatar, model.room.id)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -363,4 +377,10 @@ private fun OwnProfileEdit(app: AppModel, card: ProfileCard, request: dev.morphe
         }
         picker.Show()
     }
+}
+
+/** A member's role as the right-hand label of their row (#951): Admin, Mod or Member. */
+private fun roleWord(role: String): String = when (role) {
+    "Moderator" -> t("Mod")
+    else -> t(role)
 }

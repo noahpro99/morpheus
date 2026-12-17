@@ -2218,9 +2218,10 @@ fn the_search_pins_and_info_pages_are_material_3_on_the_shared_blocks() {
         assert!(pins.contains(needed), "the pins page uses the shared Material 3 parts (#891): missing {needed}");
     }
 
-    // Info: no title bar; one scrolling list of groups, notifications as the shared choice rows; the encryption line has its lock;
-    // Leave is danger and sits above the members, which rest at the thumb; the room's header (picture, name, topic) is the list's
-    // first content at the top, directly above Leave, so nothing is pinned above the scroll.
+    // Info (#951, reversed from #891): no title bar; one scrolling list of groups, notifications as the shared choice rows; the
+    // encryption line has its lock; the room's header (picture, name, topic) rests at the bottom where the page opens, then Leave
+    // (danger), files, privacy, notifications and, at the very top, the people in one rounded group per kind with the role at the
+    // far right of each row; nothing is pinned above the scroll.
     let info = kotlin_source("ui/RoomInfo.kt");
     let body = composable_body(&info, "RoomInfo");
     bars(&body, "RoomInfo");
@@ -2233,13 +2234,13 @@ fn the_search_pins_and_info_pages_are_material_3_on_the_shared_blocks() {
         "SettingsGroup(t(\"Privacy & encryption\"), \"info-privacy\")",
         "SettingsGroup(t(\"Files\"), \"info-files\")",
         "ChoiceRow(", "ListRow(", "SettingsInfoRow(",
-        "SkeletonRows(", "\"member-heading\"", "\"info-name\"", "\"info-lock\"", "\"leave-room\"",
+        "SkeletonRows(", "SettingsGroup(section.first, \"info-members-$at\")", "\"member-role-", "\"info-name\"", "\"info-lock\"", "\"leave-room\"",
     ] {
         assert!(body.contains(needed), "the info page uses the shared Material 3 parts (#891): missing {needed}");
     }
     let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("the info page has {what}: {body}"));
-    assert!(at("t(\"Members\")") < at("\"info-header\"") && at("\"leave-room\"") < at("\"info-header\""), "the room's header is the list's first content at the top, after Leave in the source because a reversed list is drawn from its bottom (#891)");
-    assert!(at("t(\"Members\")") < at("\"leave-room\""), "the info list is laid out from the bottom, so Leave comes after the members in the source and sits above them on screen (#891)");
+    // A reversed list is drawn from its bottom: the first item in the source is the lowest on screen.
+    assert!(at("\"info-header\"") < at("\"leave-room\"") && at("\"leave-room\"") < at("\"info-files\"") && at("\"info-files\"") < at("\"info-privacy\"") && at("\"info-privacy\"") < at("\"info-notify\"") && at("\"info-notify\"") < at("\"info-members-$at\""), "the info page, from the bottom up: header, Leave, files, privacy, notifications, then the people at the top (#951)");
     let leave = &body[at("\"leave-room\"")..];
     assert!(leave.contains("danger = true"), "Leave reads as the error action (#891): {leave}");
 }
