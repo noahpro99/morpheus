@@ -495,10 +495,15 @@ private struct LoadsWhenNearTheTop: ViewModifier {
 /// out to near-white on the light theme (the contrast audit measured 1.0 to 4.0 there). A hard edge keeps the text drawn in its own colour.
 private struct HardScrollEdges: ViewModifier {
     func body(content: Content) -> some View {
+        // (The xtool build (Linux) has the iOS 18.5 SDK: no iOS 26 API there, XTOOL is set by Package.swift.)
+        #if !XTOOL
         if #available(iOS 26, *) {
             content.scrollEdgeEffectStyle(.hard, for: .all)
         } else {
             content
         }
+        #else
+        content
+        #endif
     }
 }

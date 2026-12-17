@@ -479,19 +479,31 @@ fn configure_darwin_sysroot(builder: &mut cc::Build) {
     println!("cargo:rustc-link-lib={}", clang_rt);
     println!("cargo:rustc-link-arg=-ObjC");
 
-    let sysroot = Command::new("xcrun").args(["--sdk", sdk, "--show-sdk-path"]).output().unwrap();
+    // Morpheus (#954): building for the iPhone on Linux there is no xcrun and no Xcode clang: the SDK is SDKROOT and the clang runtime
+    // (libclang_rt.ios.a, built by scripts/ios-xtool-rt.sh) is in MORPHEUS_CLANG_RT_DIR.
+    println!("cargo:rerun-if-env-changed=SDKROOT");
+    println!("cargo:rerun-if-env-changed=MORPHEUS_CLANG_RT_DIR");
+    let sysroot = match std::env::var("SDKROOT") {
+        Ok(path) if !path.is_empty() => path,
+        _ => {
+            let out = Command::new("xcrun").args(["--sdk", sdk, "--show-sdk-path"]).output().unwrap();
+            String::from_utf8_lossy(&out.stdout).trim().to_owned()
+        }
+    };
+    let sysroot = sysroot.as_str();
 
-    let sysroot = String::from_utf8_lossy(&sysroot.stdout);
-    let sysroot = sysroot.trim();
+    if let Ok(dir) = std::env::var("MORPHEUS_CLANG_RT_DIR") {
+        println!("cargo:rustc-link-search={}", dir);
+    } else {
+        let search_dirs = Command::new("cc").arg("--print-search-dirs").output().unwrap();
 
-    let search_dirs = Command::new("cc").arg("--print-search-dirs").output().unwrap();
-
-    let search_dirs = String::from_utf8_lossy(&search_dirs.stdout);
-    for line in search_dirs.lines() {
-        if line.contains("libraries: =") {
-            let path = line.split('=').nth(1).unwrap();
-            let path = format!("{}/lib/darwin", path);
-            println!("cargo:rustc-link-search={}", path);
+        let search_dirs = String::from_utf8_lossy(&search_dirs.stdout);
+        for line in search_dirs.lines() {
+            if line.contains("libraries: =") {
+                let path = line.split('=').nth(1).unwrap();
+                let path = format!("{}/lib/darwin", path);
+                println!("cargo:rustc-link-search={}", path);
+            }
         }
     }
 

@@ -494,6 +494,47 @@
           # `nix develop .#android-emulator` — the same plus the emulator and an
           # x86_64 system image (a few GB) for the virtual phone.
           android-emulator = androidShell true;
+          # `nix develop .#ios` — builds the iPhone/iPad app from Linux with xtool (#954): the Rust core for aarch64-apple-ios
+          # against the iOS SDK xtool keeps in ~/.config/xtool, the SwiftPM app, and xtool itself (a pinned release, run in an FHS
+          # sandbox as it is an AppImage). Nothing here signs in or downloads the SDK: `xtool setup` is the user's one-time step.
+          ios =
+            let
+              xtool = pkgs.appimageTools.wrapType2 {
+                pname = "xtool";
+                version = "2.0.0-beta.2";
+                src = pkgs.fetchurl {
+                  url = "https://github.com/xtool-org/xtool/releases/download/2.0.0-beta.2/xtool-x86_64.AppImage";
+                  hash = "sha256-US/OKZ1IsMWee9Mnh6B+zQGNYaUp7Rd1e5AZ1wmmZ/0=";
+                };
+                extraPkgs = p: [
+                  p.swift
+                  p.libusb1
+                  p.usbmuxd
+                ];
+              };
+            in
+            pkgs.mkShell {
+              nativeBuildInputs = tools ++ [
+                (toolchain.override { targets = [ "aarch64-apple-ios" ]; })
+                xtool
+                pkgs.swift
+                pkgs.swiftpm
+                # The C and C++ the Rust crates compile for iOS, and the Mach-O archiver; the linker is the SDK's own ld64.lld.
+                pkgs.llvmPackages_21.clang-unwrapped
+                pkgs.llvmPackages_21.lld
+                pkgs.llvmPackages_21.llvm
+                pkgs.unzip
+              ];
+              LIBCLANG_PATH = "${pkgs.llvmPackages_21.libclang.lib}/lib";
+              shellHook = ''
+                export RUSTC_WRAPPER=""
+                # The unwrapped clang (a nix wrapper refuses another target) with its own headers.
+                export IOS_CLANG="${pkgs.llvmPackages_21.clang-unwrapped}/bin/clang"
+                export IOS_CLANG_RESOURCE="${pkgs.llvmPackages_21.clang-unwrapped.lib}/lib/clang/21"
+                export IOS_COMPILER_RT_SRC="${pkgs.llvmPackages_21.compiler-rt.src}/compiler-rt"
+                echo "morpheus iOS shell — 'just ios-xtool' builds and installs on the plugged-in iPad (docs/IOS.md)"
+              '';
+            };
           # `nix develop .#windows` — cross-builds the desktop app for Windows
           # (MSVC, as LiveKit's prebuilt WebRTC is), through cargo-xwin:
           # Microsoft's headers and libraries are downloaded on first use.

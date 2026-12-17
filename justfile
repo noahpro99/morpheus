@@ -294,3 +294,15 @@ android-native-build-phone-gen:
 # Record the ART baseline profile from a plugged-in phone (after android-native-build-phone-gen + flows)
 android-baseline-profile:
     scripts/android-baseline-profile.sh
+
+# The iOS app built on Linux with xtool, no Xcode (#954; docs/IOS.md "iPad from Linux"): the Rust core for aarch64-apple-ios,
+# the bindings and the SwiftPM build, then `xtool dev` signs and installs on the plugged-in iPad. `ios-xtool-build` stops before the install.
+ios-xtool-build:
+    nix develop .#ios -c scripts/ios-xtool.sh build
+
+ios-xtool:
+    nix develop .#ios -c scripts/ios-xtool.sh install
+
+# Package.swift / xtool.yml / Info.plist say what project.yml says.
+ios-xtool-check:
+    scripts/ios-xtool-check.sh

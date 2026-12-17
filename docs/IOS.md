@@ -37,3 +37,47 @@ Swatinem/rust-cache, pip by actions/cache.
 
 The `Morpheus-unsigned-ipa` artifact of a run is unsigned: Apple installs only signed apps. Sideload with AltStore or SideStore
 (they sign with your own Apple ID), or open `apps/ios` on a Mac, run `scripts/ios-ffi.sh`, `xcodegen generate`, pick your team.
+
+## iPad from Linux (xtool, no Mac, no Xcode)
+
+To try the app on your own iPad or iPhone from the dev machine (#954). CI is unchanged: it still builds from `apps/ios/project.yml`
+with Xcode; `apps/ios/Package.swift`, `xtool.yml` and `Info.plist` are the same app for [xtool](https://github.com/xtool-org/xtool)
+(SwiftPM on Linux), and `scripts/ios-xtool-check.sh` fails when they drift from `project.yml` (bundle id, name, iOS version, linked frameworks).
+
+What the build does (`scripts/ios-xtool.sh`, in `nix develop .#ios`, which has xtool pinned by hash, Swift, clang and lld):
+
+1. the Rust core: `cargo rustc -p morpheus-ffi --target aarch64-apple-ios --crate-type staticlib`, with clang against the iOS SDK xtool holds as
+   the sysroot and the SDK's own `ld64.lld` as the linker (`scripts/ios-xtool-cc.sh`);
+2. the UniFFI Swift bindings and the C module (`apps/ios/Generated`, `apps/ios/XtoolFFI`: not in git);
+3. SwiftPM builds the app for `arm64-apple-ios` against the same SDK and links the Rust library; `xtool dev` signs it with your Apple ID and
+   installs it over USB.
+
+### One-time steps (yours: they need your Apple ID and your Apple download)
+
+1. `nix develop .#ios`, then `xtool setup`: it asks you to sign in with your Apple ID (a free one works; the app then lasts 7 days) and to give it
+   Xcode.xip (downloaded from developer.apple.com/download with that ID). It extracts the iOS SDK into `~/.config/xtool/darwin.xtoolsdk`.
+   This machine already has the SDK (iPhoneOS 18.5) from 2026-12-03, so you may only need the sign-in if `xtool` says so.
+2. Plug the iPad in over USB (the `usbmuxd` service must run: `services.usbmuxd.enable = true` on NixOS), unlock it and tap Trust.
+3. iPad: Settings > Privacy & Security > Developer Mode on (it restarts the iPad once).
+4. After the first install: Settings > General > VPN & Device Management > your Apple ID > Trust.
+
+### Every time
+
+```
+just ios-xtool          # build everything and install on the plugged-in device
+just ios-xtool-build    # the same without xtool: Rust, bindings, the SwiftPM build (what to run to see it compiles)
+```
+
+The first Rust build compiles the whole core for iOS (tens of minutes); later ones are incremental. The app is built against the SDK, not run on
+this machine: look at the iPad.
+
+### Notes on this build
+
+- The SDK's `toolset/bin` (ld64.lld, libtool, dsymutil) is for the machine `xtool setup` ran on; on this x86_64 PC they are aarch64 binaries (a link
+  fails with "Exec format error"). `scripts/ios-xtool.sh` builds with a private copy of the SDK layout that uses this shell's LLVM ones.
+- The Swift here is 6.2 and the SDK is iOS 18.5 (Xcode 16.4): the script patches `@Observable`'s declaration (a VFS overlay of one interface)
+  and the app skips its iOS 26 only API with `#if !XTOOL`.
+- The first build compiles the Rust core for iOS (about 3 minutes with a warm cache, tens of minutes cold); the Swift debug build then takes
+  about 40 s cold, 6 s with nothing changed and 24 s after an app-only edit (the UniFFI bindings are a SwiftPM target of their own and are
+  not compiled again). `IOS_XTOOL_CONFIG=release` for an optimised build (slow: the bindings alone take many minutes).
+- Linking the app into the iPad's executable is xtool's job (`xtool dev`); the link of the Swift library product has not been exercised here.

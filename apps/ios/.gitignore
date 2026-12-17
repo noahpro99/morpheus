@@ -2,3 +2,7 @@ Generated/
 build/
 *.xcodeproj
 Morpheus/Info.plist
+XtoolFFI/
+.build/
+.swiftpm/
+*.xtool/

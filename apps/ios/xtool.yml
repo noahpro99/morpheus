@@ -1,0 +1,4 @@
+# xtool (Linux, no Xcode) packaging of the app, #954. Kept in step with project.yml by scripts/ios-xtool-check.sh.
+version: 1
+bundleID: dev.morpheus.ios
+infoPath: Info.plist

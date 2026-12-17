@@ -35,6 +35,8 @@ jobs:
         run: |
           rustc --edition 2021 --test apps/ios/rules/ios_rules.rs -o ios_rules
           ./ios_rules
+      - name: The xtool build says what project.yml says
+        run: scripts/ios-xtool-check.sh
       - name: SwiftLint
         run: |
           which swiftlint || brew install swiftlint
