@@ -98,6 +98,7 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** Wakes the lock timer: a lock was just opened (the timer sleeps while none is open). */
     private val lockWake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     fun locksChanged() {
+        LockMarks.changed()
         lockWake.trySend(Unit)
     }
 
@@ -1885,4 +1886,14 @@ class ChatSlide {
      * and all (the keyboard covered the bar too), and the bar's room is not asked for again under it (#908).
      */
     val keepingKeyboard: Boolean get() = leaving && leavingInset > leavingBase
+}
+
+/**
+ * Which chats are locked with the phone's screen lock (#935): the lists draw a fingerprint on their rows (#942). The rows read
+ * [epoch] so they redraw when a lock is set or taken off ([AppModel.locksChanged]); the answer itself is the shared model's.
+ */
+object LockMarks {
+    val epoch = MutableStateFlow(0)
+    fun changed() { epoch.value++ }
+    fun has(roomId: String): Boolean = People.morpheus?.lockState(roomId)?.hasLock ?: false
 }

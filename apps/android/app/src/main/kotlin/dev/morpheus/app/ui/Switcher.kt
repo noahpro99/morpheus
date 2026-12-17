@@ -122,6 +122,7 @@ fun QuickFind(
                         modifier = Modifier.semantics { if (index == 0) stateDescription = t("Best match") },
                         supporting = hit.detail.takeIf { it.isNotEmpty() },
                         leading = { Leading(hit) },
+                        trailing = if (hit.kind == SwitcherKind.DM || hit.kind == SwitcherKind.CHANNEL) ({ LockMark(hit.id, "locked-hit-${hit.label}") }) else null,
                         // A long press starts picking several; a tap keeps today's flow: that chat opens with the share in it.
                         onLongClick = if (share) ({ onTogglePick(hit) }) else null,
                     ) { if (share) dev.morpheus.app.ShareInbox.pick(model, hit.id) else if (settings) model.pickSettingsHit(hit) else model.pickSwitcherHit(hit) }

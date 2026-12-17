@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.morpheus.app.AppModel
+import dev.morpheus.app.LockMarks
 import dev.morpheus.app.openLink
 import dev.morpheus.app.CallModel
 import dev.morpheus.app.openUpdate
@@ -905,6 +906,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                         }
                         if (room.pinned) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_keep_fill, Modifier.semantics { contentDescription = t("Pinned") }.testTag("pin-${room.name}"), size = 16.dp)
                         if (room.muted) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_notifications_off_fill, Modifier.semantics { contentDescription = t("Muted") }.testTag("muted-room-${room.name}"), size = 16.dp)
+                        LockMark(room.id, "locked-room-${room.name}")
                     }
                 },
                 trailing = if (room.isVoice || room.highlights > 0UL || room.unread > 0UL) ({
@@ -1118,5 +1120,18 @@ private fun KeepAtFoot(state: androidx.compose.foundation.lazy.LazyListState, fi
     if (last[0] != firstKey) {
         if (atFoot[0]) state.requestScrollToItem(0)
         last[0] = firstKey
+    }
+}
+
+/**
+ * A chat locked with the phone's screen lock shows a small fingerprint (#942) in its row in every list it is in: the channel list,
+ * Rooms, the DM list, the inbox and the search. It is 16 dp like the pin and the mute marks beside it, in the muted ink, so a row
+ * keeps its height whether it has one or not.
+ */
+@Composable
+fun LockMark(roomId: String, tag: String, modifier: Modifier = Modifier) {
+    val epoch by LockMarks.epoch.collectAsState()
+    if (remember(roomId, epoch) { LockMarks.has(roomId) }) {
+        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_fingerprint, modifier.semantics { contentDescription = t("Locked") }.testTag(tag), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -86,6 +86,7 @@ private fun InboxRoom(room: RoomItem, open: (RoomItem) -> Unit) {
         room.name, "inbox-room-${room.name}",
         supporting = if (room.highlights > 0UL) (if (room.highlights == 1UL) t("1 mention") else t("%{count} mentions", "count" to room.highlights.toString())) else t("%{count} unread", "count" to room.unread.toString()),
         leading = { if (room.isDm) Avatar(room.avatar, room.name, Size.avatar, key = room.avatarKey) else GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_tag) },
+        trailing = { LockMark(room.id, "locked-inbox-${room.name}") },
     ) { open(room) }
 }
 
