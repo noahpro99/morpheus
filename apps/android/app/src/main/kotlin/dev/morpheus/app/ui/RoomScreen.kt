@@ -1082,7 +1082,8 @@ private fun MessageRow(
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         // (Inside a group the strip cannot reach above its own row: the row gives up its 2 dp top padding instead.)
-                        val top = (if (message.showHeader) QuoteTrimTop else 0.dp).roundToPx()
+                        // (In a bubble the bubble's own top padding is the gap above: 3 dp of it are given back, so the eye sees the same above as below.)
+                        val top = (if (message.showHeader) QuoteTrimTop else if (bubble) QuoteTrimTopInBubble else 0.dp).roundToPx()
                         val bottom = (if (message.showHeader) QuoteTrimBottom else QuoteTrimBottomInGroup).roundToPx()
                         layout(placeable.width, placeable.height - top - bottom) { placeable.place(0, -top) }
                     }
@@ -2290,4 +2291,5 @@ private fun androidx.compose.foundation.lazy.LazyListState.takeBack(d: Int) {
 /** How much of a reply's quote strip's layout is given back above and below it (#950): the empty space of the text lines around it. */
 private val QuoteTrimTop = 4.dp
 private val QuoteTrimBottomInGroup = Space.xs - 2.dp
-private val QuoteTrimBottom = Space.xs
+private val QuoteTrimTopInBubble = Space.xs - 1.dp
+private val QuoteTrimBottom = Space.xs - 1.dp
