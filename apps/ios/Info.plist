@@ -24,6 +24,8 @@
     </dict>
     <key>NSMicrophoneUsageDescription</key>
     <string>Morpheus uses the microphone in voice calls.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Morpheus uses the camera to take photos to send.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>

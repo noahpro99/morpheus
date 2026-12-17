@@ -1,5 +1,7 @@
 import Observation
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 import UIKit
 
 final class TimelineBridge: TimelineListener, @unchecked Sendable {
@@ -42,6 +44,41 @@ final class RoomModel {
         } catch {
             failed = "\(error)"
         }
+    }
+
+    /// Who is typing, as a line ("alice is typing"), nil when nobody is.
+    var typing: String?
+    private var typingTask: TaskHandle?
+    private var lastTypingPing = Date.distantPast
+
+    func watchTyping() async {
+        let bridge = TypingBridge { [weak self] line in Task { @MainActor in self?.typing = line } }
+        typingTask = try? await timeline?.watchTyping(listener: bridge)
+    }
+
+    /// Tell the room the person is typing (at most every 3 s), or has stopped.
+    func typingChanged(empty: Bool) {
+        if empty {
+            lastTypingPing = .distantPast
+            Task { try? await timeline?.stopTyping() }
+        } else if Date().timeIntervalSince(lastTypingPing) > 3 {
+            lastTypingPing = Date()
+            Task { try? await timeline?.renewTyping() }
+        }
+    }
+
+    func suggestions(for draft: String) async -> [SuggestionItem] {
+        await timeline?.suggest(draft: draft) ?? []
+    }
+
+    func sendGallery(_ files: [GalleryFile], caption: String = "") async {
+        await opening?.value
+        try? await timeline?.sendGallery(caption: caption, files: files)
+    }
+
+    func sendFile(name: String, mime: String, bytes: Data) async {
+        await opening?.value
+        try? await timeline?.sendFile(name: name, mime: mime, bytes: bytes)
     }
 
     func loadOlder() async {
@@ -109,6 +146,15 @@ struct RoomView: View {
     /// while it opens holds up the send of the first message behind it).
     @State private var scrolled = false
     @State private var sheet: RoomSheet?
+    @State private var suggestions: [SuggestionItem] = []
+    @State private var showEmoji = false
+    @State private var showPhotos = false
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var showFiles = false
+    @State private var showCamera = false
+    @State private var newVisible = false
+    @State private var menuMessage: MessageItem?
+    @State private var composerHeight: CGFloat = 60
     @FocusState private var composing: Bool
     let roomId: String
     let title: String
@@ -159,6 +205,37 @@ struct RoomView: View {
                 Marks.mark("scrolled to the newest message (near the bottom: \(nearBottom))")
                 proxy.scrollTo(key, anchor: .bottom)
             }
+            // Over the timeline, taking no room: the way to the newest message, and to the unread divider.
+            .overlay(alignment: .bottomTrailing) {
+                if !nearBottom {
+                    Button {
+                        Haptics.tap()
+                        if let key = room.rows.last?.key { withAnimation { proxy.scrollTo(key, anchor: .bottom) } }
+                    } label: {
+                        Image(systemName: "chevron.down").font(.body.bold()).frame(width: 44, height: 44)
+                            .contentShape(Circle())
+                    }
+                    .glass(in: Circle(), interactive: true)
+                    .padding(.trailing, 16).padding(.bottom, composerHeight + 8)
+                    .accessibilityLabel("Scroll to latest")
+                    .accessibilityIdentifier("scroll-to-latest")
+                    .transition(.opacity)
+                }
+            }
+            .overlay(alignment: .top) {
+                if hasUnread && !newVisible {
+                    Button {
+                        Haptics.tap()
+                        withAnimation { proxy.scrollTo("new", anchor: .top) }
+                    } label: {
+                        Label("Jump to unread", systemImage: "arrow.up").font(.footnote.bold())
+                            .padding(.horizontal, 14).frame(minHeight: 44)
+                    }
+                    .glass(in: Capsule(), interactive: true)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("jump-to-unread")
+                }
+            }
             }
         }
         .background(model.theme.surface)
@@ -176,7 +253,19 @@ struct RoomView: View {
             }
         }
         .sheet(item: $sheet) { RoomSheetView(sheet: $0, roomId: roomId, title: title, timeline: room.timeline) }
-        .task { await room.open(model.morpheus, roomId: roomId) }
+        .sheet(isPresented: $showEmoji) { EmojiSheet { draft += $0 } }
+        .photosPicker(isPresented: $showPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
+        .onChange(of: photos) { _, items in if !items.isEmpty { Task { await attach(items) } } }
+        .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item]) { result in
+            if case let .success(url) = result { Task { await attach(file: url) } }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { data in Task { await room.sendGallery([GalleryFile(name: "photo.jpg", mime: "image/jpeg", bytes: data)]) } }.ignoresSafeArea()
+        }
+        .task {
+            await room.open(model.morpheus, roomId: roomId)
+            await room.watchTyping()
+        }
         .sensoryFeedback(.success, trigger: sentCount)
     }
 
@@ -198,8 +287,13 @@ struct RoomView: View {
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
                 .accessibilityIdentifier("room-start")
         case .new:
-            Text("New").font(.caption.bold()).foregroundStyle(model.theme.danger)
-                .accessibilityIdentifier("new-messages")
+            HStack(spacing: 8) {
+                Rectangle().fill(model.theme.danger).frame(height: 1)
+                Text("New").font(.caption.bold()).foregroundStyle(model.theme.danger)
+                    .accessibilityIdentifier("new-messages")
+            }
+            .onAppear { newVisible = true }
+            .onDisappear { newVisible = false }
         }
     }
 
@@ -220,6 +314,32 @@ struct RoomView: View {
     /// one rounded shape (the send button is a circle inset in it, so the radii are concentric: 18 + 4 = 22).
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // The line of who is typing keeps its place whether or not anyone is, so it never moves the rows above it.
+            Text(room.typing ?? " ").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1)
+                .padding(.leading, 8).frame(height: 16)
+                .accessibilityIdentifier("typing")
+            if !suggestions.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(suggestions.enumerated()), id: \.offset) { _, item in
+                            Button {
+                                Haptics.selection()
+                                draft = item.draftAfter
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Text(item.label).font(.subheadline)
+                                    if let detail = item.detail, item.label != detail, detail.count < 24 {
+                                        Text(detail).font(.caption).foregroundStyle(model.theme.muted)
+                                    }
+                                }
+                                .padding(.horizontal, 12).frame(minHeight: 44)
+                            }
+                            .glass(in: Capsule(), interactive: true)
+                            .accessibilityIdentifier("suggestion")
+                        }
+                    }
+                }
+            }
             if let banner = modeBanner {
                 HStack(spacing: 6) {
                     Image(systemName: modeSymbol).font(.footnote).foregroundStyle(model.theme.accent).accessibilityHidden(true)
@@ -237,13 +357,36 @@ struct RoomView: View {
                 .padding(.leading, 12).padding(.trailing, 2)
                 .glass(in: Capsule())
             }
-            HStack(alignment: .bottom, spacing: 4) {
+            HStack(alignment: .bottom, spacing: 0) {
+                Menu {
+                    Button { showPhotos = true } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
+                    Button { showCamera = true } label: { Label("Take Photo", systemImage: "camera") }
+                        .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
+                    Button { showFiles = true } label: { Label("Choose File", systemImage: "doc") }
+                } label: {
+                    Image(systemName: "plus").font(.body.weight(.semibold)).frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, -4)
+                .accessibilityLabel("Attach")
+                .accessibilityIdentifier("attach")
                 TextField("Message", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .focused($composing)
-                    .onChange(of: draft) { _, now in Marks.mark("the draft has \(now.count) characters") }
-                    .padding(.leading, 14).padding(.vertical, 10)
+                    .onChange(of: draft) { _, now in
+                        Marks.mark("the draft has \(now.count) characters")
+                        room.typingChanged(empty: now.isEmpty)
+                    }
+                    .padding(.vertical, 10)
                     .accessibilityIdentifier("composer")
+                Button { composing = false; showEmoji = true } label: {
+                    Image(systemName: "face.smiling").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, -4)
+                .accessibilityLabel("Emoji")
+                .accessibilityIdentifier("emoji")
                 Button(action: send) {
                     Image(systemName: "arrow.up").font(.body.bold())
                         .frame(width: 36, height: 36)
@@ -263,6 +406,36 @@ struct RoomView: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GeometryReader { proxy in Color.clear.onChange(of: proxy.size.height, initial: true) { _, h in composerHeight = h } })
+        .task(id: draft) {
+            // Emoji shortcodes and @mentions: the core suggests, choosing one is the draft with it in.
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            suggestions = draft.isEmpty ? [] : await room.suggestions(for: draft)
+        }
+    }
+
+    private var hasUnread: Bool { room.rows.contains { if case .new = $0 { true } else { false } } }
+
+    /// Photos picked, a file chosen or a picture taken: sent through the core.
+    private func attach(_ items: [PhotosPickerItem]) async {
+        var files: [GalleryFile] = []
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            let type = item.supportedContentTypes.first
+            let ext = type?.preferredFilenameExtension ?? "jpg"
+            files.append(GalleryFile(name: "photo-\(files.count + 1).\(ext)", mime: type?.preferredMIMEType ?? "image/jpeg", bytes: data))
+        }
+        photos = []
+        if !files.isEmpty { await room.sendGallery(files) }
+    }
+
+    private func attach(file url: URL) async {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url) else { return }
+        let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+        await room.sendFile(name: url.lastPathComponent, mime: mime, bytes: data)
     }
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -343,6 +516,7 @@ struct MessageView: View {
 
     /// The quick reactions of the long-press menu.
     private let quick = ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F389}"]
+    @State private var pull: CGFloat = 0
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -386,6 +560,21 @@ struct MessageView: View {
             }
         }
         .contextMenu { menu }
+        // Swipe left to reply: the row follows the finger a little and springs back; past 60 pt it starts the reply.
+        .offset(x: pull)
+        .overlay(alignment: .trailing) {
+            Image(systemName: "arrowshape.turn.up.left.fill").foregroundStyle(model.theme.accent)
+                .opacity(min(1, -pull / 60)).offset(x: 28).accessibilityHidden(true)
+        }
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { value in
+            guard message.eventId != nil, value.translation.width < 0, abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
+            let was = pull <= -60
+            pull = max(-90, value.translation.width / 1.6)
+            if !was, pull <= -60 { Haptics.tap() }
+        }.onEnded { _ in
+            if pull <= -60 { actions.reply(message) }
+            withAnimation(.interpolatingSpring(stiffness: 300, damping: 28)) { pull = 0 }
+        })
     }
 
     @ViewBuilder
@@ -574,5 +763,75 @@ private struct HardScrollEdges: ViewModifier {
         #else
         content
         #endif
+    }
+}
+
+final class TypingBridge: TypingListener, @unchecked Sendable {
+    let handler: @Sendable (String?) -> Void
+    init(_ handler: @escaping @Sendable (String?) -> Void) { self.handler = handler }
+    func onTyping(line: String?) { handler(line) }
+}
+
+/// The camera, for "Take Photo".
+struct CameraPicker: UIViewControllerRepresentable {
+    let picked: (Data) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_: UIImagePickerController, context _: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: CameraPicker
+        init(_ parent: CameraPicker) { self.parent = parent }
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            if let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.85) { parent.picked(data) }
+            parent.dismiss()
+        }
+        func imagePickerControllerDidCancel(_: UIImagePickerController) { parent.dismiss() }
+    }
+}
+
+/// The emoji panel as a sheet: the core's sections, a tap puts the emoji in the draft.
+struct EmojiSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let pick: (String) -> Void
+    @State private var query = ""
+
+    var body: some View {
+        NavigationStack {
+            let panel = model.morpheus.emojiPanel(query: query)
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12, pinnedViews: []) {
+                    ForEach(Array(panel.sections.enumerated()), id: \.offset) { _, section in
+                        Text(section.heading).font(.footnote.bold()).foregroundStyle(model.theme.muted)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 4) {
+                            ForEach(section.cells, id: \.self) { glyph in
+                                Button {
+                                    model.morpheus.noteEmojiUsed(glyph: glyph)
+                                    pick(glyph)
+                                } label: { Text(glyph).font(.title).frame(width: 44, height: 44) }
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
+            .navigationTitle("Emoji")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .background(model.theme.surface)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("emoji-sheet")
     }
 }
