@@ -41,10 +41,8 @@ final class AppearanceTests: XCTestCase {
 
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: user)
             _ = XCTWaiter().wait(for: [ready], timeout: 20)
-            user.tap()
-            user.typeText("alice")
-            app.secureTextFields["sign-in-password"].tap()
-            app.secureTextFields["sign-in-password"].typeText("alice-pass-1")
+            user.focusAndType("alice")
+            app.secureTextFields["sign-in-password"].focusAndType("alice-pass-1")
             app.buttons["sign-in-submit"].tap()
             XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 60), configuration.name)
             keep(app, "lists-\(configuration.name)")

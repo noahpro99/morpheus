@@ -36,9 +36,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Rust
-        run: |
-          rustup show active-toolchain || rustup toolchain install
-          rustup target add ${{ matrix.target }}
+        run: scripts/ci-rust.sh ${{ matrix.target }}
 
       # GPUI compiles its Metal shaders while building (xcrun metal). Newer
       # Xcodes ship the Metal compiler as a separate download; if it still is
@@ -197,7 +195,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Rust
-        run: rustup show active-toolchain || rustup toolchain install
+        run: scripts/ci-rust.sh
 
       - name: Metal compiler
         run: |

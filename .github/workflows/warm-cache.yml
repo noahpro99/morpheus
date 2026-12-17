@@ -124,9 +124,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Rust
-        run: |
-          rustup show active-toolchain || rustup toolchain install
-          rustup target add ${{ matrix.target }}
+        run: scripts/ci-rust.sh ${{ matrix.target }}
       - name: Metal compiler
         run: |
           if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then

@@ -40,8 +40,7 @@ final class RoomTests: MorpheusTestCase {
         openGeneral()
         XCTAssertTrue(app.staticTexts["history 60"].waitForExistence(timeout: 60), "the room has loaded")
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
-        app.textFields["composer"].tap()
-        app.textFields["composer"].typeText("ping from ios")
+        app.textFields["composer"].focusAndType("ping from ios")
         app.buttons["send"].tap()
         // The echo is on screen within seconds, before the server round trip (it is "sending" until then).
         let echo = app.staticTexts["ping from ios"].waitForExistence(timeout: 5)
@@ -71,8 +70,7 @@ final class RoomTests: MorpheusTestCase {
 
     /// Send `text` and wait until the server has it (the row is no longer "sending").
     private func sendAndSettle(_ text: String) {
-        app.textFields["composer"].tap()
-        app.textFields["composer"].typeText(text)
+        app.textFields["composer"].focusAndType(text)
         app.buttons["send"].tap()
         let sent = NSPredicate(format: "exists == true AND value == 'sent'")
         let row = app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -165,8 +163,7 @@ final class RoomTests: MorpheusTestCase {
         app.buttons["Edit"].tap()
         let composer = app.textFields["composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
-        composer.tap()
-        composer.typeText(" edited")
+        composer.focusAndType(" edited")
         app.buttons["send"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'edited)'")).firstMatch.waitForExistence(timeout: 30), "marked as edited")
 

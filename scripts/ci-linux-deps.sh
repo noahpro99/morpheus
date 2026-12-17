@@ -4,7 +4,9 @@
 # two compile the same way and share one cache. Exports the compiler choice
 # through GITHUB_ENV and GITHUB_PATH.
 set -euo pipefail
-sudo apt-get update
+# The runner image lists Microsoft's package repository, which answers 403 now and then and fails the whole update (exit 100, #953): nothing here comes from it.
+sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli.list
+for try in 1 2 3 4; do sudo apt-get update && break; [ "$try" = 4 ] && exit 1; sleep 15; done
 # nasm: OpenH264's x86 assembly (videos; plain C without it).
 # libva-dev and nvidia-cuda-dev: headers for the hardware video
 # codecs of calls (VAAPI, NVENC/NVDEC), dlopened at run time.

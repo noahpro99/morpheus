@@ -21,11 +21,9 @@ class MorpheusTestCase: XCTestCase {
     func signIn() {
         let user = app.textFields["sign-in-username"]
         XCTAssertTrue(user.waitForExistence(timeout: 20), "the sign-in screen")
-        user.tap()
-        user.typeText("alice")
+        user.focusAndType("alice")
         let password = app.secureTextFields["sign-in-password"]
-        password.tap()
-        password.typeText("alice-pass-1")
+        password.focusAndType("alice-pass-1")
         app.buttons["sign-in-submit"].tap()
         XCTAssertTrue(app.buttons["list-picker"].exists || app.segmentedControls["list-picker"].waitForExistence(timeout: 60), "the lists after signing in")
     }
@@ -221,5 +219,21 @@ extension XCUIApplication {
             lines.append(line)
         }
         return lines.joined(separator: "\n")
+    }
+}
+
+extension XCUIElement {
+    /// Tap a text field and type into it once it really has keyboard focus (#953): a tap right after a screen change, an animation or a system
+    /// sheet can land without the keyboard attaching, and typeText then fails with "Failed to synthesize event: Neither element nor any
+    /// descendant has keyboard focus". Wait until the field is hittable, tap, wait for the focus; tap again a few times if it did not come.
+    func focusAndType(_ text: String) {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: self)
+        _ = XCTWaiter().wait(for: [hittable], timeout: 20)
+        for _ in 0..<5 {
+            tap()
+            let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: self)
+            if XCTWaiter().wait(for: [focused], timeout: 4) == .completed { break }
+        }
+        typeText(text)
     }
 }

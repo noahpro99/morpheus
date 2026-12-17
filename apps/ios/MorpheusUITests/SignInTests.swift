@@ -16,10 +16,8 @@ final class SignInTests: MorpheusTestCase {
     func testWrongPasswordShowsAnError() throws {
         let user = app.textFields["sign-in-username"]
         XCTAssertTrue(user.waitForExistence(timeout: 20))
-        user.tap()
-        user.typeText("alice")
-        app.secureTextFields["sign-in-password"].tap()
-        app.secureTextFields["sign-in-password"].typeText("wrong")
+        user.focusAndType("alice")
+        app.secureTextFields["sign-in-password"].focusAndType("wrong")
         app.buttons["sign-in-submit"].tap()
         XCTAssertTrue(app.staticTexts["sign-in-error"].waitForExistence(timeout: 30))
     }
