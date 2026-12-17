@@ -23,7 +23,10 @@ final class CallModel {
 
     func toggleMute() { handle?.toggleMute() }
     func toggleDeafen() { handle?.toggleDeafen() }
+    var cameraOn: Bool { snapshot?.camera ?? false }
     func setCamera(_ on: Bool) { handle?.setCamera(on: on) }
+    func frame(_ feed: String) -> VideoFrame? { handle?.frame(feed: feed) }
+    func hasVideo() -> Bool { snapshot?.cards.contains { $0.feed != nil } ?? false }
     func leave() async { await handle?.leave() }
 }
 
@@ -32,6 +35,8 @@ struct CallView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var call = CallModel()
+    @State private var pip = CallPip()
+    @Environment(\.scenePhase) private var phase
     let roomId: String
     let title: String
 
@@ -55,6 +60,9 @@ struct CallView: View {
             controls
         }
         .background(model.theme.surface)
+        .background(PipHost(pip: pip).frame(width: 1, height: 1).opacity(0.01))
+        .task { pip.setUp() }
+        .onChange(of: phase) { _, now in if now == .background { pip.start() } else if now == .active { pip.stop() } }
         .task { await call.join(model.morpheus, roomId: roomId) }
         .accessibilityIdentifier("call")
     }
@@ -71,6 +79,12 @@ struct CallView: View {
     }
 
     private func tile(_ card: CallCard) -> some View {
+        Group {
+            if let feed = card.feed { VideoCardTile(feed: feed, name: card.name, speaking: card.speaking, call: call, pip: pip) } else { personTile(card) }
+        }
+    }
+
+    private func personTile(_ card: CallCard) -> some View {
         VStack(spacing: 8) {
             Avatar(name: card.name, media: card.avatar, size: 72)
                 .overlay(Circle().strokeBorder(Color.green, lineWidth: card.speaking ? 3 : 0).padding(-4))
@@ -88,6 +102,10 @@ struct CallView: View {
         return HStack(spacing: 16) {
             control(muted ? "mic.slash.fill" : "mic.fill", "Mute", on: muted) { call.toggleMute() }
             control(deafened ? "speaker.slash.fill" : "speaker.wave.2.fill", "Deafen", on: deafened) { call.toggleDeafen() }
+            if call.snapshot?.canSendVideo == true {
+                control(call.cameraOn ? "video.fill" : "video.slash.fill", "Camera", on: call.cameraOn) { call.setCamera(!call.cameraOn) }
+                    .accessibilityIdentifier("call-camera")
+            }
             Button {
                 Haptics.tap()
                 Task { await call.leave(); dismiss() }
@@ -117,5 +135,43 @@ struct CallView: View {
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Someone's camera or a shared screen: the core's latest picture, polled while it is on screen, in a tile of a fixed 16:9 shape (it never
+/// changes size as pictures arrive). The same pictures go to the picture-in-picture window.
+struct VideoCardTile: View {
+    @Environment(AppModel.self) private var model
+    let feed: String
+    let name: String
+    let speaking: Bool
+    let call: CallModel
+    let pip: CallPip
+    @State private var image: UIImage?
+    @State private var seq: UInt64 = 0
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            model.theme.raised
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else { ProgressView() }
+            Text(name).font(.footnote.bold()).padding(.horizontal, 8).padding(.vertical, 4)
+                .glass(in: Capsule()).padding(8)
+        }
+        .aspectRatio(16 / 9, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.green, lineWidth: speaking ? 3 : 0))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(name) video")
+        .accessibilityIdentifier("call-video")
+        .task {
+            while !Task.isCancelled {
+                if let frame = call.frame(feed), frame.seq != seq, let picture = UIImage(data: frame.jpeg) {
+                    seq = frame.seq
+                    image = picture
+                    pip.show(picture)
+                }
+                try? await Task.sleep(for: .milliseconds(66))
+            }
+        }
     }
 }

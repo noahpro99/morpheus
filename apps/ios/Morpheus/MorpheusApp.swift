@@ -4,6 +4,8 @@ import SwiftUI
 struct MorpheusApp: App {
     @State private var model = AppModel()
 
+    init() { callSetCameraDriver(driver: CameraFeed.shared) }
+
     var body: some Scene {
         WindowGroup {
             RootView()
