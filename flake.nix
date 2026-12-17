@@ -10,10 +10,13 @@
     # Splits the package build into the dependencies (their own derivation, rebuilt only when Cargo.lock or a manifest changes) and the
     # workspace itself (#940).
     crane.url = "github:ipetkov/crane";
+    # A newer Swift for the iOS shell only (#954): xtool 2 passes --experimental-build-dylibs-as-frameworks, which the Swift (6.2) of the
+    # main nixpkgs lacks. Locked on its own, so updating nixpkgs does not move it.
+    nixpkgs-swift.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
   outputs =
-    { nixpkgs, rust-overlay, crane, ... }:
+    { nixpkgs, nixpkgs-swift, rust-overlay, crane, ... }:
     let
       systems = [
         "x86_64-linux"
@@ -499,6 +502,8 @@
           # sandbox as it is an AppImage). Nothing here signs in or downloads the SDK: `xtool setup` is the user's one-time step.
           ios =
             let
+              # Swift 6.4 (xtool 2 needs it, see the input) for xtool dev and the SwiftPM build.
+              newer = nixpkgs-swift.legacyPackages.${pkgs.stdenv.hostPlatform.system};
               xtool = pkgs.appimageTools.wrapType2 {
                 pname = "xtool";
                 version = "2.0.0-beta.2";
@@ -507,7 +512,7 @@
                   hash = "sha256-US/OKZ1IsMWee9Mnh6B+zQGNYaUp7Rd1e5AZ1wmmZ/0=";
                 };
                 extraPkgs = p: [
-                  p.swift
+                  newer.swift
                   p.libusb1
                   p.usbmuxd
                 ];
@@ -517,8 +522,11 @@
               nativeBuildInputs = tools ++ [
                 (toolchain.override { targets = [ "aarch64-apple-ios" ]; })
                 xtool
-                pkgs.swift
-                pkgs.swiftpm
+                newer.swift
+                newer.swiftpm
+                # xtool dev runs SwiftPM in a sandbox with a /usr/bin (SwiftBuild calls /usr/bin/touch, which NixOS has none of).
+                pkgs.bubblewrap
+                pkgs.coreutils
                 # The C and C++ the Rust crates compile for iOS, and the Mach-O archiver; the linker is the SDK's own ld64.lld.
                 pkgs.llvmPackages_21.clang-unwrapped
                 pkgs.llvmPackages_21.lld

@@ -56,7 +56,7 @@ What the build does (`scripts/ios-xtool.sh`, in `nix develop .#ios`, which has x
 
 1. `nix develop .#ios`, then `xtool setup`: it asks you to sign in with your Apple ID (a free one works; the app then lasts 7 days) and to give it
    Xcode.xip (downloaded from developer.apple.com/download with that ID). It extracts the iOS SDK into `~/.config/xtool/darwin.xtoolsdk`.
-   This machine already has the SDK (iPhoneOS 18.5) from 2026-12-03, so you may only need the sign-in if `xtool` says so.
+   This machine has the iOS 27.3 SDK (`xtool sdk install Xcode_27.3.xip`); the Apple ID is already signed in.
 2. Plug the iPad in over USB (the `usbmuxd` service must run: `services.usbmuxd.enable = true` on NixOS), unlock it and tap Trust.
 3. iPad: Settings > Privacy & Security > Developer Mode on (it restarts the iPad once).
 4. After the first install: Settings > General > VPN & Device Management > your Apple ID > Trust.
@@ -65,7 +65,7 @@ What the build does (`scripts/ios-xtool.sh`, in `nix develop .#ios`, which has x
 
 ```
 just ios-xtool          # build everything and install on the plugged-in device
-just ios-xtool-build    # the same without xtool: Rust, bindings, the SwiftPM build (what to run to see it compiles)
+just ios-xtool-build    # the same without installing: Rust, bindings, `xtool dev build` (what to run to see it compiles)
 ```
 
 The first Rust build compiles the whole core for iOS (tens of minutes); later ones are incremental. The app is built against the SDK, not run on
@@ -73,11 +73,16 @@ this machine: look at the iPad.
 
 ### Notes on this build
 
-- The SDK's `toolset/bin` (ld64.lld, libtool, dsymutil) is for the machine `xtool setup` ran on; on this x86_64 PC they are aarch64 binaries (a link
-  fails with "Exec format error"). `scripts/ios-xtool.sh` builds with a private copy of the SDK layout that uses this shell's LLVM ones.
-- The Swift here is 6.2 and the SDK is iOS 18.5 (Xcode 16.4): the script patches `@Observable`'s declaration (a VFS overlay of one interface)
-  and the app skips its iOS 26 only API with `#if !XTOOL`.
-- The first build compiles the Rust core for iOS (about 3 minutes with a warm cache, tens of minutes cold); the Swift debug build then takes
-  about 40 s cold, 6 s with nothing changed and 24 s after an app-only edit (the UniFFI bindings are a SwiftPM target of their own and are
-  not compiled again). `IOS_XTOOL_CONFIG=release` for an optimised build (slow: the bindings alone take many minutes).
-- Linking the app into the iPad's executable is xtool's job (`xtool dev`); the link of the Swift library product has not been exercised here.
+- **Swift 6.4.** xtool 2 passes `--experimental-build-dylibs-as-frameworks`, which Swift 6.2 lacks: `.#ios` takes Swift and SwiftPM from a second
+  nixpkgs input (`nixpkgs-swift`, locked on its own in flake.lock), so updating the main nixpkgs does not move them. Use xtool 2's SDK
+  (`xtool sdk install Xcode_27.3.xip`): it refuses the iOS 18.5 one as made by an older xtool.
+- **The SDK layout** has the SDK under `Xcode.app/Contents/Developer` (the script finds both layouts; `IOS_XTOOL_SYSROOT` names another iPhoneOS
+  sysroot for the Rust core).
+- **The sandbox.** `xtool dev` runs in `bwrap` with (a) a `/usr/bin` of coreutils only: SwiftBuild calls `/usr/bin/touch`, which NixOS has none of;
+  (b) the SDK's `toolset/bin` replaced by a copy (`apps/ios/build/xtool/sandbox`) whose `ld64.lld` drops the Linux link flags nix's clang wrapper adds
+  (`-dynamic-linker`, `-L/nix/store/...`, glibc's `libresolv.so`) and runs this shell's lld. `~/.config/xtool` is never changed.
+- **The Rust core against the 27.3 SDK:** LLVM 21's `float.h` no longer defines `NAN`/`INFINITY` for the SDK's `math.h` (WebRTC's headers use them,
+  "use of undeclared identifier NAN"), so `scripts/ios-xtool-cc.sh` defines them on the command line.
+- The first build compiles the Rust core for iOS (about 3 minutes with a warm cache, tens of minutes cold). `IOS_XTOOL_CONFIG` no longer applies:
+  `xtool dev` chooses the configuration (see `xtool dev --help`; pass flags in `IOS_XTOOL_DEV_ARGS`).
+- If provisioning says "no current IOS devices on this team matching the provided device IDs", run it again: the first run registers the device.

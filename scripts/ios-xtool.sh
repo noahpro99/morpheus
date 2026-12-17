@@ -11,7 +11,9 @@ sdk=${XTOOL_SDK:-$HOME/.config/xtool/darwin.xtoolsdk}
 target=aarch64-apple-ios
 out=apps/ios
 
-sysroot=$(ls -d "$sdk"/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS*.sdk 2>/dev/null | sort -V | tail -n1 || true)
+# xtool 2 keeps the SDK under Xcode.app/Contents/Developer; older ones had Developer/ at the top.
+dev=$sdk/Developer; [ -d "$dev" ] || dev=$sdk/Xcode.app/Contents/Developer
+sysroot=${IOS_XTOOL_SYSROOT:-}; [ -n "$sysroot" ] || sysroot=$(ls -d "$dev"/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS[0-9]*.sdk 2>/dev/null | sort -V | tail -n1 || true)
 if [ -z "$sysroot" ]; then
     echo "no iOS SDK in $sdk: run 'xtool setup' once (it asks for your Apple ID and Xcode.xip; docs/IOS.md, 'iPad from Linux')" >&2
     exit 1
@@ -50,54 +52,45 @@ put "$lib" "$out/build/xtool/libmorpheus_ffi.a"
 echo "built $out/build/xtool/libmorpheus_ffi.a"
 
 cd "$out"
+
+# xtool dev (SwiftPM through the SDK xtool holds, then the link, the signing and the install) in a sandbox of ours, so ~/.config/xtool
+# stays as `xtool setup` left it:
+# - /usr/bin holds only coreutils (SwiftBuild calls /usr/bin/touch, which NixOS has none of);
+# - the SDK's toolset/bin is replaced by a copy whose ld64.lld drops the Linux link flags nix's clang wrapper adds to every link
+#   (-dynamic-linker, -L/nix/store, glibc's libresolv.so): an iOS (Mach-O) link wants none. The linker itself is this shell's lld.
+box=$PWD/build/xtool/sandbox
+rm -rf "$box"
+mkdir -p "$box/usr-bin" "$box/toolset-bin"
+core=$(dirname "$(command -v touch)")
+for t in cat chmod cp env false true ln mkdir mv rm touch; do ln -s "$core/$t" "$box/usr-bin/$t"; done
+for f in "$sdk"/toolset/bin/*; do
+    case $(basename "$f") in ld64.lld|real) ;; *) ln -s "$f" "$box/toolset-bin/$(basename "$f")" ;; esac
+done
+lld=$(readlink -f "$(command -v ld64.lld)")
+cat > "$box/toolset-bin/ld64.lld" <<W
+#!/usr/bin/env bash
+a=(); skip=0
+for x in "\$@"; do
+    if [ \$skip = 1 ]; then skip=0; case \$x in /nix/store/*) continue ;; *) a+=("\$prev" "\$x"); continue ;; esac; fi
+    case \$x in
+        -dynamic-linker=*|-L/nix/store/*|-rpath=/nix/store/*|/nix/store/*.so|/nix/store/*.so.*) ;;
+        -L|-rpath|-dynamic-linker) skip=1; prev=\$x ;;
+        *) a+=("\$x") ;;
+    esac
+done
+exec -a ld64.lld "$lld" "\${a[@]}"
+W
+chmod +x "$box/toolset-bin/ld64.lld"
+# (SwiftPM and xtool keep their state in the sandbox's view of the SDK read-only: only the toolset is overlaid.)
+sandboxed() { bwrap --dev-bind / / --ro-bind "$box/usr-bin" /usr/bin --ro-bind "$box/toolset-bin" "$sdk/toolset/bin" -- "$@"; }
 case "$mode" in
 build)
-    # SwiftPM with the xtool Swift SDK: a private SDK directory that points at the one xtool has.
-    # A private copy of the SDK's layout (symlinks) with the clang headers of THIS Swift (the SDK's `clang` link points at the headers of the
-    # Swift it was made with, which are not there): the C headers of the SDK must match the compiler that reads them.
-    sdks=$PWD/build/xtool/swift-sdks
-    b=$sdks/darwin.artifactbundle
-    xc=Developer/Toolchains/XcodeDefault.xctoolchain/usr
-    # (Made again only when the SDK changed: new links are new files to SwiftPM, which then builds everything again.)
-    stamp=v4-$(cat "$sdk/darwin-sdk-version.txt")-$(readlink -f "$(command -v swiftc)")
-    if [ "$(cat "$sdks/stamp" 2>/dev/null)" != "$stamp" ]; then
-    rm -rf "$sdks"; mkdir -p "$b/Developer/Platforms" "$b/$xc/lib/swift"
-    for f in info.json swift-sdk.json darwin-sdk-version.txt; do ln -s "$sdk/$f" "$b/$f"; done
-    # The SDK's own linker and archiver are for the machine that ran `xtool setup` (aarch64 here): this machine's LLVM ones do the same work.
-    mkdir -p "$b/toolset/bin"
-    ln -s "$(command -v ld64.lld)" "$b/toolset/bin/ld64.lld"
-    # The SDK's toolset, with our clang for C, C++ and the link (SwiftPM links through the cCompiler of the toolset).
-    cat > "$b/toolset.json" <<T
-{"schemaVersion": "1.0", "rootPath": "toolset/bin", "linker": {"path": "ld64.lld"}, "cCompiler": {"path": "$PWD/scripts/ios-xtool-cc.sh"}, "cxxCompiler": {"path": "$PWD/scripts/ios-xtool-cc.sh"}, "swiftCompiler": {"extraCLIOptions": ["-Xfrontend", "-enable-cross-import-overlays", "-use-ld=lld"]}}
-T
-    # The link goes through clang (the one beside swiftc is nix's wrapper, which adds Linux linker flags): ours.
-    ln -s "$PWD/scripts/ios-xtool-cc.sh" "$b/toolset/bin/clang"
-    ln -s "$(command -v llvm-libtool-darwin)" "$b/toolset/bin/libtool"
-    ln -s "$(command -v dsymutil || command -v llvm-dsymutil)" "$b/toolset/bin/dsymutil"
-    ln -s "$sdk/Developer/Platforms/iPhoneOS.platform" "$b/Developer/Platforms/iPhoneOS.platform"
-    for f in "$sdk/$xc"/*; do [ "$(basename "$f")" = lib ] || ln -s "$f" "$b/$xc/$(basename "$f")"; done
-    for f in "$sdk/$xc"/lib/*; do [ "$(basename "$f")" = swift ] || ln -s "$f" "$b/$xc/lib/$(basename "$f")"; done
-    for f in "$sdk/$xc"/lib/swift/*; do [ "$(basename "$f")" = clang ] || ln -s "$f" "$b/$xc/lib/swift/$(basename "$f")"; done
-    ln -s "$(dirname "$(dirname "$(readlink -f "$(command -v swiftc)")")")/lib/swift/clang" "$b/$xc/lib/swift/clang"
-    echo "$stamp" > "$sdks/stamp"
-    fi
-    # The Observation module of the SDK (iOS 18.5, Swift 6.1) declares @Observable without the `shouldNotifyObservers` member that
-    # this Swift (6.2)'s macro also writes: add it to the declaration (a copy of the interface, mapped over the SDK's with a VFS overlay).
-    obs=$sysroot/usr/lib/swift/Observation.swiftmodule
-    seen=$b/${sysroot#"$sdk"/}/usr/lib/swift/Observation.swiftmodule # (the path the compiler opens it by: through the bundle)
-    mkdir -p build/xtool/patch
-    sed 's/named(withMutation))/named(withMutation), named(shouldNotifyObservers))/' "$obs/arm64-apple-ios.swiftinterface" > build/xtool/patch/arm64-apple-ios.swiftinterface
-    cat > build/xtool/patch/vfs.yaml <<Y
-{ "version": 0, "case-sensitive": "true", "roots": [ { "name": "$seen", "type": "directory", "contents": [ { "name": "arm64-apple-ios.swiftinterface", "type": "file", "external-contents": "$PWD/build/xtool/patch/arm64-apple-ios.swiftinterface" } ] } ] }
-Y
-    # Debug by default: no optimiser, batch mode, parallel and incremental (a release build of the 900 KB of bindings took over 40 minutes on one core).
-    # IOS_XTOOL_CONFIG=release for an optimised build; IOS_XTOOL_JOBS caps the compile jobs.
-    # (NIX_DYNAMIC_LINKER: nix's clang wrapper would add a Linux dynamic linker to the iOS link.)
-    env -u SDKROOT NIX_DYNAMIC_LINKER_x86_64_unknown_linux_gnu= nice -n 19 swift build --swift-sdks-path "$sdks" --swift-sdk arm64-apple-ios -Xswiftc -vfsoverlay -Xswiftc "$PWD/build/xtool/patch/vfs.yaml" -Xswiftc -tools-directory -Xswiftc "$b/toolset/bin" -c "${IOS_XTOOL_CONFIG:-debug}" -j "${IOS_XTOOL_JOBS:-4}"
+    # Builds (SwiftPM, the link) without a device: what to run to see it compiles.
+    sandboxed nice -n 19 xtool dev build
     ;;
 install)
-    # The same debug/release choice as the build above (xtool dev builds with SwiftPM itself): see `xtool dev --help`.
-    nice -n 19 xtool dev ${IOS_XTOOL_DEV_ARGS:-}
+    # Signs in with the Apple ID of `xtool setup` and installs on the plugged-in device (USB, unlocked, trusted, Developer Mode on).
+    sandboxed nice -n 19 xtool dev ${IOS_XTOOL_DEV_ARGS:-}
     ;;
 *)
     echo "usage: $0 build|install" >&2
