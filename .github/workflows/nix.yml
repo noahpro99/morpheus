@@ -64,7 +64,8 @@ jobs:
           purge-primary-key: never
 
       - name: Build
-        run: nix build .#morpheus ${{ matrix.args }} --print-build-logs --no-link
+        # (Linked, so the result is a root of the Nix store and its cache keeps it: a run whose sources did not change builds nothing.)
+        run: nix build .#morpheus ${{ matrix.args }} --print-build-logs -o result
 
       - name: Disk after build
         if: always()
