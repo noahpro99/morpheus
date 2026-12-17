@@ -40,6 +40,15 @@ final class ChatFeatureTests: MorpheusTestCase {
         }
     }
 
+    func testRoomInfoOffersInviteAndShare() throws {
+        openGeneral()
+        app.buttons["room-menu"].tap()
+        app.buttons["Info"].tap()
+        XCTAssertTrue(app.buttons["invite-people"].waitForExistence(timeout: 20), "invite people in Info")
+        app.buttons["invite-people"].tap()
+        XCTAssertTrue(app.textFields["invite-field"].waitForExistence(timeout: 20), "the invite sheet")
+    }
+
     func testAttachMenuAndEmojiSheet() throws {
         openGeneral()
         XCTAssertTrue(app.buttons["attach"].exists)

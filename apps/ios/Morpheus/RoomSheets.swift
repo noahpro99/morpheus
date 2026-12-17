@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// What the room's menu can open.
@@ -44,16 +45,23 @@ struct RoomSheetView: View {
     }
 }
 
-private struct InfoList: View {
+struct InfoList: View {
     @Environment(AppModel.self) private var model
     let roomId: String
     let timeline: RoomTimeline?
     @State private var details: RoomDetails?
     @State private var members: [MemberRow]?
+    @State private var name = ""
+    @State private var topic = ""
+    @State private var mode = "all"
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var inviting = false
+    @State private var typed = ""
+    @State private var note: String?
+    @State private var saved = false
 
     var body: some View {
         List {
-            // The people come last in the list, so they are nearest the thumb with the room's name above them.
             if let details {
                 Section {
                     HStack(spacing: 12) {
@@ -62,11 +70,40 @@ private struct InfoList: View {
                             Text(details.name).font(.headline)
                             if !details.topic.isEmpty { Text(details.topic).font(.footnote).foregroundStyle(model.theme.muted) }
                         }
+                        Spacer()
+                        PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) {
+                            Image(systemName: "camera.circle.fill").font(.title2).frame(width: 44, height: 44)
+                        }
+                        .accessibilityLabel("Change picture")
                     }
                     .frame(minHeight: 56)
+                    TextField("Name", text: $name).accessibilityIdentifier("room-name-field")
+                    TextField("Topic", text: $topic, axis: .vertical)
+                    Button { Task { await save() } } label: {
+                        Label(saved ? "Saved" : "Save changes", systemImage: saved ? "checkmark" : "square.and.arrow.down")
+                    }
+                    .disabled(name == details.name && topic == details.topic)
                 }
                 .listRowBackground(model.theme.raised)
             }
+            Section("Notifications") {
+                Picker("Notify me", selection: $mode) {
+                    Text("All messages").tag("all")
+                    Text("Mentions only").tag("mentions")
+                    Text("Mute").tag("mute")
+                }
+                .onChange(of: mode) { _, now in Task { try? await timeline?.setNotifyMode(mode: now) } }
+            }
+            .listRowBackground(model.theme.raised)
+            Section {
+                Button { inviting = true } label: { Label("Invite people", systemImage: "person.badge.plus") }
+                    .accessibilityIdentifier("invite-people")
+                if let link = try? model.morpheus.roomInviteLink(roomId: roomId), let url = URL(string: link) {
+                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("share-room")
+                }
+            }
+            .listRowBackground(model.theme.raised)
             if let members {
                 Section("Members") {
                     ForEach(Array(members.enumerated()), id: \.offset) { _, row in
@@ -90,8 +127,99 @@ private struct InfoList: View {
         .defaultScrollAnchor(.bottom)
         .task {
             details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
+            name = details?.name ?? ""
+            topic = details?.topic ?? ""
+            mode = (try? await timeline?.notifyMode()) ?? "all"
             members = try? await timeline?.members()
         }
+        .onChange(of: photos) { _, items in
+            guard let item = items.first else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    try? await model.morpheus.setRoomPicture(roomIdOf: roomId, fileName: "picture.jpg", bytes: data)
+                    details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
+                }
+                photos = []
+            }
+        }
+        .sheet(isPresented: $inviting) { InvitePeopleSheet(roomId: roomId) }
+    }
+
+    private func save() async {
+        do {
+            try await model.morpheus.editRoom(roomIdOf: roomId, name: name, topic: topic)
+            details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
+            saved = true
+        } catch { note = "\(error)" }
+    }
+}
+
+/// Invite people: the core's suggestions (friends, then people you talk to), or an address typed.
+struct InvitePeopleSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let roomId: String
+    @State private var typed = ""
+    @State private var people: [FriendItem] = []
+    @State private var invited: Set<String> = []
+    @State private var result: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                List {
+                    if let result { Text(result).font(.footnote).foregroundStyle(model.theme.muted).listRowBackground(Color.clear) }
+                    // Bottom-first: the best suggestion is the lowest.
+                    ForEach(Array(people.reversed()), id: \.userId) { person in
+                        Button { Task { await invite(person.userId) } } label: {
+                            HStack(spacing: 12) {
+                                Avatar(name: person.name, media: person.avatar, size: 40)
+                                VStack(alignment: .leading) {
+                                    Text(person.name).foregroundStyle(model.theme.text)
+                                    Text(person.subtitle).font(.footnote).foregroundStyle(model.theme.muted)
+                                }
+                                Spacer()
+                                Image(systemName: invited.contains(person.userId) ? "checkmark" : "plus").accessibilityHidden(true)
+                            }
+                        }
+                        .listRowBackground(model.theme.raised)
+                    }
+                }
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .defaultScrollAnchor(.bottom)
+                HStack(spacing: 8) {
+                    Image(systemName: "at").foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
+                    TextField("Username or @user:server", text: $typed)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .submitLabel(.send)
+                        .onSubmit { Task { await invite(typed) } }
+                        .padding(.vertical, 12)
+                        .accessibilityIdentifier("invite-field")
+                }
+                .glass(in: Capsule(), interactive: true)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+            }
+            .background(model.theme.surface)
+            .navigationTitle("Invite people")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+        .task(id: typed) {
+            try? await Task.sleep(for: .milliseconds(200))
+            people = (try? await model.morpheus.peopleSuggestions(query: typed)) ?? []
+        }
+        .accessibilityIdentifier("invite-sheet")
+    }
+
+    private func invite(_ who: String) async {
+        guard !who.isEmpty else { return }
+        do {
+            result = try await model.morpheus.invitePeople(roomIdOf: roomId, typed: who)
+            invited.insert(who)
+            Haptics.tap()
+        } catch { result = "\(error)" }
     }
 }
 
