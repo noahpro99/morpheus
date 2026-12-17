@@ -371,6 +371,8 @@ impl Morpheus {
 struct People {
     /// LiveKit identity -> person.
     by_identity: HashMap<String, OwnedUserId>,
+    /// LiveKit identity -> the card key of its session (#764: only the device that sends audio rings).
+    sessions: HashMap<String, String>,
     profiles: HashMap<OwnedUserId, (String, Option<morpheus_core::MediaRef>)>,
     asked: HashSet<OwnedUserId>,
 }
@@ -392,6 +394,13 @@ struct Said {
 async fn refresh_people(session: &Session, room: &OwnedRoomId, people: &mut People) -> Vec<String> {
     let mut learned = Vec::new();
     if let Ok(members) = session.call_members(room.clone()).await {
+        let devices: Vec<_> = members.iter().map(|m| (m.user_id.clone(), m.device_id.clone())).collect();
+        let numbers = calls::session_numbers(&devices);
+        for (member, n) in members.iter().zip(numbers) {
+            for identity in &member.livekit_identities {
+                people.sessions.insert(identity.clone(), calls::session_key(&member.user_id, n));
+            }
+        }
         for member in members {
             for identity in member.livekit_identities {
                 if people.by_identity.get(&identity) != Some(&member.user_id) {
@@ -628,6 +637,7 @@ impl Model {
         }
         let by = &self.people.by_identity;
         self.state.speaking = self.said.speaking.iter().filter_map(|id| by.get(id).cloned()).collect();
+        self.state.speaking_sessions = self.said.speaking.iter().filter_map(|id| self.people.sessions.get(id).cloned()).collect();
         for id in learned {
             if let (Some(user), Some(heard)) = (by.get(id).cloned(), self.said.heard.get(id).copied()) {
                 self.state.heard_event(user, heard);
@@ -1043,6 +1053,7 @@ where
                 .iter()
                 .filter_map(|id| model.people.by_identity.get(id).cloned())
                 .collect();
+            model.state.speaking_sessions = identities.iter().filter_map(|id| model.people.sessions.get(id).cloned()).collect();
         }
         CallEvent::Heard(ref identity) | CallEvent::Quiet(ref identity) => {
             let heard = matches!(event, CallEvent::Heard(_));
