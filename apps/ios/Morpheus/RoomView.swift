@@ -15,7 +15,7 @@ final class RoomModel {
     var atStart = false
     var loadingOlder = false
     var failed: String?
-    private var timeline: RoomTimeline?
+    private(set) var timeline: RoomTimeline?
     private var opening: Task<Void, Never>?
     nonisolated private let latest = Latest<[TimelineRow]>()
 
@@ -108,6 +108,7 @@ struct RoomView: View {
     /// Set once the person has scrolled: older messages are loaded by scrolling up to them, never as the room opens (a page asked for
     /// while it opens holds up the send of the first message behind it).
     @State private var scrolled = false
+    @State private var sheet: RoomSheet?
     @FocusState private var composing: Bool
     let roomId: String
     let title: String
@@ -163,6 +164,18 @@ struct RoomView: View {
         .background(model.theme.surface)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { sheet = .info } label: { Label("Info", systemImage: "info.circle") }
+                    Button { sheet = .search } label: { Label("Search", systemImage: "magnifyingglass") }
+                    Button { sheet = .pins } label: { Label("Pinned", systemImage: "pin") }
+                } label: { Image(systemName: "ellipsis.circle").accessibilityHidden(true) }
+                    .accessibilityLabel("Room menu")
+                    .accessibilityIdentifier("room-menu")
+            }
+        }
+        .sheet(item: $sheet) { RoomSheetView(sheet: $0, roomId: roomId, title: title, timeline: room.timeline) }
         .task { await room.open(model.morpheus, roomId: roomId) }
         .sensoryFeedback(.success, trigger: sentCount)
     }
