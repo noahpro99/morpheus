@@ -61,9 +61,11 @@ import uniffi.morpheus_ffi.CardKind
  * Null for a voice call, a screen that is shared but not watched, and a camera hidden from the card's menu. The call screen, the floating
  * window (#528) and the picture-in-picture window all show this one, and the app goes into picture-in-picture outside itself only when it exists.
  */
-fun watchedVideo(snapshot: CallSnapshot, hidden: Set<String>): CallCard? {
+fun watchedVideo(snapshot: CallSnapshot, hidden: Set<String>, focusedKey: String? = null): CallCard? {
     if (snapshot.phase != CallPhase.CONNECTED) return null
     val me = snapshot.people.firstOrNull { it.me }?.userId
+    // A stream focused on the call screen is the one that is looked at (#949), whichever it is.
+    snapshot.cards.firstOrNull { it.key == focusedKey && (it.kind == CardKind.SCREEN || it.kind == CardKind.CAMERA) && it.userId != me && (it.kind == CardKind.SCREEN || it.userId !in hidden) }?.let { return it }
     return snapshot.cards.firstOrNull { it.kind == CardKind.SCREEN && it.userId != me }
         ?: snapshot.cards.firstOrNull { it.kind == CardKind.CAMERA && it.userId != me && it.userId !in hidden }
 }
@@ -180,7 +182,8 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     Box(modifier.fillMaxSize().onGloballyPositioned { area = it.size; origin = it.positionInWindow() }) {
         // Not drawn until the area is measured, its height too: placed with a height of 0 the window sat at the top and glided down (#632).
         if (area.width == 0 || area.height == 0) return@Box
-        val video = watchedVideo(snapshot, hidden)
+        val focusedKey by calls.focusedKey.collectAsState()
+        val video = watchedVideo(snapshot, hidden, focusedKey)
         val card = video ?: speakerCard(snapshot)
         val me = snapshot.people.firstOrNull { it.me }
         val own = calls.ownProfile?.invoke()

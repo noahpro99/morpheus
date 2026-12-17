@@ -123,7 +123,9 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
     }
     val speaker by calls.speaker.collectAsState()
     var panel by remember { mutableStateOf<String?>(null) }
-    var focused by remember { mutableStateOf<String?>(null) }
+    // The focused card is kept in the call model (#949): the floating window and the small window show it, and the screen comes back on it.
+    var focused by remember { mutableStateOf(calls.focusedKey.value) }
+    androidx.compose.runtime.LaunchedEffect(focused) { calls.focus(focused) }
     val hidden by calls.hiddenVideo.collectAsState()
     // The screen stays on while video is being watched (#541): a picture on a card (not hidden), or my own camera.
     val watching = snapshot.camera || snapshot.cards.any { it.feed != null && it.userId !in hidden }
@@ -168,17 +170,6 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
         if (dismissing) return@release
         // Fast flick down (proper tracked velocity > 1000f px/s) or a long pull down (pulled > 0.15f * height) (#691).
         val goes = pulled[0] > 0.15f * height || velocity > 1000f
-        if (goes && focused != null) {
-            // With someone focused a swipe down leaves the focus, back to the grid (the screen follows the finger and settles back into
-            // place); only with nothing focused does it minimise the call (#618, #597).
-            slide?.cancel()
-            slide = scope.launch {
-                focused = null
-                pulled[0] = 0f
-                drop.animateTo(0f, Motion.release())
-            }
-            return@release
-        }
         if (goes && snapshot.phase != CallPhase.FAILED) {
             // Fast flick / long pull down: dismiss at once (#691): let go, hide, slide away fast; no spring-back, no blocked touches.
             dismissing = true
@@ -370,7 +361,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                 } else if (panel != null && person != null) {
                     CardMenuPanel(calls, snapshot, person, screenPanel) { panel = null }
                 } else if (snapshot.cards.firstOrNull { it.key == focused } != null) {
-                    FocusedCard(calls, snapshot, snapshot.cards.first { it.key == focused }) { focused = null }
+                    FocusedCard(calls, snapshot, snapshot.cards.first { it.key == focused }, leave = { calls.letGo(); calls.show(false) }) { focused = null }
                 } else {
                     val cardGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
                     LazyVerticalGrid(
@@ -900,12 +891,12 @@ private const val MAX_ZOOM = 5f
 
 /**
  * One card filling the call's room (#435): a person's avatar, a camera, or a shared screen, which pinches to zoom (and pans while zoomed);
- * a double tap zooms to 2x and back. `focus-zoom` says the zoom ("1.0", "2.0"...). Back, or the close button, returns to the cards.
+ * a double tap zooms to 2x and back. `focus-zoom` says the zoom ("1.0", "2.0"...). The close button returns to the cards; Back and a swipe down leave the call screen, keeping the focus (#949).
  * When focused without camera, renders as an extra large card with rounded corners and margins; single tap or swipe down returns to grid.
  */
 @Composable
-private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, card: CallCard, close: () -> Unit) {
-    BackHandler { close() }
+private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, card: CallCard, leave: () -> Unit, close: () -> Unit) {
+    // (Back is not handled here: with a stream focused it leaves the call screen like anywhere else, and the floating window shows that stream, #949.)
     val own = calls.ownProfile?.invoke()
     val isMe = snapshot.people.firstOrNull { it.userId == card.userId }?.me == true
     val avatar = card.avatar ?: if (isMe) own?.avatar else null
@@ -949,7 +940,7 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
                             detectVerticalDragGestures(
                                 onDragStart = { totalDragY = 0f },
                                 onDragEnd = {
-                                    if (totalDragY > 80f) close()
+                                    if (totalDragY > 80f) leave()
                                     totalDragY = 0f
                                 },
                                 onDragCancel = { totalDragY = 0f },
@@ -957,7 +948,7 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
                                 if (amount > 0f || totalDragY > 0f) {
                                     change.consume()
                                     totalDragY += amount
-                                    if (totalDragY > 160f) close()
+                                    if (totalDragY > 160f) leave()
                                 }
                             }
                         }
@@ -972,7 +963,7 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
                             detectVerticalDragGestures(
                                 onDragStart = { totalDragY = 0f },
                                 onDragEnd = {
-                                    if (totalDragY > 80f) close()
+                                    if (totalDragY > 80f) leave()
                                     totalDragY = 0f
                                 },
                                 onDragCancel = { totalDragY = 0f },
@@ -980,7 +971,7 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
                                 if (amount > 0f || totalDragY > 0f) {
                                     change.consume()
                                     totalDragY += amount
-                                    if (totalDragY > 160f) close()
+                                    if (totalDragY > 160f) leave()
                                 }
                             }
                         }
@@ -1108,7 +1099,8 @@ private fun CardMenuSheet(
 @Composable
 fun PipCall(calls: CallModel, snapshot: CallSnapshot, modifier: Modifier = Modifier) {
     val hidden by calls.hiddenVideo.collectAsState()
-    val video = watchedVideo(snapshot, hidden)
+    val focusedKey by calls.focusedKey.collectAsState()
+    val video = watchedVideo(snapshot, hidden, focusedKey)
     val card = video ?: speakerCard(snapshot)
     SurfaceBox(modifier.fillMaxSize().testTag("pip-view"), color = Identity.MediaBackdrop, contentAlignment = Alignment.Center) {
         if (card != null) when (card.kind) {

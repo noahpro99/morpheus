@@ -161,7 +161,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
                 if (hangingUp && _snapshot.value == null) {
                     val joined = handle
                     ended()
-                    _snapshot.value = null
+                    _snapshot.value = null; _focused.value = null
                     joined?.leave()
                 }
             } catch (e: Exception) {
@@ -389,6 +389,12 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     /** People whose camera is hidden on their card for now (#436): nothing of it is downloaded. */
     val hiddenVideo: StateFlow<Set<String>> = _hidden.asStateFlow()
 
+    private val _focused = MutableStateFlow<String?>(null)
+
+    /** The card focused on the call screen (#949): it is what the floating window and the picture-in-picture window show, and the call screen comes back focused on it. */
+    val focusedKey: StateFlow<String?> = _focused.asStateFlow()
+    fun focus(key: String?) { _focused.value = key }
+
     fun toggleHideVideo(userId: String) {
         val hide = userId !in _hidden.value
         _hidden.value = if (hide) _hidden.value + userId else _hidden.value - userId
@@ -412,7 +418,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
             // A call that never got its handle (the join failed before it started): ending it still ends the call, its
             // service and the room it was in, not only its screen (#843).
             ended()
-            _snapshot.value = null
+            _snapshot.value = null; _focused.value = null
             return
         }
         // The screen does not wait for the call to leave over the network (#597): the call is gone from it now, and leaves in the background.
@@ -420,7 +426,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         micPump.stop()
         if (Streamer.sharing) { Streamer.sharing = false; Streamer.update(morpheus) }
         ended()
-        _snapshot.value = null
+        _snapshot.value = null; _focused.value = null
         scope.launch {
             call.leave()
             // Its audio is released now; a call joined in the meantime (a quick re-join) keeps its own device.
@@ -431,7 +437,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     /** Dismiss a call screen that says the call failed. */
     fun dismiss() {
         if (_snapshot.value?.phase == CallPhase.FAILED) {
-            _snapshot.value = null
+            _snapshot.value = null; _focused.value = null
             _open.value = false
             CallService.update(context, "", "")
             if (AppState.screen == "call") AppState.screen = "signed-in"

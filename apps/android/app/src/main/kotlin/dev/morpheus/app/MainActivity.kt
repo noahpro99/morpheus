@@ -51,7 +51,7 @@ class MainActivity : FragmentActivity() {
             // A call with video leaves into a small window when the app is left (#433).
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 // (#529: only when a video is what is watched: on the call screen or in the floating window; see watchedVideo.)
-                kotlinx.coroutines.flow.combine(app.calls.snapshot, app.calls.hiddenVideo) { s, hidden -> s != null && dev.morpheus.app.ui.watchedVideo(s, hidden) != null }.collect { armed -> videoCall = armed; dev.morpheus.app.AppState.pipArmed = armed; pipParams() }
+                kotlinx.coroutines.flow.combine(app.calls.snapshot, app.calls.hiddenVideo, app.calls.focusedKey) { s, hidden, focus -> s != null && dev.morpheus.app.ui.watchedVideo(s, hidden, focus) != null }.collect { armed -> videoCall = armed; dev.morpheus.app.AppState.pipArmed = armed; pipParams() }
             }
             androidx.compose.runtime.LaunchedEffect(Unit) { app.calls.pipRequests.collect { enterPip() } }
             AppState.mark("activity: setContent")
