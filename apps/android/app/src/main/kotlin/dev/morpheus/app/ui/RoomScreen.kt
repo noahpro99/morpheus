@@ -1072,10 +1072,20 @@ private fun MessageRow(
             // In a bubble the strip takes the highest container, so it still stands out from the bubble's own fill.
             val stripColour = if (bubble) scheme.surfaceContainerHighest else scheme.surfaceContainerHigh
             val ink = readable(scheme.onSurfaceVariant, stripColour)
+            // The strip is drawn as big as its layout (#950): no invisible 48 dp touch target around it (it made the air above and below the
+            // strip twice what the eye took it for), and the gaps above and below are tightened by the text lines' own empty space
+            // (a line box is taller than its glyphs), so that the eye sees 4 dp on both sides.
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
             Surface(
                 onClick = { model.jumpTo(reply.eventId) },
                 modifier = Modifier
-                    .padding(top = Space.xs)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        // (Inside a group the strip cannot reach above its own row: the row gives up its 2 dp top padding instead.)
+                        val top = (if (message.showHeader) QuoteTrimTop else 0.dp).roundToPx()
+                        val bottom = (if (message.showHeader) QuoteTrimBottom else QuoteTrimBottomInGroup).roundToPx()
+                        layout(placeable.width, placeable.height - top - bottom) { placeable.place(0, -top) }
+                    }
                     .clip(RoundedCornerShape(Radius.chip))
                     .testTag("msg-reply"),
                 color = stripColour,
@@ -1109,6 +1119,7 @@ private fun MessageRow(
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -1358,7 +1369,7 @@ private fun MessageRow(
             .padding(
                 start = Space.lg,
                 end = Space.lg,
-                top = if (compact) 2.dp else if (message.showHeader) Space.sm else 2.dp,
+                top = if (compact) 2.dp else if (message.showHeader) Space.sm else if (message.replyTo != null) 0.dp else 2.dp,
                 bottom = 2.dp,
             ),
         color = Color.Transparent,
@@ -2275,3 +2286,8 @@ private fun androidx.compose.foundation.lazy.LazyListState.takeBack(d: Int) {
     }
     requestScrollToItem(index, offset)
 }
+
+/** How much of a reply's quote strip's layout is given back above and below it (#950): the empty space of the text lines around it. */
+private val QuoteTrimTop = 4.dp
+private val QuoteTrimBottomInGroup = Space.xs - 2.dp
+private val QuoteTrimBottom = Space.xs
