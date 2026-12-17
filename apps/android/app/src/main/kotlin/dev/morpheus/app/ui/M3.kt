@@ -690,7 +690,7 @@ fun ModalBottomSheet(
     contentColor: Color = contentColorFor(containerColor),
     tonalElevation: Dp = BottomSheetDefaults.Elevation,
     scrimColor: Color = BottomSheetDefaults.ScrimColor,
-    dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
+    dragHandle: @Composable (() -> Unit)? = { SheetHandle() },
     contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
     dismissHaptic: Boolean = true,
@@ -1242,5 +1242,28 @@ fun Modifier.longPress(action: () -> Unit): Modifier = this.pointerInput(action)
             change.consume()
             if (!change.pressed) break
         }
+    }
+}
+
+/** The drag handle's own area at the top of every bottom sheet: the pill sits [SheetHandleTop] from the sheet's top edge (#948). */
+val SheetHandleArea = 32.dp
+
+/** From the sheet's top edge to the handle's pill. The M3 default is 22 dp; every sheet of the app has it this much closer to the top. */
+val SheetHandleTop = 12.dp
+
+/**
+ * The one drag handle of every bottom sheet (#948): the M3 pill (32 x 4 dp, the sheet's on-surface at 40 %) [SheetHandleTop] from the
+ * sheet's top edge in an area [SheetHandleArea] tall (the 12 dp above it and 16 dp below it, so a finger still has it), the same on the
+ * action sheet, the pickers, the account switcher and the call's control sheet. `tag` names the area for the tests; the pill is
+ * `sheet-handle-pill`.
+ */
+@Composable
+fun SheetHandle(modifier: Modifier = Modifier, tag: String = "sheet-drag-handle") {
+    Box(modifier.fillMaxWidth().height(SheetHandleArea).testTag(tag), contentAlignment = Alignment.TopCenter) {
+        Surface(
+            Modifier.padding(top = SheetHandleTop).size(width = 32.dp, height = 4.dp).testTag("sheet-handle-pill"),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+        ) {}
     }
 }

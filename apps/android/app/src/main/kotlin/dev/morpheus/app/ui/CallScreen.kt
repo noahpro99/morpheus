@@ -355,11 +355,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
             // The tag goes on the handle itself: the scaffold merges its drag-handle box into one semantics node (a test reads it
             // in the unmerged tree), and the M3 handle stays its own 32x4 dp pill, centred by the scaffold. A `fillMaxWidth` here
             // would stretch the handle's own Surface across the sheet (a plain bar, what the user saw), so there is none.
-            sheetDragHandle = {
-                androidx.compose.material3.BottomSheetDefaults.DragHandle(
-                    modifier = Modifier.testTag("call-controls-sheet-handle"),
-                )
-            },
+            sheetDragHandle = { SheetHandle(tag = "call-controls-sheet-handle") },
             containerColor = MaterialTheme.colorScheme.surface,
         ) {
             // The cards (or a panel drawn in their place) above the sheet; the volume panels are drawn in place of the cards
@@ -690,11 +686,11 @@ private fun ControlSegment(@androidx.annotation.DrawableRes icon: Int, descripti
 /** The hang-up's width: a short pill at the end of the control bar, the same 56 dp height as the group (#899). */
 private val HangUpWidth = 72.dp
 
-/** #932: the peek of the call's control sheet: its drag handle (48 dp) and the row of the main controls (56 dp + its 8 dp paddings). */
-private val CallPeek = 120.dp
+/** #932: the peek of the call's control sheet: its drag handle (32 dp, #948) and the row of the main controls (56 dp + its 8 dp paddings). */
+private val CallPeek = 104.dp
 
-/** #932: the sheet's drag handle's box, as Material 3 draws it: the 4 dp pill between 22 dp of padding either side. */
-private val CallSheetHandle = 48.dp
+/** The sheet's drag handle's area (#932, #948): the shared one, the 4 dp pill 12 dp from the sheet's top. */
+private val CallSheetHandle = SheetHandleArea
 
 /** The end of the call (#899): a danger-coloured pill at the end of the control bar (not full width: that was easy to press by accident), its on-colour from the scheme's error pair. */
 @Composable

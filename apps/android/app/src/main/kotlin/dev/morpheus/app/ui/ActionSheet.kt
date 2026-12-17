@@ -154,7 +154,7 @@ private fun ActionSheet(model: AppModel, request: dev.morpheus.app.SheetRequest,
             }
         }.then(inert).semantics { contentDescription = request.title }.testTag("sheet")) {
             Column(Modifier.fillMaxWidth().testTag("sheet-handle"), horizontalAlignment = Alignment.CenterHorizontally) {
-                BottomSheetDefaults.DragHandle()
+                SheetHandle()
                 Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(trail.lastOrNull()?.label ?: request.title, Modifier.weight(1f).testTag("sheet-title"), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }

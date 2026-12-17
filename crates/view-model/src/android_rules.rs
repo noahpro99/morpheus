@@ -1167,9 +1167,12 @@ fn call_controls_live_in_a_persistent_sheet_with_the_timer_in_its_expanded_part(
     assert!(panel.contains("rememberStandardBottomSheetState("), "the sheet is a standard sheet's state (#932): {panel}");
     assert!(panel.contains("skipHiddenState = true"), "the sheet never hides: a swipe down settles on its peek (#932): {panel}");
     assert!(panel.contains("sheetPeekHeight = CallPeek"), "the peek shows the top row of buttons (#932): {panel}");
-    assert!(panel.contains("testTag(\"call-controls-sheet-handle\")"), "the sheet has a drag handle to swipe it up (#932): {panel}");
-    assert!(panel.contains("Modifier.testTag(\"call-controls-sheet-handle\")"), "the drag handle is tagged (#932): {panel}");
-    assert!(panel.contains("BottomSheetDefaults.DragHandle("), "the handle is Material 3's own pill (#932): {panel}");
+    // #948: the handle is the app's one shared sheet handle (the M3 pill 12 dp from the sheet's top), tagged for the tests; no sheet draws M3's own
+    // DragHandle (22 dp down) any more.
+    assert!(panel.contains("SheetHandle(tag = \"call-controls-sheet-handle\")"), "the sheet has the shared drag handle to swipe it up (#932, #948): {panel}");
+    for file in ["ui/CallScreen.kt", "ui/ActionSheet.kt", "ui/SignedIn.kt", "ui/RoomPages.kt", "ui/PeopleSheet.kt", "ui/PushSetup.kt", "ui/ShieldSheet.kt", "ui/QrLoginSheet.kt", "ui/ColourPicker.kt"] {
+        assert!(!kotlin_source(file).contains("BottomSheetDefaults.DragHandle("), "{file} draws the shared SheetHandle, not Material 3's DragHandle (#948)");
+    }
     assert!(!panel.contains("fillMaxWidth().testTag(\"call-controls-sheet-handle\")"), "the handle is not stretched across the sheet by a fillMaxWidth: its own 32 dp Surface stays a pill, centred by the scaffold (#932): {panel}");
     assert!(panel.contains(".verticalScroll("), "the sheet's content scrolls when it is taller than the screen (#932): {panel}");
     // (User, 2026-12-15) it must LOOK like an M3 bottom sheet barely open: its own surface, the 28 dp rounded top corners, no line.
