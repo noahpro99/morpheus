@@ -3,6 +3,7 @@ import SwiftUI
 /// Where the stack can go.
 enum Route: Hashable {
     case room(id: String, name: String)
+    case thread(roomId: String, root: String, name: String)
 }
 
 /// The two lists, side by side like Android's: Servers first, the DMs a swipe away to the right. Both stay composed and move with
@@ -32,6 +33,7 @@ struct ListsView: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case let .room(id, name): RoomView(roomId: id, title: name)
+                case let .thread(roomId, root, name): RoomView(roomId: roomId, title: "Thread", thread: root)
                 }
             }
         }
@@ -42,6 +44,7 @@ struct ListsView: View {
             MenuSheet(title: target.name) { try await model.morpheus.roomMenuRows(roomId: target.id) }
         }
         .environment(\.showRoomMenu) { menuTarget = $0 }
+        .environment(\.openRoute) { path.append($0) }
         .sheet(isPresented: $onboarding) { OnboardingView() }
         .onAppear { onboarding = model.onboardingDue }
         .environment(\.startCall) { calling = $0 }
@@ -209,11 +212,19 @@ private struct StartCallKey: EnvironmentKey {
     static let defaultValue: (CallTarget) -> Void = { _ in }
 }
 
+private struct OpenRouteKey: EnvironmentKey {
+    static let defaultValue: (Route) -> Void = { _ in }
+}
+
 private struct RoomMenuKey: EnvironmentKey {
     static let defaultValue: (CallTarget) -> Void = { _ in }
 }
 
 extension EnvironmentValues {
+    var openRoute: (Route) -> Void {
+        get { self[OpenRouteKey.self] }
+        set { self[OpenRouteKey.self] = newValue }
+    }
     var showRoomMenu: (CallTarget) -> Void {
         get { self[RoomMenuKey.self] }
         set { self[RoomMenuKey.self] = newValue }

@@ -21,13 +21,27 @@ final class RoomModel {
     private var opening: Task<Void, Never>?
     nonisolated private let latest = Latest<[TimelineRow]>()
 
-    func open(_ morpheus: Morpheus, roomId: String) async {
-        let task = Task { await self.openNow(morpheus, roomId: roomId) }
+    /// The people of the room by user ID: their pictures for the read receipts.
+    var people: [String: MemberItem] = [:]
+
+    func loadPeople() async {
+        guard let rows = try? await timeline?.members() else { return }
+        var map: [String: MemberItem] = [:]
+        for case let .member(member) in rows { map[member.userId] = member }
+        people = map
+    }
+
+    func preview(_ url: String) async -> PreviewCard? {
+        (try? await timeline?.linkPreview(url: url)) ?? nil
+    }
+
+    func open(_ morpheus: Morpheus, roomId: String, thread: String? = nil) async {
+        let task = Task { await self.openNow(morpheus, roomId: roomId, thread: thread) }
         opening = task
         await task.value
     }
 
-    private func openNow(_ morpheus: Morpheus, roomId: String) async {
+    private func openNow(_ morpheus: Morpheus, roomId: String, thread: String?) async {
         let bridge = TimelineBridge { [weak self] rows in
             if Marks.on, let text = Marks.pending {
                 let echoed = rows.contains { if case let .message(m) = $0 { m.plainText == text } else { false } }
@@ -39,7 +53,11 @@ final class RoomModel {
             }
         }
         do {
-            timeline = try await morpheus.openRoom(roomId: roomId, listener: bridge)
+            if let thread {
+                timeline = try await morpheus.openThread(roomId: roomId, rootEventId: thread, listener: bridge)
+            } else {
+                timeline = try await morpheus.openRoom(roomId: roomId, listener: bridge)
+            }
             try? await timeline?.markRead()
         } catch {
             failed = "\(error)"
@@ -155,9 +173,12 @@ struct RoomView: View {
     @State private var newVisible = false
     @State private var menuMessage: MessageItem?
     @State private var composerHeight: CGFloat = 60
+    @Environment(\.openRoute) private var openRoute
     @FocusState private var composing: Bool
     let roomId: String
     let title: String
+    /// Set when this is a thread: the event the replies hang from.
+    var thread: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -257,6 +278,7 @@ struct RoomView: View {
             MenuSheet(title: "Message", load: { try await model.morpheus.messageMenuRows(roomId: roomId, message: message) }) { outcome in
                 switch outcome {
                 case .reply: actions.reply(message)
+                case .thread: actions.thread(message)
                 case .edit: actions.edit(message)
                 case .delete: if let id = message.eventId { actions.delete(id) }
                 case let .react(key): if let id = message.eventId { actions.react(id, key) }
@@ -273,9 +295,11 @@ struct RoomView: View {
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { data in Task { await room.sendGallery([GalleryFile(name: "photo.jpg", mime: "image/jpeg", bytes: data)]) } }.ignoresSafeArea()
         }
+        .onAppear { if draft.isEmpty { draft = UserDefaults.standard.string(forKey: draftKey) ?? "" } }
         .task {
-            await room.open(model.morpheus, roomId: roomId)
+            await room.open(model.morpheus, roomId: roomId, thread: thread)
             await room.watchTyping()
+            await room.loadPeople()
         }
         .sensoryFeedback(.success, trigger: sentCount)
     }
@@ -318,7 +342,10 @@ struct RoomView: View {
             },
             delete: { id in Task { await room.delete(id) } },
             react: { id, key in Task { await room.react(id, key) } },
-            more: { menuMessage = $0 }
+            more: { menuMessage = $0 },
+            thread: { message in if let id = message.eventId { openRoute(.thread(roomId: roomId, root: id, name: title)) } },
+            reader: { room.people[$0] },
+            preview: { await room.preview($0) }
         )
     }
 
@@ -388,6 +415,7 @@ struct RoomView: View {
                     .focused($composing)
                     .onChange(of: draft) { _, now in
                         Marks.mark("the draft has \(now.count) characters")
+                        UserDefaults.standard.set(now, forKey: draftKey)
                         room.typingChanged(empty: now.isEmpty)
                     }
                     .padding(.vertical, 10)
@@ -426,6 +454,9 @@ struct RoomView: View {
             suggestions = draft.isEmpty ? [] : await room.suggestions(for: draft)
         }
     }
+
+    /// A draft is kept for each room (and thread) until it is sent.
+    private var draftKey: String { "draft-\(roomId)-\(thread ?? "")" }
 
     private var hasUnread: Bool { room.rows.contains { if case .new = $0 { true } else { false } } }
 
@@ -475,6 +506,7 @@ struct RoomView: View {
         Marks.mark("send tapped: the draft has \(text.count) characters, mode \(mode)")
         guard !text.isEmpty else { return }
         draft = ""
+        UserDefaults.standard.removeObject(forKey: draftKey)
         sentCount += 1
         followLast = true
         let current = mode
@@ -498,6 +530,9 @@ struct MessageActions {
     var delete: (String) -> Void
     var react: (String, String) -> Void
     var more: (MessageItem) -> Void = { _ in }
+    var thread: (MessageItem) -> Void = { _ in }
+    var reader: (String) -> MemberItem? = { _ in nil }
+    var preview: (String) async -> PreviewCard? = { _ in nil }
 }
 
 extension MessageItem {
@@ -546,7 +581,9 @@ struct MessageView: View {
                 header
                 replyQuote
                 content
+                linkPreview
                 reactions
+                threadChip
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -559,11 +596,8 @@ struct MessageView: View {
             if !message.readBy.isEmpty {
                 HStack(spacing: -4) {
                     ForEach(Array(message.readBy.prefix(3)), id: \.self) { user in
-                        Text(String((user.dropFirst().first ?? "?")).uppercased())
-                            .font(.system(size: 8, weight: .bold))
-                            .frame(width: 14, height: 14)
-                            .foregroundStyle(model.theme.onAccentSolid)
-                            .background(model.theme.accentSolid, in: Circle())
+                        let member = actions.reader(user)
+                        Avatar(name: member?.name ?? String(user.dropFirst()), media: member?.avatar, size: 16)
                             .overlay(Circle().strokeBorder(model.theme.surface, lineWidth: 1))
                     }
                 }
@@ -638,6 +672,7 @@ struct MessageView: View {
             } else {
                 Text(shown)
                     .foregroundStyle(faint ? model.theme.muted : model.theme.text)
+                    .textSelection(.enabled)
                     .italic(isEmote)
                 // The instant local echo is greyed until the server has it (#397).
                 .opacity(message.sending ? 0.5 : 1)
@@ -860,4 +895,90 @@ struct EmojiSheet: View {
 
 extension MessageItem: Identifiable {
     public var id: String { key }
+}
+
+extension MessageView {
+    /// The chip under a message with replies: it opens the thread as a page of its own.
+    @ViewBuilder
+    var threadChip: some View {
+        if let thread = message.thread {
+            Button { actions.thread(message) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "bubble.left.and.bubble.right").font(.footnote)
+                    Text(thread.count).font(.footnote.bold())
+                    if let latest = thread.latest { Text(latest).font(.footnote).foregroundStyle(model.theme.muted).lineLimit(1) }
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(model.theme.muted)
+                }
+                .padding(.horizontal, 10).frame(minHeight: 44)
+                .foregroundStyle(model.theme.accent)
+            }
+            .accessibilityIdentifier("thread-chip")
+        }
+    }
+
+    /// A link's card at a fixed height (a skeleton, then the card), so it never changes the row under what is being read.
+    @ViewBuilder
+    var linkPreview: some View {
+        if let url = message.previewUrl, case .text = message.body {
+            LinkCard(url: url, load: actions.preview)
+        }
+    }
+}
+
+struct LinkCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    let url: String
+    let load: (String) async -> PreviewCard?
+    @State private var card: PreviewCard?
+    @State private var done = false
+
+    static let height: CGFloat = 72
+
+    var body: some View {
+        Button { if let link = URL(string: url) { openURL(link) } } label: {
+            HStack(spacing: 10) {
+                Group {
+                    if let image = card?.image { MediaThumb(media: image) } else {
+                        Image(systemName: "link").foregroundStyle(model.theme.muted)
+                    }
+                }
+                .frame(width: Self.height - 16, height: Self.height - 16)
+                .background(model.theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(card?.site ?? URL(string: url)?.host ?? url).font(.caption).foregroundStyle(model.theme.muted).lineLimit(1)
+                    Text(card?.title ?? (done ? url : " ")).font(.subheadline.bold()).foregroundStyle(model.theme.text).lineLimit(1)
+                    Text(card?.description ?? " ").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .frame(maxWidth: 360, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+            .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .redacted(reason: done ? [] : .placeholder)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Link \(card?.title ?? url)")
+        .accessibilityIdentifier("link-preview")
+        .task(id: url) {
+            card = await load(url)
+            done = true
+        }
+    }
+}
+
+/// A small picture from the core, cropped to fill.
+struct MediaThumb: View {
+    let media: MediaHandle
+    @State private var image: UIImage?
+
+    var body: some View {
+        Group {
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else { Color.clear }
+        }
+        .task(id: media.key()) {
+            if let data = await media.thumbnail(width: 240, height: 240) { image = UIImage(data: data) }
+        }
+    }
 }

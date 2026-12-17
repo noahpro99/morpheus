@@ -49,6 +49,7 @@ struct RichText: View {
     @ViewBuilder
     private func text(_ line: RichLine, last: Bool) -> some View {
         let shown = Text(attributed(line, last: last))
+            .textSelection(.enabled)
             .foregroundStyle(faint ? model.theme.muted : model.theme.text)
             .italic(italic)
             .accessibilityValue(sending ? "sending" : "sent")
