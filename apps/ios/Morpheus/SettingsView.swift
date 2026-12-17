@@ -20,6 +20,7 @@ struct SettingsSheet: View {
                     .accessibilityIdentifier("sign-out")
                 }
                 .listRowBackground(model.theme.raised)
+                AccountsSection()
                 Section {
                     // Bottom-first: the core lists the pages from the lowest row up, so the list is drawn reversed.
                     ForEach(Array(settingsGroups().filter { $0.key != "Account" }.reversed()), id: \.key) { group in
@@ -202,5 +203,41 @@ private struct AccountPage: View {
 
     private func row(_ title: String, _ value: String) -> some View {
         LabeledContent(title) { Text(value).foregroundStyle(model.theme.muted).textSelection(.enabled) }
+    }
+}
+
+/// The saved accounts: tap one to switch to it, or add another beside this one.
+struct AccountsSection: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var accounts: [AccountItem] = []
+
+    var body: some View {
+        Section("Accounts") {
+            ForEach(accounts, id: \.key) { account in
+                Button {
+                    guard !account.active else { return }
+                    Haptics.selection()
+                    dismiss()
+                    Task { await model.switchTo(account: account.key) }
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(account.userId).foregroundStyle(model.theme.text)
+                            Text(account.homeserver).font(.footnote).foregroundStyle(model.theme.muted)
+                        }
+                        Spacer()
+                        if account.active { Image(systemName: "checkmark").foregroundStyle(model.theme.accent).accessibilityLabel("Signed in") }
+                    }
+                }
+            }
+            Button {
+                dismiss()
+                model.addingAccount = true
+            } label: { Label("Add account", systemImage: "person.badge.plus") }
+            .accessibilityIdentifier("add-account")
+        }
+        .listRowBackground(model.theme.raised)
+        .task { accounts = (try? await model.morpheus.savedAccounts()) ?? [] }
     }
 }

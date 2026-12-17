@@ -18,6 +18,8 @@ final class AppModel {
     private(set) var morpheus: Morpheus!
     private var dark = false
     var themeChosen = false
+    /// Signing in another account beside this one (the sign-in screen over the lists).
+    var addingAccount = false
     let defaultHomeserver: String
     private var sidebarTask: TaskHandle?
     private var syncTask: TaskHandle?
@@ -64,7 +66,13 @@ final class AppModel {
         signingIn = true
         error = nil
         do {
-            signedIn(try await morpheus.login(homeserver: homeserver, username: username, password: password))
+            let account = try await morpheus.login(homeserver: homeserver, username: username, password: password)
+            if addingAccount {
+                sidebarTask?.cancel()
+                sidebar = nil
+                addingAccount = false
+            }
+            signedIn(account)
         } catch {
             self.error = "\(error)"
         }
@@ -91,7 +99,7 @@ final class AppModel {
         }
     }
 
-    private func signedIn(_: Account) {
+    func signedIn(_: Account) {
         phase = .signedIn
         Task {
             let bridge = SidebarBridge { [weak self] sidebar in
@@ -163,5 +171,35 @@ extension AppModel {
     func choose(theme key: String) {
         themeChosen = true
         if let look = try? morpheus.setTheme(key: key) { theme = Theme(look.palette) }
+    }
+}
+
+extension AppModel {
+    /// The invitations to rooms, servers and chats.
+    var invites: [InviteItem] { sidebar?.invites ?? [] }
+
+    func accept(invite: InviteItem) async { try? await morpheus.acceptInvite(roomIdOf: invite.id) }
+    func decline(invite: InviteItem) async { try? await morpheus.declineInvite(roomIdOf: invite.id) }
+
+    /// Another saved account becomes the signed-in one: the lists are watched again for it.
+    func switchTo(account key: String) async {
+        guard let account = try? await morpheus.switchAccount(key: key) else { return }
+        sidebarTask?.cancel()
+        sidebar = nil
+        signedIn(account)
+    }
+
+    /// What the screen does after a menu item ran in the core (the rest was done there). Returns text for an alert, if the item has one.
+    func handle(_ outcome: MenuOutcome) async -> String? {
+        switch outcome {
+        case let .copy(text): UIPasteboard.general.string = text
+        case let .leave(roomId, _): try? await morpheus.leaveRoom(roomId: roomId)
+        case .signOut: await signOut()
+        case .addAccount: addingAccount = true
+        case let .notYet(label): return "\(label) is not on iPhone yet."
+        case let .page(kind, _, _): return "The \(kind) page is not on iPhone yet."
+        default: break
+        }
+        return nil
     }
 }

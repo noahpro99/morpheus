@@ -18,6 +18,7 @@ struct ListsView: View {
     @State private var selectedServer: String?
     @State private var showSettings = false
     @State private var calling: CallTarget?
+    @State private var menuTarget: CallTarget?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -36,6 +37,10 @@ struct ListsView: View {
         .background(model.theme.surface)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .fullScreenCover(item: $calling) { CallView(roomId: $0.id, title: $0.name) }
+        .sheet(item: $menuTarget) { target in
+            MenuSheet(title: target.name) { try await model.morpheus.roomMenuRows(roomId: target.id) }
+        }
+        .environment(\.showRoomMenu) { menuTarget = $0 }
         .environment(\.startCall) { calling = $0 }
     }
 
@@ -117,6 +122,7 @@ struct ListsView: View {
     private var dmList: some View {
         BottomList {
             // The first room is the lowest.
+            InviteRows(direct: true)
             ForEach(model.directMessages.filter { matches($0.name) }.reversed(), id: \.id) { room in
                 RoomRow(room: room)
             }
@@ -144,6 +150,7 @@ struct ChannelsPane: View {
 
     var body: some View {
         BottomList {
+            InviteRows(direct: false)
             ForEach(Array((scope?.sections ?? []).enumerated().reversed()), id: \.offset) { _, section in
                 if let title = section.title {
                     Text(title).font(.footnote.bold()).foregroundStyle(model.theme.muted)
@@ -199,7 +206,15 @@ private struct StartCallKey: EnvironmentKey {
     static let defaultValue: (CallTarget) -> Void = { _ in }
 }
 
+private struct RoomMenuKey: EnvironmentKey {
+    static let defaultValue: (CallTarget) -> Void = { _ in }
+}
+
 extension EnvironmentValues {
+    var showRoomMenu: (CallTarget) -> Void {
+        get { self[RoomMenuKey.self] }
+        set { self[RoomMenuKey.self] = newValue }
+    }
     var startCall: (CallTarget) -> Void {
         get { self[StartCallKey.self] }
         set { self[StartCallKey.self] = newValue }
@@ -208,6 +223,7 @@ extension EnvironmentValues {
 
 struct RoomRow: View {
     @Environment(\.startCall) private var startCall
+    @Environment(\.showRoomMenu) private var showRoomMenu
     let room: RoomItem
 
     var body: some View {
@@ -223,6 +239,10 @@ struct RoomRow: View {
             }
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+            Haptics.tap()
+            showRoomMenu(CallTarget(id: room.id, name: room.name))
+        })
         .accessibilityIdentifier("room-\(room.name)")
     }
 }
@@ -287,4 +307,38 @@ struct RoomRowContent: View {
     }
 
     private func count(_ n: UInt64) -> String { n > 99 ? "99+" : "\(n)" }
+}
+
+/// Invitations, as rows at the bottom of the list they belong to (the lowest, nearest the thumb): who or what, and Accept and Decline.
+struct InviteRows: View {
+    @Environment(AppModel.self) private var model
+    let direct: Bool
+
+    var body: some View {
+        ForEach(model.invites.filter { $0.isDm == direct }, id: \.id) { invite in
+            HStack(spacing: 12) {
+                Avatar(name: invite.name, media: invite.avatar, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(invite.name).font(.body.bold()).foregroundStyle(model.theme.text).lineLimit(1)
+                    Text(invite.line).font(.footnote).foregroundStyle(model.theme.muted).lineLimit(1)
+                }
+                Spacer(minLength: 4)
+                Button { Haptics.tap(); Task { await model.decline(invite: invite) } } label: {
+                    Image(systemName: "xmark").font(.body.bold()).frame(width: 44, height: 44).contentShape(Circle())
+                }
+                .glass(in: Circle(), interactive: true)
+                .accessibilityLabel("Decline")
+                Button { Haptics.tap(); Task { await model.accept(invite: invite) } } label: {
+                    Image(systemName: "checkmark").font(.body.bold()).frame(width: 44, height: 44)
+                        .foregroundStyle(model.theme.onAccentSolid)
+                        .background(model.theme.accentSolid, in: Circle())
+                }
+                .accessibilityLabel("Accept")
+            }
+            .padding(.horizontal, 4)
+            .frame(minHeight: 64)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("invite-\(invite.name)")
+        }
+    }
 }

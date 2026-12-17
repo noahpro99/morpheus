@@ -253,6 +253,17 @@ struct RoomView: View {
             }
         }
         .sheet(item: $sheet) { RoomSheetView(sheet: $0, roomId: roomId, title: title, timeline: room.timeline) }
+        .sheet(item: $menuMessage) { message in
+            MenuSheet(title: "Message", load: { try await model.morpheus.messageMenuRows(roomId: roomId, message: message) }) { outcome in
+                switch outcome {
+                case .reply: actions.reply(message)
+                case .edit: actions.edit(message)
+                case .delete: if let id = message.eventId { actions.delete(id) }
+                case let .react(key): if let id = message.eventId { actions.react(id, key) }
+                default: break
+                }
+            }
+        }
         .sheet(isPresented: $showEmoji) { EmojiSheet { draft += $0 } }
         .photosPicker(isPresented: $showPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
         .onChange(of: photos) { _, items in if !items.isEmpty { Task { await attach(items) } } }
@@ -306,7 +317,8 @@ struct RoomView: View {
                 composing = true
             },
             delete: { id in Task { await room.delete(id) } },
-            react: { id, key in Task { await room.react(id, key) } }
+            react: { id, key in Task { await room.react(id, key) } },
+            more: { menuMessage = $0 }
         )
     }
 
@@ -485,6 +497,7 @@ struct MessageActions {
     var edit: (MessageItem) -> Void
     var delete: (String) -> Void
     var react: (String, String) -> Void
+    var more: (MessageItem) -> Void = { _ in }
 }
 
 extension MessageItem {
@@ -672,6 +685,7 @@ struct MessageView: View {
             if message.canDelete {
                 Button(role: .destructive) { actions.delete(id) } label: { Label("Delete", systemImage: "trash") }
             }
+            Button { actions.more(message) } label: { Label("More\u{2026}", systemImage: "ellipsis") }
         }
     }
 }
@@ -834,4 +848,8 @@ struct EmojiSheet: View {
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("emoji-sheet")
     }
+}
+
+extension MessageItem: Identifiable {
+    public var id: String { key }
 }

@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SignInView: View {
     @Environment(AppModel.self) private var model
+    /// Set when this is a second account added beside the signed-in one: a way back.
+    var onCancel: (() -> Void)?
     @State private var homeserver = ""
     @State private var username = ""
     @State private var password = ""
@@ -57,6 +59,9 @@ struct SignInView: View {
         }
         .defaultScrollAnchor(.bottom)
         .scrollBounceBehavior(.basedOnSize)
+        .overlay(alignment: .topTrailing) {
+            if let onCancel { Button("Cancel", action: onCancel).padding().accessibilityIdentifier("sign-in-cancel") }
+        }
         .onAppear { if homeserver.isEmpty { homeserver = model.defaultHomeserver } }
     }
 

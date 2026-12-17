@@ -25,6 +25,9 @@ struct RootView: View {
                 SignInView()
             case .signedIn:
                 ListsView()
+                    .fullScreenCover(isPresented: Bindable(model).addingAccount) {
+                        SignInView(onCancel: { model.addingAccount = false })
+                    }
             }
         }
         .background(model.theme.background)
