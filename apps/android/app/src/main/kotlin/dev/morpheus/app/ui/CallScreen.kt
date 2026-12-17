@@ -557,6 +557,9 @@ private fun CallControls(
     val sharing = snapshot.people.any { it.me && it.screen }
     val width = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
     val reserved = 8.dp * 2 + 8.dp + HangUpWidth + 8.dp // the row's padding, the gap, the pill, the group's own padding
+    // Every control is drawn from the call screen's first frame, in the place it keeps (#945): the ones that cannot work yet (the call is still
+    // connecting) are greyed out, never missing, so nothing appears or shifts when the call connects.
+    val usable = snapshot.phase == CallPhase.CONNECTED
     var dockShare = snapshot.canShareScreen
     var dockCamera = snapshot.canSendVideo
     fun segments() = 3 + (if (dockShare) 1 else 0) + (if (dockCamera) 1 else 0) // mute, deafen, speaker
@@ -576,9 +579,9 @@ private fun CallControls(
             ConnectedGroup(Modifier.weight(1f)) {
                 ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted, Modifier.weight(1f)) { calls.toggleMute() }
                 ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened, Modifier.weight(1f)) { calls.toggleDeafen() }
-                if (dockCamera) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera, Modifier.weight(1f)) { calls.toggleCamera() }
-                if (dockShare) ControlSegment(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", sharing, Modifier.weight(1f)) { calls.toggleScreenShare() }
-                ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, Modifier.weight(1f), openOutput)
+                if (dockCamera) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera, Modifier.weight(1f), enabled = usable) { calls.toggleCamera() }
+                if (dockShare) ControlSegment(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", sharing, Modifier.weight(1f), enabled = usable) { calls.toggleScreenShare() }
+                ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, Modifier.weight(1f), onClick = openOutput)
             }
             HangUpPill(Modifier.width(HangUpWidth)) { calls.hangUp() }
         }
@@ -605,11 +608,10 @@ private fun CallControls(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LargeAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", { collapse(); onChat() }, Modifier.weight(1f))
-                if (snapshot.phase == CallPhase.CONNECTED) {
-                    LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", { collapse(); openInvite() }, Modifier.weight(1f))
-                }
+                // Call settings, Invite, Open chat from the left: the one most often wanted mid-call, the chat, is under the right thumb (#945).
                 LargeAction(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", { collapse(); openSettings() }, Modifier.weight(1f))
+                LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", { collapse(); openInvite() }, Modifier.weight(1f), enabled = usable)
+                LargeAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", { collapse(); onChat() }, Modifier.weight(1f))
             }
             if (snapshot.canSendVideo || snapshot.canShareScreen) {
                 Row(
@@ -618,8 +620,8 @@ private fun CallControls(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // A narrow window moves them here from the bar (#899); on a wide one they are in the peek already.
-                    if (snapshot.canSendVideo && !dockCamera) LargeAction(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", { collapse(); calls.toggleCamera() }, Modifier.weight(1f))
-                    if (snapshot.canShareScreen && !dockShare) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", { collapse(); calls.toggleScreenShare() }, Modifier.weight(1f))
+                    if (snapshot.canSendVideo && !dockCamera) LargeAction(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", { collapse(); calls.toggleCamera() }, Modifier.weight(1f), enabled = usable)
+                    if (snapshot.canShareScreen && !dockShare) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", { collapse(); calls.toggleScreenShare() }, Modifier.weight(1f), enabled = usable)
                 }
             }
             if (snapshot.camera && calls.canFlipCamera) {
@@ -666,17 +668,19 @@ private fun ConnectedGroup(modifier: Modifier = Modifier, content: @Composable a
  * (a pill at rest, tightening under the finger and springing back) like the notification-shade action buttons.
  */
 @Composable
-private fun ControlSegment(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun ControlSegment(@androidx.annotation.DrawableRes icon: Int, description: String, tag: String, on: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by press.collectIsPressedAsState()
     val corner by androidx.compose.animation.core.animateDpAsState(if (pressed) Radius.md else if (on) Radius.lg else Radius.pill, SegmentMorph, label = "segment")
     androidx.compose.material3.FilledIconToggleButton(
         on, { onClick() },
         modifier.height(48.dp).semantics { contentDescription = description }.testTag(tag),
+        enabled = enabled,
         interactionSource = press,
         shape = RoundedCornerShape(corner),
         colors = androidx.compose.material3.IconButtonDefaults.filledIconToggleButtonColors(
             containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = Color.Transparent,
             checkedContainerColor = MaterialTheme.colorScheme.primary, checkedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
     ) { GlyphIcon(icon) }
@@ -705,10 +709,11 @@ private fun HangUpPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
 
 /** A large action in the More sheet (#900): a Material 3 filled tonal pill with its icon over its label. */
 @Composable
-private fun LargeAction(@androidx.annotation.DrawableRes icon: Int, label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun LargeAction(@androidx.annotation.DrawableRes icon: Int, label: String, tag: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     androidx.compose.material3.FilledTonalButton(
         onClick,
         modifier.height(80.dp).semantics { contentDescription = label }.testTag(tag),
+        enabled = enabled,
         shape = RoundedCornerShape(Radius.pill),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 12.dp),
     ) {

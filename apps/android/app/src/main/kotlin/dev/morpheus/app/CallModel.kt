@@ -133,7 +133,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         val initialPeople = if (ownUserId.isNotEmpty()) {
             listOf(uniffi.morpheus_ffi.CallPerson(ownUserId, ownName, ownAvatar, true, false, false, false, false, false, false, true))
         } else emptyList()
-        _snapshot.value = CallSnapshot(roomId, roomName, CallPhase.JOINING, null, false, false, false, false, false, initialPeople, initialCards, 0u, null)
+        _snapshot.value = CallSnapshot(roomId, roomName, CallPhase.JOINING, null, false, false, false, uniffi.morpheus_ffi.callCanSendVideo(), uniffi.morpheus_ffi.callCanShareScreen(), initialPeople, initialCards, 0u, null)
         _open.value = true
         AppState.screen = "call"
         scope.launch {
@@ -174,7 +174,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     }
 
     private fun failure(roomId: String, roomName: String, why: String) = CallSnapshot(
-        roomId, roomName, CallPhase.FAILED, why, false, false, false, false, false, emptyList(), emptyList(), 0u, null,
+        roomId, roomName, CallPhase.FAILED, why, false, false, false, uniffi.morpheus_ffi.callCanSendVideo(), uniffi.morpheus_ffi.callCanShareScreen(), emptyList(), emptyList(), 0u, null,
     )
 
     private fun changed(snapshot: CallSnapshot) {

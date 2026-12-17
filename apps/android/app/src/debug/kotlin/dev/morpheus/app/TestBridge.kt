@@ -742,6 +742,9 @@ class TestBridge(private val app: Application) {
                 "chat-page" -> "chat"
                 "dms-pane" -> "dms"
                 "servers-pane" -> "servers"
+                // The call screen and its control sheet (#945): sampled every frame from the tap that joins.
+                "call-screen" -> "call"
+                "call-dock" -> "call"
                 else -> pane
             }
             if (inside != null) paneOf[node] = inside

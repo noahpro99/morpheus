@@ -141,6 +141,18 @@ pub fn call_use_test_tone() {
     morpheus_call::use_test_tone();
 }
 
+/// Whether this device can send video / share its screen in a call: what the call screen draws its camera and share buttons for
+/// from its first frame, while the call is still connecting (#945).
+#[uniffi::export]
+pub fn call_can_send_video() -> bool {
+    morpheus_call::can_send_video()
+}
+
+#[uniffi::export]
+pub fn call_can_share_screen() -> bool {
+    morpheus_call::can_share_screen()
+}
+
 /// Who a room's call lists now, and what they have on: for the channel list.
 #[derive(uniffi::Record)]
 pub struct CallListing {
