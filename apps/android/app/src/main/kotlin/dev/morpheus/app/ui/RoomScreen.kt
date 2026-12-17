@@ -108,6 +108,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.alpha
@@ -317,7 +318,12 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // first layout has measured both — or, on the frame before that, where it rested the last time this room was drawn
             // (#908). A chat composed again (a peek after a tap, a swipe back in) is drawn from its first frame with its
             // timeline already at rest, so nothing in the pane moves as the pane comes in.
-            val topAbove = if (barsOpen && pillTop > 0f) pillTop - barRoomPx else pillTop
+            // The typing line has a line of its own above the composer while someone types, and the timeline follows up by it, so the
+            // line never covers a message (#941); scrolled up, the room it takes comes off the bottom without moving a row (#766).
+            var typingHeight by remember { mutableFloatStateOf(0f) }
+            val typingNow = typingLine != null
+            val typingRoomPx = if (!typingNow) 0f else if (typingHeight > 0f) typingHeight else with(roomDensity) { 28.dp.toPx() }
+            val topAbove = (if (barsOpen && pillTop > 0f) pillTop - barRoomPx else pillTop).let { if (it > 0f) it - typingRoomPx else it }
             val gapPx = if (roomBottom > 0f && topAbove > 0f) roomBottom - topAbove else 0f
             val restPx = if (roomBottom > 0f && gapPx > 0f) gapPx else ComposerRest.of(room.id)
             // #908: the room's composer and its own bottom edge are measured now (its first layout set both), so where the
@@ -409,18 +415,17 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 val top = blockTop - dockTop - Space.sm.toPx()
                 drawRect(page, androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, size.height - top))
             }.padding(bottom = inner.calculateBottomPadding())) {
-            // The typing line takes no room of its own (#941: a reserved line stacked on the 8 dp above the field made the gap far
-            // too big): it is laid out one pixel high (a node with no size has no place on screen for the tests to read) and drawn
-            // just above the background's top edge, on a small pill of its own, so its appearing or going moves nothing, and nobody
-            // typing leaves exactly the 8 dp (#913).
+            // The typing line takes a line of its own at the top of the composer block, inside the background, and the timeline rests
+            // above it (#941: it was drawn over the newest message). With nobody typing the slot is one pixel high (a node with no
+            // size has no place on screen for the tests to read) and the padding above the field stays the 8 dp of #913.
             Box(Modifier.fillMaxWidth().testTag("typing-slot").layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
-                layout(placeable.width, 1) { placeable.place(0, -placeable.height - Space.sm.roundToPx()) }
-            }) {
+                layout(placeable.width, maxOf(placeable.height, 1)) { placeable.place(0, 0) }
+            }.onSizeChanged { if (typingNow) typingHeight = it.height.toFloat() }) {
                 val typing = typingLine
                 if (typing != null) {
                     Surface(
-                        Modifier.padding(horizontal = 16.dp),
+                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                         shape = androidx.compose.foundation.shape.CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
