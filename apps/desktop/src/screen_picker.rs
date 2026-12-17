@@ -67,13 +67,16 @@ struct Thumb {
     seq: u64,
 }
 
+/// The source shared last (its key) in this run: the next picker opens with it selected (#762), when it is still there.
+static LAST_SHARED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 pub struct ScreenPicker {
     provider: Arc<dyn ScreenSourceProvider>,
     sources: Vec<ScreenSource>,
     /// Whether the first list has come.
     listed: bool,
     thumbs: HashMap<String, Thumb>,
-    /// The card the keys act on (its source key): the first when it opens, then moved by the arrows (#762).
+    /// The card the keys act on (its source key): the source shared last, else the first, when it opens, then moved by the arrows (#762).
     selected: Option<String>,
     quality: ScreenQuality,
     focus: FocusHandle,
@@ -94,7 +97,7 @@ impl ScreenPicker {
             sources: Vec::new(),
             listed: false,
             thumbs: HashMap::new(),
-            selected: None,
+            selected: LAST_SHARED.lock().ok().and_then(|last| last.clone()),
             quality,
             focus: cx.focus_handle(),
             take_focus: true,
@@ -200,6 +203,9 @@ impl ScreenPicker {
 
     /// One click on a source shares it, at the settings below.
     fn share(&mut self, source: ScreenSource, cx: &mut Context<Self>) {
+        if let Ok(mut last) = LAST_SHARED.lock() {
+            *last = Some(source.key());
+        }
         cx.emit(Picked::Share(source, self.quality));
     }
 
