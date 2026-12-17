@@ -109,3 +109,5 @@ pub use verification::{
 pub use eyeball_im::VectorDiff;
 pub use imbl::Vector;
 pub use matrix_sdk::ruma::{OwnedDeviceId, OwnedEventId, OwnedRoomId, OwnedRoomOrAliasId, OwnedUserId, RoomId, TransactionId, UserId};
+
+// (Touched to measure the Nix dependency cache, #940: a change of code only.)
