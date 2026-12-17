@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +56,7 @@ import uniffi.morpheus_ffi.CallCard
 import uniffi.morpheus_ffi.CallPhase
 import uniffi.morpheus_ffi.CallSnapshot
 import uniffi.morpheus_ffi.CardKind
+import uniffi.morpheus_ffi.floatThrowTarget
 
 /**
  * The video of the call that is being looked at (#529): a shared screen that is watched, else someone else's camera that is not hidden.
@@ -166,6 +168,8 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
     }
     val position = remember { Animatable(target, Offset.VectorConverter) }
     var dragging by remember { mutableStateOf(false) }
+    // The speed it was let go with (#817): the spring that settles it starts from it, once.
+    var thrown by remember { mutableStateOf(Offset.Zero) }
     // A window just made is put where it rests at once; it springs only when it moves from there (it used to spring in from the corner, so it was not
     // under the finger that tapped where it rests, #632).
     var placed by remember { mutableStateOf(false) }
@@ -177,7 +181,11 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
         if (!placed) {
             position.snapTo(target)
             placed = true
-        } else position.animateTo(target, spring(stiffness = 600f))
+        } else {
+            val speed = thrown
+            thrown = Offset.Zero
+            position.animateTo(target, spring(stiffness = 600f), initialVelocity = speed)
+        }
     }
     Box(modifier.fillMaxSize().onGloballyPositioned { area = it.size; origin = it.positionInWindow() }) {
         // Not drawn until the area is measured, its height too: placed with a height of 0 the window sat at the top and glided down (#632).
@@ -200,12 +208,23 @@ fun BoxScope.FloatingCall(calls: CallModel, snapshot: CallSnapshot, modifier: Mo
                 .clip(RoundedCornerShape(Radius.lg))
                 .pointerInput(Unit) { detectTapGestures(onTap = { dev.morpheus.app.AppState.floatTaps++; calls.reopen() }) }
                 .pointerInput(area, origin, avoid) {
+                    // The drag's speed over its last ~100 ms (#817): positions are summed from the deltas, since the window moves under the finger.
+                    val tracker = VelocityTracker()
+                    var travelled = Offset.Zero
                     detectDragGestures(
-                        onDragStart = { dragging = true },
-                        onDrag = { change, delta -> change.consume(); scope.launch { position.snapTo(position.value + delta) } },
+                        onDragStart = { dragging = true; tracker.resetTracking(); travelled = Offset.Zero },
+                        onDrag = { change, delta ->
+                            change.consume()
+                            travelled += delta
+                            tracker.addPosition(change.uptimeMillis, travelled)
+                            scope.launch { position.snapTo(position.value + delta) }
+                        },
                         onDragEnd = {
+                            val v = tracker.calculateVelocity()
+                            val end = floatThrowTarget(position.value.x, position.value.y, size, v.x, v.y, width, area.height.toFloat(), top, bottom, margin)
+                            thrown = Offset(v.x, v.y)
+                            calls.setFloatSpot(FloatSpot(end.right, if (area.height > 0) end.top / area.height else 0f))
                             dragging = false
-                            calls.setFloatSpot(spotOf(position.value.x, position.value.y, width, area.height.toFloat(), size))
                         },
                         onDragCancel = { dragging = false },
                     )

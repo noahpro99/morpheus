@@ -50,6 +50,7 @@ mod room_pages;
 mod room_settings;
 mod security;
 mod settings;
+mod float;
 mod shapes;
 mod theme_picker;
 mod theme_row;

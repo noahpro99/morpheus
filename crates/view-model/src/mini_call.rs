@@ -195,6 +195,97 @@ impl Default for MiniPlace {
     }
 }
 
+/// How long, in seconds, a thrown window keeps its speed: its release speed
+/// (px/s) times this is how far it carries on, as if it slid with friction.
+pub const THROW_DECAY_S: f32 = 0.25;
+
+/// Where a thrown floating window comes to rest.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Throw {
+    /// The side edge it settles against.
+    pub right: bool,
+    /// Its top-left corner there.
+    pub left: f32,
+    pub top: f32,
+}
+
+/// Where a floating window of `size` (width, height), let go with its top-left
+/// at (`left`, `top`) and moving `velocity` px/s (measured over the last
+/// ~100 ms of the drag), settles in an `area` (width, height) whose usable
+/// rows run from `min_top` down to `max_bottom` (clear of the bars): the end
+/// of the path it would slide (position + velocity * [`THROW_DECAY_S`]),
+/// then the nearer side edge (`margin` in), its height kept inside. With no
+/// velocity this is the nearest side where it was dropped.
+pub fn throw_target(
+    left: f32,
+    top: f32,
+    size: (f32, f32),
+    velocity: (f32, f32),
+    area: (f32, f32),
+    (min_top, max_bottom): (f32, f32),
+    margin: f32,
+) -> Throw {
+    let finite = |v: f32| if v.is_finite() { v } else { 0.0 };
+    let end_left = left + finite(velocity.0) * THROW_DECAY_S;
+    let end_top = top + finite(velocity.1) * THROW_DECAY_S;
+    let right = end_left + size.0 / 2.0 >= area.0 / 2.0;
+    let lowest = (max_bottom - size.1 - margin).max(min_top);
+    Throw {
+        right,
+        left: if right {
+            (area.0 - size.0 - margin).max(0.0)
+        } else {
+            margin
+        },
+        top: end_top.clamp(min_top, lowest),
+    }
+}
+
+/// A pointer's speed while it drags the window, from its moves: each move
+/// pulls the speed towards the one it shows (a time constant of ~40 ms, so
+/// about the last 100 ms count); a pointer that rested before it let go has no
+/// speed. Kept by the desktop app and fed the time, so it is testable.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Flick {
+    last: Option<(f32, f32, u64)>,
+    velocity: Option<(f32, f32)>,
+}
+
+/// How long a pointer may rest before letting go and still have its speed.
+const FLICK_REST_MS: u64 = 100;
+
+impl Flick {
+    /// The pointer is at (`x`, `y`) at `now_ms`.
+    pub fn sample(&mut self, x: f32, y: f32, now_ms: u64) {
+        if let Some((px, py, pt)) = self.last {
+            let dt = now_ms.saturating_sub(pt);
+            if dt > 0 {
+                let secs = dt as f32 / 1000.0;
+                let now = ((x - px) / secs, (y - py) / secs);
+                // The first move shows the speed as it is; the rest pull it along.
+                self.velocity = Some(match self.velocity {
+                    None => now,
+                    Some(v) => {
+                        let alpha = 1.0 - (-secs / 0.04).exp();
+                        (v.0 + (now.0 - v.0) * alpha, v.1 + (now.1 - v.1) * alpha)
+                    }
+                });
+            }
+        }
+        self.last = Some((x, y, now_ms));
+    }
+
+    /// Its speed (px/s) on letting go at `now_ms`.
+    pub fn velocity(&self, now_ms: u64) -> (f32, f32) {
+        match self.last {
+            Some((_, _, t)) if now_ms.saturating_sub(t) <= FLICK_REST_MS => {
+                self.velocity.unwrap_or((0.0, 0.0))
+            }
+            _ => (0.0, 0.0),
+        }
+    }
+}
+
 /// The widest the window may be in an app window `window_w` wide: never
 /// more than half of it (nor less than the narrowest).
 fn widest(window_w: f32) -> f32 {
@@ -235,6 +326,26 @@ impl MiniPlace {
             side,
             width: w,
             top,
+        }
+    }
+
+    /// Let go after a drag with its top-left at `left`, `top` moving
+    /// `velocity` px/s: thrown, it settles where [`throw_target`] says.
+    pub fn thrown(&self, left: f32, top: f32, velocity: (f32, f32), window: (f32, f32)) -> Self {
+        let (_, _, w, h) = self.bounds(window);
+        let t = throw_target(
+            left,
+            top,
+            (w, h),
+            velocity,
+            window,
+            (MINI_MARGIN, window.1),
+            MINI_MARGIN,
+        );
+        Self {
+            side: if t.right { Side::Right } else { Side::Left },
+            width: w,
+            top: t.top,
         }
     }
 
@@ -293,6 +404,82 @@ impl MiniPlace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const AREA: (f32, f32) = (1000.0, 2000.0);
+    const SIZE: (f32, f32) = (300.0, 300.0);
+
+    fn thrown(left: f32, top: f32, v: (f32, f32)) -> Throw {
+        throw_target(left, top, SIZE, v, AREA, (150.0, 1900.0), 36.0)
+    }
+
+    #[test]
+    fn a_fast_flick_right_from_the_left_side_ends_on_the_right() {
+        let t = thrown(36.0, 800.0, (3000.0, 0.0));
+        assert!(t.right);
+        assert_eq!(t.left, 1000.0 - 300.0 - 36.0);
+        assert_eq!(t.top, 800.0);
+    }
+
+    #[test]
+    fn a_slow_release_ends_at_the_nearest_side() {
+        let t = thrown(500.0, 800.0, (40.0, 0.0));
+        assert!(t.right, "centre at 650 is on the right");
+        let t = thrown(300.0, 800.0, (-40.0, 10.0));
+        assert!(!t.right);
+        assert_eq!(t.left, 36.0);
+        let t = thrown(300.0, 800.0, (0.0, 0.0));
+        assert!(!t.right, "no speed: where it was dropped");
+    }
+
+    #[test]
+    fn a_diagonal_flick_reaches_the_matching_corner() {
+        let down_right = thrown(36.0, 400.0, (3000.0, 9000.0));
+        assert!(down_right.right);
+        assert_eq!(down_right.top, 1900.0 - 300.0 - 36.0);
+        let up_left = thrown(600.0, 1000.0, (-3000.0, -9000.0));
+        assert!(!up_left.right);
+        assert_eq!(up_left.top, 150.0);
+    }
+
+    #[test]
+    fn a_throw_never_ends_outside_the_bounds() {
+        for vx in [-1e6, -5000.0, 0.0, 5000.0, 1e6, f32::NAN, f32::INFINITY] {
+            for vy in [-1e6, -5000.0, 0.0, 5000.0, 1e6, f32::NAN] {
+                let t = thrown(300.0, 900.0, (vx, vy));
+                assert!(t.left >= 0.0 && t.left + SIZE.0 <= AREA.0, "{t:?}");
+                assert!(t.top >= 150.0 && t.top + SIZE.1 <= 1900.0, "{t:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_desktop_window_thrown_snaps_like_a_drop_when_slow() {
+        let window = (1200.0, 800.0);
+        let p = MiniPlace::default();
+        assert_eq!(
+            p.thrown(800.0, 100.0, (0.0, 0.0), window),
+            p.dropped(800.0, 100.0, window)
+        );
+        assert_eq!(p.thrown(16.0, 100.0, (2500.0, 0.0), window).side, Side::Right);
+        assert_eq!(p.thrown(800.0, 100.0, (-2500.0, 0.0), window).side, Side::Left);
+    }
+
+    #[test]
+    fn a_flick_measures_the_speed_of_the_last_moves_and_forgets_a_rest() {
+        let mut f = Flick::default();
+        for i in 0..10u64 {
+            f.sample(i as f32 * 20.0, 0.0, i * 10); // 2000 px/s
+        }
+        let (vx, vy) = f.velocity(90);
+        assert!((vx - 2000.0).abs() < 300.0 && vy.abs() < 1.0, "{vx}");
+        assert_eq!(f.velocity(90 + 500), (0.0, 0.0), "rested before letting go");
+        let mut slow = Flick::default();
+        for i in 0..10u64 {
+            slow.sample(i as f32, 0.0, i * 100); // 10 px/s
+        }
+        assert!(slow.velocity(900).0 < 50.0);
+        assert_eq!(Flick::default().velocity(0), (0.0, 0.0));
+    }
 
     fn user(name: &str) -> OwnedUserId {
         OwnedUserId::try_from(format!("@{name}:x")).expect("user id")

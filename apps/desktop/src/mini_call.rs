@@ -23,7 +23,7 @@ use crate::{
     icons::icon,
     shell::Shell,
     theme,
-    view_model::mini_call::{MiniPlace, Side},
+    view_model::mini_call::{Flick, MiniPlace, Side},
 };
 
 /// The app's title bar, over which the mini window never goes.
@@ -40,6 +40,8 @@ pub enum MiniDrag {
         at: (f32, f32),
         moved: bool,
         start: (f32, f32),
+        /// The pointer's speed, for a throw when it is let go (#817).
+        flick: Flick,
     },
     /// Resizing it from its corner: where the pointer went down, its width then.
     Resize { start: (f32, f32), width: f32 },
@@ -140,14 +142,20 @@ impl Shell {
     fn mini_drag_to(&mut self, at: (f32, f32), window: (f32, f32), cx: &mut Context<Self>) {
         match self.calls.mini_drag {
             Some(MiniDrag::Move {
-                grab, moved, start, ..
+                grab,
+                moved,
+                start,
+                mut flick,
+                ..
             }) => {
                 let far = moved || (at.0 - start.0).abs() + (at.1 - start.1).abs() > 4.0;
+                flick.sample(at.0 - grab.0, at.1 - grab.1, now_ms());
                 self.calls.mini_drag = Some(MiniDrag::Move {
                     grab,
                     at: (at.0 - grab.0, at.1 - grab.1),
                     moved: far,
                     start,
+                    flick,
                 });
                 cx.notify();
             }
@@ -167,9 +175,13 @@ impl Shell {
     fn mini_drop(&mut self, window: (f32, f32), cx: &mut Context<Self>) {
         match self.calls.mini_drag.take() {
             Some(MiniDrag::Move {
-                at, moved: true, ..
+                at,
+                moved: true,
+                flick,
+                ..
             }) => {
-                self.calls.mini_place = self.calls.mini_place.dropped(at.0, at.1, window);
+                let speed = flick.velocity(now_ms());
+                self.calls.mini_place = self.calls.mini_place.thrown(at.0, at.1, speed, window);
             }
             Some(MiniDrag::Resize { .. }) => {}
             _ => return,
@@ -385,6 +397,7 @@ pub fn render(
                     at: (left, top),
                     moved: false,
                     start: at,
+                    flick: Flick::default(),
                 });
                 cx.notify();
             })
@@ -546,5 +559,49 @@ mod widget_tests {
         let bounds = query_bounds(".mini-call").expect("bounds");
         assert!(bounds.x < 40.0, "against the left edge: {bounds:?}");
         assert!(shell.read_with(cx, |s, _| s.calls.mini_drag.is_none()));
+    }
+
+    /// Drags the window `steps` times by `dx`, waiting `pause` between moves,
+    /// then rests `rest` and lets go.
+    fn drag_by(
+        cx: &mut gpui::VisualTestContext,
+        dx: f32,
+        steps: u32,
+        pause: std::time::Duration,
+        rest: std::time::Duration,
+    ) {
+        let from = centre(".mini-call .mini-call-name");
+        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        redraw(cx);
+        let mut at = from;
+        for _ in 0..steps {
+            std::thread::sleep(pause);
+            at = point(at.x + px(dx), at.y);
+            cx.simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
+            redraw(cx);
+        }
+        std::thread::sleep(rest);
+        cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+        redraw(cx);
+    }
+
+    #[gpui::test]
+    fn a_quick_short_flick_throws_it_across_to_the_left_edge(cx: &mut TestAppContext) {
+        let (_shell, cx) = open(cx);
+        let ms = std::time::Duration::from_millis;
+        // 4 x 30 px at once, let go at once: well short of the middle, but fast.
+        drag_by(cx, -30.0, 4, ms(0), ms(0));
+        assert_eq!(query(".mini-call[data-side=\"left\"]").len(), 1, "thrown to the left");
+        let bounds = query_bounds(".mini-call").expect("bounds");
+        assert!(bounds.x < 40.0, "against the left edge: {bounds:?}");
+    }
+
+    #[gpui::test]
+    fn a_slow_short_drag_goes_back_to_the_nearest_edge(cx: &mut TestAppContext) {
+        let (_shell, cx) = open(cx);
+        let ms = std::time::Duration::from_millis;
+        // The same distance slowly and let go after a rest: no speed, the nearest edge (the right).
+        drag_by(cx, -30.0, 4, ms(40), ms(150));
+        assert_eq!(query(".mini-call[data-side=\"right\"]").len(), 1, "back on the right");
     }
 }
