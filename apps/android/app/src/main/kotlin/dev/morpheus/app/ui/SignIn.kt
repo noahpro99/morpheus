@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -80,6 +82,17 @@ fun SignInScreen(model: AppModel) {
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.stopQrSignIn() } }
 
+    // The provider's own picture on the single sign-on button, and each server pill's favicon, when they have one (#818); the glyphs until then.
+    var ssoPicture by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    androidx.compose.runtime.LaunchedEffect(homeserver, flows?.sso) {
+        ssoPicture = null
+        if (flows?.sso == true) ssoPicture = pictureOf { model.morpheus.signInProviderIcon(homeserver.trim()) }
+    }
+    val favicons = remember { androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.graphics.ImageBitmap>() }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        for (server in uniffi.morpheus_ffi.signInServers()) launch { pictureOf { model.morpheus.serverFavicon(server) }?.let { favicons[server] = it } }
+    }
+
     val formScroll = rememberScrollState()
     Column(
         Modifier
@@ -116,7 +129,7 @@ fun SignInScreen(model: AppModel) {
                     { homeserver = uniffi.morpheus_ffi.signInPillClicked(homeserver, server); passwordOpen = false },
                     { Text(server, style = MaterialTheme.typography.labelMedium) },
                     Modifier.testTag("server-pill-$server").semantics { stateDescription = if (picked == index) "selected" else "not selected" },
-                    leadingIcon = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_language, Modifier.testTag("server-pill-icon-$server"), size = 16.dp) },
+                    leadingIcon = { ProviderPicture(favicons[server], dev.morpheus.app.R.drawable.ic_ms_language, "server-pill-icon-$server", 16.dp) },
                 )
             }
         }
@@ -129,7 +142,7 @@ fun SignInScreen(model: AppModel) {
                 shape = RoundedCornerShape(Radius.md),
                 enabled = !signingIn && !shown.ssoLoading,
             ) {
-                GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_key, Modifier.testTag("sign-in-sso-icon"), size = 20.dp)
+                ProviderPicture(ssoPicture, dev.morpheus.app.R.drawable.ic_ms_key, "sign-in-sso-icon", 20.dp)
                 androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
                 Text(t(if (shown.ssoLoading) "Checking sign-in options…" else "Single sign-on"))
             }
@@ -239,4 +252,26 @@ private fun QrSignInSection(model: AppModel, modifier: Modifier = Modifier) {
             Text(t("Scan with a device that is signed in"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** A picture a server or a sign-in provider gave (#818), or the glyph when there is none (or it is not an image). */
+@Composable
+private fun ProviderPicture(picture: androidx.compose.ui.graphics.ImageBitmap?, glyph: Int, tag: String, size: androidx.compose.ui.unit.Dp) {
+    if (picture == null) {
+        GlyphIcon(glyph, Modifier.testTag(tag), size = size)
+    } else {
+        androidx.compose.foundation.Image(
+            picture, null,
+            Modifier.size(size).clip(RoundedCornerShape(Radius.xs)).testTag(tag).semantics { iconName = "picture" },
+        )
+    }
+}
+
+/** The picture in the bytes `fetch` gives, or null: nothing, an error, or something that is not an image. */
+private suspend fun pictureOf(fetch: suspend () -> ByteArray?): androidx.compose.ui.graphics.ImageBitmap? = try {
+    fetch()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+} catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+} catch (_: Exception) {
+    null
 }

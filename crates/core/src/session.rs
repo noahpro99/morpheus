@@ -187,6 +187,41 @@ impl Core {
         })
     }
 
+    /// The picture of the homeserver's single sign-on provider (`m.login.sso` `identity_providers[].icon`, an mxc URI), when it lists
+    /// one (#818). Best effort: None when there is none or it cannot be fetched without an account. Resolves the server name through
+    /// `.well-known` like a login would.
+    pub fn login_provider_icon(&self, homeserver: String) -> CoreFuture<Option<Vec<u8>>> {
+        self.run(async move {
+            let probe = async {
+                let client = tls_roots(Client::builder()).server_name_or_homeserver_url(&homeserver).build().await.ok()?;
+                let types = client.matrix_auth().get_login_types().await.ok()?;
+                let icon = types.flows.into_iter().find_map(|flow| match flow {
+                    LoginType::Sso(sso) => sso.identity_providers.into_iter().find_map(|idp| idp.icon),
+                    _ => None,
+                })?;
+                let (server, media) = icon.parts().ok()?;
+                let url = format!("{}_matrix/media/v3/download/{server}/{media}", client.homeserver().as_str().trim_end_matches('/').to_owned() + "/");
+                fetch_image(client.http_client(), &url).await
+            };
+            Ok(crate::rt::timeout(std::time::Duration::from_secs(10), probe).await.ok().flatten())
+        })
+    }
+
+    /// The picture a web server shows for itself: its `/favicon.ico` (#818). Best effort, None when there is none.
+    pub fn server_favicon(&self, server: String) -> CoreFuture<Option<Vec<u8>>> {
+        self.run(async move {
+            let probe = async {
+                let host = server.trim().trim_start_matches("https://").trim_start_matches("http://").trim_end_matches('/');
+                if host.is_empty() || host.contains(['/', ' ']) {
+                    return None;
+                }
+                let client = tls_roots(Client::builder()).server_name_or_homeserver_url(&server).build().await.ok()?;
+                fetch_image(client.http_client(), &format!("https://{host}/favicon.ico")).await
+            };
+            Ok(crate::rt::timeout(std::time::Duration::from_secs(10), probe).await.ok().flatten())
+        })
+    }
+
     /// Log in with a password and persist the resulting session.
     ///
     /// `username` may be a localpart, a full Matrix ID, or the account's
@@ -778,6 +813,25 @@ pub(crate) fn http_client() -> matrix_sdk::reqwest::Client {
     http_builder().build().unwrap_or_default()
 }
 
+
+/// What a picture fetched before sign-in may weigh.
+const MAX_PUBLIC_PICTURE: usize = 512 * 1024;
+
+/// A picture from `url` with no account: None unless it answered with an image of a sensible size.
+async fn fetch_image(http: &matrix_sdk::reqwest::Client, url: &str) -> Option<Vec<u8>> {
+    let response = http.get(url).send().await.ok()?.error_for_status().ok()?;
+    let is_image = response
+        .headers()
+        .get(matrix_sdk::reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("image/"));
+    if !is_image || response.content_length().is_some_and(|len| len as usize > MAX_PUBLIC_PICTURE) {
+        return None;
+    }
+    let bytes = response.bytes().await.ok()?;
+    (!bytes.is_empty() && bytes.len() <= MAX_PUBLIC_PICTURE).then(|| bytes.to_vec())
+}
+
 /// How server certificates are checked. The default is the platform's own
 /// verifier, which on Android needs a JNI and Kotlin setup the app does not
 /// ship: every HTTPS request panicked ("expect rustls-platform-verifier to be
@@ -1228,6 +1282,37 @@ mod tests {
     use matrix_sdk::authentication::matrix::MatrixSession;
     use matrix_sdk::ruma::{owned_device_id, owned_user_id};
     use matrix_sdk::{SessionMeta, SessionTokens};
+
+    /// A one-answer web server: `response` (head and body) to the first request; the address.
+    async fn answer_once(response: Vec<u8>) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        tokio::spawn(async move {
+            use tokio::io::{AsyncReadExt, AsyncWriteExt};
+            if let Ok((mut stream, _)) = listener.accept().await {
+                let mut buf = [0u8; 2048];
+                let _ = stream.read(&mut buf).await;
+                let _ = stream.write_all(&response).await;
+            }
+        });
+        format!("http://{addr}/favicon.ico")
+    }
+
+    fn http(content_type: &str, body: &[u8]) -> Vec<u8> {
+        let mut out = format!("HTTP/1.1 200 OK\r\ncontent-type: {content_type}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", body.len()).into_bytes();
+        out.extend_from_slice(body);
+        out
+    }
+
+    #[tokio::test]
+    async fn a_picture_before_sign_in_is_an_image_of_a_sensible_size_or_nothing() {
+        let http_client = matrix_sdk::reqwest::Client::new();
+        let png = [0x89, b'P', b'N', b'G', 1, 2, 3];
+        assert_eq!(fetch_image(&http_client, &answer_once(http("image/png", &png)).await).await, Some(png.to_vec()), "an image comes back whole");
+        assert_eq!(fetch_image(&http_client, &answer_once(http("text/html", b"<html>not found</html>")).await).await, None, "a web page is not a picture");
+        assert_eq!(fetch_image(&http_client, &answer_once(http("image/png", &vec![0u8; MAX_PUBLIC_PICTURE + 1])).await).await, None, "too big");
+        assert_eq!(fetch_image(&http_client, &answer_once(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\nconnection: close\r\n\r\n".to_vec()).await).await, None, "a missing one");
+    }
 
     async fn mock_homeserver() -> (String, tokio::sync::oneshot::Sender<()>) {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");

@@ -180,6 +180,16 @@ impl Morpheus {
         Ok(SignInFlows { password: flows.password, sso: flows.sso })
     }
 
+    /// The picture of the homeserver's single sign-on provider, when it lists one (#818): the bytes of an image, or none.
+    pub async fn sign_in_provider_icon(&self, homeserver: String) -> Result<Option<Vec<u8>>, FfiError> {
+        Ok(self.core.login_provider_icon(homeserver).await?)
+    }
+
+    /// The picture a server shows for itself (its favicon), for the server pills of the sign-in screen (#818); none when it has none.
+    pub async fn server_favicon(&self, server: String) -> Result<Option<Vec<u8>>, FfiError> {
+        Ok(self.core.server_favicon(server).await?)
+    }
+
     /// The homeserver's single sign-on page URL for a custom `redirect_url` (e.g. `morpheus://sso` on mobile; `http://127.0.0.1:<port>` on
     /// desktop), to open in a browser; it sends `loginToken` back to `redirect_url`, which finishes with `login_token`. No loopback server is
     /// started, so a backgrounded app (Android freezes it) is not left holding a stalled `127.0.0.1` redirect (#686).

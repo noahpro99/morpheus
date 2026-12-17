@@ -49,6 +49,10 @@ pub struct Login {
     check_code: Entity<TextInput>,
     /// The "Use username and password" row is open (#768); only matters when the server also offers single sign-on.
     password_open: bool,
+    /// Each server pill's own picture (its favicon), once fetched (#818).
+    favicons: std::collections::HashMap<String, std::sync::Arc<gpui::Image>>,
+    /// The picture the typed server's single sign-on provider lists, with the server it came from (#818).
+    sso_icon: Option<(String, std::sync::Arc<gpui::Image>)>,
 }
 
 impl Login {
@@ -92,7 +96,10 @@ impl Login {
             qr_check_tx: None,
             check_code,
             password_open: false,
+            favicons: std::collections::HashMap::new(),
+            sso_icon: None,
         };
+        this.fetch_favicons(cx);
         this.probe(cx);
         this.start_qr(cx);
         this.load_stored(cx);
@@ -186,6 +193,40 @@ impl Login {
         .detach();
     }
 
+    /// The pills' own pictures: each server's favicon, when it has one (#818).
+    fn fetch_favicons(&mut self, cx: &mut Context<Self>) {
+        for server in crate::view_model::sign_in::SERVERS.iter().copied() {
+            let fetching = self.core.server_favicon(server.to_owned());
+            cx.spawn(async move |this, cx| {
+                let image = fetching.await.ok().flatten().and_then(|bytes| picture_of(&bytes));
+                if let Some(image) = image {
+                    this.update(cx, |this, cx| {
+                        this.favicons.insert(server.to_owned(), image);
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            })
+            .detach();
+        }
+    }
+
+    /// The typed server's single sign-on provider's picture, when it lists one (#818).
+    fn fetch_sso_icon(&mut self, server: String, cx: &mut Context<Self>) {
+        let fetching = self.core.login_provider_icon(server.clone());
+        cx.spawn(async move |this, cx| {
+            let image = fetching.await.ok().flatten().and_then(|bytes| picture_of(&bytes));
+            this.update(cx, |this, cx| {
+                if this.probed == server {
+                    this.sso_icon = image.map(|image| (server, image));
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Ask the server what it supports.
     fn probe(&mut self, cx: &mut Context<Self>) {
         let server = self.probed.clone();
@@ -204,7 +245,12 @@ impl Login {
             };
             this.update(cx, |this, cx| {
                 if this.probed == server {
+                    let sso = matches!(&found, Ok(flows) if flows.sso);
                     this.flows = Some(found);
+                    this.sso_icon = None;
+                    if sso {
+                        this.fetch_sso_icon(server.clone(), cx);
+                    }
                     cx.notify();
                 }
             })
@@ -359,6 +405,17 @@ fn button(label: impl Into<SharedString>, primary: bool, busy: bool) -> gpui::St
 
 /// [`button`] with a glyph (a name of `icons`) before its label (#812); it takes the label's colour, so it keeps its contrast on the fill.
 fn button_with_icon(label: impl Into<SharedString>, glyph: Option<&str>, primary: bool, busy: bool) -> gpui::Stateful<gpui::Div> {
+    button_with_picture(label, glyph, None, primary, busy)
+}
+
+/// [`button_with_icon`] wearing a picture in place of the glyph when it has one (#818).
+fn button_with_picture(
+    label: impl Into<SharedString>,
+    glyph: Option<&str>,
+    picture: Option<std::sync::Arc<gpui::Image>>,
+    primary: bool,
+    busy: bool,
+) -> gpui::Stateful<gpui::Div> {
     let label: SharedString = label.into();
     let shown: SharedString = t(&label).into();
     div()
@@ -378,13 +435,20 @@ fn button_with_icon(label: impl Into<SharedString>, glyph: Option<&str>, primary
         } else {
             theme::bg_input()
         }))
-        .children(glyph.map(|glyph| icons::icon_inherit(glyph, 16.0)))
+        .children(match picture {
+            Some(picture) => Some(gpui::img(picture).size(px(16.0)).flex_none().into_any_element()),
+            None => glyph.map(|glyph| icons::icon_inherit(glyph, 16.0).into_any_element()),
+        })
         .child(shown)
         .tabbable()
 }
 
 /// The server pills under the homeserver input (#768): the shared list, the one that is typed selected.
-fn server_pills(selected: Option<usize>, cx: &mut Context<Login>) -> impl IntoElement {
+fn server_pills(
+    selected: Option<usize>,
+    favicons: &std::collections::HashMap<String, std::sync::Arc<gpui::Image>>,
+    cx: &mut Context<Login>,
+) -> impl IntoElement {
     let mut row = div().w_full().flex().flex_row().flex_wrap().gap(px(8.0));
     for (i, server) in crate::view_model::sign_in::SERVERS.iter().enumerate() {
         let chosen = selected == Some(i);
@@ -402,12 +466,16 @@ fn server_pills(selected: Option<usize>, cx: &mut Context<Login>) -> impl IntoEl
             .cursor_pointer()
             .bg(rgb(if chosen { theme::accent_solid() } else { theme::bg_input() }))
             .text_color(rgb(if chosen { theme::on_accent_solid() } else { theme::text_muted() }))
-            .child(icons::icon_inherit("globe", 14.0))
+            .child(match favicons.get(*server) {
+                Some(picture) => gpui::img(picture.clone()).size(px(14.0)).flex_none().into_any_element(),
+                None => icons::icon_inherit("globe", 14.0).into_any_element(),
+            })
             .child(*server)
             .on_click(cx.listener(move |this, _, _, cx| this.pick_server(server, cx)))
             .tabbable()
             .e2e("button", if chosen { "server-pill selected" } else { "server-pill" })
             .attr("aria-pressed", chosen.to_string())
+            .attr("data-picture", favicons.contains_key(*server).to_string())
             .text(*server);
         row = row.child(pill);
     }
@@ -512,6 +580,7 @@ impl Render for Login {
             .child(label("Homeserver", "globe", "field-homeserver", self.homeserver.clone()))
             .child(server_pills(
                 crate::view_model::sign_in::selected_server(self.homeserver.read(cx).value()),
+                &self.favicons.clone(),
                 cx,
             ));
         // Until the server's flows are known the single sign-on layout shows, never the password fields (#812).
@@ -762,10 +831,17 @@ impl Render for Login {
         // Single sign-on is the one primary button when the server offers it (#768); the password row and fields follow it.
         if shown.sso_button {
             form = form.child(
-                button_with_icon("Single sign-on", Some("key"), true, busy || shown.sso_loading)
+                button_with_picture(
+                    "Single sign-on",
+                    Some("key"),
+                    self.sso_icon.as_ref().filter(|(server, _)| *server == self.probed).map(|(_, picture)| picture.clone()),
+                    true,
+                    busy || shown.sso_loading,
+                )
                     .on_click(cx.listener(|this, _, _, cx| this.sso(cx)))
                     .e2e("button", "primary sso")
                     .attr("type", "button")
+                    .attr("data-picture", self.sso_icon.as_ref().is_some_and(|(server, _)| *server == self.probed).to_string())
                     .attr("disabled", (busy || shown.sso_loading).to_string())
                     .text(t("Single sign-on")),
             );
@@ -950,4 +1026,16 @@ mod tests {
 
         let _ = std::fs::remove_dir_all(&test_dir);
     }
+}
+
+/// A picture the server gave (a PNG, an icon, a JPEG...), ready to draw; none when it is not one gpui can show.
+fn picture_of(bytes: &[u8]) -> Option<std::sync::Arc<gpui::Image>> {
+    let format = match image::guess_format(bytes).ok()? {
+        image::ImageFormat::Png => gpui::ImageFormat::Png,
+        image::ImageFormat::Jpeg => gpui::ImageFormat::Jpeg,
+        image::ImageFormat::Gif => gpui::ImageFormat::Gif,
+        image::ImageFormat::WebP => gpui::ImageFormat::Webp,
+        _ => return None,
+    };
+    Some(std::sync::Arc::new(gpui::Image::from_bytes(format, bytes.to_vec())))
 }
