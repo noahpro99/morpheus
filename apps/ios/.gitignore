@@ -6,3 +6,6 @@ XtoolFFI/
 .build/
 .swiftpm/
 *.xtool/
+xtool/
+.bsp/
+.sourcekit-lsp/

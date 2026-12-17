@@ -64,7 +64,8 @@ mkdir -p "$box/usr-bin" "$box/toolset-bin"
 core=$(dirname "$(command -v touch)")
 for t in cat chmod cp env false true ln mkdir mv rm touch; do ln -s "$core/$t" "$box/usr-bin/$t"; done
 for f in "$sdk"/toolset/bin/*; do
-    case $(basename "$f") in ld64.lld|real) ;; *) ln -s "$f" "$box/toolset-bin/$(basename "$f")" ;; esac
+    # (copies: links would point into the directory this copy is mounted over, a loop)
+    case $(basename "$f") in ld64.lld|real) ;; *) cp -L "$f" "$box/toolset-bin/$(basename "$f")" ;; esac
 done
 lld=$(readlink -f "$(command -v ld64.lld)")
 cat > "$box/toolset-bin/ld64.lld" <<W
@@ -82,11 +83,12 @@ exec -a ld64.lld "$lld" "\${a[@]}"
 W
 chmod +x "$box/toolset-bin/ld64.lld"
 # (SwiftPM and xtool keep their state in the sandbox's view of the SDK read-only: only the toolset is overlaid.)
-sandboxed() { bwrap --dev-bind / / --ro-bind "$box/usr-bin" /usr/bin --ro-bind "$box/toolset-bin" "$sdk/toolset/bin" -- "$@"; }
+# (CC/CXX: the shell's stdenv sets gcc, which SwiftBuild would use for the C target; the clang beside swiftc knows its flags.)
+sandboxed() { local s; s=$(dirname "$(command -v swiftc)"); CC=$s/clang CXX=$s/clang++ bwrap --dev-bind / / --ro-bind "$box/usr-bin" /usr/bin --ro-bind "$box/toolset-bin" "$sdk/toolset/bin" -- "$@"; }
 case "$mode" in
 build)
     # Builds (SwiftPM, the link) without a device: what to run to see it compiles.
-    sandboxed nice -n 19 xtool dev build
+    sandboxed nice -n 19 xtool dev build ${IOS_XTOOL_BUILD_ARGS:-}
     ;;
 install)
     # Signs in with the Apple ID of `xtool setup` and installs on the plugged-in device (USB, unlocked, trusted, Developer Mode on).
