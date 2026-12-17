@@ -21,6 +21,8 @@ struct ListsView: View {
     @State private var calling: CallTarget?
     @State private var menuTarget: CallTarget?
     @State private var onboarding = false
+    @State private var serverMenu: CallTarget?
+    @State private var newKind: NewKind?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -46,6 +48,12 @@ struct ListsView: View {
         .environment(\.showRoomMenu) { menuTarget = $0 }
         .environment(\.openRoute) { path.append($0) }
         .sheet(isPresented: $onboarding) { OnboardingView() }
+        .sheet(item: $serverMenu) { target in
+            MenuSheet(title: target.name) { try await model.morpheus.serverMenuRows(spaceId: target.id) }
+        }
+        .sheet(item: $newKind) { kind in
+            NewSheet(kind: kind) { id, name in path.append(.room(id: id, name: name)) }
+        }
         .onAppear { onboarding = model.onboardingDue }
         .environment(\.startCall) { calling = $0 }
     }
@@ -56,6 +64,7 @@ struct ListsView: View {
             ZStack {
                 dmList.frame(width: width).offset(x: (0 - place) * width)
                 serversPage.frame(width: width).offset(x: (1 - place) * width)
+                if !query.isEmpty { SwitcherResults(query: query, choose: choose).frame(width: width).background(model.theme.surface) }
             }
             .frame(width: width, height: proxy.size.height)
             .clipped()
@@ -90,6 +99,16 @@ struct ListsView: View {
     /// The bar under the lists (Android's shared list bar): search, and the account button at its end, on glass.
     private var bar: some View {
         HStack(spacing: 8) {
+            // The server's menu, only on the servers page: its place is kept, so the field never moves.
+            Button { if let server = currentServer, server.kind == .server { serverMenu = CallTarget(id: String(server.key.dropFirst("space:".count)), name: server.title) } } label: {
+                Image(systemName: "server.rack").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
+                    .accessibilityHidden(true)
+            }
+            .opacity(place)
+            .allowsHitTesting(place > 0.9)
+            .accessibilityHidden(place < 0.5)
+            .accessibilityLabel("Server menu")
+            .accessibilityIdentifier("server-menu")
             Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted)
                 .padding(.leading, 14)
                 .accessibilityHidden(true)
@@ -98,6 +117,16 @@ struct ListsView: View {
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .accessibilityIdentifier("search")
+            Menu {
+                Button { newKind = .dm } label: { Label("New message", systemImage: "square.and.pencil") }
+                Button { newKind = .room } label: { Label("New room", systemImage: "number") }
+                Button { newKind = .server } label: { Label("New server", systemImage: "server.rack") }
+                Button { newKind = .join } label: { Label("Join a room", systemImage: "arrow.right.circle") }
+            } label: {
+                Image(systemName: "plus.circle.fill").font(.title2).frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+            }
+            .accessibilityLabel("New")
+            .accessibilityIdentifier("new-menu")
             Button { showSettings = true } label: {
                 Image(systemName: "person.crop.circle.fill").font(.title2)
                     .frame(minWidth: 44, minHeight: 44)
@@ -142,7 +171,7 @@ struct ListsView: View {
     private var serversPage: some View {
         HStack(spacing: 0) {
             ChannelsPane(scope: currentServer, matches: matches)
-            Rail(selected: currentServer?.key) { selectedServer = $0 }
+            Rail(selected: currentServer?.key, select: { selectedServer = $0 }, menu: { serverMenu = CallTarget(id: String($0.key.dropFirst("space:".count)), name: $0.title) })
         }
         .accessibilityHidden(place < 0.5)
     }
@@ -353,6 +382,25 @@ struct InviteRows: View {
             .frame(minHeight: 64)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("invite-\(invite.name)")
+        }
+    }
+}
+
+extension ListsView {
+    /// A switcher result: a place opens, a command or setting does what it names.
+    func choose(_ hit: SwitcherHit) {
+        query = ""
+        switch hit.kind {
+        case .server: if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { selectedServer = scope.key; withAnimation { place = 1 } }
+        case .channel, .dm: path.append(.room(id: hit.id, name: hit.label))
+        case .setting: showSettings = true
+        case .action:
+            switch hit.id {
+            case "StartDm": newKind = .dm
+            case "Join": newKind = .join
+            case "CreateServer": newKind = .server
+            default: showSettings = true
+            }
         }
     }
 }

@@ -16,7 +16,7 @@ final class AppModel {
 
     /// Created off the main thread in `start()` (it touches the disk); every screen that uses it is behind the launching phase.
     private(set) var morpheus: Morpheus!
-    private var dark = false
+    private(set) var dark = false
     var themeChosen = false
     /// Signing in another account beside this one (the sign-in screen over the lists).
     var addingAccount = false
