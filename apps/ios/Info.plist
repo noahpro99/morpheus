@@ -22,6 +22,8 @@
         <key>UIApplicationSupportsMultipleScenes</key>
         <false/>
     </dict>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Morpheus uses the microphone in voice calls.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>

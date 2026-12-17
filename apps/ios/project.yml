@@ -32,6 +32,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        NSMicrophoneUsageDescription: Morpheus uses the microphone in voice calls.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:

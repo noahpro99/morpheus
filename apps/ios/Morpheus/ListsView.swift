@@ -17,6 +17,7 @@ struct ListsView: View {
     @State private var path: [Route] = []
     @State private var selectedServer: String?
     @State private var showSettings = false
+    @State private var calling: CallTarget?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -34,6 +35,8 @@ struct ListsView: View {
         }
         .background(model.theme.surface)
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+        .fullScreenCover(item: $calling) { CallView(roomId: $0.id, title: $0.name) }
+        .environment(\.startCall) { calling = $0 }
     }
 
     private var pages: some View {
@@ -186,13 +189,41 @@ struct BottomList<Content: View>: View {
     }
 }
 
+/// Starts a call from a voice channel's row.
+struct CallTarget: Identifiable {
+    let id: String
+    let name: String
+}
+
+private struct StartCallKey: EnvironmentKey {
+    static let defaultValue: (CallTarget) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+    var startCall: (CallTarget) -> Void {
+        get { self[StartCallKey.self] }
+        set { self[StartCallKey.self] = newValue }
+    }
+}
+
 struct RoomRow: View {
+    @Environment(\.startCall) private var startCall
     let room: RoomItem
 
     var body: some View {
-        NavigationLink(value: Route.room(id: room.id, name: room.name)) { RoomRowContent(room: room) }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("room-\(room.name)")
+        Group {
+            if room.isVoice {
+                // A voice channel joins its call; its chat is in the menu.
+                Button { Haptics.tap(); startCall(CallTarget(id: room.id, name: room.name)) } label: { RoomRowContent(room: room) }
+                    .contextMenu {
+                        NavigationLink(value: Route.room(id: room.id, name: room.name)) { Label("Open chat", systemImage: "bubble.left") }
+                    }
+            } else {
+                NavigationLink(value: Route.room(id: room.id, name: room.name)) { RoomRowContent(room: room) }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("room-\(room.name)")
     }
 }
 
