@@ -192,6 +192,7 @@ private struct AccountPage: View {
     var body: some View {
         let account = model.morpheus.account()
         List {
+            ProfileEditor()
             Section {
                 row("User ID", account?.userId ?? "")
                 row("Homeserver", account?.homeserver ?? "")
