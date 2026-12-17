@@ -480,12 +480,13 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                 color = onColour(Identity.MediaBackdrop), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
-                if (person?.deafened == true || person?.muted == true) {
+                if (person?.deafened == true || person?.muted == true || card.alert) {
                     GlyphIcon(
-                        if (person.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
-                        Modifier.testTag("${if (person.deafened) "deafened" else "muted"}-${card.name}"),
+                        if (person?.deafened == true) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,
+                        Modifier.testTag("${if (person?.deafened == true) "deafened" else "muted"}-${card.name}"),
                         size = 16.dp,
-                        tint = if (card.alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        // (The card is the call's dark media backdrop in every theme: the grey of a mute of their own is the light one that reads on it, #763.)
+                        tint = if (card.alert) MaterialTheme.colorScheme.error else onColour(Identity.MediaBackdrop).copy(alpha = 0.72f),
                     )
                 }
             }

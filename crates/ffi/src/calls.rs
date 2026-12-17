@@ -207,7 +207,7 @@ pub(crate) fn listing(room: &RoomSummary, me: Option<&OwnedUserId>) -> Vec<CallL
                 .find(|(u, _)| u == user)
                 .map(|(_, m)| *m)
                 .unwrap_or_default();
-            let marks = calls::marks_for_viewer(media, false, media.muted && me != Some(user));
+            let marks = calls::marks_for_viewer(media, false, me != Some(user) && muted_for_me(user));
             CallListing {
                 user_id: user.to_string(),
                 muted: media.muted,
@@ -495,7 +495,7 @@ impl Model {
             .iter()
             .map(|(user, connecting)| {
                 let media = media_of(user);
-                let marks = calls::marks_for_viewer(media, false, media.muted && me.as_ref() != Some(user));
+                let marks = calls::marks_for_viewer(media, false, me.as_ref() != Some(user) && muted_for_me(user));
                 CallPerson {
                     user_id: user.to_string(),
                     name: self.name_of(user),
@@ -516,7 +516,7 @@ impl Model {
             .map(|card| match card {
                 Card::Person { user, key } => {
                     let media = media_of(&user);
-                    let marks = calls::marks_for_viewer(media, false, media.muted && me.as_ref() != Some(&user));
+                    let marks = calls::marks_for_viewer(media, false, me.as_ref() != Some(&user) && muted_for_me(&user));
                     CallCard {
                         key: key.clone(),
                         kind: CardKind::Person,
@@ -532,7 +532,7 @@ impl Model {
                     let unwatched = calls::is_unwatched(&feed);
                     let key = feed.key.clone();
                     let media = media_of(&feed.user);
-                    let marks = calls::marks_for_viewer(media, false, media.muted && me.as_ref() != Some(&feed.user));
+                    let marks = calls::marks_for_viewer(media, false, me.as_ref() != Some(&feed.user) && muted_for_me(&feed.user));
                     CallCard {
                         key: key.clone(),
                         kind: match (unwatched, feed.screen) {
@@ -583,13 +583,13 @@ impl Model {
             snapshot
                 .people
                 .iter()
-                .map(|p| format!("{}{}{}{}{}{}{}{}", p.user_id, p.name, p.speaking, p.muted, p.deafened, p.camera, p.screen, p.connecting))
+                .map(|p| format!("{}{}{}{}{}{}{}{}{}", p.user_id, p.name, p.speaking, p.muted, p.deafened, p.alert, p.camera, p.screen, p.connecting))
                 .collect::<Vec<_>>()
                 .join(","),
             snapshot
                 .cards
                 .iter()
-                .map(|c| format!("{}{:?}{}", c.key, c.kind, c.speaking))
+                .map(|c| format!("{}{:?}{}{}", c.key, c.kind, c.speaking, c.alert))
                 .collect::<Vec<_>>()
                 .join(","),
         );
@@ -1335,4 +1335,10 @@ pub fn call_set_screen_driver(driver: Arc<dyn ScreenDriver>) {
 #[uniffi::export]
 pub fn call_screen_frame(rgba: Vec<u8>, stride: u32, width: u32, height: u32) {
     morpheus_call::screen_frame(&rgba, stride as usize, width, height);
+}
+
+/// Whether the viewer has muted this person for themselves alone (their voice plays at volume 0, #763): the one mute that is
+/// drawn in the alert red. A person's own mute is not it, it stays grey.
+fn muted_for_me(user: &OwnedUserId) -> bool {
+    morpheus_call::user_volume(user.as_str()) <= 0.0
 }
