@@ -215,6 +215,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         if (snapshot.phase == CallPhase.CONNECTED && !routed) {
             routed = true
             seedOutput()
+            watchDevices()
         }
         if (snapshot.phase == CallPhase.ENDED) {
             ended()
@@ -257,6 +258,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
 
     private fun ended() {
         routed = false
+        unwatchDevices()
         speakers.value = "" to emptySet()
         _hidden.value = emptySet()
         handle = null
@@ -528,6 +530,54 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         }
     }
 
+    /** The headsets connected now, key to kind (the made-up one of the debug bridge included). */
+    private fun headsets(): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            for (d in audio.availableCommunicationDevices) if (isExternal(d.type)) out["device-${d.id}"] = kindOf(d.type)
+        }
+        AppState.fakeOutput?.let { out[FAKE_DEVICE] = it }
+        return out
+    }
+
+    private var seenHeadsets = emptySet<String>()
+    private var deviceCallback: android.media.AudioDeviceCallback? = null
+
+    /** Earbuds that connect during the call take it, one that goes hands it back to the phone (#816). */
+    fun followDevices() {
+        val now = headsets()
+        val change = RoutePolicy.follow(seenHeadsets, now, picked)
+        seenHeadsets = now.keys
+        when (change) {
+            is RoutePolicy.Change.To -> chooseRoute(change.key)
+            RoutePolicy.Change.Phone -> { picked = null; route(_speaker.value) }
+            RoutePolicy.Change.Same -> {}
+        }
+    }
+
+    private fun watchDevices() {
+        seenHeadsets = headsets().keys
+        if (deviceCallback != null) return
+        val callback = object : android.media.AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = followDevices()
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = followDevices()
+        }
+        deviceCallback = callback
+        (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).registerAudioDeviceCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
+    }
+
+    private fun unwatchDevices() {
+        deviceCallback?.let { (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).unregisterAudioDeviceCallback(it) }
+        deviceCallback = null
+    }
+
+    private fun kindOf(type: Int) = when (type) {
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET -> "bluetooth"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "headphones"
+        else -> "usb"
+    }
+
     fun toggleSpeaker() {
         picked = null
         _speaker.value = !_speaker.value
@@ -542,7 +592,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         if (AppState.fakeOutput != null) { picked = FAKE_DEVICE; return }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val external = (listOfNotNull(audio.communicationDevice) + audio.availableCommunicationDevices).firstOrNull { isExternal(it.type) }
+            val external = audio.availableCommunicationDevices.filter { isExternal(it.type) }.minByOrNull { RoutePolicy.rank(kindOf(it.type)) ?: 9 } ?: audio.communicationDevice?.takeIf { isExternal(it.type) }
             if (external != null) {
                 picked = "device-${external.id}"
                 audio.setCommunicationDevice(external)

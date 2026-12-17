@@ -565,6 +565,7 @@ class TestBridge(private val app: Application) {
         // #599: a made-up headset is the system's current output (`kind` bluetooth or headphones; omit it to clear).
         "fake_output" -> {
             dev.morpheus.app.AppState.fakeOutput = if (request.has("kind")) request.getString("kind") else null
+            android.os.Handler(android.os.Looper.getMainLooper()).post { dev.morpheus.app.CallModel.current?.followDevices() }
             JSONObject().put("kind", dev.morpheus.app.AppState.fakeOutput ?: JSONObject.NULL)
         }
         "mic_test" -> {

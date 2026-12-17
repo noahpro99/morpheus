@@ -24,6 +24,7 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    private val bluetooth = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { model.needBluetooth.value = false }
     private val microphone = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { model.microphoneAnswered(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,6 +39,7 @@ class MainActivity : FragmentActivity() {
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 launch { app.calls.needCamera.collect { if (it) camera.launch(android.Manifest.permission.CAMERA) } }
                 launch { app.calls.needProjection.collect { if (it) projection.launch(projectionIntent()) } }
+                launch { app.needBluetooth.collect { if (it) bluetooth.launch("android.permission.BLUETOOTH_CONNECT") } }
                 launch { app.needMicrophone.collect { if (it != null) microphone.launch(android.Manifest.permission.RECORD_AUDIO) } }
             }
             val light = dev.morpheus.app.ui.themeIsLight()

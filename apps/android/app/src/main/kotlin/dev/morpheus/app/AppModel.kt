@@ -88,6 +88,8 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
 
     /** Asked of the activity: the microphone permission, before a call joins. */
     val needMicrophone = MutableStateFlow<Pair<String, String>?>(null)
+    /** Set once, the first time a call starts on Android 12+, to ask for Bluetooth: earbuds are only listed for the call with it (#816). */
+    val needBluetooth = MutableStateFlow(false)
 
     /** A person's name for the call lists: their ID's local part until the profile comes. */
     fun nameOf(userId: String, known: Map<String, String>): String = People.nameOf(userId, known)
@@ -144,11 +146,21 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     /** Join the call in a room: after the microphone is allowed (asked first when it is not). */
     fun startCall(roomId: String, roomName: String) {
         val app = morpheusApp ?: return
+        askBluetoothOnce(app)
         if (androidx.core.content.ContextCompat.checkSelfPermission(app, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
             calls.join(roomId, roomName)
         } else {
             needMicrophone.value = roomId to roomName
         }
+    }
+
+    private fun askBluetoothOnce(app: android.content.Context) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
+        if (androidx.core.content.ContextCompat.checkSelfPermission(app, "android.permission.BLUETOOTH_CONNECT") == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val prefs = app.getSharedPreferences("ui-state", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("asked-bluetooth", false)) return
+        prefs.edit().putBoolean("asked-bluetooth", true).apply()
+        needBluetooth.value = true
     }
 
     fun microphoneAnswered(granted: Boolean) {
