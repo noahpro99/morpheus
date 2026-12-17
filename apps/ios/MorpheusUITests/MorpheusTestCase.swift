@@ -85,8 +85,12 @@ extension XCUIApplication {
         }
         // The audit reports black text on white as failing on some rows (history 17: ffffff 79%, 1c1f29 11%): what is drawn is measured
         // here, the background (most common colour) against the ink, and only a real shortfall fails.
-        if let ratio = drawnContrast(in: e.frame) {
-            print("AUDIT drawn contrast \(ratio) on \(e.label)")
+        // A row that is still fading in (a message just arrived, a reaction chip animating) is drawn at a part opacity for a moment: a
+        // shortfall is measured again a few times before it fails (testReplyShows... failed at 4.49 on a row mid-fade).
+        for attempt in 0..<4 {
+            if attempt > 0 { Thread.sleep(forTimeInterval: 0.7) }
+            guard let ratio = drawnContrast(in: e.frame) else { break }
+            print("AUDIT drawn contrast \(ratio) on \(e.label) (try \(attempt + 1))")
             if ratio >= 4.5 { return true }
         }
         return nil
