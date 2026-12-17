@@ -7,7 +7,8 @@ Discord's keyboard shortcuts, on any Matrix homeserver.
 | Where | App | Built with |
 | --- | --- | --- |
 | Linux, Windows, macOS | `apps/desktop` | [GPUI](https://www.gpui.rs) (GPU-drawn, no web view) |
-| Android, iOS | `apps/mobile` | Dioxus 0.7 |
+| Android | `apps/android` | Kotlin and Jetpack Compose over the Rust core (UniFFI) |
+| iOS (not released yet) | `apps/ios` | SwiftUI over the same Rust core |
 
 ## Features
 
@@ -26,14 +27,17 @@ Download the file for your system from the
 
 | System | File |
 | --- | --- |
-| Linux (x86-64) | `morpheus-<version>-linux-x86_64.zip`: unzip, run `morpheus-desktop` |
+| Linux (x86-64) | `morpheus-<version>-linux-x86_64.AppImage`: `chmod +x` it and run it. The `.zip` holds the same app: unzip, run `morpheus-desktop` |
 | Windows | `morpheus-<version>-windows-x86_64.zip`: unzip, run `Morpheus.exe` |
 | macOS | `morpheus-<version>-macos-arm64.dmg` (Apple silicon) or `-macos-x86_64.dmg` (Intel): open it, drag `Morpheus.app` to Applications. The `.zip` of the same name holds the same app |
+| Android (ARM64) | `morpheus-<version>-android-arm64.apk`: open it on the phone to install |
 
-Phone apps (Android, iPhone) are paused: they will be released again once they are rebuilt natively. The last ones are attached to v0.2.2 and older releases.
+The iPhone app is coming soon.
 
-The desktop app updates itself in place from the releases. The web app needs
-no install. Releases are made as described in [docs/releasing.md](docs/releasing.md).
+The desktop app updates itself in place from the releases. On Android,
+[ObtainX](https://github.com/bikram-agarwal/ObtainX) or [Obtainium](https://github.com/ImranR98/Obtainium)
+pointed at this repository installs the APK and keeps it updated. Releases are made as described in
+[docs/releasing.md](docs/releasing.md).
 
 ## Build from source
 
@@ -45,13 +49,13 @@ The repository is a Cargo workspace; on NixOS or with Nix, `direnv allow` (or
 just desktop            # cargo run -p morpheus-desktop
 just desktop-as bob     # a second profile (own data dir under .dev-data), to talk to yourself
 just desktop-release    # release build
-just android            # run on a plugged-in phone (nix develop .#android)
-just android-virtual    # run on the emulator (just android-avd, just android-emulator first)
+just android            # run on a plugged-in phone (USB debugging on)
+just android-native-build  # debug APK for the emulator (just android-avd, just android-emulator to run one)
 ```
 
 Elsewhere you need a recent stable Rust (`rust-toolchain.toml`), and the
 GUI, audio and WebRTC libraries listed in `flake.nix` and `.github/workflows/linux.yml`.
-iOS needs a Mac (`apple.yml` builds it in CI).
+iOS builds in CI (`ios-native.yml`), or on Linux with xtool (`just ios-xtool`, see [docs/IOS.md](docs/IOS.md)).
 
 ## The dev homeserver
 
@@ -78,7 +82,7 @@ Log in to the desktop app with `alice` / `alice-password` and the homeserver
 | `just e2e` | the desktop e2e tests, headless; `just e2e <file> [test]` for one file or test |
 | `just e2e-display` | the same in real windows on the hidden Hyprland test monitor (pixel checks too) |
 | `just e2e-one <file>` | one file with per-step timings |
-| `just e2e-web`, `just e2e-android` | the same tests against the web app (headless Chromium) or the emulator |
+| `just e2e-android-native` | the Android app's e2e tests on the emulator (started headless when none is running) |
 | `just lint`, `just fmt`, `just ci` | clippy with warnings as errors, rustfmt, all of them |
 
 ### End-to-end tests
@@ -90,8 +94,8 @@ bridge, `bridge/`). Check it out next to this repo (`../morpheus-e2e`, or set
 them; without it the app builds and unit-tests as usual, only the `e2e` feature
 and `just e2e*` need it. `just e2e` builds the desktop app with the `e2e`
 feature as its own binary, `morpheus-desktop-e2e`, which opens a loopback
-control socket answering selector requests (the phone and web apps evaluate
-JavaScript in their page instead):
+control socket answering selector requests (the Android app has its own
+test bridge in debug builds, see [docs/ANDROID.md](docs/ANDROID.md)):
 
 ```rust
 let mut app = App::launch(&homeserver).await?;
@@ -121,12 +125,13 @@ app.wait_for_text(".message .body", "sliding sync is working", DEFAULT_WAIT).awa
 - [docs/GPUI_PORT.md](docs/GPUI_PORT.md): the desktop app's layout, how tests are the spec, rules for agents and contributors, gotchas.
 - [docs/gpui-port-history.md](docs/gpui-port-history.md): how the desktop port went, task by task.
 - [docs/PLAN.md](docs/PLAN.md): the original plan and architecture, with what is done marked.
+- [docs/ANDROID.md](docs/ANDROID.md), [docs/IOS.md](docs/IOS.md): the phone apps.
 - [docs/releasing.md](docs/releasing.md): the release flow. [docs/releases/](docs/releases/): release notes.
 - [SECURITY.md](SECURITY.md): reporting a security problem.
 
 The crates: `crates/core` (matrix-rust-sdk: sessions, room list, timelines, no UI), `crates/view-model`
 (the logic behind the screens, no UI toolkit), `crates/call` (calls, audio, noise suppression, screen
-capture), `crates/ui` (shared Dioxus components for phone and web), `crates/video`. The end-to-end tests are in a separate private repo (below).
+capture), `crates/ffi` (the UniFFI surface the Android and iOS apps use), `crates/video`. The end-to-end tests are in a separate private repo (below).
 
 ## Storage
 
