@@ -84,7 +84,8 @@ W
 chmod +x "$box/toolset-bin/ld64.lld"
 # (SwiftPM and xtool keep their state in the sandbox's view of the SDK read-only: only the toolset is overlaid.)
 # (CC/CXX: the shell's stdenv sets gcc, which SwiftBuild would use for the C target; the clang beside swiftc knows its flags.)
-sandboxed() { local s; s=$(dirname "$(command -v swiftc)"); CC=$s/clang CXX=$s/clang++ bwrap --dev-bind / / --ro-bind "$box/usr-bin" /usr/bin --ro-bind "$box/toolset-bin" "$sdk/toolset/bin" -- "$@"; }
+# (LD: the nix shell exports LD=ld, which SwiftBuild takes for the link tool: it ran the host's GNU ld as if it were swiftc, so a build with no cache failed at its Ld step; unset, it links with the SDK's swiftc and the toolset's ld64.lld.)
+sandboxed() { local s; s=$(dirname "$(command -v swiftc)"); env -u LD -u LDPLUSPLUS CC=$s/clang CXX=$s/clang++ bwrap --dev-bind / / --ro-bind "$box/usr-bin" /usr/bin --ro-bind "$box/toolset-bin" "$sdk/toolset/bin" -- "$@"; }
 case "$mode" in
 build)
     # Builds (SwiftPM, the link) without a device: what to run to see it compiles.
