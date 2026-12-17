@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.stateDescription
@@ -765,7 +766,17 @@ private fun Timeline(
     // While older messages load the oldest loaded message may be pulled down just the same (#931): the room above it is there before the page lands,
     // and the page lands above it, out of view, so nothing drawn moves. At the room's start the room above the first message only ever shrinks (#931):
     // scrolling back towards the newest takes it off a cap, and dragging down again cannot bring it back.
-    val roomAbove by androidx.compose.runtime.rememberUpdatedState(atStart || waitingForOlder)
+    // The room is also kept for as long as it is on screen (#944): the oldest loaded message pulled down below the top edge. A page that lands with
+    // nothing to draw (events the timeline hides) leaves nothing to fill the room, and taking it away then would shift every message on screen by
+    // the room it held while the finger is up. It goes when the oldest message is back at the top edge or off screen, where taking it away moves nothing.
+    val roomInUse by remember {
+        derivedStateOf {
+            val info = state.layoutInfo
+            val oldest = info.visibleItemsInfo.lastOrNull() ?: return@derivedStateOf false
+            oldest.index == info.totalItemsCount - 1 && info.viewportSize.height - (oldest.offset + oldest.size) > with(densityObj) { Space.sm.toPx() } + 1f
+        }
+    }
+    val roomAbove by androidx.compose.runtime.rememberUpdatedState(atStart || waitingForOlder || roomInUse)
     val atStartNow by androidx.compose.runtime.rememberUpdatedState(atStart && !waitingForOlder)
     val topRoom = remember { TopRoomHolder() }
     val listPadding = remember(densityObj, imeSpace, listInset) {
@@ -880,7 +891,11 @@ private fun Timeline(
         }
         // Older messages on their way (#501): skeleton rows above the oldest, so scrolling up never meets a blank edge. They are the last item of
         // this bottom-up list, past the one the list is anchored on (#470), so their coming and going moves nothing the person is reading.
-        if (waitingForOlder) item(key = "older-skeleton") { Box(Modifier.padding(vertical = Space.md).testTag("older-skeleton")) { SkeletonRows(3) } }
+        // The item keeps its height while no page is awaited, drawn invisible (#944): taking it away would shorten the list by its height, and a
+        // list resting at its far end (pulled past the oldest message) would shift every message by that much with no finger on it.
+        if (waitingForOlder || (!atStart && rows.isNotEmpty())) item(key = "older-skeleton") {
+            Box(Modifier.padding(vertical = Space.md).graphicsLayer { alpha = if (waitingForOlder) 1f else 0f }.testTag(if (waitingForOlder) "older-skeleton" else "older-room")) { SkeletonRows(3) }
+        }
     }
     // Scrolled away from the newest messages: a way back down (#414), and the only time the handle shows (#555).
     val density = androidx.compose.ui.platform.LocalDensity.current.density
