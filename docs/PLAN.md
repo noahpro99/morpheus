@@ -8,10 +8,11 @@ Goal: a fast, beautiful, Discord-style Matrix client. Native Rust everywhere.
 > - The desktop app is drawn with **GPUI** (`apps/desktop`, logic in
 >   `crates/view-model`) on Linux, Windows and macOS, not Dioxus: see
 >   [GPUI_PORT.md](GPUI_PORT.md) and [gpui-port-history.md](gpui-port-history.md).
->   The phone app (`apps/mobile`) is still Dioxus on `crates/ui`.
->   Phase 6 (Dioxus Native) is therefore dropped, and where the text below says
->   "desktop webview", "Dioxus signal" or "evaluates JavaScript" for the desktop
->   app it is out of date.
+>   The phones are native apps (Kotlin on Android, SwiftUI on iOS, over
+>   `crates/ffi`); the Dioxus phone and web apps (`apps/mobile`, `crates/ui`)
+>   are gone. Phase 6 (Dioxus Native) is therefore dropped, and where the text
+>   below says "desktop webview", "Dioxus signal", "evaluates JavaScript",
+>   `apps/mobile` or `crates/ui`, it is out of date.
 > - Planned work now lives in GitHub issues, and milestones name releases
 >   ([releasing.md](releasing.md)). The unticked items and ideas below are older
 >   than that and may already be issues or done.

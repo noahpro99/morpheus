@@ -2,9 +2,8 @@
 # they are built on GitHub's Macs rather than cross-built like Windows):
 # Morpheus.app for macOS (the GPUI desktop app, built with cargo and bundled
 # by scripts/package-macos.sh), ad-hoc signed and zipped, for Apple silicon
-# and Intel; and an unsigned .ipa for iPhone (the Dioxus phone app). On a
-# release tag they are attached to that release; run by hand, to the release
-# named in `tag` (if any).
+# and Intel. On a release tag it is attached to that release; run by hand,
+# to the release named in `tag` (if any).
 name: Apple
 
 on:

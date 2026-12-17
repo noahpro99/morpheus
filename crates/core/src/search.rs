@@ -2,9 +2,7 @@
 //! device has loaded, decrypted ones included (so it works in encrypted
 //! rooms, but finds only what the device has seen).
 
-#[cfg(not(target_arch = "wasm32"))]
 use futures_util::StreamExt;
-#[cfg(not(target_arch = "wasm32"))]
 use matrix_sdk::ruma::events::{
     AnySyncMessageLikeEvent, AnySyncTimelineEvent, SyncMessageLikeEvent,
 };
@@ -67,9 +65,6 @@ impl Session {
                 }
                 return recent_from(&room, &senders, limit).await;
             }
-            #[cfg(target_arch = "wasm32")]
-            return server_search(&client, &room, query, &senders, limit).await;
-            #[cfg(not(target_arch = "wasm32"))]
             local_search(&room, query, &senders, limit).await
         })
     }
@@ -84,7 +79,6 @@ async fn sender_name(room: &matrix_sdk::Room, sender: &crate::OwnedUserId) -> St
 }
 
 /// The SDK's index of what this device has loaded.
-#[cfg(not(target_arch = "wasm32"))]
 async fn local_search(
     room: &matrix_sdk::Room,
     query: String,
@@ -176,57 +170,3 @@ async fn recent_from(
     Ok(hits)
 }
 
-/// A browser keeps no local index: the server searches (rooms it can read,
-/// so not encrypted ones).
-#[cfg(target_arch = "wasm32")]
-async fn server_search(
-    client: &matrix_sdk::Client,
-    room: &matrix_sdk::Room,
-    query: String,
-    senders: &[String],
-    limit: usize,
-) -> crate::Result<Vec<SearchHit>> {
-    use matrix_sdk::ruma::{
-        api::client::{
-            filter::RoomEventFilter,
-            search::search_events::v3::{Categories, Criteria, Request},
-        },
-        events::{AnyMessageLikeEvent, AnyTimelineEvent, MessageLikeEvent},
-    };
-    let mut filter = RoomEventFilter::default();
-    filter.rooms = Some(vec![room.room_id().to_owned()]);
-    let mut criteria = Criteria::new(query);
-    criteria.filter = filter;
-    let mut categories = Categories::new();
-    categories.room_events = Some(criteria);
-    let response = client.send(Request::new(categories)).await?;
-    let mut hits = Vec::new();
-    for found in response.search_categories.room_events.results {
-        let Some(Ok(AnyTimelineEvent::MessageLike(AnyMessageLikeEvent::RoomMessage(
-            MessageLikeEvent::Original(message),
-        )))) = found.result.map(|raw| raw.deserialize())
-        else {
-            continue;
-        };
-        let sender_id = message.sender.to_string();
-        let name = sender_name(room, &message.sender).await;
-        if !senders.is_empty()
-            && !senders
-                .iter()
-                .any(|filter| sender_matches(&sender_id, &name, filter))
-        {
-            continue;
-        }
-        hits.push(SearchHit {
-            event_id: message.event_id.to_string(),
-            sender_id,
-            sender_name: name,
-            body: message.content.body().to_owned(),
-            timestamp_ms: u64::from(message.origin_server_ts.0),
-        });
-        if hits.len() >= limit {
-            break;
-        }
-    }
-    Ok(hits)
-}

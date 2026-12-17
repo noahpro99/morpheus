@@ -3,7 +3,7 @@
 //! has the desktop portal's picker and macOS ScreenCaptureKit's
 //! (SCContentSharingPicker, macOS 14 and later), so only Windows lists them
 //! ([`platform_source_provider`]); tests bring a provider of their own.
-//! Plain data and a trait, so every platform and the browser build have it.
+//! Plain data and a trait, so every platform has it.
 
 use std::sync::{Arc, Mutex};
 
@@ -105,7 +105,6 @@ pub fn shared_screen_source() -> Option<ScreenSource> {
     SHARED.lock().ok()?.clone()
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn note_shared(source: Option<ScreenSource>) {
     if let Ok(mut now) = SHARED.lock() {
         *now = source;

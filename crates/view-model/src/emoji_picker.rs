@@ -1,4 +1,4 @@
-//! The full emoji picker (`crates/ui/src/components/emoji_picker.rs`):
+//! The full emoji picker (`apps/desktop/src/emoji_picker.rs`):
 //! every emoji by category, a search, a skin tone and the recently used
 //! ones first. The hover bar's "more" button opens it to react. This is
 //! what it lists (search ranking, tones) and what it remembers on this

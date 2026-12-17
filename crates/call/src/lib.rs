@@ -12,15 +12,8 @@
 //!
 //! Like the core, the crate owns its Tokio runtime, so callers can await its
 //! futures from any executor.
-//!
-//! A browser (apps/web) has no native WebRTC: there the same interface says
-//! calls are not available yet (they will go through the browser's own).
 
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "native.rs"]
-mod imp;
-#[cfg(target_arch = "wasm32")]
-#[path = "web.rs"]
 mod imp;
 
 pub use imp::*;
@@ -53,13 +46,10 @@ pub use volume::{
     user_track_volume, user_volume, voice_belongs_to, voice_gain, voice_owner,
 };
 
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "app_activity.rs"]
 mod app_activity;
-#[cfg(not(target_arch = "wasm32"))]
 pub use app_activity::Activity;
 
-#[cfg(not(target_arch = "wasm32"))]
 #[path = "trim.rs"]
 mod trim;
 
@@ -85,7 +75,6 @@ pub use screen_sources::{
 };
 
 #[path = "watch.rs"]
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 mod watch;
 
 #[path = "diag.rs"]

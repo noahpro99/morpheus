@@ -1,5 +1,5 @@
 //! Invites, the inbox and the join card without a toolkit
-//! (`crates/ui/src/components/{invites,titlebar}.rs`): which rooms are
+//! (`apps/desktop/src/{invites,titlebar}.rs`): which rooms are
 //! pending invites, what an invite says, what the inbox lists and how it
 //! labels each item.
 

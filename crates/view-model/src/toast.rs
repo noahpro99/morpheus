@@ -1,4 +1,4 @@
-//! Toasts (`crates/ui/src/components/toast.rs`): short notices stacked in
+//! Toasts (drawn by `apps/desktop/src/dialogs.rs`): short notices stacked in
 //! the bottom-right corner for actions that failed in the background, and
 //! for undoable ones ("Message deleted" with an Undo button). This is the
 //! list and its wording; the front end draws it and runs the timers.

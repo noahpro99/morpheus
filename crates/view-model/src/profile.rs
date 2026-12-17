@@ -1,4 +1,4 @@
-//! The profile card and full profile (`crates/ui/src/components/profile.rs`):
+//! The profile card and full profile (`apps/desktop/src/profile.rs`):
 //! where a card sits beside what opened it, how it counts the servers you
 //! share, and the role label under the name. The front end fetches the
 //! person and draws the card.

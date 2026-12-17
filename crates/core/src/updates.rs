@@ -236,13 +236,13 @@ async fn install(http: matrix_sdk::reqwest::Client, download: String) -> Result<
         .bytes()
         .await
         .map_err(|err| failed(&err))?;
-    #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let installed = tokio::task::spawn_blocking(move || swap::install(&bytes))
         .await
         .map_err(|err| failed(&err))?
         .map_err(|err| failed(&err));
     // Phones install through the system, never in place.
-    #[cfg(any(target_os = "android", target_os = "ios", target_arch = "wasm32"))]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     let installed = {
         drop(bytes);
         Err(failed(&"this device installs updates itself"))
@@ -250,19 +250,13 @@ async fn install(http: matrix_sdk::reqwest::Client, download: String) -> Result<
     installed
 }
 
-/// A client that gives up after `secs`; the browser's fetch has no timeout to set.
+/// A client that gives up after `secs`.
 fn client_with_timeout(secs: u64) -> Option<matrix_sdk::reqwest::Client> {
     // (On a phone this is built with the Mozilla roots: the default verifier panics there, see `session::http_builder`.)
-    #[cfg(not(target_arch = "wasm32"))]
-    return crate::session::http_builder()
+    crate::session::http_builder()
         .timeout(std::time::Duration::from_secs(secs))
         .build()
-        .ok();
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = secs;
-        None
-    }
+        .ok()
 }
 
 impl Session {
@@ -296,7 +290,7 @@ impl Core {
 /// Left behind by the last update: the old version's files (which a
 /// running program can't always delete) and the unpacked download.
 pub fn clean_up_after_update() {
-    #[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     swap::clean_up();
 }
 
@@ -474,7 +468,7 @@ pub mod layout {
     }
 }
 
-#[cfg(not(any(target_os = "android", target_os = "ios", target_arch = "wasm32")))]
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 mod swap {
     use std::io;
     use std::path::{Path, PathBuf};

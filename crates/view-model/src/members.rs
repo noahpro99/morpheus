@@ -1,4 +1,4 @@
-//! The member list (`crates/ui/src/components/members.rs`): joined members
+//! The member list (`apps/desktop/src/members.rs`): joined members
 //! grouped by power level (admins, moderators, members) with a count per
 //! group as the rows the list draws, and the menu a member's row offers
 //! (gated by what the signed-in user may do in the room). The front end

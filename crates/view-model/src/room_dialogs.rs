@@ -1,4 +1,4 @@
-//! The room dialogs' logic (`crates/ui/src/components/room_dialogs.rs`):
+//! The room dialogs' logic (`apps/desktop/src/room_dialogs.rs`):
 //! what each form accepts, what its wording says for the room or server it
 //! is about, and which parts of the privacy dialog show. No toolkit in here.
 

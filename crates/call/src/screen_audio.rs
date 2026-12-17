@@ -1,8 +1,7 @@
 //! The sound of others' shared screens, as this device receives it: a track
 //! of its own beside each sharer's voice, played at a volume of its own
 //! (Discord's stream volume), and what it sounds like here for the interface
-//! and the tests. Plain data, so every platform and the browser build have
-//! it.
+//! and the tests. Plain data, so every platform has it.
 
 use std::{collections::HashMap, sync::Mutex};
 
@@ -31,7 +30,6 @@ pub fn screen_audio(identity: &str) -> Option<ScreenAudio> {
     HEARD.lock().ok()?.as_ref()?.get(identity).cloned()
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn note_heard(identity: &str, heard: ScreenAudio) {
     if let Ok(mut all) = HEARD.lock() {
         all.get_or_insert_with(HashMap::new)
@@ -39,7 +37,6 @@ pub(crate) fn note_heard(identity: &str, heard: ScreenAudio) {
     }
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn forget_heard(identity: &str) {
     if let Ok(mut all) = HEARD.lock()
         && let Some(all) = all.as_mut()
@@ -63,7 +60,6 @@ pub fn screen_volume(identity: &str) -> f32 {
 /// Most a screen's sound can be turned up: twice as loud as sent.
 pub const MAX_SCREEN_VOLUME: f32 = 2.0;
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn note_volume(identity: &str, volume: f32) -> f32 {
     let volume = volume.clamp(0.0, MAX_SCREEN_VOLUME);
     if let Ok(mut all) = VOLUMES.lock() {
@@ -80,7 +76,6 @@ pub fn sent_screen_audio() -> Option<Result<String, String>> {
     SENT.lock().ok()?.clone()
 }
 
-#[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub(crate) fn note_sent(sent: Option<Result<String, String>>) {
     if let Ok(mut now) = SENT.lock() {
         *now = sent;

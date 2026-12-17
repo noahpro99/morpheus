@@ -1,5 +1,5 @@
-//! Private marks on rooms and people (`crates/ui/src/components/marks.rs`,
-//! kept in account data, see `morpheus_core::marks`): DMs pinned to the top
+//! Private marks on rooms and people (kept in account data, see
+//! `morpheus_core::marks`): DMs pinned to the top
 //! or closed until a new message, people ignored, and rooms muted for a
 //! while. This is what they do to the DM list; loading and saving them is
 //! the front end's.

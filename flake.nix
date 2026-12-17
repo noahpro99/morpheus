@@ -1,5 +1,5 @@
 {
-  description = "Morpheus - a Discord-style Matrix client in Rust (GPUI desktop, Dioxus phone)";
+  description = "Morpheus - a Discord-style Matrix client in Rust (GPUI desktop, native Android and iOS)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -431,8 +431,8 @@
               };
               androidSdk =
                 (pkgs.androidenv.composeAndroidPackages {
-                  # dx 0.7's gradle template compiles against 34; the SDK in the
-                  # store is read-only, so gradle cannot fetch what is missing.
+                  # The SDK in the store is read-only, so gradle cannot fetch
+                  # what is missing: apps/android compiles against 35.
                   # System images follow the platform list, so keep it to one.
                   platformVersions = [ "35" ];
                   buildToolsVersions = [
@@ -491,8 +491,8 @@
               inherit shellHook;
             }
           );
-          # `nix develop .#android` — the Android SDK/NDK and Rust targets for
-          # `dx serve --platform android` on a plugged-in phone.
+          # `nix develop .#android` — the Android SDK/NDK, gradle and Rust targets
+          # for building apps/android.
           android = androidShell false;
           # `nix develop .#android-emulator` — the same plus the emulator and an
           # x86_64 system image (a few GB) for the virtual phone.

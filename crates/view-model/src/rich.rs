@@ -3,10 +3,9 @@
 //! Matrix subset) or a plain body with its bare URLs found, as blocks of text
 //! plus style spans. `message.rs` turns a paragraph into GPUI text runs.
 //!
-//! The subset, as `crates/ui/assets/theme.css` (`.rich`) styles it: bold,
-//! italic, underline, strike-through, inline code, links (mentions are links
-//! to matrix.to), paragraphs, line breaks, headings, block quotes, lists,
-//! code blocks and rules; tables read as lines of cells.
+//! The subset: bold, italic, underline, strike-through, inline code, links
+//! (mentions are links to matrix.to), paragraphs, line breaks, headings,
+//! block quotes, lists, code blocks and rules; tables read as lines of cells.
 
 use std::{ops::Range, sync::Arc};
 

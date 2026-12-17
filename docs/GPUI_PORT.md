@@ -5,8 +5,8 @@ toolkit behind the Zed editor, in `apps/desktop` (package and binary
 `morpheus-desktop`, Wayland app id `morpheus-desktop`). It replaced the
 Dioxus web-view desktop app in 0.2.0 and uses the same data folder
 (`ProjectDirs("dev", "morpheus", "Morpheus")`, on Linux
-`~/.local/share/morpheus`). Phones (`apps/mobile`) and the web (`apps/web`)
-are still Dioxus, sharing `crates/ui`.
+`~/.local/share/morpheus`). The phones are native apps (`apps/android`,
+`apps/ios`) over `crates/ffi`; the Dioxus phone and web apps are gone.
 
 This file is what an agent needs before changing the desktop app. How the
 port was done, task by task, is in
@@ -27,7 +27,7 @@ port was done, task by task, is in
   front ends. Put logic there and keep `apps/desktop` to drawing and wiring.
 - `crates/core` (Matrix: sessions, rooms, timelines) and `crates/call`
   (LiveKit calls, audio, noise suppression, screen capture) are shared with
-  the phone and web apps.
+  the phone apps.
 - `crates/video` plays video; the e2e test driver and the tests are in the private repo `noahpro99/morpheus-e2e` (see "Tests are the spec").
 - `vendor/` holds patched crates (gpui, livekit, libwebrtc, webrtc-sys);
   patches are marked "Morpheus patch".
@@ -63,7 +63,7 @@ instead of JavaScript:
   comes from `MORPHEUS_E2E_BIN` (already supported).
 - A test counts as passing on GPUI only when it passes unmodified, or after
   its raw JS is replaced with selector calls that still check the same
-  behaviour. (Phone and web tests still run on Dioxus and evaluate JavaScript.)
+  behaviour.
 
 ## Rules for agents
 

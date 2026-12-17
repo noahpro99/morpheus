@@ -45,7 +45,6 @@ pub enum Error {
     #[error("unknown room {0}")]
     UnknownRoom(OwnedRoomId),
 
-    #[cfg(not(target_arch = "wasm32"))]
     #[error("OS keyring error: {0}")]
     Keyring(#[from] keyring::Error),
 

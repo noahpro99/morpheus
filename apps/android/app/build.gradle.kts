@@ -51,7 +51,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        // The Dioxus phone app's ID: this app updates over its installs.
+        // The old Dioxus phone app's ID: this app updates over its installs.
         applicationId = "dev.morpheus.mobile"
         minSdk = 26
         targetSdk = 35

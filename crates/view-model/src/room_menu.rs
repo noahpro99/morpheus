@@ -1,5 +1,5 @@
 //! The menus of rooms, direct messages and servers
-//! (`crates/ui/src/components/{room_list,space_menu}.rs`): which items a
+//! (`apps/desktop/src/room_menus.rs`): which items a
 //! room offers (an unread one offers "Mark as read"), what a DM offers for
 //! the person in it (friend or not, ignored, blocked, muted), and a
 //! server's.

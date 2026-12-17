@@ -1,6 +1,5 @@
 //! Whether this device can read encrypted history, and the logic of the
-//! screens that fix it (`crates/ui/src/components/keys.rs` and the
-//! Security page of settings): which message rows are locked, when the key
+//! screens that fix it (the key banner and the Security page of settings): which message rows are locked, when the key
 //! banner shows, the Security page's status lines, and the recovery key form.
 //! No UI toolkit in here.
 

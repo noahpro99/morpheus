@@ -1,5 +1,5 @@
 //! Dragging a channel onto another in a server's list puts it before that
-//! one, for everyone (`crates/ui/src/components/room_list.rs`).
+//! one, for everyone (`apps/desktop/src/room_list.rs`).
 
 use morpheus_core::OwnedRoomId;
 

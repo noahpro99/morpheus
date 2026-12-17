@@ -118,7 +118,7 @@ fn load_key(dir: &std::path::Path) -> Option<[u8; KEY_LEN]> {
 fn save_key(dir: &std::path::Path, key: &[u8; KEY_LEN]) -> Result<()> {
     let path = dir.join(KEY_FILE);
     crate::fs::write(&path, STANDARD.encode(key).as_bytes())?;
-    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;

@@ -27,29 +27,23 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use chacha20poly1305::{ChaCha20Poly1305, Key, KeyInit, Nonce, aead::Aead};
-#[cfg(not(target_arch = "wasm32"))]
 use keyring::Entry;
 use matrix_sdk::authentication::matrix::MatrixSession;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use tracing::info;
-#[cfg(not(target_arch = "wasm32"))]
 use tracing::warn;
 
 use crate::{Error, Result};
 
 /// Service name under which keyring entries are grouped.
-#[cfg(not(target_arch = "wasm32"))]
 const SERVICE: &str = "dev.morpheus.Morpheus";
 /// The one keyring item holding every account's session.
-#[cfg(not(target_arch = "wasm32"))]
 const VAULT_ACCOUNT: &str = "vault";
 /// Written in the data dir's root when the keychain refused (macOS).
-#[cfg(not(target_arch = "wasm32"))]
 const DENIED_FILE: &str = "keychain-denied";
 /// Written in an account folder once its old per-account keychain item was
 /// looked for and was not there, so later launches do not ask again.
-#[cfg(not(target_arch = "wasm32"))]
 const LEGACY_CHECKED_FILE: &str = "keychain-old-entry-checked";
 
 /// Directory holding the local sqlite caches, relative to the data dir.
@@ -88,7 +82,6 @@ pub enum SessionStoreKind {
     File,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl SessionStoreKind {
     fn from_env() -> Option<Self> {
         match std::env::var("MORPHEUS_SESSION_STORE").ok()?.as_str() {
@@ -117,14 +110,6 @@ pub(crate) trait SessionStore: crate::rt::MaybeSend + crate::rt::MaybeSync {
 /// (with a warning) if the keyring does not answer. Nothing is written to
 /// the keyring to find out.
 pub(crate) fn resolve(data_dir: &Path, forced: Option<SessionStoreKind>) -> Box<dyn SessionStore> {
-    // A browser has no keyring: the session is kept, encrypted, in the
-    // page's storage.
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = forced;
-        Box::new(FileStore::new(data_dir))
-    }
-    #[cfg(not(target_arch = "wasm32"))]
     match forced.or_else(SessionStoreKind::from_env) {
         Some(SessionStoreKind::Keyring) => Box::new(KeyringStore::new(data_dir, true)),
         Some(SessionStoreKind::File) => Box::new(FileStore::new(data_dir)),
@@ -136,7 +121,6 @@ pub(crate) fn resolve(data_dir: &Path, forced: Option<SessionStoreKind>) -> Box<
 /// macOS asks for the login password whenever a program whose code
 /// signature the item does not know reads it, which is every `cargo run`
 /// build: those use the file unless the keychain is asked for.
-#[cfg(not(target_arch = "wasm32"))]
 fn dev_build_on_mac() -> bool {
     cfg!(target_os = "macos")
         && (cfg!(debug_assertions)
@@ -147,7 +131,6 @@ fn dev_build_on_mac() -> bool {
 /// What the OS keyring can do for [`Vault`]: items by account name. Errors
 /// are messages: a missing item is `Ok(None)`, anything else means the
 /// keyring cannot be used.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) trait Keychain: Send + Sync {
     fn get(&self, account: &str) -> std::result::Result<Option<String>, KeychainError>;
     fn set(&self, account: &str, value: &str) -> std::result::Result<(), KeychainError>;
@@ -157,7 +140,6 @@ pub(crate) trait Keychain: Send + Sync {
 /// Why the keyring could not be used. Whether the platform has no keyring at all is a
 /// fact of the error, not something to find in its text (#759): that case is not a
 /// refusal, so the file store takes over even when the keyring was asked for by name.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct KeychainError {
     pub(crate) why: String,
@@ -165,7 +147,6 @@ pub(crate) struct KeychainError {
     pub(crate) no_store: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl KeychainError {
     pub(crate) fn other(why: impl Into<String>) -> Self {
         Self {
@@ -183,14 +164,12 @@ impl KeychainError {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl From<String> for KeychainError {
     fn from(why: String) -> Self {
         Self::other(why)
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl From<keyring::Error> for KeychainError {
     fn from(err: keyring::Error) -> Self {
         Self {
@@ -200,17 +179,14 @@ impl From<keyring::Error> for KeychainError {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl std::fmt::Display for KeychainError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.why)
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 struct OsKeychain;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl OsKeychain {
     fn entry(account: &str) -> std::result::Result<Entry, KeychainError> {
         // Debug builds say who asks (#159): any keychain access is a bug there.
@@ -220,7 +196,6 @@ impl OsKeychain {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Keychain for OsKeychain {
     fn get(&self, account: &str) -> std::result::Result<Option<String>, KeychainError> {
         match Self::entry(account)?.get_password() {
@@ -245,14 +220,12 @@ impl Keychain for OsKeychain {
 }
 
 /// The shape of the one keyring item.
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default, Serialize, Deserialize)]
 struct VaultData {
     #[serde(default)]
     accounts: std::collections::BTreeMap<String, StoredSession>,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 struct VaultState {
     data: Option<VaultData>,
@@ -264,7 +237,6 @@ struct VaultState {
 
 /// How many times the keyring was touched, for the tests and the
 /// self-test (each is also logged at debug level).
-#[cfg(not(target_arch = "wasm32"))]
 #[derive(Default)]
 pub(crate) struct Counts {
     pub reads: std::sync::atomic::AtomicUsize,
@@ -272,7 +244,6 @@ pub(crate) struct Counts {
     pub deletes: std::sync::atomic::AtomicUsize,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Counts {
     pub(crate) fn get(&self) -> (usize, usize, usize) {
         use std::sync::atomic::Ordering::Relaxed;
@@ -290,7 +261,6 @@ impl Counts {
 /// per-account items older builds wrote are moved in on first sight and
 /// deleted. If the keyring fails in any way (denied, cancelled, locked,
 /// absent) it is not touched again by this process.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct Vault {
     keychain: Box<dyn Keychain>,
     /// Where to remember a refusal for later launches; `None` to forget it
@@ -300,10 +270,8 @@ pub(crate) struct Vault {
     pub(crate) counts: Counts,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 type VaultResult<T> = std::result::Result<T, KeychainError>;
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Vault {
     pub(crate) fn new(keychain: Box<dyn Keychain>, marker: Option<PathBuf>) -> Self {
         Self {
@@ -475,10 +443,8 @@ impl Vault {
 }
 
 /// The note for the person, once: set when the keyring is given up on.
-#[cfg(not(target_arch = "wasm32"))]
 static NOTICE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-#[cfg(not(target_arch = "wasm32"))]
 fn set_notice(why: &str) {
     // Only where a refusal is a person's choice: on Linux a missing Secret
     // Service is the usual case and not worth a note.
@@ -493,14 +459,12 @@ fn set_notice(why: &str) {
 }
 
 /// The one-time note that the keychain was given up on, if it was.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn take_keychain_notice() -> Option<String> {
     NOTICE.lock().ok()?.take()
 }
 
 /// This process's vault in the real keyring. A refusal is remembered in
 /// `root` on macOS.
-#[cfg(not(target_arch = "wasm32"))]
 fn global_vault(root: &Path) -> &'static Vault {
     static VAULT: std::sync::OnceLock<Vault> = std::sync::OnceLock::new();
     VAULT.get_or_init(|| {
@@ -510,7 +474,6 @@ fn global_vault(root: &Path) -> &'static Vault {
 }
 
 /// The data dir's root for an account folder (`<root>/accounts/<n>`).
-#[cfg(not(target_arch = "wasm32"))]
 fn root_of(dir: &Path) -> &Path {
     match dir.parent() {
         Some(parent) if parent.file_name().is_some_and(|name| name == "accounts") => {
@@ -562,7 +525,6 @@ pub(crate) fn migrate_legacy_session(data_dir: &Path, store: &dyn SessionStore) 
 
 /// Stable identifier for a data directory, so several profiles running side
 /// by side (`MORPHEUS_DATA_DIR`) each get their own keyring entry.
-#[cfg(not(target_arch = "wasm32"))]
 fn account_id(data_dir: &Path) -> String {
     data_dir
         .canonicalize()
@@ -573,7 +535,6 @@ fn account_id(data_dir: &Path) -> String {
 
 /// The keyring through [`Vault`], with the file taking over when the keyring
 /// refuses (unless the keyring was asked for by name: then the error shows).
-#[cfg(not(target_arch = "wasm32"))]
 struct KeyringStore {
     account: String,
     vault: &'static Vault,
@@ -582,7 +543,6 @@ struct KeyringStore {
     file: FileStore,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl KeyringStore {
     fn new(data_dir: &Path, forced: bool) -> Self {
         Self {
@@ -612,7 +572,6 @@ impl KeyringStore {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl SessionStore for KeyringStore {
     fn load(&self) -> Result<Option<StoredSession>> {
         self.with(
@@ -640,7 +599,6 @@ impl SessionStore for KeyringStore {
 /// run by apple.yml against a CI keychain): with `seed`, three accounts are
 /// saved; then a launch is acted out (each account loaded several times as
 /// the app does). The line says how often the keyring was touched.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn keychain_self_test(root: &Path, seed: bool) -> Result<String> {
     let dirs = [
         root.to_path_buf(),
@@ -675,7 +633,6 @@ pub fn keychain_self_test(root: &Path, seed: bool) -> Result<String> {
     ))
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn self_test_session(n: usize) -> StoredSession {
     use matrix_sdk::{
         SessionMeta, SessionTokens,
@@ -774,7 +731,7 @@ impl SessionStore for FileStore {
 /// Write `bytes` to `path`, restricted to owner read/write on Unix.
 fn write_private_file(path: &Path, bytes: &[u8]) -> Result<()> {
     crate::fs::write(path, bytes)?;
-    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;

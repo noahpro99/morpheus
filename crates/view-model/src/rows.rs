@@ -1,5 +1,4 @@
-//! What a timeline lists, as `crates/ui/src/components/timeline.rs`
-//! (`group_rows`) decides it: the core's entries as rows, a sender's
+//! What a timeline lists: the core's entries as rows, a sender's
 //! consecutive messages grouped under one header, day dividers, the NEW
 //! divider and the start of the room. Rows are built once per batch of
 //! updates, not per frame; a message that did not change keeps its row (the

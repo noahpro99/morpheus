@@ -1,5 +1,5 @@
-//! The colour themes' palettes, from `crates/ui/assets/theme.css`: Dark is
-//! the base (`:root`), Midnight and Light override some of its tokens.
+//! The colour themes' palettes: Dark is the base, Midnight and Light
+//! override some of its tokens.
 //! Colours are `0xRRGGBB`, or `0xRRGGBBAA` where the token has an alpha.
 
 use crate::settings::Theme;

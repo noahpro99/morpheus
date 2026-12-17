@@ -1,5 +1,5 @@
 //! The title bar's back and forward: the rooms visited, in order, with a
-//! cursor (`Nav` in `crates/ui/src/components/titlebar.rs`).
+//! cursor (`apps/desktop/src/titlebar.rs` draws them).
 
 use morpheus_core::OwnedRoomId;
 

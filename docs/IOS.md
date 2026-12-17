@@ -1,7 +1,7 @@
 # Native iOS app
 
-SwiftUI over the shared Rust core through UniFFI, the iPhone counterpart of `apps/android` (issues #520, #521). It will
-replace the Dioxus phone build (`apps/mobile`, `ios.yml`).
+SwiftUI over the shared Rust core through UniFFI, the iPhone counterpart of `apps/android` (issues #520, #521). It
+replaced the Dioxus phone build (`apps/mobile`, `ios.yml`, since removed).
 
 There is no Mac on the dev machines, so **everything Apple-side runs in GitHub Actions** (`.github/workflows/ios-native.yml`).
 This machine only writes the Swift and the tests, runs the Rust-only checks, and generates the bindings.

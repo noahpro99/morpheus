@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keep target/ to the builds in use. Cargo never deletes anything itself:
-# every change of code, features or flags (tests, clippy, e2e, dx's own
-# profiles) leaves another copy behind, and incremental caches alone grew
+# every change of code, features or flags (tests, clippy, e2e, the Android
+# profile) leaves another copy behind, and incremental caches alone grew
 # past 200 GB. Run by `just sweep` (before the build recipes) and every
 # few hours by the dev shell.
 #
@@ -83,7 +83,7 @@ prune_one() {
 # Remove Cargo build subdirs of an inactive target/ while preserving dist/ and logs.
 clean_build_subdirs() {
   local target=$1 sub
-  for sub in debug release android-dev android-host host aarch64-linux-android x86_64-linux-android android-checks wasm-dev phone-apk phone-apk-bench tmp; do
+  for sub in debug release android-dev android-host host aarch64-linux-android x86_64-linux-android android-checks phone-apk phone-apk-bench tmp; do
     [ -e "$target/$sub" ] && rm -rf "$target/$sub"
   done
 }

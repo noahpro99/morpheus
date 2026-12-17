@@ -1,5 +1,4 @@
-//! The card offering a newer release (`UpdateCard` in
-//! `crates/ui/src/components/about.rs`): what it says, and whether it
+//! The card offering a newer release: what it says, and whether it
 //! installs in place or links to the release.
 
 /// How often the app looks for a new release while it runs.

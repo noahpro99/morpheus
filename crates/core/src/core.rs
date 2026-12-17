@@ -4,7 +4,6 @@ use std::{
     sync::Arc,
 };
 
-#[cfg(not(target_arch = "wasm32"))]
 use tokio::runtime::Runtime;
 
 use crate::{
@@ -23,8 +22,6 @@ pub struct Core {
 
 struct Inner {
     /// `Option` only so `Drop` can take it and shut it down without blocking.
-    /// A browser has no runtime of its own: the page's event loop runs it all.
-    #[cfg(not(target_arch = "wasm32"))]
     runtime: Option<Runtime>,
     data_dir: PathBuf,
     /// The accounts signed in during this run, by folder, so switching back to one
@@ -61,7 +58,6 @@ impl Core {
         // A few threads, not one per CPU core (and as many again for blocking
         // work): each costs memory, and the allocator keeps a pool per busy
         // thread. A chat client's work is mostly waiting on the network.
-        #[cfg(not(target_arch = "wasm32"))]
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(4)
             .max_blocking_threads(16)
@@ -71,7 +67,6 @@ impl Core {
 
         Ok(Self {
             inner: Arc::new(Inner {
-                #[cfg(not(target_arch = "wasm32"))]
                 runtime: Some(runtime),
                 data_dir,
                 live: Default::default(),
@@ -91,7 +86,7 @@ impl Core {
     /// Run a fallible future on the core runtime.
     ///
     /// The returned future only awaits a join handle, so it can be polled from
-    /// any executor (Dioxus, a test harness, ...).
+    /// any executor (GPUI, UniFFI's, a test harness, ...).
     #[track_caller]
     pub(crate) fn run<T, F>(&self, fut: F) -> CoreFuture<T>
     where
@@ -137,7 +132,6 @@ impl Core {
     }
 
     /// Fire-and-forget a task on the core runtime.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn spawn<F>(&self, fut: F) -> rt::JoinHandle<F::Output>
     where
         F: Future + Send + 'static,
@@ -146,17 +140,6 @@ impl Core {
         self.runtime().spawn(fut)
     }
 
-    /// Fire-and-forget a task on the page's event loop.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn spawn<F>(&self, fut: F) -> rt::JoinHandle<F::Output>
-    where
-        F: Future + 'static,
-        F::Output: 'static,
-    {
-        rt::spawn(fut)
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
     fn runtime(&self) -> &Runtime {
         self.inner
             .runtime
@@ -165,11 +148,10 @@ impl Core {
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Drop for Inner {
     fn drop(&mut self) {
-        // The last `Core` may be dropped from inside another runtime (Dioxus
-        // desktop runs on Tokio). A blocking shutdown would panic there.
+        // The last `Core` may be dropped from inside another runtime (a
+        // Tokio test or caller). A blocking shutdown would panic there.
         if let Some(runtime) = self.runtime.take() {
             runtime.shutdown_background();
         }

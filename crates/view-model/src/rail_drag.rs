@@ -1,5 +1,5 @@
-//! Dragging a server badge on the rail (`RAIL_DRAG_JS` in
-//! `crates/ui/src/components/rail.rs`): where a drop at a given height goes.
+//! Dragging a server badge on the rail (`apps/desktop/src/rail.rs`): where a
+//! drop at a given height goes.
 
 /// What a drop over one rail entry does, by where in the entry it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

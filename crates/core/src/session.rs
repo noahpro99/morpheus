@@ -23,9 +23,6 @@ use crate::{
     session_store::{self, STORE_DIR, StoredSession},
 };
 
-/// Throwaway store used only to query a server before logging in.
-#[cfg(target_arch = "wasm32")]
-const PROBE_STORE_DIR: &str = "probe-store";
 /// What other apps' device lists call a sign-in: the app and the system
 /// it runs on.
 pub(crate) fn device_name() -> &'static str {
@@ -311,9 +308,8 @@ impl Core {
         })
     }
 
-    /// Finish a single sign-on that came back to the page with a login
-    /// token (a browser's SSO is a redirect away and back; see
-    /// [`Core::login_sso`] there).
+    /// Finish a single sign-on that came back with a login token (the
+    /// phones' SSO, started with [`Core::sso_url`]).
     pub fn login_with_token(&self, homeserver: String, token: String) -> CoreFuture<Session> {
         let core = self.clone();
         self.run(async move {
@@ -357,44 +353,8 @@ impl Core {
         })
     }
 
-    /// In a browser: off to the homeserver's sign-on page, which sends the
-    /// page back with `?loginToken=` (and the homeserver, kept here, in
-    /// `?sso_homeserver=`) for [`Core::login_with_token`]. Never resolves:
-    /// the page goes.
-    #[cfg(target_arch = "wasm32")]
-    pub fn login_sso(
-        &self,
-        homeserver: String,
-        _open_url: Option<UrlOpener>,
-    ) -> CoreFuture<Session> {
-        let core = self.clone();
-        self.run(async move {
-            let (client, _) =
-                fresh_client(&core.data_dir().join(PROBE_STORE_DIR), &homeserver).await?;
-            let window =
-                web_sys::window().ok_or_else(|| Error::Io(std::io::Error::other("no window")))?;
-            let location = window.location();
-            let here = format!(
-                "{}{}",
-                location.origin().unwrap_or_default(),
-                location.pathname().unwrap_or_default()
-            );
-            let back =
-                url::Url::parse_with_params(&here, [("sso_homeserver", homeserver.as_str())])
-                    .map_err(|err| Error::Io(std::io::Error::other(err)))?;
-            let url = client
-                .matrix_auth()
-                .get_sso_login_url(back.as_str(), None)
-                .await?;
-            info!(%url, "off to single sign-on");
-            let _ = location.set_href(&url);
-            std::future::pending::<Result<Session>>().await
-        })
-    }
-
     /// Log in through the homeserver's single sign-on page. Opens the
     /// system browser and waits for it to redirect back to a loopback port.
-    #[cfg(not(target_arch = "wasm32"))]
     ///
     /// `open_url` shows the sign-in page; `None` uses the desktop's default
     /// opener (Android has none a Rust process can use).
@@ -1176,9 +1136,7 @@ async fn rename_old_device(client: &Client) {
     }
 }
 
-/// Where a client keeps its state: SQLite (and a search index beside it) on
-/// desktops and phones, IndexedDB named after the folder in a browser.
-#[cfg(not(target_arch = "wasm32"))]
+/// Where a client keeps its state: SQLite, and a search index beside it.
 fn with_store(
     builder: matrix_sdk::ClientBuilder,
     store: &Path,
@@ -1201,18 +1159,6 @@ fn with_store(
                 store.join("search"),
             ),
         })
-}
-
-#[cfg(target_arch = "wasm32")]
-fn with_store(
-    builder: matrix_sdk::ClientBuilder,
-    store: &Path,
-    passphrase: Option<&str>,
-) -> matrix_sdk::ClientBuilder {
-    // A mark that the folder has a store (`accounts::free_account_dir`
-    // looks for one before reusing a folder).
-    let _ = crate::fs::write(store.join("indexeddb"), b"");
-    builder.indexeddb_store(&store.to_string_lossy(), passphrase)
 }
 
 /// A room of a client that has not synced in this process: from its store, else after one quick sync.

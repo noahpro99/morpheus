@@ -1,6 +1,5 @@
-//! Matrix links opened in the app (`open_matrix_link` in
-//! `crates/ui/src/components/shell.rs`, `RoomPreviewModal`): what the preview
-//! of a room you are not in says.
+//! Matrix links opened in the app (`apps/desktop/src/links.rs`,
+//! `room_preview.rs`): what the preview of a room you are not in says.
 
 use morpheus_core::LinkedRoom;
 

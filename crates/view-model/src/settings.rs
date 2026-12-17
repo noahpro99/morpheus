@@ -1,6 +1,5 @@
 //! What the settings window knows besides encryption
-//! (`crates/ui/src/components/settings.rs`, `device_prefs.rs`,
-//! `autostart.rs`): the pages and their order, the settings search and the
+//! (`apps/desktop/src/settings.rs`): the pages and their order, the settings search and the
 //! anchors it opens, the themes, what a notification may show, the choices
 //! for notification defaults, and the autostart entry. No toolkit in here.
 

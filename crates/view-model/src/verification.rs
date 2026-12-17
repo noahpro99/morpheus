@@ -1,8 +1,7 @@
 //! Verification with another device as a state machine with no UI toolkit
 //! in it: the core's steps (`morpheus_core::VerificationStep`) become what
 //! the panel says and which buttons it offers, and each button names the
-//! action it takes (`crates/ui/src/components/settings.rs`,
-//! `VerificationPanel`).
+//! action it takes.
 
 use morpheus_core::{QrImage, VerificationStep};
 

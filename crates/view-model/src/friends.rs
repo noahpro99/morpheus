@@ -1,4 +1,4 @@
-//! The Friends page without a toolkit (`crates/ui/src/components/friends.rs`):
+//! The Friends page without a toolkit (`apps/desktop/src/friends.rs`):
 //! its tabs, the list's heading and rows, and the New Message form's states.
 //! Matrix has no friendship, so a friend is a name in a private list and
 //! there are no requests or presence tabs: just All and New Message.

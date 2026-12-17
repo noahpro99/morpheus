@@ -1,4 +1,4 @@
-//! Your nicknames for people (`crates/ui/src/components/nicknames.rs`): kept
+//! Your nicknames for people: kept
 //! in private account data by the core, shown instead of display names in
 //! messages, the member list, the profile card, DMs and the `@` finder. No
 //! toolkit in here.

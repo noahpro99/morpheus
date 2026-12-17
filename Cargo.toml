@@ -16,8 +16,7 @@ morpheus-view-model = { path = "crates/view-model" }
 morpheus-video = { path = "crates/video" }
 morpheus-ffi = { path = "crates/ffi" }
 
-# Shared by every platform; the stores and logins are added per target in
-# crates/core (a browser has IndexedDB, and no local server for SSO).
+# Shared by every platform; the stores and logins are added in crates/core.
 matrix-sdk = { version = "0.19.1", default-features = false, features = ["e2e-encryption", "automatic-room-key-forwarding", "markdown", "qrcode", "experimental-send-custom-to-device", "unstable-msc4274"] }
 # MSC4274 galleries (#905): `dm.filament.gallery` messages, one message of
 # many images/videos with an optional caption.
@@ -62,26 +61,21 @@ todo = "warn"
 # names stay, for readable backtraces.
 strip = "debuginfo"
 
-# Our crates compile fast; the heavy dependencies (matrix-sdk, crypto, webview) get optimised once.
+# Our crates compile fast; the heavy dependencies (matrix-sdk, crypto, WebRTC) get optimised once.
 [profile.dev]
 opt-level = 1
 # Line tables only: panics and backtraces keep file and line; full debug
 # info (dependencies' generics compiled into our crates) was 600 MB more
-# to link and for dx to rewrite.
+# to link.
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
 # No debug info for dependencies: it was 1.9 GB of a 2.2 GB desktop binary,
-# which every build links and dx then reads and rewrites (up to two
-# minutes). Our crates keep theirs; backtraces still name dependencies'
-# functions.
+# which every build links. Our crates keep theirs; backtraces still name
+# dependencies' functions.
 debug = false
 
-# dx builds phone apps with this profile. No debug info: full debug info
-# made a 1 GB APK that no longer fits an emulator's data partition, and even
-# line tables were 170 MB of the 470 MB library every build packs into the
-# APK. Function names stay, so backtraces still name the functions.
 # tract (DeepFilterNet's runtime, crates/call) checks graphs only with debug
 # assertions on, and refuses DeepFilterNet 3's optimized graph there (a
 # repeated node name; release builds never check). Dependencies are optimized
@@ -89,21 +83,17 @@ debug = false
 [profile.dev.package.tract-core]
 debug-assertions = false
 
+# The Android app's Rust library (scripts/android-ffi.sh, apps/android's
+# gradle build) is built with this profile. No debug info: full debug info
+# made a 1 GB APK that no longer fits an emulator's data partition, and even
+# line tables were 170 MB of the 470 MB library every build packs into the
+# APK. Function names stay, so backtraces still name the functions.
 [profile.android-dev]
 inherits = "dev"
 debug = false
 strip = "debuginfo"
 
 [profile.android-dev.package."*"]
-debug = false
-
-# dx builds the web app with this profile. Full debug info made a 1 GB
-# module that wasm-bindgen could not get through.
-[profile.wasm-dev]
-inherits = "dev"
-debug = false
-
-[profile.wasm-dev.package."*"]
 debug = false
 
 # xattr 0.2.3 (a dependency of GPUI's tar) names libc::ENOATTR, which libc

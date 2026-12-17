@@ -1,7 +1,6 @@
-//! What a right-click menu offers, as `crates/ui/src/components/context_menu.rs`
-//! and the menus built in `timeline.rs`, `room_list.rs` and `members.rs`
-//! decide it: which items show for which message (own or not, sent or still
-//! sending, reacted to, pinned) and what each does. Items carry a
+//! What a right-click menu offers (drawn by `apps/desktop/src/menu.rs`):
+//! which items show for which message (own or not, sent or still sending,
+//! reacted to, pinned) and what each does. Items carry a
 //! [`MenuAction`] (data), not a closure, so this is testable and the front
 //! end only has to draw the menu and run the action it is handed.
 

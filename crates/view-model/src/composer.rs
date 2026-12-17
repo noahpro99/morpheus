@@ -1,6 +1,5 @@
-//! What the message box does besides editing text, as
-//! `crates/ui/src/components/composer.rs` decides it, with no UI toolkit in
-//! it: the autocomplete (`:code` emoji, `@name` members), the reply and edit
+//! What the message box does besides editing text, with no UI toolkit in
+//! it (`apps/desktop/src/composer.rs` draws it): the autocomplete (`:code` emoji, `@name` members), the reply and edit
 //! modes, the files waiting on the message being written, and what Enter
 //! sends. Markdown becomes HTML in the core when text is sent
 //! (`TimelineHandle::send_text`), so the plan only carries the plain text.

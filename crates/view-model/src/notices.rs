@@ -1,6 +1,6 @@
 //! Messages announced while the app runs: what a system notification says
-//! (`crates/ui/src/notices.rs`), the log behind the inbox's Mentions and the
-//! test bridge, and the pictures a notification shows, kept as files.
+//! (`apps/desktop/src/notify.rs` shows it), the log behind the inbox's
+//! Mentions and the test bridge, and the pictures a notification shows, kept as files.
 
 use std::path::{Path, PathBuf};
 

@@ -1,4 +1,4 @@
-//! The mod view (`crates/ui/src/components/mod_view.rs`), after Discord's:
+//! The mod view (`apps/desktop/src/mod_view.rs`), after Discord's:
 //! one sheet for a person, from their profile card. Every room you share is
 //! listed with where they stand there (role, invited, banned, gone) and the
 //! moderation you may do in each: a role, kick, ban, unban. Moderation only

@@ -1,4 +1,4 @@
-//! Keyboard shortcuts (Discord's set, as `crates/ui/src/components/hotkeys.rs`
+//! Keyboard shortcuts (Discord's set, as `apps/desktop/src/hotkeys.rs`
 //! has them): which combo is which action, and the pure parts of what some
 //! of them do (stepping through rooms and scopes), plus the rows of the
 //! shortcuts list.

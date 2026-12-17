@@ -1,6 +1,5 @@
 //! How long an incoming call rings, for the app's own ringing outside the
-//! window (the ringtone with the window closed to the tray;
-//! `crates/ui/src/ringing.rs`): until its time is up, it is declined, the
+//! window (the ringtone with the window closed to the tray): until its time is up, it is declined, the
 //! caller has left the call, or this account is in it (answered here or on
 //! another device).
 

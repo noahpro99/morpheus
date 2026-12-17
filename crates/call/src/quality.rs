@@ -1,7 +1,7 @@
 //! How the screen is shared and what is published, chosen up front like
 //! Discord's Go Live: a resolution (720p, 1080p, or the screen's own), a
 //! frame rate, and the encoding that goes with them. Plain data and sums, so
-//! every platform and the browser build have it.
+//! every platform has it.
 
 use std::{collections::HashMap, sync::Mutex};
 
@@ -246,7 +246,6 @@ static HARDWARE_VIDEO: std::sync::atomic::AtomicBool = std::sync::atomic::Atomic
 pub fn set_hardware_video(on: bool) {
     HARDWARE_VIDEO.store(on, std::sync::atomic::Ordering::Relaxed);
     // Decoders made from now on too (a picture already shown keeps its own).
-    #[cfg(not(target_arch = "wasm32"))]
     livekit::webrtc::native::set_hardware_video_decoding(hardware_video());
 }
 

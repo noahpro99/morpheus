@@ -1,8 +1,8 @@
 # Native Android app
 
 Kotlin + Jetpack Compose over the shared Rust core, through UniFFI. It
-replaces the Dioxus phone app (`apps/mobile`, still in the tree until this one
-has caught up). Issues: milestone "android-native" (#160-#166).
+replaced the Dioxus phone app (`apps/mobile`, since removed). Issues:
+milestone "android-native" (#160-#166).
 
 ## Layout
 

@@ -1,6 +1,5 @@
-//! Where each account on this device was last (`last_place.json`, as
-//! `crates/ui/src/device_prefs.rs` keeps it), so starting the app again, even
-//! after quitting it, opens there: the room, in its server (or the DMs).
+//! Where each account on this device was last (`last_place.json`), so
+//! starting the app again, even after quitting it, opens there: the room, in its server (or the DMs).
 
 use std::path::Path;
 

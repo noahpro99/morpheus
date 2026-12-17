@@ -1,14 +1,12 @@
 // Deeply nested SDK futures trip the default `Send` auto-trait recursion limit.
 #![recursion_limit = "256"]
-// A browser has one thread: shared state there is `Arc` without `Send`.
-#![cfg_attr(target_arch = "wasm32", allow(clippy::arc_with_non_send_sync))]
 
 //! Morpheus core: everything that talks to Matrix, with no UI dependencies.
 //!
 //! The core owns its own Tokio runtime so that UI frameworks with their own
-//! executors (Dioxus on desktop and mobile) can drive it. Every async method
-//! returns a future that is safe to await from *any* executor; the actual work
-//! runs on the core runtime.
+//! executors (GPUI on desktop, UniFFI's on the phones) can drive it. Every
+//! async method returns a future that is safe to await from *any* executor;
+//! the actual work runs on the core runtime.
 //!
 //! Live data reaches the UI as streams of [`VectorDiff`]s that apply onto a
 //! [`Vector`]. Both the room list and a room timeline use the same shape, so
@@ -20,11 +18,8 @@ mod calls;
 mod core;
 mod directory;
 mod emotes;
-#[cfg(not(target_arch = "wasm32"))]
 mod download;
-#[cfg(not(target_arch = "wasm32"))]
 pub mod qr_login;
-#[cfg(not(target_arch = "wasm32"))]
 pub use qr_login::{desktop_qr_check_code, DesktopQrState};
 mod error;
 pub mod fs;
@@ -88,7 +83,6 @@ pub use rooms::{Bridge, GHOST_PREFIXES, network_of_ghost, NotifyMode, RoomListUp
 pub use search::{SearchHit, sender_matches};
 pub use session::{LoginFlows, LoginRequest, NotificationPreview, Session, UrlOpener};
 pub use session_store::SessionStoreKind;
-#[cfg(not(target_arch = "wasm32"))]
 pub use session_store::{keychain_self_test, take_keychain_notice};
 pub use spaces::{History, Privacy, RoomProfile};
 pub use space_cache::{CachedSpaceRooms, set_hierarchy_delay_ms, space_hierarchy_requests};
@@ -99,7 +93,6 @@ pub use timeline::{
     TimelineEntry, TimelineHandle, TimelineUpdates,
 };
 pub use typing::TypingUpdates;
-#[cfg(not(target_arch = "wasm32"))]
 pub use download::DownloadProgress;
 pub use updates::{ReleaseNotes, layout as install_layout, UpdateStatus, clean_up_after_update, installs_updates};
 pub use verification::{

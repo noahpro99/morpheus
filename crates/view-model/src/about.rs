@@ -1,4 +1,4 @@
-//! Acknowledgements (`crates/ui/src/components/about.rs`): the open-source
+//! Acknowledgements (`apps/desktop/src/about.rs`): the open-source
 //! work Morpheus stands on, from the lockfile.
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -24,7 +24,7 @@ pub fn help_space_link() -> &'static str {
 }
 
 /// The projects a user would recognise, ahead of the full crate list.
-pub const HEADLINERS: [(&str, &str); 5] = [
+pub const HEADLINERS: [(&str, &str); 4] = [
     (
         "Matrix and matrix-rust-sdk",
         "The open protocol and the SDK doing sync, encryption and timelines.",
@@ -38,10 +38,6 @@ pub const HEADLINERS: [(&str, &str); 5] = [
         "The icon set used in menus and buttons (ISC licence).",
     ),
     ("Tokio", "The async runtime underneath the core."),
-    (
-        "Dioxus",
-        "The UI framework of the phone and web apps.",
-    ),
 ];
 
 /// Every third-party crate named in a lockfile's text: (name, version).

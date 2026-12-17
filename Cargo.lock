@@ -3525,11 +3525,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "899def5c37c4fd7b2664648c28120ecec138e4d395b459e5ca34f9cce2dd77fd"
 dependencies = [
  "cfg-if",
- "js-sys",
  "libc",
  "r-efi 5.3.0",
  "wasip2",
- "wasm-bindgen",
 ]
 
 [[package]]
@@ -6046,7 +6044,6 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "gloo-utils",
- "growable-bloom-filter",
  "hkdf 0.13.0",
  "js-sys",
  "matrix-sdk-base",
@@ -6444,10 +6441,7 @@ dependencies = [
  "eyeball",
  "eyeball-im",
  "futures-util",
- "getrandom 0.3.4",
- "gloo-timers 0.3.0",
  "imbl",
- "js-sys",
  "keyring",
  "matrix-sdk",
  "matrix-sdk-ui",
@@ -6466,10 +6460,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
  "webpki-root-certs",
  "zip",
  "zune-jpeg",

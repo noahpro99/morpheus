@@ -8,9 +8,6 @@ license.workspace = true
 [dependencies]
 thiserror = { workspace = true }
 serde_json = { workspace = true }
-
-# A browser has no native WebRTC (src/web.rs).
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 livekit = { version = "0.9.5", default-features = false, features = ["native", "rustls-tls-webpki-roots"] }
 tokio = { workspace = true }
 futures-util = { workspace = true }
@@ -40,9 +37,6 @@ tract-core = "=0.21.4"
 tract-onnx = "=0.21.4"
 tract-pulse = "=0.21.4"
 tract-hir = "=0.21.4"
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-tokio = { version = "1", default-features = false, features = ["sync"] }
 
 # Windows: the shared screen's sound by WASAPI process loopback
 # (src/system_audio_wasapi.rs) and the screen picker's pictures by GDI
