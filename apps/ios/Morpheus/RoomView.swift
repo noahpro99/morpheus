@@ -295,7 +295,7 @@ struct RoomView: View {
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { data in Task { await room.sendGallery([GalleryFile(name: "photo.jpg", mime: "image/jpeg", bytes: data)]) } }.ignoresSafeArea()
         }
-        .onAppear { if draft.isEmpty { draft = UserDefaults.standard.string(forKey: draftKey) ?? "" } }
+        .onAppear { if draft.isEmpty { draft = model.morpheus.draft(key: draftKey) ?? "" } }
         .task {
             await room.open(model.morpheus, roomId: roomId, thread: thread)
             await room.watchTyping()
@@ -415,7 +415,7 @@ struct RoomView: View {
                     .focused($composing)
                     .onChange(of: draft) { _, now in
                         Marks.mark("the draft has \(now.count) characters")
-                        UserDefaults.standard.set(now, forKey: draftKey)
+                        model.morpheus.setDraft(key: draftKey, text: now)
                         room.typingChanged(empty: now.isEmpty)
                     }
                     .padding(.vertical, 10)
@@ -455,7 +455,7 @@ struct RoomView: View {
         }
     }
 
-    /// A draft is kept for each room (and thread) until it is sent.
+    /// A draft is kept for each room (and thread) until it is sent, by the core (the desktop's drafts file).
     private var draftKey: String { "draft-\(roomId)-\(thread ?? "")" }
 
     private var hasUnread: Bool { room.rows.contains { if case .new = $0 { true } else { false } } }
@@ -506,7 +506,7 @@ struct RoomView: View {
         Marks.mark("send tapped: the draft has \(text.count) characters, mode \(mode)")
         guard !text.isEmpty else { return }
         draft = ""
-        UserDefaults.standard.removeObject(forKey: draftKey)
+        model.morpheus.setDraft(key: draftKey, text: "")
         sentCount += 1
         followLast = true
         let current = mode

@@ -85,6 +85,20 @@ pub struct EmojiPanelInfo {
 
 #[uniffi::export]
 impl Morpheus {
+    /// What was typed in a room's message box and not sent (`key` names the room, and the thread if there is one), kept in the same
+    /// small file the desktop keeps its drafts in (#593).
+    pub fn draft(&self, key: String) -> Option<String> {
+        let user = self.account()?.user_id;
+        morpheus_view_model::drafts::get(&self.dir, &user, &key)
+    }
+
+    /// Keep `text` as the draft of `key`; an empty one forgets it.
+    pub fn set_draft(&self, key: String, text: String) {
+        let Some(account) = self.account() else { return };
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        morpheus_view_model::drafts::put(&self.dir, &account.user_id, &key, &text, now);
+    }
+
     /// The emoji panel for `query` in the kept skin tone, with the emoji used lately in front (#420).
     pub fn emoji_panel(&self, query: String) -> EmojiPanelInfo {
         let kept = emoji_picker::Remembered::load(&self.dir);
