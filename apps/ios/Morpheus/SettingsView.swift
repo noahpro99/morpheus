@@ -104,7 +104,7 @@ private struct SettingsPageView: View {
     }
 }
 
-private struct AppearancePage: View {
+struct AppearancePage: View {
     @Environment(AppModel.self) private var model
     @State private var current = ""
     @State private var clock24 = false
@@ -151,7 +151,7 @@ private struct AppearancePage: View {
     }
 }
 
-private struct NotificationsPage: View {
+struct NotificationsPage: View {
     @Environment(AppModel.self) private var model
     @State private var enabled = true
     @State private var sounds = true

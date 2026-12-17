@@ -12,6 +12,7 @@ class MorpheusTestCase: XCTestCase {
         app.launchArguments += ["-reset"]
         app.launchEnvironment["MORPHEUS_HOMESERVER"] = "http://localhost:8008"
         app.launchEnvironment["MORPHEUS_FILE_SESSION_STORE"] = "1"
+        app.launchEnvironment["MORPHEUS_SKIP_ONBOARDING"] = "1"
         app.launchEnvironment["MORPHEUS_TIMING_MARKS"] = MorpheusTestCase.marksFile
         try? FileManager.default.removeItem(atPath: MorpheusTestCase.marksFile)
         app.launch()

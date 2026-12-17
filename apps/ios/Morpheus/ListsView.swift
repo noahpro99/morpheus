@@ -19,6 +19,7 @@ struct ListsView: View {
     @State private var showSettings = false
     @State private var calling: CallTarget?
     @State private var menuTarget: CallTarget?
+    @State private var onboarding = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -41,6 +42,8 @@ struct ListsView: View {
             MenuSheet(title: target.name) { try await model.morpheus.roomMenuRows(roomId: target.id) }
         }
         .environment(\.showRoomMenu) { menuTarget = $0 }
+        .sheet(isPresented: $onboarding) { OnboardingView() }
+        .onAppear { onboarding = model.onboardingDue }
         .environment(\.startCall) { calling = $0 }
     }
 

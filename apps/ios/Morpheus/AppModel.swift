@@ -203,3 +203,50 @@ extension AppModel {
         return nil
     }
 }
+
+final class BrowserLauncher: UrlLauncher, @unchecked Sendable {
+    func openUrl(url: String) -> Bool {
+        guard let link = URL(string: url) else { return false }
+        DispatchQueue.main.async { UIApplication.shared.open(link) }
+        return true
+    }
+}
+
+extension AppModel {
+    func register(homeserver: String, username: String, password: String) async {
+        signingIn = true
+        error = nil
+        do {
+            finishSignIn(try await morpheus.register(homeserver: homeserver, username: username, password: password))
+        } catch {
+            self.error = "\(error)"
+        }
+        signingIn = false
+    }
+
+    /// Single sign-on: the provider's page opens in the browser, the core waits for it to come back.
+    func signInWithSso(homeserver: String) async {
+        signingIn = true
+        error = nil
+        do {
+            finishSignIn(try await morpheus.loginSso(homeserver: homeserver, opener: BrowserLauncher()))
+        } catch {
+            self.error = "\(error)"
+        }
+        signingIn = false
+    }
+
+    private func finishSignIn(_ account: Account) {
+        if addingAccount {
+            sidebarTask?.cancel()
+            sidebar = nil
+            addingAccount = false
+        }
+        signedIn(account)
+    }
+
+    /// Whether the first-run steps are to be shown (not in the UI tests, which start from nothing every time).
+    var onboardingDue: Bool {
+        ProcessInfo.processInfo.environment["MORPHEUS_SKIP_ONBOARDING"] == nil && morpheus.onboardingDue()
+    }
+}
