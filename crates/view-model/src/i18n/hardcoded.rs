@@ -25,6 +25,7 @@ const NOT_SHOWN_OR_TRANSLATED: &[&str] = &[
     "map_err", "ok_or", "ok_or_else", "set_var", "remove_var", "from_name", "named", "eq", "ne",
     // The login screen's icon buttons translate their label themselves.
     "button_with_icon",
+    "button_with_picture",
     // The shared settings toggle row translates its label, hint and tip.
     "toggle_row", "toggle_row_with_tip", "toggle_row_ext",
 ];
