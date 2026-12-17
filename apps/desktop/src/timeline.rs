@@ -1510,23 +1510,23 @@ impl TimelineView {
             if let Some(centre) = single_column {
                 // In the shield's column, at the message's bottom edge: the rightmost face's centre on the shield's,
                 // with any others to its left (#869, #893).
-                receipts_overlay = Some(gpui::deferred(
+                receipts_overlay = Some(
                     gpui::div()
                         .absolute()
                         .left(gpui::px(centre + READ_FACE / 2.0 - faces_width))
                         .bottom(gpui::px(0.0))
                         .child(faces),
-                ));
+                );
             } else if fits {
-                // In the row at the message's bottom edge, without changing its height. Deferred so the next row
-                // never paints over them.
-                receipts_overlay = Some(gpui::deferred(
+                // In the row at the message's bottom edge, without changing its height. Inside the row's own bounds (its bottom
+                // edge), so the next row never paints over them, and the timeline's clip and every overlay above it apply (#952).
+                receipts_overlay = Some(
                     gpui::div()
                         .absolute()
                         .right(gpui::px(theme::MESSAGE_PAD_X))
                         .bottom(gpui::px(0.0))
                         .child(faces),
-                ));
+                );
             } else {
                 // Their own line under the text: the row is taller by it, so it is drawn only if the row was
                 // drawn with it (or is the newest of a view that follows), never added under the reader (#904).
