@@ -620,6 +620,14 @@ struct MessageView: View {
     private var content: some View {
         if case let .image(image) = message.body {
             MediaImage(media: image.media, caption: image.caption, width: image.width, height: image.height)
+        } else if case let .gallery(gallery) = message.body {
+            GalleryGrid(gallery: gallery)
+        } else if case let .file(file) = message.body {
+            if file.kind == .video {
+                VideoTile(name: file.name, media: file.media, poster: file.thumbnail, width: file.width, height: file.height)
+            } else {
+                FileRow(file: file)
+            }
         } else {
             let shown: String = message.edited ? message.plainText + " (edited)" : message.plainText
             let isNotice = if case .notice = message.body { true } else { false }

@@ -12,6 +12,7 @@ struct MediaImage: View {
     let width: UInt32?
     let height: UInt32?
     @State private var image: UIImage?
+    @State private var viewing = false
 
     private var ratio: CGFloat {
         guard let width, let height, width > 0, height > 0 else { return 4 / 3 }
@@ -33,6 +34,9 @@ struct MediaImage: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caption)
         .accessibilityAddTraits(.isImage)
+        .contentShape(Rectangle())
+        .onTapGesture { viewing = true }
+        .fullScreenCover(isPresented: $viewing) { PictureViewer(media: media, caption: caption) }
         .accessibilityIdentifier("image-message")
         .task(id: media.key()) { await load() }
     }
