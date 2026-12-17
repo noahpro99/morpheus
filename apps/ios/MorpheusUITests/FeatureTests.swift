@@ -9,6 +9,7 @@ final class UnreadTests: MorpheusTestCase {
         XCTAssertFalse(dm.isEmpty, "the seeded direct chat")
         Homeserver.say("unread ping \(UUID().uuidString.prefix(6))", room: dm, token: bob)
         signIn()
+        showDirectMessages()
         let badge = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'unread'")).firstMatch
         XCTAssertTrue(badge.waitForExistence(timeout: 60), "the direct chat shows how many messages are unread")
         app.buttons["room-bob"].tap()
@@ -23,6 +24,7 @@ final class UnreadTests: MorpheusTestCase {
 final class RichTextTests: MorpheusTestCase {
     private func openDirect() {
         signIn()
+        showDirectMessages()
         let row = app.buttons["room-bob"]
         XCTAssertTrue(row.waitForExistence(timeout: 60))
         row.tap()
@@ -51,7 +53,6 @@ final class EncryptionTests: MorpheusTestCase {
         let room = Homeserver.encryptedChannel(named: name, token: alice)
         XCTAssertFalse(room.isEmpty)
         signIn()
-        app.swipeLeft()
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list")
         app.buttons["server-Test Server"].tap()
         let channel = app.buttons["room-\(name)"].firstMatch
@@ -74,7 +75,6 @@ final class EncryptionTests: MorpheusTestCase {
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" }
         app.launch()
         XCTAssertTrue(app.textFields["search"].waitForExistence(timeout: 60), "signed in again")
-        app.swipeLeft()
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list again")
         app.buttons["server-Test Server"].tap()
         XCTAssertTrue(app.buttons["room-\(name)"].firstMatch.waitForExistence(timeout: 30))

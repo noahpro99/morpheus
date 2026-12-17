@@ -5,16 +5,14 @@ enum Route: Hashable {
     case room(id: String, name: String)
 }
 
-private enum ListPage {
-    case dms, servers
-}
-
-/// The two lists, side by side like Android's: a swipe moves between them, there is no tab bar and no title bar. Lists rest at
-/// the bottom, where the thumb is, and the search bar with the account button sits under them. The servers page has the rail of
-/// servers on its trailing edge and the channels of the selected one beside it.
+/// The two lists, side by side like Android's: Servers first, the DMs a swipe away to the right. Both stay composed and move with
+/// the finger; on release they spring to the page the drag was heading for. There is no tab bar and no title bar. Lists rest at the
+/// bottom, where the thumb is, with the search bar and the account button under them, and it never moves.
 struct ListsView: View {
     @Environment(AppModel.self) private var model
-    @State private var page = ListPage.dms
+    /// 0 is the DMs, 1 is Servers, and between is a slide (Android's `place`).
+    @State private var place: CGFloat = 1
+    @State private var dragStart: CGFloat?
     @State private var query = ""
     @State private var path: [Route] = []
     @State private var selectedServer: String?
@@ -22,22 +20,7 @@ struct ListsView: View {
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
-                // One page at a time, a horizontal swipe moves between them (a paging TabView hung the app on the CI simulator
-                // while the sidebar updated under it).
-                Group {
-                    if page == .dms {
-                        dmList.transition(.move(edge: .leading))
-                    } else {
-                        serversPage.transition(.move(edge: .trailing))
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-                .contentShape(Rectangle())
-                .accessibilityIdentifier("lists")
-                .modifier(ListsSwipeGesture(active: path.isEmpty) { across in
-                    withAnimation(.snappy) { page = across < 0 ? .servers : .dms }
-                })
+                pages
                 bar
             }
             .background(model.theme.surface)
@@ -49,45 +32,81 @@ struct ListsView: View {
             }
         }
         .background(model.theme.surface)
-        .onChange(of: page) { _, _ in Haptics.tap() }
     }
 
-    /// The bar under the lists (Android's shared list bar): search, and the account button at its end.
+    private var pages: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            ZStack {
+                dmList.frame(width: width).offset(x: (0 - place) * width)
+                serversPage.frame(width: width).offset(x: (1 - place) * width)
+            }
+            .frame(width: width, height: proxy.size.height)
+            .clipped()
+            .contentShape(Rectangle())
+            .accessibilityIdentifier("lists")
+            .simultaneousGesture(drag(width: width), isEnabled: path.isEmpty)
+        }
+    }
+
+    /// The finger moves the panes; on release they go on to the page the drag was heading for, by its speed.
+    private func drag(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                if dragStart == nil {
+                    // Only a mostly sideways drag is ours; a vertical one scrolls the list.
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    dragStart = place
+                }
+                guard let start = dragStart else { return }
+                place = min(max(start - value.translation.width / width, 0), 1)
+            }
+            .onEnded { value in
+                guard let start = dragStart else { return }
+                dragStart = nil
+                let heading = start - value.predictedEndTranslation.width / width
+                let goal: CGFloat = heading > 0.5 ? 1 : 0
+                if goal != start { Haptics.tap() }
+                withAnimation(.interpolatingSpring(stiffness: 220, damping: 26)) { place = goal }
+            }
+    }
+
+    /// The bar under the lists (Android's shared list bar): search, and the account button at its end, on glass.
     private var bar: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted)
+                .padding(.leading, 14)
                 .accessibilityHidden(true)
             TextField(searchHint, text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.search)
                 .accessibilityIdentifier("search")
             Menu {
                 Button(role: .destructive) { Task { await model.signOut() } } label: {
                     Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
             } label: {
-                Image(systemName: "person.crop.circle").font(.title2)
+                Image(systemName: "person.crop.circle.fill").font(.title2)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityHidden(true)
             }
             .accessibilityLabel("Account")
             .accessibilityIdentifier("account-menu")
         }
-        .padding(.leading, 14)
         .padding(.trailing, 4)
-        .background(model.theme.raised, in: Capsule())
-        .padding(.horizontal)
+        .glass(in: Capsule(), interactive: true)
+        .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(model.theme.surface)
     }
 
     private var searchHint: String {
-        if page == .dms { return "Search DMs" }
+        if place < 0.5 { return "Search DMs" }
         return currentServer.map { "Search \($0.title)" } ?? "Search"
     }
 
     private var currentServer: ScopeItem? {
-        model.servers.first { $0.key == selectedServer } ?? model.servers.first
+        model.railScopes.first { $0.key == selectedServer } ?? model.railScopes.first
     }
 
     private func matches(_ name: String) -> Bool {
@@ -96,24 +115,27 @@ struct ListsView: View {
 
     private var dmList: some View {
         BottomList {
-            ForEach(model.directMessages.filter { matches($0.name) }, id: \.id) { room in
+            // The first room is the lowest.
+            ForEach(model.directMessages.filter { matches($0.name) }.reversed(), id: \.id) { room in
                 RoomRow(room: room)
             }
         } empty: {
             "No direct messages yet"
         }
+        .accessibilityHidden(place > 0.5)
     }
 
     /// The channels of the selected server, with the rail of servers at the trailing edge.
     private var serversPage: some View {
         HStack(spacing: 0) {
             ChannelsPane(scope: currentServer, matches: matches)
-            ServerRail(selected: currentServer?.key) { selectedServer = $0 }
+            Rail(selected: currentServer?.key) { selectedServer = $0 }
         }
+        .accessibilityHidden(place < 0.5)
     }
 }
 
-/// A server's channels, under their category headings, resting at the bottom.
+/// A server's channels, under their category headings, resting at the bottom: the first channel is the lowest, a heading above its own.
 struct ChannelsPane: View {
     @Environment(AppModel.self) private var model
     let scope: ScopeItem?
@@ -121,11 +143,13 @@ struct ChannelsPane: View {
 
     var body: some View {
         BottomList {
-            ForEach(Array((scope?.sections ?? []).enumerated()), id: \.offset) { _, section in
+            ForEach(Array((scope?.sections ?? []).enumerated().reversed()), id: \.offset) { _, section in
                 if let title = section.title {
-                    Text(title).font(.footnote.bold()).foregroundStyle(model.theme.muted).padding(.top, 12)
+                    Text(title).font(.footnote.bold()).foregroundStyle(model.theme.muted)
+                        .padding(.top, 12).padding(.bottom, 4)
+                        .accessibilityAddTraits(.isHeader)
                 }
-                ForEach(section.rooms.filter { matches($0.name) }, id: \.id) { room in
+                ForEach(section.rooms.filter { matches($0.name) }.reversed(), id: \.id) { room in
                     RoomRow(room: room)
                 }
             }
@@ -133,46 +157,6 @@ struct ChannelsPane: View {
             "No channels"
         }
         .accessibilityIdentifier("channels")
-    }
-}
-
-/// The rail: one button per server, the selected one in the accent colour, an unread dot on the ones with news. It rests at the
-/// bottom like the lists.
-struct ServerRail: View {
-    @Environment(AppModel.self) private var model
-    let selected: String?
-    let select: (String) -> Void
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 8) {
-                Spacer(minLength: 0)
-                ForEach(model.servers, id: \.key) { server in
-                    Button { select(server.key) } label: {
-                        Text(String(server.title.prefix(1)).uppercased())
-                            .font(.headline)
-                            .frame(width: 48, height: 48)
-                            .foregroundStyle(server.key == selected ? model.theme.onAccent : model.theme.text)
-                            .background(server.key == selected ? model.theme.accent : model.theme.raised,
-                                        in: RoundedRectangle(cornerRadius: server.key == selected ? 16 : 24))
-                            .overlay(alignment: .topTrailing) {
-                                if server.hasUnread {
-                                    Circle().fill(model.theme.accent).frame(width: 10, height: 10)
-                                        .accessibilityLabel("Unread")
-                                }
-                            }
-                    }
-                    .accessibilityLabel(server.title)
-                    .accessibilityIdentifier("server-\(server.title)")
-                }
-            }
-            .padding(.horizontal, 8)
-            .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(width: 64)
-        .background(model.theme.background)
-        .accessibilityIdentifier("rail")
     }
 }
 
@@ -193,11 +177,13 @@ struct BottomList<Content: View>: View {
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 LazyVStack(alignment: .leading, spacing: 0) { content }
-                    .padding(.horizontal)
+                    .padding(.horizontal, 12)
             }
             .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
         }
+        .defaultScrollAnchor(.bottom)
         .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
         .background(model.theme.surface)
     }
 }
@@ -207,55 +193,69 @@ struct RoomRow: View {
 
     var body: some View {
         NavigationLink(value: Route.room(id: room.id, name: room.name)) { RoomRowContent(room: room) }
+            .buttonStyle(.plain)
             .accessibilityIdentifier("room-\(room.name)")
     }
 }
 
+/// A 56 pt row: a 40 pt picture or the channel's glyph, pin and mute marks, the name (bold when unread), then the mention pill and the
+/// unread badge at the end.
 struct RoomRowContent: View {
     @Environment(AppModel.self) private var model
     let room: RoomItem
 
+    private var unread: Bool { (room.unread > 0 || room.highlights > 0) && !room.muted }
+
     var body: some View {
-            HStack {
-                if room.isDm {
-                    Avatar(name: room.name, media: room.avatar)
-                } else {
-                    Image(systemName: room.isVoice ? "speaker.wave.2.fill" : "number")
-                        .foregroundStyle(model.theme.muted)
-                        .accessibilityHidden(true)
-                }
-                Text(room.name)
-                    .fontWeight(room.unread > 0 ? .semibold : .regular)
-                    .foregroundStyle(room.muted ? model.theme.muted : model.theme.text)
-                Spacer()
-                if room.unread > 0 {
-                    Text("\(room.unread)")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .foregroundStyle(model.theme.onDanger)
-                        .background(model.theme.danger, in: Capsule())
-                        .accessibilityLabel("\(room.unread) unread")
-                }
+        HStack(spacing: 12) {
+            if room.isDm {
+                Avatar(name: room.name, media: room.avatar, size: 40)
+            } else {
+                Image(systemName: room.isVoice ? "speaker.wave.2.fill" : "number")
+                    .font(.title3)
+                    .foregroundStyle(unread ? model.theme.text : model.theme.muted)
+                    .frame(width: 40)
+                    .accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-    }
-}
-
-private struct ListsSwipeGesture: ViewModifier {
-    let active: Bool
-    let action: (CGFloat) -> Void
-
-    func body(content: Content) -> some View {
-        if active {
-            content
-                .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
-                    let across = drag.translation.width
-                    guard abs(across) > abs(drag.translation.height) * 2 else { return }
-                    action(across)
-                })
-        } else {
-            content
+            if room.pinned {
+                Image(systemName: "pin.fill").font(.caption).foregroundStyle(model.theme.muted)
+                    .accessibilityLabel("Pinned")
+            }
+            if room.muted {
+                Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(model.theme.muted)
+                    .accessibilityLabel("Muted")
+            }
+            Text(room.name)
+                .font(.body)
+                .fontWeight(unread ? .bold : .regular)
+                .foregroundStyle(unread ? model.theme.text : model.theme.muted)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            if room.isEncrypted {
+                Image(systemName: "lock.fill").font(.caption).foregroundStyle(model.theme.muted)
+                    .accessibilityLabel("Encrypted")
+            }
+            if room.highlights > 0 {
+                Text("@\(count(room.highlights))")
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8).frame(minHeight: 20)
+                    .foregroundStyle(model.theme.onDanger)
+                    .background(model.theme.danger, in: Capsule())
+                    .accessibilityLabel("\(room.highlights) mentions")
+            }
+            if room.unread > 0 {
+                Text(count(room.unread))
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8).frame(minWidth: 20, minHeight: 20)
+                    .foregroundStyle(room.muted ? model.theme.text : model.theme.onAccentSolid)
+                    .background(room.muted ? model.theme.raised : model.theme.accentSolid, in: Capsule())
+                    .accessibilityLabel("\(room.unread) unread")
+            }
         }
+        .padding(.horizontal, 4)
+        .frame(height: 56)
+        .contentShape(Rectangle())
     }
+
+    private func count(_ n: UInt64) -> String { n > 99 ? "99+" : "\(n)" }
 }

@@ -11,6 +11,8 @@ struct Avatar: View {
     let name: String
     let media: MediaHandle?
     var size: CGFloat = 32
+    /// A rounded square of this corner radius instead of a circle (a server on the rail).
+    var corner: CGFloat?
     @State private var image: UIImage?
 
     var body: some View {
@@ -18,14 +20,14 @@ struct Avatar: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Circle().fill(model.theme.accentSolid)
+                Rectangle().fill(model.theme.accentSolid)
                 Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
-                    .font(.footnote.bold())
+                    .font(size > 40 ? .title3.bold() : .footnote.bold())
                     .foregroundStyle(model.theme.onAccentSolid)
             }
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
+        .clipShape(RoundedRectangle(cornerRadius: corner ?? size / 2))
         .accessibilityIdentifier("avatar")
         .accessibilityHidden(true)
         .task(id: media?.key()) { await load() }

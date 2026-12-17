@@ -121,6 +121,7 @@ final class SidebarBridge: SidebarListener, @unchecked Sendable {
 }
 
 enum Haptics {
+    static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
     static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func sent() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
@@ -146,5 +147,12 @@ final class Latest<Value>: @unchecked Sendable {
             lock.unlock()
             if let next { MainActor.assumeIsolated { apply(next) } }
         }
+    }
+}
+
+extension AppModel {
+    /// What the rail shows: every scope but the direct messages (the servers, favourites, the bridged networks), as Android's rail does.
+    var railScopes: [ScopeItem] {
+        sidebar?.scopes.filter { $0.kind != .dms } ?? []
     }
 }

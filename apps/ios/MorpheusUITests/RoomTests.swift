@@ -5,8 +5,7 @@ final class RoomTests: MorpheusTestCase {
     nonisolated(unsafe) static var longPressRetries = 0
     private func openGeneral() {
         signIn()
-        _ = app.buttons["room-bob"].waitForExistence(timeout: 60)
-        app.swipeLeft()
+        _ = app.buttons["server-Test Server"].waitForExistence(timeout: 60)
         app.buttons["server-Test Server"].tap()
         let general = app.buttons["room-general"].firstMatch
         XCTAssertTrue(general.waitForExistence(timeout: 20), "the general channel")
@@ -141,7 +140,6 @@ final class RoomTests: MorpheusTestCase {
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" } + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         XCTAssertTrue(app.textFields["search"].waitForExistence(timeout: 60), "signed in again")
-        app.swipeLeft()
         app.buttons["server-Test Server"].tap()
         let general = app.buttons["room-general"].firstMatch
         XCTAssertTrue(general.waitForExistence(timeout: 30))

@@ -9,7 +9,7 @@ final class SignInTests: MorpheusTestCase {
     func testPasswordSignInShowsTheLists() throws {
         signIn()
         // Direct messages is the first list; bob's DM is in it.
-        XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 60), "the DM with bob")
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60), "the servers page after signing in")
         try audit()
     }
 

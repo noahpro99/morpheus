@@ -1,20 +1,21 @@
 import XCTest
 
 final class ListsTests: MorpheusTestCase {
-    func testSwipingMovesBetweenDirectMessagesAndServers() throws {
+    func testSwipingMovesBetweenServersAndDirectMessages() throws {
         signIn()
-        XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 60))
-        // No bottom tab bar.
+        // Servers first, no bottom tab bar.
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60), "the servers list")
         XCTAssertEqual(app.tabBars.count, 0)
-        app.swipeLeft()
-        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 10), "the servers list")
         try audit()
         app.swipeRight()
-        XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 10), "the direct messages")
+        app.swipeLeft()
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 10))
     }
 
     func testListRowsRestAtTheBottom() throws {
         signIn()
+        showDirectMessages()
         let row = app.buttons["room-bob"]
         XCTAssertTrue(row.waitForExistence(timeout: 60))
         // The only row sits in the lower half of the screen, not at the top.
@@ -23,8 +24,7 @@ final class ListsTests: MorpheusTestCase {
 
     func testServerShowsItsChannelsBesideTheRailAndEdgeSwipeLeavesARoom() throws {
         signIn()
-        _ = app.buttons["room-bob"].waitForExistence(timeout: 60)
-        app.swipeLeft()
+        _ = app.buttons["server-Test Server"].waitForExistence(timeout: 60)
         // The rail is on the servers page (no title bar, no tab bar): a server's channels are beside it, no page is pushed.
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 10), "the rail")
         XCTAssertEqual(app.tabBars.count, 0)

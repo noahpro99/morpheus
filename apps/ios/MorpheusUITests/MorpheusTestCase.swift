@@ -237,3 +237,12 @@ extension XCUIElement {
         typeText(text)
     }
 }
+
+extension MorpheusTestCase {
+    /// The lists open on Servers; the direct messages are a swipe to the right.
+    func showDirectMessages() {
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60), "the servers page first")
+        app.swipeRight()
+        XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 20), "the direct messages")
+    }
+}

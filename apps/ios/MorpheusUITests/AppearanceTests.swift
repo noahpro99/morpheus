@@ -44,7 +44,7 @@ final class AppearanceTests: XCTestCase {
             user.focusAndType("alice")
             app.secureTextFields["sign-in-password"].focusAndType("alice-pass-1")
             app.buttons["sign-in-submit"].tap()
-            XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 60), configuration.name)
+            XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60), configuration.name)
             keep(app, "lists-\(configuration.name)")
             try app.auditing()
             app.terminate()
