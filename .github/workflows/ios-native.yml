@@ -128,6 +128,18 @@ jobs:
           name: xcresult
           path: ${{ runner.temp }}/result.xcresult
           retention-days: 7
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/shots" || true
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 14
       - name: Homeserver log
         if: failure()
         run: |
