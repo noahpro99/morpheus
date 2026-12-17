@@ -2,7 +2,7 @@
 # unnoticed: once as the flake pins nixpkgs, once with nixpkgs overridden to
 # the current nixos-unstable (what users get with `inputs.nixpkgs.follows`).
 # Runs on release tags, by hand, and on pushes that touch the flake or the
-# dependency manifests. The Nix store is cached between runs (cache-nix-action, #940).
+# dependency manifests. The dependencies are cached between runs (#940).
 name: Nix
 
 on:
@@ -48,28 +48,41 @@ jobs:
             accept-flake-config = true
             max-jobs = auto
 
-      # The Nix store is kept between runs (#940): what a run built (the vendored crates, the fetched libwebrtc and model, and the
-      # whole package when nothing it is made from changed) is restored by the next one, so only what changed is built again. Saved
-      # from main only; every run restores the newest entry of its own kind.
-      - uses: nix-community/cache-nix-action@v6
-        with:
-          primary-key: nix-${{ runner.os }}-job${{ strategy.job-index }}-${{ hashFiles('flake.nix', 'flake.lock', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**', 'apps/**', 'vendor/**', '.github/workflows/nix.yml') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-job${{ strategy.job-index }}-
-          save: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') }}
-          gc-max-store-size-linux: 8G
-          purge: true
-          purge-prefixes: nix-${{ runner.os }}-job${{ strategy.job-index }}-
-          purge-created: 0
-          purge-last-accessed: 0
-          purge-primary-key: never
+      # What is expensive to build, the dependencies (crane's buildDepsOnly, #940) and the vendored crates, is kept between runs as a
+      # file store (nix copy) in the Actions cache, under a key made from the output paths themselves: they change exactly when
+      # Cargo.lock, a manifest, the toolchain, the vendored patches or the flake's inputs do, and not when the crates' code does, so
+      # the next run copies them in and builds only the workspace. (cache-nix-action restored a 2.7 GB store here and still built
+      # 1699 derivations, and was dropped.)
+      - name: What is cached
+        id: paths
+        run: |
+          deps=$(nix eval --raw .#cargoArtifacts.outPath ${{ matrix.args }} 2>/dev/null)
+          vendor=$(nix eval --raw .#cargoVendorDir.outPath ${{ matrix.args }} 2>/dev/null)
+          echo "list=$deps $vendor" >> "$GITHUB_OUTPUT"
+          echo "key=nix-deps-${{ strategy.job-index }}-$(basename "$deps" | cut -c1-32)-$(basename "$vendor" | cut -c1-32)" >> "$GITHUB_OUTPUT"
 
-      - name: Build
-        # (The dependencies are their own derivation (crane, #940), linked as a root too: the package does not refer to them, and without a root the
-        # store cache would drop them, so a change of the crates would rebuild every dependency.)
-        # (Linked, so the result is a root of the Nix store and its cache keeps it: a run whose sources did not change builds nothing.)
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ~/nixcache
+          key: ${{ steps.paths.outputs.key }}
+
+      - name: Copy in the cached dependencies
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: nix copy --no-check-sigs --from "file://$HOME/nixcache" ${{ steps.paths.outputs.list }}
+
+      - name: Build the dependencies
+        # (Linked, so the result is a root of the store and survives its garbage collection.)
         run: |
           nix build .#cargoArtifacts ${{ matrix.args }} --print-build-logs -o result-deps
-          nix build .#morpheus ${{ matrix.args }} --print-build-logs -o result
+          nix build .#cargoVendorDir ${{ matrix.args }} --print-build-logs -o result-vendor
+
+      - name: Keep the dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: nix copy --no-check-sigs --to "file://$HOME/nixcache" ${{ steps.paths.outputs.list }}
+
+      - name: Build
+        run: nix build .#morpheus ${{ matrix.args }} --print-build-logs -o result
 
       - name: Disk after build
         if: always()
