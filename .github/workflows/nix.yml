@@ -64,8 +64,12 @@ jobs:
           purge-primary-key: never
 
       - name: Build
+        # (The dependencies are their own derivation (crane, #940), linked as a root too: the package does not refer to them, and without a root the
+        # store cache would drop them, so a change of the crates would rebuild every dependency.)
         # (Linked, so the result is a root of the Nix store and its cache keeps it: a run whose sources did not change builds nothing.)
-        run: nix build .#morpheus ${{ matrix.args }} --print-build-logs -o result
+        run: |
+          nix build .#cargoArtifacts ${{ matrix.args }} --print-build-logs -o result-deps
+          nix build .#morpheus ${{ matrix.args }} --print-build-logs -o result
 
       - name: Disk after build
         if: always()

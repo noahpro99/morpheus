@@ -115,7 +115,10 @@ jobs:
           purge-primary-key: never
 
       - name: Build
-        run: nix build .#appimage -o appimage --print-build-logs
+        # (The dependencies are linked as a root too, so the store cache keeps them for the next run, #940.)
+        run: |
+          nix build .#cargoArtifacts -o result-deps --print-build-logs
+          nix build .#appimage -o appimage --print-build-logs
 
       # The derivation checks it too; this fails the job before anything is
       # attached if the image grew past its limit (180 MB).

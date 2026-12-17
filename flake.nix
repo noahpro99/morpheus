@@ -7,10 +7,13 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Splits the package build into the dependencies (their own derivation, rebuilt only when Cargo.lock or a manifest changes) and the
+    # workspace itself (#940).
+    crane.url = "github:ipetkov/crane";
   };
 
   outputs =
-    { nixpkgs, rust-overlay, ... }:
+    { nixpkgs, rust-overlay, crane, ... }:
     let
       systems = [
         "x86_64-linux"
@@ -137,10 +140,7 @@
           };
           inherit (pkgs) lib;
           toolchain = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
-          rustPlatform = pkgs.makeRustPlatform {
-            cargo = toolchain;
-            rustc = toolchain;
-          };
+          craneLib = (crane.mkLib pkgs).overrideToolchain toolchain;
           clang = pkgs.llvmPackages_21.clang;
           desktopLibs = desktopLibsFor pkgs;
           appimagetool = appimagetoolFor pkgs;
@@ -173,31 +173,44 @@
             # matrix: links open in Morpheus (passed to the running one).
             mimeTypes = [ "x-scheme-handler/matrix" ];
           };
-          morpheus = rustPlatform.buildRustPackage {
+          version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
+          src = lib.fileset.toSource {
+            root = ./.;
+            fileset = lib.fileset.unions [
+              ./Cargo.toml
+              ./Cargo.lock
+              ./rust-toolchain.toml
+              ./apps/desktop
+              ./apps/launcher
+              ./crates/core
+              ./crates/call
+              ./crates/view-model
+              ./crates/video
+              ./crates/ffi
+              ./vendor # the patched gpui and xattr
+            ];
+          };
+          # Every dependency, vendored from Cargo.lock. DeepFilterNet (crates/call) is a git dependency whose model deep_filter
+          # includes from its repository outside the crate (../../models from its src), where cargo vendoring leaves it out: it is put
+          # next to the vendored crates, where that path ends.
+          cargoVendorDir = craneLib.vendorCargoDeps {
+            cargoLock = ./Cargo.lock;
+            outputHashes."git+https://github.com/Rikorose/DeepFilterNet?rev=7b14b895fe7fc42cab72b4a4c1e49c982bd6404b#7b14b895fe7fc42cab72b4a4c1e49c982bd6404b" = "sha256-27iMSscu9QLrWbhjJfI5+xVWBekFg9UY2SVkmWTzqIQ=";
+            overrideVendorGitCheckout =
+              ps: drv:
+              if lib.any (p: p.name == "deep_filter") ps then
+                drv.overrideAttrs (old: {
+                  postInstall = (old.postInstall or "") + ''
+                    install -Dm644 ${dfModel} $out/models/DeepFilterNet3_onnx.tar.gz
+                  '';
+                })
+              else
+                drv;
+          };
+          commonArgs = {
             pname = "morpheus";
-            version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).workspace.package.version;
-            src = lib.fileset.toSource {
-              root = ./.;
-              fileset = lib.fileset.unions [
-                ./Cargo.toml
-                ./Cargo.lock
-                ./rust-toolchain.toml
-                ./apps/desktop
-                ./apps/launcher
-                ./crates/core
-                ./crates/call
-                ./crates/view-model
-                ./crates/video
-                ./crates/ffi
-                ./vendor # the patched gpui and xattr
-              ];
-            };
-            cargoLock = {
-              lockFile = ./Cargo.lock;
-              # DeepFilterNet (crates/call), from its repository at the pinned commit.
-              outputHashes."deep_filter-0.5.7-pre" = "sha256-27iMSscu9QLrWbhjJfI5+xVWBekFg9UY2SVkmWTzqIQ=";
-            };
-
+            inherit version src cargoVendorDir;
+            strictDeps = true;
             nativeBuildInputs = [
               pkgs.pkg-config
               pkgs.cmake # aws-lc-sys
@@ -212,10 +225,7 @@
               pkgs.glib
               pkgs.libva
             ];
-            cargoBuildFlags = [
-              "--package"
-              "morpheus-desktop"
-            ];
+            cargoExtraArgs = "--package morpheus-desktop";
 
             LK_CUSTOM_WEBRTC = webrtc;
             # cuda.h for NVENC/NVDEC, as in the dev shell.
@@ -228,16 +238,28 @@
             # libraries (AWS_LC_SYS_USE_SYSTEM, ZSTD_SYS_USE_PKG_CONFIG, ...),
             # some of which nixpkgs lacks in a usable form: keep the crates'
             # own bundled builds, as with this flake's pinned nixpkgs.
-            dontCargoUseSystemLibs = true;
+            # (the crates are built by crane here, not nixpkgs' cargo hook, which would force them: none to switch off.)
             # aws-lc-sys's cc builder gives clang (the CC above) the GNU-as-only
             # `-Wa,--debug-prefix-map` in release builds; its cmake build doesn't.
             AWS_LC_SYS_CMAKE_BUILDER = "1";
-            # Where deep_filter's include_bytes! looks: ../../models from its src.
-            postPatch = ''
-              install -Dm644 ${dfModel} "$NIX_BUILD_TOP/cargo-vendor-dir/models/DeepFilterNet3_onnx.tar.gz"
-            '';
-
             doCheck = false;
+          };
+          # The dependencies are built from a stub of the workspace (its manifests and lock only), so a change of the crates' code does not
+          # rebuild them. The patched crates under vendor/ stay whole (the stubs of a patch lack what the crates using it call).
+          cargoArtifacts = craneLib.buildDepsOnly (
+            commonArgs
+            // {
+              dummySrc = craneLib.mkDummySrc {
+                inherit src;
+                extraDummyScript = ''
+                  rm -rf $out/vendor
+                  cp -r --no-preserve=mode ${src}/vendor $out/vendor
+                '';
+              };
+            }
+          );
+          morpheus = craneLib.buildPackage (commonArgs // {
+            inherit cargoArtifacts;
             # cargo's install hook puts the binary in bin/; it moves to lib/ and
             # bin/morpheus becomes the wrapper (postFixup).
             postInstall = ''
@@ -265,7 +287,7 @@
               mainProgram = "morpheus";
               platforms = [ "x86_64-linux" ];
             };
-          };
+          });
 
           # The lean Linux AppImage (#885): the flake's own release build,
           # stripped, with its .desktop file, icon and only the libraries a
@@ -311,7 +333,7 @@
           };
         in
         {
-          inherit morpheus appimagetool appimage;
+          inherit morpheus appimagetool appimage cargoArtifacts cargoVendorDir;
           default = morpheus;
         }
       );
