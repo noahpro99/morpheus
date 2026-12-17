@@ -253,7 +253,7 @@
                 inherit src;
                 extraDummyScript = ''
                   rm -rf $out/vendor
-                  cp -r --no-preserve=mode ${src}/vendor $out/vendor
+                  cp -r --no-preserve=mode ${./vendor} $out/vendor
                 '';
               };
             }
