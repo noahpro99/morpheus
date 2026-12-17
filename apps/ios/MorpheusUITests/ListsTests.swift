@@ -21,20 +21,24 @@ final class ListsTests: MorpheusTestCase {
         XCTAssertGreaterThan(row.frame.midY, app.windows.firstMatch.frame.height / 2)
     }
 
-    func testServerOpensItsChannelsAndEdgeSwipeGoesBack() throws {
+    func testServerShowsItsChannelsBesideTheRailAndEdgeSwipeLeavesARoom() throws {
         signIn()
         _ = app.buttons["room-bob"].waitForExistence(timeout: 60)
         app.swipeLeft()
+        // The rail is on the servers page (no title bar, no tab bar): a server's channels are beside it, no page is pushed.
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 10), "the rail")
+        XCTAssertEqual(app.tabBars.count, 0)
+        XCTAssertEqual(app.navigationBars.count, 0, "no title bar on the lists")
         app.buttons["server-Test Server"].tap()
-        XCTAssertTrue(app.buttons["room-general"].waitForExistence(timeout: 10) || app.staticTexts["general"].waitForExistence(timeout: 10))
-        // The system ignores the back swipe while the page is still being pushed: a person waits for the page, so does the test.
+        XCTAssertTrue(app.buttons["room-general"].waitForExistence(timeout: 10), "the channels")
         settle(app.buttons["room-general"])
+        app.buttons["room-general"].tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        settle(app.textFields["composer"])
         // The system's edge swipe.
         let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-        let back = app.buttons["server-Test Server"].waitForExistence(timeout: 10)
-        print("EDGESWIPE servers back=\(back) channel exists=\(app.buttons["room-general"].exists) hittable=\(app.buttons["room-general"].exists ? app.buttons["room-general"].isHittable : false)")
-        XCTAssertTrue(back, "back on the servers list")
+        XCTAssertTrue(app.buttons["room-general"].waitForExistence(timeout: 10), "back on the channels")
     }
 }
 

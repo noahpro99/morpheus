@@ -140,7 +140,7 @@ final class RoomTests: MorpheusTestCase {
         app.terminate()
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" } + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
-        XCTAssertTrue(app.buttons["list-picker"].exists || app.segmentedControls["list-picker"].waitForExistence(timeout: 60), "signed in again")
+        XCTAssertTrue(app.textFields["search"].waitForExistence(timeout: 60), "signed in again")
         app.swipeLeft()
         app.buttons["server-Test Server"].tap()
         let general = app.buttons["room-general"].firstMatch

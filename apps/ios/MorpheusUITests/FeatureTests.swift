@@ -73,7 +73,7 @@ final class EncryptionTests: MorpheusTestCase {
         app.terminate()
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" }
         app.launch()
-        XCTAssertTrue(app.buttons["list-picker"].exists || app.segmentedControls["list-picker"].waitForExistence(timeout: 60), "signed in again")
+        XCTAssertTrue(app.textFields["search"].waitForExistence(timeout: 60), "signed in again")
         app.swipeLeft()
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list again")
         app.buttons["server-Test Server"].tap()

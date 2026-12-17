@@ -3,82 +3,91 @@ import SwiftUI
 /// Where the stack can go.
 enum Route: Hashable {
     case room(id: String, name: String)
-    case server(key: String)
 }
 
-private enum ListPage: String, CaseIterable, Identifiable {
-    case dms = "Direct messages"
-    case servers = "Servers"
-    var id: String { rawValue }
+private enum ListPage {
+    case dms, servers
 }
 
-/// The two lists, side by side: a swipe moves between them, there is no tab bar. Lists rest at the bottom, where the
-/// thumb is, and the search field and the page switch sit under them.
+/// The two lists, side by side like Android's: a swipe moves between them, there is no tab bar and no title bar. Lists rest at
+/// the bottom, where the thumb is, and the search bar with the account button sits under them. The servers page has the rail of
+/// servers on its trailing edge and the channels of the selected one beside it.
 struct ListsView: View {
     @Environment(AppModel.self) private var model
     @State private var page = ListPage.dms
     @State private var query = ""
     @State private var path: [Route] = []
+    @State private var selectedServer: String?
 
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
-                // Two pages side by side, a horizontal swipe moves between them (a paging TabView hung the app
-                // on the CI simulator while the sidebar updated under it).
+                // One page at a time, a horizontal swipe moves between them (a paging TabView hung the app on the CI simulator
+                // while the sidebar updated under it).
                 Group {
-                    if page == .dms { dmList } else { serverList }
+                    if page == .dms {
+                        dmList.transition(.move(edge: .leading))
+                    } else {
+                        serversPage.transition(.move(edge: .trailing))
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
                 .contentShape(Rectangle())
                 .accessibilityIdentifier("lists")
                 .modifier(ListsSwipeGesture(active: path.isEmpty) { across in
-                    withAnimation { page = across < 0 ? .servers : .dms }
+                    withAnimation(.snappy) { page = across < 0 ? .servers : .dms }
                 })
-                VStack(spacing: 8) {
-                    Picker("List", selection: $page) {
-                        ForEach(ListPage.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("list-picker")
-                    HStack {
-                        Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted)
-                            .accessibilityHidden(true)
-                        TextField("Search", text: $query)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .accessibilityIdentifier("search")
-                    }
-                    .padding(10)
-                    .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 12))
-                }
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(model.theme.surface)
+                bar
             }
-            .navigationTitle(page.rawValue)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button(role: .destructive) { Task { await model.signOut() } } label: {
-                            Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle").accessibilityHidden(true)
-                    }
-                    .accessibilityLabel("Account")
-                    .accessibilityIdentifier("account-menu")
-                }
-            }
+            .background(model.theme.surface)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case let .room(id, name): RoomView(roomId: id, title: name)
-                case let .server(key): ChannelsView(key: key)
                 }
             }
         }
         .background(model.theme.surface)
         .onChange(of: page) { _, _ in Haptics.tap() }
+    }
+
+    /// The bar under the lists (Android's shared list bar): search, and the account button at its end.
+    private var bar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted)
+                .accessibilityHidden(true)
+            TextField(searchHint, text: $query)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("search")
+            Menu {
+                Button(role: .destructive) { Task { await model.signOut() } } label: {
+                    Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+            } label: {
+                Image(systemName: "person.crop.circle").font(.title2)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .accessibilityHidden(true)
+            }
+            .accessibilityLabel("Account")
+            .accessibilityIdentifier("account-menu")
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 4)
+        .background(model.theme.raised, in: Capsule())
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(model.theme.surface)
+    }
+
+    private var searchHint: String {
+        if page == .dms { return "Search DMs" }
+        return currentServer.map { "Search \($0.title)" } ?? "Search"
+    }
+
+    private var currentServer: ScopeItem? {
+        model.servers.first { $0.key == selectedServer } ?? model.servers.first
     }
 
     private func matches(_ name: String) -> Bool {
@@ -95,26 +104,75 @@ struct ListsView: View {
         }
     }
 
-    private var serverList: some View {
+    /// The channels of the selected server, with the rail of servers at the trailing edge.
+    private var serversPage: some View {
+        HStack(spacing: 0) {
+            ChannelsPane(scope: currentServer, matches: matches)
+            ServerRail(selected: currentServer?.key) { selectedServer = $0 }
+        }
+    }
+}
+
+/// A server's channels, under their category headings, resting at the bottom.
+struct ChannelsPane: View {
+    @Environment(AppModel.self) private var model
+    let scope: ScopeItem?
+    let matches: (String) -> Bool
+
+    var body: some View {
         BottomList {
-            ForEach(model.servers.filter { matches($0.title) }, id: \.key) { server in
-                NavigationLink(value: Route.server(key: server.key)) {
-                    HStack {
-                        Image(systemName: "square.grid.2x2.fill").foregroundStyle(model.theme.accent)
-                            .accessibilityHidden(true)
-                        Text(server.title).foregroundStyle(model.theme.text)
-                        Spacer()
-                        if server.hasUnread { Circle().fill(model.theme.accent).frame(width: 8, height: 8)
-                            .accessibilityLabel("Unread") }
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+            ForEach(Array((scope?.sections ?? []).enumerated()), id: \.offset) { _, section in
+                if let title = section.title {
+                    Text(title).font(.footnote.bold()).foregroundStyle(model.theme.muted).padding(.top, 12)
                 }
-                .accessibilityIdentifier("server-\(server.title)")
+                ForEach(section.rooms.filter { matches($0.name) }, id: \.id) { room in
+                    RoomRow(room: room)
+                }
             }
         } empty: {
-            "No servers yet"
+            "No channels"
         }
+        .accessibilityIdentifier("channels")
+    }
+}
+
+/// The rail: one button per server, the selected one in the accent colour, an unread dot on the ones with news. It rests at the
+/// bottom like the lists.
+struct ServerRail: View {
+    @Environment(AppModel.self) private var model
+    let selected: String?
+    let select: (String) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                Spacer(minLength: 0)
+                ForEach(model.servers, id: \.key) { server in
+                    Button { select(server.key) } label: {
+                        Text(String(server.title.prefix(1)).uppercased())
+                            .font(.headline)
+                            .frame(width: 48, height: 48)
+                            .foregroundStyle(server.key == selected ? model.theme.onAccent : model.theme.text)
+                            .background(server.key == selected ? model.theme.accent : model.theme.raised,
+                                        in: RoundedRectangle(cornerRadius: server.key == selected ? 16 : 24))
+                            .overlay(alignment: .topTrailing) {
+                                if server.hasUnread {
+                                    Circle().fill(model.theme.accent).frame(width: 10, height: 10)
+                                        .accessibilityLabel("Unread")
+                                }
+                            }
+                    }
+                    .accessibilityLabel(server.title)
+                    .accessibilityIdentifier("server-\(server.title)")
+                }
+            }
+            .padding(.horizontal, 8)
+            .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: 64)
+        .background(model.theme.background)
+        .accessibilityIdentifier("rail")
     }
 }
 
@@ -181,34 +239,6 @@ struct RoomRowContent: View {
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
-    }
-}
-
-/// A server's channels, under their category headings.
-struct ChannelsView: View {
-    @Environment(AppModel.self) private var model
-    let key: String
-
-    var body: some View {
-        let scope = model.scope(key)
-        BottomList {
-            ForEach(Array((scope?.sections ?? []).enumerated()), id: \.offset) { _, section in
-                if let title = section.title {
-                    Text(title).font(.footnote.bold()).foregroundStyle(model.theme.muted).padding(.top, 12)
-                }
-                ForEach(section.rooms, id: \.id) { room in
-                    NavigationLink(value: Route.room(id: room.id, name: room.name)) {
-                        RoomRowContent(room: room)
-                    }
-                    .accessibilityIdentifier("room-\(room.name)")
-                }
-            }
-        } empty: {
-            "No channels"
-        }
-        .navigationTitle(scope?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("channels")
     }
 }
 
