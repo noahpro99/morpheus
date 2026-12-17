@@ -137,6 +137,9 @@ pub struct TimelineView {
     /// placeholder row was above it): the row's index and the distance it was below the top,
     /// restored once the new rows above it have been measured.
     anchor_fix: Option<(usize, f32)>,
+    /// Where a room's view stood when a thread took its area (#805): the row (by key) and how far
+    /// it was above the top; the view goes back to it when the thread closes.
+    parked: Option<(String, Pixels)>,
     auto_pages: u32,
     /// Messages to have loaded whether or not the list is on screen (0: none), and the pages asked for them.
     prefill: usize,
@@ -306,6 +309,7 @@ impl TimelineView {
             reached_start: false,
             paginating: false,
             anchor_fix: None,
+            parked: None,
             auto_pages: 0,
             prefill: 0,
             prefill_pages: 0,
@@ -1924,6 +1928,32 @@ impl TimelineView {
     }
 
     /// Whether the view is far enough from the newest message for the jump button.
+    /// A thread takes this view's area (#805): remember the row it stood on when it was scrolled up.
+    pub fn park_scroll(&mut self) {
+        self.parked = None;
+        if !self.away_from_present() {
+            return;
+        }
+        let top = self.list.logical_scroll_top();
+        if let Some(key) = self.rows.get(top.item_ix).and_then(|row| row.key()) {
+            self.parked = Some((key, top.offset_in_item));
+        }
+    }
+
+    /// The thread closed: the view goes back to the row it stood on (a view at the newest end stays there).
+    pub fn restore_scroll(&mut self, cx: &mut Context<Self>) {
+        let Some((key, offset_in_item)) = self.parked.take() else {
+            return;
+        };
+        if let Some(item_ix) = self.rows.iter().position(|row| row.key().as_deref() == Some(key.as_str())) {
+            self.list.scroll_to(ListOffset {
+                item_ix,
+                offset_in_item,
+            });
+            cx.notify();
+        }
+    }
+
     pub fn away_from_present(&self) -> bool {
         metrics(&self.list).from_bottom > JUMP_THRESHOLD_PX
     }

@@ -101,6 +101,26 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 ))
                 .into_any_element()
         }
+        // An open thread takes the room's whole area (#805): its own header
+        // with a back arrow, the room itself waits under it as it was.
+        Some(room)
+            if shell
+                .thread
+                .as_ref()
+                .is_some_and(|(id, _)| id == &room.id) =>
+        {
+            match &shell.thread {
+                Some((_, thread)) => div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .min_w_0()
+                    .child(thread.clone())
+                    .into_any_element(),
+                None => div().into_any_element(),
+            }
+        }
         Some(room) => {
             let mut header = div()
                 .h(px(48.0))
@@ -430,14 +450,9 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 content = content.child(composer.clone());
             }
             let mut body = div().flex().flex_1().min_h_0().child(content);
-            // The side column: an open thread, else the member list.
-            let searching = shell.thread.is_none()
-                && shell.search.as_ref().is_some_and(|(id, _)| id == &room.id);
-            let side = if let Some((id, thread)) = &shell.thread
-                && id == &room.id
-            {
-                Some(thread.clone().into_any_element())
-            } else if let Some((id, search)) = &shell.search
+            // The side column: the search results, else the member list.
+            let searching = shell.search.as_ref().is_some_and(|(id, _)| id == &room.id);
+            let side = if let Some((id, search)) = &shell.search
                 && id == &room.id
             {
                 Some(search.clone().into_any_element())

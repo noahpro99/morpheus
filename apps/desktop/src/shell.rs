@@ -880,7 +880,7 @@ impl Shell {
         }
     }
 
-    /// Opens a message's thread in the side column.
+    /// Opens a message's thread in the room's own area, in place of the room.
     pub fn open_thread(&mut self, root: Message, cx: &mut Context<Self>) {
         let Some(room) = self.selected.clone() else {
             return;
@@ -894,7 +894,18 @@ impl Shell {
             return;
         };
         let room_id = room.clone();
-        let panel = cx.new(|cx| ThreadPanel::new(session, room_id, root, root_id, &nicknames, cx));
+        let room_name = self
+            .rooms
+            .iter()
+            .find(|r| r.id == room)
+            .map(|r| {
+                let title = crate::streamer::room_title(&nicknames, r);
+                if r.is_dm { title } else { format!("#{title}") }
+            })
+            .unwrap_or_default();
+        let panel = cx.new(|cx| {
+            ThreadPanel::new(session, room_id, room_name, root, root_id, &nicknames, cx)
+        });
         let emotes = crate::custom_emoji::all(&self.emote_packs);
         panel.update(cx, |panel, cx| panel.set_emotes(emotes, cx));
         cx.subscribe(
@@ -923,13 +934,20 @@ impl Shell {
             },
         )
         .detach();
+        // The room waits under the thread: remember where it was scrolled to.
+        if let Some((_, timeline)) = &self.timeline {
+            timeline.update(cx, |timeline, _| timeline.park_scroll());
+        }
         self.thread = Some((room, panel));
         cx.notify();
     }
 
-    /// Closes the thread panel; the member list comes back.
+    /// Closes the thread view: the room comes back as it was.
     pub fn close_thread(&mut self, cx: &mut Context<Self>) {
         if self.thread.take().is_some() {
+            if let Some((_, timeline)) = &self.timeline {
+                timeline.update(cx, |timeline, cx| timeline.restore_scroll(cx));
+            }
             cx.notify();
         }
     }

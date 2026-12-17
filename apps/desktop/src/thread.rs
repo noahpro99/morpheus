@@ -1,32 +1,31 @@
-//! The thread panel (`crates/ui/src/components/thread.rs`): in the side
-//! column in place of the members, a thread's root message, a line saying
-//! how many replies it has, the replies themselves (a timeline of their
-//! own) and a message box that posts back into the thread.
+//! The thread view (#805): it takes the room's own area, under a header with
+//! a back arrow and "Thread" in place of the room's; then the thread (its root
+//! message and the replies, in the same timeline component as a room's) and a
+//! message box that posts back into the thread.
 
 use crate::view_model::i18n::t;
 use crate::view_model::i18n::ts;
-use std::{rc::Rc, sync::Arc};
+use std::sync::Arc;
 
 use gpui::{
-    Context, Entity, EventEmitter, FontWeight, Image, IntoElement, Pixels, Point, Render, Window,
+    Context, Entity, EventEmitter, FontWeight, IntoElement, Pixels, Point, Render, Window,
     div, prelude::*, px, rgb, rgba,
 };
 use morpheus_core::{Message, OwnedEventId, OwnedRoomId, Session};
 
+use crate::icons::icon;
 use crate::tooltip::TipExt as _;
 use crate::{
     composer::Composer,
     e2e::E2eExt as _,
-    media::{self, Avatars},
-    message::{self, LinkHandler, Pictures},
     theme,
     timeline::{LinkClicked, TimelineEvent, TimelineView},
-    view_model::{nicknames::NickMap, rows::MessageRow, threads::reply_count_label},
+    view_model::nicknames::NickMap,
 };
 
 /// What the panel asks of the shell.
 pub enum ThreadEvent {
-    /// The ✕.
+    /// The back arrow.
     Close,
     /// Someone's picture or name clicked: their profile, near this point.
     Sender(Box<Message>, Point<Pixels>),
@@ -47,15 +46,12 @@ pub enum ThreadEvent {
 impl EventEmitter<ThreadEvent> for ThreadPanel {}
 
 pub struct ThreadPanel {
-    session: Option<Session>,
     pub root: Message,
-    spoiler_scope: Option<crate::message::SpoilerScope>,
-    row: Arc<MessageRow>,
     timeline: Entity<TimelineView>,
     composer: Entity<Composer>,
     handle: Option<morpheus_core::TimelineHandle>,
-    avatars: Avatars,
-    nickname: Option<String>,
+    /// The room's name, shown muted in the header.
+    room_name: String,
     /// The last click was in this panel (not the chat): Ctrl+Home, Ctrl+End and
     /// the page keys act on its replies (#287).
     pub active: bool,
@@ -65,6 +61,7 @@ impl ThreadPanel {
     pub fn new(
         session: Option<Session>,
         room_id: OwnedRoomId,
+        room_name: String,
         root: Message,
         root_id: OwnedEventId,
         nicknames: &NickMap,
@@ -128,20 +125,12 @@ impl ThreadPanel {
         .detach();
         let shared = Arc::new(nicknames.clone());
         timeline.update(cx, |timeline, cx| timeline.set_nicknames(shared, cx));
-        let spoiler_scope = session
-            .as_ref()
-            .and_then(|s| s.user_id())
-            .map(|me| (me.to_string(), room_id.to_string()));
         Self {
-            session,
-            spoiler_scope,
-            nickname: nicknames.get(root.sender.as_str()).cloned(),
-            row: Arc::new(MessageRow::new(root.clone())),
             root,
             timeline,
             composer,
             handle: None,
-            avatars: Avatars::default(),
+            room_name,
             active: false,
         }
     }
@@ -169,7 +158,6 @@ impl ThreadPanel {
 
     /// Your nicknames changed.
     pub fn set_nicknames(&mut self, nicknames: &NickMap, cx: &mut Context<Self>) {
-        self.nickname = nicknames.get(self.root.sender.as_str()).cloned();
         let shared = Arc::new(nicknames.clone());
         self.timeline
             .update(cx, |timeline, cx| timeline.set_nicknames(shared, cx));
@@ -179,46 +167,10 @@ impl ThreadPanel {
         cx.notify();
     }
 
-    /// The root's picture, starting its fetch the first time.
-    fn avatar(&mut self, cx: &mut Context<Self>) -> Option<Arc<Image>> {
-        let media = self.root.sender_avatar.clone()?;
-        if let Some(image) = self.avatars.get(&media, 80) {
-            return Some(image);
-        }
-        let session = self.session.clone()?;
-        if self.avatars.begin(&media, 80) {
-            let fetching = session.thumbnail(media.clone(), 80, 80);
-            cx.spawn(async move |this, cx| {
-                let image = media::fetched(cx, fetching, (80, 80), false).await;
-                this.update(cx, |this, cx| {
-                    this.avatars.finish(&media, 80, image);
-                    cx.notify();
-                })
-                .ok();
-            })
-            .detach();
-        }
-        None
-    }
 }
 
 impl Render for ThreadPanel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let pictures = Pictures {
-            avatar: self.avatar(cx),
-            nickname: self.nickname.clone(),
-            spoiler_scope: self.spoiler_scope.clone(),
-            ..Pictures::default()
-        };
-        let panel = cx.weak_entity();
-        let links: LinkHandler = Rc::new(move |url: &str, cx: &mut gpui::App| {
-            let url = url.to_owned();
-            panel
-                .update(cx, |_, cx| cx.emit(ThreadEvent::Link(url)))
-                .ok();
-        });
-        let root = message::message_el(&self.row, true, &pictures, None, &links, None, None, 600.0);
-        let label = reply_count_label(&self.root);
         div()
             .flex()
             .flex_col()
@@ -231,10 +183,31 @@ impl Render for ThreadPanel {
                     .flex_none()
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .px(px(16.0))
+                    .gap(px(8.0))
+                    .pl(px(6.0))
+                    .pr(px(16.0))
                     .border_b_1()
                     .border_color(rgba(0x0000004d))
+                    .child(
+                        div()
+                            .id("thread-close")
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(px(28.0))
+                            .rounded(px(theme::RADIUS_SM))
+                            .text_color(rgb(theme::text_muted()))
+                            .cursor_pointer()
+                            .hover(|s| s.text_color(rgb(theme::text())))
+                            .child(icon("chevron-left", 18.0))
+                            .on_click(cx.listener(|_, _, _, cx| cx.emit(ThreadEvent::Close)))
+                            .tip(t("Back"))
+                            .e2e("button", "ghost thread-back")
+                            .attr("title", "Back")
+                            .attr("data-color", format!("{:06x}", theme::text_muted()))
+                            .attr("data-bg", ""),
+                    )
                     .child(
                         div()
                             .text_size(px(0.95 * theme::REM))
@@ -245,42 +218,16 @@ impl Render for ThreadPanel {
                     )
                     .child(
                         div()
-                            .id("thread-close")
-                            .px(px(8.0))
-                            .py(px(4.0))
-                            .rounded(px(theme::RADIUS_SM))
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
                             .text_color(rgb(theme::text_muted()))
-                            .cursor_pointer()
-                            .hover(|s| s.text_color(rgb(theme::text())))
-                            .child("✕")
-                            .on_click(cx.listener(|_, _, _, cx| cx.emit(ThreadEvent::Close)))
-                            .tip(t("Close thread"))
-                            .e2e("button", "ghost")
-                            .attr("title", "Close thread")
-                            .text("✕"),
+                            .text_size(px(0.85 * theme::REM))
+                            .child(self.room_name.clone())
+                            .e2e("span", "thread-room")
+                            .text(self.room_name.clone()),
                     )
                     .e2e("header", "thread-panel-header"),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .pt(px(8.0))
-                    .border_b_1()
-                    .border_color(theme::fill_elevated())
-                    .child(root)
-                    .e2e("div", "thread-panel-root"),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .mx(px(16.0))
-                    .my(px(10.0))
-                    .text_color(rgb(theme::text_faint()))
-                    .text_size(px(0.75 * theme::REM))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(label.clone())
-                    .e2e("div", "thread-panel-divider")
-                    .text(label),
             )
             .child(self.timeline.clone())
             .child(self.composer.clone())
@@ -289,6 +236,6 @@ impl Render for ThreadPanel {
                 cx.listener(|this, _, _, _| this.active = true),
             )
             .on_mouse_down_out(cx.listener(|this, _, _, _| this.active = false))
-            .e2e("aside", "thread-panel")
+            .e2e("section", "thread-panel")
     }
 }
