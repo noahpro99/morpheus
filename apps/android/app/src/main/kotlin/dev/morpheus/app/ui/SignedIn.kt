@@ -868,6 +868,9 @@ internal val RowHeight = 56.dp
 @Composable
 fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () -> Unit, callName: @Composable (String) -> String, modifier: Modifier = Modifier, onChat: () -> Unit = {}, onPress: () -> Unit = {}, onHold: () -> Unit = {}, footRailOnLeft: Boolean? = null) {
     val unread = (room.unread > 0UL || room.highlights > 0UL) && !room.muted
+    // A locked chat shows its fingerprint at the row's trailing end, where the unread and voice marks go, so the name starts where every other row's does (#942).
+    val lockEpoch by LockMarks.epoch.collectAsState()
+    val locked = remember(room.id, lockEpoch) { LockMarks.has(room.id) }
     Surface(modifier.fillMaxWidth().pointerInput(room.id) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -890,6 +893,7 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
         Column {
             ListRow(
                 if (room.isDm) dev.morpheus.app.Streamer.name(room.name) else room.name, "room-${room.name}",
+                headlineTag = "room-name-${room.name}",
                 // 56 dp, the Material one-line list item with a picture or an icon, for a person and a channel alike (#551, #570, #620).
                 modifier = Modifier.height(RowHeight).semantics { if (selected) stateDescription = t("Last opened") },
                 strong = unread, quiet = !unread,
@@ -906,12 +910,12 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                         }
                         if (room.pinned) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_keep_fill, Modifier.semantics { contentDescription = t("Pinned") }.testTag("pin-${room.name}"), size = 16.dp)
                         if (room.muted) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_notifications_off_fill, Modifier.semantics { contentDescription = t("Muted") }.testTag("muted-room-${room.name}"), size = 16.dp)
-                        LockMark(room.id, "locked-room-${room.name}")
                     }
                 },
-                trailing = if (room.isVoice || room.highlights > 0UL || room.unread > 0UL) ({
+                trailing = if (locked || room.isVoice || room.highlights > 0UL || room.unread > 0UL) ({
                     // The chat glyph (24 dp in its 48 dp button) ends 28 dp from the panel's right edge, as the left icon (24 dp, centred 40 dp in) starts 28 dp from its left edge (#566).
                     Row(Modifier, horizontalArrangement = Arrangement.spacedBy(Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                        LockMark(room.id, "locked-room-${room.name}")
                         if (room.isVoice && inCall.isNotEmpty()) CallRowTimer(room.name, inCall.firstOrNull()?.startedMs)
                         if (room.isVoice) IconAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "voice-chat-${room.name}", { if (!SwipeTouch.isSwipeTail()) onChat() })
                         if (room.highlights > 0UL) MentionPill(room.highlights, "mention-${room.name}")
