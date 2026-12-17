@@ -17,6 +17,7 @@ final class AppModel {
     /// Created off the main thread in `start()` (it touches the disk); every screen that uses it is behind the launching phase.
     private(set) var morpheus: Morpheus!
     private var dark = false
+    var themeChosen = false
     let defaultHomeserver: String
     private var sidebarTask: TaskHandle?
     private var syncTask: TaskHandle?
@@ -84,7 +85,7 @@ final class AppModel {
     }
 
     private func applyTheme() {
-        guard let morpheus else { return }
+        guard let morpheus, !themeChosen else { return }
         if let look = try? morpheus.setTheme(key: dark ? "dark" : "light") {
             theme = Theme(look.palette)
         }
@@ -154,5 +155,13 @@ extension AppModel {
     /// What the rail shows: every scope but the direct messages (the servers, favourites, the bridged networks), as Android's rail does.
     var railScopes: [ScopeItem] {
         sidebar?.scopes.filter { $0.kind != .dms } ?? []
+    }
+}
+
+extension AppModel {
+    /// A theme picked on the Appearance page: it stays, whatever the system's light or dark does after.
+    func choose(theme key: String) {
+        themeChosen = true
+        if let look = try? morpheus.setTheme(key: key) { theme = Theme(look.palette) }
     }
 }

@@ -16,6 +16,7 @@ struct ListsView: View {
     @State private var query = ""
     @State private var path: [Route] = []
     @State private var selectedServer: String?
+    @State private var showSettings = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -32,6 +33,7 @@ struct ListsView: View {
             }
         }
         .background(model.theme.surface)
+        .sheet(isPresented: $showSettings) { SettingsSheet() }
     }
 
     private var pages: some View {
@@ -82,11 +84,7 @@ struct ListsView: View {
                 .autocorrectionDisabled()
                 .submitLabel(.search)
                 .accessibilityIdentifier("search")
-            Menu {
-                Button(role: .destructive) { Task { await model.signOut() } } label: {
-                    Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                }
-            } label: {
+            Button { showSettings = true } label: {
                 Image(systemName: "person.crop.circle.fill").font(.title2)
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityHidden(true)

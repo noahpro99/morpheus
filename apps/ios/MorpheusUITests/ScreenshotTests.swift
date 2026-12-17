@@ -23,5 +23,13 @@ final class ScreenshotTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         settle(app.textFields["composer"])
         keep("chat-dm")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["account-menu"].waitForExistence(timeout: 20))
+        app.buttons["account-menu"].tap()
+        XCTAssertTrue(app.buttons["settings-Appearance"].waitForExistence(timeout: 20))
+        keep("you")
+        app.buttons["settings-Appearance"].tap()
+        XCTAssertTrue(app.staticTexts["Theme"].waitForExistence(timeout: 20))
+        keep("settings-appearance")
     }
 }
