@@ -90,6 +90,9 @@ private struct SettingsPageView: View {
             case "Appearance": AppearancePage()
             case "Notifications": NotificationsPage()
             case "Account": AccountPage()
+            case "VoiceVideo": VoicePage()
+            case "Security": SecurityPage()
+            case "Help": HelpPage()
             default:
                 ContentUnavailableView(label(key), systemImage: SettingsSheet.symbol(key), description: Text("Not on iPhone yet."))
             }
