@@ -142,6 +142,7 @@ struct RoomView: View {
             .coordinateSpace(name: "timeline")
             .modifier(HardScrollEdges())
             .defaultScrollAnchor(.bottom)
+            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("timeline")
             .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -158,7 +159,6 @@ struct RoomView: View {
                 proxy.scrollTo(key, anchor: .bottom)
             }
             }
-            composer
         }
         .background(model.theme.surface)
         .navigationTitle(title)
@@ -173,9 +173,13 @@ struct RoomView: View {
         case let .message(message):
             MessageView(message: message, actions: actions)
         case let .date(label, _):
-            Text(label).font(.caption).foregroundStyle(model.theme.muted)
-                .frame(maxWidth: .infinity).padding(.vertical, 8)
-                .accessibilityIdentifier("date")
+            HStack(spacing: 10) {
+                Rectangle().fill(model.theme.muted.opacity(0.3)).frame(height: 1)
+                Text(label).font(.caption.weight(.semibold)).foregroundStyle(model.theme.muted).fixedSize()
+                    .accessibilityIdentifier("date")
+                Rectangle().fill(model.theme.muted.opacity(0.3)).frame(height: 1)
+            }
+            .padding(.vertical, 10)
         case .start:
             Text("This is the beginning of the room.").font(.footnote).foregroundStyle(model.theme.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
@@ -199,40 +203,60 @@ struct RoomView: View {
         )
     }
 
+    /// The floating composer: glass over the timeline, the reply or edit chip above the field, and the field with the send button inside
+    /// one rounded shape (the send button is a circle inset in it, so the radii are concentric: 18 + 4 = 22).
     private var composer: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 8) {
             if let banner = modeBanner {
-                HStack {
-                    Text(banner).font(.footnote).foregroundStyle(model.theme.muted).lineLimit(1)
+                HStack(spacing: 6) {
+                    Image(systemName: modeSymbol).font(.footnote).foregroundStyle(model.theme.accent).accessibilityHidden(true)
+                    Text(banner).font(.footnote).foregroundStyle(model.theme.text).lineLimit(1)
                         .accessibilityIdentifier("composer-mode")
-                    Spacer()
-                    Button { cancelMode() } label: { Image(systemName: "xmark.circle.fill").accessibilityHidden(true) }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityLabel("Cancel")
-                        .accessibilityIdentifier("composer-cancel")
+                    Button { cancelMode() } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .padding(.vertical, -12)
+                    .accessibilityLabel("Cancel")
+                    .accessibilityIdentifier("composer-cancel")
                 }
-                .padding(.horizontal)
+                .padding(.leading, 12).padding(.trailing, 2)
+                .glass(in: Capsule())
             }
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 4) {
                 TextField("Message", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .focused($composing)
                     .onChange(of: draft) { _, now in Marks.mark("the draft has \(now.count) characters") }
-                    .padding(10)
-                    .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 18))
+                    .padding(.leading, 14).padding(.vertical, 10)
                     .accessibilityIdentifier("composer")
                 Button(action: send) {
-                    Image(systemName: "arrow.up.circle.fill").font(.largeTitle)
+                    Image(systemName: "arrow.up").font(.body.bold())
+                        .frame(width: 36, height: 36)
+                        .foregroundStyle(model.theme.onAccentSolid)
+                        .background(model.theme.accentSolid.opacity(canSend ? 1 : 0.35), in: Circle())
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .frame(minWidth: 44, minHeight: 44)
-                .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+                .padding(.vertical, -4)
+                .disabled(!canSend)
                 .accessibilityLabel("Send")
                 .accessibilityIdentifier("send")
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
+            .padding(4)
+            .glass(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: true)
         }
-        .background(model.theme.background)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var canSend: Bool { !draft.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    private var modeSymbol: String {
+        if case .edit = mode { return "pencil" }
+        return "arrowshape.turn.up.left"
     }
 
     private var modeBanner: String? {
@@ -308,11 +332,45 @@ struct MessageView: View {
     private let quick = ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F389}"]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            header
-            replyQuote
-            content
-            reactions
+        HStack(alignment: .top, spacing: 10) {
+            // The picture stands beside a group's first message; the rows after it keep the column.
+            Group {
+                if message.showHeader {
+                    Avatar(name: message.senderName, media: message.senderAvatar, size: 36)
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                header
+                replyQuote
+                content
+                reactions
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.top, message.showHeader ? 10 : 0)
+        .padding(.vertical, 2)
+        .padding(.horizontal, 6)
+        .background(message.mentionsMe ? model.theme.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        // Who has read up to here: a mark at the trailing end that takes no room, so a receipt arriving never moves a row.
+        .overlay(alignment: .bottomTrailing) {
+            if !message.readBy.isEmpty {
+                HStack(spacing: -4) {
+                    ForEach(Array(message.readBy.prefix(3)), id: \.self) { user in
+                        Text(String((user.dropFirst().first ?? "?")).uppercased())
+                            .font(.system(size: 8, weight: .bold))
+                            .frame(width: 14, height: 14)
+                            .foregroundStyle(model.theme.onAccentSolid)
+                            .background(model.theme.accentSolid, in: Circle())
+                            .overlay(Circle().strokeBorder(model.theme.surface, lineWidth: 1))
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Read by \(message.readBy.count)")
+                .accessibilityIdentifier("read-by")
+            }
         }
         .contextMenu { menu }
     }
@@ -320,14 +378,12 @@ struct MessageView: View {
     @ViewBuilder
     private var header: some View {
         if message.showHeader {
-            HStack(spacing: 8) {
-                Avatar(name: message.senderName, media: message.senderAvatar, size: 24)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(message.senderName).font(.subheadline.bold()).foregroundStyle(model.theme.accent)
                     .accessibilityIdentifier("sender")
                 Text(message.time).font(.caption).foregroundStyle(model.theme.muted)
                     .accessibilityIdentifier("time")
             }
-            .padding(.top, 8)
         }
     }
 
