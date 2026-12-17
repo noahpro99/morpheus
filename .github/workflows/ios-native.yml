@@ -18,10 +18,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # One run per branch: a newer push supersedes the run still queued or going (on main too: a macOS runner is scarce, and
-  # the newest commit is the one to judge).
+  # One run per branch: the run going finishes, and a newer push replaces the one waiting (a macOS run takes about an hour,
+  # so cancelling the one going meant none ever finished).
   group: ios-native-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
