@@ -41,6 +41,7 @@ mod menus;
 mod nicknames;
 mod onboarding;
 mod profiles;
+mod qr_sign_in;
 mod people;
 mod push;
 mod rings;
@@ -209,6 +210,8 @@ pub struct Morpheus {
     pub(crate) nicks: Arc<crate::nicknames::Nicknames>,
     /// The last few rooms' rows, whole, for a room swiped back onto (#901).
     pub(crate) stash: Arc<Mutex<crate::timeline_cache::Stash>>,
+    /// Where the check code typed for a QR sign-in goes (#818).
+    pub(crate) qr_check: Mutex<Option<tokio::sync::mpsc::UnboundedSender<u8>>>,
 }
 
 impl Morpheus {
@@ -247,6 +250,7 @@ impl Morpheus {
             locks: Mutex::new(locks),
             nicks: Arc::default(),
             stash: Arc::default(),
+            qr_check: Mutex::new(None),
         }))
     }
 

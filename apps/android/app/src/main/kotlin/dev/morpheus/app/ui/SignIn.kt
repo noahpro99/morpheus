@@ -5,6 +5,8 @@ package dev.morpheus.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
@@ -21,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -67,6 +70,15 @@ fun SignInScreen(model: AppModel) {
         kotlinx.coroutines.delay(600)
         flows = try { model.morpheus.loginFlows(homeserver.trim()) } catch (_: Exception) { uniffi.morpheus_ffi.SignInFlows(password = true, sso = false) }
     }
+
+    // The QR code for signing in from a device that is signed in (#818): restarted when the server changes, stopped when the screen goes.
+    androidx.compose.runtime.LaunchedEffect(homeserver) {
+        model.startQrSignIn("")
+        if (homeserver.isBlank()) return@LaunchedEffect
+        kotlinx.coroutines.delay(600)
+        model.startQrSignIn(homeserver)
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { model.stopQrSignIn() } }
 
     val formScroll = rememberScrollState()
     Column(
@@ -154,6 +166,7 @@ fun SignInScreen(model: AppModel) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
         )
+        QrSignInSection(model, field)
         error?.let {
             Text(t(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("sign-in-error"), style = MaterialTheme.typography.bodyLarge)
         }
@@ -174,6 +187,56 @@ fun SignInScreen(model: AppModel) {
                 androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
                 Text(t("Create account"))
             }
+        }
+    }
+}
+
+/**
+ * Sign in with a QR code (#818, #745): the code another signed-in device scans, a place for the check code it then shows, and where the
+ * server cannot do it a note instead. The card is one size whatever it holds, so nothing moves when the server answers.
+ */
+@Composable
+private fun QrSignInSection(model: AppModel, modifier: Modifier = Modifier) {
+    val state by model.qrState.collectAsState()
+    var checkCode by rememberSaveable { mutableStateOf("") }
+    Column(modifier.testTag("qr-sign-in"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(Modifier.size(220.dp).testTag("qr-card"), color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(Radius.md)) {
+        Box(Modifier.fillMaxSize().padding(Space.md), contentAlignment = Alignment.Center) {
+            when (val s = state) {
+                null -> Surface(Modifier.fillMaxSize().testTag("qr-loading"), color = MaterialTheme.colorScheme.surfaceContainerHighest) {}
+                is uniffi.morpheus_ffi.QrSignInState.Ready -> {
+                    val size = s.width.toInt()
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize().background(Identity.MediaLight).testTag("qr-code")) {
+                        val cell = this.size.width / size
+                        for (i in s.dark.indices) {
+                            if (s.dark[i]) drawRect(Identity.MediaBackdrop, androidx.compose.ui.geometry.Offset((i % size) * cell, (i / size) * cell), androidx.compose.ui.geometry.Size(cell + 0.5f, cell + 0.5f))
+                        }
+                    }
+                }
+                is uniffi.morpheus_ffi.QrSignInState.Unavailable -> Row(Modifier.testTag("qr-unavailable"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_qr_code, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(t("QR sign-in is not available on this server"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                is uniffi.morpheus_ffi.QrSignInState.CheckCodeNeeded -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(t("Type the code the other device shows"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("qr-check-code-prompt"))
+                    OutlinedTextField(
+                        checkCode, { checkCode = it.filter(Char::isDigit).take(2); if (checkCode.length == 2) model.submitQrCheckCode(checkCode) },
+                        Modifier.widthIn(max = 120.dp).testTag("qr-check-code-entry"),
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
+                    )
+                }
+                is uniffi.morpheus_ffi.QrSignInState.Connecting -> Text(
+                    if (s.checkCode.isEmpty()) t("Signing in…") else t("Confirm code on your other device: %{code}", "code" to s.checkCode),
+                    style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("qr-connecting"),
+                )
+                is uniffi.morpheus_ffi.QrSignInState.Done -> Text(t("Signing in…"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("qr-connecting"))
+            }
+            }
+        }
+        if (state !is uniffi.morpheus_ffi.QrSignInState.Unavailable) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("qr-caption")) {
+            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_qr_code, size = 20.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Scan with a device that is signed in"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

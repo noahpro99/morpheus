@@ -1168,6 +1168,40 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
         }
     }
 
+    private val _qrState = MutableStateFlow<uniffi.morpheus_ffi.QrSignInState?>(null)
+    /** The QR sign-in on the sign-in screen (#818): the code to show, then each step; null until the server answers. */
+    val qrState: StateFlow<uniffi.morpheus_ffi.QrSignInState?> = _qrState.asStateFlow()
+    private var qrJob: kotlinx.coroutines.Job? = null
+
+    /** Start (again) the QR sign-in at `homeserver`; another device that is signed in scans the code (#818). */
+    fun startQrSignIn(homeserver: String) {
+        qrJob?.cancel()
+        _qrState.value = null
+        if (homeserver.isBlank()) return
+        qrJob = viewModelScope.launch {
+            try {
+                val account = morpheus.qrSignIn(homeserver.trim(), object : uniffi.morpheus_ffi.QrSignInListener {
+                    override fun onState(state: uniffi.morpheus_ffi.QrSignInState) { _qrState.value = state }
+                })
+                _adding.value = false
+                keep("account", listOf(account.userId, account.homeserver, account.deviceId).joinToString("\n"))
+                _screen.value = Screen.SignedIn(account)
+                morpheusApp?.registerPushNow()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // A server without OAuth cannot do it: the screen says so, and the form stays as it is.
+                if (_qrState.value !is uniffi.morpheus_ffi.QrSignInState.Unavailable) _qrState.value = uniffi.morpheus_ffi.QrSignInState.Unavailable(e.sentence())
+            }
+        }
+    }
+
+    /** The check code the other device shows, typed on this one's sign-in screen. */
+    fun submitQrCheckCode(code: String): Boolean = morpheus.qrSignInCheckCode(code)
+
+    /** The sign-in screen left: the QR sign-in stops. */
+    fun stopQrSignIn() { qrJob?.cancel(); qrJob = null; _qrState.value = null }
+
     /** The homeserver a single sign-on is in progress with (`morpheus://sso` comes back to it; #686). */
     @Volatile private var pendingSsoHomeserver: String? = null
 
