@@ -15,7 +15,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -80,14 +82,27 @@ private fun ShareCompose(model: AppModel, share: Share, targets: List<ShareTarge
     SurfaceColumn(Modifier.fillMaxSize().statusBarsPadding().imePadding().testTag("share-compose"), color = MaterialTheme.colorScheme.background) {
         // No title bar (#896): the page opens on its content, and its name is the first section header inside it.
         SmallHeading(t("Send to %{count} chats", "count" to targets.size.toString()), Modifier.padding(horizontal = Space.lg, vertical = Space.sm))
-        OutlinedTextField(
+        // The composer's own style (#785): a filled pill in the composer's fill, no outline, no square corners.
+        val scheme = MaterialTheme.colorScheme
+        val ink = ComposerColours.text(scheme)
+        val hint = ComposerColours.hint(scheme)
+        Box(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm).clip(RoundedCornerShape(Radius.pill)).semantics { cornerDp = Radius.pill.value }.testTag("share-compose-field")) {
+        androidx.compose.material3.TextField(
             message,
             { message = it },
-            Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm).testTag("share-compose-text"),
+            Modifier.fillMaxWidth().testTag("share-compose-text"),
             enabled = sender == null,
             label = { Text(t("Message")) },
             minLines = 2,
+            shape = RoundedCornerShape(Radius.pill),
+            colors = androidx.compose.material3.TextFieldDefaults.colors(
+                focusedContainerColor = ComposerColours.fill(scheme), unfocusedContainerColor = ComposerColours.fill(scheme), disabledContainerColor = ComposerColours.fill(scheme),
+                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
+                focusedTextColor = ink, unfocusedTextColor = ink, disabledTextColor = ink, cursorColor = scheme.primary,
+                focusedLabelColor = hint, unfocusedLabelColor = hint, disabledLabelColor = hint,
+            ),
         )
+        }
         // The files go with it to every chat.
         for (file in share.files) {
             ListRow(file.name, "share-compose-file-${file.name}", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_attach_file) })
