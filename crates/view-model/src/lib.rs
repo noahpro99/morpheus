@@ -6,6 +6,7 @@
 //! front ends.
 
 pub mod about;
+pub mod screens;
 pub mod gallery;
 pub mod paste;
 pub mod clicks;

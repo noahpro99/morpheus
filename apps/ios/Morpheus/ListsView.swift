@@ -6,7 +6,8 @@ import SwiftUI
 struct ListsView: View {
     @Environment(AppModel.self) private var model
     /// 0 is the DMs, 1 is Servers, and between is a slide (Android's `place`).
-    @State private var place: CGFloat = 1
+    /// 0 is the DMs, 1 is Servers, and between is a slide (Android's `place`): a spring run here, so a swipe can take it over wherever it is.
+    @State private var slide = Springy(1)
     @State private var totals = SwipeTotals()
     @State private var dragStart: CGFloat?
     @State private var selectedServer: String?
@@ -17,8 +18,11 @@ struct ListsView: View {
     @State private var touches = 0
     @State private var peeking = false
     @State private var peek: PeekChat?
-    @State private var peekOffset: CGFloat = 0
+    @State private var peekSlide = Springy()
     @AppStorage("dm-swipes") private var dmSwipes = 0
+
+    private var place: CGFloat { slide.value }
+    private var peekOffset: CGFloat { peekSlide.value }
 
     var body: some View {
         ZStack {
@@ -77,21 +81,21 @@ struct ListsView: View {
                 if dragStart == nil {
                     // Only a mostly sideways drag is ours; a vertical one scrolls the list.
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    dragStart = place
+                    dragStart = slide.value
                     totals.start()
                     model.nav.swipeBegan()
                     // At the end of a list the swipe may mean the last chat opened there (Android's `list_swipe`): it peeks and follows the finger.
                     peek = lastChat(fingerLeft: value.translation.width < 0)
-                    if let peek { peekOffset = peek.fromTrailing ? width : -width }
+                    if let peek { peekSlide.set(peek.fromTrailing ? width : -width) }
                 }
                 guard let start = dragStart else { return }
                 let moved = totals.move(to: value.translation.width)
                 if let peek {
                     // The chat comes in from the side the finger moves away from, and goes back the way it came if the finger does.
                     let toward = peek.fromTrailing ? -moved : moved
-                    peekOffset = peek.fromTrailing ? max(0, width - max(0, toward)) : min(0, -width + max(0, toward))
+                    peekSlide.set(peek.fromTrailing ? max(0, width - max(0, toward)) : min(0, -width + max(0, toward)))
                 } else {
-                    place = min(max(start - moved / width, 0), 1)
+                    slide.set(min(max(start - moved / width, 0), 1))
                 }
             }
             .onEnded { value in
@@ -109,7 +113,7 @@ struct ListsView: View {
                 let goal = goes ? towards : start
                 if goal == 0, start == 1 { dmSwipes += 1 }
                 if goal != start { Haptics.commit() }
-                withAnimation(Motion.release(remaining: abs(goal - place) * width, velocity: velocity)) { place = goal }
+                slide.settle(to: goal, velocity: -value.velocity.width / width)
             }
     }
 
@@ -125,18 +129,12 @@ struct ListsView: View {
     private func finish(peeking chat: PeekChat, goes: Bool, width: CGFloat, velocity: CGFloat) {
         if goes {
             Haptics.commit()
-            withAnimation(Motion.release(remaining: abs(peekOffset), velocity: velocity)) { peekOffset = 0 } completion: {
-                // The chat is where the page will be: the stack gets it without a slide of its own, and the peek goes.
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    model.nav.stack.append(.room(id: chat.id, name: chat.name))
-                    peek = nil
-                }
-            }
+            // The chat joins the stack at once, from where it is on screen: a swipe back right after goes to the lists.
+            model.nav.pushInPlace(.room(id: chat.id, name: chat.name), from: peekSlide.value, velocity: peekSlide.speed)
+            peek = nil
         } else {
             let away: CGFloat = chat.fromTrailing ? width : -width
-            withAnimation(Motion.release(remaining: abs(away - peekOffset), velocity: velocity)) { peekOffset = away } completion: { peek = nil }
+            peekSlide.settle(to: away, velocity: (chat.fromTrailing ? 1 : -1) * velocity) { peek = nil }
         }
     }
 
@@ -230,7 +228,7 @@ struct ListsView: View {
         if hit.kind == .action { command(hit.id); return }
         switch hit.kind {
         case .server:
-            if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { selectedServer = scope.key; withAnimation { place = 1 } }
+            if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { selectedServer = scope.key; slide.settle(to: 1) }
         case .channel, .dm: model.nav.push(.room(id: hit.id, name: hit.label))
         case .setting:
             model.nav.push(.settings)
@@ -557,14 +555,14 @@ extension ListsView {
         do {
             try await Task.sleep(for: .seconds(6))
             peeking = true
-            withAnimation(.timingCurve(0, 0, 0, 1, duration: 0.42)) { place = 0.78 }
+            slide.settle(to: 0.78)
             try await Task.sleep(for: .milliseconds(580))
         } catch {
             // cancelled: fall through to rest
         }
         if peeking {
             peeking = false
-            if dragStart == nil { withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { place = 1 } }
+            if dragStart == nil { slide.settle(to: 1) }
         }
     }
 }

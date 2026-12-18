@@ -138,7 +138,7 @@ struct InfoList: View {
         }
         Task {
             try? await model.morpheus.leaveRoom(roomId: roomId)
-            model.nav.stack.removeAll()
+            model.nav.clear()
         }
     }
 }

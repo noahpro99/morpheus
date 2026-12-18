@@ -14,17 +14,33 @@ enum Route: Hashable {
     case roomPage(kind: String, roomId: String)
 }
 
+/// One page of the stack. It keeps its identity (and so its place on screen) while it leaves, so a swipe that took it can be followed at once by
+/// another swipe on the page under it.
+struct PageEntry: Identifiable {
+    let id = UUID()
+    let route: Route
+    /// Where it starts when it was already on screen as a peek (a chat followed the finger in), and how fast it was going.
+    var from: CGFloat = 0
+    var velocity: CGFloat = 0
+    /// A swipe has taken it: it is no longer in the stack (the page under it is the one on top), and it is removed when it has slid off.
+    var leaving = false
+}
+
 @Observable
 @MainActor
 final class Navigator {
-    var stack: [Route] = []
+    private(set) var entries: [PageEntry] = []
     /// The call on screen, full screen over everything.
     var calling: CallTarget?
     /// How many pages are open over a page of the stack (Info over a chat): the stack's own pages leave the drag to the one on top.
     var overlays = 0
     /// A sideways swipe is in progress, or ended a moment ago: a row's tap that comes with its release is not a tap (Android cancels the tap once the
-    /// swipe claims the drag).
+    /// swipe claims the drag). It never blocks another drag.
     var swiping = false
+
+    /// The pages in the stack: the ones a swipe has taken are already gone from it.
+    var stack: [Route] { entries.filter { !$0.leaving }.map(\.route) }
+    var topId: UUID? { entries.last { !$0.leaving }?.id }
 
     func swipeBegan() { swiping = true }
     func swipeEnded() {
@@ -32,18 +48,35 @@ final class Navigator {
     }
 
     func push(_ route: Route) {
-        withAnimation(Motion.slide) { stack.append(route) }
+        withAnimation(Motion.slide) { entries.append(PageEntry(route: route)) }
     }
 
-    /// The page has already left the screen (a swipe took it): no animation of its own.
-    func popGone() {
+    /// A page that is already in place (a chat peeked in under the finger): no slide of its own.
+    func pushInPlace(_ route: Route, from: CGFloat = 0, velocity: CGFloat = 0) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
-        withTransaction(transaction) { if !stack.isEmpty { stack.removeLast() } }
+        withTransaction(transaction) { entries.append(PageEntry(route: route, from: from, velocity: velocity)) }
+    }
+
+    /// A swipe committed on this page: it leaves the stack now, so the next swipe acts on the page under it, and it stays drawn while it slides off.
+    func markLeaving(_ id: UUID) {
+        if let index = entries.firstIndex(where: { $0.id == id }) { entries[index].leaving = true }
+    }
+
+    /// The page has slid off: it goes.
+    func finish(_ id: UUID) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { entries.removeAll { $0.id == id } }
     }
 
     func pop() {
-        withAnimation(Motion.slide) { if !stack.isEmpty { stack.removeLast() } }
+        guard let id = topId else { return }
+        withAnimation(Motion.slide) { entries.removeAll { $0.id == id } }
+    }
+
+    func clear() {
+        withAnimation(Motion.slide) { entries.removeAll() }
     }
 }
 
@@ -91,16 +124,36 @@ struct SwipeTotals {
 /// takes the drag (`active`), and a page that opens over a page (`overlay`) tells the stack, so a swipe back pops one page, never two.
 struct SwipePage<Content: View>: View {
     @Environment(AppModel.self) private var model
+    /// A swipe committed: the page leaves the stack now (called before it slides off).
+    var onLeave: () -> Void = {}
+    /// The page has slid off.
     let back: () -> Void
     var active = true
     var overlay = false
     /// The side the page comes in from (a chat's is the core's `chat_edge_is_left`: a DM from the left, a channel from the right).
     var edge = Edge.trailing
+    /// Where the page is already (a peek that was committed), settling from there.
+    var entering: CGFloat = 0
+    var enteringVelocity: CGFloat = 0
     @ViewBuilder let content: Content
-    @State private var offset: CGFloat = 0
+    @State private var slide: Springy
     @State private var totals = SwipeTotals()
     @State private var dragging = false
     @State private var leaving = false
+    @State private var counted = false
+
+    init(onLeave: @escaping () -> Void = {}, back: @escaping () -> Void, active: Bool = true, overlay: Bool = false, edge: Edge = .trailing,
+         entering: CGFloat = 0, enteringVelocity: CGFloat = 0, @ViewBuilder content: () -> Content) {
+        self.onLeave = onLeave
+        self.back = back
+        self.active = active
+        self.overlay = overlay
+        self.edge = edge
+        self.entering = entering
+        self.enteringVelocity = enteringVelocity
+        self.content = content()
+        _slide = State(initialValue: Springy(entering))
+    }
 
     var body: some View {
         GeometryReader { proxy in
@@ -108,12 +161,19 @@ struct SwipePage<Content: View>: View {
             content
                 .frame(width: width, height: proxy.size.height)
                 .background(model.theme.surface)
-                .visualEffect { view, _ in view.offset(x: offset) }
-                .simultaneousGesture(drag(width: width), isEnabled: active)
+                .visualEffect { view, _ in view.offset(x: slide.value) }
+                .simultaneousGesture(drag(width: width), isEnabled: active && !leaving)
         }
         .transition(.move(edge: edge))
-        .onAppear { if overlay { model.nav.overlays += 1 } }
-        .onDisappear { if overlay { model.nav.overlays -= 1 } }
+        .onAppear {
+            if overlay { model.nav.overlays += 1; counted = true }
+            if entering != 0 { slide.settle(to: 0, velocity: enteringVelocity) }
+        }
+        .onDisappear { uncount() }
+    }
+
+    private func uncount() {
+        if overlay, counted { model.nav.overlays -= 1; counted = false }
     }
 
     private func drag(width: CGFloat) -> some Gesture {
@@ -124,25 +184,26 @@ struct SwipePage<Content: View>: View {
                     // Only a mostly sideways drag is the page's; a vertical one scrolls what is under the finger.
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragging = true
-                    totals.start(from: offset)
+                    // A page that is still settling from the last touch is taken up where it visibly is.
+                    totals.start(from: slide.value)
                     model.nav.swipeBegan()
                 }
-                offset = totals.move(to: value.translation.width)
+                slide.set(totals.move(to: value.translation.width))
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
                 model.nav.swipeEnded()
-                let velocity = abs(value.velocity.width)
                 if totals.commits(velocity: value.velocity.width, width: width) {
                     Haptics.commit()
                     leaving = true
+                    // At once, not when the slide ends: the next swipe goes to the page under this one.
+                    uncount()
+                    onLeave()
                     let target: CGFloat = totals.total >= 0 ? width : -width
-                    withAnimation(Motion.release(remaining: abs(target - offset), velocity: velocity)) { offset = target } completion: {
-                        back()
-                    }
+                    slide.settle(to: target, velocity: value.velocity.width) { back() }
                 } else {
-                    withAnimation(Motion.release(remaining: abs(offset), velocity: velocity)) { offset = 0 }
+                    slide.settle(to: 0, velocity: value.velocity.width)
                 }
             }
     }
@@ -155,8 +216,11 @@ struct AppShell: View {
     var body: some View {
         ZStack {
             ListsView()
-            ForEach(Array(model.nav.stack.enumerated()), id: \.offset) { index, route in
-                destination(route).swipePage(back: { model.nav.popGone() }, active: index == model.nav.stack.count - 1 && model.nav.overlays == 0, edge: edge(of: route))
+            ForEach(Array(model.nav.entries.enumerated()), id: \.element.id) { index, entry in
+                destination(entry.route)
+                    .swipePage(onLeave: { model.nav.markLeaving(entry.id) }, back: { model.nav.finish(entry.id) },
+                               active: entry.id == model.nav.topId && model.nav.overlays == 0, edge: edge(of: entry.route),
+                               entering: entry.from, enteringVelocity: entry.velocity)
                     .zIndex(Double(index + 1))
             }
         }
@@ -194,8 +258,9 @@ struct AppShell: View {
 
 extension View {
     /// This view as a pushed screen (`SwipePage`): it slides in, follows the finger sideways, and goes back past the core's threshold.
-    func swipePage(back: @escaping () -> Void, active: Bool = true, overlay: Bool = false, edge: Edge = .trailing) -> some View {
-        SwipePage(back: back, active: active, overlay: overlay, edge: edge, content: { self })
+    func swipePage(onLeave: @escaping () -> Void = {}, back: @escaping () -> Void, active: Bool = true, overlay: Bool = false, edge: Edge = .trailing,
+                   entering: CGFloat = 0, enteringVelocity: CGFloat = 0) -> some View {
+        SwipePage(onLeave: onLeave, back: back, active: active, overlay: overlay, edge: edge, entering: entering, enteringVelocity: enteringVelocity, content: { self })
     }
 }
 

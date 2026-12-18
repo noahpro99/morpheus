@@ -45,6 +45,19 @@ final class ChatFeatureTests: MorpheusTestCase {
         }
     }
 
+    func testTwoQuickSwipesBackToBackBothCount() throws {
+        openGeneral()
+        app.buttons["room-info-button"].tap()
+        XCTAssertTrue(app.buttons["leave-room"].waitForExistence(timeout: 20), "Info")
+        // Info over the chat: swipe it away and, before it has finished sliding, swipe the chat away too.
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.45))
+        let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.45))
+        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
+        from.press(forDuration: 0.02, thenDragTo: to, withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 10), "both swipes counted: back on the lists")
+        XCTAssertFalse(app.textFields["composer"].exists, "the chat is gone too")
+    }
+
     func testRoomInfoHasTheHeaderLeaveAndMembersInAndroidsOrder() throws {
         openGeneral()
         app.buttons["room-info-button"].tap()

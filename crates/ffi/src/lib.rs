@@ -49,6 +49,7 @@ mod room_info;
 mod room_pages;
 mod room_settings;
 mod security;
+mod screens;
 mod settings;
 mod float;
 mod shapes;
