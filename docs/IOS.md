@@ -156,5 +156,7 @@ way a person does, from alice on the dev homeserver, in the Dark default. `just 
 alignment lines, tuned spacing, the rail order) and files one issue per mismatch; iOS components are meant to look iOS (icon tiles, glass),
 only layout, behaviour and tuned spacing are compared. Run it after each iOS batch, before a build goes to the iPad.
 
+Simulator limit: backdrop blurs (the soft scroll edge under the status bar, Liquid Glass) render garbled or missing in Simbox (Metal over Vulkan); check them on a device, not by switching to the hard variant.
+
 Known limits: the Android half on envy has its own Synapse seed, so room names differ from this PC's (the structure does not); bottom-first
 Settings pages show only their bottom on both, so a page's top needs a scrolled capture (to add); element frames are Android px, iOS points.
