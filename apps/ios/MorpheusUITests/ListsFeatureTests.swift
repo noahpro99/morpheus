@@ -69,6 +69,34 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(general.isSelected, "the last opened room is drawn selected")
     }
 
+    func testAChatThatComesBackIsTheSameChatWhereItRested() throws {
+        signIn()
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))
+        app.buttons["server-Test Server"].tap()
+        let general = app.buttons["room-general"].firstMatch
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        settle(general)
+        general.tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        settle(app.textFields["composer"])
+        let timeline = app.scrollViews["timeline"]
+        timeline.swipeDown()
+        Thread.sleep(forTimeInterval: 1.0)
+        let message = app.staticTexts.matching(identifier: "message").firstMatch
+        XCTAssertTrue(message.exists)
+        let label = message.label
+        let y = message.frame.minY
+        goBack()
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        settle(general)
+        general.tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        let again = app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label == %@", label)).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 10), "the same message is there at once")
+        XCTAssertEqual(again.frame.minY, y, accuracy: 24, "at the place it rested")
+        XCTAssertFalse(app.buttons["load-older"].exists && !app.activityIndicators.allElementsBoundByIndex.isEmpty, "no loading row")
+    }
+
     func testLongPressingAServerOpensItsMenu() throws {
         signIn()
         let server = app.buttons["server-Test Server"]

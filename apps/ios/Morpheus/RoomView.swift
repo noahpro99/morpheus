@@ -221,8 +221,10 @@ struct RoomView: View {
                             // new first row (after a page is prepended) appears, and asks, again.
                             .onAppear {
                                 if row.key == room.rows.first?.key { Marks.mark("the first row came on screen (scrolled \(scrolled))") }
+                                room.visibleKeys.insert(row.key)
                                 if scrolled, row.key == room.rows.first?.key { Task { await room.loadOlder() } }
                             }
+                            .onDisappear { room.visibleKeys.remove(row.key) }
                     }
                 }
                 .padding(.horizontal)
@@ -238,6 +240,14 @@ struct RoomView: View {
                 geometry.contentSize.height - geometry.contentOffset.y - geometry.containerSize.height < 200
             } action: { _, now in
                 nearBottom = now
+            }
+            // A chat that comes back (a kept room) is put where it rested, when it was left scrolled away from the newest end.
+            .onAppear {
+                guard let key = room.restKey else { return }
+                DispatchQueue.main.async { proxy.scrollTo(key, anchor: .bottom) }
+            }
+            .onDisappear {
+                room.restKey = nearBottom ? nil : room.rows.last { room.visibleKeys.contains($0.key) }?.key
             }
             // A new message shows when the person is near the bottom, and always after they sent one: pages added above (and the scroll
             // position they leave) must not hide their own message (the echo and the reply quote were out of sight).

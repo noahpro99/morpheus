@@ -394,6 +394,7 @@ struct RoomRow: View {
     let room: RoomItem
     /// The lowest row of a list with the rail beside it: its selected highlight has the rounded corner that joins the rail (Android's `rowFootShape`).
     var foot = false
+    @State private var warmed = false
 
     private var selected: Bool { model.lastOpenedRoom == room.id }
 
@@ -426,6 +427,10 @@ struct RoomRow: View {
                     .padding(.trailing, 4)
                 }
             }
+            // Pressed: the room is opened off screen before the finger lifts, so a tap only slides it in (Android's `warm`, #901).
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                if !warmed, !room.isVoice { warmed = true; model.warm(room: room.id) }
+            }.onEnded { _ in warmed = false })
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                 guard !model.nav.swiping else { return }
                 Haptics.longPress()
