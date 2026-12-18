@@ -3,7 +3,6 @@ import SwiftUI
 /// The first-run steps (the core's list: theme, layout, profile, notifications), a sheet over the lists. The button to go on is at the bottom.
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var index = 0
     @State private var name = ""
     private let steps = morpheusSteps()
@@ -50,14 +49,12 @@ struct OnboardingView: View {
             .padding(20)
         }
         .background(model.theme.surface)
-        .presentationDetents([.large])
-        .interactiveDismissDisabled()
         .accessibilityIdentifier("onboarding")
     }
 
     private func finish() {
         try? model.morpheus.markOnboardingSeen()
-        dismiss()
+        model.nav.pop()
     }
 }
 

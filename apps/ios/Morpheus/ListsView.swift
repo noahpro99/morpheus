@@ -11,7 +11,6 @@ struct ListsView: View {
     @State private var dragStart: CGFloat?
     @State private var selectedServer: String?
     @State private var menuTarget: CallTarget?
-    @State private var onboarding = false
     @State private var serverMenu: CallTarget?
     @State private var accounts = false
     @State private var palette = false
@@ -34,12 +33,11 @@ struct ListsView: View {
             MenuSheet(title: target.name) { try await model.morpheus.roomMenuRows(roomId: target.id) }
         }
         .environment(\.showRoomMenu) { menuTarget = $0 }
-        .sheet(isPresented: $onboarding) { OnboardingView() }
         .sheet(item: $serverMenu) { target in
             MenuSheet(title: target.name) { try await model.morpheus.serverMenuRows(spaceId: target.id) }
         }
         .sheet(isPresented: $accounts) { AccountSwitcherSheet() }
-        .onAppear { onboarding = model.onboardingDue }
+        .onAppear { if model.onboardingDue { model.nav.push(.onboarding) } }
     }
 
     private var pages: some View {

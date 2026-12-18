@@ -10,6 +10,7 @@ enum Route: Hashable {
     case verify
     case new(NewKind)
     case inbox
+    case onboarding
 }
 
 @Observable
@@ -150,6 +151,7 @@ struct AppShell: View {
         case .verify: VerifyPage()
         case let .new(kind): NewPage(kind: kind)
         case .inbox: InboxPage()
+        case .onboarding: OnboardingView()
         }
     }
 }
