@@ -315,7 +315,7 @@ struct ChannelsPane: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 ForEach(section.rooms.reversed(), id: \.id) { room in
-                    RoomRow(room: room, foot: room.id == scope?.sections.first?.rooms.first?.id)
+                    RoomRow(room: room)
                 }
             }
         } empty: {
@@ -330,6 +330,8 @@ struct BottomList<Content: View>: View {
     @Environment(AppModel.self) private var model
     @ViewBuilder let content: Content
     let empty: () -> String
+    /// The page's height; the first guess is the screen's, so the first frame is already at rest.
+    @State private var viewport = UIScreen.main.bounds.height
 
     init(@ViewBuilder _ content: () -> Content, empty: @escaping () -> String) {
         self.content = content()
@@ -340,13 +342,17 @@ struct BottomList<Content: View>: View {
         // Rows rest at the bottom, where the thumb is: the content is at least as tall as the screen and starts with a spacer.
         ScrollView {
             VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                LazyVStack(alignment: .leading, spacing: 0) { content }
-                    .padding(.horizontal, 12)
+                // Half a page of room above the first item, real content: a pull brings the top item to the middle and it stays.
+                Color.clear.frame(height: viewport / 2)
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    LazyVStack(alignment: .leading, spacing: 0) { content }
+                        .padding(.horizontal, 12)
+                }
+                .frame(minHeight: viewport, alignment: .bottom)
             }
-            .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
         }
-        .defaultScrollAnchor(.bottom)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
         .pullDownRoom()
         .scrollIndicators(.hidden)
         .background(model.theme.surface)
@@ -392,8 +398,6 @@ struct RoomRow: View {
     @Environment(\.showRoomMenu) private var showRoomMenu
     @Environment(\.openRoute) private var openRoute
     let room: RoomItem
-    /// The lowest row of a list with the rail beside it: its selected highlight has the rounded corner that joins the rail (Android's `rowFootShape`).
-    var foot = false
     @State private var warmed = false
 
     private var selected: Bool { model.lastOpenedRoom == room.id }
@@ -409,8 +413,9 @@ struct RoomRow: View {
             .buttonStyle(.plain)
             .background {
                 if selected {
-                    // The room you are in, on glass tinted lightly with the accent; the foot row's corner on the rail's side is rounded.
-                    Color.clear.glass(in: UnevenRoundedRectangle(bottomTrailingRadius: foot ? 16 : 0, style: .continuous), tint: model.theme.accent.opacity(0.25))
+                    // The room you are in: an inset rounded capsule of Liquid Glass tinted lightly with the accent, the text readable on top.
+                    Color.clear.glass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: model.theme.accent.opacity(0.2))
+                        .padding(.horizontal, -6).padding(.vertical, 2)
                 }
             }
             .overlay(alignment: .trailing) {
@@ -474,9 +479,10 @@ struct RoomRowContent: View {
                 .foregroundStyle(unread ? model.theme.text : model.theme.muted)
                 .lineLimit(1)
             Spacer(minLength: 8)
-            if room.isEncrypted {
+            // Android's only trailing lock: a room locked with its own password or fingerprint (#942), not encryption.
+            if model.morpheus.lockState(roomId: room.id).hasLock {
                 Image(systemName: "lock.fill").font(.caption).foregroundStyle(model.theme.muted)
-                    .accessibilityLabel("Encrypted")
+                    .accessibilityLabel("Locked")
             }
             if room.highlights > 0 {
                 Text("@\(count(room.highlights))")

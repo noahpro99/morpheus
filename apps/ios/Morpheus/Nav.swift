@@ -94,6 +94,8 @@ struct SwipePage<Content: View>: View {
     let back: () -> Void
     var active = true
     var overlay = false
+    /// The side the page comes in from (a chat's is the core's `chat_edge_is_left`: a DM from the left, a channel from the right).
+    var edge = Edge.trailing
     @ViewBuilder let content: Content
     @State private var offset: CGFloat = 0
     @State private var totals = SwipeTotals()
@@ -109,7 +111,7 @@ struct SwipePage<Content: View>: View {
                 .visualEffect { view, _ in view.offset(x: offset) }
                 .simultaneousGesture(drag(width: width), isEnabled: active)
         }
-        .transition(.move(edge: .trailing))
+        .transition(.move(edge: edge))
         .onAppear { if overlay { model.nav.overlays += 1 } }
         .onDisappear { if overlay { model.nav.overlays -= 1 } }
     }
@@ -154,7 +156,7 @@ struct AppShell: View {
         ZStack {
             ListsView()
             ForEach(Array(model.nav.stack.enumerated()), id: \.offset) { index, route in
-                destination(route).swipePage(back: { model.nav.popGone() }, active: index == model.nav.stack.count - 1 && model.nav.overlays == 0)
+                destination(route).swipePage(back: { model.nav.popGone() }, active: index == model.nav.stack.count - 1 && model.nav.overlays == 0, edge: edge(of: route))
                     .zIndex(Double(index + 1))
             }
         }
@@ -192,8 +194,8 @@ struct AppShell: View {
 
 extension View {
     /// This view as a pushed screen (`SwipePage`): it slides in, follows the finger sideways, and goes back past the core's threshold.
-    func swipePage(back: @escaping () -> Void, active: Bool = true, overlay: Bool = false) -> some View {
-        SwipePage(back: back, active: active, overlay: overlay, content: { self })
+    func swipePage(back: @escaping () -> Void, active: Bool = true, overlay: Bool = false, edge: Edge = .trailing) -> some View {
+        SwipePage(back: back, active: active, overlay: overlay, edge: edge, content: { self })
     }
 }
 
@@ -201,47 +203,17 @@ extension View {
 private struct PageMetrics: Equatable {
     var content: CGFloat = 0
     var viewport: CGFloat = 0
-    var top: CGFloat = 0
 }
 
-/// Android's bottom-first page (#868, `BottomFirst` + `stretch`), as one modifier on a scroll view or a list:
-///  - it opens at its end (`defaultScrollAnchor(.bottom, for: .initialOffset)`), nothing scrolls programmatically;
-///  - when its content is shorter than the screen, the empty space is above it, so the content sits against the bottom (`BottomFirstList` adds
-///    the filler as a row; a ScrollView does it with a minimum height);
-///  - at the top edge a pull down moves the content with the finger, as a pure offset with a resisting curve up to about half the screen (the
-///    top item comes down to the middle), and springs back on release. It is a render effect: no layout, nothing scrolls.
+/// Android's bottom-first page (#868, `BottomFirst` + `stretch`), as one modifier on a scroll view or a list: it opens at its end and stays anchored
+/// there, and bounces where it is pulled. The room above the first item (half the page, so a pull brings the top item to the middle and it stays
+/// there, within the thumb's reach) is real scroll content: `BottomFirstList` and `BottomList` put it above their content. Nothing is scrolled by
+/// code, ever.
 private struct PullDownRoom: ViewModifier {
-    @State private var pull: CGFloat = 0
-    @State private var atTop = true
-    @State private var viewport: CGFloat = 800
-    @State private var pulling = false
-
     func body(content: Content) -> some View {
         content
-            .defaultScrollAnchor(.bottom, for: .initialOffset)
-            .scrollBounceBehavior(.basedOnSize)
-            .onScrollGeometryChange(for: PageMetrics.self) { geometry in
-                PageMetrics(content: geometry.contentSize.height, viewport: geometry.containerSize.height,
-                            top: geometry.contentOffset.y + geometry.contentInsets.top)
-            } action: { _, now in
-                viewport = now.viewport
-                atTop = now.top <= 0.5
-            }
-            .visualEffect { view, _ in view.offset(y: pull) }
-            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { value in
-                guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                if !pulling {
-                    guard atTop, value.translation.height > 0 else { return }
-                    pulling = true
-                }
-                // Resisting: the first pixels follow the finger, then less and less, never past half the screen.
-                let limit = viewport / 2
-                pull = limit * (1 - exp(-max(0, value.translation.height) / (limit * 0.8)))
-            }.onEnded { _ in
-                guard pulling else { return }
-                pulling = false
-                withAnimation(.spring(response: 0.4, dampingFraction: 0.72)) { pull = 0 }
-            })
+            .defaultScrollAnchor(.bottom)
+            .scrollBounceBehavior(.always)
     }
 }
 
@@ -249,33 +221,50 @@ extension View {
     func pullDownRoom() -> some View { modifier(PullDownRoom()) }
 }
 
-/// A list that is bottom-first like Android's pages: short content sits against the bottom (a filler row of the empty height above it, measured
-/// from the scroll view, so the content is never shorter than the screen), long content opens at its end, and a pull at the top comes down.
+/// A list that is bottom-first like Android's pages: half a page of room above the first item (real content, so a pull comes down and stays), short
+/// content against the bottom (a filler row of the empty height, measured from the scroll view), long content opening at its end.
 struct BottomFirstList<Content: View>: View {
     @ViewBuilder let content: Content
-    /// First frame: tall, so the content is at the bottom from the start (the anchor keeps it there while the exact height settles).
+    /// First frame: tall, so the content is at the bottom from the start (the anchor keeps it there while the exact heights settle).
     @State private var filler: CGFloat = 1600
+    @State private var room: CGFloat = 400
 
     var body: some View {
         List {
-            Color.clear.frame(height: filler)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
-                .accessibilityHidden(true)
+            spacer(room)
+            spacer(filler)
             content
         }
         .environment(\.defaultMinListRowHeight, 0)
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .onScrollGeometryChange(for: PageMetrics.self) { geometry in
-            PageMetrics(content: geometry.contentSize.height, viewport: geometry.containerSize.height, top: 0)
+            PageMetrics(content: geometry.contentSize.height, viewport: geometry.containerSize.height)
         } action: { _, now in
-            // The content without the filler is what the page really holds; the filler is what is left of the screen.
-            let natural = now.content - filler
+            // The content without the two spacers is what the page really holds; the filler is what is left of the screen below the room.
+            let natural = now.content - filler - room
             let exact = max(0, now.viewport - natural)
             if abs(exact - filler) > 0.5 { filler = exact }
+            let half = now.viewport / 2
+            if abs(half - room) > 0.5 { room = half }
         }
         .pullDownRoom()
+    }
+
+    private func spacer(_ height: CGFloat) -> some View {
+        Color.clear.frame(height: height)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .accessibilityHidden(true)
+    }
+}
+
+extension AppShell {
+    /// A chat comes in from the side the core says (Android's `chatEdgeIsLeft`, Root.kt): a direct message from the left, a channel from the right.
+    func edge(of route: Route) -> Edge {
+        guard case let .room(id, _) = route else { return .trailing }
+        let isDm = (model.sidebar?.scopes ?? []).flatMap { $0.sections.flatMap(\.rooms) }.first { $0.id == id }?.isDm ?? false
+        return chatEdgeIsLeft(isDm: isDm) ? .leading : .trailing
     }
 }

@@ -44,7 +44,7 @@ final class RestingPositionTests: MorpheusTestCase {
 
 extension RestingPositionTests {
     /// Short Settings sits against the bottom (its last row ends just above the search bar), and pulling down brings the first row toward the middle
-    /// of the screen and back on release.
+    /// of the screen, where it stays on release (real room above the content, like Android's).
     func testSettingsSitsAgainstTheBottomAndPullsDownToTheMiddle() throws {
         signIn()
         showDirectMessages()
@@ -60,9 +60,9 @@ extension RestingPositionTests {
         // Pull down with the finger held: the first row comes down.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)), withVelocity: .slow, thenHoldForDuration: 1.0)
-        // (released by now): back at rest, within a point.
+        // Released: the room above is real scroll room, so the page stays where it was pulled (the first row near the middle, in thumb reach).
         Thread.sleep(forTimeInterval: 1.0)
-        XCTAssertEqual(first.frame.minY, rest, accuracy: 1.0, "it springs back to rest")
-        XCTAssertGreaterThan(screen.height, 0)
+        XCTAssertGreaterThan(first.frame.minY, rest + 40, "the first row came down and stayed")
+        XCTAssertLessThan(first.frame.minY, screen.height * 0.75, "but not off the bottom")
     }
 }
