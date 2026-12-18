@@ -512,7 +512,8 @@ struct RoomView: View {
 
     /// The composer's placeholder: the room's name, then its lock, closed when it is encrypted and open when it is not (Android's `ChatLabel`, #966).
     private var placeholder: Text {
-        Text(title + " ") + Text(Image(systemName: roomIsEncrypted ? "lock.fill" : "lock.open")) // accessibilityHidden by being part of the placeholder text
+        // swiftlint:disable:next accessibility_label_for_image
+        Text(title + " ") + Text(Image(systemName: roomIsEncrypted ? "lock.fill" : "lock.open")) // (an accessibility accessory of the placeholder text)
     }
 
     /// The way back to the newest message, always (Android's `jumpToPresent`, #864): whatever the list is doing (a fling, older pages loading, the keyboard
