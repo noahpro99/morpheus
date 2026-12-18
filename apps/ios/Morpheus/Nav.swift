@@ -197,17 +197,85 @@ extension View {
     }
 }
 
-/// What a bottom-first page does when it is pulled (Android's `stretch`, #868): it rests at its end with the content at its natural size, and
-/// pulling at the top rubber-bands even where the content fits. There is no extra top room as content, so nothing is ever scrolled into at
-/// open and nothing scrolls while the page is dragged away: the page opens at its bottom by the anchor alone.
+/// What a bottom-first page measures about its scroll view.
+private struct PageMetrics: Equatable {
+    var content: CGFloat = 0
+    var viewport: CGFloat = 0
+    var top: CGFloat = 0
+}
+
+/// Android's bottom-first page (#868, `BottomFirst` + `stretch`), as one modifier on a scroll view or a list:
+///  - it opens at its end (`defaultScrollAnchor(.bottom, for: .initialOffset)`), nothing scrolls programmatically;
+///  - when its content is shorter than the screen, the empty space is above it, so the content sits against the bottom (`BottomFirstList` adds
+///    the filler as a row; a ScrollView does it with a minimum height);
+///  - at the top edge a pull down moves the content with the finger, as a pure offset with a resisting curve up to about half the screen (the
+///    top item comes down to the middle), and springs back on release. It is a render effect: no layout, nothing scrolls.
 private struct PullDownRoom: ViewModifier {
+    @State private var pull: CGFloat = 0
+    @State private var atTop = true
+    @State private var viewport: CGFloat = 800
+    @State private var pulling = false
+
     func body(content: Content) -> some View {
         content
             .defaultScrollAnchor(.bottom, for: .initialOffset)
-            .scrollBounceBehavior(.always)
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: PageMetrics.self) { geometry in
+                PageMetrics(content: geometry.contentSize.height, viewport: geometry.containerSize.height,
+                            top: geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, now in
+                viewport = now.viewport
+                atTop = now.top <= 0.5
+            }
+            .visualEffect { view, _ in view.offset(y: pull) }
+            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { value in
+                guard abs(value.translation.height) > abs(value.translation.width) else { return }
+                if !pulling {
+                    guard atTop, value.translation.height > 0 else { return }
+                    pulling = true
+                }
+                // Resisting: the first pixels follow the finger, then less and less, never past half the screen.
+                let limit = viewport / 2
+                pull = limit * (1 - exp(-max(0, value.translation.height) / (limit * 0.8)))
+            }.onEnded { _ in
+                guard pulling else { return }
+                pulling = false
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.72)) { pull = 0 }
+            })
     }
 }
 
 extension View {
     func pullDownRoom() -> some View { modifier(PullDownRoom()) }
+}
+
+/// A list that is bottom-first like Android's pages: short content sits against the bottom (a filler row of the empty height above it, measured
+/// from the scroll view, so the content is never shorter than the screen), long content opens at its end, and a pull at the top comes down.
+struct BottomFirstList<Content: View>: View {
+    @ViewBuilder let content: Content
+    /// First frame: tall, so the content is at the bottom from the start (the anchor keeps it there while the exact height settles).
+    @State private var filler: CGFloat = 1600
+
+    var body: some View {
+        List {
+            Color.clear.frame(height: filler)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .accessibilityHidden(true)
+            content
+        }
+        .environment(\.defaultMinListRowHeight, 0)
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .onScrollGeometryChange(for: PageMetrics.self) { geometry in
+            PageMetrics(content: geometry.contentSize.height, viewport: geometry.containerSize.height, top: 0)
+        } action: { _, now in
+            // The content without the filler is what the page really holds; the filler is what is left of the screen.
+            let natural = now.content - filler
+            let exact = max(0, now.viewport - natural)
+            if abs(exact - filler) > 0.5 { filler = exact }
+        }
+        .pullDownRoom()
+    }
 }

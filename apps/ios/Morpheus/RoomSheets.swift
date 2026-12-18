@@ -44,7 +44,7 @@ struct InfoList: View {
     @State private var encrypted = false
 
     var body: some View {
-        List {
+        BottomFirstList {
             if let members {
                 ForEach(Array(memberSections(members).enumerated()), id: \.offset) { _, section in
                     Section(section.title) {
@@ -103,8 +103,6 @@ struct InfoList: View {
             .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
         .task {
             details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
             mode = (try? await timeline?.notifyMode()) ?? "all"
@@ -158,7 +156,7 @@ struct InvitePeopleSheet: View {
     var body: some View {
         Group {
             VStack(spacing: 0) {
-                List {
+                BottomFirstList {
                     if let result { Text(result).font(.footnote).foregroundStyle(model.theme.muted).listRowBackground(Color.clear) }
                     // Bottom-first: the best suggestion is the lowest.
                     ForEach(Array(people.reversed()), id: \.userId) { person in
@@ -178,8 +176,6 @@ struct InvitePeopleSheet: View {
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
-                .defaultScrollAnchor(.bottom)
-                .pullDownRoom()
                 HStack(spacing: 8) {
                     Image(systemName: "at").foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
                     TextField("Username or @user:server", text: $typed)
@@ -220,7 +216,7 @@ private struct SearchList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            List {
+            BottomFirstList {
                 ForEach(Array(hits.enumerated().reversed()), id: \.offset) { _, hit in
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
@@ -236,8 +232,6 @@ private struct SearchList: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .defaultScrollAnchor(.bottom)
-            .pullDownRoom()
             // The search field is at the bottom, by the keyboard.
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
@@ -266,7 +260,7 @@ private struct PinsList: View {
     @State private var pins: [PinnedItem]?
 
     var body: some View {
-        List {
+        BottomFirstList {
             if let pins {
                 if pins.isEmpty {
                     ContentUnavailableView("No pinned messages", systemImage: "pin")
@@ -291,8 +285,6 @@ private struct PinsList: View {
             }
         }
         .listStyle(.insetGrouped)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
         .task { pins = (try? await model.morpheus.pinnedMessages(roomIdOf: roomId)) ?? [] }
     }
 }
@@ -309,7 +301,7 @@ struct RoomEditPage: View {
     @State private var failure: String?
 
     var body: some View {
-        List {
+        BottomFirstList {
             Section {
                 HStack(spacing: 12) {
                     Avatar(name: details?.name ?? name, media: details?.avatar, size: 56)
@@ -327,8 +319,6 @@ struct RoomEditPage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
         .background(model.theme.surface)
         .task {
             details = try? await model.morpheus.roomDetails(roomIdOf: roomId)

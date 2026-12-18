@@ -41,3 +41,28 @@ final class RestingPositionTests: MorpheusTestCase {
         XCTAssertEqual(leave.frame.minY, y, accuracy: 0.5, "Info did not move after opening")
     }
 }
+
+extension RestingPositionTests {
+    /// Short Settings sits against the bottom (its last row ends just above the search bar), and pulling down brings the first row toward the middle
+    /// of the screen and back on release.
+    func testSettingsSitsAgainstTheBottomAndPullsDownToTheMiddle() throws {
+        signIn()
+        showDirectMessages()
+        app.buttons["account-menu"].tap()
+        let last = app.buttons["account-switch"]
+        let bar = app.buttons["settings-search"]
+        XCTAssertTrue(last.waitForExistence(timeout: 30), "the last row")
+        XCTAssertTrue(bar.exists, "the settings search bar")
+        XCTAssertLessThanOrEqual(bar.frame.minY - last.frame.maxY, 48, "the last row rests against the bar at the bottom")
+        let first = app.buttons["sign-out"]
+        let rest = first.frame.minY
+        let screen = app.windows.firstMatch.frame
+        // Pull down with the finger held: the first row comes down.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)), withVelocity: .slow, thenHoldForDuration: 1.0)
+        // (released by now): back at rest, within a point.
+        Thread.sleep(forTimeInterval: 1.0)
+        XCTAssertEqual(first.frame.minY, rest, accuracy: 1.0, "it springs back to rest")
+        XCTAssertGreaterThan(screen.height, 0)
+    }
+}

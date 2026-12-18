@@ -9,7 +9,7 @@ struct VoicePage: View {
     @State private var noise: [NoiseChoice] = []
 
     var body: some View {
-        List {
+        BottomFirstList {
             Section("Volume") {
                 slider("Microphone", "mic", $input) { model.morpheus.setCallInputVolume(volume: $0) }
                 slider("Speaker", "speaker.wave.2", $output) { model.morpheus.setCallOutputVolume(volume: $0) }
@@ -37,8 +37,6 @@ struct VoicePage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
         .onAppear {
             let volumes = model.morpheus.callVolumes()
             input = volumes.input
@@ -67,7 +65,7 @@ struct SecurityPage: View {
     @State private var failure: String?
 
     var body: some View {
-        List {
+        BottomFirstList {
             if let status {
                 Section {
                     row("This device", status.deviceVerified ? "Verified" : "Not verified", status.deviceVerified ? "checkmark.shield" : "exclamationmark.shield")
@@ -99,8 +97,6 @@ struct SecurityPage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
         .task { status = try? await model.morpheus.securityStatus() }        .alert("Recovery key", isPresented: $entering) {
             TextField("Key or passphrase", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Cancel", role: .cancel) {}
@@ -142,7 +138,7 @@ struct HelpPage: View {
 
     var body: some View {
         let info = helpInfo()
-        List {
+        BottomFirstList {
             Section {
                 LabeledContent("Version", value: info.versionLine)
                 if let offer {
@@ -178,8 +174,6 @@ struct HelpPage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
     }
 }
 
@@ -290,8 +284,6 @@ struct VerifyPage: View {
                 .padding(24)
                 .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
             }
-            .defaultScrollAnchor(.bottom)
-            .pullDownRoom()
             .background(model.theme.surface)
         }
         .task {

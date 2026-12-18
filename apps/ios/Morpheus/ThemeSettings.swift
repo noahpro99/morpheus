@@ -21,7 +21,7 @@ struct AppearancePage: View {
 
     var body: some View {
         let entries = model.morpheus.themeRowNow(materialYouAvailable: false, materialYouOn: false)
-        List {
+        BottomFirstList {
             Section("Time") {
                 Toggle("24-hour clock", isOn: $clock24)
                     .onChange(of: clock24) { _, on in try? model.morpheus.setClock24Hour(on: on) }
@@ -40,8 +40,6 @@ struct AppearancePage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
         .onAppear { clock24 = model.morpheus.clock24Hour() }
         .sheet(isPresented: $custom) { CustomThemeSheet { version += 1 } }
     }

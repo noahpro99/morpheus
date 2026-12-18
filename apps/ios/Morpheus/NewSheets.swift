@@ -19,7 +19,7 @@ struct NewPage: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
-                List {
+                BottomFirstList {
                     if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger).listRowBackground(Color.clear) }
                     if kind == .dm {
                         ForEach(Array(people.reversed()), id: \.userId) { person in
@@ -41,8 +41,6 @@ struct NewPage: View {
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
-                .defaultScrollAnchor(.bottom)
-                .pullDownRoom()
                 HStack(spacing: 8) {
                     TextField(prompt, text: $text)
                         .textInputAutocapitalization(kind == .dm || kind == .join ? .never : .words)

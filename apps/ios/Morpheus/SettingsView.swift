@@ -36,7 +36,7 @@ struct SettingsRoot: View {
     }
 
     private var list: some View {
-        List {
+        BottomFirstList {
             // Top to bottom, as Android's: Sign out in a group of its own, far from the hand; the pages (the first the lowest); then your
             // profile and Switch account just above the search bar.
             Section {
@@ -64,8 +64,6 @@ struct SettingsRoot: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
     }
 
     /// The settings search: a pill at the foot that opens the palette limited to settings, as Android's bar does.
@@ -160,7 +158,7 @@ struct NotificationsPage: View {
     @State private var content = "full"
 
     var body: some View {
-        List {
+        BottomFirstList {
             Section("This device") {
                 Toggle("Notifications", isOn: $enabled)
                     .onChange(of: enabled) { _, on in try? model.morpheus.setNotifyEnabled(on: on) }
@@ -175,8 +173,6 @@ struct NotificationsPage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
         .onAppear {
             let device = model.morpheus.notifyDevice()
             enabled = device.enabled
@@ -191,7 +187,7 @@ private struct AccountPage: View {
 
     var body: some View {
         let account = model.morpheus.account()
-        List {
+        BottomFirstList {
             ProfileEditor()
             Section {
                 row("User ID", account?.userId ?? "")
@@ -202,8 +198,6 @@ private struct AccountPage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
     }
 
     private func row(_ title: String, _ value: String) -> some View {
