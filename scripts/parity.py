@@ -11,7 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCENARIOS = ["signin", "servers", "dms", "switcher", "inbox", "room-menu", "server-menu", "room-general", "room-info", "room-search", "room-pins",
              "message-sheet", "settings-home", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
-             "settings-help"]
+             "settings-help", "onboarding-theme", "onboarding-layout", "onboarding-profile", "onboarding-notifications"]
 SETTINGS = ["appearance", "voicevideo", "notifications", "security", "help"]
 
 
@@ -108,6 +108,17 @@ def ios(out):
         capture(f"settings-{group}")
         back()
         sim.wait("profile-row", 20)
+    # The first-run setup, reopened from Help (#990): each step in turn, as a person goes through it.
+    sim.tap("settings-group-help")
+    time.sleep(1.5)
+    sim.tap("help-onboarding")
+    sim.wait("onboarding-title", 20)
+    for step in ["theme", "layout", "profile", "notifications"]:
+        sim.wait(sim.STEP_MARK[step], 20)
+        capture(f"onboarding-{step}")
+        if step != "notifications":
+            sim.tap("onboarding-next")
+            time.sleep(1.2)
 
 
 def report(folder):

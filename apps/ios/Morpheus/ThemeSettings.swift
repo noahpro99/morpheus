@@ -14,8 +14,13 @@ extension AppModel {
 /// Settings > Appearance (Android's `ThemeSettings`, #490, #879): the looks as tiles in one rounded container (Dark, Midnight, Light, the newest
 /// custom look, Custom), an outline and a check on the one in use, Share theme, and the Custom panel as a bottom sheet. The rules (the row's
 /// order, the history) are the core's `theme_row`.
+/// Which of the page: all of it (Settings), or the first-run steps' halves: the theme row alone, the layout rows (bubbles, zoom, rail) alone.
+enum AppearancePart { case all, theme, layout }
+
 struct AppearancePage: View {
     @Environment(AppModel.self) private var model
+    var part: AppearancePart = .all
+    var heading: String?
     @State private var version = 0
     @State private var clock24 = false
     @State private var language = "system"
@@ -27,6 +32,8 @@ struct AppearancePage: View {
     var body: some View {
         let entries = model.morpheus.themeRowNow(materialYouAvailable: false, materialYouOn: false)
         NativeBottomList {
+            if let heading { OnboardingHeading(text: heading) }
+            if part == .all {
             NativeSection("Language") {
                 ForEach(model.morpheus.languages(), id: \.code) { choice in
                     ChoiceRow(label: choice.name, chosen: language == choice.code, identifier: "language-\(choice.code)") {
@@ -40,6 +47,8 @@ struct AppearancePage: View {
                     .onChange(of: clock24) { _, on in try? model.morpheus.setClock24Hour(on: on) }
                     .accessibilityIdentifier("clock-24-hour")
             }
+            }
+            if part != .theme {
             NativeSection("Chat bubbles") {
                 Toggle(isOn: $bubbles) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -63,20 +72,25 @@ struct AppearancePage: View {
                 Button { zoom = model.morpheus.stepUiZoom(direction: 0) } label: { Label("Reset", systemImage: "arrow.counterclockwise") }
                     .accessibilityIdentifier("zoom-reset")
             }
-            NativeSection("Layout") {
+            NativeSection(part == .layout ? nil : "Layout") {
                 Toggle("Left rail and top-down lists", isOn: $leftRail)
                     .onChange(of: leftRail) { _, on in UserDefaults.standard.set(on, forKey: "left_rail") }
                     .accessibilityIdentifier("left-rail")
             }
+            }
+            if part != .layout {
             NativeSection("Theme") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
                     ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in tile(entry) }
                 }
                 .padding(.vertical, 8)
+                if part == .all {
                 ShareLink(item: model.morpheus.themeCode()) { Label("Share theme", systemImage: "square.and.arrow.up") }
                     .accessibilityIdentifier("theme-share")
+                }
             }
             .id(version)
+            }
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)

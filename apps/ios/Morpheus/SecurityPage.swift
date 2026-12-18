@@ -87,7 +87,7 @@ struct SecurityPage: View {
                 }
             }
             if let status { actions(status) }
-            if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger) }
+            if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger).flipped.listRowBackground(Color.clear).listRowSeparator(.hidden) }
         }
         .task {
             choices = model.morpheus.lockTimeoutChoices()

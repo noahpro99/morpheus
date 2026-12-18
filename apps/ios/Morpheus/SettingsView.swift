@@ -194,6 +194,8 @@ struct SettingsPageView: View {
 /// (they come from the homeserver, so grey rows hold their place), link previews, what a notification shows, and this device's own switches.
 struct NotificationsPage: View {
     @Environment(AppModel.self) private var model
+    var onboarding = false
+    var heading: String?
     @Environment(\.openURL) private var openURL
     @State private var enabled = true
     @State private var sounds = true
@@ -203,6 +205,8 @@ struct NotificationsPage: View {
 
     var body: some View {
         NativeBottomList {
+            if let heading { OnboardingHeading(text: heading) }
+            if !onboarding {
             ForEach([(false, "Group rooms"), (true, "Direct messages")], id: \.1) { dm, label in
                 NativeSection(label) {
                     if let defaults {
@@ -232,6 +236,7 @@ struct NotificationsPage: View {
                     previews = model.morpheus.previewSettings()
                 }))
                 .accessibilityIdentifier("previews-encrypted")
+            }
             }
             NativeSection("What a notification shows") {
                 ForEach(model.morpheus.notifyContentChoices(), id: \.key) { choice in

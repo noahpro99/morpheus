@@ -140,6 +140,44 @@ def check_settings():
         print("bottommost row:", fmt(rows[-1]))
 
 
+# (an element only that step shows: its presence says which step is up)
+STEP_MARK = {"theme": "theme-dark", "layout": "left-rail", "profile": "profile-name", "notifications": "notify-device"}
+
+
+def check_onboarding():
+    """The first-run setup reopened from Help (#990): all four steps, Back and Next, the dots, landing on Settings."""
+    sign_in()
+    show_dms()
+    tap("account-menu")
+    wait("profile-row", 20)
+    tap("settings-group-help")
+    tap("help-onboarding")
+    wait("onboarding-title", 20)
+    for index, step in enumerate(["theme", "layout", "profile", "notifications"]):
+        wait(STEP_MARK[step], 20)
+        time.sleep(1)
+        print(f"step {index + 1}: {step}")
+        for ident in ["onboarding-title", "onboarding-skip", "onboarding-back", "onboarding-next"] + [f"onboarding-dot-{i}" for i in range(4)]:
+            e = find(ident)
+            if e:
+                print(fmt(e))
+        expect(find(f"onboarding-dot-{index}") is not None, f"the dot of step {index + 1}")
+        expect((find("onboarding-back") is None) == (index == 0), "Back on every step but the first")
+        if step == "layout":
+            for ident in ["chat-bubbles", "zoom-value", "left-rail"]:
+                expect(find(ident) is not None, f"the layout step has {ident}")
+        if step != "notifications":
+            tap("onboarding-next")
+    expect(find("notify-device") is not None, "the notifications step has this device's switch")
+    tap("onboarding-back")
+    wait(STEP_MARK["profile"], 20)
+    tap("onboarding-next")
+    wait(STEP_MARK["notifications"], 20)
+    tap("onboarding-next")  # Done
+    wait("profile-row", 20)
+    expect(find("onboarding-title") is None, "Done leaves the setup and lands on Settings")
+
+
 def pick_theme(key):
     sign_in()
     show_dms()
@@ -221,6 +259,8 @@ def main():
         check_chat()
     elif name == "settings":
         check_settings()
+    elif name == "onboarding":
+        check_onboarding()
     elif name.startswith("page-"):
         sign_in()
         show_dms()
