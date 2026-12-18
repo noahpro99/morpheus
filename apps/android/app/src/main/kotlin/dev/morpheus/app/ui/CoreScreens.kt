@@ -75,6 +75,9 @@ internal fun iconRes(icon: ScreenIcon?): Int? = when (icon) {
     ScreenIcon.KEY -> dev.morpheus.app.R.drawable.ic_ms_key
     ScreenIcon.VERIFIED -> dev.morpheus.app.R.drawable.ic_ms_verified_user
     ScreenIcon.DEVICES -> dev.morpheus.app.R.drawable.ic_ms_devices
+    ScreenIcon.FOLDER -> dev.morpheus.app.R.drawable.ic_ms_folder
+    ScreenIcon.NO_ENCRYPTION -> dev.morpheus.app.R.drawable.ic_ms_no_encryption
+    ScreenIcon.PIN_OFF -> dev.morpheus.app.R.drawable.ic_ms_keep_off
 }
 
 /** An item's leading icon, if it has one. */

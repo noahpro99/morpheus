@@ -33,6 +33,11 @@ import uniffi.morpheus_ffi.HitItem
 fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
     var query by remember { mutableStateOf("") }
     var hits by remember { mutableStateOf<List<HitItem>?>(null) }
+    // The field, the hint and the empty state are the core's definition (#963); the results are its slot.
+    val def = rememberScreen("search")
+    val input = def.part("search-field").row("search-input")
+    val hint = def.part("search-hint").row("search-hint")
+    val none = def.part("search-results").row("search-none")
     BackHandler { onPick("") }
     LaunchedEffect(query) {
         if (query.isBlank()) {
@@ -69,10 +74,10 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
                         verticalArrangement = Arrangement.Bottom,
                     ) { SearchSkeleton() }
                     found.isEmpty() -> EmptyState(
-                        dev.morpheus.app.R.drawable.ic_ms_search,
-                        t("No messages found."),
-                        t("Searches the messages this device has loaded."),
-                        tag = "search-none",
+                        iconRes(none.icon) ?: dev.morpheus.app.R.drawable.ic_ms_search,
+                        none.label,
+                        none.supporting.orEmpty(),
+                        tag = none.id,
                     )
                     else -> BottomFirstList("search-results", resultsList, spacing = 0.dp) {
                         items(found, key = { it.eventId }) { hit ->
@@ -84,14 +89,14 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
             // The search field at the very bottom, where the thumb is (#891).
             if (query.isBlank()) {
                 Text(
-                    t("Searches the messages this device has loaded."),
-                    Modifier.padding(horizontal = Space.lg, vertical = Space.sm).testTag("search-hint"),
+                    hint.label,
+                    Modifier.padding(horizontal = Space.lg, vertical = Space.sm).testTag(hint.id),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             SearchField(
-                query, { query = it }, t("Search messages"), "search-input",
+                query, { query = it }, input.label, input.id,
                 Modifier.padding(horizontal = Space.sm, vertical = Space.sm),
                 focus = focus,
             )
