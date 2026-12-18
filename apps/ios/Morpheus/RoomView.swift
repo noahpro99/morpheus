@@ -172,6 +172,7 @@ struct RoomView: View {
     @State private var showCamera = false
     @State private var newVisible = false
     @State private var menuMessage: MessageItem?
+    @State private var profileOf: MessageItem?
     @State private var composerHeight: CGFloat = 60
     @Environment(\.openRoute) private var openRoute
     @Environment(\.startCall) private var startCall
@@ -269,6 +270,11 @@ struct RoomView: View {
             }
         }
         .animation(Motion.slide, value: sheet)
+        .sheet(item: $profileOf) { message in
+            MenuSheet(title: message.senderName, load: { try await model.morpheus.memberMenuRows(roomId: roomId, userId: message.senderId) }, outcome: { outcome in
+                if case let .openRoom(id) = outcome { openRoute(.room(id: id, name: message.senderName)) }
+            })
+        }
         .sheet(item: $menuMessage) { message in
             MenuSheet(title: "Message", load: { try await model.morpheus.messageMenuRows(roomId: roomId, message: message) }, outcome: { outcome in
                 switch outcome {
@@ -337,6 +343,7 @@ struct RoomView: View {
             delete: { id in Task { await room.delete(id) } },
             react: { id, key in Task { await room.react(id, key) } },
             more: { menuMessage = $0 },
+            profile: { profileOf = $0 },
             thread: { message in if let id = message.eventId { openRoute(.thread(roomId: roomId, root: id, name: title)) } },
             reader: { room.people[$0] },
             preview: { await room.preview($0) }
@@ -528,6 +535,7 @@ struct MessageActions {
     var delete: (String) -> Void
     var react: (String, String) -> Void
     var more: (MessageItem) -> Void = { _ in }
+    var profile: (MessageItem) -> Void = { _ in }
     var thread: (MessageItem) -> Void = { _ in }
     var reader: (String) -> MemberItem? = { _ in nil }
     var preview: (String) async -> PreviewCard? = { _ in nil }
@@ -560,6 +568,7 @@ struct MessageView: View {
     let message: MessageItem
     let actions: MessageActions
     @State private var who: ReactionItem?
+    @State private var seen = false
 
     /// The quick reactions of the long-press menu.
 
@@ -569,6 +578,8 @@ struct MessageView: View {
             Group {
                 if message.showHeader {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: 36)
+                        .contentShape(Circle())
+                        .onTapGesture { Haptics.tap(); actions.profile(message) }
                 } else {
                     Color.clear.frame(width: 36, height: 1)
                 }
@@ -598,6 +609,8 @@ struct MessageView: View {
                             .overlay(Circle().strokeBorder(model.theme.surface, lineWidth: 1))
                     }
                 }
+                .contentShape(Capsule())
+                .onTapGesture { Haptics.tap(); seen = true }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Read by \(message.readBy.count)")
                 .accessibilityIdentifier("read-by")
@@ -700,6 +713,7 @@ struct MessageView: View {
         .accessibilityValue(reaction.mine ? "You reacted" : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("reaction")
+        .sheet(isPresented: $seen) { SeenBySheet(users: message.readBy, people: actions.reader) }
         .sheet(item: Binding(get: { who.flatMap { $0.key == reaction.key ? ReactionWho(reaction: $0) : nil } }, set: { if $0 == nil { who = nil } })) { item in
             ReactionsSheet(reaction: item.reaction)
         }
@@ -1019,5 +1033,33 @@ struct ReactionsSheet: View {
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("reactions-sheet")
+    }
+}
+
+/// Who has seen a message (Android's "Seen by" `PeopleSheet`), a bottom sheet.
+struct SeenBySheet: View {
+    @Environment(AppModel.self) private var model
+    let users: [String]
+    let people: (String) -> MemberItem?
+
+    var body: some View {
+        List {
+            Section("Seen by") {
+                ForEach(users, id: \.self) { user in
+                    HStack(spacing: 12) {
+                        Avatar(name: people(user)?.name ?? user, media: people(user)?.avatar, size: 32)
+                        Text(people(user)?.name ?? String(user.dropFirst().split(separator: ":").first ?? ""))
+                    }
+                }
+            }
+            .listRowBackground(model.theme.raised)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(model.theme.surface)
+        .defaultScrollAnchor(.bottom)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("read-by-sheet")
     }
 }
