@@ -146,6 +146,7 @@ struct VoicePage: View {
         .padding(.vertical, 4)
     }
 
+    // swiftlint:disable:next function_parameter_count
     private func meter(_ title: String, level: Float, value: String, marker: Float?, quiet: Bool, supporting: String?, identifier: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {

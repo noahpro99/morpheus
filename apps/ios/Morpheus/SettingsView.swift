@@ -190,7 +190,6 @@ struct SettingsPageView: View {
     }
 }
 
-
 /// Notifications, as Android's page (SettingsScreen.kt `NotificationSettings`), top to bottom: the defaults for group rooms and for direct messages
 /// (they come from the homeserver, so grey rows hold their place), link previews, what a notification shows, and this device's own switches.
 struct NotificationsPage: View {
