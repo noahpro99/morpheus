@@ -66,6 +66,9 @@ pub enum Icon {
     Verified,
     Person,
     Devices,
+    Folder,
+    NoEncryption,
+    PinOff,
 }
 
 /// The haptic an interaction plays (Android's `Haptics`, #485).
@@ -118,9 +121,16 @@ pub struct Item {
     pub haptic: Haptic,
     /// English, the i18n key of the line under the label.
     pub supporting: Option<String>,
+    /// English, the i18n key of the label a destructive row takes after its first tap, while it waits for the second (Leave room: "Tap again to leave").
+    pub confirm: Option<String>,
 }
 
 impl Item {
+    fn confirm(mut self, text: &str) -> Item {
+        self.confirm = Some(text.to_owned());
+        self
+    }
+
     fn supporting(mut self, text: &str) -> Item {
         self.supporting = Some(text.to_owned());
         self
@@ -149,7 +159,7 @@ pub struct Screen {
 }
 
 fn item(id: &str, label: &str, icon: Option<Icon>, kind: ItemKind, action: Action) -> Item {
-    Item { id: id.to_owned(), label: label.to_owned(), icon, kind, action, haptic: Haptic::Tap, supporting: None }
+    Item { id: id.to_owned(), label: label.to_owned(), icon, kind, action, haptic: Haptic::Tap, supporting: None, confirm: None }
 }
 
 fn page_icon(page: SettingsPage) -> Icon {
@@ -471,10 +481,108 @@ pub fn settings_page(page: SettingsPage, flags: &[&str]) -> Option<Screen> {
     })
 }
 
+/// Room Info (RoomInfo.kt, #891, #951): a bottom-first page, from the lowest up: the room's header (its picture, name and topic, under its encryption
+/// line), Leave (the least used and dangerous, asking again), Files, Privacy & encryption, Notifications and, at the very top, the people (a slot: one
+/// group per kind). `encrypted` is the room's: it decides the encryption line's words and lock.
+pub fn room_info(encrypted: bool) -> Screen {
+    let (words, lock) = if encrypted { ("End-to-end encrypted", Icon::Lock) } else { ("Not encrypted", Icon::NoEncryption) };
+    let choice = |key: &str, label: &str| {
+        let id = format!("room-notify-{key}");
+        row(&id, label, Icon::Bell, ItemKind::Choice, Action::Command(id.clone()))
+    };
+    Screen {
+        id: "room-info".into(),
+        surface: Surface::Page,
+        edge: Edge::Trailing,
+        bottom_first: true,
+        pull_room: true,
+        sections: vec![
+            part(
+                "info-header",
+                None,
+                None,
+                vec![row("info-encryption-row", words, lock, ItemKind::Info, Action::None), row("info-header-row", "", Icon::Info, ItemKind::Info, Action::None)],
+            ),
+            part(
+                "info-leave",
+                None,
+                None,
+                vec![Item { haptic: Haptic::Commit, ..row("leave-room", "Leave room", Icon::Logout, ItemKind::Destructive, Action::ConfirmCommand("leave-room".into())).confirm("Tap again to leave") }],
+            ),
+            part("info-files", Some("Files"), None, vec![row("info-files-row", "Files shared in this room are in the chat.", Icon::Folder, ItemKind::Info, Action::None)]),
+            part(
+                "info-privacy",
+                Some("Privacy & encryption"),
+                None,
+                vec![row("info-privacy-row", "Who can join", Icon::Lock, ItemKind::Navigation, Action::Page("privacy".into())).supporting("History for new members")],
+            ),
+            part(
+                "info-notify",
+                Some("Notifications"),
+                None,
+                vec![choice("mute", "Muted"), choice("mentions", "Only mentions"), choice("all", "All messages")],
+            ),
+            part("info-members", Some("Members"), None, vec![slot("info-members")]),
+        ],
+    }
+}
+
+/// Search this room's messages (SearchPanel.kt, #891): the field at the very bottom by the keyboard, a hint over it while nothing is typed, and the
+/// results above filling upward (a slot: the sender's picture, who and when, and the message with the match marked), or the empty state.
+pub fn search_panel() -> Screen {
+    Screen {
+        id: "search".into(),
+        surface: Surface::Page,
+        edge: Edge::Trailing,
+        bottom_first: true,
+        pull_room: false,
+        sections: vec![
+            part("search-field", None, None, vec![labelled_slot("search-input", "Search messages")]),
+            part("search-hint", None, None, vec![row("search-hint", "Searches the messages this device has loaded.", Icon::Info, ItemKind::Info, Action::None)]),
+            part(
+                "search-results",
+                None,
+                None,
+                vec![
+                    row("search-none", "No messages found.", Icon::Search, ItemKind::Info, Action::None).supporting("Searches the messages this device has loaded."),
+                    slot("search-hit"),
+                ],
+            ),
+        ],
+    }
+}
+
+/// A room's pinned messages (the pinned page, #413, #891): a bottom-first page of one group of pins (a slot: the picture, who, when and the message,
+/// with a button that unpins it), or, with nothing pinned, the shared empty state.
+pub fn pins() -> Screen {
+    Screen {
+        id: "pins".into(),
+        surface: Surface::Page,
+        edge: Edge::Trailing,
+        bottom_first: true,
+        pull_room: true,
+        sections: vec![
+            part("pinned-group", Some("Pinned messages"), None, vec![row("unpin", "Unpin", Icon::PinOff, ItemKind::Action, Action::Command("unpin".into())), slot("pinned-item")]),
+            part(
+                "pinned-empty",
+                None,
+                None,
+                vec![row("pinned-empty", "All caught up", Icon::Pin, ItemKind::Info, Action::None).supporting("Nothing pinned yet. Long-press a message to pin it.")],
+            ),
+        ],
+    }
+}
+
 /// A screen by its id, for the apps: `settings` and `settings:<Page>` (the others come with their own steps).
 pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
     if id == "settings" {
         return Some(settings_home(flags.contains(&"update")));
+    }
+    match id {
+        "room-info" => return Some(room_info(flags.contains(&"encrypted"))),
+        "search" => return Some(search_panel()),
+        "pins" => return Some(pins()),
+        _ => {}
     }
     let key = id.strip_prefix("settings:")?;
     let page = SettingsPage::ALL.into_iter().find(|page| format!("{page:?}") == key)?;
@@ -486,7 +594,7 @@ pub fn translatable_labels() -> Vec<String> {
     let flag_sets: [&[&str]; 3] = [&[], &["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "mic-on"], &["in-call"]];
     let mut out = Vec::new();
     for flags in flag_sets {
-        let mut screens = vec![settings_home(flags.contains(&"update")), chat_chips(true)];
+        let mut screens = vec![settings_home(flags.contains(&"update")), chat_chips(true), room_info(true), room_info(false), search_panel(), pins()];
         screens.extend(SettingsPage::ALL.into_iter().filter_map(|page| settings_page(page, flags)));
         for screen in screens {
             for section in screen.sections {
@@ -497,6 +605,7 @@ pub fn translatable_labels() -> Vec<String> {
                         out.push(item.label);
                     }
                     out.extend(item.supporting);
+                    out.extend(item.confirm);
                 }
             }
         }
@@ -667,13 +776,16 @@ mod tests {
 
     /// Rows an app draws without naming their id in its source, because it draws a whole list of the core's rows alike (the home's pages), or that an app
     /// does not have yet, with why. A new row an app does not draw fails the test below until it is drawn or listed here on purpose.
-    const NOT_IN_ANDROID: &[&str] = &[];
+    const NOT_IN_ANDROID: &[&str] = &["room-notify-mute", "room-notify-mentions", "room-notify-all"]; // (drawn from the core's list, the id after the prefix)
     const NOT_IN_IOS: &[(&str, &str)] = &[
         ("scan-desktop-qr", "no QR scanner on iPhone yet"),
         ("scan-desktop-qr-security", "no QR scanner on iPhone yet"),
         ("camera-preview", "the camera check is not on iPhone yet"),
         ("camera-preview-flip", "the camera check is not on iPhone yet"),
         ("camera-preview-busy", "the camera check is not on iPhone yet"),
+        ("room-notify-mute", "drawn from the core's list, the id after the prefix"),
+        ("room-notify-mentions", "drawn from the core's list, the id after the prefix"),
+        ("room-notify-all", "drawn from the core's list, the id after the prefix"),
         ("update-notice", "the home's update notice waits for an update check on iPhone"),
         ("streamer-now", "Streamer mode is not on iPhone yet"),
         ("streamer-auto", "Streamer mode is not on iPhone yet"),
@@ -707,7 +819,7 @@ mod tests {
         source_files(&root.join("apps/android/app/src/main"), "kt", &mut kotlin);
         source_files(&root.join("apps/ios/Morpheus"), "swift", &mut swift);
         let all = ["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "mic-on"];
-        let mut screens = vec![settings_home(true)];
+        let mut screens = vec![settings_home(true), room_info(true), search_panel(), pins()];
         screens.extend(SettingsPage::on_the_phone().into_iter().filter_map(|p| settings_page(p, &all)));
         let mut missing = Vec::new();
         for screen in screens {
@@ -728,6 +840,34 @@ mod tests {
             }
         }
         assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    #[test]
+    fn room_info_rests_on_its_header_with_leave_above_and_the_people_on_top() {
+        let info = room_info(true);
+        let sections: Vec<&str> = info.sections.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(sections, ["info-header", "info-leave", "info-files", "info-privacy", "info-notify", "info-members"]);
+        assert!(info.bottom_first && info.surface == Surface::Page);
+        let leave = info.sections[1].items.first().unwrap();
+        assert_eq!((leave.kind, &leave.action), (ItemKind::Destructive, &Action::ConfirmCommand("leave-room".into())));
+        assert_eq!(leave.confirm.as_deref(), Some("Tap again to leave"));
+        let notify: Vec<&str> = info.sections[4].items.iter().rev().map(|i| i.id.as_str()).collect();
+        assert_eq!(notify, ["room-notify-all", "room-notify-mentions", "room-notify-mute"], "All messages at the top");
+        assert_eq!(info.sections[0].items[0].icon, Some(Icon::Lock));
+        assert_eq!(room_info(false).sections[0].items[0].icon, Some(Icon::NoEncryption));
+        assert_eq!(room_info(false).sections[0].items[0].label, "Not encrypted");
+    }
+
+    #[test]
+    fn search_has_its_field_lowest_then_the_hint_then_the_results() {
+        let search = search_panel();
+        assert_eq!(ids(&search), ["search-input", "search-hint", "search-none", "search-hit"]);
+        assert_eq!(ids(&pins()), ["unpin", "pinned-item", "pinned-empty"]);
+        for screen in [room_info(true), search, pins()] {
+            let order = ids(&screen);
+            let mut seen = std::collections::HashSet::new();
+            assert!(order.iter().all(|id| seen.insert(*id)), "ids of {} are unique", screen.id);
+        }
     }
 
     #[test]

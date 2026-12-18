@@ -425,6 +425,10 @@ private fun ReactionsPage(app: AppModel, page: PageRequest) {
  */
 @Composable
 private fun PinnedPage(app: AppModel, page: PageRequest) {
+    // The group, the empty state and the unpin button are the core's definition (#963); the pins are its slot.
+    val def = rememberScreen("pins")
+    val empty = def.part("pinned-empty").row("pinned-empty")
+    val unpin = def.part("pinned-group").row("unpin")
     var pins by remember { mutableStateOf<List<uniffi.morpheus_ffi.PinnedItem>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -444,10 +448,10 @@ private fun PinnedPage(app: AppModel, page: PageRequest) {
                 // The pins are still coming: rows of their own shape and place, resting where they will be (#694).
                 list == null -> Column(Modifier.fillMaxSize().fillMaxWidth(), verticalArrangement = Arrangement.Bottom) { SkeletonRows(4) }
                 list.isEmpty() -> EmptyState(
-                    dev.morpheus.app.R.drawable.ic_ms_keep,
-                    t("All caught up"),
-                    t("Nothing pinned yet. Long-press a message to pin it."),
-                    tag = "pinned-empty",
+                    iconRes(empty.icon) ?: dev.morpheus.app.R.drawable.ic_ms_keep,
+                    empty.label,
+                    empty.supporting.orEmpty(),
+                    tag = empty.id,
                 )
                 else -> {
                     val state = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -456,7 +460,7 @@ private fun PinnedPage(app: AppModel, page: PageRequest) {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight / 2, bottom = Space.sm),
                     ) {
                         item {
-                            SettingsGroup(t("Pinned messages"), "pinned-group") {
+                            CoreGroup(def.part("pinned-group")) {
                                 // A reversed list is laid out from its bottom: the newest pin (the first of the list) sits at its foot.
                                 for (pin in list.asReversed()) {
                                     SettingsInfoRow(
@@ -471,7 +475,7 @@ private fun PinnedPage(app: AppModel, page: PageRequest) {
                                             }
                                         },
                                         trailing = {
-                                            IconAction(dev.morpheus.app.R.drawable.ic_ms_keep_off, t("Unpin"), "unpin-${pin.eventId}", {
+                                            IconAction(iconRes(unpin.icon) ?: dev.morpheus.app.R.drawable.ic_ms_keep_off, unpin.label, "unpin-${pin.eventId}", {
                                                 scope.launch {
                                                     try {
                                                         app.morpheus.unpinMessage(page.roomId, pin.eventId)

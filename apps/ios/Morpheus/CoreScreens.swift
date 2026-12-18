@@ -36,6 +36,7 @@ enum CoreIcons {
         .forward: "square.and.arrow.up", .login: "qrcode.viewfinder", .manageAccounts: "person.crop.circle.badge.checkmark", .image: "photo",
         .delete: "trash", .edit: "pencil", .mood: "face.smiling", .video: "video", .videoOff: "video.slash", .micOff: "mic.slash", .key: "key",
         .verified: "checkmark.shield", .devices: "laptopcomputer.and.iphone",
+        .folder: "folder", .noEncryption: "lock.open", .pinOff: "pin.slash",
     ]
 
     /// The core's semantic icon as an SF Symbol.

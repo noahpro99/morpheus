@@ -64,6 +64,7 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
     var sure by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val nicknames by app.nicknameVersion.collectAsState()
+    val def = rememberScreen("room-info", *(if (room.isEncrypted) arrayOf("encrypted") else emptyArray()))
     LaunchedEffect(nicknames) {
         try {
             members = model.members()
@@ -88,41 +89,37 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
                         // the reverse of what it was (#951): the room's header (its picture, name, topic) at the bottom where the page rests,
                         // Leave, files, privacy & encryption, notifications, and at the very top the people, so a long member list extends
                         // upward and is scrolled up through. Each group of people is one rounded group, each row with its role at the far right.
-                        item {
+                        // The sections, their rows and their order are the core's definition (#963); the first is the lowest.
+                        for (section in def.sections) when (section.id) {
                             // The room itself is the page's first content, directly above Leave at the very top of the list (the least-used
                             // and dangerous action sits just under it): no title bar, and nothing pinned above the scroll (#891, #896).
-                            SettingsGroup(null, "info-header") {
-                                SettingsInfoRow(
-                                    title, "info-header-row",
-                                    headlineTag = "info-name",
-                                    supporting = room.topic,
-                                    supportingTag = "info-topic",
-                                    large = true,
-                                    leading = { Avatar(room.avatar, title, Size.avatarLg) },
-                                )
-                                // A real lock (or crossed lock) icon before the line; the icon and text take the on-surface variant colour.
-                                SettingsInfoRow(
-                                    if (room.isEncrypted) t("End-to-end encrypted") else t("Not encrypted"),
-                                    "info-encryption-row",
-                                    headlineTag = "info-encryption",
-                                    leading = {
-                                        GlyphIcon(
-                                            if (room.isEncrypted) dev.morpheus.app.R.drawable.ic_ms_lock else dev.morpheus.app.R.drawable.ic_ms_no_encryption,
-                                            Modifier.testTag("info-lock"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "info-header" -> item {
+                                CoreGroup(section) {
+                                    for (row in section.topDown()) when (row.id) {
+                                        "info-header-row" -> SettingsInfoRow(
+                                            title, row.id,
+                                            headlineTag = "info-name",
+                                            supporting = room.topic,
+                                            supportingTag = "info-topic",
+                                            large = true,
+                                            leading = { Avatar(room.avatar, title, Size.avatarLg) },
                                         )
-                                    },
-                                )
+                                        // A real lock (or crossed lock) icon before the line; the icon and text take the on-surface variant colour.
+                                        "info-encryption-row" -> SettingsInfoRow(
+                                            row.label, row.id,
+                                            headlineTag = "info-encryption",
+                                            leading = {
+                                                GlyphIcon(iconRes(row.icon) ?: dev.morpheus.app.R.drawable.ic_ms_lock, Modifier.testTag("info-lock"), size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            },
+                                        )
+                                    }
+                                }
                             }
-                        }
-                        item {
                             // Leave sits at the top of the list, away from the thumb: the least-used and most dangerous action (#891).
-                            SettingsGroup(null, "info-leave") {
-                                ListRow(
-                                    if (sure) t("Tap again to leave") else t("Leave room"),
-                                    "leave-room",
-                                    danger = true,
-                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout) },
-                                    onClick = {
+                            "info-leave" -> item {
+                                CoreGroup(section) {
+                                    val leave = section.row("leave-room")
+                                    CoreRow(leave, label = if (sure) leave.confirm.orEmpty() else leave.label) {
                                         if (!sure) {
                                             sure = true
                                         } else {
@@ -135,33 +132,25 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
                                                 }
                                             }
                                         }
-                                    },
-                                )
+                                    }
+                                }
                             }
-                        }
-                        item {
-                            SettingsGroup(t("Files"), "info-files") {
-                                SettingsInfoRow(
-                                    t("Files shared in this room are in the chat."), "info-files-row",
-                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_folder) },
-                                )
+                            "info-files" -> item {
+                                CoreGroup(section) {
+                                    val files = section.row("info-files-row")
+                                    SettingsInfoRow(files.label, files.id, leading = leadingOf(files))
+                                }
                             }
-                        }
-                        item {
-                            SettingsGroup(t("Privacy & encryption"), "info-privacy") {
-                                ListRow(
-                                    t("Who can join"), "info-privacy-row",
-                                    supporting = t("History for new members"),
-                                    leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
-                                    trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) },
-                                ) { app.openPage(dev.morpheus.app.PageRequest("privacy", room.id)) }
+                            "info-privacy" -> item {
+                                CoreGroup(section) {
+                                    CoreRow(section.row("info-privacy-row")) { app.openPage(dev.morpheus.app.PageRequest("privacy", room.id)) }
+                                }
                             }
-                        }
-                        item {
-                            SettingsGroup(t("Notifications"), "info-notify") {
-                                for ((key, words) in listOf("all" to "All messages", "mentions" to "Only mentions", "mute" to "Muted")) {
-                                    ChoiceRow(t(words), mode == key, "room-notify-$key") {
-                                        model.setNotifyMode(key)
+                            "info-notify" -> item {
+                                CoreGroup(section) {
+                                    for (row in section.topDown()) {
+                                        val key = row.id.removePrefix("room-notify-")
+                                        ChoiceRow(row.label, mode == key, row.id) { model.setNotifyMode(key) }
                                     }
                                 }
                             }
@@ -170,7 +159,7 @@ fun RoomInfo(app: AppModel, model: RoomModel, room: RoomItem, title: String, onC
                         // the groups are emitted from the last to the first. Until they are known, a group of skeleton rows holds the place (#694).
                         val list = members
                         if (list == null) {
-                            if (problem == null) item { SettingsGroup(t("Members"), "info-members") { SkeletonRows(3) } }
+                            if (problem == null) item { CoreGroup(def.part("info-members")) { SkeletonRows(3) } }
                         } else {
                             val sections = mutableListOf<Pair<String, MutableList<uniffi.morpheus_ffi.MemberItem>>>()
                             for (row in list) {

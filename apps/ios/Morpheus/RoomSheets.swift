@@ -45,73 +45,61 @@ struct InfoList: View {
     @State private var encrypted = false
 
     var body: some View {
+        // The page is the core's definition (#963): its sections from the top (the people, Notifications, Privacy, Files, Leave, the header), their
+        // titles, row ids, labels, icons and the confirm words of Leave.
+        let def = coreScreen("room-info", flags: encrypted ? ["encrypted"] : [])
         BottomFirstList {
-            if let members {
-                ForEach(Array(memberSections(members).enumerated()), id: \.offset) { _, section in
+            ForEach(def.topDown, id: \.id) { section in
+                switch section.id {
+                case "info-members": peopleSections(section)
+                case "info-notify":
                     PageSection(section.title) {
-                        ForEach(section.members, id: \.userId) { member in
-                            HStack(spacing: 12) {
-                                Avatar(name: member.name, media: member.avatar, size: 36)
-                                Text(member.name).foregroundStyle(model.theme.text)
-                                Spacer()
-                                Text(member.role == "Moderator" ? "Mod" : member.role).font(.footnote).foregroundStyle(model.theme.muted)
-                                    .accessibilityIdentifier("member-role-\(member.name)")
+                        ForEach(section.topDown, id: \.id) { row in
+                            let key = row.id.replacingOccurrences(of: "room-notify-", with: "")
+                            ChoiceRow(label: row.label, chosen: mode == key, identifier: row.id) {
+                                mode = key
+                                Task { try? await timeline?.setNotifyMode(mode: key) }
                             }
-                            .frame(minHeight: 48)
                         }
                     }
-                }
-            } else {
-                PageSection("Members") {
-                    ForEach(0..<3, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 36)
+                case "info-privacy":
+                    PageSection(section.title) {
+                        CoreRow(item: section.row("info-privacy-row")) { openRoute(.roomPage(kind: "privacy", roomId: roomId)) }
                     }
-                }
-            }
-            PageSection("Notifications") {
-                ForEach([("all", "All messages"), ("mentions", "Only mentions"), ("mute", "Muted")], id: \.0) { key, words in
-                    ChoiceRow(label: words, chosen: mode == key, identifier: "room-notify-\(key)") {
-                        mode = key
-                        Task { try? await timeline?.setNotifyMode(mode: key) }
+                case "info-files":
+                    PageSection(section.title) {
+                        let files = section.row("info-files-row")
+                        Text(files.label).foregroundStyle(model.theme.muted).accessibilityIdentifier(files.id)
                     }
-                }
-            }
-            PageSection("Privacy & encryption") {
-                Button { openRoute(.roomPage(kind: "privacy", roomId: roomId)) } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "lock").frame(width: 24).accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Who can join").foregroundStyle(model.theme.text)
-                            Text("History for new members").font(.footnote).foregroundStyle(model.theme.muted)
+                case "info-leave":
+                    PageSection {
+                        let row = section.row("leave-room")
+                        Button(role: .destructive) { leave() } label: {
+                            Label(sure ? (row.confirm ?? row.label) : row.label, systemImage: CoreIcons.symbol(row.icon))
                         }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                        .accessibilityIdentifier(row.id)
                     }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("info-privacy-row")
-            }
-            PageSection("Files") {
-                Text("Files shared in this room are in the chat.").foregroundStyle(model.theme.muted)
-            }
-            PageSection {
-                Button(role: .destructive) { leave() } label: {
-                    Label(sure ? "Tap again to leave" : "Leave room", systemImage: "rectangle.portrait.and.arrow.right")
-                }
-                .accessibilityIdentifier("leave-room")
-            }
-            PageSection {
-                HStack(spacing: 12) {
-                    Avatar(name: details?.name ?? "", media: details?.avatar, size: 56)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(details?.name ?? " ").font(.headline)
-                        if let topic = details?.topic, !topic.isEmpty { Text(topic).font(.footnote).foregroundStyle(model.theme.muted) }
+                case "info-header":
+                    PageSection {
+                        ForEach(section.topDown, id: \.id) { row in
+                            if row.id == "info-header-row" {
+                                HStack(spacing: 12) {
+                                    Avatar(name: details?.name ?? "", media: details?.avatar, size: 56)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(details?.name ?? " ").font(.headline).accessibilityIdentifier("info-name")
+                                        if let topic = details?.topic, !topic.isEmpty { Text(topic).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("info-topic") }
+                                    }
+                                }
+                                .frame(minHeight: 56)
+                                .accessibilityIdentifier(row.id)
+                            } else if row.id == "info-encryption-row" {
+                                Label(row.label, systemImage: CoreIcons.symbol(row.icon))
+                                    .font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier(row.id)
+                            }
+                        }
                     }
+                default: EmptyView()
                 }
-                .frame(minHeight: 56)
-                Label(encrypted ? "End-to-end encrypted" : "Not encrypted", systemImage: encrypted ? "lock" : "lock.open")
-                    .font(.footnote).foregroundStyle(model.theme.muted)
             }
         }
         .listStyle(.insetGrouped)
@@ -120,6 +108,32 @@ struct InfoList: View {
             mode = (try? await timeline?.notifyMode()) ?? "all"
             members = try? await timeline?.members()
             encrypted = (model.sidebar?.scopes ?? []).flatMap { $0.sections.flatMap(\.rooms) }.first { $0.id == roomId }?.isEncrypted ?? false
+        }
+    }
+
+    @ViewBuilder
+    private func peopleSections(_ section: ScreenSection) -> some View {
+        if let members {
+            ForEach(Array(memberSections(members).enumerated()), id: \.offset) { _, kind in
+                PageSection(kind.title) {
+                    ForEach(kind.members, id: \.userId) { member in
+                        HStack(spacing: 12) {
+                            Avatar(name: member.name, media: member.avatar, size: 36)
+                            Text(member.name).foregroundStyle(model.theme.text)
+                            Spacer()
+                            Text(member.role == "Moderator" ? "Mod" : member.role).font(.footnote).foregroundStyle(model.theme.muted)
+                                .accessibilityIdentifier("member-role-\(member.name)")
+                        }
+                        .frame(minHeight: 48)
+                    }
+                }
+            }
+        } else {
+            PageSection(section.title) {
+                ForEach(0..<3, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 36)
+                }
+            }
         }
     }
 
@@ -226,46 +240,57 @@ private struct SearchList: View {
     @State private var searched = false
 
     var body: some View {
+        // The field, the hint and the empty state are the core's definition (#963, Android's SearchPanel): the results fill upward from the field.
+        let def = coreScreen("search")
+        let input = def.part("search-field").row("search-input")
+        let hint = def.part("search-hint").row("search-hint")
+        let none = def.part("search-results").row("search-none")
         VStack(spacing: 0) {
-            BottomFirstList {
-                ForEach(Array(hits.enumerated().reversed()), id: \.offset) { _, hit in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(hit.sender).font(.subheadline.bold()).foregroundStyle(model.theme.accent)
-                            Text(hit.when).font(.caption).foregroundStyle(model.theme.muted)
+            if searched && hits.isEmpty && !query.isEmpty {
+                EmptyState(symbol: CoreIcons.symbol(none.icon), title: none.label, message: none.supporting ?? "")
+                    .accessibilityIdentifier(none.id)
+            } else {
+                BottomFirstList {
+                    ForEach(Array(hits.enumerated().reversed()), id: \.offset) { _, hit in
+                        HStack(spacing: 12) {
+                            Avatar(name: hit.sender, media: nil, size: 40)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(hit.sender + "  \u{00B7}  " + hit.when).font(.caption).foregroundStyle(model.theme.muted)
+                                Text(hit.body).lineLimit(3)
+                            }
                         }
-                        Text(hit.body).lineLimit(3)
+                        .accessibilityIdentifier("search-hit")
                     }
                 }
-                if searched && hits.isEmpty {
-                    Text("Nothing found").foregroundStyle(model.theme.muted).listRowBackground(Color.clear)
-                }
+                .listStyle(.insetGrouped)
             }
-            .listStyle(.insetGrouped)
             // The search field is at the bottom, by the keyboard.
             if query.isEmpty {
-                Text("Searches the messages this device has loaded.").font(.footnote).foregroundStyle(model.theme.muted)
+                Text(hint.label).font(.footnote).foregroundStyle(model.theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
-                    .accessibilityIdentifier("search-hint")
+                    .accessibilityIdentifier(hint.id)
             }
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
-                TextField("Search messages", text: $query)
+                Image(systemName: CoreIcons.symbol(none.icon)).foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
+                TextField(input.label, text: $query)
                     .submitLabel(.search)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .onSubmit { Task { await run() } }
                     .padding(.vertical, 12)
-                    .accessibilityIdentifier("room-search")
+                    .accessibilityIdentifier(input.id)
             }
             .glassBackground(in: Capsule())
             .padding(.horizontal, 16).padding(.vertical, 8)
         }
-    }
-
-    private func run() async {
-        hits = (try? await timeline?.search(query: query)) ?? []
-        searched = true
+        // Searches as it is typed, a moment after the last key, as Android's does.
+        .task(id: query) {
+            guard !query.isEmpty else { hits = []; searched = false; return }
+            searched = false
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            hits = (try? await timeline?.search(query: query)) ?? []
+            searched = true
+        }
     }
 }
 
@@ -275,30 +300,49 @@ private struct PinsList: View {
     @State private var pins: [PinnedItem]?
 
     var body: some View {
-        BottomFirstList {
-            if let pins {
-                if pins.isEmpty {
-                    ContentUnavailableView("No pinned messages", systemImage: "pin")
-                }
-                ForEach(Array(pins.enumerated().reversed()), id: \.offset) { _, pin in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            if let sender = pin.sender { Text(sender).font(.subheadline.bold()).foregroundStyle(model.theme.accent) }
-                            if let when = pin.when { Text(when).font(.caption).foregroundStyle(model.theme.muted) }
+        // The group, the empty state and the unpin button are the core's definition (#963, #996): the same empty state as Android's.
+        let def = coreScreen("pins")
+        let empty = def.part("pinned-empty").row("pinned-empty")
+        let unpin = def.part("pinned-group").row("unpin")
+        if let pins, pins.isEmpty {
+            EmptyState(symbol: CoreIcons.symbol(empty.icon), title: empty.label, message: empty.supporting ?? "")
+                .accessibilityIdentifier(empty.id)
+                .task { await reload() }
+        } else {
+            BottomFirstList {
+                if let pins {
+                    PageSection(def.part("pinned-group").title) {
+                        ForEach(Array(pins.enumerated().reversed()), id: \.offset) { _, pin in
+                            HStack(spacing: 12) {
+                                Avatar(name: pin.sender ?? "", media: nil, size: 40)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(pin.body).lineLimit(4).accessibilityIdentifier("pinned-body")
+                                    if let sender = pin.sender { Text(sender).font(.footnote).foregroundStyle(model.theme.muted) }
+                                    if let when = pin.when { Text(when).font(.caption).foregroundStyle(model.theme.muted) }
+                                }
+                                Spacer(minLength: 0)
+                                Button {
+                                    Haptics.tap()
+                                    Task { try? await model.morpheus.unpinMessage(roomIdOf: roomId, eventId: pin.eventId); await reload() }
+                                } label: { Image(systemName: CoreIcons.symbol(unpin.icon)).frame(minWidth: 44, minHeight: 44) }
+                                    .buttonStyle(.borderless).accessibilityLabel(unpin.label).accessibilityIdentifier("unpin-\(pin.eventId)")
+                            }
+                            .accessibilityIdentifier("pinned-item")
                         }
-                        Text(pin.body).lineLimit(4)
+                    }
+                } else {
+                    // Skeleton rows in the real rows' shape, so nothing jumps when the pins arrive.
+                    ForEach(0..<3, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 44)
                     }
                 }
-            } else {
-                // Skeleton rows in the real rows' shape, so nothing jumps when the pins arrive.
-                ForEach(0..<3, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 44)
-                }
             }
+            .listStyle(.insetGrouped)
+            .task { await reload() }
         }
-        .listStyle(.insetGrouped)
-        .task { pins = (try? await model.morpheus.pinnedMessages(roomIdOf: roomId)) ?? [] }
     }
+
+    private func reload() async { pins = (try? await model.morpheus.pinnedMessages(roomIdOf: roomId)) ?? [] }
 }
 
 /// Edit the room (Android's `EditPage`, opened from the room's menu): picture, name and topic.
