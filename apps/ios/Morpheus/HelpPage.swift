@@ -46,8 +46,7 @@ struct HelpPage: View {
                 }
                 Button {
                     Task {
-                        if let found = try? await model.morpheus.patchNotes(running: nil) { notes = found }
-                        else if let url = URL(string: info.releasePage) { openURL(url) }
+                        if let found = try? await model.morpheus.patchNotes(running: nil) { notes = found } else if let url = URL(string: info.releasePage) { openURL(url) }
                     }
                 } label: { detail("What's new", "See what changed in this version", "star") }
                     .accessibilityIdentifier("help-whats-new")
