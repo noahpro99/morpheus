@@ -142,7 +142,7 @@ def report(folder):
 def android(folder):
     """The Android half through the lane runner (this PC's emulator lane, whose Synapse (:8008) the simulator uses too: one seed for both halves), then its files fetched to `folder`."""
     folder.mkdir(parents=True, exist_ok=True)
-    root = Path.home() / "repos" / "morpheus-work"
+    root = HERE.parent  # (this checkout: the lane runner builds the app and the test from it)
     subprocess.run([str(Path.home() / "morpheus-agent-scratch" / "local-run.sh"), "--repo", str(root), "--lane", "android", "--e2e", "android_parity"], check=True)
     local = Path.home() / "repos" / "morpheus-e2e-work" / "target" / "parity"
     remote = "envy-15:repos/jobs/morpheus-work/morpheus-e2e/target/parity/"
