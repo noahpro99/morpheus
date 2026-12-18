@@ -35,10 +35,27 @@ final class RoomModel {
         (try? await timeline?.linkPreview(url: url)) ?? nil
     }
 
+    /// Where the timeline rested when it was left scrolled away from the newest end (the last row on screen), so a chat that comes back is put there.
+    var restKey: String?
+    var visibleKeys: Set<String> = []
+    private var opened = false
+
+    /// Opens the timeline once: a kept room that comes back is already open, with its rows (Android's kept rooms, #922).
     func open(_ morpheus: Morpheus, roomId: String, thread: String? = nil) async {
+        if opened { await opening?.value; return }
+        opened = true
         let task = Task { await self.openNow(morpheus, roomId: roomId, thread: thread) }
         opening = task
         await task.value
+    }
+
+    /// Lets the room go: its timeline stops (the eldest of the kept rooms, or every one on another account or a memory warning).
+    func close() {
+        typingTask?.cancel()
+        typingTask = nil
+        timeline = nil
+        opened = false
+        rows = []
     }
 
     private func openNow(_ morpheus: Morpheus, roomId: String, thread: String?) async {
@@ -154,7 +171,8 @@ enum ComposerMode {
 
 struct RoomView: View {
     @Environment(AppModel.self) private var model
-    @State private var room = RoomModel()
+    /// The room's model is a kept one (see `AppModel.roomModel`): the chat that comes back is the same model with its rows.
+    private var room: RoomModel { model.roomModel(roomId, thread: thread) }
     @State private var draft = ""
     @State private var mode = ComposerMode.message
     @State private var sentCount = 0

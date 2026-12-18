@@ -31,10 +31,17 @@ final class AppModel {
     private var syncTask: TaskHandle?
     private var started = false
     nonisolated private let latest = Latest<Sidebar>()
+    /// The rooms whose timelines stay open for a swipe back (Android's `KEPT_ROOMS`).
+    static let keptRoomsLimit = 4
+    @ObservationIgnored var keptRooms: [String: RoomModel] = [:]
+    @ObservationIgnored var keptOrder: [String] = []
 
     init() {
         let env = ProcessInfo.processInfo.environment
         defaultHomeserver = env["MORPHEUS_HOMESERVER"] ?? "matrix.org"
+        NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.forgetRoomModels() }
+        }
     }
 
     /// The core and its folder, made away from the main thread: file work there stalled the first screen on slow disks.
@@ -199,6 +206,7 @@ extension AppModel {
     /// Another saved account becomes the signed-in one: the lists are watched again for it.
     func switchTo(account key: String) async {
         guard let account = try? await morpheus.switchAccount(key: key) else { return }
+        forgetRoomModels()
         sidebarTask?.cancel()
         sidebar = nil
         signedIn(account)
@@ -281,5 +289,42 @@ extension AppModel {
               let room = scope.sections.flatMap(\.rooms).first(where: { $0.id == id }) else { return }
         lastOpenedRoom = id
         lastChats = lastChatsOpened(kept: lastChats, room: id, isDm: room.isDm, server: scope.kind == .server ? scope.key : nil)
+    }
+}
+
+extension AppModel {
+    /// The model of a room (or of a thread on it): the one that was open if it still is. A chat that comes back, by a swipe or a tap and back, is the
+    /// same chat with the rows and place it rested with (Android's `roomModel`, #922, #901). The last four are kept; the eldest is closed.
+    func roomModel(_ id: String, thread: String? = nil) -> RoomModel {
+        let key = id + "|" + (thread ?? "")
+        if let kept = keptRooms[key] {
+            keptOrder.removeAll { $0 == key }
+            keptOrder.append(key)
+            return kept
+        }
+        let made = RoomModel()
+        keptRooms[key] = made
+        keptOrder.append(key)
+        while keptOrder.count > Self.keptRoomsLimit {
+            let eldest = keptOrder.removeFirst()
+            keptRooms.removeValue(forKey: eldest)?.close()
+        }
+        return made
+    }
+
+    /// Lets every kept room go: another account is in front, or the app is short of memory.
+    func forgetRoomModels() {
+        let all = Array(keptRooms.values)
+        keptRooms.removeAll()
+        keptOrder.removeAll()
+        for kept in all { kept.close() }
+    }
+
+    /// A room row being pressed has its timeline opened before the finger lifts, so the tap that opens it only slides it in (Android's `warm`,
+    /// #901). Never a locked room: opening it would load its messages before the password.
+    func warm(room id: String) {
+        guard !morpheus.lockState(roomId: id).locked else { return }
+        let kept = roomModel(id)
+        Task { await kept.open(morpheus, roomId: id) }
     }
 }
