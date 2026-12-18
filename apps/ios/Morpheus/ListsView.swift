@@ -154,7 +154,7 @@ struct ListsView: View {
             Button { Haptics.tap(); palette = true } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
-                    Text(searchHint).foregroundStyle(model.theme.muted).lineLimit(1)
+                    Text(searchHint).foregroundStyle(model.theme.muted)
                         .id(searchHint)
                         .transition(.opacity)
                     Spacer(minLength: 0)

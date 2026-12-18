@@ -16,6 +16,11 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
+    inputs:
+      tests:
+        description: "UI test classes to run, comma separated (e.g. ListsTests,ChatFeatureTests); empty runs them all"
+        required: false
+        default: ""
 
 concurrency:
   # One run per branch: the run going finishes, and a newer push replaces the one waiting (a macOS run takes about an hour,
@@ -106,9 +111,10 @@ jobs:
           # A hung app is sampled every 45 s (its main thread, in the log): the tests hang after sign-in on the runner.
           ( set +e; while sleep 15; do { date; pid=$(ps -axo pid,command | grep "[M]orpheus.app/Morpheus" | head -1 | awk "{print \$1}"); echo "pid=$pid"; [ -n "$pid" ] && ps -o pid,stat,etime,%cpu -p $pid; perl -e 'alarm 12; exec @ARGV' sample $pid 3 -mayDie 2>&1 | sed -n "/Call graph/,/Total number/p" | head -45; } >> "$RUNNER_TEMP/samples.txt" 2>&1; done ) &
           trap 'kill $! 2>/dev/null' EXIT
+          only=(); IFS="," read -ra classes <<< "${{ inputs.tests }}"; for c in "${classes[@]}"; do only+=(-only-testing:"MorpheusUITests/$(echo "$c" | tr -d " ")"); done
           xcodebuild test -project Morpheus.xcodeproj -scheme Morpheus -destination "id=$SIM" \
             -clonedSourcePackagesDirPath ~/spm -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
-            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 480 \
+            "${only[@]}" -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 480 \
                         ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log" | grep --line-buffered -E "Test Case|error:|SAMPLE|\*\* TEST|Executed|AUDIT|EDGESWIPE|HISTORY|CHIP|ECHO|NEARBAR|LONGPRESS|APPEARANCE|REPLY|REACT|^[@%#*+=:. -]{60}$|^[0-9]+ ms "
 
       # The repository's cache quota is 10 GB, shared with Android, desktop and Windows. Every Cargo.lock change makes
