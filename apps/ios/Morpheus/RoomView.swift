@@ -1,8 +1,8 @@
 import Observation
 import PhotosUI
 import SwiftUI
-import UniformTypeIdentifiers
 import UIKit
+import UniformTypeIdentifiers
 
 final class TimelineBridge: TimelineListener, @unchecked Sendable {
     let handler: @Sendable ([TimelineRow]) -> Void
@@ -275,7 +275,7 @@ struct RoomView: View {
         }
         .sheet(item: $sheet) { RoomSheetView(sheet: $0, roomId: roomId, title: title, timeline: room.timeline) }
         .sheet(item: $menuMessage) { message in
-            MenuSheet(title: "Message", load: { try await model.morpheus.messageMenuRows(roomId: roomId, message: message) }) { outcome in
+            MenuSheet(title: "Message", load: { try await model.morpheus.messageMenuRows(roomId: roomId, message: message) }, outcome: { outcome in
                 switch outcome {
                 case .reply: actions.reply(message)
                 case .thread: actions.thread(message)
@@ -284,7 +284,7 @@ struct RoomView: View {
                 case let .react(key): if let id = message.eventId { actions.react(id, key) }
                 default: break
                 }
-            }
+            })
         }
         .sheet(isPresented: $showEmoji) { EmojiSheet { draft += $0 } }
         .photosPicker(isPresented: $showPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
@@ -429,6 +429,7 @@ struct RoomView: View {
                 .accessibilityIdentifier("emoji")
                 Button(action: send) {
                     Image(systemName: "arrow.up").font(.body.bold())
+                        .accessibilityHidden(true)
                         .frame(width: 36, height: 36)
                         .foregroundStyle(model.theme.onAccentSolid)
                         .background(model.theme.accentSolid.opacity(canSend ? 1 : 0.35), in: Circle())
@@ -905,9 +906,11 @@ extension MessageView {
             Button { actions.thread(message) } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "bubble.left.and.bubble.right").font(.footnote)
+                        .accessibilityHidden(true)
                     Text(thread.count).font(.footnote.bold())
                     if let latest = thread.latest { Text(latest).font(.footnote).foregroundStyle(model.theme.muted).lineLimit(1) }
                     Image(systemName: "chevron.right").font(.caption2).foregroundStyle(model.theme.muted)
+                        .accessibilityHidden(true)
                 }
                 .padding(.horizontal, 10).frame(minHeight: 44)
                 .foregroundStyle(model.theme.accent)
@@ -941,6 +944,7 @@ struct LinkCard: View {
                 Group {
                     if let image = card?.image { MediaThumb(media: image) } else {
                         Image(systemName: "link").foregroundStyle(model.theme.muted)
+                            .accessibilityHidden(true)
                     }
                 }
                 .frame(width: Self.height - 16, height: Self.height - 16)

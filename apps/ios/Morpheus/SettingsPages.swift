@@ -101,7 +101,7 @@ struct SecurityPage: View {
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
         .task { status = try? await model.morpheus.securityStatus() }
-        .sheet(isPresented: $verifying, onDismiss: { Task { status = try? await model.morpheus.securityStatus() } }) { VerifySheet() }
+        .sheet(isPresented: $verifying, onDismiss: { Task { status = try? await model.morpheus.securityStatus() } }, content: { VerifySheet() })
         .alert("Recovery key", isPresented: $entering) {
             TextField("Key or passphrase", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Cancel", role: .cancel) {}
@@ -147,8 +147,10 @@ struct HelpPage: View {
             Section {
                 LabeledContent("Version", value: info.versionLine)
                 if let offer {
-                    Link(destination: URL(string: offer.link) ?? URL(string: info.releasePage)!) {
-                        Label(offer.headline.isEmpty ? "Update available" : offer.headline, systemImage: "arrow.down.circle")
+                    if let url = URL(string: offer.link) ?? URL(string: info.releasePage) {
+                        Link(destination: url) {
+                            Label(offer.headline.isEmpty ? "Update available" : offer.headline, systemImage: "arrow.down.circle")
+                        }
                     }
                 } else {
                     Button { Task { offer = try? await model.morpheus.checkForUpdate(); checked = true } } label: {

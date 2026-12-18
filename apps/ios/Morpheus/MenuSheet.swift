@@ -98,29 +98,16 @@ private struct MenuList: View {
         .accessibilityIdentifier("menu-\(row.id)")
     }
 
+    private static let symbols: [String: String] = [
+        "pin": "pin", "bell": "bell", "bell-ring": "bell", "bell-off": "bell.slash", "check": "checkmark.circle", "check-check": "checkmark.circle",
+        "log-out": "rectangle.portrait.and.arrow.right", "trash": "trash", "trash-2": "trash", "copy": "doc.on.doc", "reply": "arrowshape.turn.up.left",
+        "pencil": "pencil", "edit": "pencil", "smile": "face.smiling", "smile-plus": "face.smiling", "flag": "flag", "settings": "gearshape",
+        "user-plus": "person.badge.plus", "star": "star", "link": "link", "share": "square.and.arrow.up", "message-square": "bubble.left",
+        "messages-square": "bubble.left", "eye-off": "eye.slash", "shield": "shield",
+    ]
+
     /// The desktop's Lucide names as SF Symbols.
     static func symbol(_ glyph: String?) -> String? {
-        switch glyph {
-        case "pin": "pin"
-        case "bell", "bell-ring": "bell"
-        case "bell-off": "bell.slash"
-        case "check", "check-check": "checkmark.circle"
-        case "log-out": "rectangle.portrait.and.arrow.right"
-        case "trash", "trash-2": "trash"
-        case "copy": "doc.on.doc"
-        case "reply": "arrowshape.turn.up.left"
-        case "pencil", "edit": "pencil"
-        case "smile", "smile-plus": "face.smiling"
-        case "flag": "flag"
-        case "settings": "gearshape"
-        case "user-plus": "person.badge.plus"
-        case "star": "star"
-        case "link": "link"
-        case "share": "square.and.arrow.up"
-        case "message-square", "messages-square": "bubble.left"
-        case "eye-off": "eye.slash"
-        case "shield": "shield"
-        default: nil
-        }
+        glyph.flatMap { symbols[$0] }
     }
 }

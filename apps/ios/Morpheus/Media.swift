@@ -26,7 +26,7 @@ struct PictureViewer: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color(rgb: 0x000000).ignoresSafeArea()
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
                     .scaleEffect(scale)
@@ -106,7 +106,7 @@ struct VideoTile: View {
             ZStack {
                 if let thumb { Image(uiImage: thumb).resizable().scaledToFill() } else { model.theme.raised }
                 Group {
-                    if loading { ProgressView() } else { Image(systemName: "play.fill").font(.title2) }
+                    if loading { ProgressView() } else { Image(systemName: "play.fill").font(.title2).accessibilityHidden(true) }
                 }
                 .frame(width: 56, height: 56)
                 .glass(in: Circle())
@@ -154,7 +154,7 @@ struct FileRow: View {
         } label: {
             HStack(spacing: 12) {
                 Group {
-                    if loading { ProgressView() } else { Image(systemName: symbol).font(.title3) }
+                    if loading { ProgressView() } else { Image(systemName: symbol).font(.title3).accessibilityHidden(true) }
                 }
                 .frame(width: 40, height: 40)
                 .foregroundStyle(model.theme.onAccentSolid)

@@ -83,8 +83,15 @@ struct PipHost: UIViewRepresentable {
 }
 
 extension CallPip {
+    struct Colours {
+        let accent: UIColor
+        let ink: UIColor
+        let background: UIColor
+    }
+
     /// The picture for a call with no video: the person speaking (or the first in the call) as a card, their picture and name, the call's name above.
-    static func card(title: String, name: String, picture: UIImage?, accent: UIColor, background: UIColor) -> UIImage {
+    static func card(title: String, name: String, picture: UIImage?, colours: Colours) -> UIImage {
+        let (accent, ink, background) = (colours.accent, colours.ink, colours.background)
         let size = CGSize(width: 640, height: 360)
         return UIGraphicsImageRenderer(size: size).image { context in
             background.setFill()
@@ -99,12 +106,12 @@ extension CallPip {
             } else {
                 accent.setFill()
                 context.fill(circle)
-                let letter = NSAttributedString(string: String(name.first ?? "?").uppercased(), attributes: [.font: UIFont.boldSystemFont(ofSize: 64), .foregroundColor: UIColor.white])
+                let letter = NSAttributedString(string: String(name.first ?? "?").uppercased(), attributes: [.font: UIFont.boldSystemFont(ofSize: 64), .foregroundColor: ink])
                 let box = letter.size()
                 letter.draw(at: CGPoint(x: centre.x - box.width / 2, y: centre.y - box.height / 2))
             }
             context.cgContext.restoreGState()
-            let text = NSAttributedString(string: name, attributes: [.font: UIFont.boldSystemFont(ofSize: 28), .foregroundColor: UIColor.white])
+            let text = NSAttributedString(string: name, attributes: [.font: UIFont.boldSystemFont(ofSize: 28), .foregroundColor: ink])
             text.draw(at: CGPoint(x: size.width / 2 - text.size().width / 2, y: centre.y + radius + 16))
             let sub = NSAttributedString(string: title, attributes: [.font: UIFont.systemFont(ofSize: 20), .foregroundColor: UIColor.lightGray])
             sub.draw(at: CGPoint(x: size.width / 2 - sub.size().width / 2, y: 20))

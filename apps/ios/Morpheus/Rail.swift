@@ -131,6 +131,7 @@ private struct RailIcon: View {
                 switch scope.kind {
                 case .favorites:
                     Image(systemName: "star.fill").font(.title3)
+                        .accessibilityHidden(true)
                         .frame(width: Rail.icon, height: Rail.icon)
                         .foregroundStyle(model.theme.onAccentSolid)
                         .background(model.theme.accentSolid, in: RoundedRectangle(cornerRadius: 14, style: .continuous))

@@ -68,7 +68,7 @@ struct CallView: View {
                 if !call.hasVideo(), let cards = call.snapshot?.cards, let card = cards.first(where: \.speaking) ?? cards.first {
                     var picture: UIImage?
                     if let data = await card.avatar?.thumbnail(width: 280, height: 280) { picture = UIImage(data: data) }
-                    pip.show(CallPip.card(title: title, name: card.name, picture: picture, accent: UIColor(model.theme.accentSolid), background: UIColor(model.theme.background)))
+                    pip.show(CallPip.card(title: title, name: card.name, picture: picture, colours: .init(accent: UIColor(model.theme.accentSolid), ink: UIColor(model.theme.text), background: UIColor(model.theme.background))))
                 }
                 try? await Task.sleep(for: .milliseconds(700))
             }
