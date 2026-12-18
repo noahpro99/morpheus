@@ -348,8 +348,9 @@ struct RoomView: View {
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
             // The line of who is typing keeps its place whether or not anyone is, so it never moves the rows above it.
-            Text(room.typing ?? " ").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1)
+            Text(room.typing ?? "").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1)
                 .padding(.leading, 8).frame(height: 16)
+                .accessibilityHidden(room.typing == nil)
                 .accessibilityIdentifier("typing")
             if !suggestions.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -569,10 +570,10 @@ struct MessageView: View {
                 if message.showHeader {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: 36)
                 } else {
-                    Color.clear
+                    Color.clear.frame(width: 36, height: 1)
                 }
             }
-            .frame(width: 36, height: 36)
+            .frame(width: 36)
             VStack(alignment: .leading, spacing: 2) {
                 header
                 replyQuote

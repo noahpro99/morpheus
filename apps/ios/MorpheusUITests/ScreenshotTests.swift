@@ -4,10 +4,7 @@ import XCTest
 final class ScreenshotTests: MorpheusTestCase {
     private func keep(_ name: String) {
         Thread.sleep(forTimeInterval: 0.8)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        keepShot(app, name, on: self)
     }
 
     func testMainScreens() throws {

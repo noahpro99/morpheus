@@ -94,8 +94,7 @@ struct SignInView: View {
     }
 
     private var pills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
                 ForEach(suggested, id: \.self) { server in
                     Button { Haptics.selection(); homeserver = server } label: {
                         HStack(spacing: 6) {
@@ -106,9 +105,9 @@ struct SignInView: View {
                         .foregroundStyle(homeserver == server ? model.theme.onAccentSolid : model.theme.text)
                         .background(homeserver == server ? model.theme.accentSolid : model.theme.raised, in: Capsule())
                     }
+                    .accessibilityLabel("Server \(server)")
                     .accessibilityIdentifier("server-pill-\(server)")
                 }
-            }
         }
     }
 

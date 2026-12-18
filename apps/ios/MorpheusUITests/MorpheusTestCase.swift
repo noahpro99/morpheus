@@ -256,3 +256,15 @@ extension MorpheusTestCase {
         from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.45)))
     }
 }
+
+/// A screenshot kept two ways: attached to the result bundle, and written to /tmp/morpheus-shots (the simulator shares the runner's file system),
+/// which the workflow uploads: the bundle itself is sometimes left unfinished when a run is cut short.
+func keepShot(_ app: XCUIApplication, _ name: String, on test: XCTestCase) {
+    let shot = app.screenshot()
+    let attachment = XCTAttachment(screenshot: shot)
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    test.add(attachment)
+    try? FileManager.default.createDirectory(atPath: "/tmp/morpheus-shots", withIntermediateDirectories: true)
+    try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/morpheus-shots/\(name).png"))
+}

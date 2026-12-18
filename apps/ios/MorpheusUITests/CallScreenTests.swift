@@ -6,7 +6,7 @@ final class CallScreenTests: MorpheusTestCase {
         signIn()
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))
         app.buttons["server-Test Server"].tap()
-        let voice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'room-' AND identifier CONTAINSCS 'voice'")).firstMatch
+        let voice = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'room-' AND identifier CONTAINS[c] 'voice'")).firstMatch
         guard voice.waitForExistence(timeout: 15) else { throw XCTSkip("the seeded server has no voice channel") }
         settle(voice)
         voice.tap()

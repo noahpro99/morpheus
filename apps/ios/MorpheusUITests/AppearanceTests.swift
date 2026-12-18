@@ -53,9 +53,6 @@ final class AppearanceTests: XCTestCase {
     }
 
     private func keep(_ app: XCUIApplication, _ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        keepShot(app, name, on: self)
     }
 }
