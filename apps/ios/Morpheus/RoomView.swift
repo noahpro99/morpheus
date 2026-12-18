@@ -173,6 +173,7 @@ struct RoomView: View {
     @State private var newVisible = false
     @State private var menuMessage: MessageItem?
     @State private var profileOf: MessageItem?
+    @State private var memberMenuOf: MessageItem?
     @State private var composerHeight: CGFloat = 60
     @Environment(\.openRoute) private var openRoute
     @Environment(\.startCall) private var startCall
@@ -271,6 +272,9 @@ struct RoomView: View {
         }
         .animation(Motion.slide, value: sheet)
         .sheet(item: $profileOf) { message in
+            ProfileCardSheet(message: message, timeline: room.timeline, openRoom: { id, name in openRoute(.room(id: id, name: name)) })
+        }
+        .sheet(item: $memberMenuOf) { message in
             MenuSheet(title: message.senderName, load: { try await model.morpheus.memberMenuRows(roomId: roomId, userId: message.senderId) }, outcome: { outcome in
                 if case let .openRoom(id) = outcome { openRoute(.room(id: id, name: message.senderName)) }
             })
@@ -344,6 +348,7 @@ struct RoomView: View {
             react: { id, key in Task { await room.react(id, key) } },
             more: { menuMessage = $0 },
             profile: { profileOf = $0 },
+            memberMenu: { memberMenuOf = $0 },
             thread: { message in if let id = message.eventId { openRoute(.thread(roomId: roomId, root: id, name: title)) } },
             reader: { room.people[$0] },
             preview: { await room.preview($0) }
@@ -533,6 +538,7 @@ struct MessageActions {
     var react: (String, String) -> Void
     var more: (MessageItem) -> Void = { _ in }
     var profile: (MessageItem) -> Void = { _ in }
+    var memberMenu: (MessageItem) -> Void = { _ in }
     var thread: (MessageItem) -> Void = { _ in }
     var reader: (String) -> MemberItem? = { _ in nil }
     var preview: (String) async -> PreviewCard? = { _ in nil }
@@ -577,6 +583,7 @@ struct MessageView: View {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: 36)
                         .contentShape(Circle())
                         .onTapGesture { Haptics.tap(); actions.profile(message) }
+                        .onLongPressGesture(minimumDuration: 0.45) { Haptics.longPress(); actions.memberMenu(message) }
                         .accessibilityAddTraits(.isButton)
                 } else {
                     Color.clear.frame(width: 36, height: 1)

@@ -356,3 +356,57 @@ struct RoomEditPage: View {
         } catch { failure = "\(error)" }
     }
 }
+
+/// Someone's profile card as a bottom sheet (Android's `ProfileSheet`, #431): their picture, name, role and status, the rooms you share, and the
+/// message button. It opens at once with what is known; the card fills in as it arrives.
+struct ProfileCardSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let message: MessageItem
+    let timeline: RoomTimeline?
+    let openRoom: (String, String) -> Void
+    @State private var card: ProfileCard?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 12) {
+                Avatar(name: card?.name ?? message.senderName, media: card?.avatar ?? message.senderAvatar, size: 56)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(card?.name ?? message.senderName).font(.title3.bold()).foregroundStyle(model.theme.text)
+                    Text(message.senderId).font(.footnote).foregroundStyle(model.theme.muted)
+                    if let role = card?.role { Text(role).font(.footnote.bold()).foregroundStyle(model.theme.accent) }
+                }
+                Spacer(minLength: 0)
+            }
+            if let status = card?.status, !status.isEmpty { Text(status).font(.subheadline).foregroundStyle(model.theme.text) }
+            if let card, !card.mutualRooms.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(card.mutualHeading).font(.footnote.bold()).foregroundStyle(model.theme.muted)
+                    Text(card.mutualRooms.joined(separator: ", ")).font(.subheadline).foregroundStyle(model.theme.text)
+                }
+            }
+            if card?.isMe != true {
+                Button {
+                    Haptics.tap()
+                    Task {
+                        if let id = try? await model.morpheus.startDm(typed: message.senderId) {
+                            dismiss()
+                            openRoom(id, message.senderName)
+                        }
+                    }
+                } label: {
+                    Label("Message", systemImage: "bubble.left").font(.body.bold()).frame(maxWidth: .infinity, minHeight: 48)
+                        .foregroundStyle(model.theme.onAccentSolid).background(model.theme.accentSolid, in: Capsule())
+                }
+                .accessibilityIdentifier("profile-message")
+            }
+        }
+        .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(model.theme.surface)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .task { card = try? await timeline?.profile(userId: message.senderId) }
+        .accessibilityIdentifier("profile-card")
+    }
+}
