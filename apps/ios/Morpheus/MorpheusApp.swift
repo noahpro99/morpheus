@@ -26,7 +26,7 @@ struct RootView: View {
             case .signedOut:
                 SignInView()
             case .signedIn:
-                ListsView()
+                AppShell()
                     .fullScreenCover(isPresented: Bindable(model).addingAccount) {
                         SignInView(onCancel: { model.addingAccount = false })
                     }

@@ -7,12 +7,9 @@ enum NewKind: String, Identifiable {
 }
 
 /// One small form in a sheet with detents: a field resting at the bottom by the keyboard, and what the core suggests above it.
-struct NewSheet: View {
+struct NewPage: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let kind: NewKind
-    /// A room was made or found: open it.
-    let open: (String, String) -> Void
     @State private var text = ""
     @State private var topic = ""
     @State private var people: [FriendItem] = []
@@ -20,7 +17,7 @@ struct NewSheet: View {
     @State private var working = false
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
             VStack(spacing: 0) {
                 List {
                     if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger).listRowBackground(Color.clear) }
@@ -68,27 +65,13 @@ struct NewSheet: View {
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .background(model.theme.surface)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Cancel") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
         .task(id: text) {
             guard kind == .dm else { return }
             try? await Task.sleep(for: .milliseconds(200))
             people = (try? await model.morpheus.peopleSuggestions(query: text)) ?? []
         }
         .accessibilityIdentifier("new-\(kind.rawValue)")
-    }
-
-    private var title: String {
-        switch kind {
-        case .dm: "New message"
-        case .room: "New room"
-        case .server: "New server"
-        case .join: "Join a room"
-        }
     }
 
     private var prompt: String {
@@ -112,42 +95,8 @@ struct NewSheet: View {
             case .join: id = try await model.morpheus.joinAddress(text: value)
             }
             Haptics.tap()
-            dismiss()
-            open(id, name)
+            model.nav.pop()
+            if kind != .server { model.nav.push(.room(id: id, name: name)) }
         } catch { failure = "\(error)" }
-    }
-}
-
-/// What the search finds across every room (the core's quick switcher), over the lists while something is typed: the best match is the lowest.
-struct SwitcherResults: View {
-    @Environment(AppModel.self) private var model
-    let query: String
-    let choose: (SwitcherHit) -> Void
-
-    var body: some View {
-        let hits = model.morpheus.switcherSearch(query: query, recent: [], current: nil, light: !model.dark)
-        BottomList {
-            ForEach(Array(hits.enumerated().reversed()), id: \.offset) { _, hit in
-                Button { Haptics.tap(); choose(hit) } label: {
-                    HStack(spacing: 12) {
-                        if hit.kind == .dm || hit.kind == .server { Avatar(name: hit.label, media: hit.avatar, size: 40) }
-                        else {
-                            Image(systemName: hit.kind == .channel ? "number" : hit.kind == .setting ? "gearshape" : "bolt")
-                                .font(.title3).foregroundStyle(model.theme.muted).frame(width: 40).accessibilityHidden(true)
-                        }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(hit.label).foregroundStyle(model.theme.text).lineLimit(1)
-                            Text(hit.detail).font(.footnote).foregroundStyle(model.theme.muted).lineLimit(1)
-                        }
-                        Spacer()
-                    }
-                    .frame(height: 56)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("hit-\(hit.label)")
-            }
-        } empty: { "Nothing found" }
-        .accessibilityIdentifier("switcher")
     }
 }

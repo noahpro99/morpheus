@@ -1,56 +1,52 @@
 import SwiftUI
 
-/// The You page, as a sheet over the lists (Android's profile tab): inset-grouped, bottom-first. Sign out is the top row, the pages
-/// follow in the core's phone order (the most used lowest), and the profile row is the last, just above the sheet's edge.
-struct SettingsSheet: View {
+/// The You page (Android's Settings): a full page that slides in and is swiped away, no title bar, bottom-first: Sign out on top, the core's
+/// phone page order, the profile row last.
+struct SettingsRoot: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var path: [String] = []
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                Section {
-                    Button(role: .destructive) {
-                        dismiss()
-                        Task { await model.signOut() }
-                    } label: {
-                        Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                    }
-                    .accessibilityIdentifier("sign-out")
+        List {
+            Section {
+                Button(role: .destructive) {
+                    Task { await model.signOut() }
+                } label: {
+                    Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
-                .listRowBackground(model.theme.raised)
-                AccountsSection()
-                Section {
-                    // Bottom-first: the core lists the pages from the lowest row up, so the list is drawn reversed.
-                    ForEach(Array(settingsGroups().filter { $0.key != "Account" }.reversed()), id: \.key) { group in
-                        NavigationLink(value: group.key) {
-                            Label(group.label, systemImage: SettingsSheet.symbol(group.key))
-                        }
+                .accessibilityIdentifier("sign-out")
+            }
+            .listRowBackground(model.theme.raised)
+            AccountsSection()
+            Section {
+                // Bottom-first: the core lists the pages from the lowest row up, so the list is drawn reversed.
+                ForEach(Array(settingsGroups().filter { $0.key != "Account" }.reversed()), id: \.key) { group in
+                    pageRow(group.key) { Label(group.label, systemImage: SettingsRoot.symbol(group.key)) }
                         .accessibilityIdentifier("settings-\(group.key)")
-                    }
                 }
-                .listRowBackground(model.theme.raised)
-                Section {
-                    NavigationLink(value: "Account") { profile }
-                        .accessibilityIdentifier("settings-profile")
-                }
-                .listRowBackground(model.theme.raised)
             }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(model.theme.surface)
-            .defaultScrollAnchor(.bottom)
-            .navigationTitle("You")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("settings-done") }
+            .listRowBackground(model.theme.raised)
+            Section {
+                pageRow("Account") { profile }
+                    .accessibilityIdentifier("settings-profile")
             }
-            .navigationDestination(for: String.self) { key in SettingsPageView(key: key) }
+            .listRowBackground(model.theme.raised)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(model.theme.surface)
+        .defaultScrollAnchor(.bottom)
         .accessibilityIdentifier("settings")
+    }
+
+    private func pageRow<Label: View>(_ key: String, @ViewBuilder label: () -> Label) -> some View {
+        Button { Haptics.tap(); model.nav.push(.settingsPage(key)) } label: {
+            HStack {
+                label().foregroundStyle(model.theme.text)
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(model.theme.muted).accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
     }
 
     private var profile: some View {
@@ -80,7 +76,7 @@ struct SettingsSheet: View {
     }
 }
 
-private struct SettingsPageView: View {
+struct SettingsPageView: View {
     @Environment(AppModel.self) private var model
     let key: String
 
@@ -94,11 +90,9 @@ private struct SettingsPageView: View {
             case "Security": SecurityPage()
             case "Help": HelpPage()
             default:
-                ContentUnavailableView(label(key), systemImage: SettingsSheet.symbol(key), description: Text("Not on iPhone yet."))
+                ContentUnavailableView(label(key), systemImage: SettingsRoot.symbol(key), description: Text("Not on iPhone yet."))
             }
         }
-        .navigationTitle(label(key))
-        .navigationBarTitleDisplayMode(.inline)
         .background(model.theme.surface)
     }
 

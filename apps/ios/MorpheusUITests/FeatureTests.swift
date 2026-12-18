@@ -14,7 +14,7 @@ final class UnreadTests: MorpheusTestCase {
         XCTAssertTrue(badge.waitForExistence(timeout: 60), "the direct chat shows how many messages are unread")
         app.buttons["room-bob"].tap()
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
         XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 20))
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: badge)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "opening the chat read it: no count")
@@ -74,7 +74,7 @@ final class EncryptionTests: MorpheusTestCase {
         app.terminate()
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" }
         app.launch()
-        XCTAssertTrue(app.textFields["search"].waitForExistence(timeout: 60), "signed in again")
+        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 60), "signed in again")
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list again")
         app.buttons["server-Test Server"].tap()
         XCTAssertTrue(app.buttons["room-\(name)"].firstMatch.waitForExistence(timeout: 30))

@@ -15,6 +15,7 @@ final class AppModel {
     var theme = Theme()
 
     /// Created off the main thread in `start()` (it touches the disk); every screen that uses it is behind the launching phase.
+    let nav = Navigator()
     private(set) var morpheus: Morpheus!
     private(set) var dark = false
     var themeChosen = false

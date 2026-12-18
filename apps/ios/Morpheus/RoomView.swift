@@ -174,6 +174,7 @@ struct RoomView: View {
     @State private var menuMessage: MessageItem?
     @State private var composerHeight: CGFloat = 60
     @Environment(\.openRoute) private var openRoute
+    @Environment(\.startCall) private var startCall
     @FocusState private var composing: Bool
     let roomId: String
     let title: String
@@ -260,20 +261,14 @@ struct RoomView: View {
             }
         }
         .background(model.theme.surface)
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button { sheet = .info } label: { Label("Info", systemImage: "info.circle") }
-                    Button { sheet = .search } label: { Label("Search", systemImage: "magnifyingglass") }
-                    Button { sheet = .pins } label: { Label("Pinned", systemImage: "pin") }
-                } label: { Image(systemName: "ellipsis.circle").accessibilityHidden(true) }
-                    .accessibilityLabel("Room menu")
-                    .accessibilityIdentifier("room-menu")
+        .overlay {
+            if let page = sheet {
+                RoomSheetView(sheet: page, roomId: roomId, title: title, timeline: room.timeline)
+                    .swipePage(back: { sheet = nil })
+                    .zIndex(1)
             }
         }
-        .sheet(item: $sheet) { RoomSheetView(sheet: $0, roomId: roomId, title: title, timeline: room.timeline) }
+        .animation(Motion.slide, value: sheet)
         .sheet(item: $menuMessage) { message in
             MenuSheet(title: "Message", load: { try await model.morpheus.messageMenuRows(roomId: roomId, message: message) }, outcome: { outcome in
                 switch outcome {
@@ -286,7 +281,6 @@ struct RoomView: View {
                 }
             })
         }
-        .sheet(isPresented: $showEmoji) { EmojiSheet { draft += $0 } }
         .photosPicker(isPresented: $showPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
         .onChange(of: photos) { _, items in if !items.isEmpty { Task { await attach(items) } } }
         .fileImporter(isPresented: $showFiles, allowedContentTypes: [.item]) { result in
@@ -410,7 +404,7 @@ struct RoomView: View {
                 .padding(.vertical, -4)
                 .accessibilityLabel("Attach")
                 .accessibilityIdentifier("attach")
-                TextField("Message", text: $draft, axis: .vertical)
+                TextField(title, text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .focused($composing)
                     .onChange(of: draft) { _, now in
@@ -420,7 +414,7 @@ struct RoomView: View {
                     }
                     .padding(.vertical, 10)
                     .accessibilityIdentifier("composer")
-                Button { composing = false; showEmoji = true } label: {
+                Button { composing = false; withAnimation(Motion.slide) { showEmoji.toggle() } } label: {
                     Image(systemName: "face.smiling").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
                         .accessibilityHidden(true)
                 }
@@ -443,6 +437,8 @@ struct RoomView: View {
             }
             .padding(4)
             .glass(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: true)
+            if showEmoji { EmojiPanel { draft += $0 }.transition(.move(edge: .bottom)) }
+            if !composing, thread == nil { chips.transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
@@ -562,10 +558,9 @@ struct MessageView: View {
     @Environment(AppModel.self) private var model
     let message: MessageItem
     let actions: MessageActions
+    @State private var who: ReactionItem?
 
     /// The quick reactions of the long-press menu.
-    private let quick = ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F389}"]
-    @State private var pull: CGFloat = 0
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
@@ -607,22 +602,8 @@ struct MessageView: View {
                 .accessibilityIdentifier("read-by")
             }
         }
-        .contextMenu { menu }
-        // Swipe left to reply: the row follows the finger a little and springs back; past 60 pt it starts the reply.
-        .offset(x: pull)
-        .overlay(alignment: .trailing) {
-            Image(systemName: "arrowshape.turn.up.left.fill").foregroundStyle(model.theme.accent)
-                .opacity(min(1, -pull / 60)).offset(x: 28).accessibilityHidden(true)
-        }
-        .simultaneousGesture(DragGesture(minimumDistance: 24).onChanged { value in
-            guard message.eventId != nil, value.translation.width < 0, abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
-            let was = pull <= -60
-            pull = max(-90, value.translation.width / 1.6)
-            if !was, pull <= -60 { Haptics.tap() }
-        }.onEnded { _ in
-            if pull <= -60 { actions.reply(message) }
-            withAnimation(.interpolatingSpring(stiffness: 300, damping: 28)) { pull = 0 }
-        })
+        // A long press opens the same sheet of actions Android has (the core's message menu), a bottom sheet, not a context menu.
+        .onLongPressGesture(minimumDuration: 0.45) { Haptics.tap(); actions.more(message) }
     }
 
     @ViewBuilder
@@ -683,10 +664,13 @@ struct MessageView: View {
         }
     }
 
+    /// The reaction pills, as Android draws them (RoomScreen.kt, tuned in #920): 2 pt under the message (the column's own gap), 28 pt tall
+    /// with no invisible padding above them, 8 pt apart, 12 pt by 4 pt inside, a 20 pt emoji. A tap adds or takes back the reaction; a long press
+    /// lists who reacted, in a sheet.
     @ViewBuilder
     private var reactions: some View {
         if !message.reactions.isEmpty {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 ForEach(message.reactions, id: \.key) { reaction in
                     reactionChip(reaction)
                 }
@@ -695,43 +679,29 @@ struct MessageView: View {
     }
 
     private func reactionChip(_ reaction: ReactionItem) -> some View {
-        let fill: Color = reaction.mine ? model.theme.accent.opacity(0.3) : model.theme.raised
-        let label: String = reaction.key + " " + String(reaction.count)
-        return Button {
-            if let id = message.eventId { actions.react(id, reaction.key) }
-        } label: {
-            Text(label).font(.footnote)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 10).padding(.vertical, 4)
-                .background(fill, in: Capsule())
-                .foregroundStyle(model.theme.text)
-                // The 44 pt touch target is in the label, so the text has room to grow with Dynamic Type inside it.
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return HStack(spacing: 4) {
+            Text(reaction.key).font(.title3)
+            Text(String(reaction.count)).font(.subheadline)
         }
+        .padding(.horizontal, 12).padding(.vertical, 4)
+        .frame(height: 28)
+        .foregroundStyle(model.theme.text)
+        .background(reaction.mine ? model.theme.accent.opacity(0.2) : Color.clear, in: shape)
+        .overlay(shape.strokeBorder(reaction.mine ? model.theme.accent : model.theme.raised, lineWidth: 1))
+        .contentShape(shape)
+        .onTapGesture { if let id = message.eventId { actions.react(id, reaction.key) } }
+        .onLongPressGesture(minimumDuration: 0.45) { Haptics.tap(); who = reaction }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(reaction.key + " " + String(reaction.count))
+        .accessibilityValue(reaction.mine ? "You reacted" : "")
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("reaction")
+        .sheet(item: Binding(get: { who.flatMap { $0.key == reaction.key ? ReactionWho(reaction: $0) : nil } }, set: { if $0 == nil { who = nil } })) { item in
+            ReactionsSheet(reaction: item.reaction)
+        }
     }
 
-    @ViewBuilder
-    private var menu: some View {
-        if let id = message.eventId {
-            Button { actions.reply(message) } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
-            ForEach(quick, id: \.self) { key in
-                Button(key) {
-                    Marks.mark("the menu's \(key) was tapped")
-                    actions.react(id, key)
-                }
-            }
-            Button { UIPasteboard.general.string = message.plainText } label: { Label("Copy", systemImage: "doc.on.doc") }
-            if message.canEdit {
-                Button { actions.edit(message) } label: { Label("Edit", systemImage: "pencil") }
-            }
-            if message.canDelete {
-                Button(role: .destructive) { actions.delete(id) } label: { Label("Delete", systemImage: "trash") }
-            }
-            Button { actions.more(message) } label: { Label("More\u{2026}", systemImage: "ellipsis") }
-        }
-    }
 }
 
 extension TimelineRow {
@@ -856,18 +826,25 @@ struct CameraPicker: UIViewControllerRepresentable {
     }
 }
 
-/// The emoji panel as a sheet: the core's sections, a tap puts the emoji in the draft.
-struct EmojiSheet: View {
+/// The emoji panel (Android's `panel` in the composer): inline under the message box, in place of the keyboard, the core's sections; a tap puts
+/// the emoji in the draft.
+struct EmojiPanel: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let pick: (String) -> Void
     @State private var query = ""
 
     var body: some View {
-        NavigationStack {
-            let panel = model.morpheus.emojiPanel(query: query)
+        let panel = model.morpheus.emojiPanel(query: query)
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+            .padding(.horizontal, 14).frame(minHeight: 44)
+            .glass(in: Capsule(), interactive: true)
+            .padding(.horizontal, 12).padding(.bottom, 8)
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12, pinnedViews: []) {
+                LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(panel.sections.enumerated()), id: \.offset) { _, section in
                         Text(section.heading).font(.footnote.bold()).foregroundStyle(model.theme.muted)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 44))], spacing: 4) {
@@ -880,16 +857,10 @@ struct EmojiSheet: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
-            .navigationTitle("Emoji")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .background(model.theme.surface)
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .frame(height: 300)
         .accessibilityIdentifier("emoji-sheet")
     }
 }
@@ -984,5 +955,66 @@ struct MediaThumb: View {
         .task(id: media.key()) {
             if let data = await media.thumbnail(width: 240, height: 240) { image = UIImage(data: data) }
         }
+    }
+}
+
+extension RoomView {
+    /// Call, Search, Pins and Info under the composer (Android's `ChatActions`): four equal chips 8 pt apart, each as high as a touch target,
+    /// on glass. They slide away while the keyboard is up.
+    var chips: some View {
+        HStack(spacing: 8) {
+            chip("phone", "Call", "call-button") { startCall(CallTarget(id: roomId, name: title)) }
+            chip("magnifyingglass", "Search", "search-button") { sheet = .search }
+            chip("pin", "Pins", "pinned-button") { sheet = .pins }
+            chip("info.circle", "Info", "room-info-button") { sheet = .info }
+        }
+        .padding(.horizontal, 8)
+        .accessibilityIdentifier("chat-actions")
+    }
+
+    private func chip(_ symbol: String, _ label: String, _ id: String, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.tap()
+            composing = false
+            action()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.body).accessibilityHidden(true)
+                Text(label).font(.subheadline.weight(.medium)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .contentShape(Capsule())
+        }
+        .glass(in: Capsule(), interactive: true)
+        .accessibilityIdentifier(id)
+    }
+}
+
+struct ReactionWho: Identifiable {
+    let reaction: ReactionItem
+    var id: String { reaction.key }
+}
+
+/// Who reacted with this (Android's `PeopleSheet`, a bottom sheet): the people's names, the core's people for the room.
+struct ReactionsSheet: View {
+    @Environment(AppModel.self) private var model
+    let reaction: ReactionItem
+
+    var body: some View {
+        List {
+            Section("\(reaction.key) \(reaction.count)") {
+                ForEach(reaction.senders, id: \.self) { sender in
+                    Text(sender.split(separator: ":").first.map { String($0.dropFirst()) } ?? sender)
+                }
+            }
+            .listRowBackground(model.theme.raised)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(model.theme.surface)
+        .defaultScrollAnchor(.bottom)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .accessibilityIdentifier("reactions-sheet")
     }
 }

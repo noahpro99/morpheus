@@ -13,6 +13,6 @@ final class CallScreenTests: MorpheusTestCase {
         XCTAssertTrue(app.buttons["call-hangup"].waitForExistence(timeout: 30), "the call screen")
         XCTAssertTrue(app.buttons["Mute"].exists)
         app.buttons["call-hangup"].tap()
-        XCTAssertTrue(app.textFields["search"].waitForExistence(timeout: 30), "back on the lists")
+        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 30), "back on the lists")
     }
 }

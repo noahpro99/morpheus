@@ -1,28 +1,26 @@
 import XCTest
 
-/// The lists' own features: the plus menu, the quick switcher, the server menu.
+/// The lists' own features: the command palette, the server menu, the inbox.
 final class ListsFeatureTests: MorpheusTestCase {
-    func testPlusMenuOpensNewMessageAndNewRoom() throws {
-        signIn()
-        for (item, sheet) in [("New message", "new-dm"), ("New room", "new-room"), ("Join a room", "new-join")] {
-            app.buttons["new-menu"].tap()
-            let entry = app.buttons[item]
-            XCTAssertTrue(entry.waitForExistence(timeout: 10), item)
-            settle(entry)
-            entry.tap()
-            XCTAssertTrue(app.otherElements[sheet].waitForExistence(timeout: 20), sheet)
-            app.swipeDown()
-            XCTAssertTrue(app.buttons["new-menu"].waitForExistence(timeout: 10))
-        }
-    }
-
-    func testSearchFindsARoomAcrossServers() throws {
+    func testSearchBarOpensTheCommandPaletteAndFindsARoomAcrossServers() throws {
         signIn()
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))
-        app.textFields["search"].focusAndType("gen")
-        XCTAssertTrue(app.buttons["hit-general"].waitForExistence(timeout: 20), "the switcher lists the channel")
+        app.buttons["search"].tap()
+        XCTAssertTrue(app.textFields["switcher-input"].waitForExistence(timeout: 20), "the palette, not a filter")
+        app.textFields["switcher-input"].typeText("gen")
+        XCTAssertTrue(app.buttons["hit-general"].waitForExistence(timeout: 20), "the palette lists the channel")
         app.buttons["hit-general"].tap()
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30), "the room opened")
+    }
+
+    func testBarHasTheBellAndTheServerButtonOnServers() throws {
+        signIn()
+        XCTAssertTrue(app.buttons["bell"].waitForExistence(timeout: 30), "the inbox button")
+        XCTAssertTrue(app.buttons["server-menu"].exists, "the server's button on Servers")
+        app.buttons["bell"].tap()
+        XCTAssertTrue(app.otherElements["inbox"].waitForExistence(timeout: 20), "the inbox page")
+        goBack()
+        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 20))
     }
 
     func testLongPressingAServerOpensItsMenu() throws {

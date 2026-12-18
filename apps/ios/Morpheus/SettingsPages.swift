@@ -63,7 +63,6 @@ struct SecurityPage: View {
     @State private var entering = false
     @State private var key = ""
     @State private var newKey: String?
-    @State private var verifying = false
     @State private var failure: String?
 
     var body: some View {
@@ -77,7 +76,7 @@ struct SecurityPage: View {
                         Text(securityCopy().unverifiedExplanation).font(.footnote).foregroundStyle(model.theme.muted)
                     }
                     if !status.deviceVerified, status.otherDevices > 0 {
-                        Button { verifying = true } label: { Label("Verify with another device", systemImage: "checkmark.shield") }
+                        Button { model.nav.push(.verify) } label: { Label("Verify with another device", systemImage: "checkmark.shield") }
                             .accessibilityIdentifier("verify-device")
                     }
                 }
@@ -100,9 +99,7 @@ struct SecurityPage: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
-        .task { status = try? await model.morpheus.securityStatus() }
-        .sheet(isPresented: $verifying, onDismiss: { Task { status = try? await model.morpheus.securityStatus() } }, content: { VerifySheet() })
-        .alert("Recovery key", isPresented: $entering) {
+        .task { status = try? await model.morpheus.securityStatus() }        .alert("Recovery key", isPresented: $entering) {
             TextField("Key or passphrase", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Cancel", role: .cancel) {}
             Button("Unlock") {
@@ -242,16 +239,15 @@ struct ProfileEditor: View {
 }
 
 /// Verify this device with another one of the account: the core's panel at each step (the emoji to compare, then the result).
-struct VerifySheet: View {
+struct VerifyPage: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     @State private var panel: VerificationPanel?
     @State private var flow: VerificationFlow?
     @State private var watch: TaskHandle?
     @State private var failure: String?
 
     var body: some View {
-        NavigationStack {
+        Group {
             ScrollView {
                 VStack(spacing: 20) {
                     Spacer(minLength: 0)
@@ -274,7 +270,7 @@ struct VerifySheet: View {
                         ForEach(Array(panel.buttons.enumerated()), id: \.offset) { _, button in
                             Button {
                                 Haptics.tap()
-                                if button.action == .dismiss { dismiss() }
+                                if button.action == .dismiss { model.nav.pop() }
                                 Task { try? await flow?.act(action: button.action) }
                             } label: {
                                 Text(button.label).bold().frame(maxWidth: .infinity, minHeight: 44)
@@ -293,11 +289,7 @@ struct VerifySheet: View {
             }
             .defaultScrollAnchor(.bottom)
             .background(model.theme.surface)
-            .navigationTitle("Verify this device")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
         .task {
             do {
                 let started = try await model.morpheus.requestVerification()

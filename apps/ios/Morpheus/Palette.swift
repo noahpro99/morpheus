@@ -1,0 +1,117 @@
+import SwiftUI
+
+/// The command palette (Android's quick switcher, `Switcher.kt`): full screen over the lists, the results above and the best match lowest,
+/// the input at the bottom with the keyboard up. A tap on a list's search bar opens it; choosing a result opens that place or does that command.
+struct Palette: View {
+    @Environment(AppModel.self) private var model
+    let close: () -> Void
+    let choose: (SwitcherHit) -> Void
+    @State private var query = ""
+    @State private var hits: [SwitcherHit] = []
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BottomList {
+                if hits.isEmpty && !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    Text("Nothing matches").foregroundStyle(model.theme.muted).padding(16)
+                        .accessibilityIdentifier("switcher-empty")
+                }
+                // The best match is the lowest (the first hit); the core orders them best first.
+                ForEach(Array(hits.enumerated().reversed()), id: \.offset) { index, hit in
+                    Button { Haptics.tap(); choose(hit) } label: {
+                        HStack(spacing: 12) {
+                            leading(hit)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(hit.label).foregroundStyle(model.theme.text).lineLimit(1)
+                                if !hit.detail.isEmpty { Text(hit.detail).font(.footnote).foregroundStyle(model.theme.muted).lineLimit(1) }
+                            }
+                            Spacer()
+                        }
+                        .frame(height: 56)
+                        .contentShape(Rectangle())
+                        .background(index == 0 ? model.theme.raised.opacity(0.6) : Color.clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(index == 0 ? "Best match" : "")
+                    .accessibilityIdentifier("hit-\(hit.label)")
+                }
+            } empty: { "" }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).padding(.leading, 16).accessibilityHidden(true)
+                TextField("Search everything", text: $query)
+                    .focused($focused)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { if let best = hits.first { choose(best) } }
+                    .padding(.vertical, 16)
+                    .accessibilityIdentifier("switcher-input")
+            }
+            .glass(in: Capsule(), interactive: true)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+        }
+        .background(model.theme.background)
+        .accessibilityIdentifier("switcher")
+        .task { try? await Task.sleep(for: .milliseconds(50)); focused = true }
+        .task(id: query) { hits = model.morpheus.switcherSearch(query: query, recent: [], current: nil, light: !model.dark) }
+        .onDisappear { focused = false }
+    }
+
+    @ViewBuilder
+    private func leading(_ hit: SwitcherHit) -> some View {
+        switch hit.kind {
+        case .server: Avatar(name: hit.label, media: hit.avatar, size: 40, corner: 20)
+        case .dm: Avatar(name: hit.label, media: hit.avatar, size: 40)
+        case .channel: glyph("number")
+        case .setting: glyph("gearshape")
+        case .action: glyph(hit.icon == "plus" ? "plus" : hit.icon == "inbox" ? "tray" : hit.icon == "compass" ? "safari" : "magnifyingglass")
+        }
+    }
+
+    private func glyph(_ name: String) -> some View {
+        Image(systemName: name).font(.title3).foregroundStyle(model.theme.muted).frame(width: 40).accessibilityHidden(true)
+    }
+}
+
+/// Your accounts as a bottom sheet (Android's `AccountSwitcher`): the one signed in, the others to switch to, and a way to add one.
+struct AccountSwitcherSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var accounts: [AccountItem] = []
+
+    var body: some View {
+        List {
+            // Bottom-first: the add row is the lowest.
+            Section {
+                ForEach(accounts, id: \.key) { account in
+                    Button {
+                        guard !account.active else { return }
+                        Haptics.selection()
+                        dismiss()
+                        Task { await model.switchTo(account: account.key) }
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(account.userId).foregroundStyle(model.theme.text)
+                                Text(account.homeserver).font(.footnote).foregroundStyle(model.theme.muted)
+                            }
+                            Spacer()
+                            if account.active { Image(systemName: "checkmark").foregroundStyle(model.theme.accent).accessibilityLabel("Signed in") }
+                        }
+                    }
+                }
+                Button { dismiss(); model.addingAccount = true } label: { Label("Add account", systemImage: "person.badge.plus") }
+                    .accessibilityIdentifier("add-account")
+            }
+            .listRowBackground(model.theme.raised)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(model.theme.surface)
+        .presentationDetents([.medium])
+        .presentationDragIndicator(.visible)
+        .task { accounts = (try? await model.morpheus.savedAccounts()) ?? [] }
+        .accessibilityIdentifier("account-switcher")
+    }
+}

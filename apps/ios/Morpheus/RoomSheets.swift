@@ -1,47 +1,32 @@
 import PhotosUI
 import SwiftUI
 
-/// What the room's menu can open.
+/// What a chip under the composer opens (Android's `ChatActions`).
 enum RoomSheet: String, Identifiable {
     case info, search, pins
     var id: String { rawValue }
 }
 
-/// The room's Info, Search and Pins as sheets with detents, each on an inset-grouped list resting at the bottom.
+/// The room's Info, Search and Pins: full pages over the chat as on Android (`RoomInfo`, `SearchPanel`, the pinned page), swiped away with the
+/// finger; the chat stays composed under them. No title bar, the content rests at the bottom.
 struct RoomSheetView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let sheet: RoomSheet
     let roomId: String
     let title: String
     let timeline: RoomTimeline?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                switch sheet {
-                case .info: InfoList(roomId: roomId, timeline: timeline)
-                case .search: SearchList(timeline: timeline)
-                case .pins: PinsList(roomId: roomId)
-                }
+        Group {
+            switch sheet {
+            case .info: InfoList(roomId: roomId, timeline: timeline)
+            case .search: SearchList(timeline: timeline)
+            case .pins: PinsList(roomId: roomId)
             }
-            .scrollContentBackground(.hidden)
-            .background(model.theme.surface)
-            .navigationTitle(heading)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("sheet-done") } }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        .scrollContentBackground(.hidden)
+        .background(model.theme.surface)
         .accessibilityIdentifier("sheet-\(sheet.rawValue)")
-    }
-
-    private var heading: String {
-        switch sheet {
-        case .info: title
-        case .search: "Search"
-        case .pins: "Pinned"
-        }
     }
 }
 
@@ -142,7 +127,10 @@ struct InfoList: View {
                 photos = []
             }
         }
-        .sheet(isPresented: $inviting) { InvitePeopleSheet(roomId: roomId) }
+        .overlay {
+            if inviting { InvitePeopleSheet(roomId: roomId).swipePage(back: { inviting = false }).zIndex(1) }
+        }
+        .animation(Motion.slide, value: inviting)
     }
 
     private func save() async {
@@ -165,7 +153,7 @@ struct InvitePeopleSheet: View {
     @State private var result: String?
 
     var body: some View {
-        NavigationStack {
+        Group {
             VStack(spacing: 0) {
                 List {
                     if let result { Text(result).font(.footnote).foregroundStyle(model.theme.muted).listRowBackground(Color.clear) }
@@ -201,11 +189,7 @@ struct InvitePeopleSheet: View {
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .background(model.theme.surface)
-            .navigationTitle("Invite people")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
         .task(id: typed) {
             try? await Task.sleep(for: .milliseconds(200))
             people = (try? await model.morpheus.peopleSuggestions(query: typed)) ?? []

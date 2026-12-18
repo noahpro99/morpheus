@@ -26,7 +26,7 @@ class MorpheusTestCase: XCTestCase {
         let password = app.secureTextFields["sign-in-password"]
         password.focusAndType("alice-pass-1")
         app.buttons["sign-in-submit"].tap()
-        XCTAssertTrue(app.textFields["search"].waitForExistence(timeout: 60), "the lists after signing in")
+        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 60), "the lists after signing in")
     }
 
     /// Apple's audit: contrast, hit regions, Dynamic Type, labels, clipped text.
@@ -245,5 +245,14 @@ extension MorpheusTestCase {
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60), "the servers page first")
         app.swipeRight()
         XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 20), "the direct messages")
+    }
+}
+
+extension MorpheusTestCase {
+    /// Back from a pushed page the way a person does: a swipe sideways from the middle of the screen (the page follows the finger and goes on
+    /// past the core's distance or speed). There is no bar and no back button.
+    func goBack() {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.45))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.45)))
     }
 }

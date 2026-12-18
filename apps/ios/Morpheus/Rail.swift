@@ -68,7 +68,8 @@ struct Rail: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicators(.hidden)
         .frame(width: Rail.width)
-        .background(model.theme.background)
+        // The rail's corners where it meets the channel list, top and bottom, 16 pt (Android's `railShape`, #862, #884).
+        .background(model.theme.background, in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, style: .continuous))
         .accessibilityIdentifier("rail")
         .task(id: model.railScopes.map(\.key)) { rows = (try? await model.morpheus.railRows()) ?? [] }
     }

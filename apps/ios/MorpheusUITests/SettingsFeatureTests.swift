@@ -1,11 +1,20 @@
 import XCTest
 
-/// The You sheet's pages.
+/// Settings is a full page (not a sheet): your picture on the DMs opens it, a swipe from the middle takes it away.
 final class SettingsFeatureTests: MorpheusTestCase {
     private func openYou() {
         signIn()
+        showDirectMessages()
+        XCTAssertTrue(app.buttons["account-menu"].waitForExistence(timeout: 20), "your picture on the DMs")
         app.buttons["account-menu"].tap()
-        XCTAssertTrue(app.buttons["settings-profile"].waitForExistence(timeout: 20), "the You sheet")
+        XCTAssertTrue(app.buttons["settings-profile"].waitForExistence(timeout: 20), "the Settings page")
+    }
+
+    func testSettingsIsAPageThatSwipesAway() throws {
+        openYou()
+        XCTAssertEqual(app.navigationBars.count, 0, "no title bar")
+        goBack()
+        XCTAssertTrue(app.buttons["account-menu"].waitForExistence(timeout: 20), "back on the DMs")
     }
 
     func testProfileCanBeEdited() throws {
@@ -26,7 +35,7 @@ final class SettingsFeatureTests: MorpheusTestCase {
         openYou()
         app.buttons["settings-VoiceVideo"].tap()
         XCTAssertTrue(app.staticTexts["Microphone"].waitForExistence(timeout: 20), "the volume rows")
-        app.navigationBars.buttons.firstMatch.tap()
+        goBack()
         app.buttons["settings-Help"].tap()
         XCTAssertTrue(app.staticTexts["Version"].waitForExistence(timeout: 20), "the help page")
     }

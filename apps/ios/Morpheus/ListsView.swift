@@ -1,61 +1,45 @@
 import SwiftUI
 
-/// Where the stack can go.
-enum Route: Hashable {
-    case room(id: String, name: String)
-    case thread(roomId: String, root: String, name: String)
-}
-
-/// The two lists, side by side like Android's: Servers first, the DMs a swipe away to the right. Both stay composed and move with
-/// the finger; on release they spring to the page the drag was heading for. There is no tab bar and no title bar. Lists rest at the
-/// bottom, where the thumb is, with the search bar and the account button under them, and it never moves.
+/// The two lists, side by side like Android's: Servers first, the DMs a swipe away to the right. Both stay composed and follow the finger from
+/// anywhere on them; the core's rule (distance or speed) decides which one they go on to. There is no tab bar and no title bar. Lists rest at
+/// the bottom, where the thumb is, with the search bar under them, and the bar never moves.
 struct ListsView: View {
     @Environment(AppModel.self) private var model
     /// 0 is the DMs, 1 is Servers, and between is a slide (Android's `place`).
     @State private var place: CGFloat = 1
+    @State private var totals = SwipeTotals()
     @State private var dragStart: CGFloat?
-    @State private var query = ""
-    @State private var path: [Route] = []
     @State private var selectedServer: String?
-    @State private var showSettings = false
-    @State private var calling: CallTarget?
     @State private var menuTarget: CallTarget?
     @State private var onboarding = false
     @State private var serverMenu: CallTarget?
-    @State private var newKind: NewKind?
+    @State private var accounts = false
+    @State private var palette = false
 
     var body: some View {
-        NavigationStack(path: $path) {
+        ZStack {
             VStack(spacing: 0) {
                 pages
                 bar
             }
             .background(model.theme.surface)
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: Route.self) { route in
-                switch route {
-                case let .room(id, name): RoomView(roomId: id, title: name)
-                case let .thread(roomId, root, name): RoomView(roomId: roomId, title: "Thread", thread: root)
-                }
+            if palette {
+                Palette(close: { palette = false }, choose: choose)
+                    .swipePage(back: { palette = false })
+                    .zIndex(1)
             }
         }
         .background(model.theme.surface)
-        .sheet(isPresented: $showSettings) { SettingsSheet() }
-        .fullScreenCover(item: $calling) { CallView(roomId: $0.id, title: $0.name) }
         .sheet(item: $menuTarget) { target in
             MenuSheet(title: target.name) { try await model.morpheus.roomMenuRows(roomId: target.id) }
         }
         .environment(\.showRoomMenu) { menuTarget = $0 }
-        .environment(\.openRoute) { path.append($0) }
         .sheet(isPresented: $onboarding) { OnboardingView() }
         .sheet(item: $serverMenu) { target in
             MenuSheet(title: target.name) { try await model.morpheus.serverMenuRows(spaceId: target.id) }
         }
-        .sheet(item: $newKind) { kind in
-            NewSheet(kind: kind) { id, name in path.append(.room(id: id, name: name)) }
-        }
+        .sheet(isPresented: $accounts) { AccountSwitcherSheet() }
         .onAppear { onboarding = model.onboardingDue }
-        .environment(\.startCall) { calling = $0 }
     }
 
     private var pages: some View {
@@ -64,81 +48,93 @@ struct ListsView: View {
             ZStack {
                 dmList.frame(width: width).offset(x: (0 - place) * width)
                 serversPage.frame(width: width).offset(x: (1 - place) * width)
-                if !query.isEmpty { SwitcherResults(query: query, choose: choose).frame(width: width).background(model.theme.surface) }
             }
             .frame(width: width, height: proxy.size.height)
             .clipped()
             .contentShape(Rectangle())
             .accessibilityIdentifier("lists")
-            .simultaneousGesture(drag(width: width), isEnabled: path.isEmpty)
+            .simultaneousGesture(drag(width: width), isEnabled: model.nav.stack.isEmpty && !palette)
         }
     }
 
-    /// The finger moves the panes; on release they go on to the page the drag was heading for, by its speed.
+    /// The finger moves the panes from anywhere on them; on release the core's rule (the distance, or how fast the finger left) says whether
+    /// they go on to the other list or spring back.
     private func drag(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 12)
+        DragGesture(minimumDistance: 10)
             .onChanged { value in
                 if dragStart == nil {
                     // Only a mostly sideways drag is ours; a vertical one scrolls the list.
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragStart = place
+                    totals.start()
                 }
                 guard let start = dragStart else { return }
-                place = min(max(start - value.translation.width / width, 0), 1)
+                let moved = totals.move(to: value.translation.width)
+                place = min(max(start - moved / width, 0), 1)
             }
             .onEnded { value in
                 guard let start = dragStart else { return }
                 dragStart = nil
-                let heading = start - value.predictedEndTranslation.width / width
-                let goal: CGFloat = heading > 0.5 ? 1 : 0
+                // A finger moving right takes the panes towards the DMs (place 0), left towards Servers (place 1).
+                let towards: CGFloat = totals.total > 0 ? 0 : 1
+                let goes = totals.commits(velocity: value.velocity.width, width: width)
+                let goal = goes ? towards : start
                 if goal != start { Haptics.tap() }
-                withAnimation(.interpolatingSpring(stiffness: 220, damping: 26)) { place = goal }
+                withAnimation(Motion.release(remaining: abs(goal - place) * width, velocity: abs(value.velocity.width))) { place = goal }
             }
     }
 
-    /// The bar under the lists (Android's shared list bar): search, and the account button at its end, on glass.
+    /// Android's list bar (`ListSearchBar`): a pill that is not a text field. Tapping it opens the command palette over every room, DM, server
+    /// and command, not a filter of this list. Its hint names where you are. At its end the bell (the inbox) and, on Servers, the server's
+    /// own picture (its menu), on the DMs your picture (Settings; a long press switches account).
     private var bar: some View {
-        HStack(spacing: 8) {
-            // The server's menu, only on the servers page: its place is kept, so the field never moves.
-            Button { if let server = currentServer, server.kind == .server { serverMenu = CallTarget(id: String(server.key.dropFirst("space:".count)), name: server.title) } } label: {
-                Image(systemName: "server.rack").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
-                    .accessibilityHidden(true)
+        HStack(spacing: 0) {
+            Button { Haptics.tap(); palette = true } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                    Text(searchHint).foregroundStyle(model.theme.muted).lineLimit(1)
+                        .id(searchHint)
+                        .transition(.opacity)
+                    Spacer(minLength: 0)
+                }
+                .padding(.leading, 16)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .opacity(place)
-            .allowsHitTesting(place > 0.9)
-            .accessibilityHidden(place < 0.5)
-            .accessibilityLabel("Server menu")
-            .accessibilityIdentifier("server-menu")
-            Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted)
-                .padding(.leading, 14)
-                .accessibilityHidden(true)
-            TextField(searchHint, text: $query)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .accessibilityIdentifier("search")
-            Menu {
-                Button { newKind = .dm } label: { Label("New message", systemImage: "square.and.pencil") }
-                Button { newKind = .room } label: { Label("New room", systemImage: "number") }
-                Button { newKind = .server } label: { Label("New server", systemImage: "server.rack") }
-                Button { newKind = .join } label: { Label("Join a room", systemImage: "arrow.right.circle") }
-            } label: {
-                Image(systemName: "plus.circle.fill").font(.title2).frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+            .buttonStyle(.plain)
+            .animation(.easeInOut(duration: 0.2), value: searchHint)
+            .accessibilityLabel(searchHint)
+            .accessibilityIdentifier("search")
+            Bell()
+            ZStack {
+                serverButton.opacity(place).allowsHitTesting(place > 0.5)
+                meButton.opacity(1 - place).allowsHitTesting(place <= 0.5)
             }
-            .accessibilityLabel("New")
-            .accessibilityIdentifier("new-menu")
-            Button { showSettings = true } label: {
-                Image(systemName: "person.crop.circle.fill").font(.title2)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityHidden(true)
-            }
-            .accessibilityLabel("Account")
-            .accessibilityIdentifier("account-menu")
+            .frame(width: 48, height: 48)
+            .padding(.trailing, 4)
         }
-        .padding(.trailing, 4)
         .glass(in: Capsule(), interactive: true)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    @ViewBuilder
+    private var serverButton: some View {
+        if let server = currentServer {
+            Button {
+                Haptics.tap()
+                if server.kind == .server { serverMenu = CallTarget(id: String(server.key.dropFirst("space:".count)), name: server.title) }
+            } label: {
+                Avatar(name: server.title, media: server.avatar, size: 40, corner: 20)
+                    .frame(width: 48, height: 48).contentShape(Rectangle())
+            }
+            .accessibilityLabel(server.title)
+            .accessibilityIdentifier("server-menu")
+        }
+    }
+
+    private var meButton: some View {
+        MeButton(tap: { Haptics.tap(); model.nav.push(.settings) }, hold: { Haptics.tap(); accounts = true })
     }
 
     private var searchHint: String {
@@ -150,15 +146,11 @@ struct ListsView: View {
         model.railScopes.first { $0.key == selectedServer } ?? model.railScopes.first
     }
 
-    private func matches(_ name: String) -> Bool {
-        query.isEmpty || name.localizedCaseInsensitiveContains(query)
-    }
-
     private var dmList: some View {
         BottomList {
             // The first room is the lowest.
             InviteRows(direct: true)
-            ForEach(model.directMessages.filter { matches($0.name) }.reversed(), id: \.id) { room in
+            ForEach(model.directMessages.reversed(), id: \.id) { room in
                 RoomRow(room: room)
             }
         } empty: {
@@ -170,10 +162,85 @@ struct ListsView: View {
     /// The channels of the selected server, with the rail of servers at the trailing edge.
     private var serversPage: some View {
         HStack(spacing: 0) {
-            ChannelsPane(scope: currentServer, matches: matches)
+            ChannelsPane(scope: currentServer)
             Rail(selected: currentServer?.key, select: { selectedServer = $0 }, menu: { serverMenu = CallTarget(id: String($0.key.dropFirst("space:".count)), name: $0.title) })
         }
         .accessibilityHidden(place < 0.5)
+    }
+
+    /// A palette result: a place opens, a command or setting does what it names.
+    private func choose(_ hit: SwitcherHit) {
+        palette = false
+        if hit.kind == .action { command(hit.id); return }
+        switch hit.kind {
+        case .server:
+            if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { selectedServer = scope.key; withAnimation { place = 1 } }
+        case .channel, .dm: model.nav.push(.room(id: hit.id, name: hit.label))
+        case .setting:
+            model.nav.push(.settings)
+            if !hit.page.isEmpty { model.nav.push(.settingsPage(hit.page)) }
+        case .action: break
+        }
+    }
+
+    private func command(_ id: String) {
+        switch id {
+        case "StartDm": model.nav.push(.new(.dm))
+        case "Join": model.nav.push(.new(.join))
+        case "CreateServer": model.nav.push(.new(.server))
+        case "Inbox": model.nav.push(.inbox)
+        default: model.nav.push(.settings)
+        }
+    }
+}
+
+/// The inbox button: a bell with the number of mentions and invitations waiting.
+struct Bell: View {
+    @Environment(AppModel.self) private var model
+
+    private var news: UInt64 {
+        (model.sidebar?.scopes.reduce(0) { $0 + $1.highlights } ?? 0) + UInt64(model.invites.count)
+    }
+
+    var body: some View {
+        Button { Haptics.tap(); model.nav.push(.inbox) } label: {
+            Image(systemName: "bell").font(.title3).foregroundStyle(model.theme.muted)
+                .accessibilityHidden(true)
+                .frame(width: 48, height: 48).contentShape(Rectangle())
+                .overlay(alignment: .topTrailing) {
+                    if news > 0 {
+                        Text(news > 99 ? "99+" : "\(news)").font(.caption2.bold())
+                            .padding(.horizontal, 5).frame(minWidth: 16, minHeight: 16)
+                            .foregroundStyle(model.theme.onDanger).background(model.theme.danger, in: Capsule())
+                            .offset(x: -2, y: 4)
+                    }
+                }
+                .accessibilityHidden(true)
+        }
+        .accessibilityLabel("Inbox")
+        .accessibilityValue(news > 0 ? "\(news)" : "")
+        .accessibilityIdentifier("bell")
+    }
+}
+
+/// Your picture in the bar: a tap opens Settings, a long press the account switcher.
+struct MeButton: View {
+    @Environment(AppModel.self) private var model
+    let tap: () -> Void
+    let hold: () -> Void
+    @State private var profile: OwnProfile?
+
+    var body: some View {
+        Avatar(name: profile?.name ?? "?", media: profile?.avatar, size: 40)
+            .frame(width: 48, height: 48)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: tap)
+            .onLongPressGesture(minimumDuration: 0.45, perform: hold)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Account")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("account-menu")
+            .task { profile = try? await model.morpheus.ownProfile() }
     }
 }
 
@@ -181,7 +248,6 @@ struct ListsView: View {
 struct ChannelsPane: View {
     @Environment(AppModel.self) private var model
     let scope: ScopeItem?
-    let matches: (String) -> Bool
 
     var body: some View {
         BottomList {
@@ -192,7 +258,7 @@ struct ChannelsPane: View {
                         .padding(.top, 12).padding(.bottom, 4)
                         .accessibilityAddTraits(.isHeader)
                 }
-                ForEach(section.rooms.filter { matches($0.name) }.reversed(), id: \.id) { room in
+                ForEach(section.rooms.reversed(), id: \.id) { room in
                     RoomRow(room: room)
                 }
             }
@@ -267,26 +333,31 @@ extension EnvironmentValues {
 struct RoomRow: View {
     @Environment(\.startCall) private var startCall
     @Environment(\.showRoomMenu) private var showRoomMenu
+    @Environment(\.openRoute) private var openRoute
     let room: RoomItem
 
     var body: some View {
-        Group {
-            if room.isVoice {
-                // A voice channel joins its call; its chat is in the menu.
-                Button { Haptics.tap(); startCall(CallTarget(id: room.id, name: room.name)) } label: { RoomRowContent(room: room) }
-                    .contextMenu {
-                        NavigationLink(value: Route.room(id: room.id, name: room.name)) { Label("Open chat", systemImage: "bubble.left") }
-                    }
-            } else {
-                NavigationLink(value: Route.room(id: room.id, name: room.name)) { RoomRowContent(room: room) }
-            }
-        }
-        .buttonStyle(.plain)
-        .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+        Button {
             Haptics.tap()
-            showRoomMenu(CallTarget(id: room.id, name: room.name))
-        })
-        .accessibilityIdentifier("room-\(room.name)")
+            // A voice channel joins its call (its chat is the button at its end); anything else opens the chat.
+            if room.isVoice { startCall(CallTarget(id: room.id, name: room.name)) } else { openRoute(.room(id: room.id, name: room.name)) }
+        } label: { RoomRowContent(room: room) }
+            .buttonStyle(.plain)
+            .overlay(alignment: .trailing) {
+                if room.isVoice {
+                    Button { Haptics.tap(); openRoute(.room(id: room.id, name: room.name)) } label: {
+                        Image(systemName: "bubble.left").frame(width: 44, height: 44).contentShape(Rectangle())
+                            .accessibilityHidden(true)
+                    }
+                    .accessibilityLabel("Open chat")
+                    .padding(.trailing, 4)
+                }
+            }
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                Haptics.tap()
+                showRoomMenu(CallTarget(id: room.id, name: room.name))
+            })
+            .accessibilityIdentifier("room-\(room.name)")
     }
 }
 
@@ -382,25 +453,6 @@ struct InviteRows: View {
             .frame(minHeight: 64)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("invite-\(invite.name)")
-        }
-    }
-}
-
-extension ListsView {
-    /// A switcher result: a place opens, a command or setting does what it names.
-    func choose(_ hit: SwitcherHit) {
-        query = ""
-        switch hit.kind {
-        case .server: if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { selectedServer = scope.key; withAnimation { place = 1 } }
-        case .channel, .dm: path.append(.room(id: hit.id, name: hit.label))
-        case .setting: showSettings = true
-        case .action:
-            switch hit.id {
-            case "StartDm": newKind = .dm
-            case "Join": newKind = .join
-            case "CreateServer": newKind = .server
-            default: showSettings = true
-            }
         }
     }
 }
