@@ -483,7 +483,7 @@ pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
 
 /// Every label, title, note and supporting line the screens carry, for the translation tests (they reach `t` from the apps, not from a literal).
 pub fn translatable_labels() -> Vec<String> {
-    let flag_sets: [&[&str]; 2] = [&[], &["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "in-call", "mic-on"]];
+    let flag_sets: [&[&str]; 3] = [&[], &["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "mic-on"], &["in-call"]];
     let mut out = Vec::new();
     for flags in flag_sets {
         let mut screens = vec![settings_home(flags.contains(&"update")), chat_chips(true)];
