@@ -657,9 +657,7 @@ struct MessageView: View {
             Group {
                 if message.showHeader {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: CGFloat(screenTokens().avatar))
-                        .contentShape(Circle())
-                        .onTapGesture { Haptics.tap(); actions.profile(message) }
-                        .onLongPressGesture(minimumDuration: 0.45) { Haptics.longPress(); actions.memberMenu(message) }
+                        .pictureActions(tap: { actions.profile(message) }, longPress: { actions.memberMenu(message) })
                         .accessibilityAddTraits(.isButton)
                 } else {
                     Color.clear.frame(width: CGFloat(screenTokens().avatar), height: 1)
@@ -690,7 +688,7 @@ struct MessageView: View {
                     }
                 }
                 .contentShape(Capsule())
-                .onTapGesture { Haptics.tap(); seen = true }
+                .highPriorityGesture(TapGesture().onEnded { Haptics.tap(); seen = true }) // lint-ok: the faces are the control
                 .accessibilityAddTraits(.isButton)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Read by \(message.readBy.count)")
@@ -889,6 +887,16 @@ private struct HardScrollEdges: ViewModifier {
         #else
         content
         #endif
+    }
+}
+
+extension View {
+    /// A person's picture inside something that has gestures of its own (a message row's double tap and long press): the picture's tap and long press
+    /// take priority, so the row never also fires (#992; Android's picture owns its pointer input).
+    func pictureActions(tap: @escaping () -> Void, longPress: @escaping () -> Void) -> some View {
+        contentShape(Circle())
+            .highPriorityGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in Haptics.longPress(); longPress() })
+            .highPriorityGesture(TapGesture().onEnded { Haptics.tap(); tap() }) // lint-ok: the picture is the control, its own tap
     }
 }
 
