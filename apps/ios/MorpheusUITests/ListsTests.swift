@@ -47,10 +47,14 @@ extension ListsTests {
         signIn()
         showDirectMessages()
         app.buttons["account-menu"].tap()
-        let signOut = app.buttons["Sign out"]
-        XCTAssertTrue(signOut.waitForExistence(timeout: 10), "the Sign out item in the account menu")
+        let signOut = app.buttons["sign-out"]
+        XCTAssertTrue(signOut.waitForExistence(timeout: 10), "the Sign out row on the Settings page")
         settle(signOut)
         signOut.tap()
+        // The core's question first: the first alert button is the confirm.
+        let confirm = app.alerts.buttons.element(boundBy: 0)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 20), "the sign-out question")
+        confirm.tap()
         XCTAssertTrue(app.textFields["sign-in-username"].waitForExistence(timeout: 30), "back at sign-in")
     }
 }

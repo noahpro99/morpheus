@@ -4,19 +4,48 @@ import SwiftUI
 /// phone page order, the profile row last.
 struct SettingsRoot: View {
     @Environment(AppModel.self) private var model
+    @State private var searching = false
+    @State private var accounts = false
+    @State private var asking: SignOutAsk?
 
     var body: some View {
+        ZStack {
+            VStack(spacing: 0) {
+                list
+                searchBar
+            }
+            if searching {
+                Palette(close: { searching = false }, choose: { hit in
+                    searching = false
+                    if !hit.page.isEmpty { model.nav.push(.settingsPage(hit.page)) }
+                }, settings: true)
+                .swipePage(back: { searching = false })
+                .zIndex(1)
+            }
+        }
+        .animation(Motion.slide, value: searching)
+        .background(model.theme.surface)
+        .sheet(isPresented: $accounts) { AccountSwitcherSheet() }
+        .alert(asking?.title ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { ask in
+            Button(ask.confirm, role: .destructive) { Task { await model.signOut() } }
+            Button("Cancel", role: .cancel) {}
+        } message: { ask in
+            Text([ask.body, ask.warning, ask.next].compactMap { $0 }.joined(separator: "\n\n"))
+        }
+        .accessibilityIdentifier("settings")
+    }
+
+    private var list: some View {
         List {
+            // Top to bottom, as Android's: Sign out in a group of its own, far from the hand; the pages (the first the lowest); then your
+            // profile and Switch account just above the search bar.
             Section {
-                Button(role: .destructive) {
-                    Task { await model.signOut() }
-                } label: {
+                Button(role: .destructive) { Task { await askSignOut() } } label: {
                     Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
                 .accessibilityIdentifier("sign-out")
             }
             .listRowBackground(model.theme.raised)
-            AccountsSection()
             Section {
                 // Bottom-first: the core lists the pages from the lowest row up, so the list is drawn reversed.
                 ForEach(Array(settingsGroups().filter { $0.key != "Account" }.reversed()), id: \.key) { group in
@@ -28,14 +57,36 @@ struct SettingsRoot: View {
             Section {
                 pageRow("Account") { profile }
                     .accessibilityIdentifier("settings-profile")
+                Button { Haptics.tap(); accounts = true } label: { Label("Switch account", systemImage: "person.2") }
+                    .accessibilityIdentifier("account-switch")
             }
             .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .background(model.theme.surface)
         .defaultScrollAnchor(.bottom)
-        .accessibilityIdentifier("settings")
+    }
+
+    /// The settings search: a pill at the foot that opens the palette limited to settings, as Android's bar does.
+    private var searchBar: some View {
+        Button { Haptics.tap(); searching = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                Text("Search settings").foregroundStyle(model.theme.muted)
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 16).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .glass(in: Capsule(), interactive: true)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .accessibilityIdentifier("settings-search")
+    }
+
+    private func askSignOut() async {
+        let status = try? await model.morpheus.securityStatus()
+        let others = max(0, ((try? await model.morpheus.savedAccounts())?.count ?? 1) - 1)
+        asking = signOutAsk(recovery: status?.recovery ?? .unknown, otherDevices: status?.otherDevices ?? 0, otherAccounts: UInt32(others))
     }
 
     private func pageRow<Label: View>(_ key: String, @ViewBuilder label: () -> Label) -> some View {

@@ -6,6 +6,8 @@ struct Palette: View {
     @Environment(AppModel.self) private var model
     let close: () -> Void
     let choose: (SwitcherHit) -> Void
+    /// Limited to the settings (the Settings page's own search, as Android's `QuickFind(settings = true)`).
+    var settings = false
     @State private var query = ""
     @State private var hits: [SwitcherHit] = []
     @FocusState private var focused: Bool
@@ -39,7 +41,7 @@ struct Palette: View {
             } empty: { "" }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).padding(.leading, 16).accessibilityHidden(true)
-                TextField("Search everything", text: $query)
+                TextField(settings ? "Search settings" : "Search everything", text: $query)
                     .focused($focused)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -54,7 +56,9 @@ struct Palette: View {
         .background(model.theme.background)
         .accessibilityIdentifier("switcher")
         .task { try? await Task.sleep(for: .milliseconds(50)); focused = true }
-        .task(id: query) { hits = model.morpheus.switcherSearch(query: query, recent: [], current: nil, light: !model.dark) }
+        .task(id: query) {
+            hits = settings ? switcherSearchSettings(query: query) : model.morpheus.switcherSearch(query: query, recent: [], current: nil, light: !model.dark)
+        }
         .onDisappear { focused = false }
     }
 
