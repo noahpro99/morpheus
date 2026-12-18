@@ -120,34 +120,33 @@ private struct FolderIcon: View {
     }
 }
 
+/// A server (or favourites, or a network) on the rail, as Android draws it (SignedIn.kt): a 48 pt rounded square, the selected one filled with the
+/// accent on glass with its glyph in the filled variant and tinted for contrast, and a 4 pt mark at the rail's outer edge: 40 pt tall for the
+/// selected, 8 pt for news, none otherwise, in the error colour for mentions. The mark grows on a spring.
 private struct RailIcon: View {
     @Environment(AppModel.self) private var model
     let scope: ScopeItem
     let selected: Bool
     let action: () -> Void
 
+    private var markHeight: CGFloat { selected ? 40 : scope.hasUnread ? 8 : 0 }
+    private var markColour: Color { !selected && scope.highlights > 0 ? model.theme.danger : Color(rgb: 0xFFFFFF) }
+
     var body: some View {
-        Button(action: action) {
-            Group {
-                switch scope.kind {
-                case .favorites:
-                    Image(systemName: "star.fill").font(.title3)
+        Button {
+            guard !model.nav.swiping else { return }
+            action()
+        } label: {
+            tile
+                .frame(width: Rail.width, height: Rail.icon + 8)
+                .overlay(alignment: .trailing) {
+                    UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 4, style: .continuous)
+                        .fill(markColour)
+                        .frame(width: 4, height: markHeight)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: markHeight)
                         .accessibilityHidden(true)
-                        .frame(width: Rail.icon, height: Rail.icon)
-                        .foregroundStyle(model.theme.onAccentSolid)
-                        .background(model.theme.accentSolid, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                default:
-                    Avatar(name: scope.title, media: scope.avatar, size: Rail.icon, corner: 14)
                 }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(model.theme.accent, lineWidth: selected ? 3 : 0)
-                    .padding(-4)
-            }
-            .overlay(alignment: .topTrailing) { mark.offset(x: 8, y: -6) }
-            .frame(width: Rail.width, height: Rail.icon + 8)
-            .contentShape(Rectangle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(scope.title)
@@ -156,18 +155,40 @@ private struct RailIcon: View {
         .accessibilityIdentifier("server-\(scope.title)")
     }
 
-    @ViewBuilder private var mark: some View {
-        if scope.highlights > 0 {
-            Text(scope.highlights > 99 ? "99+" : "\(scope.highlights)")
-                .font(.caption2.bold())
-                .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                .foregroundStyle(model.theme.onDanger)
-                .background(model.theme.danger, in: Capsule())
-                .overlay(Capsule().strokeBorder(model.theme.background, lineWidth: 2))
-        } else if scope.hasUnread {
-            Circle().fill(model.theme.accent).frame(width: 12, height: 12)
-                .overlay(Circle().strokeBorder(model.theme.background, lineWidth: 2))
+    @ViewBuilder private var tile: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        ZStack {
+            if selected {
+                Color.clear.glass(in: shape, tint: model.theme.accentSolid)
+            } else {
+                shape.fill(model.theme.raised)
+            }
+            switch scope.kind {
+            case .server:
+                Avatar(name: scope.title, media: scope.avatar, size: Rail.icon, corner: 16)
+            case .favorites:
+                glyph(selected ? "star.fill" : "star")
+            case .network:
+                glyph(selected ? "link.circle.fill" : "link")
+            default:
+                glyph(selected ? "number.square.fill" : "number")
+            }
         }
+        .frame(width: Rail.icon, height: Rail.icon)
+        .clipShape(shape)
+        .overlay(alignment: .bottomTrailing) {
+            if scope.kind == .dms, scope.unreadCount > 0 {
+                Text(scope.unreadCount > 99 ? "99+" : "\(scope.unreadCount)").font(.caption2.bold())
+                    .padding(.horizontal, 5).frame(minWidth: 16, minHeight: 16)
+                    .foregroundStyle(model.theme.onDanger).background(model.theme.danger, in: Capsule())
+            }
+        }
+    }
+
+    private func glyph(_ name: String) -> some View {
+        Image(systemName: name).font(.title3)
+            .foregroundStyle(selected ? model.theme.onAccentSolid : model.theme.text)
+            .accessibilityHidden(true)
     }
 
     private var markLabel: String {

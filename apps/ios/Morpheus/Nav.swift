@@ -22,6 +22,14 @@ final class Navigator {
     var calling: CallTarget?
     /// How many pages are open over a page of the stack (Info over a chat): the stack's own pages leave the drag to the one on top.
     var overlays = 0
+    /// A sideways swipe is in progress, or ended a moment ago: a row's tap that comes with its release is not a tap (Android cancels the tap once the
+    /// swipe claims the drag).
+    var swiping = false
+
+    func swipeBegan() { swiping = true }
+    func swipeEnded() {
+        Task { try? await Task.sleep(for: .milliseconds(300)); swiping = false }
+    }
 
     func push(_ route: Route) {
         withAnimation(Motion.slide) { stack.append(route) }
@@ -115,12 +123,14 @@ struct SwipePage<Content: View>: View {
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragging = true
                     totals.start(from: offset)
+                    model.nav.swipeBegan()
                 }
                 offset = totals.move(to: value.translation.width)
             }
             .onEnded { value in
                 guard dragging else { return }
                 dragging = false
+                model.nav.swipeEnded()
                 let velocity = abs(value.velocity.width)
                 if totals.commits(velocity: value.velocity.width, width: width) {
                     Haptics.commit()

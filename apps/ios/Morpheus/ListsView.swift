@@ -79,6 +79,7 @@ struct ListsView: View {
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragStart = place
                     totals.start()
+                    model.nav.swipeBegan()
                     // At the end of a list the swipe may mean the last chat opened there (Android's `list_swipe`): it peeks and follows the finger.
                     peek = lastChat(fingerLeft: value.translation.width < 0)
                     if let peek { peekOffset = peek.fromTrailing ? width : -width }
@@ -96,6 +97,7 @@ struct ListsView: View {
             .onEnded { value in
                 guard let start = dragStart else { return }
                 dragStart = nil
+                model.nav.swipeEnded()
                 let goes = totals.commits(velocity: value.velocity.width, width: width)
                 let velocity = abs(value.velocity.width)
                 if let chat = peek {
@@ -313,7 +315,7 @@ struct ChannelsPane: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 ForEach(section.rooms.reversed(), id: \.id) { room in
-                    RoomRow(room: room)
+                    RoomRow(room: room, foot: room.id == scope?.sections.first?.rooms.first?.id)
                 }
             }
         } empty: {
@@ -385,21 +387,38 @@ extension EnvironmentValues {
 }
 
 struct RoomRow: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.startCall) private var startCall
     @Environment(\.showRoomMenu) private var showRoomMenu
     @Environment(\.openRoute) private var openRoute
     let room: RoomItem
+    /// The lowest row of a list with the rail beside it: its selected highlight has the rounded corner that joins the rail (Android's `rowFootShape`).
+    var foot = false
+
+    private var selected: Bool { model.lastOpenedRoom == room.id }
 
     var body: some View {
         Button {
+            // A tap that comes with the release of a swipe is not a tap.
+            guard !model.nav.swiping else { return }
             Haptics.tap()
             // A voice channel joins its call (its chat is the button at its end); anything else opens the chat.
             if room.isVoice { startCall(CallTarget(id: room.id, name: room.name)) } else { openRoute(.room(id: room.id, name: room.name)) }
         } label: { RoomRowContent(room: room) }
             .buttonStyle(.plain)
+            .background {
+                if selected {
+                    // The room you are in, on glass tinted lightly with the accent; the foot row's corner on the rail's side is rounded.
+                    Color.clear.glass(in: UnevenRoundedRectangle(bottomTrailingRadius: foot ? 16 : 0, style: .continuous), tint: model.theme.accent.opacity(0.25))
+                }
+            }
             .overlay(alignment: .trailing) {
                 if room.isVoice {
-                    Button { Haptics.tap(); openRoute(.room(id: room.id, name: room.name)) } label: {
+                    Button {
+                        guard !model.nav.swiping else { return }
+                        Haptics.tap()
+                        openRoute(.room(id: room.id, name: room.name))
+                    } label: {
                         Image(systemName: "bubble.left").frame(width: 44, height: 44).contentShape(Rectangle())
                             .accessibilityHidden(true)
                     }
@@ -408,9 +427,11 @@ struct RoomRow: View {
                 }
             }
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                guard !model.nav.swiping else { return }
                 Haptics.longPress()
                 showRoomMenu(CallTarget(id: room.id, name: room.name))
             })
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("room-\(room.name)")
     }
 }

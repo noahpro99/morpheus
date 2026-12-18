@@ -40,6 +40,35 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30), "the last chat came back")
     }
 
+    func testSwipeThatStartsOnARowDoesNotOpenIt() throws {
+        signIn()
+        let general = app.buttons["room-general"].firstMatch
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))
+        app.buttons["server-Test Server"].tap()
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        settle(general)
+        general.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)))
+        XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 20), "the swipe moved to the DMs")
+        XCTAssertFalse(app.textFields["composer"].exists, "the row under the finger was not opened")
+    }
+
+    func testTheRoomYouAreInIsHighlightedOnTheList() throws {
+        signIn()
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))
+        app.buttons["server-Test Server"].tap()
+        let general = app.buttons["room-general"].firstMatch
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        XCTAssertFalse(general.isSelected)
+        settle(general)
+        general.tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        settle(app.textFields["composer"])
+        goBack()
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        XCTAssertTrue(general.isSelected, "the last opened room is drawn selected")
+    }
+
     func testLongPressingAServerOpensItsMenu() throws {
         signIn()
         let server = app.buttons["server-Test Server"]
