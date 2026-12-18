@@ -32,6 +32,12 @@ pub enum ScreenIcon {
     Refresh,
     Rocket,
     Settings,
+    Phone,
+    Search,
+    Pin,
+    Info,
+    Lock,
+    LockOpen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -128,6 +134,12 @@ fn icon(icon: screens::Icon) -> ScreenIcon {
         I::Refresh => ScreenIcon::Refresh,
         I::Rocket => ScreenIcon::Rocket,
         I::Settings => ScreenIcon::Settings,
+        I::Phone => ScreenIcon::Phone,
+        I::Search => ScreenIcon::Search,
+        I::Pin => ScreenIcon::Pin,
+        I::Info => ScreenIcon::Info,
+        I::Lock => ScreenIcon::Lock,
+        I::LockOpen => ScreenIcon::LockOpen,
     }
 }
 
@@ -193,6 +205,12 @@ fn def(screen: screens::Screen) -> ScreenDef {
 #[uniffi::export]
 pub fn screen_settings_home(update_available: bool) -> ScreenDef {
     def(screens::settings_home(update_available))
+}
+
+/// The chips under the composer: Call, Search, Pins and Info (the Info chip carries the room's lock).
+#[uniffi::export]
+pub fn screen_chat_chips(encrypted: bool) -> ScreenDef {
+    def(screens::chat_chips(encrypted))
 }
 
 /// The tuned layout tokens.

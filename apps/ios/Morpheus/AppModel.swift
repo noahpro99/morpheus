@@ -24,6 +24,10 @@ final class AppModel {
     }
     /// The room opened last: its row is drawn selected on the lists (Android's "Last opened").
     var lastOpenedRoom: String?
+    /// The chats opened last on each list, as the core keeps the record (what a swipe at the end of a list reopens and what each list marks).
+    var lastChats = UserDefaults.standard.string(forKey: "last-chats") ?? "" {
+        didSet { UserDefaults.standard.set(lastChats, forKey: "last-chats") }
+    }
     /// Signing in another account beside this one (the sign-in screen over the lists).
     var addingAccount = false
     let defaultHomeserver: String
@@ -276,12 +280,6 @@ extension AppModel {
 }
 
 extension AppModel {
-    /// The chats opened last on each list, as the core keeps the record (what a swipe at the end of a list reopens, Android's `_lastChats`).
-    var lastChats: String {
-        get { UserDefaults.standard.string(forKey: "last-chats") ?? "" }
-        set { UserDefaults.standard.set(newValue, forKey: "last-chats") }
-    }
-
     /// A room was opened: it is the last chat of its list.
     func noteOpened(room id: String) {
         let scopes = sidebar?.scopes ?? []

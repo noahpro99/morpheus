@@ -53,6 +53,14 @@ struct ListsView: View {
             MenuSheet(title: target.name) { try await model.morpheus.serverMenuRows(spaceId: target.id) }
         }
         .sheet(isPresented: $accounts) { AccountSwitcherSheet() }
+        .onChange(of: model.nav.stack.isEmpty && !palette) { _, enabled in
+            // The pager went off in the middle of a drag (a page opened): the drag is over; the panes and a peek settle, never stay half way.
+            guard !enabled, dragStart != nil else { return }
+            dragStart = nil
+            model.nav.swipeEnded()
+            peek = nil
+            slide.settle(to: slide.value < 0.5 ? 0 : 1)
+        }
         .task(id: peekKey) { await idlePeek() }
         .onAppear { if model.onboardingDue { model.nav.push(.onboarding) } }
     }
@@ -196,6 +204,12 @@ struct ListsView: View {
         return currentServer.map { "Search \($0.title)" } ?? "Search"
     }
 
+    /// The DM a swipe right on the DMs would open: the last one opened, or with no history the bottom one (the core's `list_swipe`, Android's highlight).
+    private var dmHighlight: String? {
+        if case let .open(room) = listSwipe(kept: model.lastChats, list: .dms, fingerLeft: false, server: nil) { return room }
+        return nil
+    }
+
     private var currentServer: ScopeItem? {
         model.railScopes.first { $0.key == selectedServer } ?? model.railScopes.first
     }
@@ -205,7 +219,7 @@ struct ListsView: View {
             // The first room is the lowest.
             InviteRows(direct: true)
             ForEach(model.directMessages.reversed(), id: \.id) { room in
-                RoomRow(room: room)
+                RoomRow(room: room, highlighted: room.id == dmHighlight)
             }
         } empty: {
             "No direct messages yet"
@@ -216,7 +230,7 @@ struct ListsView: View {
     /// The channels of the selected server, with the rail of servers at the trailing edge.
     private var serversPage: some View {
         HStack(spacing: 0) {
-            ChannelsPane(scope: currentServer)
+            ChannelsPane(scope: currentServer, highlighted: currentServer.flatMap { lastChatInServer(kept: model.lastChats, server: $0.key) })
             Rail(selected: currentServer?.key, select: { selectedServer = $0 }, menu: { serverMenu = CallTarget(id: String($0.key.dropFirst("space:".count)), name: $0.title) })
         }
         .accessibilityHidden(place < 0.5)
@@ -302,6 +316,8 @@ struct MeButton: View {
 struct ChannelsPane: View {
     @Environment(AppModel.self) private var model
     let scope: ScopeItem?
+    /// The last channel opened in this server: it keeps its own, so each server shows its own.
+    var highlighted: String?
 
     var body: some View {
         BottomList {
@@ -313,7 +329,7 @@ struct ChannelsPane: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 ForEach(section.rooms.reversed(), id: \.id) { room in
-                    RoomRow(room: room)
+                    RoomRow(room: room, highlighted: room.id == highlighted)
                 }
             }
         } empty: {
@@ -395,7 +411,10 @@ struct RoomRow: View {
     let room: RoomItem
     @State private var warmed = false
 
-    private var selected: Bool { model.lastOpenedRoom == room.id }
+    /// The room this list marks (Android's #509, #688: one per list, independently): the last channel opened in the server on Servers, the DM a swipe
+    /// right would reopen on the DMs, both from the core's `last_chats` record.
+    var highlighted = false
+    private var selected: Bool { highlighted }
 
     var body: some View {
         Button {

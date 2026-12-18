@@ -53,6 +53,31 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertFalse(app.textFields["composer"].exists, "the row under the finger was not opened")
     }
 
+    func testEachListMarksItsOwnLastChat() throws {
+        signIn()
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))
+        app.buttons["server-Test Server"].tap()
+        let general = app.buttons["room-general"].firstMatch
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        settle(general)
+        general.tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        settle(app.textFields["composer"])
+        goBack()
+        showDirectMessages()
+        let bob = app.buttons["room-bob"]
+        settle(bob)
+        bob.tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        settle(app.textFields["composer"])
+        goBack()
+        XCTAssertTrue(bob.waitForExistence(timeout: 20))
+        XCTAssertTrue(bob.isSelected, "the DM stays marked on the DMs")
+        app.swipeLeft()
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        XCTAssertTrue(general.isSelected, "the channel stays marked on Servers, independently")
+    }
+
     func testTheRoomYouAreInIsHighlightedOnTheList() throws {
         signIn()
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))

@@ -36,16 +36,16 @@ final class Navigator {
     var overlays = 0
     /// A sideways swipe is in progress, or ended a moment ago: a row's tap that comes with its release is not a tap (Android cancels the tap once the
     /// swipe claims the drag). It never blocks another drag.
-    var swiping = false
+    /// (A time, not a flag: a drag the system cancels without a lift can never leave it stuck.)
+    @ObservationIgnored private var swipingUntil = Date.distantPast
+    var swiping: Bool { Date() < swipingUntil }
 
     /// The pages in the stack: the ones a swipe has taken are already gone from it.
     var stack: [Route] { entries.filter { !$0.leaving }.map(\.route) }
     var topId: UUID? { entries.last { !$0.leaving }?.id }
 
-    func swipeBegan() { swiping = true }
-    func swipeEnded() {
-        Task { try? await Task.sleep(for: .milliseconds(300)); swiping = false }
-    }
+    func swipeBegan() { swipingUntil = Date().addingTimeInterval(5) }
+    func swipeEnded() { swipingUntil = Date().addingTimeInterval(0.3) }
 
     func push(_ route: Route) {
         withAnimation(Motion.slide) { entries.append(PageEntry(route: route)) }
@@ -162,7 +162,13 @@ struct SwipePage<Content: View>: View {
                 .frame(width: width, height: proxy.size.height)
                 .background(model.theme.surface)
                 .visualEffect { view, _ in view.offset(x: slide.value) }
+                // A page that is sliding off no longer takes touches: they go to what is under it.
+                .allowsHitTesting(!leaving)
                 .simultaneousGesture(drag(width: width), isEnabled: active && !leaving)
+        }
+        .onChange(of: active) { _, now in
+            // Disabled in the middle of a drag (another page took the top): the drag is over, whatever the system says.
+            if !now, dragging { dragging = false; model.nav.swipeEnded(); slide.settle(to: 0) }
         }
         .transition(.move(edge: edge))
         .onAppear {

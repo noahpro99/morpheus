@@ -38,9 +38,12 @@ final class Springy {
 
     /// Settle to `target`, carrying `velocity` (or, when 0, the speed it has now).
     func settle(to target: CGFloat, velocity: CGFloat? = nil, completion: (() -> Void)? = nil) {
-        let carried = velocity ?? speed
+        var carried = velocity ?? speed
         stop()
         from = value
+        // A critically damped spring overshoots when it starts toward its target faster than it can slow down: the speed is held below that.
+        let d = value - target
+        if d != 0, (carried + omega * d) * d < 0 { carried = -omega * d }
         velocity0 = carried
         self.target = target
         started = CACurrentMediaTime()

@@ -39,6 +39,12 @@ pub enum Icon {
     Refresh,
     Rocket,
     Settings,
+    Phone,
+    Search,
+    Pin,
+    Info,
+    Lock,
+    LockOpen,
 }
 
 /// The haptic an interaction plays (Android's `Haptics`, #485).
@@ -174,6 +180,30 @@ pub fn settings_home(update_available: bool) -> Screen {
     Screen { id: "settings".into(), surface: Surface::Page, edge: Edge::Trailing, bottom_first: true, pull_room: true, sections }
 }
 
+/// The chips under the composer (RoomScreen.kt `ChatActions`, #502, #870, #888): Call, Search, Pins and Info, left to right. The Info chip's icon is the
+/// room's lock, closed when it is end-to-end encrypted and open when it is not (#966); the core decides it, both apps draw it. A panel, not
+/// bottom-first: the row reads left to right.
+pub fn chat_chips(encrypted: bool) -> Screen {
+    let chip = |id: &str, label: &str, icon: Icon, screen: &str| item(id, label, Some(icon), ItemKind::Action, Action::Command(screen.to_owned()));
+    Screen {
+        id: "chat-actions".into(),
+        surface: Surface::Panel,
+        edge: Edge::Trailing,
+        bottom_first: false,
+        pull_room: false,
+        sections: vec![Section {
+            id: "chat-actions".into(),
+            title: None,
+            items: vec![
+                chip("call-button", "Call", Icon::Phone, "call"),
+                chip("search-button", "Search", Icon::Search, "search"),
+                chip("pinned-button", "Pins", Icon::Pin, "pins"),
+                chip("room-info-button", "Info", if encrypted { Icon::Lock } else { Icon::LockOpen }, "info"),
+            ],
+        }],
+    }
+}
+
 /// The tuned layout tokens the apps share (dp on Android, pt on iOS), in one table so a value tuned once is the same everywhere.
 pub struct Tokens;
 
@@ -243,6 +273,16 @@ mod tests {
         assert_eq!(sign_out.kind, ItemKind::Destructive);
         assert_eq!(sign_out.action, Action::ConfirmCommand("sign-out".into()));
         assert!(home.sections.iter().flat_map(|s| &s.items).all(|i| i.haptic == Haptic::Tap));
+    }
+
+    #[test]
+    fn the_chat_chips_are_call_search_pins_info_with_the_rooms_lock_on_info() {
+        let chips = chat_chips(true);
+        let ids: Vec<&str> = chips.sections[0].items.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(ids, ["call-button", "search-button", "pinned-button", "room-info-button"]);
+        assert_eq!(chips.sections[0].items[3].icon, Some(Icon::Lock));
+        assert_eq!(chat_chips(false).sections[0].items[3].icon, Some(Icon::LockOpen));
+        assert_eq!(chips.surface, Surface::Panel);
     }
 
     #[test]

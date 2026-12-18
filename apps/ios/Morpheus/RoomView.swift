@@ -193,6 +193,7 @@ struct RoomView: View {
     @State private var profileOf: MessageItem?
     @State private var memberMenuOf: MessageItem?
     @State private var composerHeight: CGFloat = 60
+    @State private var chipsWidth: CGFloat = UIScreen.main.bounds.width - 24
     @Environment(\.openRoute) private var openRoute
     @Environment(\.startCall) private var startCall
     @FocusState private var composing: Bool
@@ -430,7 +431,7 @@ struct RoomView: View {
                 }
                 .accessibilityLabel("Attach")
                 .accessibilityIdentifier("attach")
-                TextField(title, text: $draft, axis: .vertical)
+                TextField("", text: $draft, prompt: placeholder, axis: .vertical)
                     .lineLimit(1...5)
                     .focused($composing)
                     .onChange(of: draft) { _, now in
@@ -462,7 +463,12 @@ struct RoomView: View {
             .padding(4)
             .glass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             if showEmoji { EmojiPanel { draft += $0 }.transition(.move(edge: .bottom)) }
-            if !composing, thread == nil { chips.transition(.move(edge: .bottom).combined(with: .opacity)) }
+            // They slide up and expand in (Medium2, emphasized decelerate), and out (Short4, emphasized accelerate), as Android's do.
+            if !composing, thread == nil {
+                chips.transition(.asymmetric(
+                    insertion: .move(edge: .bottom).combined(with: .opacity).animation(.timingCurve(0.05, 0.7, 0.1, 1, duration: 0.3)),
+                    removal: .move(edge: .bottom).combined(with: .opacity).animation(.timingCurve(0.3, 0, 0.8, 0.15, duration: 0.2))))
+            }
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
@@ -478,6 +484,11 @@ struct RoomView: View {
 
     /// A draft is kept for each room (and thread) until it is sent, by the core (the desktop's drafts file).
     private var draftKey: String { "draft-\(roomId)-\(thread ?? "")" }
+
+    /// The composer's placeholder: the room's name, then its lock, closed when it is encrypted and open when it is not (Android's `ChatLabel`, #966).
+    private var placeholder: Text {
+        Text(title + " ") + Text(Image(systemName: roomIsEncrypted ? "lock.fill" : "lock.open")) // accessibilityHidden by being part of the placeholder text
+    }
 
     private var hasUnread: Bool { room.rows.contains { if case .new = $0 { true } else { false } } }
 
@@ -997,34 +1008,96 @@ struct MediaThumb: View {
 }
 
 extension RoomView {
-    /// Call, Search, Pins and Info under the composer (Android's `ChatActions`): four equal chips 8 pt apart, each as high as a touch target,
-    /// on glass. They slide away while the keyboard is up.
+    /// Call, Search, Pins and Info under the composer (Android's `ChatActions`, #502, #870, #888), from the core's definition (`screen_chat_chips`, the
+    /// Info chip carries the room's lock, #966): four chips of equal width filling the row exactly as wide as the composer pill, 8 pt apart, 48 pt
+    /// tall, each icon and label centred together, on glass. Only when an equal share cannot hold the widest label do they take their words' width and
+    /// the row scrolls sideways, so no label is ever cut.
     var chips: some View {
-        HStack(spacing: 8) {
-            chip("phone", "Call", "call-button") { startCall(CallTarget(id: roomId, name: title)) }
-            chip("magnifyingglass", "Search", "search-button") { sheet = .search }
-            chip("pin", "Pins", "pinned-button") { sheet = .pins }
-            chip("info.circle", "Info", "room-info-button") { sheet = .info }
+        let definition = screenChatChips(encrypted: roomIsEncrypted)
+        return ScrollView(.horizontal) {
+            EqualChips(available: chipsWidth) {
+                ForEach(definition.sections[0].items, id: \.id) { item in chip(item) }
+            }
         }
-        .padding(.horizontal, 8)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsWidth = $0 }
         .accessibilityIdentifier("chat-actions")
     }
 
-    private func chip(_ symbol: String, _ label: String, _ id: String, action: @escaping () -> Void) -> some View {
+    private func chip(_ item: ScreenItem) -> some View {
         Button {
             Haptics.tap()
             composing = false
-            action()
+            switch item.id {
+            case "call-button": startCall(CallTarget(id: roomId, name: title))
+            case "search-button": sheet = .search
+            case "pinned-button": sheet = .pins
+            default: sheet = .info
+            }
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: symbol).font(.body).accessibilityHidden(true)
-                Text(label).font(.subheadline.weight(.medium)).lineLimit(1)
+                Image(systemName: Self.symbol(item.icon)).font(.body).accessibilityHidden(true)
+                Text(item.label).font(.subheadline.weight(.medium)).lineLimit(1)
             }
+            .padding(.horizontal, 8)
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Capsule())
         }
         .glass(in: Capsule(), interactive: true)
-        .accessibilityIdentifier(id)
+        .accessibilityIdentifier(item.id)
+    }
+
+    /// The core's semantic icon as an SF Symbol.
+    static func symbol(_ icon: ScreenIcon?) -> String {
+        switch icon {
+        case .phone: "phone"
+        case .search: "magnifyingglass"
+        case .pin: "pin"
+        case .lock: "lock"
+        case .lockOpen: "lock.open"
+        case .info: "info.circle"
+        default: "circle"
+        }
+    }
+
+    /// Whether the room is end-to-end encrypted (its row says so).
+    var roomIsEncrypted: Bool {
+        (model.sidebar?.scopes ?? []).flatMap { $0.sections.flatMap(\.rooms) }.first { $0.id == roomId }?.isEncrypted ?? false
+    }
+}
+
+/// Android's chip row layout (`ChatActions`): the chips are equal in width and fill the row, `gap` apart, the leftover points going to the first
+/// chips so the row ends exactly at its edge; only when an equal share cannot hold the widest chip are they as wide as their own content, and the
+/// row is wider than its space (the caller scrolls it).
+struct EqualChips: Layout {
+    var available: CGFloat
+    var gap: CGFloat = 8
+    var height: CGFloat = 48
+
+    private func widths(_ subviews: Subviews) -> [CGFloat] {
+        let count = CGFloat(subviews.count)
+        guard count > 0 else { return [] }
+        let natural = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let share = ((available - gap * (count - 1)) / count).rounded(.down)
+        if (natural.max() ?? 0) <= share {
+            let extra = Int(available - gap * (count - 1) - share * count)
+            return natural.indices.map { share + ($0 < extra ? 1 : 0) }
+        }
+        return natural
+    }
+
+    func sizeThatFits(proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let w = widths(subviews)
+        return CGSize(width: w.reduce(0, +) + gap * CGFloat(max(0, w.count - 1)), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths(subviews)) {
+            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: height))
+            x += width + gap
+        }
     }
 }
 
