@@ -2202,7 +2202,7 @@ fn the_search_pins_and_info_pages_are_material_3_on_the_shared_blocks() {
     bars(&pins, "PinnedPage");
     hand_made(&pins, "PinnedPage");
     assert!(!pins.contains("PageFrame("), "the pins page has no title bar, so it is not PageFrame (#891): {pins}");
-    for needed in ["ScreenScaffold(\"page-pinned\"", "BottomFirstList(", "\"pinned-list\"", "SettingsGroup(", "SettingsInfoRow(", "EmptyState(", "\"pinned-empty\"", "SkeletonRows(", "\"unpin-", "\"pinned-when\"", "PinnedThumb("] {
+    for needed in ["ScreenScaffold(\"page-pinned\"", "BottomFirstList(", "\"pinned-list\"", "rememberScreen(\"pins\"", "CoreGroup(", "SettingsInfoRow(", "EmptyState(", "SkeletonRows(", "\"unpin-", "\"pinned-when\"", "PinnedThumb("] {
         assert!(pins.contains(needed), "the pins page uses the shared Material 3 parts (#891): missing {needed}");
     }
 
@@ -2217,20 +2217,15 @@ fn the_search_pins_and_info_pages_are_material_3_on_the_shared_blocks() {
     for needed in [
         "ScreenScaffold(\"room-info-screen\", {})",
         "BottomFirstList(", "\"room-info-list\"",
-        "SettingsGroup(t(\"Members\"), \"info-members\")",
-        "SettingsGroup(t(\"Notifications\"), \"info-notify\")",
-        "SettingsGroup(t(\"Privacy & encryption\"), \"info-privacy\")",
-        "SettingsGroup(t(\"Files\"), \"info-files\")",
-        "ChoiceRow(", "ListRow(", "SettingsInfoRow(",
+        "rememberScreen(\"room-info\"", "for (section in def.sections)", "CoreGroup(def.part(\"info-members\"))",
+        "ChoiceRow(", "CoreRow(", "SettingsInfoRow(",
         "SkeletonRows(", "SettingsGroup(section.first, \"info-members-$at\")", "\"member-role-", "\"info-name\"", "\"info-lock\"", "\"leave-room\"",
     ] {
         assert!(body.contains(needed), "the info page uses the shared Material 3 parts (#891): missing {needed}");
     }
-    let at = |what: &str| body.find(what).unwrap_or_else(|| panic!("the info page has {what}: {body}"));
-    // A reversed list is drawn from its bottom: the first item in the source is the lowest on screen.
-    assert!(at("\"info-header\"") < at("\"leave-room\"") && at("\"leave-room\"") < at("\"info-files\"") && at("\"info-files\"") < at("\"info-privacy\"") && at("\"info-privacy\"") < at("\"info-notify\"") && at("\"info-notify\"") < at("\"info-members-$at\""), "the info page, from the bottom up: header, Leave, files, privacy, notifications, then the people at the top (#951)");
-    let leave = &body[at("\"leave-room\"")..];
-    assert!(leave.contains("danger = true"), "Leave reads as the error action (#891): {leave}");
+    // The sections and their order (header, Leave, files, privacy, notifications, then the people at the top, #951) and Leave being the destructive
+    // row are the core's definition (#963), held by the unit tests of `screens.rs`; a reversed list draws the core's first section lowest.
+    assert!(!body.contains("asReversed"), "the reversed list takes the core's bottom-up order as it is: {body}");
 }
 /// A settings row's press ripple follows its rounded corners (2026-12-13: a toggle's flash had square corners): in a row's modifier
 /// chain the shape (`.settingsRow()`, which clips to the row's corners) comes before the click (`toggleable`, `selectable`,

@@ -59,6 +59,9 @@ pub enum ScreenIcon {
     Verified,
     Person,
     Devices,
+    Folder,
+    NoEncryption,
+    PinOff,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -103,6 +106,8 @@ pub struct ScreenItem {
     pub haptic: ScreenHaptic,
     /// Translated.
     pub supporting: Option<String>,
+    /// Translated: the label a destructive row takes after its first tap.
+    pub confirm: Option<String>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
@@ -192,6 +197,9 @@ fn icon(icon: screens::Icon) -> ScreenIcon {
         I::Verified => ScreenIcon::Verified,
         I::Person => ScreenIcon::Person,
         I::Devices => ScreenIcon::Devices,
+        I::Folder => ScreenIcon::Folder,
+        I::NoEncryption => ScreenIcon::NoEncryption,
+        I::PinOff => ScreenIcon::PinOff,
     }
 }
 
@@ -225,6 +233,7 @@ fn def(screen: screens::Screen) -> ScreenDef {
                         label: if item.label.is_empty() { String::new() } else { i18n::t(&item.label) },
                         icon: item.icon.map(icon),
                         supporting: item.supporting.as_deref().map(i18n::t),
+                        confirm: item.confirm.as_deref().map(i18n::t),
                         kind: match item.kind {
                             screens::ItemKind::Navigation => ScreenItemKind::Navigation,
                             screens::ItemKind::Toggle => ScreenItemKind::Toggle,
