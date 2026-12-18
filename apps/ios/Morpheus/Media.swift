@@ -38,14 +38,17 @@ struct PictureViewer: View {
                     .simultaneousGesture(DragGesture().onChanged { value in
                         offset = value.translation
                     }.onEnded { value in
-                        if scale <= 1.01, value.translation.height > 120 { dismiss() }
-                        else { withAnimation(.snappy) { offset = scale > 1.01 ? offset : .zero } }
+                        if scale <= 1.01, value.translation.height > 120 {
+                            dismiss()
+                        } else {
+                            withAnimation(.snappy) { offset = scale > 1.01 ? offset : .zero }
+                        }
                     })
                     .onTapGesture(count: 2) {
                         withAnimation(.snappy) { scale = scale > 1.01 ? 1 : 2.5; settled = scale; offset = .zero }
                     }
                     .accessibilityLabel(caption.isEmpty ? "Picture" : caption)
-                    .accessibilityAddTraits(.isImage)
+                    .accessibilityAddTraits([.isImage, .isButton])
             } else {
                 ProgressView().tint(.white)
             }
@@ -104,7 +107,7 @@ struct VideoTile: View {
             }
         } label: {
             ZStack {
-                if let thumb { Image(uiImage: thumb).resizable().scaledToFill() } else { model.theme.raised }
+                if let thumb { Image(uiImage: thumb).resizable().scaledToFill().accessibilityHidden(true) } else { model.theme.raised }
                 Group {
                     if loading { ProgressView() } else { Image(systemName: "play.fill").font(.title2).accessibilityHidden(true) }
                 }

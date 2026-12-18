@@ -33,7 +33,7 @@ struct MediaImage: View {
         .clipShape(RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caption)
-        .accessibilityAddTraits(.isImage)
+        .accessibilityAddTraits([.isImage, .isButton])
         .contentShape(Rectangle())
         .onTapGesture { viewing = true }
         .fullScreenCover(isPresented: $viewing) { PictureViewer(media: media, caption: caption) }

@@ -580,6 +580,7 @@ struct MessageView: View {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: 36)
                         .contentShape(Circle())
                         .onTapGesture { Haptics.tap(); actions.profile(message) }
+                        .accessibilityAddTraits(.isButton)
                 } else {
                     Color.clear.frame(width: 36, height: 1)
                 }
@@ -611,6 +612,7 @@ struct MessageView: View {
                 }
                 .contentShape(Capsule())
                 .onTapGesture { Haptics.tap(); seen = true }
+                .accessibilityAddTraits(.isButton)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Read by \(message.readBy.count)")
                 .accessibilityIdentifier("read-by")
@@ -967,7 +969,7 @@ struct MediaThumb: View {
 
     var body: some View {
         Group {
-            if let image { Image(uiImage: image).resizable().scaledToFill() } else { Color.clear }
+            if let image { Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true) } else { Color.clear }
         }
         .task(id: media.key()) {
             if let data = await media.thumbnail(width: 240, height: 240) { image = UIImage(data: data) }

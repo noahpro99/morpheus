@@ -164,7 +164,7 @@ struct VideoCardTile: View {
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             model.theme.raised
-            if let image { Image(uiImage: image).resizable().scaledToFill() } else { ProgressView() }
+            if let image { Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true) } else { ProgressView() }
             Text(name).font(.footnote.bold()).padding(.horizontal, 8).padding(.vertical, 4)
                 .glass(in: Capsule()).padding(8)
         }
