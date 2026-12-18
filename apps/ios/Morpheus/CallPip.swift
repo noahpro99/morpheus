@@ -81,3 +81,33 @@ struct PipHost: UIViewRepresentable {
 
     func updateUIView(_ view: UIView, context _: Context) { pip.layer.frame = view.bounds }
 }
+
+extension CallPip {
+    /// The picture for a call with no video: the person speaking (or the first in the call) as a card, their picture and name, the call's name above.
+    static func card(title: String, name: String, picture: UIImage?, accent: UIColor, background: UIColor) -> UIImage {
+        let size = CGSize(width: 640, height: 360)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            background.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let centre = CGPoint(x: size.width / 2, y: size.height / 2 - 20)
+            let radius: CGFloat = 70
+            let circle = CGRect(x: centre.x - radius, y: centre.y - radius, width: radius * 2, height: radius * 2)
+            context.cgContext.saveGState()
+            UIBezierPath(ovalIn: circle).addClip()
+            if let picture {
+                picture.draw(in: circle)
+            } else {
+                accent.setFill()
+                context.fill(circle)
+                let letter = NSAttributedString(string: String(name.first ?? "?").uppercased(), attributes: [.font: UIFont.boldSystemFont(ofSize: 64), .foregroundColor: UIColor.white])
+                let box = letter.size()
+                letter.draw(at: CGPoint(x: centre.x - box.width / 2, y: centre.y - box.height / 2))
+            }
+            context.cgContext.restoreGState()
+            let text = NSAttributedString(string: name, attributes: [.font: UIFont.boldSystemFont(ofSize: 28), .foregroundColor: UIColor.white])
+            text.draw(at: CGPoint(x: size.width / 2 - text.size().width / 2, y: centre.y + radius + 16))
+            let sub = NSAttributedString(string: title, attributes: [.font: UIFont.systemFont(ofSize: 20), .foregroundColor: UIColor.lightGray])
+            sub.draw(at: CGPoint(x: size.width / 2 - sub.size().width / 2, y: 20))
+        }
+    }
+}

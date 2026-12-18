@@ -62,6 +62,17 @@ struct CallView: View {
         .background(model.theme.surface)
         .background(PipHost(pip: pip).frame(width: 1, height: 1).opacity(0.01))
         .task { pip.setUp() }
+        .task {
+            // With no video in the call the floating window shows who is speaking, never an empty window; video replaces it once it arrives.
+            while !Task.isCancelled {
+                if !call.hasVideo(), let cards = call.snapshot?.cards, let card = cards.first(where: \.speaking) ?? cards.first {
+                    var picture: UIImage?
+                    if let data = await card.avatar?.thumbnail(width: 280, height: 280) { picture = UIImage(data: data) }
+                    pip.show(CallPip.card(title: title, name: card.name, picture: picture, accent: UIColor(model.theme.accentSolid), background: UIColor(model.theme.background)))
+                }
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+        }
         .onChange(of: phase) { _, now in if now == .background { pip.start() } else if now == .active { pip.stop() } }
         .task { await call.join(model.morpheus, roomId: roomId) }
         .accessibilityIdentifier("call")
