@@ -187,24 +187,13 @@ extension View {
     }
 }
 
-/// The room above a page's first item (Android's #868, #612, #658: the page scrolls down until its top item is about half way down the screen),
-/// and the platform's stretch when a list that fits is pulled (Android's `stretch`): half the page's height of margin above the content, and
-/// bounce even when the content fits. Used by every list and page that rests at the bottom.
+/// What a bottom-first page does when it is pulled (Android's `stretch`, #868): it rests at its end with the content at its natural size, and
+/// pulling at the top rubber-bands even where the content fits. There is no extra top room as content, so nothing is ever scrolled into at
+/// open and nothing scrolls while the page is dragged away: the page opens at its bottom by the anchor alone.
 private struct PullDownRoom: ViewModifier {
-    @State private var height: CGFloat = 0
-    @State private var position = ScrollPosition(edge: .bottom)
-
     func body(content: Content) -> some View {
         content
-            .scrollPosition($position)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
-                let first = height == 0
-                height = new
-                // The room above comes in after the first layout: the page is put back at its resting place (the bottom), so the room is only
-                // reachable by pulling.
-                if first { DispatchQueue.main.async { position.scrollTo(edge: .bottom) } }
-            }
-            .contentMargins(.top, height / 2, for: .scrollContent)
+            .defaultScrollAnchor(.bottom, for: .initialOffset)
             .scrollBounceBehavior(.always)
     }
 }
