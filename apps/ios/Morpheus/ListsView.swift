@@ -374,6 +374,7 @@ struct BottomList<Content: View>: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always)
         .background(model.theme.surface)
+        .softTopEdge(flipped: true)
     }
 }
 

@@ -240,7 +240,6 @@ struct AppShell: View {
             }
         }
         .background(model.theme.surface)
-        .statusBarScrim()
         .environment(\.openRoute) { model.nav.push($0) }
         .environment(\.startCall) { model.nav.calling = $0 }
         .onChange(of: model.nav.stack) { _, now in if case let .room(id, _)? = now.last { model.noteOpened(room: id) } }
@@ -306,6 +305,7 @@ struct BottomFirstList<Content: View>: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always)
         .background(model.theme.surface)
+        .softTopEdge(flipped: true)
     }
 }
 
@@ -398,6 +398,7 @@ struct NativeBottomList<Content: View>: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always)
         .background(model.theme.surface)
+        .softTopEdge(flipped: true)
         .flipped
     }
 }
@@ -431,27 +432,22 @@ struct NativeSection<Content: View>: View {
 }
 
 extension View {
-    /// What scrolls under the status bar is covered by the app's surface colour, as Android's system bars are never darker than the app (#863):
-    /// without it a page's first rows ran into the clock. A solid colour (not a blur) so the text under it never washes out (the contrast audit,
-    /// see `HardScrollEdges`) and it builds with the xtool SDK, which has no iOS 26 scroll edge effect.
-    func statusBarScrim() -> some View { modifier(StatusBarScrim()) }
+    /// What scrolls under the status bar fades out softly at the top of the screen (#863: Android's system bars are never darker than the app, so the
+    /// first rows must not run into the clock). The system's own scroll edge effect on iOS 26 and later; a bar material under the status bar before.
+    /// `flipped` is for the bottom-first scroll views, which are upside down, so the screen's top is the scroll view's bottom.
+    func softTopEdge(flipped: Bool = false) -> some View {
+        modifier(SoftTopEdge(flipped: flipped))
+    }
 }
 
-private struct StatusBarScrim: ViewModifier {
-    @Environment(AppModel.self) private var model
-
-    /// The height the status bar (and the island) takes, read from the window: a geometry reader in an overlay reported 0 here.
-    private static var topInset: CGFloat {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets.top ?? scene?.statusBarManager?.statusBarFrame.height ?? 0
-    }
+private struct SoftTopEdge: ViewModifier {
+    let flipped: Bool
 
     func body(content: Content) -> some View {
-        content.overlay {
-            model.theme.surface.frame(height: Self.topInset).frame(maxHeight: .infinity, alignment: .top)
-                .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectStyle(.soft, for: flipped ? .bottom : .top)
+        } else {
+            content.safeAreaInset(edge: flipped ? .bottom : .top, spacing: 0) { Color.clear.frame(height: 0).background(.bar) }
         }
     }
 }

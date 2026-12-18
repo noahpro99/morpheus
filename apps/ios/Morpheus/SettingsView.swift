@@ -57,6 +57,7 @@ struct SettingsRoot: View {
         .scrollContentBackground(.hidden)
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always)
+        .softTopEdge(flipped: true)
         .flipped
     }
 
