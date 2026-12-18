@@ -8,18 +8,17 @@ This machine only writes the Swift and the tests, runs the Rust-only checks, and
 
 ## Install on iPhone/iPad (preview)
 
-The iOS app is a preview while the port is matched to Android. Each release has `Morpheus-<version>-unsigned.ipa`: a build for real devices that
+The iOS app is a preview while the port is matched to Android. Each release has `morpheus-<version>-ios-arm64-unsigned.ipa`: a build for real devices that
 is **not signed** (no paid Apple account, no TestFlight), so it is installed with a tool that signs it with your own free Apple ID:
 
 - **SideStore** (recommended): re-signs the app every 7 days on its own once it is set up. <https://sidestore.io>
 - **AltStore** (needs AltServer running on a computer on the same network): <https://altstore.io>
-- **xtool** (from Linux or macOS, `xtool install Morpheus-<version>-unsigned.ipa`): <https://xtool.sh>
+- **xtool** (from Linux or macOS, `xtool install morpheus-<version>-ios-arm64-unsigned.ipa`): <https://xtool.sh>
 
 Steps: download the `.ipa` from the [latest release](https://github.com/noahpro99/morpheus/releases/latest) on the device (or send it to the
 device), open it in the sideloading app and sign in with your Apple ID when it asks. On iOS 16 and later turn on **Developer Mode** first
 (Settings > Privacy & Security > Developer Mode, then restart). A free Apple ID allows three sideloaded apps at once and the app stops opening
-after 7 days unless it is refreshed, which SideStore does by itself. The .ipa is built by `.github/workflows/ios-ipa.yml` (on every release tag; by hand with
-"Run workflow" it only keeps the file as a run artifact).
+after 7 days unless it is refreshed, which SideStore does by itself. The .ipa is built on the release machine with `just release-ios` (xtool, no Mac; docs/releasing.md step 6b). `.github/workflows/ios-ipa.yml` is an optional fallback that builds the same file on GitHub's Macs (run by hand only: with a tag it attaches the file to that release, with none it is a dry run that only keeps the run artifact).
 
 ## Layout
 

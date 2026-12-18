@@ -2,7 +2,8 @@
 # The iOS app built on Linux with xtool, no Xcode (#954). Usage (in `nix develop .#ios`):
 #   scripts/ios-xtool.sh build     the Rust core for aarch64-apple-ios, the UniFFI bindings, and the SwiftPM build
 #   scripts/ios-xtool.sh sim       the same for the simulator (aarch64-apple-ios-sim, arm64-apple-ios-simulator): apps/ios/build/xtool-sim/Morpheus.app, run by `just ios-sim` (docs/IOS.md, Simbox)
-#   scripts/ios-xtool.sh usage: $0 build|sim|install   the same, then `xtool dev`: sign with your Apple ID and install on the plugged-in device
+#   scripts/ios-xtool.sh release   the Release build for devices, unsigned, as an .ipa (scripts/release-ios.sh)
+#   scripts/ios-xtool.sh install   the same as build, then `xtool dev`: sign with your Apple ID and install on the plugged-in device
 # It uses the iOS SDK xtool already holds (XTOOL_SDK, default ~/.config/xtool/darwin.xtoolsdk); it never signs in or downloads
 # Xcode.xip: `xtool setup` is the one-time step of the user (docs/IOS.md).
 set -euo pipefail
@@ -114,12 +115,17 @@ sim)
     # The simulator: no signing (the Simbox simulator takes an unsigned .app); build/xtool-sim holds the Rust library.
     sandboxed nice -n 19 xtool dev build --triple arm64-apple-ios-simulator ${IOS_XTOOL_BUILD_ARGS:-} || build_failed
     ;;
+release)
+    # The Release configuration for devices, unsigned, as a .ipa (scripts/release-ios.sh): apps/ios/xtool/Morpheus.ipa (6 minutes warm; the bindings module is one huge file the
+    # release compile optimises on one core): half an hour is normal.
+    sandboxed nice -n 19 xtool dev build -c release --ipa ${IOS_XTOOL_BUILD_ARGS:-} || build_failed
+    ;;
 install)
     # Signs in with the Apple ID of `xtool setup` and installs on the plugged-in device (USB, unlocked, trusted, Developer Mode on).
     sandboxed nice -n 19 xtool dev ${IOS_XTOOL_DEV_ARGS:-}
     ;;
 *)
-    echo "usage: $0 build|sim|install" >&2
+    echo "usage: $0 build|sim|release|install" >&2
     exit 2
     ;;
 esac

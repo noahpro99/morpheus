@@ -1,14 +1,14 @@
 # Releasing
 
-A release is a GitHub release `vX.Y.Z` with seven desktop files and the Android APK attached, named
+A release is a GitHub release `vX.Y.Z` with seven desktop files, the Android APK and the iOS .ipa attached, named
 by a GitHub milestone (`X.Y.Z`; issues that go into the release are put in it).
 The version is the workspace `version` in `Cargo.toml` (and `Cargo.lock`). The
 built-in updater reads the release's assets, so file names matter.
 
 **Android is the native app** (`apps/android`, Kotlin over the Rust core; see
 `docs/ANDROID.md`). It is built and signed on the release machine, since the
-signing key is not in CI. iOS is not released: `apple.yml` still builds the ipa
-so the shared code keeps compiling for iOS, but never attaches it.
+signing key is not in CI. **iOS is released as an unsigned preview .ipa** (people sideload it, docs/IOS.md "Install on iPhone/iPad"), built on the
+release machine with xtool like the APK (step 6b); `ios-native.yml` keeps building an unsigned .ipa on every push so the shared code keeps compiling for iOS.
 
 | Asset | Made by |
 | --- | --- |
@@ -20,6 +20,7 @@ so the shared code keeps compiling for iOS, but never attaches it.
 | `morpheus-X.Y.Z-macos-x86_64.dmg` | `apple.yml` (macOS, x86_64; as above) |
 | `morpheus-X.Y.Z-windows-x86_64.zip` | `windows.yml` |
 | `morpheus-X.Y.Z-android-arm64.apk` | `scripts/release-android.sh`, by hand (step 6) |
+| `morpheus-X.Y.Z-ios-arm64-unsigned.ipa` | `scripts/release-ios.sh` (`just release-ios`), by hand (step 6b); `ios-ipa.yml` is an optional fallback that builds the same file on GitHub's Macs |
 
 The desktop zips (and dmgs) are each built, run through the update self-test
 (`scripts/update-self-test.sh`) and attached by the workflow. The Linux
@@ -28,7 +29,7 @@ AppImage is assembled by `scripts/package-appimage.sh` (its own job in
 (180 MB, checked by the script: `scripts/package-appimage.sh --check-size
 <file>`; today's is about 90 MB). A release is
 public the moment it is published, and clients that check for updates then
-offer it, so it is published only when all eight assets are there.
+offer it, so it is published only when all nine assets are there.
 
 ## The Linux AppImage (#885)
 
@@ -143,7 +144,19 @@ it does, and `linux.yml` runs the same check.
    debug key, the arm64 file is the one that ships). Then
    `gh release upload vX.Y.Z target/dist/morpheus-X.Y.Z-android-arm64.apk`.
 
-7. **Check, then publish.** All eight assets (seven desktop files and the APK) must be attached:
+6b. **iOS .ipa.** Built here, unsigned (the user's sideloader signs it with their own Apple ID), no Mac and no GitHub runner:
+
+   ```sh
+   just release-ios        # nix develop .#ios -c bash scripts/release-ios.sh
+   ```
+
+   It builds the Rust core (cargo release profile, aarch64-apple-ios) and the app in the Release configuration with `xtool dev build -c release --ipa`
+   (no `--sign`), puts the workspace version in the app, and writes `target/release-ios/morpheus-X.Y.Z-ios-arm64-unsigned.ipa`. It took 6 minutes here (a cold target dir, 30 or more). `scripts/check-ipa.sh` then unzips it and checks `Payload/Morpheus.app`, the
+   icon, the version, an arm64 executable, no signature and no test hooks (`pause_sync`/`continue_sync`, with a `resume_sync` control). Upload it
+   with `gh release upload vX.Y.Z target/release-ios/morpheus-X.Y.Z-ios-arm64-unsigned.ipa`. Fallback when this machine cannot build it: run the
+   *iOS ipa* workflow by hand (`gh workflow run ios-ipa.yml -f tag=vX.Y.Z`; it attaches the same file to that release; with no tag it is a dry run that only keeps the artifact).
+
+7. **Check, then publish.** All nine assets (seven desktop files, the APK and the .ipa) must be attached:
 
    ```sh
    gh release view vX.Y.Z --json assets -q '.assets[].name'

@@ -1,13 +1,12 @@
 # The iOS preview build (#993): an unsigned Release .ipa for real devices (arm64, CODE_SIGNING_ALLOWED=NO), for sideloading with SideStore,
-# AltStore or xtool (docs/IOS.md "Install on iPhone/iPad"). On a release tag it is attached to that release as
-# Morpheus-<version>-unsigned.ipa; run by hand, to the release named in `tag` (if any), else it only stays as a run artifact (a dry run).
+# AltStore or xtool (docs/IOS.md "Install on iPhone/iPad"). The release machine builds the same file itself with `just release-ios` (scripts/release-ios.sh);
+# this workflow is the optional fallback (docs/releasing.md step 6b). Run by hand only (never on a tag, so it cannot overwrite the file built here): attached to the release named in `tag` as
+# morpheus-<version>-ios-arm64-unsigned.ipa, or with no tag only kept as a run artifact (a dry run).
 # The ipa is built from the shared Rust core's plain release library: no test hooks and no debug bridge (those are cargo features and
 # the XCUITest target, none of which this build has).
 name: iOS ipa
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
@@ -39,14 +38,14 @@ jobs:
         run: scripts/ios-ffi.sh aarch64-apple-ios
       - name: Version
         env:
-          TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+          TAG: ${{ inputs.tag }}
           VERSION_INPUT: ${{ inputs.version }}
         run: |
           v="${TAG#v}"
           v="${v:-$VERSION_INPUT}"
           if [ -z "$v" ]; then v=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' apps/ios/project.yml | head -1); fi
           echo "VERSION=$v" >> "$GITHUB_ENV"
-          echo "IPA=Morpheus-$v-unsigned.ipa" >> "$GITHUB_ENV"
+          echo "IPA=morpheus-$v-ios-arm64-unsigned.ipa" >> "$GITHUB_ENV"
       - name: Unsigned .ipa
         run: |
           which xcodegen || brew install xcodegen
@@ -57,25 +56,15 @@ jobs:
           cp -R build/dd/Build/Products/Release-iphoneos/Morpheus.app build/ipa/Payload/
           (cd build/ipa && zip -qry "../$IPA" Payload)
       - name: Check the ipa
-        run: |
-          cd apps/ios/build
-          unzip -l "$IPA" | grep -q 'Payload/Morpheus.app/Morpheus$'
-          rm -rf check && mkdir check && unzip -q "$IPA" -d check
-          plist=check/Payload/Morpheus.app/Info.plist
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = dev.morpheus.ios
-          echo "version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
-          lipo -archs check/Payload/Morpheus.app/Morpheus | grep -q arm64
-          # Unsigned: nothing for the sideloader to strip but the absent signature (it signs with the user's own identity).
-          if test -d check/Payload/Morpheus.app/_CodeSignature; then echo "the ipa is signed"; exit 1; fi
-          ls -l "$IPA"
+        run: scripts/check-ipa.sh "apps/ios/build/$IPA" "$VERSION"
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.IPA }}
           path: apps/ios/build/${{ env.IPA }}
           retention-days: 30
       - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
+        if: inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag || github.ref_name }}
+          TAG: ${{ inputs.tag }}
         run: gh release upload "$TAG" "apps/ios/build/$IPA" --clobber

@@ -150,6 +150,10 @@ android-native-phone:
 release-android:
     nix develop .#android -c bash scripts/release-android.sh
 
+# The iOS .ipa as a release file (#993): target/release-ios/morpheus-<version>-ios-arm64-unsigned.ipa, built here with xtool, unsigned (docs/releasing.md)
+release-ios:
+    nix develop .#ios -c bash scripts/release-ios.sh
+
 # The virtual phone without a window or sound, from a quick-boot snapshot; a no-op when running. Flags: --cold, --window, --stop (scripts/android-emulator.sh)
 android-emulator-headless *flags:
     scripts/android-emulator.sh {{flags}}
