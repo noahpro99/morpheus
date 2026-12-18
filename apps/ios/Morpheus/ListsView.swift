@@ -6,8 +6,8 @@ import SwiftUI
 struct ListsView: View {
     @Environment(AppModel.self) private var model
     /// 0 is the DMs, 1 is Servers, and between is a slide (Android's `place`).
-    /// 0 is the DMs, 1 is Servers, and between is a slide (Android's `place`): a spring run here, so a swipe can take it over wherever it is.
-    @State private var slide = Springy(1)
+    /// 0 is the DMs, 1 is Servers, and between is a slide (Android's `place`).
+    @State private var place: CGFloat = 1
     @State private var totals = SwipeTotals()
     @State private var dragStart: CGFloat?
     @State private var selectedServer: String?
@@ -18,11 +18,8 @@ struct ListsView: View {
     @State private var touches = 0
     @State private var peeking = false
     @State private var peek: PeekChat?
-    @State private var peekSlide = Springy()
+    @State private var peekOffset: CGFloat = 0
     @AppStorage("dm-swipes") private var dmSwipes = 0
-
-    private var place: CGFloat { slide.value }
-    private var peekOffset: CGFloat { peekSlide.value }
 
     var body: some View {
         ZStack {
@@ -59,9 +56,17 @@ struct ListsView: View {
             dragStart = nil
             model.nav.swipeEnded()
             peek = nil
-            slide.settle(to: slide.value < 0.5 ? 0 : 1)
+            withAnimation(Motion.settle) { place = place < 0.5 ? 0 : 1 }
         }
         .task(id: peekKey) { await idlePeek() }
+        // The chats a swipe would reopen are opened off screen already, so a peek only moves a built chat (Android's `warm`).
+        .task(id: model.lastChats + (currentServer?.key ?? "")) {
+            for (list, fingerLeft) in [(SwipeList.servers, true), (SwipeList.dms, false)] {
+                if case let .open(room) = listSwipe(kept: model.lastChats, list: list, fingerLeft: fingerLeft, server: list == .servers ? currentServer?.key : nil) {
+                    model.warm(room: room)
+                }
+            }
+        }
         .onAppear { if model.onboardingDue { model.nav.push(.onboarding) } }
     }
 
@@ -89,21 +94,21 @@ struct ListsView: View {
                 if dragStart == nil {
                     // Only a mostly sideways drag is ours; a vertical one scrolls the list.
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                    dragStart = slide.value
+                    dragStart = place
                     totals.start()
                     model.nav.swipeBegan()
                     // At the end of a list the swipe may mean the last chat opened there (Android's `list_swipe`): it peeks and follows the finger.
                     peek = lastChat(fingerLeft: value.translation.width < 0)
-                    if let peek { peekSlide.set(peek.fromTrailing ? width : -width) }
+                    if let peek { peekOffset = peek.fromTrailing ? width : -width }
                 }
                 guard let start = dragStart else { return }
                 let moved = totals.move(to: value.translation.width)
                 if let peek {
                     // The chat comes in from the side the finger moves away from, and goes back the way it came if the finger does.
                     let toward = peek.fromTrailing ? -moved : moved
-                    peekSlide.set(peek.fromTrailing ? max(0, width - max(0, toward)) : min(0, -width + max(0, toward)))
+                    withAnimation(Motion.follow) { peekOffset = peek.fromTrailing ? max(0, width - max(0, toward)) : min(0, -width + max(0, toward)) }
                 } else {
-                    slide.set(min(max(start - moved / width, 0), 1))
+                    withAnimation(Motion.follow) { place = min(max(start - moved / width, 0), 1) }
                 }
             }
             .onEnded { value in
@@ -121,7 +126,7 @@ struct ListsView: View {
                 let goal = goes ? towards : start
                 if goal == 0, start == 1 { dmSwipes += 1 }
                 if goal != start { Haptics.commit() }
-                slide.settle(to: goal, velocity: -value.velocity.width / width)
+                withAnimation(Motion.settle) { place = goal }
             }
     }
 
@@ -138,11 +143,11 @@ struct ListsView: View {
         if goes {
             Haptics.commit()
             // The chat joins the stack at once, from where it is on screen: a swipe back right after goes to the lists.
-            model.nav.pushInPlace(.room(id: chat.id, name: chat.name), from: peekSlide.value, velocity: peekSlide.speed)
+            model.nav.pushInPlace(.room(id: chat.id, name: chat.name), from: peekOffset)
             peek = nil
         } else {
             let away: CGFloat = chat.fromTrailing ? width : -width
-            peekSlide.settle(to: away, velocity: (chat.fromTrailing ? 1 : -1) * velocity) { peek = nil }
+            withAnimation(Motion.settle) { peekOffset = away } completion: { peek = nil }
         }
     }
 
@@ -242,7 +247,7 @@ struct ListsView: View {
         if hit.kind == .action { command(hit.id); return }
         switch hit.kind {
         case .server:
-            if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { selectedServer = scope.key; slide.settle(to: 1) }
+            if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { selectedServer = scope.key; withAnimation(Motion.settle) { place = 1 } }
         case .channel, .dm: model.nav.push(.room(id: hit.id, name: hit.label))
         case .setting:
             model.nav.push(.settings)
@@ -571,14 +576,14 @@ extension ListsView {
         do {
             try await Task.sleep(for: .seconds(6))
             peeking = true
-            slide.settle(to: 0.78)
+            withAnimation(.easeOut(duration: 0.42)) { place = 0.78 }
             try await Task.sleep(for: .milliseconds(580))
         } catch {
             // cancelled: fall through to rest
         }
         if peeking {
             peeking = false
-            if dragStart == nil { slide.settle(to: 1) }
+            if dragStart == nil { withAnimation(Motion.settle) { place = 1 } }
         }
     }
 }

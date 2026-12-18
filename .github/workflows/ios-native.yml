@@ -25,7 +25,7 @@ on:
 concurrency:
   # One run per branch: the run going finishes, and a newer push replaces the one waiting (a macOS run takes about an hour,
   # so cancelling the one going meant none ever finished).
-  group: ios-native-${{ github.ref }}
+  group: ios-native-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
   cancel-in-progress: false
 
 permissions:

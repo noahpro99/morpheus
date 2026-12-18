@@ -21,7 +21,6 @@ struct PageEntry: Identifiable {
     let route: Route
     /// Where it starts when it was already on screen as a peek (a chat followed the finger in), and how fast it was going.
     var from: CGFloat = 0
-    var velocity: CGFloat = 0
     /// A swipe has taken it: it is no longer in the stack (the page under it is the one on top), and it is removed when it has slid off.
     var leaving = false
 }
@@ -52,10 +51,10 @@ final class Navigator {
     }
 
     /// A page that is already in place (a chat peeked in under the finger): no slide of its own.
-    func pushInPlace(_ route: Route, from: CGFloat = 0, velocity: CGFloat = 0) {
+    func pushInPlace(_ route: Route, from: CGFloat = 0) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
-        withTransaction(transaction) { entries.append(PageEntry(route: route, from: from, velocity: velocity)) }
+        withTransaction(transaction) { entries.append(PageEntry(route: route, from: from)) }
     }
 
     /// A swipe committed on this page: it leaves the stack now, so the next swipe acts on the page under it, and it stays drawn while it slides off.
@@ -84,6 +83,11 @@ final class Navigator {
 /// the speed of the finger, between 200 and 300 ms.
 enum Motion {
     static let slide = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.3)
+
+    /// A finger moving a page: an interactive spring, which SwiftUI retargets from the presented value (a swipe can start while the last settles).
+    static let follow = Animation.interactiveSpring(response: 0.12, dampingFraction: 0.9)
+    /// A page or the lists going on to where a swipe was heading, or back.
+    static let settle = Animation.spring(response: 0.32, dampingFraction: 0.92)
 
     static func release(remaining: CGFloat, velocity: CGFloat) -> Animation {
         guard velocity > 0, remaining > 0 else { return slide }
@@ -134,25 +138,23 @@ struct SwipePage<Content: View>: View {
     var edge = Edge.trailing
     /// Where the page is already (a peek that was committed), settling from there.
     var entering: CGFloat = 0
-    var enteringVelocity: CGFloat = 0
     @ViewBuilder let content: Content
-    @State private var slide: Springy
+    @State private var offset: CGFloat
     @State private var totals = SwipeTotals()
     @State private var dragging = false
     @State private var leaving = false
     @State private var counted = false
 
     init(onLeave: @escaping () -> Void = {}, back: @escaping () -> Void, active: Bool = true, overlay: Bool = false, edge: Edge = .trailing,
-         entering: CGFloat = 0, enteringVelocity: CGFloat = 0, @ViewBuilder content: () -> Content) {
+         entering: CGFloat = 0, @ViewBuilder content: () -> Content) {
         self.onLeave = onLeave
         self.back = back
         self.active = active
         self.overlay = overlay
         self.edge = edge
         self.entering = entering
-        self.enteringVelocity = enteringVelocity
         self.content = content()
-        _slide = State(initialValue: Springy(entering))
+        _offset = State(initialValue: entering)
     }
 
     var body: some View {
@@ -161,19 +163,19 @@ struct SwipePage<Content: View>: View {
             content
                 .frame(width: width, height: proxy.size.height)
                 .background(model.theme.surface)
-                .visualEffect { view, _ in view.offset(x: slide.value) }
+                .visualEffect { view, _ in view.offset(x: offset) }
                 // A page that is sliding off no longer takes touches: they go to what is under it.
                 .allowsHitTesting(!leaving)
                 .simultaneousGesture(drag(width: width), isEnabled: active && !leaving)
         }
         .onChange(of: active) { _, now in
             // Disabled in the middle of a drag (another page took the top): the drag is over, whatever the system says.
-            if !now, dragging { dragging = false; model.nav.swipeEnded(); slide.settle(to: 0) }
+            if !now, dragging { dragging = false; model.nav.swipeEnded(); withAnimation(Motion.settle) { offset = 0 } }
         }
         .transition(.move(edge: edge))
         .onAppear {
             if overlay { model.nav.overlays += 1; counted = true }
-            if entering != 0 { slide.settle(to: 0, velocity: enteringVelocity) }
+            if entering != 0 { withAnimation(Motion.settle) { offset = 0 } }
         }
         .onDisappear { uncount() }
     }
@@ -191,10 +193,11 @@ struct SwipePage<Content: View>: View {
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragging = true
                     // A page that is still settling from the last touch is taken up where it visibly is.
-                    totals.start(from: slide.value)
+                    totals.start(from: offset)
                     model.nav.swipeBegan()
                 }
-                slide.set(totals.move(to: value.translation.width))
+                // An interactive spring: a page still settling from the last touch is taken up from where it visibly is (SwiftUI retargets it).
+                withAnimation(Motion.follow) { offset = totals.move(to: value.translation.width) }
             }
             .onEnded { value in
                 guard dragging else { return }
@@ -207,9 +210,9 @@ struct SwipePage<Content: View>: View {
                     uncount()
                     onLeave()
                     let target: CGFloat = totals.total >= 0 ? width : -width
-                    slide.settle(to: target, velocity: value.velocity.width) { back() }
+                    withAnimation(Motion.settle) { offset = target } completion: { back() }
                 } else {
-                    slide.settle(to: 0, velocity: value.velocity.width)
+                    withAnimation(Motion.settle) { offset = 0 }
                 }
             }
     }
@@ -226,7 +229,7 @@ struct AppShell: View {
                 destination(entry.route)
                     .swipePage(onLeave: { model.nav.markLeaving(entry.id) }, back: { model.nav.finish(entry.id) },
                                active: entry.id == model.nav.topId && model.nav.overlays == 0, edge: edge(of: entry.route),
-                               entering: entry.from, enteringVelocity: entry.velocity)
+                               entering: entry.from)
                     .zIndex(Double(index + 1))
             }
         }
@@ -265,8 +268,8 @@ struct AppShell: View {
 extension View {
     /// This view as a pushed screen (`SwipePage`): it slides in, follows the finger sideways, and goes back past the core's threshold.
     func swipePage(onLeave: @escaping () -> Void = {}, back: @escaping () -> Void, active: Bool = true, overlay: Bool = false, edge: Edge = .trailing,
-                   entering: CGFloat = 0, enteringVelocity: CGFloat = 0) -> some View {
-        SwipePage(onLeave: onLeave, back: back, active: active, overlay: overlay, edge: edge, entering: entering, enteringVelocity: enteringVelocity, content: { self })
+                   entering: CGFloat = 0) -> some View {
+        SwipePage(onLeave: onLeave, back: back, active: active, overlay: overlay, edge: edge, entering: entering, content: { self })
     }
 }
 

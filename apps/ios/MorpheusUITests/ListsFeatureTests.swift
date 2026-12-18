@@ -122,6 +122,27 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertFalse(app.buttons["load-older"].exists && !app.activityIndicators.allElementsBoundByIndex.isEmpty, "no loading row")
     }
 
+    func testPeekingIntoTheLastDMCompletesAndTheChatIsInteractive() throws {
+        signIn()
+        showDirectMessages()
+        let bob = app.buttons["room-bob"]
+        settle(bob)
+        bob.tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        settle(app.textFields["composer"])
+        goBack()
+        XCTAssertTrue(bob.waitForExistence(timeout: 20))
+        settle(bob)
+        let started = Date()
+        // The DM chat comes in from the left: a swipe right on the DMs list.
+        app.swipeRight()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 10), "the chat came in")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 6, "the swipe did not stall")
+        app.textFields["composer"].tap()
+        app.textFields["composer"].typeText("still responding")
+        XCTAssertEqual(app.textFields["composer"].value as? String, "still responding", "the chat is interactive after the swipe")
+    }
+
     func testLongPressingAServerOpensItsMenu() throws {
         signIn()
         let server = app.buttons["server-Test Server"]
