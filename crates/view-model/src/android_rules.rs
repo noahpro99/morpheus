@@ -1486,7 +1486,7 @@ const SETTINGS_PAGE_FILES: &[&str] = &[
 ];
 
 /// What a settings row is: the shared Material 3 rows of ui/M3.kt.
-const SETTINGS_ROW_CALLS: &[&str] = &["ListRow(", "ToggleRow(", "ChoiceRow(", "CheckRow("];
+const SETTINGS_ROW_CALLS: &[&str] = &["ListRow(", "ToggleRow(", "ChoiceRow(", "CheckRow(", "CoreRow(", "CoreToggle("];
 
 /// The source with comments and string literals blanked (braces and names stay where they are), so a rule reads code, not prose.
 fn code_only(src: &str) -> String {
@@ -1554,7 +1554,7 @@ fn settings_page_rows_sit_in_a_settings_group() {
     assert!(m3.contains("containerColor = when {") && m3.contains("MaterialTheme.colorScheme.surfaceContainer"), "a grouped row sits on the surface container colour: {m3}");
     assert!(m3.contains("if (first) SettingsGroupCorner else SettingsGroupInnerCorner"), "the first row's corners are the group's: {m3}");
     assert!(m3.contains("if (last) SettingsGroupCorner else SettingsGroupInnerCorner"), "the last row's corners are the group's: {m3}");
-    for row in SETTINGS_ROW_CALLS {
+    for row in SETTINGS_ROW_CALLS.iter().filter(|row| !row.starts_with("Core")) {
         let name = row.trim_end_matches('(');
         let body = composable_body(&m3, name);
         assert!(body.contains(".settingsRow()"), "{name} takes the group's corner shape by its place: {body}");
@@ -1576,7 +1576,7 @@ fn settings_page_rows_sit_in_a_settings_group() {
         while at < bytes.len() {
             match bytes[at] {
                 b'{' => {
-                    let inside = depth.last().copied().unwrap_or(false) || code[segment..at].contains("SettingsGroup(");
+                    let inside = depth.last().copied().unwrap_or(false) || code[segment..at].contains("SettingsGroup(") || code[segment..at].contains("CoreGroup(");
                     depth.push(inside);
                     segment = at + 1;
                 }
@@ -1637,17 +1637,11 @@ fn settings_list_is_bottom_first() {
 fn settings_home_is_ordered_for_the_thumb() {
     let settings = kotlin_source("ui/SettingsScreen.kt");
     let body = composable_body(&settings, "SettingsGroups");
-    assert!(body.contains("for (group in groups.asReversed())"), "the home draws the phone's page list reversed (its first page is the lowest): {body}");
-    let home: Vec<&str> = body
-        .match_indices("item(key = \"settings-home-")
-        .map(|(at, _)| {
-            let rest = &body[at + "item(key = \"settings-home-".len()..];
-            &rest[..rest.find('"').expect("the item's key ends with a quote")]
-        })
-        .collect();
-    assert_eq!(home.first().copied(), Some("profile"), "the list is reversed, so the profile row must be the first item: the bottom row, just above the search bar (#902): {home:?}");
-    assert_eq!(home.last().copied(), Some("signout"), "Sign out must be the last item: the top row, far from the thumb (#902): {home:?}");
-    assert!(home.contains(&"groups"), "the pages sit between them: {home:?}");
+    // The page, its order and rows are the core's definition (#963), drawn in the core's order by the reversed list (its first item is the lowest); the
+    // order itself (profile lowest, Sign out highest, Appearance lowest of the pages) is held by the view-model unit tests of `screens.rs`.
+    assert!(body.contains("rememberScreen(\"settings\""), "the home reads the core's definition: {body}");
+    assert!(body.contains("for (section in home.sections)"), "the home draws the core's sections in the core's order (the list is reversed, so the first is the lowest): {body}");
+    assert!(!body.contains("asReversed"), "the reversed list takes the core's bottom-up order as it is: {body}");
 }
 
 // #695, #732: the composer's TextField start padding and attach icon alignment.
@@ -1958,14 +1952,10 @@ fn the_avatar_button_opens_settings_and_there_is_no_you_page() {
     let signed_in = code_only(&kotlin_source("ui/SignedIn.kt"));
     assert!(!signed_in.contains("ProfilePane"), "there is no You page (#878)");
     let home = code_only(&kotlin_source("ui/SettingsScreen.kt"));
-    for tag in ["profile-row", "account-switch", "sign-out"] {
-        let tagged = format!("\"{tag}\"");
-        // (strings are blanked in code_only: read the raw source for tags)
-        assert!(kotlin_source("ui/SettingsScreen.kt").contains(&tagged), "Settings home has {tag}");
-    }
+    // The rows (profile-row, account-switch, sign-out, with Sign out destructive) are the core's definition (#963), held by the unit tests of `screens.rs`.
+    assert!(kotlin_source("ui/SettingsScreen.kt").contains("rememberScreen(\"settings\""), "Settings home reads the core's rows");
     let raw = kotlin_source("ui/SettingsScreen.kt");
     assert!(!raw.contains("\"status-button\"") && !raw.contains("\"settings-button\""), "Settings home has no Set status button and no Settings row");
-    assert!(raw.contains("danger = true"), "Sign out is danger");
     assert!(home.contains("fun HomeProfile"), "the profile row is on Settings home");
 }
 
@@ -1979,13 +1969,11 @@ fn settings_home_is_the_one_place_for_accounts_and_the_profile_page_is_not_liste
     for tag in ["settings-switch-account", "settings-sign-out", "askSignOut", "openAccountSwitcher"] {
         assert!(!account.contains(tag), "the profile page has no {tag}: Switch account and Sign out are on Settings home");
     }
-    for tag in ["settings-account", "scan-desktop-qr", "manage-account"] {
-        assert!(account.contains(&format!("\"{tag}\"")), "the profile page keeps {tag}");
-    }
-    let at = |tag: &str| account.find(&format!("\"{tag}\"")).unwrap_or_else(|| panic!("{tag} on the profile page"));
-    assert!(at("own-picture") < at("own-picture-remove") && at("own-picture-remove") < at("own-name-row") && at("own-name-row") < at("own-status-row"), "picture, remove picture, display name, status, in that order");
+    // The page's rows and their order (the account and device, Scan Desktop QR Code and the Manage account link; the picture actions together, then
+    // the display name, then the status) are the core's definition (#963), held by the unit tests of `screens.rs`.
+    assert!(account.contains("rememberScreen(\"settings:Account\""), "the profile page reads the core's definition");
     let home = kotlin_source("ui/SettingsScreen.kt");
-    assert!(home.contains("it.key != \"Account\""), "Settings home does not list My Account: the profile row is the way in");
+    assert!(home.contains("rememberScreen(\"settings\""), "Settings home reads the core's rows, which do not list My Account: the profile row is the way in");
 }
 
 /// #879: a slider and a level meter on a settings page are rows of a group (the shared `SettingsSlider` and `SettingsMeter` of ui/M3.kt, on
@@ -2010,7 +1998,7 @@ fn settings_sliders_and_meters_are_grouped_rows_and_themes_are_tiles() {
                     continue;
                 }
                 let before = &code[..at];
-                let open = before.rfind("SettingsGroup(").unwrap_or_else(|| panic!("{file}: {call} outside a SettingsGroup"));
+                let open = before.rfind("SettingsGroup(").max(before.rfind("CoreGroup(")).unwrap_or_else(|| panic!("{file}: {call} outside a SettingsGroup"));
                 let braces = before[open..].matches('{').count() as i64 - before[open..].matches('}').count() as i64;
                 assert!(braces > 0, "{file}: {call} is not inside the SettingsGroup that opened at byte {open}");
             }
@@ -2019,7 +2007,7 @@ fn settings_sliders_and_meters_are_grouped_rows_and_themes_are_tiles() {
     let voice = kotlin_source("ui/VoiceSettings.kt");
     assert!(voice.contains("\"share-size\"") && voice.contains("\"share-fps\""), "Screen share quality is two groups, Resolution and Frame rate");
     let theme = kotlin_source("ui/ThemeSettings.kt");
-    assert!(theme.contains("SettingsGroup(t(\"Theme\"), \"theme\")") && theme.contains("SettingsTileGrid("), "the themes are tiles in the Theme group");
+    assert!(theme.contains("CoreGroup(section)") && theme.contains("SettingsTileGrid("), "the themes are tiles in the core's Theme group");
 }
 
 /// What makes a body bottom-first: the shared scaffold (`BottomFirst` for forms, `BottomFirstList` for choices), or the bottom-first

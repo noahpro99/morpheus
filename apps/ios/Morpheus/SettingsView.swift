@@ -43,8 +43,8 @@ struct SettingsRoot: View {
         return List {
             ForEach(home.sections, id: \.id) { section in
                 Section {
-                    // (The core lists the profile group top to bottom, its other groups from the lowest up.)
-                    ForEach(section.items.contains { $0.id == "profile-row" } ? Array(section.items.reversed()) : section.items, id: \.id) { item in
+                    // (The core lists every group from the lowest row up, and a row of the flipped list is the lowest first.)
+                    ForEach(section.items, id: \.id) { item in
                         row(item).flipped
                     }
                 }
@@ -142,14 +142,8 @@ struct SettingsRoot: View {
     private var profile: some View { ProfileRowContent() }
 
     /// The core's semantic icon as an SF Symbol.
-    private static let symbols: [ScreenIcon: String] = [
-        .user: "person.crop.circle", .shield: "lock.shield", .bell: "bell", .palette: "paintpalette", .mic: "mic", .eyeOff: "eye.slash",
-        .link: "link", .help: "questionmark.circle", .logout: "rectangle.portrait.and.arrow.right", .switchAccount: "person.2",
-        .refresh: "arrow.triangle.2.circlepath", .rocket: "paperplane",
-    ]
-
     static func symbol(of icon: ScreenIcon?) -> String {
-        icon.flatMap { symbols[$0] } ?? "gearshape"
+        CoreIcons.symbol(icon)
     }
 
     static func symbol(_ key: String) -> String {
@@ -205,65 +199,63 @@ struct NotificationsPage: View {
     @State private var previews = PreviewSettings(enabled: true, inEncrypted: false, dismissed: [])
 
     var body: some View {
+        // The page is the core's definition (#963): its sections from the top, their titles, rows, ids, labels and icons; the first-run step shows
+        // only what a notification shows and this device's switches.
+        let def = coreScreen("settings:Notifications")
         NativeBottomList {
             if let heading { OnboardingHeading(text: heading) }
-            if !onboarding {
-            ForEach([(false, "Group rooms"), (true, "Direct messages")], id: \.1) { dm, label in
-                NativeSection(label) {
-                    if let defaults {
-                        ForEach([("all", "All messages"), ("mentions", "Only mentions")], id: \.0) { mode, words in
-                            ChoiceRow(label: words, chosen: (dm ? defaults.dms : defaults.rooms) == mode, identifier: "notify-\(dm ? "dms" : "rooms")-\(mode)") {
-                                Task {
-                                    try? await model.morpheus.setNotifyDefault(dm: dm, mode: mode)
-                                    self.defaults = try? await model.morpheus.notifyDefaults()
+            ForEach(def.topDown.filter { !onboarding || $0.id == "notify-content" || $0.id == "notifications" }, id: \.id) { section in
+                switch section.id {
+                case "notify-rooms", "notify-dms":
+                    let dm = section.id == "notify-dms"
+                    NativeSection(section.title) {
+                        if let defaults {
+                            ForEach([("all", "All messages"), ("mentions", "Only mentions")], id: \.0) { mode, words in
+                                ChoiceRow(label: words, chosen: (dm ? defaults.dms : defaults.rooms) == mode, identifier: "notify-\(dm ? "dms" : "rooms")-\(mode)") {
+                                    Task {
+                                        try? await model.morpheus.setNotifyDefault(dm: dm, mode: mode)
+                                        self.defaults = try? await model.morpheus.notifyDefaults()
+                                    }
                                 }
                             }
+                        } else {
+                            ForEach(0..<2, id: \.self) { _ in
+                                RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 20)
+                            }
                         }
-                    } else {
-                        ForEach(0..<2, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 20)
+                    }
+                case "previews":
+                    NativeSection(section.title) {
+                        CoreToggle(item: section.row("previews-enabled"), isOn: Binding(get: { previews.enabled }, set: { on in
+                            try? model.morpheus.setPreviewSettings(enabled: on, inEncrypted: previews.inEncrypted)
+                            previews = model.morpheus.previewSettings()
+                        }))
+                        CoreToggle(item: section.row("previews-encrypted"), isOn: Binding(get: { previews.inEncrypted }, set: { on in
+                            try? model.morpheus.setPreviewSettings(enabled: previews.enabled, inEncrypted: on)
+                            previews = model.morpheus.previewSettings()
+                        }))
+                    }
+                case "notify-content":
+                    NativeSection(section.title) {
+                        ForEach(model.morpheus.notifyContentChoices(), id: \.key) { choice in
+                            ChoiceRow(label: choice.label, chosen: content == choice.key, identifier: "notify-content-\(choice.key)") {
+                                try? model.morpheus.setNotifyContent(key: choice.key)
+                                content = choice.key
+                            }
                         }
                     }
-                }
-            }
-            NativeSection("Link previews") {
-                Toggle("Show a card under messages with a link", isOn: Binding(get: { previews.enabled }, set: { on in
-                    try? model.morpheus.setPreviewSettings(enabled: on, inEncrypted: previews.inEncrypted)
-                    previews = model.morpheus.previewSettings()
-                }))
-                .accessibilityIdentifier("previews-enabled")
-                Toggle("Also in encrypted rooms (the homeserver is told the link)", isOn: Binding(get: { previews.inEncrypted }, set: { on in
-                    try? model.morpheus.setPreviewSettings(enabled: previews.enabled, inEncrypted: on)
-                    previews = model.morpheus.previewSettings()
-                }))
-                .accessibilityIdentifier("previews-encrypted")
-            }
-            }
-            NativeSection("What a notification shows") {
-                ForEach(model.morpheus.notifyContentChoices(), id: \.key) { choice in
-                    ChoiceRow(label: choice.label, chosen: content == choice.key, identifier: "notify-content-\(choice.key)") {
-                        try? model.morpheus.setNotifyContent(key: choice.key)
-                        content = choice.key
+                case "notifications":
+                    NativeSection(onboarding ? nil : section.title) {
+                        CoreToggle(item: section.row("notify-device"), isOn: $enabled)
+                            .onChange(of: enabled) { _, on in try? model.morpheus.setNotifyEnabled(on: on) }
+                        CoreToggle(item: section.row("notify-sounds"), isOn: $sounds)
+                            .onChange(of: sounds) { _, on in try? model.morpheus.setNotifySounds(on: on) }
+                        CoreRow(item: section.row("notify-system")) {
+                            if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                        }
                     }
+                default: EmptyView()
                 }
-            }
-            NativeSection("Notifications") {
-                Toggle("Notifications on this device", isOn: $enabled)
-                    .onChange(of: enabled) { _, on in try? model.morpheus.setNotifyEnabled(on: on) }
-                    .accessibilityIdentifier("notify-device")
-                Toggle("Message sounds", isOn: $sounds)
-                    .onChange(of: sounds) { _, on in try? model.morpheus.setNotifySounds(on: on) }
-                    .accessibilityIdentifier("notify-sounds")
-                Button {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-                } label: {
-                    HStack {
-                        Label("System notification settings", systemImage: "gearshape").foregroundStyle(model.theme.text)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(model.theme.muted).accessibilityHidden(true)
-                    }
-                }
-                .accessibilityIdentifier("notify-system")
             }
         }
         .onAppear {
@@ -278,23 +270,39 @@ struct NotificationsPage: View {
 }
 private struct AccountPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @State private var manage: String?
 
     var body: some View {
         let account = model.morpheus.account()
-        BottomFirstList {
-            ProfileEditor()
-            PageSection {
-                row("User ID", account?.userId ?? "")
-                row("Homeserver", account?.homeserver ?? "")
-                row("Device ID", account?.deviceId ?? "")
+        // The page is the core's definition (#963): the account group (who and which device, Manage account) under the profile rows.
+        let def = coreScreen("settings:Account", flags: manage == nil ? [] : ["manage-url"])
+        NativeBottomList {
+            ForEach(def.topDown, id: \.id) { section in
+                if section.id == "profile" {
+                    ProfileEditor()
+                } else {
+                    NativeSection(section.title) {
+                        ForEach(section.topDown, id: \.id) { item in
+                            switch item.id {
+                            case "settings-account-row":
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Label(account?.userId ?? "", systemImage: CoreIcons.symbol(item.icon)).accessibilityIdentifier("settings-account")
+                                    if let device = account?.deviceId, !device.isEmpty {
+                                        Text("This device: \(device)").font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("settings-device")
+                                    }
+                                }
+                                .accessibilityIdentifier(item.id)
+                            case "manage-account":
+                                CoreRow(item: item) { if let manage, let url = URL(string: manage) { openURL(url) } }
+                            default: EmptyView()
+                            }
+                        }
+                    }
+                }
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-    }
-
-    private func row(_ title: String, _ value: String) -> some View {
-        LabeledContent(title) { Text(value).foregroundStyle(model.theme.muted).textSelection(.enabled) }
+        .task { manage = (try? await model.morpheus.ownManageUrl()) ?? nil }
     }
 }
 

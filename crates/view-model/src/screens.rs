@@ -45,6 +45,27 @@ pub enum Icon {
     Info,
     Lock,
     LockOpen,
+    Zoom,
+    Add,
+    Remove,
+    Copy,
+    Forum,
+    Star,
+    Bug,
+    Forward,
+    Login,
+    ManageAccounts,
+    Image,
+    Delete,
+    Edit,
+    Mood,
+    Video,
+    VideoOff,
+    MicOff,
+    Key,
+    Verified,
+    Person,
+    Devices,
 }
 
 /// The haptic an interaction plays (Android's `Haptics`, #485).
@@ -67,6 +88,8 @@ pub enum ItemKind {
     Action,
     Destructive,
     Info,
+    /// A place the app fills with live content it alone has (the language list, the theme tiles, the devices); its id says which.
+    Slot,
 }
 
 /// What choosing an item does.
@@ -93,12 +116,23 @@ pub struct Item {
     pub kind: ItemKind,
     pub action: Action,
     pub haptic: Haptic,
+    /// English, the i18n key of the line under the label.
+    pub supporting: Option<String>,
+}
+
+impl Item {
+    fn supporting(mut self, text: &str) -> Item {
+        self.supporting = Some(text.to_owned());
+        self
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Section {
     pub id: String,
     pub title: Option<String>,
+    /// English, the i18n key of the explanation under the section.
+    pub note: Option<String>,
     pub items: Vec<Item>,
 }
 
@@ -115,7 +149,7 @@ pub struct Screen {
 }
 
 fn item(id: &str, label: &str, icon: Option<Icon>, kind: ItemKind, action: Action) -> Item {
-    Item { id: id.to_owned(), label: label.to_owned(), icon, kind, action, haptic: Haptic::Tap }
+    Item { id: id.to_owned(), label: label.to_owned(), icon, kind, action, haptic: Haptic::Tap, supporting: None }
 }
 
 fn page_icon(page: SettingsPage) -> Icon {
@@ -142,28 +176,31 @@ pub fn settings_page_screen(page: SettingsPage) -> String {
     format!("settings:{page:?}")
 }
 
-/// Settings home on the phone (#902, #911): a page, bottom-first. From the bottom up: the profile (a tap edits it) with Switch account under it, an
+/// Settings home on the phone (#902, #911): a page, bottom-first. From the bottom up: Switch account, the profile row above it (a tap edits it), an
 /// update notice when there is one, the pages from Appearance (the most used) up to Help & Feedback, and at the top, far from the hand, Sign out in a
 /// group of its own.
 pub fn settings_home(update_available: bool) -> Screen {
     let mut sections = vec![Section {
         id: "home-profile".into(),
         title: None,
+        note: None,
         items: vec![
-            item("profile-row", "My Account", Some(Icon::User), ItemKind::Navigation, Action::Page(settings_page_screen(SettingsPage::Account))),
             item("account-switch", "Switch account", Some(Icon::SwitchAccount), ItemKind::Action, Action::Sheet("account-switcher".into())),
+            item("profile-row", "My Account", Some(Icon::User), ItemKind::Navigation, Action::Page(settings_page_screen(SettingsPage::Account))),
         ],
     }];
     if update_available {
         sections.push(Section {
             id: "home-update".into(),
             title: None,
+            note: None,
             items: vec![item("update-notice", "Update available", Some(Icon::Refresh), ItemKind::Action, Action::Command("open-update".into()))],
         });
     }
     sections.push(Section {
         id: "home".into(),
         title: None,
+        note: None,
         items: SettingsPage::on_the_phone()
             .into_iter()
             .filter(|page| *page != SettingsPage::Account)
@@ -175,6 +212,7 @@ pub fn settings_home(update_available: bool) -> Screen {
     sections.push(Section {
         id: "home-signout".into(),
         title: None,
+        note: None,
         items: vec![item("sign-out", "Sign out", Some(Icon::Logout), ItemKind::Destructive, Action::ConfirmCommand("sign-out".into()))],
     });
     Screen { id: "settings".into(), surface: Surface::Page, edge: Edge::Trailing, bottom_first: true, pull_room: true, sections }
@@ -194,6 +232,7 @@ pub fn chat_chips(encrypted: bool) -> Screen {
         sections: vec![Section {
             id: "chat-actions".into(),
             title: None,
+            note: None,
             items: vec![
                 chip("call-button", "Call", Icon::Phone, "call"),
                 chip("search-button", "Search", Icon::Search, "search"),
@@ -202,6 +241,269 @@ pub fn chat_chips(encrypted: bool) -> Screen {
             ],
         }],
     }
+}
+
+fn part(id: &str, title: Option<&str>, note: Option<&str>, items: Vec<Item>) -> Section {
+    Section { id: id.to_owned(), title: title.map(str::to_owned), note: note.map(str::to_owned), items }
+}
+
+fn row(id: &str, label: &str, icon: Icon, kind: ItemKind, action: Action) -> Item {
+    item(id, label, Some(icon), kind, action)
+}
+
+fn toggle(id: &str, label: &str) -> Item {
+    Item { haptic: Haptic::Tick, ..item(id, label, None, ItemKind::Toggle, Action::Command(id.to_owned())) }
+}
+
+fn command(id: &str, label: &str, icon: Icon) -> Item {
+    row(id, label, icon, ItemKind::Action, Action::Command(id.to_owned()))
+}
+
+fn labelled_slot(id: &str, label: &str) -> Item {
+    item(id, label, None, ItemKind::Slot, Action::None)
+}
+
+fn slot(id: &str) -> Item {
+    item(id, "", None, ItemKind::Slot, Action::None)
+}
+
+fn page_screen(page: SettingsPage, sections: Vec<Section>) -> Screen {
+    Screen { id: settings_page_screen(page), surface: Surface::Page, edge: Edge::Trailing, bottom_first: true, pull_room: true, sections }
+}
+
+/// A Settings page of the phone (#963): a bottom-first page whose sections and rows are listed from the lowest up, as Android draws them (the
+/// thumb's order, #902). `flags` are the facts only the app knows and the structure depends on: `has-picture`, `manage-url`, `update`, `in-call`,
+/// `camera-on`, `can-flip-camera`, `can-lock`. A [`ItemKind::Slot`] is where the app puts content it alone has (the languages, the theme tiles,
+/// the devices, the people with a kept volume); its id says which. The page keys are `SettingsPage`'s names: `settings:Appearance`.
+pub fn settings_page(page: SettingsPage, flags: &[&str]) -> Option<Screen> {
+    let has = |flag: &str| flags.contains(&flag);
+    Some(match page {
+        // Theme is lowest, then the layout, the zoom, the chat bubbles, the time format and the language at the top.
+        SettingsPage::Appearance => page_screen(
+            page,
+            vec![
+                part(
+                    "theme",
+                    Some("Theme"),
+                    None,
+                    vec![command("theme-share", "Share theme", Icon::Forward), slot("setting-theme")],
+                ),
+                part("layout", Some("Layout"), None, vec![toggle("left-rail", "Left rail and top-down lists")]),
+                part(
+                    "zoom",
+                    Some("Zoom"),
+                    None,
+                    vec![command("zoom-reset", "Reset", Icon::Refresh), item("zoom-value", "", Some(Icon::Zoom), ItemKind::Slot, Action::None)],
+                ),
+                part(
+                    "bubbles",
+                    Some("Chat bubbles"),
+                    None,
+                    vec![toggle("chat-bubbles", "Chat bubbles")
+                        .supporting("Messages sit in bubbles, yours on the right and everyone else's on the left.")],
+                ),
+                part("time", Some("Time format"), None, vec![toggle("clock-24-hour", "24-hour time")]),
+                part("language", Some("Language"), None, vec![slot("language")]),
+            ],
+        ),
+        SettingsPage::Notifications => page_screen(
+            page,
+            vec![
+                part(
+                    "notifications",
+                    Some("Notifications"),
+                    None,
+                    vec![
+                        row("notify-system", "System notification settings", Icon::Settings, ItemKind::Navigation, Action::Command("notify-system".into())),
+                        toggle("notify-sounds", "Message sounds"),
+                        toggle("notify-device", "Notifications on this device"),
+                    ],
+                ),
+                part("notify-content", Some("What a notification shows"), None, vec![slot("notify-content")]),
+                part(
+                    "previews",
+                    Some("Link previews"),
+                    None,
+                    vec![
+                        toggle("previews-encrypted", "Also in encrypted rooms (the homeserver is told the link)"),
+                        toggle("previews-enabled", "Show a card under messages with a link"),
+                    ],
+                ),
+                part("notify-dms", Some("Direct messages"), None, vec![slot("notify-dms")]),
+                part("notify-rooms", Some("Group rooms"), None, vec![slot("notify-rooms")]),
+            ],
+        ),
+        SettingsPage::VoiceVideo => {
+            let mut camera = Vec::new();
+            if has("in-call") {
+                camera.push(row("camera-preview-busy", "The camera is the call's while you are in one.", Icon::VideoOff, ItemKind::Info, Action::None));
+            } else {
+                if has("camera-on") && has("can-flip-camera") {
+                    camera.push(command("camera-preview-flip", "Flip camera", Icon::Refresh));
+                }
+                camera.push(command("camera-preview", if has("camera-on") { "Stop checking" } else { "Check camera" }, Icon::Video));
+            }
+            let mut microphone = vec![];
+            if has("in-call") {
+                microphone.push(row("mic-test-busy", "The microphone is the call's while you are in one.", Icon::MicOff, ItemKind::Info, Action::None));
+            } else {
+                microphone.push(labelled_slot("mic-test-meter", "Microphone level").supporting("Shows how loud you are. Nothing is played back."));
+                microphone.push(command("mic-test", if has("mic-on") { "Stop testing" } else { "Test microphone" }, Icon::Mic));
+            }
+            microphone.push(labelled_slot("input-volume", "Microphone volume"));
+            page_screen(
+                page,
+                vec![
+                    part("microphone", Some("Microphone"), None, microphone),
+                    part("noise", Some("Noise suppression"), None, vec![slot("noise")]),
+                    part(
+                        "sensitivity",
+                        Some("Input sensitivity"),
+                        None,
+                        vec![
+                            labelled_slot("gate-meter", "Input level").supporting("Test your microphone above to see your level."),
+                            labelled_slot("gate-threshold", "Sensitivity"),
+                            toggle("gate-auto", "Automatically determine sensitivity").supporting("Your voice is let through above the room's noise."),
+                        ],
+                    ),
+                    part("camera", Some("Camera"), None, camera),
+                    part("share-fps", Some("Screen share frame rate"), None, vec![slot("share-fps")]),
+                    part("share-size", Some("Screen share resolution"), None, vec![slot("share-size")]),
+                    part("kept-people", None, None, vec![slot("kept-people")]),
+                ],
+            )
+        }
+        SettingsPage::Security => page_screen(
+            page,
+            vec![
+                part("security-actions", None, None, vec![slot("security-actions")]),
+                part("encryption", Some("Encryption"), None, vec![slot("settings-security-row")]),
+                part("devices", Some("Devices signed into Matrix"), None, vec![slot("device-list")]),
+                part(
+                    "locked",
+                    Some("Locked chats"),
+                    Some(if has("can-lock") {
+                        "A chat locked with your fingerprint or screen lock (its menu, Lock with fingerprint) opens again with your fingerprint or screen lock only. Unlocked, it locks itself when you have not been looking at it for:"
+                    } else {
+                        "To lock a chat, set a screen lock (PIN, pattern, password or biometrics) on this phone first."
+                    }),
+                    vec![row("lock-timeout-selector", "Lock after", Icon::Lock, ItemKind::Choice, Action::Command("lock-timeout".into()))],
+                ),
+                part("scan", None, None, vec![command("scan-desktop-qr-security", "Scan Desktop QR Code", Icon::Login)]),
+            ],
+        ),
+        SettingsPage::StreamerMode => page_screen(
+            page,
+            vec![part(
+                "streamer",
+                Some("Streamer mode"),
+                None,
+                vec![
+                    toggle("streamer-notifications", "Quiet notifications").supporting("Notifications say nothing of who or what."),
+                    toggle("streamer-ids", "Hide IDs and links")
+                        .supporting("User, room and device IDs, e-mail addresses, phone numbers and links show as dots."),
+                    toggle("streamer-names", "Abbreviate names").supporting("Alice shows as A•••."),
+                    toggle("streamer-auto", "Turn on while I share my screen"),
+                    toggle("streamer-now", "Turn on now").supporting("Hides what could give people away."),
+                ],
+            )],
+        ),
+        SettingsPage::Bridges => page_screen(
+            page,
+            vec![part(
+                "bridges",
+                Some("Bridges"),
+                None,
+                vec![row("settings-bridges", "Connect a network", Icon::Link, ItemKind::Navigation, Action::Command("bridges".into()))],
+            )],
+        ),
+        SettingsPage::Account => {
+            let mut profile = vec![
+                command("own-status-row", "Set status", Icon::Mood),
+                command("own-name-row", "Display name", Icon::Edit),
+            ];
+            if has("has-picture") {
+                profile.push(command("own-picture-remove", "Remove picture", Icon::Delete));
+            }
+            profile.push(command("own-picture", "Choose a picture…", Icon::Image));
+            let mut account = Vec::new();
+            if has("manage-url") {
+                account.push(command("manage-account", "Manage account", Icon::ManageAccounts));
+            }
+            account.push(command("scan-desktop-qr", "Scan Desktop QR Code", Icon::Login));
+            account.push(row("settings-account-row", "", Icon::Person, ItemKind::Info, Action::None));
+            page_screen(
+                page,
+                vec![part("account", Some("Account"), None, account), part("profile", Some("Edit profile"), None, profile)],
+            )
+        }
+        SettingsPage::Help => {
+            let mut help = vec![
+                command("help-report-bug", "Report a bug", Icon::Bug).supporting("Opens a report with the diagnostics below filled in"),
+                command("help-onboarding", "Set up your app again", Icon::Palette)
+                    .supporting("Theme, layout, profile and notifications, as when you first signed in"),
+                command("help-whats-new", "What's new", Icon::Star).supporting("See what changed in this version"),
+            ];
+            if has("update") {
+                help.push(command("update-notice", "Update available", Icon::Refresh));
+            }
+            help.push(row("help-version-row", "", Icon::Info, ItemKind::Info, Action::None));
+            page_screen(
+                page,
+                vec![
+                    part("help", Some("Help & Feedback"), None, help),
+                    part(
+                        "help-community",
+                        None,
+                        None,
+                        vec![row("help-get-help", "Get help", Icon::Forum, ItemKind::Navigation, Action::Command("get-help".into()))],
+                    ),
+                    part(
+                        "diagnostics",
+                        Some("Diagnostics"),
+                        None,
+                        vec![command("help-diag-copy", "Copy all", Icon::Copy), row("help-diagnostics-row", "", Icon::Info, ItemKind::Info, Action::None)],
+                    ),
+                ],
+            )
+        }
+        SettingsPage::Startup => return None,
+    })
+}
+
+/// A screen by its id, for the apps: `settings` and `settings:<Page>` (the others come with their own steps).
+pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
+    if id == "settings" {
+        return Some(settings_home(flags.contains(&"update")));
+    }
+    let key = id.strip_prefix("settings:")?;
+    let page = SettingsPage::ALL.into_iter().find(|page| format!("{page:?}") == key)?;
+    settings_page(page, flags)
+}
+
+/// Every label, title, note and supporting line the screens carry, for the translation tests (they reach `t` from the apps, not from a literal).
+pub fn translatable_labels() -> Vec<String> {
+    let flag_sets: [&[&str]; 2] = [&[], &["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "in-call", "mic-on"]];
+    let mut out = Vec::new();
+    for flags in flag_sets {
+        let mut screens = vec![settings_home(flags.contains(&"update")), chat_chips(true)];
+        screens.extend(SettingsPage::ALL.into_iter().filter_map(|page| settings_page(page, flags)));
+        for screen in screens {
+            for section in screen.sections {
+                out.extend(section.title);
+                out.extend(section.note);
+                for item in section.items {
+                    if !item.label.is_empty() {
+                        out.push(item.label);
+                    }
+                    out.extend(item.supporting);
+                }
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// The tuned layout tokens the apps share (dp on Android, pt on iOS), in one table so a value tuned once is the same everywhere.
@@ -242,13 +544,13 @@ mod tests {
     }
 
     #[test]
-    fn settings_home_is_a_bottom_first_page_with_the_profile_lowest_and_sign_out_highest() {
+    fn settings_home_is_a_bottom_first_page_with_the_profile_group_lowest_and_sign_out_highest() {
         let home = settings_home(false);
         assert_eq!(home.surface, Surface::Page);
         assert!(home.bottom_first && home.pull_room);
         let order = ids(&home);
-        assert_eq!(order.first(), Some(&"profile-row"), "the profile is the lowest row");
-        assert_eq!(order[1], "account-switch", "Switch account is under the profile's group");
+        assert_eq!(order.first(), Some(&"account-switch"), "Switch account is the lowest row, under the profile row");
+        assert_eq!(order[1], "profile-row", "the profile row is just above it");
         assert_eq!(order.last(), Some(&"sign-out"), "Sign out is the highest row");
     }
 
@@ -297,5 +599,144 @@ mod tests {
         let order = ids(&home);
         let mut seen = std::collections::HashSet::new();
         assert!(order.iter().all(|id| seen.insert(*id)), "no two items share an id");
+    }
+
+    fn page(page: SettingsPage, flags: &[&str]) -> Screen {
+        settings_page(page, flags).expect("a page")
+    }
+
+    #[test]
+    fn every_phone_page_is_a_bottom_first_page_with_unique_ids() {
+        let all = ["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera"];
+        for p in SettingsPage::on_the_phone() {
+            let screen = page(p, &all);
+            assert_eq!(screen.id, settings_page_screen(p));
+            assert!(screen.surface == Surface::Page && screen.bottom_first && screen.pull_room);
+            let order = ids(&screen);
+            let mut seen = std::collections::HashSet::new();
+            assert!(order.iter().all(|id| seen.insert(*id)), "ids of {p:?} are unique");
+            assert!(screen.sections.iter().all(|s| !s.items.is_empty()), "{p:?} has no empty section");
+        }
+        assert!(settings_page(SettingsPage::Startup, &[]).is_none(), "Startup is for a window only");
+    }
+
+    #[test]
+    fn appearance_has_the_theme_lowest_and_the_language_highest() {
+        let screen = page(SettingsPage::Appearance, &[]);
+        let sections: Vec<&str> = screen.sections.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(sections, ["theme", "layout", "zoom", "bubbles", "time", "language"]);
+        assert_eq!(ids(&screen).first(), Some(&"theme-share"));
+    }
+
+    #[test]
+    fn toggles_tick_and_every_toggle_has_a_command_of_its_id() {
+        for p in SettingsPage::on_the_phone() {
+            let screen = page(p, &["update"]);
+            for item in screen.sections.iter().flat_map(|s| &s.items).filter(|i| i.kind == ItemKind::Toggle) {
+                assert_eq!(item.haptic, Haptic::Tick);
+                assert_eq!(item.action, Action::Command(item.id.clone()));
+            }
+        }
+    }
+
+    #[test]
+    fn conditional_rows_follow_the_flags() {
+        let bare = page(SettingsPage::Account, &[]);
+        let none = ids(&bare);
+        assert!(!none.contains(&"own-picture-remove") && !none.contains(&"manage-account"));
+        let full = page(SettingsPage::Account, &["has-picture", "manage-url"]);
+        let some = ids(&full);
+        assert!(some.contains(&"own-picture-remove") && some.contains(&"manage-account"));
+        assert!(!ids(&page(SettingsPage::Help, &[])).contains(&"update-notice"));
+        assert!(ids(&page(SettingsPage::Help, &["update"])).contains(&"update-notice"));
+        let busy = page(SettingsPage::VoiceVideo, &["in-call"]);
+        let calling = ids(&busy);
+        assert!(calling.contains(&"camera-preview-busy") && !calling.contains(&"camera-preview") && !calling.contains(&"mic-test"));
+    }
+
+    #[test]
+    fn the_profile_page_keeps_picture_remove_name_status_from_the_top() {
+        let screen = page(SettingsPage::Account, &["has-picture", "manage-url"]);
+        let profile = screen.sections.iter().find(|s| s.id == "profile").expect("the profile group");
+        let top_down: Vec<&str> = profile.items.iter().rev().map(|i| i.id.as_str()).collect();
+        assert_eq!(top_down, ["own-picture", "own-picture-remove", "own-name-row", "own-status-row"]);
+        let account = screen.sections.iter().find(|s| s.id == "account").expect("the account group");
+        let top_down: Vec<&str> = account.items.iter().rev().map(|i| i.id.as_str()).collect();
+        assert_eq!(top_down, ["settings-account-row", "scan-desktop-qr", "manage-account"]);
+    }
+
+    /// Rows an app draws without naming their id in its source, because it draws a whole list of the core's rows alike (the home's pages), or that an app
+    /// does not have yet, with why. A new row an app does not draw fails the test below until it is drawn or listed here on purpose.
+    const NOT_IN_ANDROID: &[&str] = &[];
+    const NOT_IN_IOS: &[(&str, &str)] = &[
+        ("scan-desktop-qr", "no QR scanner on iPhone yet"),
+        ("scan-desktop-qr-security", "no QR scanner on iPhone yet"),
+        ("camera-preview", "the camera check is not on iPhone yet"),
+        ("camera-preview-flip", "the camera check is not on iPhone yet"),
+        ("camera-preview-busy", "the camera check is not on iPhone yet"),
+        ("update-notice", "the home's update notice waits for an update check on iPhone"),
+        ("streamer-now", "Streamer mode is not on iPhone yet"),
+        ("streamer-auto", "Streamer mode is not on iPhone yet"),
+        ("streamer-names", "Streamer mode is not on iPhone yet"),
+        ("streamer-ids", "Streamer mode is not on iPhone yet"),
+        ("streamer-notifications", "Streamer mode is not on iPhone yet"),
+        ("settings-bridges", "Bridges are not on iPhone yet"),
+        ("device-list", "iOS tags each device row (device-row-<id>) inside the section"),
+        ("settings-security-row", "iOS tags the state and the backup line (settings-security-state, settings-security-backup)"),
+        ("help-diagnostics-row", "iOS tags the diagnostics text (help-diagnostics)"),
+    ];
+
+    fn source_files(dir: &std::path::Path, extension: &str, out: &mut String) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                if !["build", ".build", "xtool", ".gradle"].contains(&path.file_name().and_then(|n| n.to_str()).unwrap_or("")) {
+                    source_files(&path, extension, out);
+                }
+            } else if path.extension().and_then(|e| e.to_str()) == Some(extension) {
+                out.push_str(&std::fs::read_to_string(&path).unwrap_or_default());
+            }
+        }
+    }
+
+    #[test]
+    fn every_row_of_every_settings_screen_is_drawn_by_both_apps() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let (mut kotlin, mut swift) = (String::new(), String::new());
+        source_files(&root.join("apps/android/app/src/main"), "kt", &mut kotlin);
+        source_files(&root.join("apps/ios/Morpheus"), "swift", &mut swift);
+        let all = ["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "mic-on"];
+        let mut screens = vec![settings_home(true)];
+        screens.extend(SettingsPage::on_the_phone().into_iter().filter_map(|p| settings_page(p, &all)));
+        let mut missing = Vec::new();
+        for screen in screens {
+            for item in screen.sections.iter().flat_map(|s| &s.items) {
+                // The home's page rows and the rows the apps draw from the list alike (`for row in section.items`) are drawn by the loop.
+                let generic = screen.id == "settings";
+                let quoted = format!("\"{}\"", item.id);
+                if !generic && !NOT_IN_ANDROID.contains(&item.id.as_str()) {
+                    if !kotlin.contains(&quoted) {
+                        missing.push(format!("Android does not draw {} of {}", item.id, screen.id));
+                    }
+                }
+                if !generic && !NOT_IN_IOS.iter().any(|(id, _)| *id == item.id) {
+                    if !swift.contains(&quoted) {
+                        missing.push(format!("iOS does not draw {} of {}", item.id, screen.id));
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    #[test]
+    fn the_home_pages_open_screens_that_exist() {
+        for item in settings_home(true).sections.iter().flat_map(|s| &s.items) {
+            if let Action::Page(id) = &item.action {
+                assert!(screen(id, &[]).is_some(), "{id} is a screen");
+            }
+        }
+        assert!(screen("settings", &[]).is_some() && screen("nonsense", &[]).is_none());
     }
 }

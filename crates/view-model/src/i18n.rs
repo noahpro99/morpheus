@@ -251,6 +251,7 @@ pub fn dynamic_keys() -> Vec<&'static str> {
     keys.extend(crate::keys::translatable_labels());
     keys.push(crate::release_notes::UNAVAILABLE);
     keys.extend(crate::diagnostics::translatable_labels());
+    keys.extend(crate::screens::translatable_labels().into_iter().map(|label| -> &'static str { Box::leak(label.into_boxed_str()) }));
     keys.extend(crate::toast::WHATS);
     // Given to `t` from a constant, a conditional or a menu item built elsewhere, which the literal scan cannot see.
     keys.extend([

@@ -17,6 +17,10 @@ struct VoicePage: View {
     var body: some View {
         let inCall = model.nav.calling != nil
         NativeBottomList {
+            // The page is the core's definition (#963): its sections from the top, their titles and rows. (The camera check is not on iPhone yet.)
+            ForEach(coreScreen("settings:VoiceVideo", flags: inCall ? ["in-call"] : []).topDown, id: \.id) { section in
+            switch section.id {
+            case "kept-people":
             if people.isEmpty {
                 NativeSection("People") {
                     Text("Open a person's volume in a call and it is kept here.").foregroundStyle(model.theme.muted)
@@ -24,7 +28,8 @@ struct VoicePage: View {
                 }
             }
             ForEach(people, id: \.userId) { person in keptPerson(person) }
-            NativeSection("Screen share resolution") {
+            case "share-size":
+            NativeSection(section.title) {
                 ForEach(sizes, id: \.key) { size in
                     ChoiceRow(label: size.label, chosen: size.selected, identifier: "share-size-\(size.key)") {
                         model.morpheus.setShareResolution(key: size.key)
@@ -32,7 +37,8 @@ struct VoicePage: View {
                     }
                 }
             }
-            NativeSection("Screen share frame rate") {
+            case "share-fps":
+            NativeSection(section.title) {
                 ForEach(rates, id: \.key) { rate in
                     ChoiceRow(label: rate.label, chosen: rate.selected, identifier: "share-fps-\(rate.key)") {
                         model.morpheus.setShareFrameRate(fps: UInt32(rate.key) ?? 30)
@@ -40,16 +46,12 @@ struct VoicePage: View {
                     }
                 }
             }
-            NativeSection("Input sensitivity") {
-                Toggle(isOn: Binding(get: { sensitivity.auto }, set: { on in
+            case "sensitivity":
+            NativeSection(section.title) {
+                CoreToggle(item: section.row("gate-auto"), isOn: Binding(get: { sensitivity.auto }, set: { on in
                     model.morpheus.setInputSensitivity(automatic: on, thresholdDb: threshold)
                     sensitivity = model.morpheus.inputSensitivity()
-                })) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Automatically determine sensitivity")
-                        Text("Your voice is let through above the room's noise.").font(.footnote).foregroundStyle(model.theme.muted)
-                    }
-                }
+                }))
                 .accessibilityIdentifier("gate-auto")
                 if !sensitivity.auto {
                     VStack(alignment: .leading, spacing: 4) {
@@ -69,11 +71,12 @@ struct VoicePage: View {
                     }
                     .padding(.vertical, 4)
                 }
-                meter("Input level", level: (test.levelDb + 100) / 100, value: test.running ? "\(Int(test.levelDb.rounded())) dB" : "\u{2014}",
+                meter(section.row("gate-meter").label, level: (test.levelDb + 100) / 100, value: test.running ? "\(Int(test.levelDb.rounded())) dB" : "\u{2014}",
                       marker: sensitivity.auto ? nil : (threshold + 100) / 100, quiet: !sensitivity.auto && threshold > test.levelDb,
                       supporting: test.running ? nil : "Test your microphone above to see your level.", identifier: "gate-meter")
             }
-            NativeSection("Noise suppression") {
+            case "noise":
+            NativeSection(section.title) {
                 ForEach(noise, id: \.key) { choice in
                     ChoiceRow(label: choice.label, chosen: choice.selected, identifier: "noise-\(choice.key)", supporting: choice.about) {
                         model.morpheus.setNoiseChoice(key: choice.key)
@@ -81,23 +84,27 @@ struct VoicePage: View {
                     }
                 }
             }
-            NativeSection("Microphone") {
-                volumeRow("Microphone volume", value: volume, identifier: "input-volume") {
+            case "microphone":
+            NativeSection(section.title) {
+                volumeRow(section.row("input-volume").label, value: volume, identifier: "input-volume") {
                     volume = $0
                     test.volume = $0
                     model.morpheus.setCallInputVolume(volume: $0)
                 }
                 if inCall {
-                    Label("The microphone is the call's while you are in one.", systemImage: "mic.slash").foregroundStyle(model.theme.muted)
+                    Label(section.row("mic-test-busy").label, systemImage: CoreIcons.symbol(section.row("mic-test-busy").icon)).foregroundStyle(model.theme.muted)
                         .accessibilityIdentifier("mic-test-busy")
                 } else {
                     Button { test.running ? test.stop() : test.start(volume: volume) } label: {
-                        Label(test.running ? "Stop testing" : "Test microphone", systemImage: "mic")
+                        Label(test.running ? "Stop testing" : section.row("mic-test").label, systemImage: CoreIcons.symbol(section.row("mic-test").icon))
                     }
                     .accessibilityIdentifier("mic-test")
-                    meter("Microphone level", level: (test.levelDb + 100) / 100, value: "\(Int(((test.levelDb + 100)).rounded()))%", marker: nil, quiet: false,
-                          supporting: "Shows how loud you are. Nothing is played back.", identifier: "mic-test-meter")
+                    meter(section.row("mic-test-meter").label, level: (test.levelDb + 100) / 100, value: "\(Int(((test.levelDb + 100)).rounded()))%", marker: nil, quiet: false,
+                          supporting: section.row("mic-test-meter").supporting, identifier: "mic-test-meter")
                 }
+            }
+            default: EmptyView()
+            }
             }
         }
         .onAppear {

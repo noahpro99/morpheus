@@ -38,6 +38,27 @@ pub enum ScreenIcon {
     Info,
     Lock,
     LockOpen,
+    Zoom,
+    Add,
+    Remove,
+    Copy,
+    Forum,
+    Star,
+    Bug,
+    Forward,
+    Login,
+    ManageAccounts,
+    Image,
+    Delete,
+    Edit,
+    Mood,
+    Video,
+    VideoOff,
+    MicOff,
+    Key,
+    Verified,
+    Person,
+    Devices,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -58,6 +79,7 @@ pub enum ScreenItemKind {
     Action,
     Destructive,
     Info,
+    Slot,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
@@ -79,12 +101,16 @@ pub struct ScreenItem {
     pub kind: ScreenItemKind,
     pub action: ScreenAction,
     pub haptic: ScreenHaptic,
+    /// Translated.
+    pub supporting: Option<String>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ScreenSection {
     pub id: String,
     pub title: Option<String>,
+    /// Translated.
+    pub note: Option<String>,
     pub items: Vec<ScreenItem>,
 }
 
@@ -145,6 +171,27 @@ fn icon(icon: screens::Icon) -> ScreenIcon {
         I::Info => ScreenIcon::Info,
         I::Lock => ScreenIcon::Lock,
         I::LockOpen => ScreenIcon::LockOpen,
+        I::Zoom => ScreenIcon::Zoom,
+        I::Add => ScreenIcon::Add,
+        I::Remove => ScreenIcon::Remove,
+        I::Copy => ScreenIcon::Copy,
+        I::Forum => ScreenIcon::Forum,
+        I::Star => ScreenIcon::Star,
+        I::Bug => ScreenIcon::Bug,
+        I::Forward => ScreenIcon::Forward,
+        I::Login => ScreenIcon::Login,
+        I::ManageAccounts => ScreenIcon::ManageAccounts,
+        I::Image => ScreenIcon::Image,
+        I::Delete => ScreenIcon::Delete,
+        I::Edit => ScreenIcon::Edit,
+        I::Mood => ScreenIcon::Mood,
+        I::Video => ScreenIcon::Video,
+        I::VideoOff => ScreenIcon::VideoOff,
+        I::MicOff => ScreenIcon::MicOff,
+        I::Key => ScreenIcon::Key,
+        I::Verified => ScreenIcon::Verified,
+        I::Person => ScreenIcon::Person,
+        I::Devices => ScreenIcon::Devices,
     }
 }
 
@@ -169,13 +216,15 @@ fn def(screen: screens::Screen) -> ScreenDef {
             .map(|section| ScreenSection {
                 id: section.id,
                 title: section.title.as_deref().map(i18n::t),
+                note: section.note.as_deref().map(i18n::t),
                 items: section
                     .items
                     .into_iter()
                     .map(|item| ScreenItem {
                         id: item.id,
-                        label: i18n::t(&item.label),
+                        label: if item.label.is_empty() { String::new() } else { i18n::t(&item.label) },
                         icon: item.icon.map(icon),
+                        supporting: item.supporting.as_deref().map(i18n::t),
                         kind: match item.kind {
                             screens::ItemKind::Navigation => ScreenItemKind::Navigation,
                             screens::ItemKind::Toggle => ScreenItemKind::Toggle,
@@ -183,6 +232,7 @@ fn def(screen: screens::Screen) -> ScreenDef {
                             screens::ItemKind::Action => ScreenItemKind::Action,
                             screens::ItemKind::Destructive => ScreenItemKind::Destructive,
                             screens::ItemKind::Info => ScreenItemKind::Info,
+                            screens::ItemKind::Slot => ScreenItemKind::Slot,
                         },
                         action: match item.action {
                             screens::Action::None => ScreenAction::None,
@@ -210,6 +260,14 @@ fn def(screen: screens::Screen) -> ScreenDef {
 #[uniffi::export]
 pub fn screen_settings_home(update_available: bool) -> ScreenDef {
     def(screens::settings_home(update_available))
+}
+
+/// A screen by its id (`settings`, `settings:Appearance`, ...), or none. `flags` are the facts only the app knows that the structure depends on:
+/// `has-picture`, `manage-url`, `update`, `in-call`, `camera-on`, `can-flip-camera`, `can-lock`, `mic-on`.
+#[uniffi::export]
+pub fn screen(id: String, flags: Vec<String>) -> Option<ScreenDef> {
+    let flags: Vec<&str> = flags.iter().map(String::as_str).collect();
+    screens::screen(&id, &flags).map(def)
 }
 
 /// The chips under the composer: Call, Search, Pins and Info (the Info chip carries the room's lock).
@@ -254,9 +312,19 @@ mod tests {
         assert_eq!(home.surface, ScreenSurface::Page);
         assert!(home.bottom_first);
         let ids: Vec<&str> = home.sections.iter().flat_map(|s| s.items.iter().map(|i| i.id.as_str())).collect();
-        assert_eq!(ids.first(), Some(&"profile-row"));
+        assert_eq!(ids.first(), Some(&"account-switch"));
         assert_eq!(ids.last(), Some(&"sign-out"));
         let sign_out = home.sections.iter().flat_map(|s| &s.items).find(|i| i.id == "sign-out").unwrap();
         assert!(matches!(sign_out.action, ScreenAction::ConfirmCommand { .. }));
+    }
+
+    #[test]
+    fn a_page_crosses_ffi_with_its_titles_notes_and_slots() {
+        let page = screen("settings:Appearance".into(), vec![]).expect("the page");
+        assert_eq!(page.sections[0].title.as_deref(), Some("Theme"));
+        assert!(page.sections.iter().flat_map(|s| &s.items).any(|i| i.kind == ScreenItemKind::Slot && i.id == "language"));
+        let bubbles = page.sections.iter().find(|s| s.id == "bubbles").unwrap();
+        assert!(bubbles.items[0].supporting.is_some());
+        assert!(screen("settings:Startup".into(), vec![]).is_none());
     }
 }

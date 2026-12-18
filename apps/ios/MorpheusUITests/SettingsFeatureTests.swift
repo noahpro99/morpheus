@@ -20,9 +20,13 @@ final class SettingsFeatureTests: MorpheusTestCase {
     func testProfileCanBeEdited() throws {
         openYou()
         app.buttons["profile-row"].tap()
-        XCTAssertTrue(app.textFields["profile-name"].waitForExistence(timeout: 20), "the profile editor")
-        XCTAssertTrue(app.textFields["profile-status"].exists)
-        XCTAssertTrue(app.buttons["profile-save"].exists)
+        // The core's profile rows (#963, #997): a picture, the display name and the status, the last two asking in an alert.
+        XCTAssertTrue(app.buttons["own-name-row"].waitForExistence(timeout: 20), "the profile rows")
+        XCTAssertTrue(app.buttons["own-status-row"].exists)
+        XCTAssertTrue(app.buttons["own-picture"].exists || app.otherElements["own-picture"].exists)
+        app.buttons["own-name-row"].tap()
+        XCTAssertTrue(app.textFields["own-name"].waitForExistence(timeout: 20), "the name asked for")
+        XCTAssertTrue(app.buttons["own-name-save"].exists)
     }
 
     func testDraggingTheMicrophoneSliderMovesItAndDoesNotCloseThePage() throws {

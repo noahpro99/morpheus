@@ -22,7 +22,7 @@ struct OnboardingView: View {
                 case .profile:
                     NativeBottomList {
                         OnboardingHeading(text: heading)
-                        ProfileEditor()
+                        ProfileEditor(onboarding: true)
                     }
                 case .notifications: NotificationsPage(onboarding: true, heading: heading)
                 }

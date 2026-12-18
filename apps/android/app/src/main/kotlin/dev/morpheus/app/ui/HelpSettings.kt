@@ -36,6 +36,7 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     val clipboard = LocalClipboardManager.current
     val info = remember { uniffi.morpheus_ffi.helpInfo() }
     val update by app.update.collectAsState()
+    val def = rememberScreen("settings:Help", *(if (update != null) arrayOf("update") else emptyArray()))
     var diagnostics by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { diagnostics = try { app.morpheus.diagnosticsText(osName, deviceName) } catch (_: Exception) { "" } }
     // The update notice, a release's page and a bug report are plain links (#883): opening the update manager here sent all three to
@@ -46,42 +47,35 @@ fun HelpPage(app: AppModel, t: (String) -> String) {
     var showNotes by remember { mutableStateOf(false) }
     var notes by remember { mutableStateOf<uniffi.morpheus_ffi.WhatsNew?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // Ordered for the thumb (#902): the version, what's new and the bug report (the ways to get help, the most used) are
+    // Ordered for the thumb (#902) by the core: the version, what's new and the bug report (the ways to get help, the most used) are
     // at the bottom; the community link and then the diagnostics to copy are above them.
-    SettingsGroup(t("Diagnostics"), "diagnostics") {
-        SettingsInfoRow(diagnostics, "help-diagnostics-row", headlineTag = "help-diagnostics", small = true, lines = 30)
-        ListRow(t("Copy all"), "help-diag-copy", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_content_copy) }, onClick = { clipboard.setText(AnnotatedString(diagnostics)) })
-    }
-    // The Morpheus community space, opened in the app as any matrix.to link is (#795).
-    SettingsGroup(null, "help-community") {
-        ListRow(t("Get help"), "help-get-help", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forum) }, trailing = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right) }, onClick = { app.openMatrixLink(info.spaceLink) })
-    }
-    SettingsGroup(t("Help & Feedback"), "help") {
-    SettingsInfoRow(info.versionLine, "help-version-row", headlineTag = "help-version", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_info) })
-    update?.let { offer ->
-        ListRow(offer.headline, "update-notice", supporting = offer.detail, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }) { open(offer.link) }
-    }
-    ListRow(
-        t("What's new"),
-        "help-whats-new",
-        supporting = t("See what changed in this version"),
-        leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_star) },
-    ) {
-        scope.launch {
-            try {
-                notes = app.morpheus.patchNotes(null)
-                showNotes = true
-            } catch (_: Exception) {
-                open(info.releasePage)
+    for (section in def.topDown()) when (section.id) {
+        "diagnostics" -> CoreGroup(section) {
+            SettingsInfoRow(diagnostics, "help-diagnostics-row", headlineTag = "help-diagnostics", small = true, lines = 30)
+            CoreRow(section.row("help-diag-copy")) { clipboard.setText(AnnotatedString(diagnostics)) }
+        }
+        // The Morpheus community space, opened in the app as any matrix.to link is (#795).
+        "help-community" -> CoreGroup(section) {
+            CoreRow(section.row("help-get-help")) { app.openMatrixLink(info.spaceLink) }
+        }
+        "help" -> CoreGroup(section) {
+            for (row in section.topDown()) when (row.id) {
+                "help-version-row" -> SettingsInfoRow(info.versionLine, row.id, headlineTag = "help-version", leading = leadingOf(row))
+                "update-notice" -> update?.let { offer -> CoreRow(row, label = offer.headline, supporting = offer.detail) { open(offer.link) } }
+                "help-whats-new" -> CoreRow(row) {
+                    scope.launch {
+                        try {
+                            notes = app.morpheus.patchNotes(null)
+                            showNotes = true
+                        } catch (_: Exception) {
+                            open(info.releasePage)
+                        }
+                    }
+                }
+                "help-onboarding" -> CoreRow(row) { app.openOnboarding() }
+                "help-report-bug" -> CoreRow(row) { app.reportBug(osName, deviceName) { openPage(it) } }
             }
         }
-    }
-    ListRow(t("Set up your app again"), "help-onboarding", supporting = t("Theme, layout, profile and notifications, as when you first signed in"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_palette) }) {
-        app.openOnboarding()
-    }
-    ListRow(t("Report a bug"), "help-report-bug", supporting = t("Opens a report with the diagnostics below filled in"), leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_bug_report) }) {
-        app.reportBug(osName, deviceName) { openPage(it) }
-    }
     }
     if (showNotes && notes != null) {
         WhatsNewSheet(notes!!, onDismiss = { showNotes = false })
