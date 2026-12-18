@@ -35,33 +35,74 @@ struct SettingsRoot: View {
         .accessibilityIdentifier("settings")
     }
 
+    /// Settings home from the core's definition (#963, `screen_settings_home`): a native inset-grouped list, flipped like Android's reversed layout so the
+    /// first section and the first row are the lowest and the page rests at the bottom (rows and headers are flipped back, so everything reads as
+    /// the system's). The core says the order, the ids, the labels, the icons and the actions; this draws them.
     private var list: some View {
-        BottomFirstList {
-            // Top to bottom, as Android's: Sign out in a group of its own, far from the hand; the pages (the first the lowest); then your
-            // profile and Switch account just above the search bar.
-            PageSection {
-                Button(role: .destructive) { Task { await askSignOut() } } label: {
-                    Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
-                }
-                .accessibilityIdentifier("sign-out")
-            }
-            PageSection {
-                // Bottom-first: the core lists the pages from the lowest row up, so the list is drawn reversed.
-                ForEach(Array(settingsGroups().filter { $0.key != "Account" }.reversed()), id: \.key) { group in
-                    pageRow(group.key) { Label(group.label, systemImage: SettingsRoot.symbol(group.key)) }
-                        .accessibilityIdentifier("settings-\(group.key)")
+        let home = screenSettingsHome(updateAvailable: false)
+        return List {
+            ForEach(home.sections, id: \.id) { section in
+                Section {
+                    ForEach(section.items, id: \.id) { item in
+                        row(item).flipped
+                    }
                 }
             }
-            PageSection {
-                pageRow("Account") { profile }
-                    .accessibilityIdentifier("settings-profile")
-                Button { Haptics.tap(); accounts = true } label: { Label("Switch account", systemImage: "person.2") }
-                    .accessibilityIdentifier("account-switch")
-            }
+            // Half a page of room above the top row, real content (the first thing at the top of the flipped list).
+            Color.clear.containerRelativeFrame(.vertical) { length, _ in length / 2 }
+                .listRowBackground(Color.clear).listRowSeparator(.hidden).accessibilityHidden(true)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.always)
+        .flipped
     }
+
+    @ViewBuilder
+    private func row(_ item: ScreenItem) -> some View {
+        Button {
+            Haptics.tap()
+            run(item)
+        } label: {
+            HStack(spacing: 12) {
+                if item.id == "profile-row" { profile } else {
+                    iconTile(item.icon, destructive: item.kind == .destructive)
+                    Text(item.label).foregroundStyle(item.kind == .destructive ? model.theme.danger : model.theme.text)
+                }
+                Spacer(minLength: 0)
+                if item.kind == .navigation {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .listRowBackground(model.theme.raised)
+        .accessibilityIdentifier(item.id)
+    }
+
+    /// An icon in the system Settings' rounded-square tile.
+    private func iconTile(_ icon: ScreenIcon?, destructive: Bool) -> some View {
+        Image(systemName: SettingsRoot.symbol(of: icon)).font(.subheadline.weight(.semibold))
+            .foregroundStyle(destructive ? model.theme.onDanger : model.theme.onAccentSolid)
+            .frame(width: 29, height: 29)
+            .background(destructive ? model.theme.danger : model.theme.accentSolid, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
+    /// What choosing a row does, as the core says.
+    private func run(_ item: ScreenItem) {
+        switch item.action {
+        case let .page(screen):
+            if let key = screen.split(separator: ":").last { model.nav.push(.settingsPage(String(key))) }
+        case .sheet: accounts = true
+        case let .confirmCommand(name): if name == "sign-out" { Task { await askSignOut() } }
+        case let .command(name): if name == "open-update" { openUpdate() }
+        case .none: break
+        }
+    }
+
+    private func openUpdate() {}
 
     /// The settings search: a pill at the foot that opens the palette limited to settings, as Android's bar does.
     private var searchBar: some View {
@@ -107,6 +148,17 @@ struct SettingsRoot: View {
             }
         }
         .frame(minHeight: 56)
+    }
+
+    /// The core's semantic icon as an SF Symbol.
+    private static let symbols: [ScreenIcon: String] = [
+        .user: "person.crop.circle", .shield: "lock.shield", .bell: "bell", .palette: "paintpalette", .mic: "mic", .eyeOff: "eye.slash",
+        .link: "link", .help: "questionmark.circle", .logout: "rectangle.portrait.and.arrow.right", .switchAccount: "person.2",
+        .refresh: "arrow.triangle.2.circlepath", .rocket: "paperplane",
+    ]
+
+    static func symbol(of icon: ScreenIcon?) -> String {
+        icon.flatMap { symbols[$0] } ?? "gearshape"
     }
 
     static func symbol(_ key: String) -> String {

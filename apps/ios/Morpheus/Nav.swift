@@ -368,3 +368,61 @@ extension View {
     /// This control keeps a sideways drag that starts on it (a slider, the colour wheel, a horizontal scroller): no page or list swipe begins there.
     func swipeExempt() -> some View { modifier(SwipeExempt()) }
 }
+
+extension View {
+    /// Upside down (and flipped back by each row): Android's `reverseLayout` for a native scroll view whose own look must survive.
+    var flipped: some View { scaleEffect(x: 1, y: -1) }
+}
+
+/// A native inset-grouped list that is bottom-first like Android's (flipped, and its rows and sections flipped back): declare the sections as you
+/// would top to bottom, `NativeSection`s and rows alike are put in the flipped order for you, so the page reads as written and rests at the bottom,
+/// with all of the system's list look (row heights, insets, separators, fonts, controls) intact.
+struct NativeBottomList<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        List {
+            Group(subviews: content) { sections in
+                ForEach(sections.reversed()) { $0 }
+            }
+            // Half a page of room above the first item, real content (the first row of the flipped list at its top).
+            Color.clear.containerRelativeFrame(.vertical) { length, _ in length / 2 }
+                .listRowBackground(Color.clear).listRowSeparator(.hidden).accessibilityHidden(true)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.always)
+        .background(model.theme.surface)
+        .flipped
+    }
+}
+
+/// A section of a `NativeBottomList`: its rows are reversed (and flipped back) to read top to bottom as written, and its heading is the last row,
+/// which is the first at the top of a flipped list.
+struct NativeSection<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    var title: String?
+    @ViewBuilder let content: Content
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        Section {
+            Group(subviews: content) { rows in
+                ForEach(rows.reversed()) { $0.flipped.listRowBackground(model.theme.raised) }
+            }
+            if let title {
+                Text(title).font(.footnote).textCase(.uppercase).foregroundStyle(model.theme.muted)
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 4, trailing: 16))
+                    .flipped
+            }
+        }
+        .listSectionSeparator(.hidden, edges: .top)
+    }
+}

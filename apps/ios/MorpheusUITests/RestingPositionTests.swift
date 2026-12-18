@@ -16,7 +16,7 @@ final class RestingPositionTests: MorpheusTestCase {
         signIn()
         showDirectMessages()
         app.buttons["account-menu"].tap()
-        let first = app.buttons["settings-profile"]
+        let first = app.buttons["profile-row"]
         assertAtRestAndStill(first, "the first Settings row")
         let y = first.frame.minY
         // A slow drag to the right, held with the finger down: the page follows, its content stays where it was.

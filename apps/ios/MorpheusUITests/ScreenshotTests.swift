@@ -32,9 +32,9 @@ final class ScreenshotTests: MorpheusTestCase {
         goBack()
         XCTAssertTrue(app.buttons["account-menu"].waitForExistence(timeout: 20))
         app.buttons["account-menu"].tap()
-        XCTAssertTrue(app.buttons["settings-Appearance"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["settings-group-appearance"].waitForExistence(timeout: 20))
         keep("you")
-        app.buttons["settings-Appearance"].tap()
+        app.buttons["settings-group-appearance"].tap()
         XCTAssertTrue(app.staticTexts["Theme"].waitForExistence(timeout: 20))
         keep("settings-appearance")
     }

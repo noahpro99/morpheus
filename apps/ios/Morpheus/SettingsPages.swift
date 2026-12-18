@@ -9,12 +9,12 @@ struct VoicePage: View {
     @State private var noise: [NoiseChoice] = []
 
     var body: some View {
-        BottomFirstList {
-            PageSection("Volume") {
+        NativeBottomList {
+            NativeSection("Volume") {
                 slider("Microphone", "mic", $input) { model.morpheus.setCallInputVolume(volume: $0) }
                 slider("Speaker", "speaker.wave.2", $output) { model.morpheus.setCallOutputVolume(volume: $0) }
             }
-            PageSection("Noise suppression") {
+            NativeSection("Noise suppression") {
                 ForEach(noise, id: \.key) { choice in
                     Button {
                         Haptics.selection()
@@ -64,9 +64,9 @@ struct SecurityPage: View {
     @State private var failure: String?
 
     var body: some View {
-        BottomFirstList {
+        NativeBottomList {
             if let status {
-                PageSection {
+                NativeSection {
                     row("This device", status.deviceVerified ? "Verified" : "Not verified", status.deviceVerified ? "checkmark.shield" : "exclamationmark.shield")
                     row("Key backup", recoveryText(status.recovery), "key")
                     if let id = status.deviceId { row("Device ID", id, "iphone") }
@@ -78,7 +78,7 @@ struct SecurityPage: View {
                             .accessibilityIdentifier("verify-device")
                     }
                 }
-                PageSection {
+                NativeSection {
                     switch status.recovery {
                     case .needsKey:
                         Button { entering = true } label: { Label("Enter recovery key", systemImage: "key.horizontal") }
@@ -135,8 +135,8 @@ struct HelpPage: View {
 
     var body: some View {
         let info = helpInfo()
-        BottomFirstList {
-            PageSection {
+        NativeBottomList {
+            NativeSection {
                 LabeledContent("Version", value: info.versionLine)
                 if let offer {
                     if let url = URL(string: offer.link) ?? URL(string: info.releasePage) {
@@ -151,7 +151,7 @@ struct HelpPage: View {
                 }
                 if let url = URL(string: info.releasePage) { Link(destination: url) { Label("Release notes", systemImage: "doc.text") } }
             }
-            PageSection {
+            NativeSection {
                 Button {
                     Task {
                         UIPasteboard.general.string = await model.morpheus.diagnosticsText(os: "iOS \(UIDevice.current.systemVersion)", device: UIDevice.current.model)
@@ -183,7 +183,7 @@ struct ProfileEditor: View {
     @State private var failure: String?
 
     var body: some View {
-        PageSection {
+        NativeSection {
             HStack(spacing: 16) {
                 Avatar(name: name.isEmpty ? (profile?.userId ?? "?") : name, media: profile?.avatar, size: 64)
                 PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Text("Change picture") }

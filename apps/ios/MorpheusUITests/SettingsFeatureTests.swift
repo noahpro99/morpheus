@@ -7,7 +7,7 @@ final class SettingsFeatureTests: MorpheusTestCase {
         showDirectMessages()
         XCTAssertTrue(app.buttons["account-menu"].waitForExistence(timeout: 20), "your picture on the DMs")
         app.buttons["account-menu"].tap()
-        XCTAssertTrue(app.buttons["settings-profile"].waitForExistence(timeout: 20), "the Settings page")
+        XCTAssertTrue(app.buttons["profile-row"].waitForExistence(timeout: 20), "the Settings page")
     }
 
     func testSettingsIsAPageThatSwipesAway() throws {
@@ -19,7 +19,7 @@ final class SettingsFeatureTests: MorpheusTestCase {
 
     func testProfileCanBeEdited() throws {
         openYou()
-        app.buttons["settings-profile"].tap()
+        app.buttons["profile-row"].tap()
         XCTAssertTrue(app.textFields["profile-name"].waitForExistence(timeout: 20), "the profile editor")
         XCTAssertTrue(app.textFields["profile-status"].exists)
         XCTAssertTrue(app.buttons["profile-save"].exists)
@@ -27,7 +27,7 @@ final class SettingsFeatureTests: MorpheusTestCase {
 
     func testDraggingTheMicrophoneSliderMovesItAndDoesNotCloseThePage() throws {
         openYou()
-        app.buttons["settings-VoiceVideo"].tap()
+        app.buttons["settings-group-voicevideo"].tap()
         let slider = app.sliders["Microphone"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "the microphone slider")
         let before = slider.normalizedSliderPosition
@@ -41,7 +41,7 @@ final class SettingsFeatureTests: MorpheusTestCase {
 
     func testAppearanceHasThemeTilesAndTheCustomSheet() throws {
         openYou()
-        app.buttons["settings-Appearance"].tap()
+        app.buttons["settings-group-appearance"].tap()
         XCTAssertTrue(app.buttons["theme-custom"].waitForExistence(timeout: 20), "the Custom tile")
         app.buttons["theme-custom"].tap()
         XCTAssertTrue(app.otherElements["colour-wheel"].waitForExistence(timeout: 20), "the colour wheel in the Custom sheet")
@@ -50,7 +50,7 @@ final class SettingsFeatureTests: MorpheusTestCase {
 
     func testChosenThemeSurvivesARestart() throws {
         openYou()
-        app.buttons["settings-Appearance"].tap()
+        app.buttons["settings-group-appearance"].tap()
         let midnight = app.buttons["theme-midnight"]
         XCTAssertTrue(midnight.waitForExistence(timeout: 20), "the Midnight tile")
         midnight.tap()
@@ -60,23 +60,23 @@ final class SettingsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 60), "signed in again")
         showDirectMessages()
         app.buttons["account-menu"].tap()
-        app.buttons["settings-Appearance"].tap()
+        app.buttons["settings-group-appearance"].tap()
         XCTAssertTrue(app.buttons["theme-midnight"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "Midnight is still the look after a restart")
     }
 
     func testSecurityPageShowsTheDeviceStatus() throws {
         openYou()
-        app.buttons["settings-Security"].tap()
+        app.buttons["settings-group-security"].tap()
         XCTAssertTrue(app.staticTexts["This device"].waitForExistence(timeout: 30), "the device status")
     }
 
     func testVoiceAndHelpPagesOpen() throws {
         openYou()
-        app.buttons["settings-VoiceVideo"].tap()
+        app.buttons["settings-group-voicevideo"].tap()
         XCTAssertTrue(app.staticTexts["Microphone"].waitForExistence(timeout: 20), "the volume rows")
         goBack()
-        app.buttons["settings-Help"].tap()
+        app.buttons["settings-group-help"].tap()
         XCTAssertTrue(app.staticTexts["Version"].waitForExistence(timeout: 20), "the help page")
     }
 }
