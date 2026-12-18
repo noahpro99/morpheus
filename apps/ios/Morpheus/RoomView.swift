@@ -444,7 +444,7 @@ struct RoomView: View {
                 .accessibilityIdentifier("send")
             }
             .padding(4)
-            .glass(in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: true)
+            .glass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             if showEmoji { EmojiPanel { draft += $0 }.transition(.move(edge: .bottom)) }
             if !composing, thread == nil { chips.transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
@@ -861,7 +861,7 @@ struct EmojiPanel: View {
                 TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled()
             }
             .padding(.horizontal, 14).frame(minHeight: 44)
-            .glass(in: Capsule(), interactive: true)
+            .glass(in: Capsule())
             .padding(.horizontal, 12).padding(.bottom, 8)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
