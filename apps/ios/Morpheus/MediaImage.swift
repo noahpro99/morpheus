@@ -13,6 +13,7 @@ struct MediaImage: View {
     let height: UInt32?
     @State private var image: UIImage?
     @State private var viewing = false
+    @Environment(\.messageSheet) private var messageSheet
 
     private var ratio: CGFloat {
         guard let width, let height, width > 0, height > 0 else { return 4 / 3 }
@@ -36,6 +37,7 @@ struct MediaImage: View {
         .accessibilityAddTraits([.isImage, .isButton])
         .contentShape(Rectangle())
         .onTapGesture { viewing = true }
+        .onLongPressGesture(minimumDuration: 0.45) { Haptics.tap(); messageSheet() }
         .fullScreenCover(isPresented: $viewing) { PictureViewer(media: media, caption: caption) }
         .accessibilityIdentifier("image-message")
         .task(id: media.key()) { await load() }
@@ -51,5 +53,17 @@ struct MediaImage: View {
             imageCache.setObject(picture, forKey: key)
             image = picture
         }
+    }
+}
+
+private struct MessageSheetKey: EnvironmentKey {
+    static let defaultValue: () -> Void = {}
+}
+
+extension EnvironmentValues {
+    /// Opens the action sheet of the message a picture belongs to (a long press on a picture does, as on Android).
+    var messageSheet: () -> Void {
+        get { self[MessageSheetKey.self] }
+        set { self[MessageSheetKey.self] = newValue }
     }
 }

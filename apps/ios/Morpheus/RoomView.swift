@@ -622,6 +622,7 @@ struct MessageView: View {
         .onTapGesture(count: 2) { if message.eventId != nil { Haptics.tap(); actions.reply(message) } } // lint-ok: the message row is not a button, Reply is its accessibility action
         // A long press opens the same sheet of actions Android has (the core's message menu), a bottom sheet, not a context menu.
         .onLongPressGesture(minimumDuration: 0.45) { Haptics.tap(); actions.more(message) }
+        .environment(\.messageSheet) { actions.more(message) }
     }
 
     @ViewBuilder
