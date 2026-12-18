@@ -10,7 +10,7 @@ struct HelpPage: View {
     @State private var copied = false
     @State private var notes: WhatsNew?
 
-    private var osName: String { "iOS \(UIDevice.current.systemVersion)" }
+    private var osName: String { UIDevice.current.systemVersion }
 
     var body: some View {
         let info = helpInfo()

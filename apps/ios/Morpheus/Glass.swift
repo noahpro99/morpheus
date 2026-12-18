@@ -28,3 +28,35 @@ extension View {
         background { Color.clear.glass(in: shape) }
     }
 }
+
+extension View {
+    /// Glass over a solid fill of the theme's raised colour: Android's pill (#913) is a filled background, so where the glass cannot draw (the
+    /// simulator's missing backdrop blur, Reduce Transparency) the field and the chips are still visibly filled, at Android's contrast.
+    func filledGlass<S: Shape>(in shape: S, interactive: Bool = false) -> some View {
+        modifier(FilledGlass(shape: shape, interactive: interactive))
+    }
+
+    /// `glassBackground` for a view that holds a text field, over the same solid fill.
+    func filledGlassBackground<S: Shape>(in shape: S) -> some View {
+        modifier(FilledGlassBackground(shape: shape))
+    }
+}
+
+private struct FilledGlass<S: Shape>: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let shape: S
+    let interactive: Bool
+
+    func body(content: Content) -> some View {
+        content.background(model.theme.raised, in: shape).glass(in: shape, interactive: interactive)
+    }
+}
+
+private struct FilledGlassBackground<S: Shape>: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content.background { shape.fill(model.theme.raised) }.glassBackground(in: shape)
+    }
+}

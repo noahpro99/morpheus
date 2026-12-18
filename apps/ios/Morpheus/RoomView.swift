@@ -471,7 +471,7 @@ struct RoomView: View {
                     .accessibilityIdentifier("emoji")
                 }
                 .padding(geometry.inset)
-                .glassBackground(in: RoundedRectangle(cornerRadius: CGFloat(screenTokens().pillRadius), style: .continuous))
+                .filledGlassBackground(in: RoundedRectangle(cornerRadius: CGFloat(screenTokens().pillRadius), style: .continuous))
                 if canSend {
                     // Beside the pill, 8 pt from it, level with its buttons.
                     Button(action: send) {
@@ -1097,7 +1097,7 @@ extension RoomView {
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Capsule())
         }
-        .glass(in: Capsule(), interactive: true)
+        .filledGlass(in: Capsule(), interactive: true)
         .accessibilityIdentifier(item.id)
     }
 

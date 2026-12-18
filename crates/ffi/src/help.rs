@@ -35,7 +35,7 @@ impl Morpheus {
     fn phone_report(&self, os: &str, device: &str, verified: Option<bool>) -> diagnostics::Report {
         let account = self.account();
         let (homeserver, device_id) = account.map(|a| (a.homeserver, a.device_id)).unwrap_or_default();
-        diagnostics::phone_report(about::VERSION, os, device, &homeserver, &device_id, verified)
+        diagnostics::phone_report(about::VERSION, if cfg!(target_os = "ios") { "iOS" } else { "Android" }, os, device, &homeserver, &device_id, verified)
     }
 }
 

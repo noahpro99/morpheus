@@ -424,10 +424,23 @@ struct NativeSection<Content: View>: View {
                     .flipped
             }
             Group(subviews: content) { rows in
-                ForEach(rows) { $0.flipped.listRowBackground(model.theme.raised) }
+                ForEach(rows.indices, id: \.self) { index in
+                    rows[index].flipped.listRowBackground(Self.group(index, of: rows.count).fill(model.theme.raised))
+                        // (The list is upside down: a row's visual top edge is its bottom edge here.)
+                        .listRowSeparator(index == 0 ? .hidden : .automatic, edges: .bottom)
+                        .listRowSeparator(index == rows.count - 1 ? .hidden : .automatic, edges: .top)
+                }
             }
         }
         .listSectionSeparator(.hidden, edges: .top)
+    }
+
+    /// One row's share of the group's rounded shape: the first row (visually) gets the top corners and the last the bottom ones (both for a lone row), in the
+    /// continuous corners of the system's inset groups; the list is flipped, so the shape is drawn upside down.
+    private static func group(_ index: Int, of count: Int) -> UnevenRoundedRectangle {
+        let radius: CGFloat = 26
+        return UnevenRoundedRectangle(topLeadingRadius: index == count - 1 ? radius : 0, bottomLeadingRadius: index == 0 ? radius : 0,
+                                      bottomTrailingRadius: index == 0 ? radius : 0, topTrailingRadius: index == count - 1 ? radius : 0, style: .continuous)
     }
 }
 
