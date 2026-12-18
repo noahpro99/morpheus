@@ -225,6 +225,12 @@ impl Tokens {
     pub const RAIL_CORNER: f32 = 16.0;
     /// The search bar pill at a list's foot.
     pub const SEARCH_BAR_HEIGHT: f32 = 56.0;
+    /// The message row's columns, which the composer's pill is aligned to (#761): the gutter, the avatar and the gap after it, the touch target, the pill's radius.
+    pub const SPACE_LG: f32 = 16.0;
+    pub const SPACE_MD: f32 = 12.0;
+    pub const AVATAR: f32 = 40.0;
+    pub const TARGET: f32 = 48.0;
+    pub const PILL_RADIUS: f32 = 28.0;
 }
 
 #[cfg(test)]

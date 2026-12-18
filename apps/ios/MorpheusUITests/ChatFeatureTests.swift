@@ -65,6 +65,38 @@ final class ChatFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.staticTexts["Notifications"].exists, "the notifications group")
     }
 
+    func testScrollToLatestAlwaysGetsThereEvenMidFling() throws {
+        openGeneral()
+        let timeline = app.scrollViews["timeline"]
+        for _ in 0..<4 { timeline.swipeDown(velocity: .fast) }
+        let button = app.buttons["scroll-to-latest"]
+        XCTAssertTrue(button.waitForExistence(timeout: 20), "the button appears once scrolled away")
+        // Tapped while the list is still moving from the last fling.
+        timeline.swipeDown(velocity: .fast)
+        button.tap()
+        let newest = app.textFields["composer"]
+        XCTAssertTrue(newest.exists)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: button)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "it ended at the newest message (the button is gone)")
+    }
+
+    func testComposerAndChipsAlignLikeAndroids() throws {
+        openGeneral()
+        let chips = ["call-button", "search-button", "pinned-button", "room-info-button"].map { app.buttons[$0] }
+        for chip in chips { XCTAssertTrue(chip.waitForExistence(timeout: 20)) }
+        let widths = chips.map(\.frame.width)
+        for width in widths { XCTAssertEqual(width, widths[0], accuracy: 1.0, "the four chips are equal in width") }
+        // The row ends exactly at the pill's edges: the pill is 4 pt wider than its buttons on each side.
+        XCTAssertEqual(chips[0].frame.minX, app.buttons["attach"].frame.minX - 4, accuracy: 1.0, "the first chip starts at the pill's left edge")
+        XCTAssertEqual(chips[3].frame.maxX, app.buttons["emoji"].frame.maxX + 4, accuracy: 1.0, "the last chip ends at the pill's right edge")
+        // The + button is on the avatar column's centre, and the typed text starts on the message text's line.
+        let plus = app.buttons["attach"]
+        let avatar = app.staticTexts.matching(identifier: "avatar").firstMatch
+        if avatar.exists { XCTAssertEqual(plus.frame.midX, avatar.frame.midX, accuracy: 0.5, "the + is on the avatar column") }
+        let message = app.staticTexts.matching(identifier: "message").firstMatch
+        if message.exists { XCTAssertEqual(app.textFields["composer"].frame.minX, message.frame.minX, accuracy: 0.5, "the text starts on the message text line") }
+    }
+
     func testAttachMenuAndEmojiPanel() throws {
         openGeneral()
         XCTAssertTrue(app.buttons["attach"].exists)

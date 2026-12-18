@@ -194,6 +194,11 @@ struct RoomView: View {
     @State private var memberMenuOf: MessageItem?
     @State private var composerHeight: CGFloat = 60
     @State private var chipsWidth: CGFloat = UIScreen.main.bounds.width - 24
+    @State private var position = ScrollPosition(edge: .bottom)
+    @State private var distanceFromNewest: CGFloat = 0
+    @State private var jumping = false
+    @State private var timelineContentHeight: CGFloat = 0
+    @State private var timelineViewport: CGFloat = 0
     @Environment(\.openRoute) private var openRoute
     @Environment(\.startCall) private var startCall
     @FocusState private var composing: Bool
@@ -237,10 +242,17 @@ struct RoomView: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("timeline")
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentSize.height - geometry.contentOffset.y - geometry.containerSize.height < 200
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: TimelineMetrics.self) { geometry in
+                TimelineMetrics(distance: geometry.contentSize.height - geometry.contentOffset.y - geometry.containerSize.height,
+                                content: geometry.contentSize.height, viewport: geometry.containerSize.height)
             } action: { _, now in
-                nearBottom = now
+                distanceFromNewest = now.distance
+                timelineContentHeight = now.content
+                timelineViewport = now.viewport
+                nearBottom = now.distance < 200
+                // The jump has landed: following the newest is on again.
+                if jumping, now.distance < 4 { jumping = false }
             }
             // A chat that comes back (a kept room) is put where it rested, when it was left scrolled away from the newest end.
             .onAppear {
@@ -252,6 +264,10 @@ struct RoomView: View {
             }
             // A new message shows when the person is near the bottom, and always after they sent one: pages added above (and the scroll
             // position they leave) must not hide their own message (the echo and the reply quote were out of sight).
+            .onChange(of: room.rows.last?.key) { _, _ in
+                // Something new arrived while a jump is going: the target moves with it.
+                if jumping { position.scrollTo(edge: .bottom) }
+            }
             .onChange(of: room.rows.last?.key) { _, key in
                 guard let key, nearBottom || followLast else { return }
                 followLast = false
@@ -263,7 +279,7 @@ struct RoomView: View {
                 if !nearBottom {
                     Button {
                         Haptics.tap()
-                        if let key = room.rows.last?.key { withAnimation { proxy.scrollTo(key, anchor: .bottom) } }
+                        jumpToPresent()
                     } label: {
                         Image(systemName: "chevron.down").font(.body.bold()).frame(width: 44, height: 44)
                             .contentShape(Circle())
@@ -418,50 +434,59 @@ struct RoomView: View {
                 .padding(.leading, 12).padding(.trailing, 2)
                 .glass(in: Capsule())
             }
-            HStack(alignment: .bottom, spacing: 0) {
-                Menu {
-                    Button { showPhotos = true } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
-                    Button { showCamera = true } label: { Label("Take Photo", systemImage: "camera") }
-                        .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
-                    Button { showFiles = true } label: { Label("Choose File", systemImage: "doc") }
-                } label: {
-                    Image(systemName: "plus").font(.body.weight(.semibold)).frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                        .accessibilityHidden(true)
-                }
-                .accessibilityLabel("Attach")
-                .accessibilityIdentifier("attach")
-                TextField("", text: $draft, prompt: placeholder, axis: .vertical)
-                    .lineLimit(1...5)
-                    .focused($composing)
-                    .onChange(of: draft) { _, now in
-                        Marks.mark("the draft has \(now.count) characters")
-                        model.morpheus.setDraft(key: draftKey, text: now)
-                        room.typingChanged(empty: now.isEmpty)
+            // The message row's columns decide where everything sits (#761): the + button's centre is on the avatar column's centre and the typed text
+            // starts on the message text's line; the buttons are concentric with the pill (the core's `concentric_end_cap_inset`).
+            HStack(alignment: .bottom, spacing: 8) {
+                HStack(alignment: .bottom, spacing: 0) {
+                    Menu {
+                        Button { showPhotos = true } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
+                        Button { showCamera = true } label: { Label("Take Photo", systemImage: "camera") }
+                            .disabled(!UIImagePickerController.isSourceTypeAvailable(.camera))
+                        Button { showFiles = true } label: { Label("Choose File", systemImage: "doc") }
+                    } label: {
+                        Image(systemName: "plus").font(.body.weight(.semibold)).frame(width: geometry.target, height: geometry.target)
+                            .contentShape(Rectangle())
+                            .accessibilityHidden(true)
                     }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("composer")
-                Button { composing = false; withAnimation(Motion.slide) { showEmoji.toggle() } } label: {
-                    Image(systemName: "face.smiling").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
-                        .accessibilityHidden(true)
+                    .accessibilityLabel("Attach")
+                    .accessibilityIdentifier("attach")
+                    TextField("", text: $draft, prompt: placeholder, axis: .vertical)
+                        .lineLimit(1...5)
+                        .focused($composing)
+                        .onChange(of: draft) { _, now in
+                            Marks.mark("the draft has \(now.count) characters")
+                            model.morpheus.setDraft(key: draftKey, text: now)
+                            room.typingChanged(empty: now.isEmpty)
+                        }
+                        .padding(.horizontal, geometry.textGap)
+                        .frame(minHeight: geometry.target)
+                        .accessibilityIdentifier("composer")
+                    Button { composing = false; withAnimation(Motion.slide) { showEmoji.toggle() } } label: {
+                        Image(systemName: "face.smiling").font(.body).frame(width: geometry.target, height: geometry.target).contentShape(Rectangle())
+                            .accessibilityHidden(true)
+                    }
+                    .accessibilityLabel("Emoji")
+                    .accessibilityIdentifier("emoji")
                 }
-                .accessibilityLabel("Emoji")
-                .accessibilityIdentifier("emoji")
-                Button(action: send) {
-                    Image(systemName: "arrow.up").font(.body.bold())
-                        .accessibilityHidden(true)
-                        .frame(width: 36, height: 36)
-                        .foregroundStyle(model.theme.onAccentSolid)
-                        .background(model.theme.accentSolid.opacity(canSend ? 1 : 0.35), in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                .padding(geometry.inset)
+                .glass(in: RoundedRectangle(cornerRadius: CGFloat(screenTokens().pillRadius), style: .continuous))
+                if canSend {
+                    // Beside the pill, 8 pt from it, level with its buttons.
+                    Button(action: send) {
+                        Image(systemName: "arrow.up").font(.body.bold())
+                            .accessibilityHidden(true)
+                            .frame(width: geometry.target, height: geometry.target)
+                            .foregroundStyle(model.theme.onAccentSolid)
+                            .background(model.theme.accentSolid, in: Circle())
+                            .contentShape(Rectangle())
+                    }
+                    .padding(.bottom, geometry.inset)
+                    .accessibilityLabel("Send")
+                    .accessibilityIdentifier("send")
+                    .transition(.scale.combined(with: .opacity))
                 }
-                .disabled(!canSend)
-                .accessibilityLabel("Send")
-                .accessibilityIdentifier("send")
             }
-            .padding(4)
-            .glass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .animation(.snappy(duration: 0.2), value: canSend)
             if showEmoji { EmojiPanel { draft += $0 }.transition(.move(edge: .bottom)) }
             // They slide up and expand in (Medium2, emphasized decelerate), and out (Short4, emphasized accelerate), as Android's do.
             if !composing, thread == nil {
@@ -470,7 +495,7 @@ struct RoomView: View {
                     removal: .move(edge: .bottom).combined(with: .opacity).animation(.timingCurve(0.3, 0, 0.8, 0.15, duration: 0.2))))
             }
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, geometry.side)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(GeometryReader { proxy in Color.clear.onChange(of: proxy.size.height, initial: true) { _, h in composerHeight = h } })
@@ -488,6 +513,18 @@ struct RoomView: View {
     /// The composer's placeholder: the room's name, then its lock, closed when it is encrypted and open when it is not (Android's `ChatLabel`, #966).
     private var placeholder: Text {
         Text(title + " ") + Text(Image(systemName: roomIsEncrypted ? "lock.fill" : "lock.open")) // accessibilityHidden by being part of the placeholder text
+    }
+
+    /// The way back to the newest message, always (Android's `jumpToPresent`, #864): whatever the list is doing (a fling, older pages loading, the keyboard
+    /// moving), the running motion is replaced; a long way is first brought to about 1400 pt above the newest, then the rest is one animated motion; a
+    /// message that arrives meanwhile is followed. The button is never disabled.
+    private func jumpToPresent() {
+        jumping = true
+        followLast = true
+        if distanceFromNewest > 2500 {
+            position.scrollTo(y: max(0, timelineContentHeight - timelineViewport - 1400))
+        }
+        withAnimation(.easeOut(duration: 0.35)) { position.scrollTo(edge: .bottom) }
     }
 
     private var hasUnread: Bool { room.rows.contains { if case .new = $0 { true } else { false } } }
@@ -511,6 +548,15 @@ struct RoomView: View {
         guard let data = try? Data(contentsOf: url) else { return }
         let mime = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
         await room.sendFile(name: url.lastPathComponent, mime: mime, bytes: data)
+    }
+
+    /// The composer's arithmetic, ported from Android's (RoomScreen.kt, #761): formulas on the shared tokens, never literals.
+    private var geometry: ComposerGeometry {
+        let t = screenTokens()
+        let inset = CGFloat(concentricEndCapInset(outer: t.pillRadius, size: t.target))
+        let side = CGFloat(t.spaceLg + t.avatar / 2 - t.target / 2) - inset
+        let textGap = CGFloat(t.spaceLg + t.avatar + t.spaceMd) - (side + inset + CGFloat(t.target))
+        return ComposerGeometry(target: CGFloat(t.target), inset: inset, side: side, textGap: textGap)
     }
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -601,20 +647,22 @@ struct MessageView: View {
     /// The quick reactions of the long-press menu.
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        // Android's columns (RoomScreen.kt): a 16 pt gutter (the list's), a 40 pt picture, 12 pt, then the text: the text starts at 68 pt, the picture's
+        // centre is at 36 pt, and the composer is aligned to the same numbers (#761).
+        HStack(alignment: .top, spacing: CGFloat(screenTokens().spaceMd)) {
             // The picture stands beside a group's first message; the rows after it keep the column.
             Group {
                 if message.showHeader {
-                    Avatar(name: message.senderName, media: message.senderAvatar, size: 36)
+                    Avatar(name: message.senderName, media: message.senderAvatar, size: CGFloat(screenTokens().avatar))
                         .contentShape(Circle())
                         .onTapGesture { Haptics.tap(); actions.profile(message) }
                         .onLongPressGesture(minimumDuration: 0.45) { Haptics.longPress(); actions.memberMenu(message) }
                         .accessibilityAddTraits(.isButton)
                 } else {
-                    Color.clear.frame(width: 36, height: 1)
+                    Color.clear.frame(width: CGFloat(screenTokens().avatar), height: 1)
                 }
             }
-            .frame(width: 36)
+            .frame(width: CGFloat(screenTokens().avatar))
             VStack(alignment: .leading, spacing: 2) {
                 header
                 replyQuote
@@ -627,7 +675,6 @@ struct MessageView: View {
         }
         .padding(.top, message.showHeader ? 10 : 0)
         .padding(.vertical, 2)
-        .padding(.horizontal, 6)
         .background(message.mentionsMe ? model.theme.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         // Who has read up to here: a mark at the trailing end that takes no room, so a receipt arriving never moves a row.
         .overlay(alignment: .bottomTrailing) {
@@ -1155,4 +1202,19 @@ struct SeenBySheet: View {
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("read-by-sheet")
     }
+}
+
+/// What the timeline measures about its scroll view.
+struct TimelineMetrics: Equatable {
+    var distance: CGFloat = 0
+    var content: CGFloat = 0
+    var viewport: CGFloat = 0
+}
+
+/// The composer's measures, from the shared tokens (Android's #761 arithmetic).
+struct ComposerGeometry {
+    let target: CGFloat
+    let inset: CGFloat
+    let side: CGFloat
+    let textGap: CGFloat
 }

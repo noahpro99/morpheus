@@ -116,6 +116,11 @@ pub struct ScreenTokens {
     pub rail_mark_news: f32,
     pub rail_corner: f32,
     pub search_bar_height: f32,
+    pub space_lg: f32,
+    pub space_md: f32,
+    pub avatar: f32,
+    pub target: f32,
+    pub pill_radius: f32,
 }
 
 fn icon(icon: screens::Icon) -> ScreenIcon {
@@ -231,6 +236,11 @@ pub fn screen_tokens() -> ScreenTokens {
         rail_mark_news: T::RAIL_MARK_NEWS,
         rail_corner: T::RAIL_CORNER,
         search_bar_height: T::SEARCH_BAR_HEIGHT,
+        space_lg: T::SPACE_LG,
+        space_md: T::SPACE_MD,
+        avatar: T::AVATAR,
+        target: T::TARGET,
+        pill_radius: T::PILL_RADIUS,
     }
 }
 
