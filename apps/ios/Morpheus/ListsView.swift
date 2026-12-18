@@ -14,6 +14,9 @@ struct ListsView: View {
     @State private var serverMenu: CallTarget?
     @State private var accounts = false
     @State private var palette = false
+    @State private var touches = 0
+    @State private var peeking = false
+    @AppStorage("dm-swipes") private var dmSwipes = 0
 
     var body: some View {
         ZStack {
@@ -37,6 +40,7 @@ struct ListsView: View {
             MenuSheet(title: target.name) { try await model.morpheus.serverMenuRows(spaceId: target.id) }
         }
         .sheet(isPresented: $accounts) { AccountSwitcherSheet() }
+        .task(id: peekKey) { await idlePeek() }
         .onAppear { if model.onboardingDue { model.nav.push(.onboarding) } }
     }
 
@@ -52,6 +56,7 @@ struct ListsView: View {
             .contentShape(Rectangle())
             .accessibilityIdentifier("lists")
             .simultaneousGesture(drag(width: width), isEnabled: model.nav.stack.isEmpty && !palette)
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in touches += 1 })
         }
     }
 
@@ -77,6 +82,7 @@ struct ListsView: View {
                 let towards: CGFloat = totals.total > 0 ? 0 : 1
                 let goes = totals.commits(velocity: value.velocity.width, width: width)
                 let goal = goes ? towards : start
+                if goal == 0, start == 1 { dmSwipes += 1 }
                 if goal != start { Haptics.tap() }
                 withAnimation(Motion.release(remaining: abs(goal - place) * width, velocity: abs(value.velocity.width))) { place = goal }
             }
@@ -451,6 +457,32 @@ struct InviteRows: View {
             .frame(minHeight: 64)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("invite-\(invite.name)")
+        }
+    }
+}
+
+extension ListsView {
+    /// Changes whenever the peek must start its wait over: a touch, or leaving Servers or the lists.
+    private var peekKey: String { "\(touches)-\(place == 1 || peeking)-\(model.nav.stack.isEmpty)-\(palette)" }
+
+    /// Sitting still on the channel list peeks the DMs, like Android's (#898): after about 6 s with no touch the panes come part of the way towards
+    /// the DMs and spring back, so the swipe is known without being told. It stops after a few swipes to the DMs. What takes the peek away (a touch,
+    /// a page over the lists) leaves the panes at rest, never part-way.
+    @MainActor
+    func idlePeek() async {
+        guard place == 1, model.nav.stack.isEmpty, !palette, dmSwipes < 3, !UIAccessibility.isReduceMotionEnabled,
+              ProcessInfo.processInfo.environment["MORPHEUS_SKIP_ONBOARDING"] == nil else { return } // (not in the UI tests: a moving list is not tappable)
+        do {
+            try await Task.sleep(for: .seconds(6))
+            peeking = true
+            withAnimation(.timingCurve(0, 0, 0, 1, duration: 0.42)) { place = 0.78 }
+            try await Task.sleep(for: .milliseconds(580))
+        } catch {
+            // cancelled: fall through to rest
+        }
+        if peeking {
+            peeking = false
+            if dragStart == nil { withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { place = 1 } }
         }
     }
 }
