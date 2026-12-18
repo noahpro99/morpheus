@@ -131,7 +131,7 @@ struct CustomThemeSheet: View {
             .padding(.horizontal, 16).padding(.top, 20)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    if let preview = themePreview(text: seed) { PreviewCard(preview: preview) }
+                    if let preview = themePreview(text: seed) { ThemePreviewCard(preview: preview) }
                     ColourWheel(h: current.h, s: current.s, v: current.v) { hue, sat in colour = colourFromHsv(h: hue, s: sat, v: current.v); fromCode = nil }
                     Text("Brightness").font(.subheadline).foregroundStyle(model.theme.muted)
                     Slider(value: Binding(get: { Double(current.v) }, set: { colour = colourFromHsv(h: current.h, s: current.s, v: Float($0)); fromCode = nil }), in: 0...1)
@@ -261,7 +261,7 @@ struct ColourWheel: View {
 }
 
 /// A chat in the theme the colour makes, with the scheme's primary, secondary, tertiary and surface swatches under it.
-private struct PreviewCard: View {
+private struct ThemePreviewCard: View {
     @Environment(AppModel.self) private var model
     let preview: ThemePreview
 

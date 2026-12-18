@@ -30,4 +30,13 @@ for f in $files; do
         }' "$f")
     if [ -n "$out" ]; then echo "$out"; bad=1; fi
 done
+# The Xcode build compiles the UniFFI bindings in the same module as the app (xtool keeps them apart), so a type the app declares with the name of a
+# generated one is "an invalid redeclaration" only there: caught here.
+gen=build/xtool/gen/morpheus_ffi.swift
+if [ -f "$gen" ]; then
+    mine=$(grep -h -o -E "^(public |private |fileprivate |final )*(struct|class|enum|protocol|actor|typealias) [A-Za-z0-9_]+" Morpheus/*.swift | awk "{print \$NF}" | sort -u)
+    theirs=$(grep -h -o -E "^(public |fileprivate )*(struct|class|enum|protocol|actor|typealias) [A-Za-z0-9_]+" "$gen" | awk "{print \$NF}" | sort -u)
+    clash=$(comm -12 <(echo "$mine") <(echo "$theirs"))
+    if [ -n "$clash" ]; then echo "a type has the name of a generated binding (an invalid redeclaration in the Xcode build): $clash"; bad=1; fi
+fi
 exit $bad
