@@ -51,7 +51,7 @@ struct Palette: View {
                     .padding(.vertical, 16)
                     .accessibilityIdentifier("switcher-input")
             }
-            .glass(in: Capsule())
+            .glassBackground(in: Capsule())
             .padding(.horizontal, 12).padding(.vertical, 8)
         }
         .background(model.theme.background)

@@ -178,7 +178,7 @@ struct InvitePeopleSheet: View {
                         .padding(.vertical, 12)
                         .accessibilityIdentifier("invite-field")
                 }
-                .glass(in: Capsule())
+                .glassBackground(in: Capsule())
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .background(model.theme.surface)
@@ -235,7 +235,7 @@ private struct SearchList: View {
                     .padding(.vertical, 12)
                     .accessibilityIdentifier("room-search")
             }
-            .glass(in: Capsule())
+            .glassBackground(in: Capsule())
             .padding(.horizontal, 16).padding(.vertical, 8)
         }
     }

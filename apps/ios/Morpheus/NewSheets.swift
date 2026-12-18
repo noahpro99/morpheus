@@ -59,7 +59,7 @@ struct NewPage: View {
                     .accessibilityIdentifier("new-go")
                 }
                 .padding(.trailing, 4)
-                .glass(in: Capsule())
+                .glassBackground(in: Capsule())
                 .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .background(model.theme.surface)

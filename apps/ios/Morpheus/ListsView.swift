@@ -217,7 +217,7 @@ struct ListsView: View {
     }
 
     private var currentServer: ScopeItem? {
-        model.railScopes.first { $0.key == selectedServer } ?? model.railScopes.first
+        model.railScopes.first { $0.key == selectedServer } ?? model.railScopes.first { $0.kind == .server } ?? model.railScopes.first
     }
 
     private var dmList: some View {

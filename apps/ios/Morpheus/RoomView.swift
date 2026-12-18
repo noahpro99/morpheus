@@ -469,7 +469,7 @@ struct RoomView: View {
                     .accessibilityIdentifier("emoji")
                 }
                 .padding(geometry.inset)
-                .glass(in: RoundedRectangle(cornerRadius: CGFloat(screenTokens().pillRadius), style: .continuous))
+                .glassBackground(in: RoundedRectangle(cornerRadius: CGFloat(screenTokens().pillRadius), style: .continuous))
                 if canSend {
                     // Beside the pill, 8 pt from it, level with its buttons.
                     Button(action: send) {
@@ -938,7 +938,7 @@ struct EmojiPanel: View {
                 TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled()
             }
             .padding(.horizontal, 14).frame(minHeight: 44)
-            .glass(in: Capsule())
+            .glassBackground(in: Capsule())
             .padding(.horizontal, 12).padding(.bottom, 8)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {

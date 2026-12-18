@@ -20,3 +20,11 @@ extension View {
         return glass
     }
 }
+
+extension View {
+    /// The glass behind a view that holds a text field: drawn as a sibling in the background, never as the field's own container (a glass effect around
+    /// a text field hid it from accessibility and the UI tests).
+    func glassBackground<S: Shape>(in shape: S) -> some View {
+        background { Color.clear.glass(in: shape) }
+    }
+}
