@@ -240,6 +240,7 @@ struct AppShell: View {
             }
         }
         .background(model.theme.surface)
+        .statusBarScrim()
         .environment(\.openRoute) { model.nav.push($0) }
         .environment(\.startCall) { model.nav.calling = $0 }
         .onChange(of: model.nav.stack) { _, now in if case let .room(id, _)? = now.last { model.noteOpened(room: id) } }
@@ -426,5 +427,31 @@ struct NativeSection<Content: View>: View {
             }
         }
         .listSectionSeparator(.hidden, edges: .top)
+    }
+}
+
+extension View {
+    /// What scrolls under the status bar is covered by the app's surface colour, as Android's system bars are never darker than the app (#863):
+    /// without it a page's first rows ran into the clock. A solid colour (not a blur) so the text under it never washes out (the contrast audit,
+    /// see `HardScrollEdges`) and it builds with the xtool SDK, which has no iOS 26 scroll edge effect.
+    func statusBarScrim() -> some View { modifier(StatusBarScrim()) }
+}
+
+private struct StatusBarScrim: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    /// The height the status bar (and the island) takes, read from the window: a geometry reader in an overlay reported 0 here.
+    private static var topInset: CGFloat {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        return scene?.windows.first(where: \.isKeyWindow)?.safeAreaInsets.top ?? scene?.statusBarManager?.statusBarFrame.height ?? 0
+    }
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            model.theme.surface.frame(height: Self.topInset).frame(maxHeight: .infinity, alignment: .top)
+                .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
