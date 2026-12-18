@@ -152,6 +152,13 @@ def main():
         check_lists()
     elif name == "settings":
         check_settings()
+    elif name.startswith("page-"):
+        sign_in()
+        show_dms()
+        tap("account-menu")
+        wait("profile-row", 20)
+        tap("settings-group-" + name[5:])  # page-appearance, page-voicevideo, ...: the Settings page, left open for `ios-sim.sh shot`
+        time.sleep(1.5)
     elif name.startswith("theme-"):
         pick_theme(name[6:])  # theme-dark | theme-midnight | theme-light: the Appearance page, then `ios-sim.sh relaunch` and a shot show it kept
     else:

@@ -43,7 +43,8 @@ struct SettingsRoot: View {
         return List {
             ForEach(home.sections, id: \.id) { section in
                 Section {
-                    ForEach(section.items, id: \.id) { item in
+                    // (The core lists the profile group top to bottom, its other groups from the lowest up.)
+                    ForEach(section.items.contains { $0.id == "profile-row" } ? Array(section.items.reversed()) : section.items, id: \.id) { item in
                         row(item).flipped
                     }
                 }
@@ -137,18 +138,7 @@ struct SettingsRoot: View {
         }
     }
 
-    private var profile: some View {
-        let account = model.morpheus.account()
-        let id = account?.userId ?? ""
-        return HStack(spacing: 12) {
-            Avatar(name: String(id.dropFirst()), media: nil, size: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(id.split(separator: ":").first.map { String($0.dropFirst()) } ?? "You").font(.headline)
-                Text(id).font(.footnote).foregroundStyle(model.theme.muted)
-            }
-        }
-        .frame(minHeight: 56)
-    }
+    private var profile: some View { ProfileRowContent() }
 
     /// The core's semantic icon as an SF Symbol.
     private static let symbols: [ScreenIcon: String] = [
@@ -284,5 +274,38 @@ struct AccountsSection: View {
             .accessibilityIdentifier("add-account")
         }
         .task { accounts = (try? await model.morpheus.savedAccounts()) ?? [] }
+    }
+}
+
+/// The profile row of Settings home as Android's HomeProfile: the picture, the name over the account, and the presence with the status message.
+private struct ProfileRowContent: View {
+    @Environment(AppModel.self) private var model
+    @State private var own: OwnProfile?
+    @State private var status = ""
+
+    var body: some View {
+        let id = model.morpheus.account()?.userId ?? ""
+        let name = own?.name ?? id.split(separator: ":").first.map { String($0.dropFirst()) } ?? "You"
+        HStack(spacing: 12) {
+            Avatar(name: name, media: own?.avatar, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.headline).foregroundStyle(model.theme.text)
+                Text(id).font(.footnote).foregroundStyle(model.theme.muted)
+                HStack(spacing: 8) {
+                    Circle().fill(Color(rgb: 0x23A559FF)).frame(width: 12, height: 12).accessibilityHidden(true)
+                    Text("Online").accessibilityIdentifier("profile-online")
+                    if !status.isEmpty {
+                        Text("·")
+                        Text(status).lineLimit(1).accessibilityIdentifier("profile-status-message")
+                    }
+                }
+                .font(.footnote).foregroundStyle(model.theme.muted)
+            }
+        }
+        .frame(minHeight: 56)
+        .task {
+            own = try? await model.morpheus.ownProfile()
+            status = (try? await model.morpheus.ownStatus()) ?? ""
+        }
     }
 }

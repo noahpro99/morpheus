@@ -22,3 +22,5 @@
 /apps/android/app/src/test/screenshots/*_compare.png
 # Local secrets (e.g. ARC_API_KEY) — never committed.
 .env
+
+__pycache__/

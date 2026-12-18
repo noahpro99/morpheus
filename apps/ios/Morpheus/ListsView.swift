@@ -26,6 +26,7 @@ struct ListsView: View {
             VStack(spacing: 0) {
                 pages
                 bar
+                VerifyBanner()
             }
             .background(model.theme.surface)
             if let peek {
@@ -594,4 +595,45 @@ struct PeekChat: Equatable {
     let id: String
     let name: String
     let fromTrailing: Bool
+}
+
+/// Android's SecurityBanner (SignedIn.kt): under the list bar while this device is not verified or cannot read the key backup yet; a tap opens
+/// Security & Privacy. (Android's other banner, "Background notifications are off", is for a phone with no push app: not on iOS, which has APNs.)
+struct VerifyBanner: View {
+    @Environment(AppModel.self) private var model
+    @State private var shown = false
+
+    var body: some View {
+        VStack(spacing: 0) {  // (a container, so the task runs while nothing is shown)
+            if shown {
+                Button {
+                    Haptics.tap()
+                    model.nav.push(.settingsPage("Security"))
+                } label: {
+                    HStack(spacing: 16) {
+                        Image(systemName: "shield").foregroundStyle(model.theme.accent).accessibilityHidden(true)
+                        Text("Verify this device to read your encrypted messages").font(.subheadline).foregroundStyle(model.theme.text)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                    .background(model.theme.raised)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("verify-banner")
+            }
+        }
+        .task {
+            // Until the status is known nothing shows (Android's banner needs the security state too); it is asked again while the lists are open.
+            while !Task.isCancelled {
+                if let status = try? await model.morpheus.securityStatus() {
+                    shown = !(status.deviceVerified && status.recovery != .needsKey)
+                    if status.recovery != .unknown { break }
+                }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
 }

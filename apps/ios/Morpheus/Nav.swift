@@ -399,8 +399,8 @@ struct NativeBottomList<Content: View>: View {
     }
 }
 
-/// A section of a `NativeBottomList`: its rows are reversed (and flipped back) to read top to bottom as written, and its heading is the last row,
-/// which is the first at the top of a flipped list.
+/// A section of a `NativeBottomList`: its rows read top to bottom as written, its heading above them. (Measured in the iOS 27.2 simulator: inside a section the
+/// flipped list keeps the declared order, so the heading is the first row and the rows are not reversed; only the sections themselves come out in the flipped order.)
 struct NativeSection<Content: View>: View {
     @Environment(AppModel.self) private var model
     var title: String?
@@ -413,14 +413,14 @@ struct NativeSection<Content: View>: View {
 
     var body: some View {
         Section {
-            Group(subviews: content) { rows in
-                ForEach(rows.reversed()) { $0.flipped.listRowBackground(model.theme.raised) }
-            }
             if let title {
                 Text(title).font(.footnote).textCase(.uppercase).foregroundStyle(model.theme.muted)
                     .accessibilityAddTraits(.isHeader)
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 12, leading: 20, bottom: 4, trailing: 16))
                     .flipped
+            }
+            Group(subviews: content) { rows in
+                ForEach(rows) { $0.flipped.listRowBackground(model.theme.raised) }
             }
         }
         .listSectionSeparator(.hidden, edges: .top)
