@@ -258,3 +258,19 @@ extension AppModel {
         ProcessInfo.processInfo.environment["MORPHEUS_SKIP_ONBOARDING"] == nil && morpheus.onboardingDue()
     }
 }
+
+extension AppModel {
+    /// The chats opened last on each list, as the core keeps the record (what a swipe at the end of a list reopens, Android's `_lastChats`).
+    var lastChats: String {
+        get { UserDefaults.standard.string(forKey: "last-chats") ?? "" }
+        set { UserDefaults.standard.set(newValue, forKey: "last-chats") }
+    }
+
+    /// A room was opened: it is the last chat of its list.
+    func noteOpened(room id: String) {
+        let scopes = sidebar?.scopes ?? []
+        guard let scope = scopes.first(where: { $0.sections.contains { $0.rooms.contains { $0.id == id } } }),
+              let room = scope.sections.flatMap(\.rooms).first(where: { $0.id == id }) else { return }
+        lastChats = lastChatsOpened(kept: lastChats, room: id, isDm: room.isDm, server: scope.kind == .server ? scope.key : nil)
+    }
+}

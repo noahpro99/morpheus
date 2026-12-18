@@ -151,6 +151,7 @@ struct AppShell: View {
         .background(model.theme.surface)
         .environment(\.openRoute) { model.nav.push($0) }
         .environment(\.startCall) { model.nav.calling = $0 }
+        .onChange(of: model.nav.stack) { _, now in if case let .room(id, _)? = now.last { model.noteOpened(room: id) } }
         .fullScreenCover(item: Bindable(model.nav).calling) { CallView(roomId: $0.id, title: $0.name) }
     }
 

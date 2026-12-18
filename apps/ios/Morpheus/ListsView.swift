@@ -16,6 +16,8 @@ struct ListsView: View {
     @State private var palette = false
     @State private var touches = 0
     @State private var peeking = false
+    @State private var peek: PeekChat?
+    @State private var peekOffset: CGFloat = 0
     @AppStorage("dm-swipes") private var dmSwipes = 0
 
     var body: some View {
@@ -25,6 +27,13 @@ struct ListsView: View {
                 bar
             }
             .background(model.theme.surface)
+            if let peek {
+                RoomView(roomId: peek.id, title: peek.name)
+                    .background(model.theme.surface)
+                    .allowsHitTesting(false)
+                    .visualEffect { view, _ in view.offset(x: peekOffset) }
+                    .zIndex(0.5)
+            }
             if palette {
                 Palette(close: { palette = false }, choose: choose)
                     .swipePage(back: { palette = false })
@@ -70,22 +79,63 @@ struct ListsView: View {
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragStart = place
                     totals.start()
+                    // At the end of a list the swipe may mean the last chat opened there (Android's `list_swipe`): it peeks and follows the finger.
+                    peek = lastChat(fingerLeft: value.translation.width < 0)
+                    if let peek { peekOffset = peek.fromTrailing ? width : -width }
                 }
                 guard let start = dragStart else { return }
                 let moved = totals.move(to: value.translation.width)
-                place = min(max(start - moved / width, 0), 1)
+                if let peek {
+                    // The chat comes in from the side the finger moves away from, and goes back the way it came if the finger does.
+                    let toward = peek.fromTrailing ? -moved : moved
+                    peekOffset = peek.fromTrailing ? max(0, width - max(0, toward)) : min(0, -width + max(0, toward))
+                } else {
+                    place = min(max(start - moved / width, 0), 1)
+                }
             }
             .onEnded { value in
                 guard let start = dragStart else { return }
                 dragStart = nil
+                let goes = totals.commits(velocity: value.velocity.width, width: width)
+                let velocity = abs(value.velocity.width)
+                if let chat = peek {
+                    finish(peeking: chat, goes: goes, width: width, velocity: velocity)
+                    return
+                }
                 // A finger moving right takes the panes towards the DMs (place 0), left towards Servers (place 1).
                 let towards: CGFloat = totals.total > 0 ? 0 : 1
-                let goes = totals.commits(velocity: value.velocity.width, width: width)
                 let goal = goes ? towards : start
                 if goal == 0, start == 1 { dmSwipes += 1 }
                 if goal != start { Haptics.commit() }
-                withAnimation(Motion.release(remaining: abs(goal - place) * width, velocity: abs(value.velocity.width))) { place = goal }
+                withAnimation(Motion.release(remaining: abs(goal - place) * width, velocity: velocity)) { place = goal }
             }
+    }
+
+    /// The chat last opened on this list, if a swipe the finger's way means it.
+    private func lastChat(fingerLeft: Bool) -> PeekChat? {
+        let list: SwipeList = place == 1 ? .servers : .dms
+        guard (place == 1 && fingerLeft) || (place == 0 && !fingerLeft) else { return nil }
+        guard case let .open(room) = listSwipe(kept: model.lastChats, list: list, fingerLeft: fingerLeft, server: place == 1 ? currentServer?.key : nil) else { return nil }
+        let found = (model.sidebar?.scopes ?? []).flatMap { $0.sections.flatMap(\.rooms) }.first { $0.id == room }
+        return PeekChat(id: room, name: found?.name ?? "", fromTrailing: fingerLeft)
+    }
+
+    private func finish(peeking chat: PeekChat, goes: Bool, width: CGFloat, velocity: CGFloat) {
+        if goes {
+            Haptics.commit()
+            withAnimation(Motion.release(remaining: abs(peekOffset), velocity: velocity)) { peekOffset = 0 } completion: {
+                // The chat is where the page will be: the stack gets it without a slide of its own, and the peek goes.
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    model.nav.stack.append(.room(id: chat.id, name: chat.name))
+                    peek = nil
+                }
+            }
+        } else {
+            let away: CGFloat = chat.fromTrailing ? width : -width
+            withAnimation(Motion.release(remaining: abs(away - peekOffset), velocity: velocity)) { peekOffset = away } completion: { peek = nil }
+        }
     }
 
     /// Android's list bar (`ListSearchBar`): a pill that is not a text field. Tapping it opens the command palette over every room, DM, server
@@ -485,4 +535,11 @@ extension ListsView {
             if dragStart == nil { withAnimation(.spring(response: 0.5, dampingFraction: 0.72)) { place = 1 } }
         }
     }
+}
+
+/// The chat a swipe at the end of a list peeks: which, and which side it comes from.
+struct PeekChat: Equatable {
+    let id: String
+    let name: String
+    let fromTrailing: Bool
 }

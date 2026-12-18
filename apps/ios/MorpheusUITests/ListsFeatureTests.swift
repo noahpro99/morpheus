@@ -23,6 +23,23 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 20))
     }
 
+    func testSwipingLeftOnTheChannelListReopensTheLastChat() throws {
+        signIn()
+        let general = app.buttons["room-general"].firstMatch
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))
+        app.buttons["server-Test Server"].tap()
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        settle(general)
+        general.tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
+        settle(app.textFields["composer"])
+        goBack()
+        XCTAssertTrue(general.waitForExistence(timeout: 20))
+        settle(general)
+        app.swipeLeft()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30), "the last chat came back")
+    }
+
     func testLongPressingAServerOpensItsMenu() throws {
         signIn()
         let server = app.buttons["server-Test Server"]
