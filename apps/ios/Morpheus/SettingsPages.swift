@@ -48,6 +48,7 @@ struct VoicePage: View {
             Label(title, systemImage: symbol)
             Slider(value: value, in: 0...2) { editing in if !editing { set(value.wrappedValue) } }
                 .accessibilityLabel(title)
+                .swipeExempt()
         }
         .padding(.vertical, 4)
     }

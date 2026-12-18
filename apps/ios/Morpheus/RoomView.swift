@@ -1069,6 +1069,7 @@ extension RoomView {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsWidth = $0 }
+        .swipeExempt()
         .accessibilityIdentifier("chat-actions")
     }
 

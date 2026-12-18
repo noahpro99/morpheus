@@ -29,6 +29,11 @@ struct PageEntry: Identifiable {
 @MainActor
 final class Navigator {
     private(set) var entries: [PageEntry] = []
+    /// Controls that take a sideways drag for themselves (sliders, the colour wheel, horizontal scrollers): a drag that starts inside one never starts a
+    /// page's or the lists' swipe (Android's `SwipeTouch.setHorizontalScrollerBounds`).
+    @ObservationIgnored var exempt: [UUID: CGRect] = [:]
+
+    func isExempt(_ point: CGPoint) -> Bool { exempt.values.contains { $0.contains(point) } }
     /// The call on screen, full screen over everything.
     var calling: CallTarget?
     /// How many pages are open over a page of the stack (Info over a chat): the stack's own pages leave the drag to the one on top.
@@ -185,10 +190,11 @@ struct SwipePage<Content: View>: View {
     }
 
     private func drag(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 10)
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .onChanged { value in
                 guard !leaving else { return }
                 if !dragging {
+                    guard !model.nav.isExempt(value.startLocation) else { return }
                     // Only a mostly sideways drag is the page's; a vertical one scrolls what is under the finger.
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragging = true
@@ -345,4 +351,20 @@ extension AppShell {
         let isDm = (model.sidebar?.scopes ?? []).flatMap { $0.sections.flatMap(\.rooms) }.first { $0.id == id }?.isDm ?? false
         return chatEdgeIsLeft(isDm: isDm) ? .leading : .trailing
     }
+}
+
+private struct SwipeExempt: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.nav.exempt[id] = $0 }
+            .onDisappear { model.nav.exempt[id] = nil }
+    }
+}
+
+extension View {
+    /// This control keeps a sideways drag that starts on it (a slider, the colour wheel, a horizontal scroller): no page or list swipe begins there.
+    func swipeExempt() -> some View { modifier(SwipeExempt()) }
 }

@@ -25,6 +25,20 @@ final class SettingsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.buttons["profile-save"].exists)
     }
 
+    func testDraggingTheMicrophoneSliderMovesItAndDoesNotCloseThePage() throws {
+        openYou()
+        app.buttons["settings-VoiceVideo"].tap()
+        let slider = app.sliders["Microphone"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 20), "the microphone slider")
+        let before = slider.normalizedSliderPosition
+        slider.adjust(toNormalizedSliderPosition: 0.9)
+        // A real drag along it, from its middle to its far end.
+        let from = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 1.0, dy: 0.5)))
+        XCTAssertNotEqual(slider.normalizedSliderPosition, before, "the slider moved")
+        XCTAssertTrue(app.sliders["Microphone"].exists, "the page stayed open")
+    }
+
     func testAppearanceHasThemeTilesAndTheCustomSheet() throws {
         openYou()
         app.buttons["settings-Appearance"].tap()

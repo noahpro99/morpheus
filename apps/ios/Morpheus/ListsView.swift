@@ -89,9 +89,10 @@ struct ListsView: View {
     /// The finger moves the panes from anywhere on them; on release the core's rule (the distance, or how fast the finger left) says whether
     /// they go on to the other list or spring back.
     private func drag(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 10)
+        DragGesture(minimumDistance: 10, coordinateSpace: .global)
             .onChanged { value in
                 if dragStart == nil {
+                    guard !model.nav.isExempt(value.startLocation) else { return }
                     // Only a mostly sideways drag is ours; a vertical one scrolls the list.
                     guard abs(value.translation.width) > abs(value.translation.height) else { return }
                     dragStart = place
