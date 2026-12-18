@@ -239,9 +239,10 @@ struct RoomView: View {
             .coordinateSpace(name: "timeline")
             .modifier(HardScrollEdges())
             .defaultScrollAnchor(.bottom)
-            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .scrollDismissesKeyboard(.interactively)
+            // The id goes on the scroll view alone, before the composer is inset: after it, it overrides every control in the composer.
             .accessibilityIdentifier("timeline")
+            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
             .scrollPosition($position)
             .onScrollGeometryChange(for: TimelineMetrics.self) { geometry in
                 TimelineMetrics(distance: geometry.contentSize.height - geometry.contentOffset.y - geometry.containerSize.height,
@@ -344,10 +345,11 @@ struct RoomView: View {
         switch row {
         case let .message(message):
             MessageView(message: message, actions: actions)
-        case let .date(label, _):
+        case let .date(_, timestampMs):
             HStack(spacing: 10) {
                 Rectangle().fill(model.theme.muted.opacity(0.3)).frame(height: 1)
-                Text(label).font(.caption.weight(.semibold)).foregroundStyle(model.theme.muted).fixedSize()
+                Text(model.morpheus.dayLabel(timestampMs: timestampMs, nowMs: UInt64(Date().timeIntervalSince1970 * 1000)))
+                    .font(.caption.weight(.semibold)).foregroundStyle(model.theme.muted).fixedSize()
                     .accessibilityIdentifier("date")
                 Rectangle().fill(model.theme.muted.opacity(0.3)).frame(height: 1)
             }
@@ -708,7 +710,7 @@ struct MessageView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(message.senderName).font(.subheadline.bold()).foregroundStyle(model.theme.accent)
                     .accessibilityIdentifier("sender")
-                Text(message.time).font(.caption).foregroundStyle(model.theme.muted)
+                Text(model.morpheus.messageTime(timestampMs: message.timestampMs, nowMs: UInt64(Date().timeIntervalSince1970 * 1000))).font(.caption).foregroundStyle(model.theme.muted)
                     .accessibilityIdentifier("time")
             }
         }
@@ -750,7 +752,6 @@ struct MessageView: View {
             } else {
                 Text(shown)
                     .foregroundStyle(faint ? model.theme.muted : model.theme.text)
-                    .textSelection(.enabled)
                     .italic(isEmote)
                 // The instant local echo is greyed until the server has it (#397).
                 .opacity(message.sending ? 0.5 : 1)

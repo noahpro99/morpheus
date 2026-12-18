@@ -11,7 +11,7 @@ enum Route: Hashable {
     case new(NewKind)
     case inbox
     case onboarding
-    case roomPage(kind: String, roomId: String)
+    case roomPage(kind: String, roomId: String, extra: String = "")
 }
 
 /// One page of the stack. It keeps its identity (and so its place on screen) while it leaves, so a swipe that took it can be followed at once by
@@ -247,10 +247,11 @@ struct AppShell: View {
     }
 
     @ViewBuilder
-    private func roomPage(_ kind: String, _ roomId: String) -> some View {
+    private func roomPage(_ kind: String, _ roomId: String, _ extra: String) -> some View {
         switch kind {
         case "invite": InvitePeopleSheet(roomId: roomId)
         case "edit": RoomEditPage(roomId: roomId)
+        case "select-text": SelectTextPage(text: extra)
         default: ContentUnavailableView(kind.capitalized, systemImage: "gearshape", description: Text("Not on iPhone yet."))
         }
     }
@@ -266,7 +267,7 @@ struct AppShell: View {
         case let .new(kind): NewPage(kind: kind)
         case .inbox: InboxPage()
         case .onboarding: OnboardingView()
-        case let .roomPage(kind, roomId): roomPage(kind, roomId)
+        case let .roomPage(kind, roomId, extra): roomPage(kind, roomId, extra)
         }
     }
 }
