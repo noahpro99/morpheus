@@ -141,7 +141,7 @@ def check_settings():
 
 
 # (an element only that step shows: its presence says which step is up)
-STEP_MARK = {"theme": "theme-dark", "layout": "left-rail", "profile": "profile-name", "notifications": "notify-device"}
+STEP_MARK = {"theme": "theme-dark", "layout": "left-rail", "profile": "own-name-row", "notifications": "notify-device"}
 
 
 def check_onboarding():

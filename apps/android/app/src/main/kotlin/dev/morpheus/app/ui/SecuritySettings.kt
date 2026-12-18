@@ -152,21 +152,26 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         }
     }
 
-    SettingsGroup(null, "scan") {
-        ListRow(t("Scan Desktop QR Code"), "scan-desktop-qr-security", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login) }, onClick = { showQrScanner = true })
-    }
-
-    val selectedChoice = choices.firstOrNull { it.selected }
-    val currentLabel = selectedChoice?.label ?: t("Immediately")
     val settingsContext = androidx.compose.ui.platform.LocalContext.current
     val foreground by AppState.foregroundFlow.collectAsState()
     val canLock = remember(foreground) { Biometrics.available(settingsContext) }
-    SettingsGroup(t("Locked chats"), "locked") {
+    val current = status
+    // The page is the core's definition (#963), drawn from the top down: Scan Desktop QR Code, the locked chats, the devices, this device's encryption
+    // and the ways to fix it (#902: what the page is for, so the lowest, by the thumb).
+    val def = rememberScreen("settings:Security", *(if (canLock) arrayOf("can-lock") else emptyArray()))
+    for (section in def.topDown()) when (section.id) {
+    "scan" -> CoreGroup(section) {
+        CoreRow(section.row("scan-desktop-qr-security")) { showQrScanner = true }
+    }
+
+    "locked" -> {
+    val selectedChoice = choices.firstOrNull { it.selected }
+    val currentLabel = selectedChoice?.label ?: t("Immediately")
+    CoreGroup(section) {
         Box(Modifier.testTag("lock-timeouts")) {
-            ListRow(
-                t("Lock after"), "lock-timeout-selector",
+            CoreRow(
+                section.row("lock-timeout-selector"),
                 supporting = currentLabel,
-                leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_lock) },
                 trailing = { GlyphIcon(if (menuExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down) },
                 onClick = { menuExpanded = !menuExpanded },
             )
@@ -200,18 +205,16 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
         }
     }
     }
-    if (canLock) {
-        SettingsNote(t("A chat locked with your fingerprint or screen lock (its menu, Lock with fingerprint) opens again with your fingerprint or screen lock only. Unlocked, it locks itself when you have not been looking at it for:"))
-    } else {
-        SettingsNote(t("To lock a chat, set a screen lock (PIN, pattern, password or biometrics) on this phone first."), tag = "lock-needs-screen-lock")
+    SettingsNote(section.note.orEmpty(), tag = if (canLock) null else "lock-needs-screen-lock")
     }
+    "devices" -> {
     val list = devices
     val currentDevice = list?.firstOrNull { it.isCurrent }
     val otherDevices = list?.filter { !it.isCurrent }.orEmpty()
     val collapsedDevices = listOfNotNull(currentDevice) + otherDevices.take(2)
     val hasMore = list != null && list.size > collapsedDevices.size
     val shown = if (list == null) emptyList() else if (devicesExpanded) listOfNotNull(currentDevice) + otherDevices else collapsedDevices
-    SettingsGroup(t("Devices signed into Matrix"), "devices") {
+    CoreGroup(section) {
         Column(Modifier.testTag("device-list")) {
             if (list == null) {
                 SkeletonRows(count = 2, avatars = false)
@@ -234,10 +237,8 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             icon = if (devicesExpanded) dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_up else dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down,
         )
     }
-    // Ordered for the thumb (#902): this device's encryption and the ways to fix it are what the page is for, so they
-    // are the lowest, at the bottom; the devices, the locked chats and Scan Desktop QR Code are above them.
-    val current = status
-    SettingsGroup(t("Encryption"), "encryption") {
+    }
+    "encryption" -> CoreGroup(section) {
         if (current == null) {
             ListRow(t("Loading…"), "settings-security-loading", quiet = true)
         } else {
@@ -254,7 +255,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
             )
         }
     }
-    if (current != null) {
+    "security-actions" -> if (current != null) {
         val key = newKey
         val actions = securityActions(current.deviceVerified, current.recovery)
         if (key != null) {
@@ -303,6 +304,7 @@ fun SecurityPage(app: AppModel, t: (String) -> String) {
                 }
             }
         }
+    }
     }
     if (customOpen) {
         // #881: the custom time is a dialog (the menu's row opens it), not a box on the page.

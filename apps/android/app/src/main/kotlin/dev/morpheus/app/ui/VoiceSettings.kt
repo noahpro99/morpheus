@@ -63,12 +63,15 @@ internal fun VoicePage(app: AppModel, t: (String) -> String) {
         // Ordered for the thumb (#902): the microphone (its volume and test) and noise suppression are what a call
         // mostly needs, at the bottom; the camera, sensitivity and screen-share quality above them, and the volumes
         // kept for people (the least used) at the top.
-        KeptPeople(app, t)
-        ScreenShareQuality(app, t)
-        CameraCheck(app, t, inCall)
-        InputSensitivity(app, t)
-        NoiseSuppression(app, t)
-        MicCheck(app, t, inCall)
+        // The core lists the page from the lowest up; it is drawn from the top down.
+        for (section in rememberScreen("settings:VoiceVideo").topDown()) when (section.id) {
+            "kept-people" -> KeptPeople(app, t)
+            "share-size", "share-fps" -> ScreenShareQuality(app, section)
+            "camera" -> CameraCheck(app, t, inCall)
+            "sensitivity" -> InputSensitivity(app, t)
+            "noise" -> NoiseSuppression(app, t)
+            "microphone" -> MicCheck(app, t, inCall)
+        }
     }
 }
 
@@ -92,19 +95,21 @@ private fun CameraCheck(app: AppModel, t: (String) -> String, inCall: Boolean) {
         owner.lifecycle.addObserver(watch)
         onDispose { owner.lifecycle.removeObserver(watch) }
     }
-    SettingsGroup(t("Camera"), "camera") {
+    val camera = rememberScreen("settings:VoiceVideo", *listOfNotNull(if (inCall) "in-call" else null, if (on) "camera-on" else null, if (app.calls.canFlipCamera) "can-flip-camera" else null).toTypedArray()).part("camera")
+    CoreGroup(camera) {
     if (inCall) {
-        SettingsInfoRow(t("The camera is the call's while you are in one."), "camera-preview-busy-row", headlineTag = "camera-preview-busy", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_videocam_off) })
+        val busy = camera.row("camera-preview-busy")
+        SettingsInfoRow(busy.label, "camera-preview-busy-row", headlineTag = busy.id, leading = leadingOf(busy))
     } else {
-        ListRow(
-            if (on) t("Stop checking") else t("Check camera"), "camera-preview", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_videocam) },
+        CoreRow(
+            camera.row("camera-preview"),
             onClick = {
                 if (on) { cameraPreviewStop(); on = false }
                 else if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) begin()
                 else ask.launch(android.Manifest.permission.CAMERA)
             },
         )
-        if (on && app.calls.canFlipCamera) ListRow(t("Flip camera"), "camera-preview-flip", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_refresh) }, onClick = { app.calls.flipCamera(); flips++ })
+        if (on && app.calls.canFlipCamera) CoreRow(camera.row("camera-preview-flip")) { app.calls.flipCamera(); flips++ }
     }
     }
     if (inCall) return
@@ -156,20 +161,22 @@ private fun MicCheck(app: AppModel, t: (String) -> String, inCall: Boolean) {
         }
         level = 0f
     }
-    SettingsGroup(t("Microphone"), "microphone") {
-    VolumeRow(t("Microphone volume"), "input-volume", volume) { volume = it; app.calls.setInputVolume(it) }
+    val mic = rememberScreen("settings:VoiceVideo", *listOfNotNull(if (inCall) "in-call" else null, if (on) "mic-on" else null).toTypedArray()).part("microphone")
+    CoreGroup(mic) {
+    VolumeRow(mic.row("input-volume").label, "input-volume", volume) { volume = it; app.calls.setInputVolume(it) }
     if (inCall) {
-        SettingsInfoRow(t("The microphone is the call's while you are in one."), "mic-test-busy-row", headlineTag = "mic-test-busy", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic_off) })
+        val busy = mic.row("mic-test-busy")
+        SettingsInfoRow(busy.label, "mic-test-busy-row", headlineTag = busy.id, leading = leadingOf(busy))
     } else {
-        ListRow(
-            if (on) t("Stop testing") else t("Test microphone"), "mic-test", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mic) },
+        CoreRow(
+            mic.row("mic-test"),
             onClick = {
                 if (on) { test.stop(); on = false }
                 else if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) begin()
                 else ask.launch(android.Manifest.permission.RECORD_AUDIO)
             },
         )
-        SettingsMeter(t("Microphone level"), level, "${Math.round(level * 100)}%", "mic-test-meter", "mic-test-level", supporting = t("Shows how loud you are. Nothing is played back."))
+        mic.row("mic-test-meter").let { meter -> SettingsMeter(meter.label, level, "${Math.round(level * 100)}%", meter.id, "mic-test-level", supporting = meter.supporting) }
     }
     }
     if (inCall) return
@@ -211,7 +218,7 @@ private fun KeptPeople(app: AppModel, t: (String) -> String) {
 private fun NoiseSuppression(app: AppModel, t: (String) -> String) {
     var choices by remember { mutableStateOf(app.calls.noiseChoices()) }
     val inCall = app.calls.snapshot.collectAsState().value != null
-    SettingsGroup(t("Noise suppression"), "noise") {
+    CoreGroup(rememberScreen("settings:VoiceVideo").part("noise")) {
     for (choice in choices) {
         ChoiceRow(choice.label, choice.selected, "noise-${choice.key}", supporting = choice.about) {
             app.calls.setNoiseChoice(choice.key)
@@ -226,14 +233,15 @@ private fun NoiseSuppression(app: AppModel, t: (String) -> String) {
 
 /** The shared screen's quality (#544): the size (720p, 1080p, Source) and the frame rate, two groups (#879), kept, used by the next share. */
 @Composable
-private fun ScreenShareQuality(app: AppModel, t: (String) -> String) {
+private fun ScreenShareQuality(app: AppModel, section: uniffi.morpheus_ffi.ScreenSection) {
     var sizes by remember { mutableStateOf(app.morpheus.shareResolutions()) }
     var rates by remember { mutableStateOf(app.morpheus.shareFrameRates()) }
-    SettingsGroup(t("Screen share resolution"), "share-size") {
-        for (size in sizes) ChoiceRow(size.label, size.selected, "share-size-${size.key}") { app.morpheus.setShareResolution(size.key); sizes = app.morpheus.shareResolutions() }
-    }
-    SettingsGroup(t("Screen share frame rate"), "share-fps") {
-        for (rate in rates) ChoiceRow(rate.label, rate.selected, "share-fps-${rate.key}") { app.morpheus.setShareFrameRate(rate.key.toUInt()); rates = app.morpheus.shareFrameRates() }
+    CoreGroup(section) {
+        if (section.id == "share-size") {
+            for (size in sizes) ChoiceRow(size.label, size.selected, "share-size-${size.key}") { app.morpheus.setShareResolution(size.key); sizes = app.morpheus.shareResolutions() }
+        } else {
+            for (rate in rates) ChoiceRow(rate.label, rate.selected, "share-fps-${rate.key}") { app.morpheus.setShareFrameRate(rate.key.toUInt()); rates = app.morpheus.shareFrameRates() }
+        }
     }
 }
 
@@ -252,17 +260,20 @@ private fun InputSensitivity(app: AppModel, t: (String) -> String) {
             delay(100)
         }
     }
-    SettingsGroup(t("Input sensitivity"), "sensitivity") {
-        ToggleRow(t("Automatically determine sensitivity"), kept.auto, "gate-auto", supporting = t("Your voice is let through above the room's noise.")) { on ->
+    val gate = rememberScreen("settings:VoiceVideo").part("sensitivity")
+    val threshold = gate.row("gate-threshold")
+    val level = gate.row("gate-meter")
+    CoreGroup(gate) {
+        CoreToggle(gate.row("gate-auto"), kept.auto) { on ->
             app.morpheus.setInputSensitivity(on, db); kept = app.morpheus.inputSensitivity()
         }
         if (!kept.auto) {
-            SettingsSlider(t("Sensitivity"), db, { db = it }, -100f..0f, if (db <= -99.5f) t("Off") else "${Math.round(db)} dB", "gate-threshold", "gate-threshold-value", onFinished = { app.morpheus.setInputSensitivity(false, db); kept = app.morpheus.inputSensitivity() })
+            SettingsSlider(threshold.label, db, { db = it }, -100f..0f, if (db <= -99.5f) t("Off") else "${Math.round(db)} dB", "gate-threshold", "gate-threshold-value", onFinished = { app.morpheus.setInputSensitivity(false, db); kept = app.morpheus.inputSensitivity() })
         }
         // The microphone test's level, against the threshold: grey where the voice is not let through.
         SettingsMeter(
-            t("Input level"), (heard + 100f) / 100f, if (heard > -99f) "${Math.round(heard)} dB" else "—", "gate-meter", "gate-level",
-            supporting = if (heard > -99f) null else t("Test your microphone above to see your level."),
+            level.label, (heard + 100f) / 100f, if (heard > -99f) "${Math.round(heard)} dB" else "—", level.id, "gate-level",
+            supporting = if (heard > -99f) null else level.supporting,
             marker = if (kept.auto) null else (db + 100f) / 100f,
             muted = !kept.auto && db > heard,
         )

@@ -18,11 +18,12 @@ fun StreamerPage(app: AppModel, t: (String) -> String) {
         choices = app.morpheus.streamerChoices()
         Streamer.update(app.morpheus)
     }
-    SettingsGroup(t("Streamer mode"), "streamer") {
-    ToggleRow(t("Turn on now"), choices.now, "streamer-now", supporting = t("Hides what could give people away.")) { flip("now", choices.now) }
-    ToggleRow(t("Turn on while I share my screen"), choices.auto, "streamer-auto") { flip("auto", choices.auto) }
-    ToggleRow(t("Abbreviate names"), choices.names, "streamer-names", supporting = t("Alice shows as A•••.")) { flip("names", choices.names) }
-    ToggleRow(t("Hide IDs and links"), choices.ids, "streamer-ids", supporting = t("User, room and device IDs, e-mail addresses, phone numbers and links show as dots.")) { flip("ids", choices.ids) }
-    ToggleRow(t("Quiet notifications"), choices.notifications, "streamer-notifications", supporting = t("Notifications say nothing of who or what.")) { flip("notifications", choices.notifications) }
+    val section = rememberScreen("settings:StreamerMode").part("streamer")
+    CoreGroup(section) {
+        for (row in section.topDown()) {
+            val key = row.id.removePrefix("streamer-")
+            val now = when (row.id) { "streamer-now" -> choices.now; "streamer-auto" -> choices.auto; "streamer-names" -> choices.names; "streamer-ids" -> choices.ids; "streamer-notifications" -> choices.notifications; else -> false }
+            CoreToggle(row, now) { flip(key, now) }
+        }
     }
 }
