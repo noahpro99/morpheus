@@ -30,44 +30,41 @@ struct RoomSheetView: View {
     }
 }
 
+/// Room Info, in Android's order (RoomInfo.kt, #951), drawn top to bottom as the reverse of its bottom-first list: the people at the very top
+/// (a long member list extends upward), then Notifications, Privacy, Files, Leave, and the room's header (picture, name, topic, encryption) at the
+/// bottom where the page rests. Editing and inviting are pages of their own, opened from the room's menu, as on Android.
 struct InfoList: View {
     @Environment(AppModel.self) private var model
     let roomId: String
     let timeline: RoomTimeline?
     @State private var details: RoomDetails?
     @State private var members: [MemberRow]?
-    @State private var name = ""
-    @State private var topic = ""
     @State private var mode = "all"
-    @State private var photos: [PhotosPickerItem] = []
-    @State private var inviting = false
-    @State private var typed = ""
-    @State private var note: String?
-    @State private var saved = false
+    @State private var sure = false
+    @State private var encrypted = false
 
     var body: some View {
         List {
-            if let details {
-                Section {
-                    HStack(spacing: 12) {
-                        Avatar(name: details.name, media: details.avatar, size: 56)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(details.name).font(.headline)
-                            if !details.topic.isEmpty { Text(details.topic).font(.footnote).foregroundStyle(model.theme.muted) }
+            if let members {
+                ForEach(Array(memberSections(members).enumerated()), id: \.offset) { _, section in
+                    Section(section.title) {
+                        ForEach(section.members, id: \.userId) { member in
+                            HStack(spacing: 12) {
+                                Avatar(name: member.name, media: member.avatar, size: 36)
+                                Text(member.name).foregroundStyle(model.theme.text)
+                                Spacer()
+                                if member.role != "Member" { Text(member.role).font(.footnote).foregroundStyle(model.theme.muted) }
+                            }
+                            .frame(minHeight: 48)
                         }
-                        Spacer()
-                        PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) {
-                            Image(systemName: "camera.circle.fill").font(.title2).frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel("Change picture")
                     }
-                    .frame(minHeight: 56)
-                    TextField("Name", text: $name).accessibilityIdentifier("room-name-field")
-                    TextField("Topic", text: $topic, axis: .vertical)
-                    Button { Task { await save() } } label: {
-                        Label(saved ? "Saved" : "Save changes", systemImage: saved ? "checkmark" : "square.and.arrow.down")
+                    .listRowBackground(model.theme.raised)
+                }
+            } else {
+                Section("Members") {
+                    ForEach(0..<3, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 36)
                     }
-                    .disabled(name == details.name && topic == details.topic)
                 }
                 .listRowBackground(model.theme.raised)
             }
@@ -80,65 +77,71 @@ struct InfoList: View {
                 .onChange(of: mode) { _, now in Task { try? await timeline?.setNotifyMode(mode: now) } }
             }
             .listRowBackground(model.theme.raised)
-            Section {
-                Button { inviting = true } label: { Label("Invite people", systemImage: "person.badge.plus") }
-                    .accessibilityIdentifier("invite-people")
-                if let link = try? model.morpheus.roomInviteLink(roomId: roomId), let url = URL(string: link) {
-                    ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
-                        .accessibilityIdentifier("share-room")
-                }
+            Section("Files") {
+                Text("Files shared in this room are in the chat.").foregroundStyle(model.theme.muted)
             }
             .listRowBackground(model.theme.raised)
-            if let members {
-                Section("Members") {
-                    ForEach(Array(members.enumerated()), id: \.offset) { _, row in
-                        switch row {
-                        case let .heading(title):
-                            Text(title).font(.footnote.bold()).foregroundStyle(model.theme.muted)
-                        case let .member(member):
-                            HStack(spacing: 12) {
-                                Avatar(name: member.name, media: member.avatar, size: 32)
-                                Text(member.name)
-                                Spacer()
-                                if member.role != "Member" { Text(member.role).font(.footnote).foregroundStyle(model.theme.muted) }
-                            }
-                        }
+            Section {
+                Button(role: .destructive) { leave() } label: {
+                    Label(sure ? "Tap again to leave" : "Leave room", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+                .accessibilityIdentifier("leave-room")
+            }
+            .listRowBackground(model.theme.raised)
+            Section {
+                HStack(spacing: 12) {
+                    Avatar(name: details?.name ?? "", media: details?.avatar, size: 56)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(details?.name ?? " ").font(.headline)
+                        if let topic = details?.topic, !topic.isEmpty { Text(topic).font(.footnote).foregroundStyle(model.theme.muted) }
                     }
                 }
-                .listRowBackground(model.theme.raised)
+                .frame(minHeight: 56)
+                Label(encrypted ? "End-to-end encrypted" : "Not encrypted", systemImage: encrypted ? "lock" : "lock.open")
+                    .font(.footnote).foregroundStyle(model.theme.muted)
             }
+            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
         .task {
             details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
-            name = details?.name ?? ""
-            topic = details?.topic ?? ""
             mode = (try? await timeline?.notifyMode()) ?? "all"
             members = try? await timeline?.members()
+            encrypted = (model.sidebar?.scopes ?? []).flatMap { $0.sections.flatMap(\.rooms) }.first { $0.id == roomId }?.isEncrypted ?? false
         }
-        .onChange(of: photos) { _, items in
-            guard let item = items.first else { return }
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self) {
-                    try? await model.morpheus.setRoomPicture(roomIdOf: roomId, fileName: "picture.jpg", bytes: data)
-                    details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
-                }
-                photos = []
-            }
-        }
-        .overlay {
-            if inviting { InvitePeopleSheet(roomId: roomId).swipePage(back: { inviting = false }).zIndex(1) }
-        }
-        .animation(Motion.slide, value: inviting)
     }
 
-    private func save() async {
-        do {
-            try await model.morpheus.editRoom(roomIdOf: roomId, name: name, topic: topic)
-            details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
-            saved = true
-        } catch { note = "\(error)" }
+    private struct MemberSection {
+        let title: String
+        var members: [MemberItem]
+    }
+
+    /// The core's member rows grouped by their headings (Admins, Moderators, Members).
+    private func memberSections(_ rows: [MemberRow]) -> [MemberSection] {
+        var out: [MemberSection] = []
+        for row in rows {
+            switch row {
+            case let .heading(title): out.append(MemberSection(title: title, members: []))
+            case let .member(member):
+                if out.isEmpty { out.append(MemberSection(title: "Members", members: [])) }
+                out[out.count - 1].members.append(member)
+            }
+        }
+        return out
+    }
+
+    /// Leave asks twice (Android's "Tap again to leave"), then goes back to the lists.
+    private func leave() {
+        guard sure else {
+            sure = true
+            return
+        }
+        Task {
+            try? await model.morpheus.leaveRoom(roomId: roomId)
+            model.nav.stack.removeAll()
+        }
     }
 }
 
@@ -176,6 +179,7 @@ struct InvitePeopleSheet: View {
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .defaultScrollAnchor(.bottom)
+                .pullDownRoom()
                 HStack(spacing: 8) {
                     Image(systemName: "at").foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
                     TextField("Username or @user:server", text: $typed)
@@ -233,6 +237,7 @@ private struct SearchList: View {
             }
             .listStyle(.insetGrouped)
             .defaultScrollAnchor(.bottom)
+            .pullDownRoom()
             // The search field is at the bottom, by the keyboard.
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
@@ -287,6 +292,67 @@ private struct PinsList: View {
         }
         .listStyle(.insetGrouped)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
         .task { pins = (try? await model.morpheus.pinnedMessages(roomIdOf: roomId)) ?? [] }
+    }
+}
+
+/// Edit the room (Android's `EditPage`, opened from the room's menu): picture, name and topic.
+struct RoomEditPage: View {
+    @Environment(AppModel.self) private var model
+    let roomId: String
+    @State private var details: RoomDetails?
+    @State private var name = ""
+    @State private var topic = ""
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var saved = false
+    @State private var failure: String?
+
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 12) {
+                    Avatar(name: details?.name ?? name, media: details?.avatar, size: 56)
+                    PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Text("Change picture") }
+                }
+                .frame(minHeight: 56)
+                TextField("Name", text: $name).accessibilityIdentifier("room-name-field")
+                TextField("Topic", text: $topic, axis: .vertical)
+                Button { Task { await save() } } label: {
+                    Label(saved ? "Saved" : "Save changes", systemImage: saved ? "checkmark" : "square.and.arrow.down")
+                }
+                if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger) }
+            }
+            .listRowBackground(model.theme.raised)
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
+        .background(model.theme.surface)
+        .task {
+            details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
+            name = details?.name ?? ""
+            topic = details?.topic ?? ""
+        }
+        .onChange(of: photos) { _, items in
+            guard let item = items.first else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    try? await model.morpheus.setRoomPicture(roomIdOf: roomId, fileName: "picture.jpg", bytes: data)
+                    details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
+                }
+                photos = []
+            }
+        }
+        .accessibilityIdentifier("room-edit")
+    }
+
+    private func save() async {
+        do {
+            try await model.morpheus.editRoom(roomIdOf: roomId, name: name, topic: topic)
+            saved = true
+            failure = nil
+        } catch { failure = "\(error)" }
     }
 }

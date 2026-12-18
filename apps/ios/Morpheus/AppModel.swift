@@ -198,7 +198,8 @@ extension AppModel {
         case .signOut: await signOut()
         case .addAccount: addingAccount = true
         case let .notYet(label): return "\(label) is not on iPhone yet."
-        case let .page(kind, _, _): return "The \(kind) page is not on iPhone yet."
+        case let .page(kind, roomId, _):
+            nav.push(.roomPage(kind: kind, roomId: roomId))
         default: break
         }
         return nil

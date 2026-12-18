@@ -42,6 +42,7 @@ struct NewPage: View {
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 .defaultScrollAnchor(.bottom)
+                .pullDownRoom()
                 HStack(spacing: 8) {
                     TextField(prompt, text: $text)
                         .textInputAutocapitalization(kind == .dm || kind == .join ? .never : .words)

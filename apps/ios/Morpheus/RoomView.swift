@@ -285,7 +285,7 @@ struct RoomView: View {
                 case let .react(key): if let id = message.eventId { actions.react(id, key) }
                 default: break
                 }
-            })
+            }, quickReactions: ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F389}"])
         }
         .photosPicker(isPresented: $showPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
         .onChange(of: photos) { _, items in if !items.isEmpty { Task { await attach(items) } } }
@@ -619,7 +619,7 @@ struct MessageView: View {
             }
         }
         // A tap does nothing; a double tap starts a reply (as Android's message row does).
-        .onTapGesture(count: 2) { if message.eventId != nil { Haptics.tap(); actions.reply(message) } }
+        .onTapGesture(count: 2) { if message.eventId != nil { Haptics.tap(); actions.reply(message) } } // lint-ok: the message row is not a button, Reply is its accessibility action
         // A long press opens the same sheet of actions Android has (the core's message menu), a bottom sheet, not a context menu.
         .onLongPressGesture(minimumDuration: 0.45) { Haptics.tap(); actions.more(message) }
     }
@@ -1032,6 +1032,7 @@ struct ReactionsSheet: View {
         .scrollContentBackground(.hidden)
         .background(model.theme.surface)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("reactions-sheet")
@@ -1060,6 +1061,7 @@ struct SeenBySheet: View {
         .scrollContentBackground(.hidden)
         .background(model.theme.surface)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .accessibilityIdentifier("read-by-sheet")

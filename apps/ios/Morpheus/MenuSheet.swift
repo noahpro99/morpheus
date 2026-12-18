@@ -9,6 +9,8 @@ struct MenuSheet: View {
     let load: () async throws -> [MenuRow]
     /// An outcome only the screen that opened the menu can do (reply, edit, delete, react).
     var outcome: (MenuOutcome) -> Void = { _ in }
+    /// A row of emoji above the menu that react at once (a message's sheet has them first).
+    var quickReactions: [String] = []
     @State private var rows: [MenuRow]?
     @State private var note: String?
 
@@ -16,7 +18,20 @@ struct MenuSheet: View {
         NavigationStack {
             Group {
                 if let rows {
-                    MenuList(rows: rows, run: run)
+                    VStack(spacing: 0) {
+                        if !quickReactions.isEmpty {
+                            HStack(spacing: 8) {
+                                ForEach(quickReactions, id: \.self) { key in
+                                    Button { Haptics.tap(); outcome(.react(key: key)); dismiss() } label: {
+                                        Text(key).font(.title2).frame(maxWidth: .infinity, minHeight: 48)
+                                    }
+                                    .glass(in: Capsule(), interactive: true)
+                                }
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 8)
+                        }
+                        MenuList(rows: rows, run: run)
+                    }
                 } else {
                     // Rows' shape while the menu is built, so the sheet does not flash empty.
                     List { ForEach(0..<4, id: \.self) { _ in
@@ -62,9 +77,9 @@ private struct MenuList: View {
     let run: (MenuRow) -> Void
 
     var body: some View {
-        // Bottom-first: the core lists the likely rows first, so the list is drawn from the bottom up.
+        // The sheet lists the rows in the core's order, first row on top (Android's ActionSheet is a plain list, not bottom-first).
         List {
-            ForEach(Array(rows.reversed()), id: \.path) { row in
+            ForEach(rows, id: \.path) { row in
                 if row.children.isEmpty {
                     Button(role: row.danger ? .destructive : nil) { run(row) } label: { label(row) }
                         .listRowBackground(model.theme.raised)
@@ -84,7 +99,7 @@ private struct MenuList: View {
             }
         }
         .listStyle(.insetGrouped)
-        .defaultScrollAnchor(.bottom)
+        .scrollBounceBehavior(.always)
     }
 
     private func label(_ row: MenuRow) -> some View {

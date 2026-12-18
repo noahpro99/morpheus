@@ -289,7 +289,7 @@ struct BottomList<Content: View>: View {
             .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
         }
         .defaultScrollAnchor(.bottom)
-        .scrollBounceBehavior(.basedOnSize)
+        .pullDownRoom()
         .scrollIndicators(.hidden)
         .background(model.theme.surface)
     }

@@ -28,7 +28,7 @@ struct PictureViewer: View {
         ZStack {
             Color(rgb: 0x000000).ignoresSafeArea()
             if let image {
-                Image(uiImage: image).resizable().scaledToFit()
+                Image(uiImage: image).resizable().scaledToFit() // lint-ok: the viewer labels the picture below
                     .scaleEffect(scale)
                     .offset(offset)
                     .gesture(MagnifyGesture().onChanged { scale = max(1, settled * $0.magnification) }.onEnded { _ in

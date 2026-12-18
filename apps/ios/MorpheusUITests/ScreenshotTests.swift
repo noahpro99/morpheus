@@ -26,7 +26,7 @@ final class ScreenshotTests: MorpheusTestCase {
         settle(app.textFields["composer"])
         keep("chat-dm")
         app.buttons["room-info-button"].tap()
-        XCTAssertTrue(app.buttons["invite-people"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["leave-room"].waitForExistence(timeout: 20))
         keep("room-info")
         goBack()
         goBack()

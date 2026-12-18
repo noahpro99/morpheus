@@ -38,6 +38,7 @@ struct VoicePage: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
         .onAppear {
             let volumes = model.morpheus.callVolumes()
             input = volumes.input
@@ -99,6 +100,7 @@ struct SecurityPage: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
         .task { status = try? await model.morpheus.securityStatus() }        .alert("Recovery key", isPresented: $entering) {
             TextField("Key or passphrase", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
             Button("Cancel", role: .cancel) {}
@@ -177,6 +179,7 @@ struct HelpPage: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
     }
 }
 
@@ -288,6 +291,7 @@ struct VerifyPage: View {
                 .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
             }
             .defaultScrollAnchor(.bottom)
+            .pullDownRoom()
             .background(model.theme.surface)
         }
         .task {

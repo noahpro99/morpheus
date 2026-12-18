@@ -11,6 +11,7 @@ enum Route: Hashable {
     case new(NewKind)
     case inbox
     case onboarding
+    case roomPage(kind: String, roomId: String)
 }
 
 @Observable
@@ -142,6 +143,15 @@ struct AppShell: View {
     }
 
     @ViewBuilder
+    private func roomPage(_ kind: String, _ roomId: String) -> some View {
+        switch kind {
+        case "invite": InvitePeopleSheet(roomId: roomId)
+        case "edit": RoomEditPage(roomId: roomId)
+        default: ContentUnavailableView(kind.capitalized, systemImage: "gearshape", description: Text("Not on iPhone yet."))
+        }
+    }
+
+    @ViewBuilder
     private func destination(_ route: Route) -> some View {
         switch route {
         case let .room(id, name): RoomView(roomId: id, title: name)
@@ -152,6 +162,7 @@ struct AppShell: View {
         case let .new(kind): NewPage(kind: kind)
         case .inbox: InboxPage()
         case .onboarding: OnboardingView()
+        case let .roomPage(kind, roomId): roomPage(kind, roomId)
         }
     }
 }
@@ -161,4 +172,22 @@ extension View {
     func swipePage(back: @escaping () -> Void) -> some View {
         SwipePage(back: back, content: { self })
     }
+}
+
+/// The room above a page's first item (Android's #868, #612, #658: the page scrolls down until its top item is about half way down the screen),
+/// and the platform's stretch when a list that fits is pulled (Android's `stretch`): half the page's height of margin above the content, and
+/// bounce even when the content fits. Used by every list and page that rests at the bottom.
+private struct PullDownRoom: ViewModifier {
+    @State private var height: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .contentMargins(.top, height / 2, for: .scrollContent)
+            .scrollBounceBehavior(.always)
+    }
+}
+
+extension View {
+    func pullDownRoom() -> some View { modifier(PullDownRoom()) }
 }

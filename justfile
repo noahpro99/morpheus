@@ -314,4 +314,5 @@ ios-check:
     rustc --edition 2021 --test apps/ios/rules/ios_rules.rs -o target/ios-rules/ios_rules
     target/ios-rules/ios_rules
     cd apps/ios && nix run nixpkgs#swiftlint -- lint --strict
+    scripts/ios-lint-extra.sh
     nix develop .#ios -c scripts/ios-xtool.sh build

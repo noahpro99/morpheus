@@ -45,12 +45,11 @@ final class ChatFeatureTests: MorpheusTestCase {
         }
     }
 
-    func testRoomInfoOffersInviteAndShare() throws {
+    func testRoomInfoHasTheHeaderLeaveAndMembersInAndroidsOrder() throws {
         openGeneral()
         app.buttons["room-info-button"].tap()
-        XCTAssertTrue(app.buttons["invite-people"].waitForExistence(timeout: 20), "invite people in Info")
-        app.buttons["invite-people"].tap()
-        XCTAssertTrue(app.textFields["invite-field"].waitForExistence(timeout: 20), "the invite page")
+        XCTAssertTrue(app.buttons["leave-room"].waitForExistence(timeout: 20), "Leave room in Info")
+        XCTAssertTrue(app.staticTexts["Notifications"].exists, "the notifications group")
     }
 
     func testAttachMenuAndEmojiPanel() throws {

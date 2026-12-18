@@ -65,6 +65,7 @@ struct SettingsRoot: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
     }
 
     /// The settings search: a pill at the foot that opens the palette limited to settings, as Android's bar does.
@@ -192,6 +193,7 @@ struct AppearancePage: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
         .onAppear {
             current = model.morpheus.appearance().theme
             clock24 = model.morpheus.clock24Hour()
@@ -222,6 +224,7 @@ struct NotificationsPage: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
         .onAppear {
             let device = model.morpheus.notifyDevice()
             enabled = device.enabled
@@ -248,6 +251,7 @@ private struct AccountPage: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .defaultScrollAnchor(.bottom)
+        .pullDownRoom()
     }
 
     private func row(_ title: String, _ value: String) -> some View {
