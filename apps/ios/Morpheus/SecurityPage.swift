@@ -140,7 +140,7 @@ struct SecurityPage: View {
     private func actions(_ status: SecurityStatus) -> some View {
         if let shown = newKey {
             NativeSection("Your recovery key") {
-                Label { Text(shown).font(.body.monospaced()).textSelection(.enabled) } icon: { Image(systemName: "key") }
+                Label { Text(shown).font(.body.monospaced()).textSelection(.enabled) } icon: { Image(systemName: "key").accessibilityHidden(true) }
                     .accessibilityIdentifier("new-recovery-key")
                 Text("Save it somewhere safe, like a password manager. With it, any new device can read your encrypted history; without it, history is lost if you lose all your signed-in devices.")
                     .font(.footnote).foregroundStyle(model.theme.muted)
@@ -149,7 +149,7 @@ struct SecurityPage: View {
         } else {
             let list = securityActions(deviceVerified: status.deviceVerified, recovery: status.recovery)
             if list.contains(where: { $0.kind == .verify }) {
-                Text(securityCopy().unverifiedExplanation).font(.footnote).foregroundStyle(model.theme.muted).padding(.horizontal, 16)
+                Text(securityCopy().unverifiedExplanation).font(.footnote).foregroundStyle(model.theme.muted).padding(.horizontal, 16).flipped.listRowBackground(Color.clear).listRowSeparator(.hidden)
                     .accessibilityIdentifier("settings-security-explanation")
             }
             ForEach(Array(list.enumerated()), id: \.offset) { _, item in
