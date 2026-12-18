@@ -56,8 +56,9 @@ def type_into(ident, text):
 
 
 def sign_in():
-    if find("sign-in-username"):
+    if find("sign-in-homeserver"):
         type_into("sign-in-homeserver", "http://localhost:8008")
+        time.sleep(3)  # the form hides while the server is asked what it offers (the core's signInLayout), then the fields come back
         type_into("sign-in-username", "alice")
         type_into("sign-in-password", "alice-password")
         tap("sign-in-submit")
