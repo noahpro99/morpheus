@@ -306,3 +306,12 @@ ios-xtool:
 # Package.swift / xtool.yml / Info.plist say what project.yml says.
 ios-xtool-check:
     scripts/ios-xtool-check.sh
+
+# Everything CI's iOS lint and build check, before an iOS push (stops at the first failure): the HIG source rules, SwiftLint --strict, then the
+# xtool build (the real Swift compile, no device).
+ios-check:
+    mkdir -p target/ios-rules
+    rustc --edition 2021 --test apps/ios/rules/ios_rules.rs -o target/ios-rules/ios_rules
+    target/ios-rules/ios_rules
+    cd apps/ios && nix run nixpkgs#swiftlint -- lint --strict
+    nix develop .#ios -c scripts/ios-xtool.sh build

@@ -85,6 +85,11 @@
   - Every timeline/list change is covered by the shared no-jump e2e check (sample visible rows' positions every frame while content loads; any move not caused by input fails).
 - **Context menus**: every right-click menu (spell-check suggestions included) highlights the hovered item across the menu's full width. New menus use the shared menu-item component and are added to the full-width highlight e2e test.
 
+### iOS (SwiftUI / Swift / Rust Core)
+- **Before every iOS push run `just ios-check`**: the HIG source rules (`apps/ios/rules/ios_rules.rs`), SwiftLint `--strict` and the xtool build (the real Swift compile). CI's iOS lint job fails on the first two, which the build alone does not catch.
+- iOS uses native components and animations (SwiftUI, SF Symbols, Liquid Glass), but **Android's layout, behaviour, surface type and tuned spacing**: a bottom sheet on iOS exactly when it is one on Android, a full page exactly when it is a full page there. Read the Kotlin; do not work from memory.
+- Do not install on the device (`just ios-xtool`); the user does.
+
 ## 5. Machine Resources
 - On the main machine, builds and tests go through the lane runners in `~/morpheus-agent-scratch/` (`local-run.sh --lane desktop|android|android2|phone2`, `envy-run.sh` for envy-15); read `~/morpheus-agent-scratch/agent-rules.md` for lanes and per-platform worktrees before starting.
 - Prefix heavy commands with `nice -n 19 ionice -c3`.
