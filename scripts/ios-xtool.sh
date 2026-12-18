@@ -1,19 +1,25 @@
 #!/usr/bin/env bash
 # The iOS app built on Linux with xtool, no Xcode (#954). Usage (in `nix develop .#ios`):
 #   scripts/ios-xtool.sh build     the Rust core for aarch64-apple-ios, the UniFFI bindings, and the SwiftPM build
-#   scripts/ios-xtool.sh install   the same, then `xtool dev`: sign with your Apple ID and install on the plugged-in device
+#   scripts/ios-xtool.sh sim       the same for the simulator (aarch64-apple-ios-sim, arm64-apple-ios-simulator): apps/ios/build/xtool-sim/Morpheus.app, run by `just ios-sim` (docs/IOS.md, Simbox)
+#   scripts/ios-xtool.sh usage: $0 build|sim|install   the same, then `xtool dev`: sign with your Apple ID and install on the plugged-in device
 # It uses the iOS SDK xtool already holds (XTOOL_SDK, default ~/.config/xtool/darwin.xtoolsdk); it never signs in or downloads
 # Xcode.xip: `xtool setup` is the one-time step of the user (docs/IOS.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode=${1:-build}
 sdk=${XTOOL_SDK:-$HOME/.config/xtool/darwin.xtoolsdk}
-target=aarch64-apple-ios
 out=apps/ios
+if [ "$mode" = sim ]; then
+    target=aarch64-apple-ios-sim; plat=iPhoneSimulator; libdir=xtool-sim; rt=iossim; clang_target=arm64-apple-ios18.0-simulator
+else
+    target=aarch64-apple-ios; plat=iPhoneOS; libdir=xtool; rt=ios; clang_target=arm64-apple-ios18.0
+fi
+under=${target//-/_}
 
 # xtool 2 keeps the SDK under Xcode.app/Contents/Developer; older ones had Developer/ at the top.
 dev=$sdk/Developer; [ -d "$dev" ] || dev=$sdk/Xcode.app/Contents/Developer
-sysroot=${IOS_XTOOL_SYSROOT:-}; [ -n "$sysroot" ] || sysroot=$(ls -d "$dev"/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS[0-9]*.sdk 2>/dev/null | sort -V | tail -n1 || true)
+sysroot=${IOS_XTOOL_SYSROOT:-}; [ -n "$sysroot" ] || sysroot=$(ls -d "$dev"/Platforms/$plat.platform/Developer/SDKs/$plat[0-9]*.sdk 2>/dev/null | sort -V | tail -n1 || true)
 if [ -z "$sysroot" ]; then
     echo "no iOS SDK in $sdk: run 'xtool setup' once (it asks for your Apple ID and Xcode.xip; docs/IOS.md, 'iPad from Linux')" >&2
     exit 1
@@ -23,14 +29,14 @@ scripts/ios-xtool-check.sh
 # The C, C++ and Rust compilers for the device: clang against the SDK, linked with the SDK's own ld64.lld.
 cc=$PWD/scripts/ios-xtool-cc.sh
 export XTOOL_SYSROOT=$sysroot XTOOL_TOOLSET_BIN=$(dirname "$(command -v ld64.lld)")
-export CC_aarch64_apple_ios=$cc CXX_aarch64_apple_ios=$cc AR_aarch64_apple_ios=llvm-ar
-export CARGO_TARGET_AARCH64_APPLE_IOS_LINKER=$cc
+export IOS_CLANG_TARGET=$clang_target MORPHEUS_IOS_LIBDIR=$libdir
+export "CC_$under=$cc" "CXX_$under=$cc" "AR_$under=llvm-ar" "CARGO_TARGET_${under^^}_LINKER=$cc"
 export IPHONEOS_DEPLOYMENT_TARGET=18.0
 export SDKROOT=$sysroot # (cc-rs would ask xcrun for it)
 # The clang runtime Xcode would have given (libclang_rt.ios.a): built from LLVM's compiler-rt source once.
-[ -f "$out/build/xtool/rt/libclang_rt.ios.a" ] || scripts/ios-xtool-rt.sh
-export MORPHEUS_CLANG_RT_DIR=$PWD/$out/build/xtool/rt
-export BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_ios="--target=arm64-apple-ios18.0 -isysroot $sysroot"
+[ -f "$out/build/$libdir/rt/libclang_rt.$rt.a" ] || IOS_RT_NAME=$rt IOS_LIBDIR=$libdir scripts/ios-xtool-rt.sh
+export MORPHEUS_CLANG_RT_DIR=$PWD/$out/build/$libdir/rt
+export "BINDGEN_EXTRA_CLANG_ARGS_$under=--target=$clang_target -isysroot $sysroot"
 
 # A static library from the crate's rlib (the manifest's cdylib is for Android).
 cargo rustc -p morpheus-ffi --lib --release --target "$target" --crate-type staticlib -- --print native-static-libs
@@ -48,8 +54,9 @@ put "$gen/morpheus_ffiFFI.h" "$out/XtoolFFI/include/morpheus_ffiFFI.h"
 put "$gen/morpheus_ffiFFI.modulemap" "$out/XtoolFFI/include/module.modulemap"
 # SwiftPM wants a C target to have a source.
 [ -f "$out/XtoolFFI/empty.c" ] || echo "// The C module of the Rust library (morpheus_ffiFFI): its header is in include/." > "$out/XtoolFFI/empty.c"
-put "$lib" "$out/build/xtool/libmorpheus_ffi.a"
-echo "built $out/build/xtool/libmorpheus_ffi.a"
+mkdir -p "$out/build/$libdir"
+put "$lib" "$out/build/$libdir/libmorpheus_ffi.a"
+echo "built $out/build/$libdir/libmorpheus_ffi.a"
 
 cd "$out"
 
@@ -91,12 +98,16 @@ build)
     # Builds (SwiftPM, the link) without a device: what to run to see it compiles.
     sandboxed nice -n 19 xtool dev build ${IOS_XTOOL_BUILD_ARGS:-}
     ;;
+sim)
+    # The simulator: no signing (the Simbox simulator takes an unsigned .app); build/xtool-sim holds the Rust library.
+    sandboxed nice -n 19 xtool dev build --triple arm64-apple-ios-simulator ${IOS_XTOOL_BUILD_ARGS:-}
+    ;;
 install)
     # Signs in with the Apple ID of `xtool setup` and installs on the plugged-in device (USB, unlocked, trusted, Developer Mode on).
     sandboxed nice -n 19 xtool dev ${IOS_XTOOL_DEV_ARGS:-}
     ;;
 *)
-    echo "usage: $0 build|install" >&2
+    echo "usage: $0 build|sim|install" >&2
     exit 2
     ;;
 esac

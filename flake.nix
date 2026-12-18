@@ -520,7 +520,7 @@
             in
             pkgs.mkShell {
               nativeBuildInputs = tools ++ [
-                (toolchain.override { targets = [ "aarch64-apple-ios" ]; })
+                (toolchain.override { targets = [ "aarch64-apple-ios" "aarch64-apple-ios-sim" ]; })
                 xtool
                 newer.swift
                 newer.swiftpm

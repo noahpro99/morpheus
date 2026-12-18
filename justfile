@@ -318,3 +318,16 @@ ios-check:
     scripts/ios-lint-extra.sh
     nix develop .#ios -c scripts/ios-xtool.sh build
     scripts/ios-icon-check.sh
+
+# The iOS app in Apple's simulator on this PC (Simbox; docs/IOS.md "iOS simulator on this PC"): build, install and launch it on the dev
+# homeserver. The required local check before an iOS UI push: `just ios-sim`, `just ios-sim-check lists|settings`, `just ios-sim-shot <name>`.
+ios-sim:
+    scripts/ios-sim.sh run
+
+# A screenshot of the simulator to ~/morpheus-agent-scratch/simbox/shots/<name>.png
+ios-sim-shot name:
+    scripts/ios-sim.sh shot {{name}}
+
+# A named UI check in the simulator: frames | lists | settings | signin (scripts/ios-sim-check.py)
+ios-sim-check name="frames":
+    scripts/ios-sim.sh check {{name}}

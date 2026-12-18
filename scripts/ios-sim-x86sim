@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# x86sim on NixOS: its AppImage runs in appimage-run's FHS env (x86sim docs/USAGE.md "NixOS").
+# appimage-run prints an "installed in" line on stdout; it is dropped so --json output stays JSON.
+exec appimage-run "$HOME/.local/share/simbox/engine/x86sim/current/x86sim.AppImage" "$@" > >(grep --line-buffered -v '^x86sim.AppImage installed in')

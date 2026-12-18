@@ -30,7 +30,7 @@ let package = Package(
             swiftSettings: [.define("XTOOL")],
             linkerSettings: [
                 // What the static Rust library (matrix-sdk, libwebrtc) links against (project.yml OTHER_LDFLAGS).
-                .unsafeFlags(["-Xlinker", "-L\(root)/build/xtool", "-Xlinker", "-lmorpheus_ffi", "-Xlinker", "-ObjC"]),
+                .unsafeFlags(["-Xlinker", "-L\(root)/build/\(ProcessInfo.processInfo.environment["MORPHEUS_IOS_LIBDIR"] ?? "xtool")", "-Xlinker", "-lmorpheus_ffi", "-Xlinker", "-ObjC"]),
                 .linkedLibrary("c++"),
                 .linkedLibrary("resolv"),
                 .linkedLibrary("z"),

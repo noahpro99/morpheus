@@ -86,3 +86,60 @@ this machine: look at the iPad.
 - The first build compiles the Rust core for iOS (about 3 minutes with a warm cache, tens of minutes cold). `IOS_XTOOL_CONFIG` no longer applies:
   `xtool dev` chooses the configuration (see `xtool dev --help`; pass flags in `IOS_XTOOL_DEV_ARGS`).
 - If provisioning says "no current IOS devices on this team matching the provided device IDs", run it again: the first run registers the device.
+
+## iOS simulator on this PC (Simbox, no Mac, no macOS CI wait) (#967)
+
+Apple's own ARM64 iOS simulator runs on the x86_64 Linux PC through [Simbox](https://github.com/anshpay/simbox) (MIT; it installs and drives
+[x86Sim](https://github.com/x86sim/x86sim), which runs the unmodified simulator on Darling and a dynarmic translator, Metal over Vulkan). The app
+is built with the xtool pipeline above for `arm64-apple-ios-simulator`, installed unsigned and driven through the accessibility tree.
+A CI macOS run takes about an hour; this loop is a minute or two. **Before pushing an iOS UI change run it** (screens you touched:
+`just ios-sim-shot <name>` and the check that fits).
+
+Licence: Apple's Xcode and SDK licence limits their use to Apple-branded hardware, and Simbox's NOTICE.md says the same. The user has chosen to
+proceed with this, as with xtool.
+
+### Everyday
+
+```
+just ios-sim                   # build (scripts/ios-xtool.sh sim), boot the iPhone if it is not up, install, launch (signed out)
+just ios-sim-check lists       # sign in as alice on the dev homeserver (:8008, `just hs-up hs-seed`), print the frames of the lists, assert
+just ios-sim-check settings    # ... DMs, your picture, Settings: the frames of its rows
+just ios-sim-check frames      # every element of the screen as it is: id, role, frame in points (402x874)
+just ios-sim-shot <name>       # ~/morpheus-agent-scratch/simbox/shots/<name>.png (waits 2 s: animations settle; take shots only at rest)
+scripts/ios-sim.sh tree|launch|stop|up
+```
+
+`scripts/ios-sim-check.py` is the driver (a few `simbox native` calls: snapshot as JSON, tap by accessibility id, type, swipe); add a check
+function and a name there. Our accessibility ids are the XCUITests' ids. Frames are in points, so they compare with the Kotlin dp numbers.
+The raw tools: `simbox native snapshot|tap|type|swipe|screenshot|install|launch DEVICE ...`, and x86sim's own (`scripts/ios-sim-x86sim --phone iphone
+ax-audit`, `launch --env K=V`, `terminate`, `test` for XCUITest).
+
+A screenshot taken within about a second of signing in or of a page swipe shows the page mid-slide (the server rail off the edge, rows
+shifted): wait, or read the frames (the tree is the resting layout).
+
+### Timings (this PC: i9-13950HX, RTX 4060, 31 GB)
+
+- Cold, nothing built: Rust core for aarch64-apple-ios-sim 16 min + SwiftPM 10 min = 26 min. One time (target dir was cold).
+- Warm, nothing changed: `just ios-sim` 1 min 40 s (build 46 s, install and launch about 50 s). A Swift edit costs the Swift compile on top.
+- Simulator boot: first ever boot about 6 min (it translates the system once); the AOT image of the iOS runtime is built once (`x86sim aot
+  --device device-a64-iphone update`, 12 s here after the runtime download).
+- Screenshot about 3 s, a tree snapshot under 1 s, a check (sign in + screen) 25 to 35 s.
+
+### One-time setup (done on the main PC; all files under ~/morpheus-agent-scratch/simbox, nothing needs root)
+
+1. `git clone https://github.com/anshpay/simbox` into `simbox/src`; `UV_TOOL_DIR=.../simbox/uv-tools UV_TOOL_BIN_DIR=.../simbox/bin nix shell
+   nixpkgs#python312 -c uv tool install --python python3.12 .`. (Official repository only; the PyPI 0.1.1 lacks the commands.)
+2. `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt nix shell nixpkgs#vulkan-tools nixpkgs#python312 -c simbox setup --yes --xcode
+   ~/Downloads/Xcode_27.3.xip`: downloads the x86sim engine (checksummed), extracts SimulatorHID and CoreSimulatorBridge from Xcode, downloads
+   Apple's iOS 27.2 runtime (8.3 GB, ~30 GB unpacked), creates the device `iphone` (iPhone 18 Pro). About 40 GB of disk.
+3. NixOS: x86sim's AppImage needs the FHS environment of `appimage-run` (`scripts/ios-sim-x86sim` is that wrapper, passed to Simbox as
+   `SIMBOX_X86SIM_BIN`). Without it Darling lacks libcrypto and, with only a library path added, the phone's boot stalls. KVM and /dev/udmabuf
+   must be accessible to the user (they are here); no kernel module, udev rule or service was needed.
+4. `x86sim aot --device device-a64-iphone update` once (and after a runtime change).
+
+### What does not work / limits
+
+- Simbox's `simbox native launch` cannot pass environment or arguments: use `scripts/ios-sim-x86sim --phone iphone launch --env K=V BUNDLE args`.
+  The app ignores `MORPHEUS_HOMESERVER` outside the XCUITests, so the checks type the homeserver into the sign-in field.
+- iOS asks "Save Password?" after a sign-in: the checks tap "Not Now".
+- The simulator is x86Sim's translation, not Apple's: timing, GPU effects and some system services differ. CI's XCUITests stay the gate.
