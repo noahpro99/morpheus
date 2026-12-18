@@ -18,14 +18,55 @@ struct AppearancePage: View {
     @Environment(AppModel.self) private var model
     @State private var version = 0
     @State private var clock24 = false
+    @State private var language = "system"
+    @State private var bubbles = false
+    @State private var zoom = UiZoom(percent: 100, label: "100%", factor: 1)
+    @State private var leftRail = false
     @State private var custom = false
 
     var body: some View {
         let entries = model.morpheus.themeRowNow(materialYouAvailable: false, materialYouOn: false)
         NativeBottomList {
-            NativeSection("Time") {
-                Toggle("24-hour clock", isOn: $clock24)
+            NativeSection("Language") {
+                ForEach(model.morpheus.languages(), id: \.code) { choice in
+                    ChoiceRow(label: choice.name, chosen: language == choice.code, identifier: "language-\(choice.code)") {
+                        try? model.morpheus.setLanguage(code: choice.code)
+                        language = model.morpheus.languageChoice()
+                    }
+                }
+            }
+            NativeSection("Time format") {
+                Toggle("24-hour time", isOn: $clock24)
                     .onChange(of: clock24) { _, on in try? model.morpheus.setClock24Hour(on: on) }
+                    .accessibilityIdentifier("clock-24-hour")
+            }
+            NativeSection("Chat bubbles") {
+                Toggle(isOn: $bubbles) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Chat bubbles")
+                        Text("Messages sit in bubbles, yours on the right and everyone else's on the left.").font(.footnote).foregroundStyle(model.theme.muted)
+                    }
+                }
+                .onChange(of: bubbles) { _, on in try? model.morpheus.setChatBubbles(on: on) }
+                .accessibilityIdentifier("chat-bubbles")
+            }
+            NativeSection("Zoom") {
+                HStack(spacing: 12) {
+                    Label(zoom.label, systemImage: "arrow.up.left.and.arrow.down.right").accessibilityIdentifier("zoom-value")
+                    Spacer()
+                    Button { zoom = model.morpheus.stepUiZoom(direction: -1) } label: { Image(systemName: "minus").frame(minWidth: 44, minHeight: 44) }
+                        .accessibilityLabel("Zoom out").accessibilityIdentifier("zoom-out")
+                    Button { zoom = model.morpheus.stepUiZoom(direction: 1) } label: { Image(systemName: "plus").frame(minWidth: 44, minHeight: 44) }
+                        .accessibilityLabel("Zoom in").accessibilityIdentifier("zoom-in")
+                }
+                .buttonStyle(.borderless)
+                Button { zoom = model.morpheus.stepUiZoom(direction: 0) } label: { Label("Reset", systemImage: "arrow.counterclockwise") }
+                    .accessibilityIdentifier("zoom-reset")
+            }
+            NativeSection("Layout") {
+                Toggle("Left rail and top-down lists", isOn: $leftRail)
+                    .onChange(of: leftRail) { _, on in UserDefaults.standard.set(on, forKey: "left_rail") }
+                    .accessibilityIdentifier("left-rail")
             }
             NativeSection("Theme") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
@@ -39,7 +80,13 @@ struct AppearancePage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .onAppear { clock24 = model.morpheus.clock24Hour() }
+        .onAppear {
+            clock24 = model.morpheus.clock24Hour()
+            language = model.morpheus.languageChoice()
+            bubbles = model.morpheus.chatBubbles()
+            zoom = model.morpheus.uiZoom()
+            leftRail = UserDefaults.standard.bool(forKey: "left_rail")
+        }
         .sheet(isPresented: $custom) { CustomThemeSheet { version += 1 } }
     }
 

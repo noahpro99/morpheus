@@ -190,36 +190,87 @@ struct SettingsPageView: View {
     }
 }
 
+
+/// Notifications, as Android's page (SettingsScreen.kt `NotificationSettings`), top to bottom: the defaults for group rooms and for direct messages
+/// (they come from the homeserver, so grey rows hold their place), link previews, what a notification shows, and this device's own switches.
 struct NotificationsPage: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     @State private var enabled = true
     @State private var sounds = true
     @State private var content = "full"
+    @State private var defaults: NotifyDefaults?
+    @State private var previews = PreviewSettings(enabled: true, inEncrypted: false, dismissed: [])
 
     var body: some View {
-        BottomFirstList {
-            PageSection("This device") {
-                Toggle("Notifications", isOn: $enabled)
-                    .onChange(of: enabled) { _, on in try? model.morpheus.setNotifyEnabled(on: on) }
-                Toggle("Sounds", isOn: $sounds)
-                    .onChange(of: sounds) { _, on in try? model.morpheus.setNotifySounds(on: on) }
-                Picker("Show", selection: $content) {
-                    ForEach(model.morpheus.notifyContentChoices(), id: \.key) { Text($0.label).tag($0.key) }
+        NativeBottomList {
+            ForEach([(false, "Group rooms"), (true, "Direct messages")], id: \.1) { dm, label in
+                NativeSection(label) {
+                    if let defaults {
+                        ForEach([("all", "All messages"), ("mentions", "Only mentions")], id: \.0) { mode, words in
+                            ChoiceRow(label: words, chosen: (dm ? defaults.dms : defaults.rooms) == mode, identifier: "notify-\(dm ? "dms" : "rooms")-\(mode)") {
+                                Task {
+                                    try? await model.morpheus.setNotifyDefault(dm: dm, mode: mode)
+                                    self.defaults = try? await model.morpheus.notifyDefaults()
+                                }
+                            }
+                        }
+                    } else {
+                        ForEach(0..<2, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 20)
+                        }
+                    }
                 }
-                .onChange(of: content) { _, key in try? model.morpheus.setNotifyContent(key: key) }
+            }
+            NativeSection("Link previews") {
+                Toggle("Show a card under messages with a link", isOn: Binding(get: { previews.enabled }, set: { on in
+                    try? model.morpheus.setPreviewSettings(enabled: on, inEncrypted: previews.inEncrypted)
+                    previews = model.morpheus.previewSettings()
+                }))
+                .accessibilityIdentifier("previews-enabled")
+                Toggle("Also in encrypted rooms (the homeserver is told the link)", isOn: Binding(get: { previews.inEncrypted }, set: { on in
+                    try? model.morpheus.setPreviewSettings(enabled: previews.enabled, inEncrypted: on)
+                    previews = model.morpheus.previewSettings()
+                }))
+                .accessibilityIdentifier("previews-encrypted")
+            }
+            NativeSection("What a notification shows") {
+                ForEach(model.morpheus.notifyContentChoices(), id: \.key) { choice in
+                    ChoiceRow(label: choice.label, chosen: content == choice.key, identifier: "notify-content-\(choice.key)") {
+                        try? model.morpheus.setNotifyContent(key: choice.key)
+                        content = choice.key
+                    }
+                }
+            }
+            NativeSection("Notifications") {
+                Toggle("Notifications on this device", isOn: $enabled)
+                    .onChange(of: enabled) { _, on in try? model.morpheus.setNotifyEnabled(on: on) }
+                    .accessibilityIdentifier("notify-device")
+                Toggle("Message sounds", isOn: $sounds)
+                    .onChange(of: sounds) { _, on in try? model.morpheus.setNotifySounds(on: on) }
+                    .accessibilityIdentifier("notify-sounds")
+                Button {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
+                } label: {
+                    HStack {
+                        Label("System notification settings", systemImage: "gearshape").foregroundStyle(model.theme.text)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                    }
+                }
+                .accessibilityIdentifier("notify-system")
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
         .onAppear {
             let device = model.morpheus.notifyDevice()
             enabled = device.enabled
             sounds = device.sounds
             content = device.content
+            previews = model.morpheus.previewSettings()
         }
+        .task { defaults = try? await model.morpheus.notifyDefaults() }
     }
 }
-
 private struct AccountPage: View {
     @Environment(AppModel.self) private var model
 
