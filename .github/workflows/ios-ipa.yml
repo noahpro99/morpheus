@@ -1,0 +1,81 @@
+# The iOS preview build (#993): an unsigned Release .ipa for real devices (arm64, CODE_SIGNING_ALLOWED=NO), for sideloading with SideStore,
+# AltStore or xtool (docs/IOS.md "Install on iPhone/iPad"). On a release tag it is attached to that release as
+# Morpheus-<version>-unsigned.ipa; run by hand, to the release named in `tag` (if any), else it only stays as a run artifact (a dry run).
+# The ipa is built from the shared Rust core's plain release library: no test hooks and no debug bridge (those are cargo features and
+# the XCUITest target, none of which this build has).
+name: iOS ipa
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to attach the ipa to (e.g. v0.2.15); empty for a dry run that only keeps the run artifact
+        required: false
+      version:
+        description: Version to put in the app when there is no tag (e.g. 0.2.15); empty uses the project's
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust
+        run: |
+          v=$(sed -n "s/^channel = \"\(.*\)\"/\1/p" rust-toolchain.toml)
+          for i in 1 2 3 4 5; do
+            rustup toolchain install "$v" --profile minimal --no-self-update && RUSTUP_TOOLCHAIN="$v" cargo --version && break
+            rustup toolchain uninstall "$v" || true
+            sleep 10
+          done
+          echo "RUSTUP_TOOLCHAIN=$v" >> "$GITHUB_ENV"
+      - name: XCFramework (device) and Swift bindings
+        run: scripts/ios-ffi.sh aarch64-apple-ios
+      - name: Version
+        env:
+          TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          v="${TAG#v}"
+          v="${v:-$VERSION_INPUT}"
+          if [ -z "$v" ]; then v=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' apps/ios/project.yml | head -1); fi
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+          echo "IPA=Morpheus-$v-unsigned.ipa" >> "$GITHUB_ENV"
+      - name: Unsigned .ipa
+        run: |
+          which xcodegen || brew install xcodegen
+          cd apps/ios && xcodegen generate
+          xcodebuild build -project Morpheus.xcodeproj -scheme Morpheus -sdk iphoneos -configuration Release \
+            -derivedDataPath build/dd ARCHS=arm64 MARKETING_VERSION="$VERSION" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tail -40
+          mkdir -p build/ipa/Payload
+          cp -R build/dd/Build/Products/Release-iphoneos/Morpheus.app build/ipa/Payload/
+          (cd build/ipa && zip -qry "../$IPA" Payload)
+      - name: Check the ipa
+        run: |
+          cd apps/ios/build
+          unzip -l "$IPA" | grep -q 'Payload/Morpheus.app/Morpheus$'
+          rm -rf check && mkdir check && unzip -q "$IPA" -d check
+          plist=check/Payload/Morpheus.app/Info.plist
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")" = dev.morpheus.ios
+          echo "version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")"
+          lipo -archs check/Payload/Morpheus.app/Morpheus | grep -q arm64
+          # Unsigned: nothing for the sideloader to strip but the absent signature (it signs with the user's own identity).
+          if test -d check/Payload/Morpheus.app/_CodeSignature; then echo "the ipa is signed"; exit 1; fi
+          ls -l "$IPA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.IPA }}
+          path: apps/ios/build/${{ env.IPA }}
+          retention-days: 30
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: gh release upload "$TAG" "apps/ios/build/$IPA" --clobber

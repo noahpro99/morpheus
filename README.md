@@ -32,7 +32,10 @@ Download the file for your system from the
 | macOS | `morpheus-<version>-macos-arm64.dmg` (Apple silicon) or `-macos-x86_64.dmg` (Intel): open it, drag `Morpheus.app` to Applications. The `.zip` of the same name holds the same app |
 | Android (ARM64) | `morpheus-<version>-android-arm64.apk`: open it on the phone to install |
 
-The iPhone app is coming soon.
+**iPhone and iPad (preview):** `Morpheus-<version>-unsigned.ipa` on the release is an unsigned build, installed by sideloading with
+[SideStore](https://sidestore.io) (it re-signs the app every 7 days with a free Apple ID), [AltStore](https://altstore.io) or
+[xtool](https://xtool.sh); on iOS 16 and later turn on Developer Mode first. It is a preview while the app is matched to Android.
+See [docs/IOS.md](docs/IOS.md#install-on-iphoneipad-preview).
 
 The desktop app updates itself in place from the releases. On Android,
 [ObtainX](https://github.com/bikram-agarwal/ObtainX) or [Obtainium](https://github.com/ImranR98/Obtainium)
