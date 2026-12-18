@@ -153,54 +153,6 @@ struct SettingsPageView: View {
     }
 }
 
-struct AppearancePage: View {
-    @Environment(AppModel.self) private var model
-    @State private var current = ""
-    @State private var clock24 = false
-
-    var body: some View {
-        List {
-            Section("Theme") {
-                ForEach(model.morpheus.themes(), id: \.key) { choice in
-                    Button {
-                        Haptics.selection()
-                        model.choose(theme: choice.key)
-                        current = choice.key
-                    } label: {
-                        HStack {
-                            HStack(spacing: 0) {
-                                Color(rgb: choice.sidebar)
-                                Color(rgb: choice.chat)
-                            }
-                            .frame(width: 32, height: 22)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            Text(choice.label).foregroundStyle(model.theme.text)
-                            Spacer()
-                            if current == choice.key {
-                                Image(systemName: "checkmark").foregroundStyle(model.theme.accent).accessibilityLabel("Selected")
-                            }
-                        }
-                    }
-                }
-            }
-            .listRowBackground(model.theme.raised)
-            Section("Time") {
-                Toggle("24-hour clock", isOn: $clock24)
-                    .onChange(of: clock24) { _, on in try? model.morpheus.setClock24Hour(on: on) }
-            }
-            .listRowBackground(model.theme.raised)
-        }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .defaultScrollAnchor(.bottom)
-        .pullDownRoom()
-        .onAppear {
-            current = model.morpheus.appearance().theme
-            clock24 = model.morpheus.clock24Hour()
-        }
-    }
-}
-
 struct NotificationsPage: View {
     @Environment(AppModel.self) private var model
     @State private var enabled = true

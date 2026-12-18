@@ -25,6 +25,15 @@ final class SettingsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.buttons["profile-save"].exists)
     }
 
+    func testAppearanceHasThemeTilesAndTheCustomSheet() throws {
+        openYou()
+        app.buttons["settings-Appearance"].tap()
+        XCTAssertTrue(app.buttons["theme-custom"].waitForExistence(timeout: 20), "the Custom tile")
+        app.buttons["theme-custom"].tap()
+        XCTAssertTrue(app.otherElements["colour-wheel"].waitForExistence(timeout: 20), "the colour wheel in the Custom sheet")
+        XCTAssertTrue(app.buttons["colour-apply"].exists, "Apply at the sheet's foot")
+    }
+
     func testSecurityPageShowsTheDeviceStatus() throws {
         openYou()
         app.buttons["settings-Security"].tap()
