@@ -505,7 +505,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             if (threadRoot == null) {
                 val inThis = app.calls.snapshot.collectAsState().value?.roomId == room.id
                 ChatActions(
-                    visible = !composing || pulled,
+                    visible = !composing || pulled, encrypted = encrypted,
                     onCall = { if (inThis) app.calls.show(true) else app.startCall(room.id, title) },
                     onSearch = { searching = true },
                     // A page over the chat takes the keyboard's room with it: the box lets go of the focus and the keyboard goes,
@@ -1875,7 +1875,9 @@ internal fun ComposerDock(content: @Composable () -> Unit) {
 
 /** Call, Search, Pins and Info as a row of Material 3 assist chips under the composer (#502). Each chip is as wide as its own words, so no label is ever cut; when the four do not fit (a 320 dp phone) the row scrolls sideways to bring them in. It slides away on the motion tokens (emphasized, medium 2 in and short 4 out). */
 @Composable
-internal fun ChatActions(visible: Boolean, onCall: () -> Unit, onSearch: () -> Unit, onPins: () -> Unit, onInfo: () -> Unit) {
+internal fun ChatActions(visible: Boolean, encrypted: Boolean, onCall: () -> Unit, onSearch: () -> Unit, onPins: () -> Unit, onInfo: () -> Unit) {
+    // The chips, their ids, labels and icons come from the core (#963, #966): the Info chip carries the room's lock, closed when it is encrypted.
+    val chips = remember(encrypted) { uniffi.morpheus_ffi.screenChatChips(encrypted).sections.first().items }
     // The row is drawn where it rests the very first time, never animated in: a chat composed as it slides in (a swipe from the list,
     // #852) must not grow its pills or take the timeline's room mid-swipe. Once there, a change still slides it away and back (#502).
     val shown = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(visible) }
@@ -1896,10 +1898,20 @@ internal fun ChatActions(visible: Boolean, onCall: () -> Unit, onSearch: () -> U
         val available = constraints.maxWidth
         androidx.compose.ui.layout.Layout(
             {
-                ChatAction(dev.morpheus.app.R.drawable.ic_ms_call, t("Call"), "call-button", onCall)
-                ChatAction(dev.morpheus.app.R.drawable.ic_ms_search, t("Search"), "search-button", onSearch)
-                ChatAction(dev.morpheus.app.R.drawable.ic_ms_keep, t("Pins"), "pinned-button", onPins)
-                ChatAction(dev.morpheus.app.R.drawable.ic_ms_info, t("Info"), "room-info-button", onInfo)
+                for (chip in chips) {
+                    ChatAction(
+                        when (chip.icon) {
+                            uniffi.morpheus_ffi.ScreenIcon.PHONE -> dev.morpheus.app.R.drawable.ic_ms_call
+                            uniffi.morpheus_ffi.ScreenIcon.SEARCH -> dev.morpheus.app.R.drawable.ic_ms_search
+                            uniffi.morpheus_ffi.ScreenIcon.PIN -> dev.morpheus.app.R.drawable.ic_ms_keep
+                            uniffi.morpheus_ffi.ScreenIcon.LOCK -> dev.morpheus.app.R.drawable.ic_ms_lock
+                            uniffi.morpheus_ffi.ScreenIcon.LOCK_OPEN -> dev.morpheus.app.R.drawable.ic_ms_lock_open
+                            else -> dev.morpheus.app.R.drawable.ic_ms_info
+                        },
+                        chip.label, chip.id,
+                        when (chip.id) { "call-button" -> onCall; "search-button" -> onSearch; "pinned-button" -> onPins; else -> onInfo },
+                    )
+                }
             },
             Modifier.fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
