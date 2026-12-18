@@ -83,7 +83,7 @@ struct ListsView: View {
                 let goes = totals.commits(velocity: value.velocity.width, width: width)
                 let goal = goes ? towards : start
                 if goal == 0, start == 1 { dmSwipes += 1 }
-                if goal != start { Haptics.tap() }
+                if goal != start { Haptics.commit() }
                 withAnimation(Motion.release(remaining: abs(goal - place) * width, velocity: abs(value.velocity.width))) { place = goal }
             }
     }
@@ -138,7 +138,7 @@ struct ListsView: View {
     }
 
     private var meButton: some View {
-        MeButton(tap: { Haptics.tap(); model.nav.push(.settings) }, hold: { Haptics.tap(); accounts = true })
+        MeButton(tap: { Haptics.tap(); model.nav.push(.settings) }, hold: { Haptics.longPress(); accounts = true })
     }
 
     private var searchHint: String {
@@ -358,7 +358,7 @@ struct RoomRow: View {
                 }
             }
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
-                Haptics.tap()
+                Haptics.longPress()
                 showRoomMenu(CallTarget(id: room.id, name: room.name))
             })
             .accessibilityIdentifier("room-\(room.name)")

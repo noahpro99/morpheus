@@ -30,9 +30,10 @@ struct Palette: View {
                             }
                             Spacer()
                         }
+                        .padding(.horizontal, 12)
                         .frame(height: 56)
                         .contentShape(Rectangle())
-                        .background(index == 0 ? model.theme.raised.opacity(0.6) : Color.clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .background(index == 0 ? model.theme.raised.opacity(0.6) : Color.clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityValue(index == 0 ? "Best match" : "")

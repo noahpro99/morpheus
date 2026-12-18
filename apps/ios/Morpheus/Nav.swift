@@ -20,6 +20,8 @@ final class Navigator {
     var stack: [Route] = []
     /// The call on screen, full screen over everything.
     var calling: CallTarget?
+    /// How many pages are open over a page of the stack (Info over a chat): the stack's own pages leave the drag to the one on top.
+    var overlays = 0
 
     func push(_ route: Route) {
         withAnimation(Motion.slide) { stack.append(route) }
@@ -77,9 +79,13 @@ struct SwipeTotals {
 
 /// A pushed screen: it slides in from the right, follows the finger sideways from anywhere on it (the centre too), and a drag that goes
 /// through by its length or its speed (the core's rule, the one Android uses) slides it away and goes back. The page under it shows as it moves.
+/// It moves as one rigid layer: the offset is a render effect, so the page is never laid out again while it is dragged. Only the topmost page
+/// takes the drag (`active`), and a page that opens over a page (`overlay`) tells the stack, so a swipe back pops one page, never two.
 struct SwipePage<Content: View>: View {
     @Environment(AppModel.self) private var model
     let back: () -> Void
+    var active = true
+    var overlay = false
     @ViewBuilder let content: Content
     @State private var offset: CGFloat = 0
     @State private var totals = SwipeTotals()
@@ -92,35 +98,41 @@ struct SwipePage<Content: View>: View {
             content
                 .frame(width: width, height: proxy.size.height)
                 .background(model.theme.surface)
-                .offset(x: offset)
-                .simultaneousGesture(DragGesture(minimumDistance: 10)
-                    .onChanged { value in
-                        guard !leaving else { return }
-                        if !dragging {
-                            // Only a mostly sideways drag is the page's; a vertical one scrolls what is under the finger.
-                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                            dragging = true
-                            totals.start(from: offset)
-                        }
-                        offset = totals.move(to: value.translation.width)
-                    }
-                    .onEnded { value in
-                        guard dragging else { return }
-                        dragging = false
-                        let velocity = abs(value.velocity.width)
-                        if totals.commits(velocity: value.velocity.width, width: width) {
-                            Haptics.tap()
-                            leaving = true
-                            let target: CGFloat = totals.total >= 0 ? width : -width
-                            withAnimation(Motion.release(remaining: abs(target - offset), velocity: velocity)) { offset = target } completion: {
-                                back()
-                            }
-                        } else {
-                            withAnimation(Motion.release(remaining: abs(offset), velocity: velocity)) { offset = 0 }
-                        }
-                    })
+                .visualEffect { view, _ in view.offset(x: offset) }
+                .simultaneousGesture(drag(width: width), isEnabled: active)
         }
         .transition(.move(edge: .trailing))
+        .onAppear { if overlay { model.nav.overlays += 1 } }
+        .onDisappear { if overlay { model.nav.overlays -= 1 } }
+    }
+
+    private func drag(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .onChanged { value in
+                guard !leaving else { return }
+                if !dragging {
+                    // Only a mostly sideways drag is the page's; a vertical one scrolls what is under the finger.
+                    guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                    dragging = true
+                    totals.start(from: offset)
+                }
+                offset = totals.move(to: value.translation.width)
+            }
+            .onEnded { value in
+                guard dragging else { return }
+                dragging = false
+                let velocity = abs(value.velocity.width)
+                if totals.commits(velocity: value.velocity.width, width: width) {
+                    Haptics.commit()
+                    leaving = true
+                    let target: CGFloat = totals.total >= 0 ? width : -width
+                    withAnimation(Motion.release(remaining: abs(target - offset), velocity: velocity)) { offset = target } completion: {
+                        back()
+                    }
+                } else {
+                    withAnimation(Motion.release(remaining: abs(offset), velocity: velocity)) { offset = 0 }
+                }
+            }
     }
 }
 
@@ -132,7 +144,7 @@ struct AppShell: View {
         ZStack {
             ListsView()
             ForEach(Array(model.nav.stack.enumerated()), id: \.offset) { index, route in
-                destination(route).swipePage(back: { model.nav.popGone() })
+                destination(route).swipePage(back: { model.nav.popGone() }, active: index == model.nav.stack.count - 1 && model.nav.overlays == 0)
                     .zIndex(Double(index + 1))
             }
         }
@@ -169,8 +181,8 @@ struct AppShell: View {
 
 extension View {
     /// This view as a pushed screen (`SwipePage`): it slides in, follows the finger sideways, and goes back past the core's threshold.
-    func swipePage(back: @escaping () -> Void) -> some View {
-        SwipePage(back: back, content: { self })
+    func swipePage(back: @escaping () -> Void, active: Bool = true, overlay: Bool = false) -> some View {
+        SwipePage(back: back, active: active, overlay: overlay, content: { self })
     }
 }
 
@@ -179,10 +191,18 @@ extension View {
 /// bounce even when the content fits. Used by every list and page that rests at the bottom.
 private struct PullDownRoom: ViewModifier {
     @State private var height: CGFloat = 0
+    @State private var position = ScrollPosition(edge: .bottom)
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .scrollPosition($position)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { new in
+                let first = height == 0
+                height = new
+                // The room above comes in after the first layout: the page is put back at its resting place (the bottom), so the room is only
+                // reachable by pulling.
+                if first { DispatchQueue.main.async { position.scrollTo(edge: .bottom) } }
+            }
             .contentMargins(.top, height / 2, for: .scrollContent)
             .scrollBounceBehavior(.always)
     }

@@ -265,7 +265,7 @@ struct RoomView: View {
         .overlay {
             if let page = sheet {
                 RoomSheetView(sheet: page, roomId: roomId, title: title, timeline: room.timeline)
-                    .swipePage(back: { sheet = nil })
+                    .swipePage(back: { sheet = nil }, overlay: true)
                     .zIndex(1)
             }
         }
@@ -409,7 +409,6 @@ struct RoomView: View {
                         .contentShape(Rectangle())
                         .accessibilityHidden(true)
                 }
-                .padding(.vertical, -4)
                 .accessibilityLabel("Attach")
                 .accessibilityIdentifier("attach")
                 TextField(title, text: $draft, axis: .vertical)
@@ -420,13 +419,12 @@ struct RoomView: View {
                         model.morpheus.setDraft(key: draftKey, text: now)
                         room.typingChanged(empty: now.isEmpty)
                     }
-                    .padding(.vertical, 10)
+                    .frame(minHeight: 44)
                     .accessibilityIdentifier("composer")
                 Button { composing = false; withAnimation(Motion.slide) { showEmoji.toggle() } } label: {
                     Image(systemName: "face.smiling").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
                         .accessibilityHidden(true)
                 }
-                .padding(.vertical, -4)
                 .accessibilityLabel("Emoji")
                 .accessibilityIdentifier("emoji")
                 Button(action: send) {
@@ -438,7 +436,6 @@ struct RoomView: View {
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .padding(.vertical, -4)
                 .disabled(!canSend)
                 .accessibilityLabel("Send")
                 .accessibilityIdentifier("send")
@@ -621,7 +618,7 @@ struct MessageView: View {
         // A tap does nothing; a double tap starts a reply (as Android's message row does).
         .onTapGesture(count: 2) { if message.eventId != nil { Haptics.tap(); actions.reply(message) } } // lint-ok: the message row is not a button, Reply is its accessibility action
         // A long press opens the same sheet of actions Android has (the core's message menu), a bottom sheet, not a context menu.
-        .onLongPressGesture(minimumDuration: 0.45) { Haptics.tap(); actions.more(message) }
+        .onLongPressGesture(minimumDuration: 0.45) { Haptics.longPress(); actions.more(message) }
         .environment(\.messageSheet) { actions.more(message) }
     }
 
@@ -710,7 +707,7 @@ struct MessageView: View {
         .overlay(shape.strokeBorder(reaction.mine ? model.theme.accent : model.theme.raised, lineWidth: 1))
         .contentShape(shape)
         .onTapGesture { if let id = message.eventId { actions.react(id, reaction.key) } }
-        .onLongPressGesture(minimumDuration: 0.45) { Haptics.tap(); who = reaction }
+        .onLongPressGesture(minimumDuration: 0.45) { Haptics.longPress(); who = reaction }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(reaction.key + " " + String(reaction.count))
         .accessibilityValue(reaction.mine ? "You reacted" : "")

@@ -81,7 +81,7 @@ struct Rail: View {
         }
         .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
             guard scope.kind == .server else { return }
-            Haptics.tap()
+            Haptics.longPress()
             menu(scope)
         })
     }

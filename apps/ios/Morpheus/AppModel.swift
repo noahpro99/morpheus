@@ -130,9 +130,15 @@ final class SidebarBridge: SidebarListener, @unchecked Sendable {
     func onSidebar(sidebar: Sidebar) { handler(sidebar) }
 }
 
+/// Android's `Haptics` (#485), one for one: a tap on something that handled it (light), a swipe that goes through or a sheet let go (commit),
+/// a step of a scrub (tick), taking hold of a handle (grab), the long press that opens a sheet (long press).
 enum Haptics {
     static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
     static func tap() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+    static func commit() { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+    static func tick() { UISelectionFeedbackGenerator().selectionChanged() }
+    static func grab() { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
+    static func longPress() { UIImpactFeedbackGenerator(style: .heavy).impactOccurred() }
     static func sent() { UINotificationFeedbackGenerator().notificationOccurred(.success) }
 }
 

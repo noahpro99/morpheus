@@ -19,7 +19,7 @@ struct SettingsRoot: View {
                     searching = false
                     if !hit.page.isEmpty { model.nav.push(.settingsPage(hit.page)) }
                 }, settings: true)
-                .swipePage(back: { searching = false })
+                .swipePage(back: { searching = false }, overlay: true)
                 .zIndex(1)
             }
         }
