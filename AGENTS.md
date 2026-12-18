@@ -14,6 +14,7 @@
 - One shared Rust core (`crates/core`) and UI-agnostic view-models (`crates/view-model`) hold all business logic, state, caching and networking.
 - GPUI is the desktop app (`apps/desktop`, binary `morpheus-desktop`). Mobile is native (Kotlin + Compose on Android, Swift on iOS) over UniFFI.
 - Logic two UIs would share (room scoping, timeline grouping, rich-text spans, unread state) goes in core/view-model with no gpui or platform types, never in a UI crate.
+- **Screens are defined once in the core** (`crates/view-model/src/screens.rs`, #963; `crates/ffi/src/screens.rs`): a screen's surface, sections, item order, stable ids (Android `testTag`, iOS `accessibilityIdentifier`), labels, semantic icons, kinds, actions, haptics and tuned tokens. Android and iOS only draw them natively and keep the state each control holds; a new row is added to the definition first, then drawn by both apps (the `every_row_of_every_settings_screen_is_drawn_by_both_apps` test fails until it is, or is listed with a reason).
 
 ## 2. Test-Driven Development (TDD) Rule (Mandatory)
 - **Always write a failing test first**: For any functional change, feature, or bug fix (anything that is not purely visual/layout styling):

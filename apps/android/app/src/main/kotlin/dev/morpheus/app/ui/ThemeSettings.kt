@@ -48,7 +48,10 @@ private fun argb(v: UInt) = opaqueColour(v)
  */
 @Composable
 @Suppress("ModifierMissing", "MultipleEmitters") // a settings section: the host lays it out, its rows and dialog are one unit
-fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attempt: (() -> Unit) -> Unit, share: Boolean = true) {
+fun ThemeSettings(
+    app: AppModel, t: (String) -> String, look: Appearance, attempt: (() -> Unit) -> Unit, share: Boolean = true,
+    section: uniffi.morpheus_ffi.ScreenSection = rememberScreen("settings:Appearance").part("theme"),
+) {
     val context = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     var customOpen by remember { mutableStateOf(false) }
@@ -56,7 +59,7 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
     val entries = remember(look, version, MaterialYou.enabled) { app.morpheus.themeRowNow(offered, offered && MaterialYou.enabled) }
     fun use(change: () -> Appearance) = attempt { MaterialYou.set(context, false); app.useAppearance(change()); version++ }
     // The looks (#879): Material 3 tiles in one rounded container, a primary outline and a check on the one in use, then Share theme.
-    SettingsGroup(t("Theme"), "theme") {
+    CoreGroup(section) {
         SettingsTileGrid("setting-theme", entries.map { entry ->
             val tile: @Composable (Modifier) -> Unit = { at ->
                 val tag = when (entry.kind) {
@@ -103,12 +106,12 @@ fun ThemeSettings(app: AppModel, t: (String) -> String, look: Appearance, attemp
             tile
         })
         // Share theme: Android's share sheet with the code (the code itself is not shown).
-        if (share) ListRow(t("Share theme"), "theme-share", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_forward) }, onClick = {
+        if (share) CoreRow(section.row("theme-share")) {
             val code = app.morpheus.themeCode()
             AppState.lastShare = code
             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, code)
             context.startActivity(android.content.Intent.createChooser(send, t("Share theme")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        })
+        }
     }
     if (customOpen) CustomThemeSheet(app, t, look, attempt, { version++ }) { customOpen = false }
 }

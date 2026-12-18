@@ -14,53 +14,58 @@ struct HelpPage: View {
 
     var body: some View {
         let info = helpInfo()
+        // The page is the core's definition (#963): its sections from the top, their titles, rows, ids, labels, supporting lines and icons.
+        let def = coreScreen("settings:Help", flags: offer == nil ? [] : ["update"])
         NativeBottomList {
-            NativeSection("Diagnostics") {
-                Text(diagnostics).font(.caption.monospaced()).foregroundStyle(model.theme.muted).textSelection(.enabled)
-                    .accessibilityIdentifier("help-diagnostics")
-                Button {
-                    UIPasteboard.general.string = diagnostics
-                    copied = true
-                } label: { Label(copied ? "Copied" : "Copy all", systemImage: "doc.on.doc") }
-                    .accessibilityIdentifier("help-diag-copy")
-            }
-            NativeSection {
-                if let url = URL(string: info.spaceLink) {
-                    Button { openURL(url) } label: {
-                        HStack {
-                            Label("Get help", systemImage: "bubble.left.and.bubble.right").foregroundStyle(model.theme.text)
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(model.theme.muted).accessibilityHidden(true)
+            ForEach(def.topDown, id: \.id) { section in
+                switch section.id {
+                case "diagnostics":
+                    NativeSection(section.title) {
+                        Text(diagnostics).font(.caption.monospaced()).foregroundStyle(model.theme.muted).textSelection(.enabled)
+                            .accessibilityIdentifier("help-diagnostics")
+                        let copy = section.row("help-diag-copy")
+                        CoreRow(item: copy, label: copied ? "Copied" : nil) {
+                            UIPasteboard.general.string = diagnostics
+                            copied = true
                         }
                     }
-                    .accessibilityIdentifier("help-get-help")
-                }
-            }
-            NativeSection("Help & Feedback") {
-                Label(info.versionLine, systemImage: "info.circle").accessibilityIdentifier("help-version")
-                if let offer, let url = URL(string: offer.link) ?? URL(string: info.releasePage) {
-                    Button { openURL(url) } label: {
-                        detail(offer.headline, offer.detail, "arrow.triangle.2.circlepath")
+                case "help-community":
+                    NativeSection {
+                        if let url = URL(string: info.spaceLink) {
+                            CoreRow(item: section.row("help-get-help")) { openURL(url) }
+                        }
                     }
-                    .accessibilityIdentifier("update-notice")
-                }
-                Button {
-                    Task {
-                        if let found = try? await model.morpheus.patchNotes(running: nil) { notes = found } else if let url = URL(string: info.releasePage) { openURL(url) }
+                case "help":
+                    NativeSection(section.title) {
+                        ForEach(section.topDown, id: \.id) { item in
+                            switch item.id {
+                            case "help-version-row":
+                                Label(info.versionLine, systemImage: CoreIcons.symbol(item.icon)).accessibilityIdentifier("help-version")
+                            case "update-notice":
+                                if let offer, let url = URL(string: offer.link) ?? URL(string: info.releasePage) {
+                                    CoreRow(item: item, label: offer.headline, supporting: offer.detail) { openURL(url) }
+                                }
+                            case "help-whats-new":
+                                CoreRow(item: item) {
+                                    Task {
+                                        if let found = try? await model.morpheus.patchNotes(running: nil) { notes = found } else if let url = URL(string: info.releasePage) { openURL(url) }
+                                    }
+                                }
+                            case "help-onboarding":
+                                CoreRow(item: item) { model.nav.push(.onboarding) }
+                            case "help-report-bug":
+                                CoreRow(item: item) {
+                                    Task {
+                                        let link = await model.morpheus.bugReportUrl(os: osName, device: UIDevice.current.model)
+                                        if let url = URL(string: link) { openURL(url) }
+                                    }
+                                }
+                            default: EmptyView()
+                            }
+                        }
                     }
-                } label: { detail("What's new", "See what changed in this version", "star") }
-                    .accessibilityIdentifier("help-whats-new")
-                Button { model.nav.push(.onboarding) } label: {
-                    detail("Set up your app again", "Theme, layout, profile and notifications, as when you first signed in", "paintpalette")
+                default: EmptyView()
                 }
-                .accessibilityIdentifier("help-onboarding")
-                Button {
-                    Task {
-                        let link = await model.morpheus.bugReportUrl(os: osName, device: UIDevice.current.model)
-                        if let url = URL(string: link) { openURL(url) }
-                    }
-                } label: { detail("Report a bug", "Opens a report with the diagnostics below filled in", "ladybug") }
-                    .accessibilityIdentifier("help-report-bug")
             }
         }
         .task {
@@ -68,17 +73,6 @@ struct HelpPage: View {
             offer = try? await model.morpheus.checkForUpdate()
         }
         .sheet(item: $notes) { WhatsNewSheet(notes: $0) }
-    }
-
-    private func detail(_ title: String, _ supporting: String, _ symbol: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).frame(width: 24).foregroundStyle(model.theme.accent).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).foregroundStyle(model.theme.text)
-                Text(supporting).font(.footnote).foregroundStyle(model.theme.muted)
-            }
-            Spacer(minLength: 0)
-        }
     }
 }
 

@@ -22,7 +22,11 @@ struct SecurityPage: View {
 
     var body: some View {
         NativeBottomList {
-            NativeSection("Locked chats") {
+            // The page is the core's definition (#963): its sections from the top, their titles and rows. (Scan Desktop QR Code is not on iPhone yet.)
+            ForEach(coreScreen("settings:Security").topDown, id: \.id) { section in
+            switch section.id {
+            case "locked":
+            NativeSection(section.title) {
                 Menu {
                     ForEach(choices, id: \.key) { choice in
                         Button {
@@ -34,20 +38,21 @@ struct SecurityPage: View {
                     }
                 } label: {
                     HStack(spacing: 12) {
-                        Image(systemName: "lock").frame(width: 24).accessibilityHidden(true)
+                        Image(systemName: CoreIcons.symbol(section.row("lock-timeout-selector").icon)).frame(width: 24).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Lock after").foregroundStyle(model.theme.text)
+                            Text(section.row("lock-timeout-selector").label).foregroundStyle(model.theme.text)
                             Text(choices.first { $0.selected }?.label ?? "Immediately").font(.footnote).foregroundStyle(model.theme.muted)
                         }
                         Spacer()
                         Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(model.theme.muted).accessibilityHidden(true)
                     }
                 }
-                .accessibilityIdentifier("lock-timeout-selector")
+                .accessibilityIdentifier(section.row("lock-timeout-selector").id)
                 Text("A chat locked with Face ID or your passcode opens again with them only. Unlocked, it locks itself when you have not been looking at it for:")
                     .font(.footnote).foregroundStyle(model.theme.muted)
             }
-            NativeSection("Devices signed into Matrix") {
+            case "devices":
+            NativeSection(section.title) {
                 if let devices {
                     ForEach(shownDevices(devices), id: \.id) { device in
                         HStack(spacing: 12) {
@@ -71,7 +76,8 @@ struct SecurityPage: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
-            NativeSection("Encryption") {
+            case "encryption":
+            NativeSection(section.title) {
                 if let status {
                     HStack(spacing: 12) {
                         Image(systemName: "shield").frame(width: 24).foregroundStyle(model.theme.accent).accessibilityHidden(true)
@@ -86,7 +92,11 @@ struct SecurityPage: View {
                     Text("Loading\u{2026}").foregroundStyle(model.theme.muted)
                 }
             }
+            case "security-actions":
             if let status { actions(status) }
+            default: EmptyView()
+            }
+            }
             if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger).flipped.listRowBackground(Color.clear).listRowSeparator(.hidden) }
         }
         .task {

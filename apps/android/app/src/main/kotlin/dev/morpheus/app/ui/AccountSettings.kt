@@ -30,18 +30,20 @@ fun AccountPage(app: AppModel, t: (String) -> String, say: (String, String) -> U
         manage = AppState.manageUrl ?: try { app.morpheus.ownManageUrl() } catch (_: Exception) { null }
     }
 
-    // The first-run setup (#934) shows this very group for its profile step.
-    ProfileSettings(app, t, say)
-
-    SettingsGroup(t("Account"), "account") {
-        SettingsInfoRow(
-            account?.userId.orEmpty(), "settings-account-row", headlineTag = "settings-account",
-            supporting = account?.deviceId?.takeIf { it.isNotBlank() }?.let { t("This device: %{id}").replace("%{id}", it) }, supportingTag = "settings-device",
-            leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_person) },
-        )
-        ListRow(t("Scan Desktop QR Code"), "scan-desktop-qr", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_login) }, onClick = { showQrScanner = true })
-        manage?.let { url ->
-            ListRow(t("Manage account"), "manage-account", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_manage_accounts) }, onClick = { context.openLink(url)?.let { say(it, "settings-error") } })
+    val def = rememberScreen("settings:Account", *(if (manage != null) arrayOf("manage-url") else emptyArray()))
+    // The first-run setup (#934) shows the profile group for its profile step.
+    for (section in def.topDown()) when (section.id) {
+        "profile" -> ProfileSettings(app, t, say)
+        "account" -> CoreGroup(section) {
+            for (row in section.topDown()) when (row.id) {
+                "settings-account-row" -> SettingsInfoRow(
+                    account?.userId.orEmpty(), row.id, headlineTag = "settings-account",
+                    supporting = account?.deviceId?.takeIf { it.isNotBlank() }?.let { t("This device: %{id}").replace("%{id}", it) }, supportingTag = "settings-device",
+                    leading = leadingOf(row),
+                )
+                "scan-desktop-qr" -> CoreRow(row) { showQrScanner = true }
+                "manage-account" -> manage?.let { url -> CoreRow(row) { context.openLink(url)?.let { say(it, "settings-error") } } }
+            }
         }
     }
 
@@ -78,11 +80,14 @@ fun ProfileSettings(app: AppModel, t: (String) -> String, say: (String, String) 
     // (The picker draws nothing until it is used; first, so it leaves no gap after the last group.)
     Column(Modifier.padding(horizontal = Space.lg)) { picker.Show() }
 
-    SettingsGroup(if (onboarding) null else t("Edit profile"), "profile") {
-        ListRow(t("Choose a picture…"), "own-picture", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_image) }, onClick = { picker.pick() })
-        if (own?.avatar != null || ownKey != null) ListRow(t("Remove picture"), "own-picture-remove", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_delete) }, enabled = !busy, onClick = { run(t("Picture removed.")) { app.morpheus.removeOwnPicture() } })
-        ListRow(t("Display name"), "own-name-row", supporting = own?.name.orEmpty().ifBlank { account?.userId.orEmpty() }, leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_edit) }, onClick = { name = own?.name.orEmpty(); editingName = true })
-        ListRow(t("Set status"), "own-status-row", leading = { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood) }, onClick = { app.openPage(dev.morpheus.app.PageRequest("status", "")) })
+    val section = rememberScreen("settings:Account", *(if (own?.avatar != null || ownKey != null) arrayOf("has-picture") else emptyArray())).part("profile")
+    CoreGroup(section, title = !onboarding) {
+        for (row in section.topDown()) when (row.id) {
+            "own-picture" -> CoreRow(row) { picker.pick() }
+            "own-picture-remove" -> CoreRow(row, enabled = !busy) { run(t("Picture removed.")) { app.morpheus.removeOwnPicture() } }
+            "own-name-row" -> CoreRow(row, supporting = own?.name.orEmpty().ifBlank { account?.userId.orEmpty() }) { name = own?.name.orEmpty(); editingName = true }
+            "own-status-row" -> CoreRow(row) { app.openPage(dev.morpheus.app.PageRequest("status", "")) }
+        }
     }
     if (editingName) {
         ConfirmDialog(

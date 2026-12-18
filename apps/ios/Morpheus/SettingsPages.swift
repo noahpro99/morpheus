@@ -1,59 +1,80 @@
 import PhotosUI
 import SwiftUI
 
-/// My profile: the picture, the name and the status, saved through the core.
+/// Edit profile, as Android's `ProfileSettings` (#808, #997): the core's "profile" group, a row each for Choose a picture, Remove picture (when there is
+/// one), Display name (the current name beneath) and Set status, the last two asking in an alert. The first-run profile step shows the same group.
 struct ProfileEditor: View {
     @Environment(AppModel.self) private var model
+    var onboarding = false
     @State private var profile: OwnProfile?
-    @State private var name = ""
     @State private var status = ""
     @State private var photos: [PhotosPickerItem] = []
-    @State private var saved = false
+    @State private var editing: Field?
+    @State private var text = ""
     @State private var failure: String?
 
+    private enum Field: String, Identifiable {
+        case name, status
+        var id: String { rawValue }
+    }
+
     var body: some View {
-        NativeSection {
-            HStack(spacing: 16) {
-                Avatar(name: name.isEmpty ? (profile?.userId ?? "?") : name, media: profile?.avatar, size: 64)
-                PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Text("Change picture") }
-                    .accessibilityIdentifier("profile-picture")
-                Spacer()
-                if profile?.avatar != nil {
-                    Button("Remove", role: .destructive) {
-                        Task { try? await model.morpheus.removeOwnPicture(); profile = try? await model.morpheus.ownProfile() }
+        let section = coreScreen("settings:Account", flags: profile?.avatar != nil ? ["has-picture"] : []).part("profile")
+        NativeSection(onboarding ? nil : section.title) {
+            ForEach(section.topDown, id: \.id) { item in
+                switch item.id {
+                case "own-picture":
+                    PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) {
+                        Label(item.label, systemImage: CoreIcons.symbol(item.icon))
                     }
+                    .accessibilityIdentifier(item.id)
+                case "own-picture-remove":
+                    CoreRow(item: item) {
+                        Task { try? await model.morpheus.removeOwnPicture(); await load() }
+                    }
+                case "own-name-row":
+                    CoreRow(item: item, supporting: profile?.name.isEmpty == false ? profile?.name : profile?.userId) {
+                        text = profile?.name ?? ""
+                        editing = .name
+                    }
+                case "own-status-row":
+                    CoreRow(item: item) {
+                        text = status
+                        editing = .status
+                    }
+                default: EmptyView()
                 }
             }
-            .frame(minHeight: 64)
-            TextField("Display name", text: $name).accessibilityIdentifier("profile-name")
-            TextField("Status", text: $status).accessibilityIdentifier("profile-status")
-            Button { Task { await save() } } label: { Label(saved ? "Saved" : "Save", systemImage: saved ? "checkmark" : "square.and.arrow.down") }
-                .accessibilityIdentifier("profile-save")
             if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger) }
         }
-        .task {
-            profile = try? await model.morpheus.ownProfile()
-            name = profile?.name ?? ""
-            status = (try? await model.morpheus.ownStatus()) ?? ""
-        }
+        .task { await load() }
         .onChange(of: photos) { _, items in
             guard let item = items.first else { return }
             Task {
                 if let data = try? await item.loadTransferable(type: Data.self) {
                     try? await model.morpheus.setOwnPicture(fileName: "picture.jpg", bytes: data)
-                    profile = try? await model.morpheus.ownProfile()
+                    await load()
                 }
                 photos = []
             }
         }
+        .alert(editing == .name ? "Display name" : "Set status", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
+            TextField(editing == .name ? "Display name" : "Status", text: $text).accessibilityIdentifier(editing == .name ? "own-name" : "profile-status")
+            Button("Save") { Task { await save() } }.accessibilityIdentifier(editing == .name ? "own-name-save" : "profile-save")
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func load() async {
+        profile = try? await model.morpheus.ownProfile()
+        status = (try? await model.morpheus.ownStatus()) ?? ""
     }
 
     private func save() async {
         do {
-            if name != profile?.name { try await model.morpheus.setOwnName(name: name) }
-            try await model.morpheus.setStatus(text: status)
-            saved = true
+            if editing == .name { if text != profile?.name { try await model.morpheus.setOwnName(name: text) } } else { try await model.morpheus.setStatus(text: text) }
             failure = nil
+            await load()
         } catch { failure = "\(error)" }
     }
 }

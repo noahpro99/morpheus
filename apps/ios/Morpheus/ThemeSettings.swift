@@ -31,65 +31,68 @@ struct AppearancePage: View {
 
     var body: some View {
         let entries = model.morpheus.themeRowNow(materialYouAvailable: false, materialYouOn: false)
+        // The page is the core's definition (#963): its sections from the top, their titles, rows, ids, labels and icons.
+        let def = coreScreen("settings:Appearance")
         NativeBottomList {
             if let heading { OnboardingHeading(text: heading) }
-            if part == .all {
-            NativeSection("Language") {
-                ForEach(model.morpheus.languages(), id: \.code) { choice in
-                    ChoiceRow(label: choice.name, chosen: language == choice.code, identifier: "language-\(choice.code)") {
-                        try? model.morpheus.setLanguage(code: choice.code)
-                        language = model.morpheus.languageChoice()
+            ForEach(def.topDown.filter { included($0.id) }, id: \.id) { section in
+                switch section.id {
+                case "language":
+                    NativeSection(section.title) {
+                        ForEach(model.morpheus.languages(), id: \.code) { choice in
+                            ChoiceRow(label: choice.name, chosen: language == choice.code, identifier: "language-\(choice.code)") {
+                                try? model.morpheus.setLanguage(code: choice.code)
+                                language = model.morpheus.languageChoice()
+                            }
+                        }
                     }
-                }
-            }
-            NativeSection("Time format") {
-                Toggle("24-hour time", isOn: $clock24)
-                    .onChange(of: clock24) { _, on in try? model.morpheus.setClock24Hour(on: on) }
-                    .accessibilityIdentifier("clock-24-hour")
-            }
-            }
-            if part != .theme {
-            NativeSection("Chat bubbles") {
-                Toggle(isOn: $bubbles) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Chat bubbles")
-                        Text("Messages sit in bubbles, yours on the right and everyone else's on the left.").font(.footnote).foregroundStyle(model.theme.muted)
+                case "time":
+                    NativeSection(section.title) {
+                        CoreToggle(item: section.row("clock-24-hour"), isOn: $clock24)
+                            .onChange(of: clock24) { _, on in try? model.morpheus.setClock24Hour(on: on) }
                     }
+                case "bubbles":
+                    NativeSection(section.title) {
+                        CoreToggle(item: section.row("chat-bubbles"), isOn: $bubbles)
+                            .onChange(of: bubbles) { _, on in try? model.morpheus.setChatBubbles(on: on) }
+                    }
+                case "zoom":
+                    NativeSection(section.title) {
+                        let value = section.row("zoom-value")
+                        HStack(spacing: 12) {
+                            Label(zoom.label, systemImage: CoreIcons.symbol(value.icon)).accessibilityIdentifier(value.id)
+                            Spacer()
+                            Button { zoom = model.morpheus.stepUiZoom(direction: -1) } label: { Image(systemName: "minus").frame(minWidth: 44, minHeight: 44) }
+                                .accessibilityLabel("Zoom out").accessibilityIdentifier("zoom-out")
+                            Button { zoom = model.morpheus.stepUiZoom(direction: 1) } label: { Image(systemName: "plus").frame(minWidth: 44, minHeight: 44) }
+                                .accessibilityLabel("Zoom in").accessibilityIdentifier("zoom-in")
+                        }
+                        .buttonStyle(.borderless)
+                        let reset = section.row("zoom-reset")
+                        Button { zoom = model.morpheus.stepUiZoom(direction: 0) } label: { Label(reset.label, systemImage: "arrow.counterclockwise") }
+                            .accessibilityIdentifier(reset.id)
+                    }
+                case "layout":
+                    NativeSection(part == .layout ? nil : section.title) {
+                        CoreToggle(item: section.row("left-rail"), isOn: $leftRail)
+                            .onChange(of: leftRail) { _, on in UserDefaults.standard.set(on, forKey: "left_rail") }
+                    }
+                case "theme":
+                    NativeSection(section.title) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
+                            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in tile(entry) }
+                        }
+                        .padding(.vertical, 8)
+                        .accessibilityIdentifier("setting-theme")
+                        if part == .all {
+                            let share = section.row("theme-share")
+                            ShareLink(item: model.morpheus.themeCode()) { Label(share.label, systemImage: CoreIcons.symbol(share.icon)) }
+                                .accessibilityIdentifier(share.id)
+                        }
+                    }
+                    .id(version)
+                default: EmptyView()
                 }
-                .onChange(of: bubbles) { _, on in try? model.morpheus.setChatBubbles(on: on) }
-                .accessibilityIdentifier("chat-bubbles")
-            }
-            NativeSection("Zoom") {
-                HStack(spacing: 12) {
-                    Label(zoom.label, systemImage: "arrow.up.left.and.arrow.down.right").accessibilityIdentifier("zoom-value")
-                    Spacer()
-                    Button { zoom = model.morpheus.stepUiZoom(direction: -1) } label: { Image(systemName: "minus").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel("Zoom out").accessibilityIdentifier("zoom-out")
-                    Button { zoom = model.morpheus.stepUiZoom(direction: 1) } label: { Image(systemName: "plus").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel("Zoom in").accessibilityIdentifier("zoom-in")
-                }
-                .buttonStyle(.borderless)
-                Button { zoom = model.morpheus.stepUiZoom(direction: 0) } label: { Label("Reset", systemImage: "arrow.counterclockwise") }
-                    .accessibilityIdentifier("zoom-reset")
-            }
-            NativeSection(part == .layout ? nil : "Layout") {
-                Toggle("Left rail and top-down lists", isOn: $leftRail)
-                    .onChange(of: leftRail) { _, on in UserDefaults.standard.set(on, forKey: "left_rail") }
-                    .accessibilityIdentifier("left-rail")
-            }
-            }
-            if part != .layout {
-            NativeSection("Theme") {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
-                    ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in tile(entry) }
-                }
-                .padding(.vertical, 8)
-                if part == .all {
-                ShareLink(item: model.morpheus.themeCode()) { Label("Share theme", systemImage: "square.and.arrow.up") }
-                    .accessibilityIdentifier("theme-share")
-                }
-            }
-            .id(version)
             }
         }
         .listStyle(.insetGrouped)
@@ -102,6 +105,15 @@ struct AppearancePage: View {
             leftRail = UserDefaults.standard.bool(forKey: "left_rail")
         }
         .sheet(isPresented: $custom) { CustomThemeSheet { version += 1 } }
+    }
+
+    /// Which of the core's sections this page shows: all of them in Settings, the theme alone or the layout (bubbles, zoom, rail) in the first-run steps.
+    private func included(_ id: String) -> Bool {
+        switch part {
+        case .all: true
+        case .theme: id == "theme"
+        case .layout: ["bubbles", "zoom", "layout"].contains(id)
+        }
     }
 
     private func label(of entry: ThemeRowEntry) -> String {
