@@ -216,8 +216,8 @@ struct SecurityPage: View {
 
     private static func icon(_ name: String) -> String {
         let n = name.lowercased()
-        if ["android", "ios", "iphone", "ipad", "phone", "mobile"].contains { n.contains($0) } { return "iphone" }
-        if ["linux", "windows", "mac", "desktop", "web", "firefox", "chrome", "safari", "edge", "element"].contains { n.contains($0) } { return "desktopcomputer" }
+        if ["android", "ios", "iphone", "ipad", "phone", "mobile"].contains(where: { n.contains($0) }) { return "iphone" }
+        if ["linux", "windows", "mac", "desktop", "web", "firefox", "chrome", "safari", "edge", "element"].contains(where: { n.contains($0) }) { return "desktopcomputer" }
         return "macbook.and.iphone"
     }
 
