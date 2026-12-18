@@ -299,6 +299,7 @@ android-baseline-profile:
 # the bindings and the SwiftPM build, then `xtool dev` signs and installs on the plugged-in iPad. `ios-xtool-build` stops before the install.
 ios-xtool-build:
     nix develop .#ios -c scripts/ios-xtool.sh build
+    scripts/ios-icon-check.sh
 
 ios-xtool:
     nix develop .#ios -c scripts/ios-xtool.sh install
@@ -316,3 +317,4 @@ ios-check:
     cd apps/ios && nix run nixpkgs#swiftlint -- lint --strict
     scripts/ios-lint-extra.sh
     nix develop .#ios -c scripts/ios-xtool.sh build
+    scripts/ios-icon-check.sh

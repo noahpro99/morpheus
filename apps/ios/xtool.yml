@@ -2,3 +2,4 @@
 version: 1
 bundleID: dev.morpheus.ios
 infoPath: Info.plist
+iconPath: Icons/icon.png

@@ -25,7 +25,7 @@ let package = Package(
             name: "Morpheus",
             dependencies: ["MorpheusBindings", "morpheus_ffiFFI"],
             path: ".",
-            exclude: ["MorpheusUITests", "ci", "rules", "build", "XtoolFFI", "Generated", "project.yml", "xtool.yml", "Info.plist"],
+            exclude: ["MorpheusUITests", "ci", "rules", "build", "XtoolFFI", "Generated", "Icons", "project.yml", "xtool.yml", "Info.plist"],
             sources: ["Morpheus"],
             swiftSettings: [.define("XTOOL")],
             linkerSettings: [
