@@ -15,15 +15,28 @@ struct Avatar: View {
     var corner: CGFloat?
     @State private var image: UIImage?
 
+    /// Android's pick (Avatar.kt): Java's String.hashCode of the trimmed name, into the six pairs.
+    private var pair: (fill: Color, ink: Color) {
+        var h: Int32 = 0
+        for unit in name.trimmingCharacters(in: .whitespacesAndNewlines).utf16 { h = h &* 31 &+ Int32(unit) }
+        let pairs = model.theme.avatarPairs
+        return pairs[Int(h & 0x7fffffff) % pairs.count]
+    }
+
+    /// The first letter of the name past any #, @ or space.
+    private var letter: String {
+        String(name.drop { $0 == "#" || $0 == "@" || $0 == " " }.first ?? "?").uppercased()
+    }
+
     var body: some View {
         ZStack {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
-                Rectangle().fill(model.theme.accentSolid)
-                Text(String(name.trimmingCharacters(in: .whitespaces).first ?? "?").uppercased())
+                Rectangle().fill(pair.fill)
+                Text(letter)
                     .font(size > 40 ? .title3.bold() : .footnote.bold())
-                    .foregroundStyle(model.theme.onAccentSolid)
+                    .foregroundStyle(pair.ink)
             }
         }
         .frame(width: size, height: size)

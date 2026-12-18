@@ -35,6 +35,9 @@ struct Theme {
     var onAccentSolid = Color(rgb: 0xFFFFFFFF)
     var danger = Color(rgb: 0xFF6B6BFF)
     var onDanger = Color(rgb: 0xFFFFFFFF)
+    /// The (fill, ink) pairs a name with no picture is drawn on: the six primary, secondary and tertiary pairs of the core's material scheme, as
+    /// Android's `avatarColours` (Avatar.kt) picks them. One person, one colour, in every place and theme.
+    var avatarPairs: [(fill: Color, ink: Color)] = [(Color(rgb: 0x4B5CE6FF), Color(rgb: 0xFFFFFFFF))]
 
     init() {}
 
@@ -50,5 +53,9 @@ struct Theme {
         onAccentSolid = Color(rgb: palette.onAccentSolid)
         danger = Color(rgb: palette.danger)
         onDanger = Color(rgb: palette.onDanger)
+        let m = palette.material
+        avatarPairs = [(m.primary, m.onPrimary), (m.primaryContainer, m.onPrimaryContainer), (m.secondary, m.onSecondary),
+                       (m.secondaryContainer, m.onSecondaryContainer), (m.tertiary, m.onTertiary), (m.tertiaryContainer, m.onTertiaryContainer)]
+            .map { (Color(rgb: $0.0), Color(rgb: $0.1)) }
     }
 }
