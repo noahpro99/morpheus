@@ -34,6 +34,7 @@ struct RoomSheetView: View {
 /// (a long member list extends upward), then Notifications, Privacy, Files, Leave, and the room's header (picture, name, topic, encryption) at the
 /// bottom where the page rests. Editing and inviting are pages of their own, opened from the room's menu, as on Android.
 struct InfoList: View {
+    @Environment(\.openRoute) private var openRoute
     @Environment(AppModel.self) private var model
     let roomId: String
     let timeline: RoomTimeline?
@@ -53,7 +54,8 @@ struct InfoList: View {
                                 Avatar(name: member.name, media: member.avatar, size: 36)
                                 Text(member.name).foregroundStyle(model.theme.text)
                                 Spacer()
-                                if member.role != "Member" { Text(member.role).font(.footnote).foregroundStyle(model.theme.muted) }
+                                Text(member.role == "Moderator" ? "Mod" : member.role).font(.footnote).foregroundStyle(model.theme.muted)
+                                    .accessibilityIdentifier("member-role-\(member.name)")
                             }
                             .frame(minHeight: 48)
                         }
@@ -67,12 +69,28 @@ struct InfoList: View {
                 }
             }
             PageSection("Notifications") {
-                Picker("Notify me", selection: $mode) {
-                    Text("All messages").tag("all")
-                    Text("Mentions only").tag("mentions")
-                    Text("Mute").tag("mute")
+                ForEach([("all", "All messages"), ("mentions", "Only mentions"), ("mute", "Muted")], id: \.0) { key, words in
+                    ChoiceRow(label: words, chosen: mode == key, identifier: "room-notify-\(key)") {
+                        mode = key
+                        Task { try? await timeline?.setNotifyMode(mode: key) }
+                    }
                 }
-                .onChange(of: mode) { _, now in Task { try? await timeline?.setNotifyMode(mode: now) } }
+            }
+            PageSection("Privacy & encryption") {
+                Button { openRoute(.roomPage(kind: "privacy", roomId: roomId)) } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "lock").frame(width: 24).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Who can join").foregroundStyle(model.theme.text)
+                            Text("History for new members").font(.footnote).foregroundStyle(model.theme.muted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("info-privacy-row")
             }
             PageSection("Files") {
                 Text("Files shared in this room are in the chat.").foregroundStyle(model.theme.muted)
@@ -225,9 +243,14 @@ private struct SearchList: View {
             }
             .listStyle(.insetGrouped)
             // The search field is at the bottom, by the keyboard.
+            if query.isEmpty {
+                Text("Searches the messages this device has loaded.").font(.footnote).foregroundStyle(model.theme.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
+                    .accessibilityIdentifier("search-hint")
+            }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
-                TextField("Search this room", text: $query)
+                TextField("Search messages", text: $query)
                     .submitLabel(.search)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()

@@ -151,6 +151,10 @@ struct MenuSheet: View {
         "user-plus": "person.badge.plus", "star": "star", "link": "link", "share": "square.and.arrow.up", "message-square": "bubble.left",
         "messages-square": "bubble.left", "eye-off": "eye.slash", "shield": "shield", "move": "arrow.up.arrow.down", "folder": "folder",
         "user": "person", "users": "person.2", "ban": "nosign", "volume-x": "speaker.slash", "at-sign": "at", "plus": "plus",
+        "lock": "lock", "lock-open": "lock.open", "text-select": "text.cursor", "hash": "number", "palette": "paintpalette", "eye": "eye",
+        "circle-minus": "minus.circle", "forward": "arrowshape.turn.up.right", "pin-off": "pin.slash", "mail": "envelope", "share-2": "square.and.arrow.up",
+        "user-x": "person.badge.minus", "user-cog": "person.badge.key", "message-circle": "bubble.left", "x": "xmark", "info": "info.circle",
+        "video-off": "video.slash", "folder-plus": "folder.badge.plus",
     ]
 
     /// The desktop's Lucide names as SF Symbols.

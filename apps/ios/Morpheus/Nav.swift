@@ -251,6 +251,7 @@ struct AppShell: View {
         switch kind {
         case "invite": InvitePeopleSheet(roomId: roomId)
         case "edit": RoomEditPage(roomId: roomId)
+        case "privacy": PrivacyPage(roomId: roomId)
         case "select-text": SelectTextPage(text: extra)
         default: ContentUnavailableView(kind.capitalized, systemImage: "gearshape", description: Text("Not on iPhone yet."))
         }
