@@ -328,31 +328,28 @@ struct BottomList<Content: View>: View {
     @Environment(AppModel.self) private var model
     @ViewBuilder let content: Content
     let empty: () -> String
-    /// The page's height; the first guess is the screen's, so the first frame is already at rest.
-    @State private var viewport = UIScreen.main.bounds.height
 
     init(@ViewBuilder _ content: () -> Content, empty: @escaping () -> String) {
         self.content = content()
         self.empty = empty
     }
 
+    /// The list rests at its bottom, where the thumb is: Android's reversed layout, the scroll view flipped upside down and its content flipped back,
+    /// so the natural start is the bottom (see `BottomFirstList`), with half a page of real room above the first item.
     var body: some View {
-        // Rows rest at the bottom, where the thumb is: the content is at least as tall as the screen and starts with a spacer.
         ScrollView {
             VStack(spacing: 0) {
-                // Half a page of room above the first item, real content: a pull brings the top item to the middle and it stays.
-                Color.clear.frame(height: viewport / 2)
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    LazyVStack(alignment: .leading, spacing: 0) { content }
-                        .padding(.horizontal, 12)
-                }
-                .frame(minHeight: viewport, alignment: .bottom)
+                Color.clear.containerRelativeFrame(.vertical) { length, _ in length / 2 }.accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) { content }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 4)
             }
+            .frame(maxWidth: .infinity)
+            .scaleEffect(x: 1, y: -1)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
-        .pullDownRoom()
+        .scaleEffect(x: 1, y: -1)
         .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.always)
         .background(model.theme.surface)
     }
 }

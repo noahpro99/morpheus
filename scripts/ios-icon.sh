@@ -15,7 +15,8 @@ svg() { # background fill (or none), mark colour replacement, output
     {
         echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">'
         [ "$back" = none ] || echo "<rect width=\"1024\" height=\"1024\" fill=\"$back\"/>"
-        echo "$mark" | sed "s/#7C8CFF/$colour/g"
+        # (the desktop mark is sized for macOS's 824 px icon grid; iOS is full bleed, so it is larger here: about 77% of the width)
+        echo "$mark" | sed "s/#7C8CFF/$colour/g; s/scale(1.45)/scale(2.0)/"
         echo '</svg>'
     } > "$work/$(basename "$out").svg"
     nix run nixpkgs#resvg -- -w 1024 -h 1024 "$work/$(basename "$out").svg" "$out"

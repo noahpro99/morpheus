@@ -47,7 +47,7 @@ struct InfoList: View {
         BottomFirstList {
             if let members {
                 ForEach(Array(memberSections(members).enumerated()), id: \.offset) { _, section in
-                    Section(section.title) {
+                    PageSection(section.title) {
                         ForEach(section.members, id: \.userId) { member in
                             HStack(spacing: 12) {
                                 Avatar(name: member.name, media: member.avatar, size: 36)
@@ -58,17 +58,15 @@ struct InfoList: View {
                             .frame(minHeight: 48)
                         }
                     }
-                    .listRowBackground(model.theme.raised)
                 }
             } else {
-                Section("Members") {
+                PageSection("Members") {
                     ForEach(0..<3, id: \.self) { _ in
                         RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 36)
                     }
                 }
-                .listRowBackground(model.theme.raised)
             }
-            Section("Notifications") {
+            PageSection("Notifications") {
                 Picker("Notify me", selection: $mode) {
                     Text("All messages").tag("all")
                     Text("Mentions only").tag("mentions")
@@ -76,19 +74,16 @@ struct InfoList: View {
                 }
                 .onChange(of: mode) { _, now in Task { try? await timeline?.setNotifyMode(mode: now) } }
             }
-            .listRowBackground(model.theme.raised)
-            Section("Files") {
+            PageSection("Files") {
                 Text("Files shared in this room are in the chat.").foregroundStyle(model.theme.muted)
             }
-            .listRowBackground(model.theme.raised)
-            Section {
+            PageSection {
                 Button(role: .destructive) { leave() } label: {
                     Label(sure ? "Tap again to leave" : "Leave room", systemImage: "rectangle.portrait.and.arrow.right")
                 }
                 .accessibilityIdentifier("leave-room")
             }
-            .listRowBackground(model.theme.raised)
-            Section {
+            PageSection {
                 HStack(spacing: 12) {
                     Avatar(name: details?.name ?? "", media: details?.avatar, size: 56)
                     VStack(alignment: .leading, spacing: 2) {
@@ -100,7 +95,6 @@ struct InfoList: View {
                 Label(encrypted ? "End-to-end encrypted" : "Not encrypted", systemImage: encrypted ? "lock" : "lock.open")
                     .font(.footnote).foregroundStyle(model.theme.muted)
             }
-            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .task {
@@ -171,7 +165,6 @@ struct InvitePeopleSheet: View {
                                 Image(systemName: invited.contains(person.userId) ? "checkmark" : "plus").accessibilityHidden(true)
                             }
                         }
-                        .listRowBackground(model.theme.raised)
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -225,7 +218,6 @@ private struct SearchList: View {
                         }
                         Text(hit.body).lineLimit(3)
                     }
-                    .listRowBackground(model.theme.raised)
                 }
                 if searched && hits.isEmpty {
                     Text("Nothing found").foregroundStyle(model.theme.muted).listRowBackground(Color.clear)
@@ -264,7 +256,6 @@ private struct PinsList: View {
             if let pins {
                 if pins.isEmpty {
                     ContentUnavailableView("No pinned messages", systemImage: "pin")
-                        .listRowBackground(Color.clear)
                 }
                 ForEach(Array(pins.enumerated().reversed()), id: \.offset) { _, pin in
                     VStack(alignment: .leading, spacing: 2) {
@@ -274,13 +265,11 @@ private struct PinsList: View {
                         }
                         Text(pin.body).lineLimit(4)
                     }
-                    .listRowBackground(model.theme.raised)
                 }
             } else {
                 // Skeleton rows in the real rows' shape, so nothing jumps when the pins arrive.
                 ForEach(0..<3, id: \.self) { _ in
                     RoundedRectangle(cornerRadius: 6).fill(model.theme.muted.opacity(0.2)).frame(height: 44)
-                        .listRowBackground(model.theme.raised)
                 }
             }
         }
@@ -302,7 +291,7 @@ struct RoomEditPage: View {
 
     var body: some View {
         BottomFirstList {
-            Section {
+            PageSection {
                 HStack(spacing: 12) {
                     Avatar(name: details?.name ?? name, media: details?.avatar, size: 56)
                     PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Text("Change picture") }
@@ -315,7 +304,6 @@ struct RoomEditPage: View {
                 }
                 if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger) }
             }
-            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)

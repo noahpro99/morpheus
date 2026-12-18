@@ -22,12 +22,11 @@ struct AppearancePage: View {
     var body: some View {
         let entries = model.morpheus.themeRowNow(materialYouAvailable: false, materialYouOn: false)
         BottomFirstList {
-            Section("Time") {
+            PageSection("Time") {
                 Toggle("24-hour clock", isOn: $clock24)
                     .onChange(of: clock24) { _, on in try? model.morpheus.setClock24Hour(on: on) }
             }
-            .listRowBackground(model.theme.raised)
-            Section("Theme") {
+            PageSection("Theme") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 12)], spacing: 12) {
                     ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in tile(entry) }
                 }
@@ -36,7 +35,6 @@ struct AppearancePage: View {
                     .accessibilityIdentifier("theme-share")
             }
             .id(version)
-            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)

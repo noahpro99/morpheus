@@ -264,65 +264,69 @@ extension View {
     }
 }
 
-/// What a bottom-first page measures about its scroll view.
-private struct PageMetrics: Equatable {
-    var content: CGFloat = 0
-    var viewport: CGFloat = 0
+/// Android's bottom-first page (#868), the way Android does it (`reverseLayout`): the scroll view is flipped upside down and its content flipped back,
+/// so the scroll's natural start is the visual bottom. Short content sits against the bottom, long content opens at its end, a pull at the top
+/// reveals the room above the first item (half a page of real content, the first thing in the block, so it renders at the top), and nothing is
+/// anchored, measured or scrolled by code. The content is one upright block (not lazy: a flipped lazy stack would realise the wrong end).
+struct BottomFirstList<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 20) {
+                // Half a page of room above the first item, real content.
+                Color.clear.containerRelativeFrame(.vertical) { length, _ in length / 2 }.accessibilityHidden(true)
+                content
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity)
+            .scaleEffect(x: 1, y: -1)
+        }
+        .scaleEffect(x: 1, y: -1)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.always)
+        .background(model.theme.surface)
+    }
 }
 
-/// Android's bottom-first page (#868, `BottomFirst` + `stretch`), as one modifier on a scroll view or a list: it opens at its end and stays anchored
-/// there, and bounces where it is pulled. The room above the first item (half the page, so a pull brings the top item to the middle and it stays
-/// there, within the thumb's reach) is real scroll content: `BottomFirstList` and `BottomList` put it above their content. Nothing is scrolled by
-/// code, ever.
-private struct PullDownRoom: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .defaultScrollAnchor(.bottom)
-            .scrollBounceBehavior(.always)
+/// A group of rows in the inset-grouped look: an optional heading over a rounded container of rows separated by hairlines.
+struct PageSection<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    var title: String?
+    @ViewBuilder let content: Content
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let title {
+                Text(title).font(.footnote).textCase(.uppercase).foregroundStyle(model.theme.muted).padding(.leading, 16)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing: 0) {
+                Group(subviews: content) { rows in
+                    ForEach(rows.indices, id: \.self) { index in
+                        rows[index]
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .padding(.horizontal, 16)
+                            .contentShape(Rectangle())
+                        if index < rows.count - 1 { Divider().padding(.leading, 16) }
+                    }
+                }
+            }
+            .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
     }
 }
 
 extension View {
-    func pullDownRoom() -> some View { modifier(PullDownRoom()) }
-}
-
-/// A list that is bottom-first like Android's pages: half a page of room above the first item (real content, so a pull comes down and stays), short
-/// content against the bottom (a filler row of the empty height, measured from the scroll view), long content opening at its end.
-struct BottomFirstList<Content: View>: View {
-    @ViewBuilder let content: Content
-    /// First frame: tall, so the content is at the bottom from the start (the anchor keeps it there while the exact heights settle).
-    @State private var filler: CGFloat = 1600
-    @State private var room: CGFloat = 400
-
-    var body: some View {
-        List {
-            spacer(room)
-            spacer(filler)
-            content
-        }
-        .environment(\.defaultMinListRowHeight, 0)
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .onScrollGeometryChange(for: PageMetrics.self) { geometry in
-            PageMetrics(content: geometry.contentSize.height, viewport: geometry.containerSize.height)
-        } action: { _, now in
-            // The content without the two spacers is what the page really holds; the filler is what is left of the screen below the room.
-            let natural = now.content - filler - room
-            let exact = max(0, now.viewport - natural)
-            if abs(exact - filler) > 0.5 { filler = exact }
-            let half = now.viewport / 2
-            if abs(half - room) > 0.5 { room = half }
-        }
-        .pullDownRoom()
-    }
-
-    private func spacer(_ height: CGFloat) -> some View {
-        Color.clear.frame(height: height)
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-            .accessibilityHidden(true)
-    }
+    /// What a bottom-first page does when it is pulled (Android's `stretch`): it bounces even where the content fits.
+    func pullDownRoom() -> some View { scrollBounceBehavior(.always) }
 }
 
 extension AppShell {

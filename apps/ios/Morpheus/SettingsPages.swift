@@ -10,12 +10,11 @@ struct VoicePage: View {
 
     var body: some View {
         BottomFirstList {
-            Section("Volume") {
+            PageSection("Volume") {
                 slider("Microphone", "mic", $input) { model.morpheus.setCallInputVolume(volume: $0) }
                 slider("Speaker", "speaker.wave.2", $output) { model.morpheus.setCallOutputVolume(volume: $0) }
             }
-            .listRowBackground(model.theme.raised)
-            Section("Noise suppression") {
+            PageSection("Noise suppression") {
                 ForEach(noise, id: \.key) { choice in
                     Button {
                         Haptics.selection()
@@ -33,7 +32,6 @@ struct VoicePage: View {
                     }
                 }
             }
-            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -67,7 +65,7 @@ struct SecurityPage: View {
     var body: some View {
         BottomFirstList {
             if let status {
-                Section {
+                PageSection {
                     row("This device", status.deviceVerified ? "Verified" : "Not verified", status.deviceVerified ? "checkmark.shield" : "exclamationmark.shield")
                     row("Key backup", recoveryText(status.recovery), "key")
                     if let id = status.deviceId { row("Device ID", id, "iphone") }
@@ -79,8 +77,7 @@ struct SecurityPage: View {
                             .accessibilityIdentifier("verify-device")
                     }
                 }
-                .listRowBackground(model.theme.raised)
-                Section {
+                PageSection {
                     switch status.recovery {
                     case .needsKey:
                         Button { entering = true } label: { Label("Enter recovery key", systemImage: "key.horizontal") }
@@ -90,7 +87,6 @@ struct SecurityPage: View {
                     }
                     if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger) }
                 }
-                .listRowBackground(model.theme.raised)
             } else {
                 ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
@@ -139,7 +135,7 @@ struct HelpPage: View {
     var body: some View {
         let info = helpInfo()
         BottomFirstList {
-            Section {
+            PageSection {
                 LabeledContent("Version", value: info.versionLine)
                 if let offer {
                     if let url = URL(string: offer.link) ?? URL(string: info.releasePage) {
@@ -154,8 +150,7 @@ struct HelpPage: View {
                 }
                 if let url = URL(string: info.releasePage) { Link(destination: url) { Label("Release notes", systemImage: "doc.text") } }
             }
-            .listRowBackground(model.theme.raised)
-            Section {
+            PageSection {
                 Button {
                     Task {
                         UIPasteboard.general.string = await model.morpheus.diagnosticsText(os: "iOS \(UIDevice.current.systemVersion)", device: UIDevice.current.model)
@@ -170,7 +165,6 @@ struct HelpPage: View {
                 } label: { Label("Report a bug", systemImage: "ladybug") }
                 if let url = URL(string: info.spaceLink) { Link(destination: url) { Label("Get help", systemImage: "lifepreserver") } }
             }
-            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -188,7 +182,7 @@ struct ProfileEditor: View {
     @State private var failure: String?
 
     var body: some View {
-        Section {
+        PageSection {
             HStack(spacing: 16) {
                 Avatar(name: name.isEmpty ? (profile?.userId ?? "?") : name, media: profile?.avatar, size: 64)
                 PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Text("Change picture") }
@@ -207,7 +201,6 @@ struct ProfileEditor: View {
                 .accessibilityIdentifier("profile-save")
             if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger) }
         }
-        .listRowBackground(model.theme.raised)
         .task {
             profile = try? await model.morpheus.ownProfile()
             name = profile?.name ?? ""

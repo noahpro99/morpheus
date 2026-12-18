@@ -36,6 +36,7 @@ final class RestingPositionTests: MorpheusTestCase {
         app.buttons["room-info-button"].tap()
         let leave = app.buttons["leave-room"]
         XCTAssertTrue(leave.waitForExistence(timeout: 20), "Info")
+        XCTAssertGreaterThan(leave.frame.midY, app.windows.firstMatch.frame.height / 2, "Info rests in the lower half, its room header at the bottom")
         let y = leave.frame.minY
         Thread.sleep(forTimeInterval: 1.0)
         XCTAssertEqual(leave.frame.minY, y, accuracy: 0.5, "Info did not move after opening")

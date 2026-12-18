@@ -39,28 +39,25 @@ struct SettingsRoot: View {
         BottomFirstList {
             // Top to bottom, as Android's: Sign out in a group of its own, far from the hand; the pages (the first the lowest); then your
             // profile and Switch account just above the search bar.
-            Section {
+            PageSection {
                 Button(role: .destructive) { Task { await askSignOut() } } label: {
                     Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
                 }
                 .accessibilityIdentifier("sign-out")
             }
-            .listRowBackground(model.theme.raised)
-            Section {
+            PageSection {
                 // Bottom-first: the core lists the pages from the lowest row up, so the list is drawn reversed.
                 ForEach(Array(settingsGroups().filter { $0.key != "Account" }.reversed()), id: \.key) { group in
                     pageRow(group.key) { Label(group.label, systemImage: SettingsRoot.symbol(group.key)) }
                         .accessibilityIdentifier("settings-\(group.key)")
                 }
             }
-            .listRowBackground(model.theme.raised)
-            Section {
+            PageSection {
                 pageRow("Account") { profile }
                     .accessibilityIdentifier("settings-profile")
                 Button { Haptics.tap(); accounts = true } label: { Label("Switch account", systemImage: "person.2") }
                     .accessibilityIdentifier("account-switch")
             }
-            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -159,7 +156,7 @@ struct NotificationsPage: View {
 
     var body: some View {
         BottomFirstList {
-            Section("This device") {
+            PageSection("This device") {
                 Toggle("Notifications", isOn: $enabled)
                     .onChange(of: enabled) { _, on in try? model.morpheus.setNotifyEnabled(on: on) }
                 Toggle("Sounds", isOn: $sounds)
@@ -169,7 +166,6 @@ struct NotificationsPage: View {
                 }
                 .onChange(of: content) { _, key in try? model.morpheus.setNotifyContent(key: key) }
             }
-            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -189,12 +185,11 @@ private struct AccountPage: View {
         let account = model.morpheus.account()
         BottomFirstList {
             ProfileEditor()
-            Section {
+            PageSection {
                 row("User ID", account?.userId ?? "")
                 row("Homeserver", account?.homeserver ?? "")
                 row("Device ID", account?.deviceId ?? "")
             }
-            .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -212,7 +207,7 @@ struct AccountsSection: View {
     @State private var accounts: [AccountItem] = []
 
     var body: some View {
-        Section("Accounts") {
+        PageSection("Accounts") {
             ForEach(accounts, id: \.key) { account in
                 Button {
                     guard !account.active else { return }
@@ -236,7 +231,6 @@ struct AccountsSection: View {
             } label: { Label("Add account", systemImage: "person.badge.plus") }
             .accessibilityIdentifier("add-account")
         }
-        .listRowBackground(model.theme.raised)
         .task { accounts = (try? await model.morpheus.savedAccounts()) ?? [] }
     }
 }

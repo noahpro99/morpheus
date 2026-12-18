@@ -167,11 +167,11 @@ private struct RailIcon: View {
             case .server:
                 Avatar(name: scope.title, media: scope.avatar, size: Rail.icon, corner: 16)
             case .favorites:
-                glyph(selected ? "star.fill" : "star")
+                glyph("star", filled: selected)
             case .network:
-                glyph(selected ? "link.circle.fill" : "link")
+                glyph("link")
             default:
-                glyph(selected ? "number.square.fill" : "number")
+                glyph("number")
             }
         }
         .frame(width: Rail.icon, height: Rail.icon)
@@ -185,8 +185,9 @@ private struct RailIcon: View {
         }
     }
 
-    private func glyph(_ name: String) -> some View {
-        Image(systemName: name).font(.title3)
+    /// Android's glyphs are plain shapes (a tag, a star, a link), the selected one filled or bolder: the same symbol in both states, heavier when selected.
+    private func glyph(_ name: String, filled: Bool = false) -> some View {
+        Image(systemName: filled ? name + ".fill" : name).font(.title3).fontWeight(selected ? .semibold : .regular)
             .foregroundStyle(selected ? model.theme.onAccentSolid : model.theme.text)
             .accessibilityHidden(true)
     }

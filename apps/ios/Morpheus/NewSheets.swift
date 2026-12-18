@@ -32,7 +32,6 @@ struct NewPage: View {
                                     }
                                 }
                             }
-                            .listRowBackground(model.theme.raised)
                         }
                     }
                     if kind == .room {

@@ -274,20 +274,6 @@ struct RoomView: View {
                     .transition(.opacity)
                 }
             }
-            .overlay(alignment: .top) {
-                if hasUnread && !newVisible {
-                    Button {
-                        Haptics.tap()
-                        withAnimation { proxy.scrollTo("new", anchor: .top) }
-                    } label: {
-                        Label("Jump to unread", systemImage: "arrow.up").font(.footnote.bold())
-                            .padding(.horizontal, 14).frame(minHeight: 44)
-                    }
-                    .glass(in: Capsule(), interactive: true)
-                    .padding(.top, 8)
-                    .accessibilityIdentifier("jump-to-unread")
-                }
-            }
             }
         }
         .background(model.theme.surface)
