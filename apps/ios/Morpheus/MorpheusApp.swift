@@ -16,8 +16,6 @@ struct MorpheusApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
         Group {
             switch model.phase {
@@ -35,7 +33,7 @@ struct RootView: View {
         .background(model.theme.background)
         .tint(model.theme.accent)
         .task { await model.start() }
-        // The look is the shared theme (crates/view-model theme): the system's light or dark picks the palette.
-        .onChange(of: scheme, initial: true) { _, now in model.follow(dark: now == .dark) }
+        // The look is the core's theme (Dark until one is picked), never the system's light or dark: the system's own chrome follows it.
+        .preferredColorScheme(model.themeIsLight ? .light : .dark)
     }
 }

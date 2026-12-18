@@ -58,7 +58,7 @@ struct Palette: View {
         .accessibilityIdentifier("switcher")
         .task { try? await Task.sleep(for: .milliseconds(50)); focused = true }
         .task(id: query) {
-            hits = settings ? switcherSearchSettings(query: query) : model.morpheus.switcherSearch(query: query, recent: [], current: nil, light: !model.dark)
+            hits = settings ? switcherSearchSettings(query: query) : model.morpheus.switcherSearch(query: query, recent: [], current: nil, light: model.themeIsLight)
         }
         .onDisappear { focused = false }
     }

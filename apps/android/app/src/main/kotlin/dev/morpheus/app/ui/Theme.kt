@@ -92,12 +92,12 @@ object MaterialYou {
     private const val FILE = "look"
     private const val KEY = "material_you"
 
-    /** Whether it is on: the person's choice, which is kept; with none made, on where it is offered (Android 12 and up, #515). */
+    /** Whether it is on: the person's choice, which is kept; with none made, off: Dark until a look is picked (#968, it was on from Android 12 up, #515). */
     var enabled by mutableStateOf(false)
         private set
 
-    /** The default: a stored choice wins, else Material You wherever it is offered. */
-    fun resolve(stored: Boolean?, sdk: Int = android.os.Build.VERSION.SDK_INT): Boolean = stored ?: offered(sdk)
+    /** The default: a stored choice wins, else off: the app's own look, Dark, and never the system's light or dark before one is picked. */
+    fun resolve(stored: Boolean?, sdk: Int = android.os.Build.VERSION.SDK_INT): Boolean = stored ?: false
 
     /** Read the choice and make the scheme it asks for (at start, and when the system's dark mode changes). */
     fun refresh(context: Context) {

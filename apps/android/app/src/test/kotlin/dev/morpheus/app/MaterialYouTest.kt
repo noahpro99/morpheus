@@ -4,11 +4,11 @@ import dev.morpheus.app.ui.MaterialYou
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** #515: Material You is the default where the system offers it (API 31+); a choice the person made is kept. */
+/** #968: Dark (the app's own look) until a look is picked, on every Android version, whatever the system's light or dark is; a choice the person made is kept. */
 class MaterialYouTest {
-    @Test fun on_by_default_from_api_31() {
-        assertEquals(true, MaterialYou.resolve(null, 31))
-        assertEquals(true, MaterialYou.resolve(null, 34))
+    @Test fun off_until_a_look_is_picked_from_api_31_too() {
+        assertEquals(false, MaterialYou.resolve(null, 31))
+        assertEquals(false, MaterialYou.resolve(null, 34))
     }
 
     @Test fun off_by_default_before_api_31() {

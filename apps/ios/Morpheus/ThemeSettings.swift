@@ -7,6 +7,7 @@ extension AppModel {
     func use(_ look: Appearance) {
         themeChosen = true
         theme = Theme(look.palette)
+        themeIsLight = look.palette.isLight
     }
 }
 

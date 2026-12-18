@@ -2,7 +2,7 @@
 """Local UI checks of the iOS app in the Simbox simulator (docs/IOS.md, "iOS simulator on this PC").
 A small driver over `simbox native` (accessibility snapshot as JSON, tap, type, swipe): it signs in against the dev homeserver and opens
 the screen a check names, then prints the frames (in points, a 402x874 iPhone) of what it found and exits 1 when an expectation fails.
-Usage: ios-sim-check.py [-d DEVICE] NAME      NAME: frames | lists | settings | signin
+Usage: ios-sim-check.py [-d DEVICE] NAME      NAME: frames | lists | settings | signin | theme-light
   frames    every element of the screen as it is: id, role, frame
   lists     sign in, the servers page: the server rail and the first channel row
   settings  sign in, DMs, your picture: the first and the last Settings row
@@ -96,6 +96,8 @@ def check_lists():
     rows = [e for e in els if e["id"].startswith("room-")]
     expect(bool(rail), "the server rail has tiles")
     expect(all(e["frame"][0] + e["frame"][2] <= W for e in rail), "every server tile is inside the screen")
+    rooms = next((e for e in rail if e["id"] == "server-Rooms"), None)
+    expect(rooms is None or all(rooms["frame"][1] >= e["frame"][1] for e in rail), "Rooms is the lowest tile of the rail, as on Android (the core's order, first lowest)")
     expect(bool(rows) and min(e["frame"][0] for e in rows) <= 20, "channel rows start at the 16 pt gutter (Android)")
 
 
@@ -112,6 +114,16 @@ def check_settings():
     if rows:
         print("topmost row:   ", fmt(rows[0]))
         print("bottommost row:", fmt(rows[-1]))
+
+
+def pick_theme(key):
+    sign_in()
+    show_dms()
+    tap("account-menu")
+    tap("settings-group-appearance")
+    tap("theme-" + key)
+    time.sleep(2)
+    print("picked", key)
 
 
 def main():
@@ -131,6 +143,8 @@ def main():
         check_lists()
     elif name == "settings":
         check_settings()
+    elif name.startswith("theme-"):
+        pick_theme(name[6:])  # theme-dark | theme-midnight | theme-light: the Appearance page, then `ios-sim.sh relaunch` and a shot show it kept
     else:
         sys.exit(f"unknown check {name}: frames | lists | settings | signin")
     sys.exit(1 if fails else 0)

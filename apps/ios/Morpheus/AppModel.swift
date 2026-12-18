@@ -17,7 +17,8 @@ final class AppModel {
     /// Created off the main thread in `start()` (it touches the disk); every screen that uses it is behind the launching phase.
     let nav = Navigator()
     private(set) var morpheus: Morpheus!
-    private(set) var dark = false
+    /// Whether the look in use is a light one (Light): it picks the system's own chrome (keyboard, alerts, status bar), never the system's setting.
+    var themeIsLight = false
     /// A look picked on the Appearance page: kept across launches, so the system's light or dark does not write over it.
     var themeChosen = UserDefaults.standard.bool(forKey: "theme-chosen") {
         didSet { UserDefaults.standard.set(themeChosen, forKey: "theme-chosen") }
@@ -103,20 +104,13 @@ final class AppModel {
         phase = .signedOut
     }
 
-    /// Light or dark follows the system; the palette is the core's.
-    func follow(dark: Bool) {
-        self.dark = dark
-        applyTheme()
-    }
-
-    /// The saved look (the core keeps it, as Android reads `appearance()` at startup) when one was picked; the system's light or dark only until then.
+    /// The look the core keeps, as Android reads `appearance()` at startup: Dark until a theme is picked (the core's default), whatever the
+    /// system's light or dark is (sign-in, the launch screen and onboarding included).
     private func applyTheme() {
         guard let morpheus else { return }
-        if themeChosen {
-            theme = Theme(morpheus.appearance().palette)
-        } else if let look = try? morpheus.setTheme(key: dark ? "dark" : "light") {
-            theme = Theme(look.palette)
-        }
+        let look = morpheus.appearance()
+        theme = Theme(look.palette)
+        themeIsLight = look.palette.isLight
     }
 
     func signedIn(_: Account) {
@@ -196,7 +190,7 @@ extension AppModel {
     /// A theme picked on the Appearance page: it stays, whatever the system's light or dark does after.
     func choose(theme key: String) {
         themeChosen = true
-        if let look = try? morpheus.setTheme(key: key) { theme = Theme(look.palette) }
+        if let look = try? morpheus.setTheme(key: key) { theme = Theme(look.palette); themeIsLight = look.palette.isLight }
     }
 }
 

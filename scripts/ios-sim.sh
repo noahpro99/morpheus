@@ -3,6 +3,7 @@
 #   scripts/ios-sim.sh up                 boot the iPhone simulator (a minute or two; no-op when it runs)
 #   scripts/ios-sim.sh run                build (scripts/ios-xtool.sh sim), install, launch against the dev homeserver on :8008, signed out
 #   scripts/ios-sim.sh launch             launch the installed app again (-reset: a fresh sign-in)
+#   scripts/ios-sim.sh relaunch           restart it with its data kept (a picked theme, a signed-in session)
 #   scripts/ios-sim.sh shot NAME          screenshot to $IOS_SIM_SHOTS/NAME.png (default ~/morpheus-agent-scratch/simbox/shots)
 #   scripts/ios-sim.sh check NAME         the driver scripts/ios-sim-check.py (frames | lists | settings | signin)
 #   scripts/ios-sim.sh tree               the accessibility tree as text
@@ -45,6 +46,12 @@ launch)
     phone terminate "$bundle" >/dev/null 2>&1 || true
     phone launch --env MORPHEUS_HOMESERVER=http://localhost:8008 --env MORPHEUS_FILE_SESSION_STORE=1 --env MORPHEUS_SKIP_ONBOARDING=1 "$bundle" -reset
     ;;
+relaunch)
+    # The app again with its data kept (no -reset): what a restart shows.
+    up
+    phone terminate "$bundle" >/dev/null 2>&1 || true
+    phone launch --env MORPHEUS_HOMESERVER=http://localhost:8008 --env MORPHEUS_FILE_SESSION_STORE=1 --env MORPHEUS_SKIP_ONBOARDING=1 "$bundle"
+    ;;
 shot)
     [ -n "${2:-}" ] || { echo "usage: $0 shot NAME" >&2; exit 2; }
     mkdir -p "$shots"
@@ -54,5 +61,5 @@ shot)
     ;;
 check) shift; exec python3 "$repo/scripts/ios-sim-check.py" -d "$dev" "${1:-frames}" ;;
 tree) simbox native snapshot "$dev" --text ;;
-*) echo "usage: $0 up|run|launch|shot NAME|check NAME|tree|stop" >&2; exit 2 ;;
+*) echo "usage: $0 up|run|launch|relaunch|shot NAME|check NAME|tree|stop" >&2; exit 2 ;;
 esac

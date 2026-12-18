@@ -8,6 +8,8 @@
     <string>Morpheus</string>
     <key>UILaunchScreen</key>
     <dict/>
+    <key>UIUserInterfaceStyle</key>
+    <string>Dark</string>
     <key>UIDeviceFamily</key>
     <array>
         <integer>1</integer>

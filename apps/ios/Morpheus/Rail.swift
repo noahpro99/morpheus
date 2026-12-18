@@ -13,21 +13,19 @@ struct Rail: View {
     static let width: CGFloat = 80
     static let icon: CGFloat = 48
 
-    /// The rail's entries (servers, and folders of servers) in the account's order, then what is not a server (favourites, networks).
+    /// The rail's entries as Android's `railEntries` (RailFolders.kt) makes them: the core's scopes in order (the first is the lowest, so the
+    /// Rooms, favourites and networks sit where the core puts them), a folder standing at its first server, a server no row names plain.
     private var entries: [Entry] {
         let scopes = model.railScopes
-        var used = Set<String>()
+        var folderOf: [String: RailRowItem] = [:]
+        for row in rows where row.folderId != nil { for space in row.spaces { folderOf["space:\(space)"] = row } }
         var out: [Entry] = []
-        for row in rows {
-            let found = row.spaces.compactMap { id in scopes.first { $0.key == "space:\(id)" } }
-            found.forEach { used.insert($0.key) }
-            if let folder = row.folderId {
-                if !found.isEmpty { out.append(.folder(id: folder, name: row.name, scopes: found)) }
-            } else if let scope = found.first {
-                out.append(.server(scope))
-            }
+        var done = Set<String>()
+        for scope in scopes {
+            guard scope.kind == .server, let folder = folderOf[scope.key], let id = folder.folderId else { out.append(.server(scope)); continue }
+            if !done.insert(id).inserted { continue }
+            out.append(.folder(id: id, name: folder.name, scopes: scopes.filter { folderOf[$0.key]?.folderId == id }))
         }
-        for scope in scopes where !used.contains(scope.key) { out.append(.server(scope)) }
         return out
     }
 
