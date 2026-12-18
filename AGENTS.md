@@ -88,7 +88,7 @@
 ### iOS (SwiftUI / Swift / Rust Core)
 - **Before every iOS push run `just ios-check`**: the HIG source rules (`apps/ios/rules/ios_rules.rs`), SwiftLint `--strict` and the xtool build (the real Swift compile). CI's iOS lint job fails on the first two, which the build alone does not catch.
 - iOS uses native components and animations (SwiftUI, SF Symbols, Liquid Glass), but **Android's layout, behaviour, surface type and tuned spacing**: a bottom sheet on iOS exactly when it is one on Android, a full page exactly when it is a full page there. Read the Kotlin; do not work from memory.
-- **Before every iOS UI push also run the simulator check** (`just ios-sim`, then `just ios-sim-check lists|settings` and `just ios-sim-shot <name>` for the screens you changed, looking at the PNG; docs/IOS.md "iOS simulator on this PC"). Take shots only at rest (a page mid-slide is not the layout). It is minutes, where a macOS CI run is about an hour.
+- **Before every iOS UI push also run the simulator check** (`just ios-sim`, then `just ios-sim-check lists|settings` and `just ios-sim-shot <name>` for the screens you changed, looking at the PNG; docs/IOS.md "iOS simulator on this PC"). Take shots only at rest (a page mid-slide is not the layout). A push that touches RoomView or the composer also needs `just ios-sim-check chat` (the four chips equal in width, edge to edge of the composer pill, 8 pt apart); one that touches the list rows or list bar needs `just ios-sim-check dms` and `lists` (the highlighted row as wide as the list bar pill). It is minutes, where a macOS CI run is about an hour.
 - Do not install on the device (`just ios-xtool`); the user does.
 
 ## 5. Machine Resources

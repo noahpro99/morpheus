@@ -1087,9 +1087,9 @@ extension RoomView {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: Self.symbol(item.icon)).font(.body).accessibilityHidden(true)
-                Text(item.label).font(.subheadline.weight(.medium)).lineLimit(1)
+                Text(item.label).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Capsule())
         }
@@ -1129,7 +1129,7 @@ struct EqualChips: Layout {
         guard count > 0 else { return [] }
         let natural = subviews.map { $0.sizeThatFits(.unspecified).width }
         let share = ((available - gap * (count - 1)) / count).rounded(.down)
-        if (natural.max() ?? 0) <= share {
+        if (natural.max() ?? 0) * 0.8 <= share {  // (a label may scale down to 80%, `minimumScaleFactor` on the chip, before the chips give up their equal width)
             let extra = Int(available - gap * (count - 1) - share * count)
             return natural.indices.map { share + ($0 < extra ? 1 : 0) }
         }

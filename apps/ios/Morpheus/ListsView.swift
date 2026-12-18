@@ -434,9 +434,9 @@ struct RoomRow: View {
             .buttonStyle(.plain)
             .background {
                 if selected {
-                    // The room you are in: an inset rounded capsule of Liquid Glass tinted lightly with the accent, the text readable on top.
+                    // The room you are in: a rounded capsule of Liquid Glass tinted lightly with the accent, the text readable on top. Exactly as wide as the row (the list bar pill under it on the DMs, #982; between the screen edge and the rail on Servers).
                     Color.clear.glass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: model.theme.accent.opacity(0.2))
-                        .padding(.horizontal, -6).padding(.vertical, 2)
+                        .padding(.vertical, 2)
                 }
             }
             .overlay(alignment: .trailing) {

@@ -2,7 +2,7 @@
 """Local UI checks of the iOS app in the Simbox simulator (docs/IOS.md, "iOS simulator on this PC").
 A small driver over `simbox native` (accessibility snapshot as JSON, tap, type, swipe): it signs in against the dev homeserver and opens
 the screen a check names, then prints the frames (in points, a 402x874 iPhone) of what it found and exits 1 when an expectation fails.
-Usage: ios-sim-check.py [-d DEVICE] NAME      NAME: frames | lists | settings | signin | theme-light
+Usage: ios-sim-check.py [-d DEVICE] NAME      NAME: frames | lists | settings | signin | chat | dms | theme-light
   frames    every element of the screen as it is: id, role, frame
   lists     sign in, the servers page: the server rail and the first channel row
   settings  sign in, DMs, your picture: the first and the last Settings row
@@ -76,7 +76,16 @@ def sign_in():
     time.sleep(2)  # the lists page settles (a screenshot or a frame taken while it slides in is not the resting layout)
 
 
+def show_servers():
+    if find("account-menu"):  # (on the DMs: swipe to the servers page)
+        swipe_pt(360, 450, 40, 450)
+        time.sleep(1)
+    wait("server-menu", 60)
+
+
 def show_dms():
+    if find("account-menu"):
+        return
     wait("server-menu", 60)
     swipe_pt(40, 450, 360, 450)  # the servers page, swiped right: the direct messages
     wait("account-menu", 20)
@@ -98,6 +107,8 @@ def expect(ok, what):
 
 def check_lists():
     sign_in()
+    show_servers()
+    time.sleep(1)
     els = tree()
     for e in els:
         print(fmt(e))
@@ -107,6 +118,10 @@ def check_lists():
     expect(all(e["frame"][0] + e["frame"][2] <= W for e in rail), "every server tile is inside the screen")
     rooms = next((e for e in rail if e["id"] == "server-Rooms"), None)
     expect(rooms is None or all(rooms["frame"][1] >= e["frame"][1] for e in rail), "Rooms is the lowest tile of the rail, as on Android (the core's order, first lowest)")
+    chosen = [e for e in rows if e.get("selected")]
+    if rail and chosen:
+        edge = min(e["frame"][0] for e in rail)
+        expect(all(abs(e["frame"][0] - 12) <= 0.5 and abs(e["frame"][0] + e["frame"][2] - (edge - 12)) <= 0.5 for e in chosen), f"the highlighted row spans the screen's 12 pt edge to 12 pt before the rail ({edge}): {[e['frame'] for e in chosen]}")
     expect(bool(rows) and min(e["frame"][0] for e in rows) <= 20, "channel rows start at the 16 pt gutter (Android)")
 
 
@@ -135,6 +150,56 @@ def pick_theme(key):
     print("picked", key)
 
 
+def open_general():
+    sign_in()
+    show_servers()
+    tap("server-Rooms")
+    time.sleep(1.5)
+    tap("room-general")
+    wait("room-info-button", 30)
+    time.sleep(2)
+
+
+def check_chat():
+    open_general()
+    els = {e["id"]: e for e in tree()}
+    for i in ("composer", "call-button", "search-button", "pinned-button", "room-info-button", "chat-actions"):
+        if i in els:
+            print(fmt(els[i]))
+    chips = [els[i] for i in ("call-button", "search-button", "pinned-button", "room-info-button") if i in els]
+    expect(len(chips) == 4, "the four chips are there")
+    if len(chips) == 4:
+        widths = [c["frame"][2] for c in chips]
+        expect(max(widths) - min(widths) <= 1.0, f"the chips are equal in width ({widths})")
+        gaps = [chips[i + 1]["frame"][0] - (chips[i]["frame"][0] + chips[i]["frame"][2]) for i in range(3)]
+        expect(all(abs(g - 8) <= 0.5 for g in gaps), f"the gaps are 8 pt ({gaps})")
+        # The pill has no accessibility element of its own (the glass is a background): its edges are its buttons' plus the 4 pt end-cap inset.
+        field = next((e for e in tree() if e["id"] in ("composer", "timeline") and e.get("role") == "textfield"), None)
+        row = [e for e in tree() if field and e.get("role") == "button" and abs(e["frame"][1] + e["frame"][3] / 2 - (field["frame"][1] + field["frame"][3] / 2)) < 12 and e["frame"][3] == 48]
+        pill = {"frame": [min(e["frame"][0] for e in row) - 4, 0, max(e["frame"][0] + e["frame"][2] for e in row) + 4 - (min(e["frame"][0] for e in row) - 4), 0]} if row else None
+        if pill:
+            left, right = pill["frame"][0], pill["frame"][0] + pill["frame"][2]
+            expect(abs(chips[0]["frame"][0] - left) <= 0.5, f"the first chip starts at the composer pill's left edge ({chips[0]['frame'][0]} and {left})")
+            expect(abs(chips[3]["frame"][0] + chips[3]["frame"][2] - right) <= 0.5, "the last chip ends at the composer pill's right edge")
+
+
+def check_dms():
+    sign_in()
+    show_dms()
+    time.sleep(1)
+    els = tree()
+    for e in els:
+        if e["id"].startswith("room-") or e["id"] in ("search", "bell", "account-menu"):
+            print(fmt(e))
+    bar = [e for e in els if e["id"] in ("search", "bell", "account-menu")]
+    expect(bool(bar), "the list bar is there")
+    selected = [e for e in els if e["id"].startswith("room-") and e.get("selected")]
+    pill = (min(e["frame"][0] for e in bar), max(e["frame"][0] + e["frame"][2] for e in bar) + 4) if bar else None  # (the picture has 4 pt of the pill after it)
+    expect(bool(selected), "a row is highlighted (the DM a swipe reopens)")
+    for e in selected:
+        expect(abs(e["frame"][0] - pill[0]) <= 0.5 and abs(e["frame"][0] + e["frame"][2] - pill[1]) <= 0.5, f"the highlight's edges ({e['frame'][0]}, {e['frame'][0] + e['frame'][2]}) are the list bar pill's {pill}")
+
+
 def main():
     global DEV
     a = sys.argv[1:]
@@ -150,6 +215,10 @@ def main():
         expect(find("sign-in-submit") is not None, "the sign-in screen is up")
     elif name == "lists":
         check_lists()
+    elif name == "dms":
+        check_dms()
+    elif name == "chat":
+        check_chat()
     elif name == "settings":
         check_settings()
     elif name.startswith("page-"):
