@@ -55,6 +55,15 @@ def type_into(ident, text):
     sb("type", DEV, text, "--into", f"id:{ident}", "--clear")
 
 
+def dismiss_save_password():
+    """The system's "Save Password?" sheet comes a moment after a sign-in and covers the app."""
+    for _ in range(4):
+        if "Not Now" in sb("snapshot", DEV, "--text", check=False):
+            sb("tap", DEV, "button:Not Now", check=False)
+            return
+        time.sleep(1)
+
+
 def sign_in():
     if find("sign-in-homeserver"):
         type_into("sign-in-homeserver", "http://localhost:8008")
@@ -63,7 +72,7 @@ def sign_in():
         type_into("sign-in-password", "alice-password")
         tap("sign-in-submit")
     wait("search", 90)
-    sb("tap", DEV, "button:Not Now", check=False)  # the system's "Save Password?" sheet, when it came
+    dismiss_save_password()
     time.sleep(2)  # the lists page settles (a screenshot or a frame taken while it slides in is not the resting layout)
 
 
@@ -150,4 +159,5 @@ def main():
     sys.exit(1 if fails else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

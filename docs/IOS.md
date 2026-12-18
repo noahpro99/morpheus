@@ -143,3 +143,16 @@ shifted): wait, or read the frames (the tree is the resting layout).
   The app ignores `MORPHEUS_HOMESERVER` outside the XCUITests, so the checks type the homeserver into the sign-in field.
 - iOS asks "Save Password?" after a sign-in: the checks tap "Not Now".
 - The simulator is x86Sim's translation, not Apple's: timing, GPU effects and some system services differ. CI's XCUITests stay the gate.
+
+### Parity check (#972): `just parity`
+
+Side-by-side Android/iOS screenshots of named scenarios (signin, servers, dms, switcher, settings-home and five Settings pages), each reached the
+way a person does, from alice on the dev homeserver, in the Dark default. `just parity` runs the Android half on the lane runner
+(`morpheus-e2e` `tests/android_parity.rs`, `--lane android-any`; it writes `<scenario>-android.png/.json`), the iOS half in the simulator
+(`scripts/parity.py`, the same names) and builds `~/morpheus-agent-scratch/parity/<date>/report.html`. `just parity ios` runs only the iOS half
+(`android`, `report` likewise). Then an agent goes through each pair for **structure** (item order, page or sheet, missing or extra elements,
+alignment lines, tuned spacing, the rail order) and files one issue per mismatch; iOS components are meant to look iOS (icon tiles, glass),
+only layout, behaviour and tuned spacing are compared. Run it after each iOS batch, before a build goes to the iPad.
+
+Known limits: the Android half on envy has its own Synapse seed, so room names differ from this PC's (the structure does not); bottom-first
+Settings pages show only their bottom on both, so a page's top needs a scrolled capture (to add); element frames are Android px, iOS points.

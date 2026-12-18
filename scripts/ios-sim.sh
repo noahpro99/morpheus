@@ -61,5 +61,6 @@ shot)
     ;;
 check) shift; exec python3 "$repo/scripts/ios-sim-check.py" -d "$dev" "${1:-frames}" ;;
 tree) simbox native snapshot "$dev" --text ;;
-*) echo "usage: $0 up|run|launch|relaunch|shot NAME|check NAME|tree|stop" >&2; exit 2 ;;
+parity) shift; exec python3 "$repo/scripts/parity.py" "$@" ;;
+*) echo "usage: $0 up|run|launch|relaunch|parity|shot NAME|check NAME|tree|stop" >&2; exit 2 ;;
 esac

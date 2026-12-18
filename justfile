@@ -331,3 +331,8 @@ ios-sim-shot name:
 # A named UI check in the simulator: frames | lists | settings | signin (scripts/ios-sim-check.py)
 ios-sim-check name="frames":
     scripts/ios-sim.sh check {{name}}
+
+# Android/iOS parity by screenshots (#972): every scenario on the Android lane and in the iOS simulator, one side-by-side report in
+# ~/morpheus-agent-scratch/parity/<date>/report.html (then reviewed for structure, docs/IOS.md "Parity check"). `just parity ios` runs half.
+parity half="all":
+    scripts/ios-sim.sh parity {{half}} ~/morpheus-agent-scratch/parity/$(date +%F)
