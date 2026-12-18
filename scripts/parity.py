@@ -9,8 +9,9 @@ import html, importlib.util, json, os, subprocess, sys, time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCENARIOS = ["signin", "servers", "dms", "switcher", "settings-home", "settings-appearance", "settings-voicevideo",
-             "settings-notifications", "settings-security", "settings-help"]
+SCENARIOS = ["signin", "servers", "dms", "switcher", "inbox", "room-menu", "server-menu", "room-general", "room-info", "room-search", "room-pins",
+             "message-sheet", "settings-home", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
+             "settings-help"]
 SETTINGS = ["appearance", "voicevideo", "notifications", "security", "help"]
 
 
@@ -36,7 +37,20 @@ def ios(out):
 
     def back():
         sim.swipe_pt(100, 400, 380, 400)  # the swipe a person goes back with (from the middle of the screen)
-        time.sleep(1)
+        time.sleep(1.2)
+
+    def fresh():
+        """The app again with its session: the lists, nothing open (what a scenario starts from)."""
+        subprocess.run([str(HERE / "ios-sim.sh"), "relaunch"], check=True, capture_output=True)
+        sim.wait("server-menu", 90)
+        time.sleep(2)
+        sim.dismiss_save_password()
+
+    def long_press(ident):
+        e = sim.wait(ident)
+        x, y, w, h = e["frame"]
+        sim.swipe_pt(x + w / 2, y + h / 2, x + w / 2, y + h / 2, 900)
+        time.sleep(1.2)
 
     subprocess.run([str(HERE / "ios-sim.sh"), "launch"], check=True, capture_output=True)
     time.sleep(6)
@@ -48,10 +62,42 @@ def ios(out):
     sim.tap("search")  # (the DMs' search bar)
     time.sleep(1.5)
     capture("switcher")
-    # (the palette is left by restarting the app: it keeps its session)
-    subprocess.run([str(HERE / "ios-sim.sh"), "relaunch"], check=True, capture_output=True)
-    sim.wait("server-menu", 90)
+    fresh()
+    sim.tap("bell")
+    time.sleep(1.5)
+    capture("inbox")
+    fresh()
+    sim.tap("server-Rooms")
+    time.sleep(1.5)
+    long_press("room-general")
+    capture("room-menu")
+    fresh()
+    sim.tap("server-Projects")
+    time.sleep(1.5)
+    sim.tap("server-menu")  # (the server's own picture in the list bar: its menu; Android opens it by a long press on the rail tile)
+    time.sleep(1.5)
+    capture("server-menu")
+    # #general: the timeline with its composer, Room Info, Search, Pins, a message's sheet.
+    fresh()
+    sim.tap("server-Rooms")
+    time.sleep(1.5)
+    sim.tap("room-general")
+    sim.wait("room-info-button", 30)
     time.sleep(2)
+    capture("room-general")
+    for button, name in [("room-info-button", "room-info"), ("search-button", "room-search"), ("pinned-button", "room-pins")]:
+        sim.tap(button)
+        time.sleep(1.5)
+        capture(name)
+        back()
+        sim.wait("room-info-button", 20)
+    msg = next((e for e in sim.tree() if e["id"] == "message" and e["frame"][1] > 200), None)
+    if msg:
+        x, y, w, h = msg["frame"]
+        sim.swipe_pt(x + w / 2, y + h / 2, x + w / 2, y + h / 2, 900)
+        time.sleep(1.2)
+        capture("message-sheet")
+    fresh()
     sim.show_dms()
     sim.tap("account-menu")
     sim.wait("profile-row", 20)
@@ -83,10 +129,10 @@ def report(folder):
 
 
 def android(folder):
-    """The Android half through the lane runner (builds on envy or here, then the first free emulator), then its files fetched to `folder`."""
+    """The Android half through the lane runner (this PC's emulator lane, whose Synapse (:8008) the simulator uses too: one seed for both halves), then its files fetched to `folder`."""
     folder.mkdir(parents=True, exist_ok=True)
     root = Path.home() / "repos" / "morpheus-work"
-    subprocess.run([str(Path.home() / "morpheus-agent-scratch" / "local-run.sh"), "--repo", str(root), "--lane", "android-any", "--e2e", "android_parity"], check=True)
+    subprocess.run([str(Path.home() / "morpheus-agent-scratch" / "local-run.sh"), "--repo", str(root), "--lane", "android", "--e2e", "android_parity"], check=True)
     local = Path.home() / "repos" / "morpheus-e2e-work" / "target" / "parity"
     remote = "envy-15:repos/jobs/morpheus-work/morpheus-e2e/target/parity/"
     # (the lane that ran it left the files there: on envy or here, the newer)
