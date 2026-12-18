@@ -93,14 +93,26 @@ chmod +x "$box/toolset-bin/ld64.lld"
 # (CC/CXX: the shell's stdenv sets gcc, which SwiftBuild would use for the C target; the clang beside swiftc knows its flags.)
 # (LD: the nix shell exports LD=ld, which SwiftBuild takes for the link tool: it ran the host's GNU ld as if it were swiftc, so a build with no cache failed at its Ld step; unset, it links with the SDK's swiftc and the toolset's ld64.lld.)
 sandboxed() { local s; s=$(dirname "$(command -v swiftc)"); env -u LD -u LDPLUSPLUS CC=$s/clang CXX=$s/clang++ bwrap --dev-bind / / --ro-bind "$box/usr-bin" /usr/bin --ro-bind "$box/toolset-bin" "$sdk/toolset/bin" -- "$@"; }
+# SwiftBuild has no libclang here, so a compile error lands only in serialized .dia files (#988). When the build fails, print the
+# error and warning lines of every .dia newer than the build's start (file:line:col and the message are plain strings in them).
+stamp=$(mktemp)
+trap 'rm -f "$stamp"' EXIT
+swift_diags() {
+    echo "--- Swift diagnostics (from the .dia files of this build) ---" >&2
+    find . -name '*.dia' -newer "$stamp" -print0 2>/dev/null | xargs -0 -r strings -n 6 |
+        grep -E '(\.swift|error|warning|cannot|expected|missing|ambiguous|extra argument|no member|not a member)' |
+        grep -vE '^(\$|_|/nix/)' | awk '!seen[$0]++' | head -200 >&2 || true
+    echo "--- end of Swift diagnostics ---" >&2
+}
+build_failed() { swift_diags; exit 1; }
 case "$mode" in
 build)
     # Builds (SwiftPM, the link) without a device: what to run to see it compiles.
-    sandboxed nice -n 19 xtool dev build ${IOS_XTOOL_BUILD_ARGS:-}
+    sandboxed nice -n 19 xtool dev build ${IOS_XTOOL_BUILD_ARGS:-} || build_failed
     ;;
 sim)
     # The simulator: no signing (the Simbox simulator takes an unsigned .app); build/xtool-sim holds the Rust library.
-    sandboxed nice -n 19 xtool dev build --triple arm64-apple-ios-simulator ${IOS_XTOOL_BUILD_ARGS:-}
+    sandboxed nice -n 19 xtool dev build --triple arm64-apple-ios-simulator ${IOS_XTOOL_BUILD_ARGS:-} || build_failed
     ;;
 install)
     # Signs in with the Apple ID of `xtool setup` and installs on the plugged-in device (USB, unlocked, trusted, Developer Mode on).
