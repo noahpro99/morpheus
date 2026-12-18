@@ -34,6 +34,23 @@ final class SettingsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.buttons["colour-apply"].exists, "Apply at the sheet's foot")
     }
 
+    func testChosenThemeSurvivesARestart() throws {
+        openYou()
+        app.buttons["settings-Appearance"].tap()
+        let midnight = app.buttons["theme-midnight"]
+        XCTAssertTrue(midnight.waitForExistence(timeout: 20), "the Midnight tile")
+        midnight.tap()
+        app.terminate()
+        app.launchArguments = app.launchArguments.filter { $0 != "-reset" }
+        app.launch()
+        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 60), "signed in again")
+        showDirectMessages()
+        app.buttons["account-menu"].tap()
+        app.buttons["settings-Appearance"].tap()
+        XCTAssertTrue(app.buttons["theme-midnight"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "Midnight is still the look after a restart")
+    }
+
     func testSecurityPageShowsTheDeviceStatus() throws {
         openYou()
         app.buttons["settings-Security"].tap()

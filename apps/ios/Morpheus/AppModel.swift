@@ -18,7 +18,12 @@ final class AppModel {
     let nav = Navigator()
     private(set) var morpheus: Morpheus!
     private(set) var dark = false
-    var themeChosen = false
+    /// A look picked on the Appearance page: kept across launches, so the system's light or dark does not write over it.
+    var themeChosen = UserDefaults.standard.bool(forKey: "theme-chosen") {
+        didSet { UserDefaults.standard.set(themeChosen, forKey: "theme-chosen") }
+    }
+    /// The room opened last: its row is drawn selected on the lists (Android's "Last opened").
+    var lastOpenedRoom: String?
     /// Signing in another account beside this one (the sign-in screen over the lists).
     var addingAccount = false
     let defaultHomeserver: String
@@ -93,9 +98,12 @@ final class AppModel {
         applyTheme()
     }
 
+    /// The saved look (the core keeps it, as Android reads `appearance()` at startup) when one was picked; the system's light or dark only until then.
     private func applyTheme() {
-        guard let morpheus, !themeChosen else { return }
-        if let look = try? morpheus.setTheme(key: dark ? "dark" : "light") {
+        guard let morpheus else { return }
+        if themeChosen {
+            theme = Theme(morpheus.appearance().palette)
+        } else if let look = try? morpheus.setTheme(key: dark ? "dark" : "light") {
             theme = Theme(look.palette)
         }
     }
@@ -271,6 +279,7 @@ extension AppModel {
         let scopes = sidebar?.scopes ?? []
         guard let scope = scopes.first(where: { $0.sections.contains { $0.rooms.contains { $0.id == id } } }),
               let room = scope.sections.flatMap(\.rooms).first(where: { $0.id == id }) else { return }
+        lastOpenedRoom = id
         lastChats = lastChatsOpened(kept: lastChats, room: id, isDm: room.isDm, server: scope.kind == .server ? scope.key : nil)
     }
 }
