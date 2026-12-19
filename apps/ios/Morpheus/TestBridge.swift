@@ -1,0 +1,145 @@
+import SwiftUI
+
+/// Marks a view as something the e2e suite samples frame by frame (`msg-body`, `msg-sender`, Android's names). In a release build it is `self`.
+extension View {
+    func testProbe(_ tag: String, _ text: String) -> some View {
+        #if DEBUG
+        modifier(TestProbe(tag: tag, text: text))
+        #else
+        self
+        #endif
+    }
+}
+
+#if DEBUG
+import Network
+import QuartzCore
+
+// The iOS half of the e2e suite's debug bridge (#971): a loopback socket in DEBUG builds only (the simulator shares the host's loopback), JSON lines
+// as Android's TestBridge. It answers what the accessibility tree cannot: where each marked view is on every display frame (`sample_start` /
+// `sample_stop`, which the driver turns into Android's `sample_all`), and `older_delay`. A release build has none of this: the whole file is #if DEBUG,
+// and scripts/check-ipa.sh asserts that the marker string below is not in the .ipa.
+
+/// One marked view's last place on the screen.
+struct ProbeFrame {
+    var tag: String
+    var text: String
+    var rect: CGRect
+}
+
+struct TestProbe: ViewModifier {
+    let tag: String
+    let text: String
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { rect in
+                MainActor.assumeIsolated { MorpheusTestBridge.shared.place(id, ProbeFrame(tag: tag, text: text, rect: rect)) }
+            }
+            .onDisappear { MainActor.assumeIsolated { MorpheusTestBridge.shared.remove(id) } }
+    }
+}
+
+private final class FrameTicker: NSObject {
+    var onTick: () -> Void = {}
+    @objc func tick() { onTick() }
+}
+
+@MainActor
+final class MorpheusTestBridge {
+    static let shared = MorpheusTestBridge()
+    static let marker = "MorpheusTestBridge"
+    static let port: UInt16 = 47101
+    /// How long each page of older messages is held back before it is asked for (the `older_delay` op), in ms.
+    nonisolated(unsafe) static var olderDelayMs: UInt64 = 0
+
+    private var probes: [UUID: ProbeFrame] = [:]
+    private var listener: NWListener?
+    private var link: CADisplayLink?
+    private let ticker = FrameTicker()
+    private var frames: [[Any]] = []
+    private var only: Set<String>?
+
+    func place(_ id: UUID, _ frame: ProbeFrame) { probes[id] = frame }
+    func remove(_ id: UUID) { probes[id] = nil }
+
+    func start() {
+        guard listener == nil, let port = NWEndpoint.Port(rawValue: Self.port), let made = try? NWListener(using: .tcp, on: port) else { return }
+        made.newConnectionHandler = { connection in
+            MainActor.assumeIsolated { MorpheusTestBridge.shared.accept(connection) }
+        }
+        made.start(queue: .main)
+        listener = made
+    }
+
+    private func accept(_ connection: NWConnection) {
+        connection.start(queue: .main)
+        receive(connection, pending: Data())
+    }
+
+    private func receive(_ connection: NWConnection, pending: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, finished, error in
+            MainActor.assumeIsolated {
+                var buffer = pending
+                if let data { buffer.append(data) }
+                while let newline = buffer.firstIndex(of: 10) {
+                    let line = buffer.subdata(in: buffer.startIndex ..< newline)
+                    buffer.removeSubrange(buffer.startIndex ... newline)
+                    MorpheusTestBridge.shared.handle(line, on: connection)
+                }
+                if finished || error != nil { connection.cancel() } else { MorpheusTestBridge.shared.receive(connection, pending: buffer) }
+            }
+        }
+    }
+
+    private func reply(_ connection: NWConnection, id: Any?, result: Any) {
+        let object: [String: Any] = ["id": id ?? NSNull(), "ok": true, "result": result]
+        guard var data = try? JSONSerialization.data(withJSONObject: object) else { return }
+        data.append(10)
+        connection.send(content: data, completion: .contentProcessed { _ in })
+    }
+
+    private func handle(_ line: Data, on connection: NWConnection) {
+        guard let request = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let op = request["op"] as? String else { return }
+        let id = request["id"]
+        switch op {
+        case "sample_start":
+            beginSampling(only: (request["only"] as? [String]).map(Set.init))
+            reply(connection, id: id, result: [String: Any]())
+        case "sample_stop":
+            reply(connection, id: id, result: endSampling())
+        case "older_delay":
+            Self.olderDelayMs = (request["ms"] as? NSNumber)?.uint64Value ?? 0
+            reply(connection, id: id, result: [String: Any]())
+        default:
+            reply(connection, id: id, result: ["error": "unknown op \(op)"])
+        }
+    }
+
+    private func beginSampling(only: Set<String>?) {
+        self.only = only
+        frames = []
+        ticker.onTick = { MainActor.assumeIsolated { MorpheusTestBridge.shared.sample() } }
+        let made = CADisplayLink(target: ticker, selector: #selector(FrameTicker.tick))
+        made.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120)
+        made.add(to: .main, forMode: .common)
+        link = made
+    }
+
+    private func endSampling() -> [[Any]] {
+        link?.invalidate()
+        link = nil
+        defer { frames = [] }
+        return frames
+    }
+
+    /// One display frame: [tag, text, "", x, y, width, height] for each marked view, as Android's `sample_all` lists its nodes.
+    private func sample() {
+        let nodes: [Any] = probes.values
+            .filter { only?.contains($0.tag) ?? true }
+            .map { [$0.tag, $0.text, "", $0.rect.minX, $0.rect.minY, $0.rect.width, $0.rect.height] as [Any] }
+        frames.append(nodes)
+    }
+}
+#endif

@@ -4,7 +4,12 @@ import SwiftUI
 struct MorpheusApp: App {
     @State private var model = AppModel()
 
-    init() { callSetCameraDriver(driver: CameraFeed.shared) }
+    init() {
+        callSetCameraDriver(driver: CameraFeed.shared)
+        #if DEBUG
+        MorpheusTestBridge.shared.start()
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {

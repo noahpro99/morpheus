@@ -440,6 +440,22 @@ struct RoomRow: View {
                         .padding(.vertical, 2)
                 }
             }
+            // The picture of a DM is an element of its own (Android's `dm-avatar-<name>`; VoiceOver reaches it). It opens the chat as the row does: a person's
+            // profile from the list (#992) needs a card for a user, which the chat's card (made from a message) is not.
+            .overlay(alignment: .leading) {
+                if room.isDm {
+                    Button {
+                        guard !model.nav.swiping else { return }
+                        Haptics.tap()
+                        openRoute(.room(id: room.id, name: room.name))
+                    } label: {
+                        Color.clear.frame(width: 40, height: 40).contentShape(Circle()).accessibilityHidden(true)
+                    }
+                    .accessibilityLabel(room.name)
+                    .accessibilityIdentifier("dm-avatar-\(room.name)")
+                    .padding(.leading, 4)
+                }
+            }
             .overlay(alignment: .trailing) {
                 if room.isVoice {
                     Button {

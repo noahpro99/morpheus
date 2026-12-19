@@ -24,5 +24,7 @@ od -An -tx1 -j4 -N4 "$app/Morpheus" | tr -d ' \n' | grep -q '0c000001' || fail "
 [ ! -e "$app/embedded.mobileprovision" ] || fail "it carries a provisioning profile: a release .ipa is unsigned"
 bin=$(strings "$app/Morpheus")
 grep -qi 'resume_sync' <<<"$bin" || fail "control failed: no resume_sync in the binary"
-if grep -qiE 'pause_sync|continue_sync' <<<"$bin"; then fail "it carries the test hooks (pause_sync/continue_sync)"; fi
+if grep -qiE 'pause_sync# The debug-only bridge (TestBridge.swift, #971) is #if DEBUG: its marker string, its sampler and its socket must not be in a release.
+if grep -qE "MorpheusTestBridge|sample_start|older_delay" <<<"$bin"; then fail "it carries the debug test bridge (MorpheusTestBridge)"; fi
+|continue_sync' <<<"$bin"; then fail "it carries the test hooks (pause_sync/continue_sync)"; fi
 echo "ok: $ipa is Morpheus $version, arm64, unsigned (no provisioning profile), no test hooks, $(du -h "$ipa" | cut -f1)"

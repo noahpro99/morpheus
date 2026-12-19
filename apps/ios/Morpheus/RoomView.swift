@@ -123,6 +123,9 @@ final class RoomModel {
         }
         loadingOlder = true
         Marks.mark("loadOlder started with \(rows.count) rows")
+        #if DEBUG
+        if MorpheusTestBridge.olderDelayMs > 0 { try? await Task.sleep(nanoseconds: MorpheusTestBridge.olderDelayMs * 1_000_000) } // (the e2e suite holds each older page back)
+        #endif
         if let reached = try? await timeline.loadOlder() { atStart = reached }
         loadingOlder = false
         Marks.mark("loadOlder done: at the start \(atStart), \(rows.count) rows now")
@@ -698,6 +701,8 @@ struct MessageView: View {
                             .accessibilityIdentifier("read-face-\(user)")
                     }
                 }
+                // (2 pt up: the row is padded 2 pt below its last line, and Android's faces end at the message's bottom edge, the reactions' too.)
+                .offset(y: -2)
                 .contentShape(Capsule())
                 .highPriorityGesture(TapGesture().onEnded { Haptics.tap(); seen = true }) // lint-ok: the faces are the control
                 .accessibilityElement(children: .contain)
@@ -716,6 +721,7 @@ struct MessageView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(message.senderName).font(.subheadline.bold()).foregroundStyle(model.theme.accent)
                     .accessibilityIdentifier("sender")
+                    .testProbe("msg-sender", message.senderName)
                 Text(model.morpheus.messageTime(timestampMs: message.timestampMs, nowMs: UInt64(Date().timeIntervalSince1970 * 1000))).font(.caption).foregroundStyle(model.theme.muted)
                     .accessibilityIdentifier("time")
             }
@@ -755,6 +761,7 @@ struct MessageView: View {
             let faint = isNotice || message.isEvent
             if !message.lines.isEmpty {
                 RichText(lines: message.lines, suffix: message.edited ? " (edited)" : "", sending: message.sending, faint: faint, italic: isEmote)
+                    .testProbe("msg-body", message.plainText)
             } else {
                 Text(shown)
                     .foregroundStyle(faint ? model.theme.muted : model.theme.text)
@@ -763,6 +770,7 @@ struct MessageView: View {
                 .opacity(message.sending ? 0.5 : 1)
                 .accessibilityValue(message.sending ? "sending" : "sent")
                 .accessibilityIdentifier("message")
+                .testProbe("msg-body", message.plainText)
             }
         }
     }
