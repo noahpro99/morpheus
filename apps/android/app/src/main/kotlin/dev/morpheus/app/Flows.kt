@@ -1,5 +1,6 @@
 package dev.morpheus.app
 
+import dev.morpheus.app.ui.t
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -87,5 +88,5 @@ fun Throwable.userSentence(): String = readableError(sentence())
 
 fun readableError(text: String): String =
     if ("://" in text || "/_matrix/" in text || text.contains("error sending request", ignoreCase = true)) {
-        dev.morpheus.app.ui.t("Could not reach the server. Check your connection and try again.")
+        t("Could not reach the server. Check your connection and try again.")
     } else text
