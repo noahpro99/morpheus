@@ -659,6 +659,7 @@ struct MessageView: View {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: CGFloat(screenTokens().avatar))
                         .pictureActions(tap: { actions.profile(message) }, longPress: { actions.memberMenu(message) })
                         .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("msg-avatar")
                 } else {
                     Color.clear.frame(width: CGFloat(screenTokens().avatar), height: 1)
                 }
@@ -676,6 +677,8 @@ struct MessageView: View {
         }
         .padding(.top, message.showHeader ? 10 : 0)
         .padding(.vertical, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("message-row") // (Android's row tag: the whole row, its parts stay their own elements)
         .background(message.mentionsMe ? model.theme.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         // Who has read up to here: a mark at the trailing end that takes no room, so a receipt arriving never moves a row.
         .overlay(alignment: .bottomTrailing) {
@@ -939,7 +942,7 @@ struct EmojiPanel: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
-                TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled()
+                TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("emoji-search")
             }
             .padding(.horizontal, 14).frame(minHeight: 44)
             .glassBackground(in: Capsule())
