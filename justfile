@@ -223,6 +223,15 @@ hs-mas-up:
 hs-mas-down:
     dev/homeserver/mas-up.sh down
 
+# Single sign-on end to end against the local MAS (#1009), never skipped quietly: brings MAS up, then the Android e2e (emulator lane: android_sso_mas,
+# fast and after 60 s on its page) and the iOS simulator checks (the real system sheet, fast and slow). Run it before a release that touches sign-in.
+sso-check:
+    dev/homeserver/mas-up.sh up
+    ~/morpheus-agent-scratch/local-run.sh --lane android --e2e android_sso_mas
+    just ios-sim
+    just ios-sim-check sso
+    just ios-sim-check sso-slow
+
 # The full QR sign-in e2e against the MAS homeserver (opt-in: ignored by the normal e2e runs): `just hs-mas-up` first
 e2e-mas: e2e-build
     user=qr$(date +%s) && dev/homeserver/mas-up.sh user $user && env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE MORPHEUS_E2E_HEADLESS=1 MORPHEUS_E2E_BIN=$PWD/target/debug/morpheus-desktop-e2e MORPHEUS_MAS_HOMESERVER=http://localhost:8018 MORPHEUS_MAS_USER=$user scripts/e2e-cargo.sh --test qr_login_mas -- --ignored --nocapture --test-threads=1

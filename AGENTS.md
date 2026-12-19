@@ -28,7 +28,7 @@
 - **What tests check**: behaviour, and the UI rules the app keeps (§4). Don't write a test that only checks one cosmetic detail; a purely cosmetic change needs no failing test.
 - **Targeted runs**: build only what you test (`-p <crate>`, one `--test` file, one platform) and run only the feature's tests (`just e2e <file> <name>`, `cargo test -p <crate> <name>`). The full suite runs only before a release.
 - E2E tests run against a shared, persistent seeded Synapse (`just hs-up hs-seed`), so they must be idempotent: normalise leftover state at the start. Never `hs-reset`.
-- **OAuth (MAS) homeserver, opt-in**: the full QR sign-in e2e (`qr_login_mas`, #760) needs Synapse delegating to the Matrix Authentication Service: `just hs-mas-up` (http://localhost:8018, alice/bob), `just e2e-mas`, `just hs-mas-down`. It is `#[ignore]`d, so normal runs never need it.
+- **OAuth (MAS) homeserver, opt-in**: the full QR sign-in e2e (`qr_login_mas`, #760) needs Synapse delegating to the Matrix Authentication Service: `just hs-mas-up` (http://localhost:8018, alice/bob), `just e2e-mas`, `just hs-mas-down`. It is `#[ignore]`d, so normal runs never need it. Single sign-on has its own check, never skipped quietly (#1009): `just sso-check` brings MAS up and runs the Android e2e `android_sso_mas` and the iOS simulator checks `sso` and `sso-slow`.
 
 ## 3. Platform Verification & Testing
 
