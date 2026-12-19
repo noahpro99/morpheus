@@ -658,6 +658,8 @@ struct MessageView: View {
                 if message.showHeader {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: CGFloat(screenTokens().avatar))
                         .pictureActions(tap: { actions.profile(message) }, longPress: { actions.memberMenu(message) })
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(message.senderName)
                         .accessibilityAddTraits(.isButton)
                         .accessibilityIdentifier("msg-avatar")
                 } else {
@@ -688,14 +690,17 @@ struct MessageView: View {
                         let member = actions.reader(user)
                         Avatar(name: member?.name ?? String(user.dropFirst()), media: member?.avatar, size: 16)
                             .overlay(Circle().strokeBorder(model.theme.surface, lineWidth: 1))
+                            // Each face is an element of its own, as on Android (VoiceOver reaches it; a tap lists who has read).
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Read by \(member?.name ?? String(user.dropFirst()))")
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { seen = true }
+                            .accessibilityIdentifier("read-face-\(user)")
                     }
                 }
                 .contentShape(Capsule())
                 .highPriorityGesture(TapGesture().onEnded { Haptics.tap(); seen = true }) // lint-ok: the faces are the control
-                .accessibilityAddTraits(.isButton)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Read by \(message.readBy.count)")
-                .accessibilityIdentifier("read-by")
+                .accessibilityElement(children: .contain)
             }
         }
         // A tap does nothing; a double tap starts a reply (as Android's message row does).
