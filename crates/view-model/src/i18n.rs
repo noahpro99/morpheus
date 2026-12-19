@@ -265,6 +265,9 @@ pub fn dynamic_keys() -> Vec<&'static str> {
         "Mute for me",
         "Unmute for me",
         "Search everything",
+        // The chips under the composer (screens.rs `chat_chips`, #963): the apps get them translated from the core.
+        "Info",
+        "Pins",
         "seconds",
         "minutes",
         "hours",
