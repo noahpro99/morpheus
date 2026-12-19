@@ -160,6 +160,14 @@ shifted): wait, or read the frames (the tree is the resting layout).
 - iOS asks "Save Password?" after a sign-in: the checks tap "Not Now".
 - The simulator is x86Sim's translation, not Apple's: timing, GPU effects and some system services differ. CI's XCUITests stay the gate.
 
+
+### What the simulator's tree reports (the shared e2e suite, #971)
+The e2e driver (`NativeIos` in morpheus-e2e) reads `simbox native snapshot --json`, which lists the app's **leaf** accessibility elements. What that means for an `accessibilityIdentifier`:
+- It shows on a leaf: a `Button`, a `Text`, a `TextField`, an image with a label, a row that is one combined element (`.accessibilityElement(children: .combine)`).
+- It does **not** show on a container (a `VStack`/`LazyVStack`, a `ScrollView`, an `.accessibilityElement(children: .contain)` wrapper): the e2e tags `timeline`, `rail`, `message-row`, `inbox` are such containers and the tree has no element for them (the driver stands in for them from their children). Put the identifier on the leaf the test taps or reads.
+- An alert's text fields and buttons (SwiftUI `.alert`) are reported without their identifiers; the driver finds them by role and words ("Recovery key", "Unlock"). A `TextField` inside a sheet (the emoji picker's search) was also reported without the identifier set on it.
+- A picture inside a row that is one combined element (the DM row's `Avatar`) has no element of its own.
+- A text field's value is its placeholder while it is empty (the composer says the room's name there, which is what the driver reports as `room-title`).
 ### Parity check (#972): `just parity`
 
 Side-by-side Android/iOS screenshots of named scenarios (signin, servers, dms, switcher, settings-home and five Settings pages), each reached the
