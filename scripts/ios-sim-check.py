@@ -238,6 +238,39 @@ def check_dms():
         expect(abs(e["frame"][0] - pill[0]) <= 0.5 and abs(e["frame"][0] + e["frame"][2] - pill[1]) <= 0.5, f"the highlight's edges ({e['frame'][0]}, {e['frame'][0] + e['frame'][2]}) are the list bar pill's {pill}")
 
 
+def check_sso(wait_s):
+    """#1009: the whole single sign-on against the local MAS (`just hs-mas-up`, alice-password): the sheet, MAS's own login page, the redirect back by
+    `morpheus://sso` and the lists. `wait_s` is how long the person looks at the MAS page before signing in (60 s: the slow path, where the old
+    loopback redirect found its token expired)."""
+    wait("sign-in-homeserver", 60)
+    type_into("sign-in-homeserver", "http://localhost:8018")
+    time.sleep(4)
+    tap("sign-in-sso")
+    time.sleep(3)
+    sb("tap", DEV, "button:Continue", check=False)  # the system's "Wants to Use localhost to Sign In"
+    end = time.time() + 60
+    page = lambda: sb("snapshot", DEV, "--text", check=False)
+    while time.time() < end and "form-1" not in page() and "complete-compat-sso" not in page():
+        time.sleep(2)
+    expect("form-1" in page() or "complete-compat-sso" in page(), "MAS's page is in the sheet")
+    time.sleep(wait_s)  # (the person looks at the page)
+    if "form-1" in page():  # (Safari keeps MAS's session between runs: then it goes straight to the consent page)
+        sb("type", DEV, "alice", "--into", "id:form-1", "--clear")
+        sb("tap", DEV, "id:form-3", check=False)
+        time.sleep(1)
+        sb("type", DEV, "alice-password")
+        sb("tap", DEV, "button:Continue", check=False)
+    end = time.time() + 90
+    while time.time() < end and not find("search"):
+        # (MAS may ask to allow the app on a second page of the sheet)
+        text = sb("snapshot", DEV, "--text", check=False)
+        if "SafariViewService" in text and "form-1" not in text:
+            sb("tap", DEV, "button:Continue", check=False)
+        time.sleep(3)
+    expect(find("search") is not None, "signed in after the redirect: the lists are up (waited %ds on the page)" % wait_s)
+    dismiss_save_password()
+
+
 def main():
     global DEV
     a = sys.argv[1:]
@@ -259,6 +292,19 @@ def main():
         check_chat()
     elif name == "settings":
         check_settings()
+    elif name in ("sso", "sso-slow"):
+        check_sso(60 if name == "sso-slow" else 0)
+    elif name == "sso-probe":
+        wait("sign-in-homeserver", 60)
+        type_into("sign-in-homeserver", "http://localhost:8018")
+        time.sleep(4)
+        tap("sign-in-sso")
+        time.sleep(3)
+        sb("tap", DEV, "button:Continue", check=False)
+        for n in range(2):
+            time.sleep(6)
+            print("--- t+%ds" % (6 * (n + 1)))
+            print(sb("snapshot", DEV, "--text", check=False)[:3500])
     elif name == "onboarding":
         check_onboarding()
     elif name.startswith("page-"):

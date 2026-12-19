@@ -92,7 +92,7 @@ final class AppModel {
             }
             signedIn(account)
         } catch {
-            self.error = "\(error)"
+            self.error = Self.sentence(error)
         }
         signingIn = false
     }
@@ -246,19 +246,8 @@ extension AppModel {
         signingIn = false
     }
 
-    /// Single sign-on: the provider's page opens in the browser, the core waits for it to come back.
-    func signInWithSso(homeserver: String) async {
-        signingIn = true
-        error = nil
-        do {
-            finishSignIn(try await morpheus.loginSso(homeserver: homeserver, opener: BrowserLauncher()))
-        } catch {
-            self.error = "\(error)"
-        }
-        signingIn = false
-    }
-
-    private func finishSignIn(_ account: Account) {
+    /// Signed in: leaves the add-account state and shows the app.
+    func finishSignIn(_ account: Account) {
         if addingAccount {
             sidebarTask?.cancel()
             sidebar = nil
