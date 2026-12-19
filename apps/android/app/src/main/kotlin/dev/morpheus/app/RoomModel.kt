@@ -171,7 +171,7 @@ class RoomModel(
                     }
                 })
             } catch (e: Exception) {
-                _error.value = e.sentence()
+                _error.value = e.userSentence()
                 opened.complete(null)
             }
         }
@@ -266,7 +266,8 @@ class RoomModel(
                 if (AppState.olderDelayMs > 0) kotlinx.coroutines.delay(AppState.olderDelayMs)
                 timeline?.loadOlder()
             } catch (e: Exception) {
-                _error.value = e.sentence()
+                // Older messages load by themselves as the person scrolls: a failure is logged, never drawn over the chat (#1005).
+                logBackground("load older", e)
             } finally {
                 _loadingOlder.value = false
             }
@@ -274,7 +275,7 @@ class RoomModel(
     }
 
     fun fail(message: String) {
-        _error.value = message
+        _error.value = readableError(message)
     }
 
     suspend fun suggest(draft: String): List<SuggestionItem> = try {
@@ -300,7 +301,7 @@ class RoomModel(
     // Kept so a room closed at once (open, back) still sends its receipt: the close waits for it (#595).
     private var reading: kotlinx.coroutines.Job? = null
     fun markRead() {
-        reading = scope.launch { try { opened.await()?.markRead() } catch (e: Exception) { _error.value = e.sentence() } }
+        reading = scope.launch { try { opened.await()?.markRead() } catch (e: Exception) { logBackground("mark read", e) } }
     }
 
     suspend fun search(query: String): List<uniffi.morpheus_ffi.HitItem> = try { timeline?.search(query).orEmpty() } catch (_: Exception) { emptyList() }
@@ -339,12 +340,12 @@ class RoomModel(
         val now = System.currentTimeMillis()
         if (now - lastTyping < 3_000) return
         lastTyping = now
-        launchSafely { timeline?.renewTyping() }
+        background("typing") { timeline?.renewTyping() }
     }
 
     fun stopTyping() {
         lastTyping = 0
-        launchSafely { timeline?.stopTyping() }
+        background("stop typing") { timeline?.stopTyping() }
     }
 
     suspend fun members(): List<uniffi.morpheus_ffi.MemberRow> = timeline?.members().orEmpty()
@@ -376,7 +377,7 @@ class RoomModel(
             try {
                 timeline?.setNotifyMode(mode)
             } catch (e: Exception) {
-                _error.value = e.sentence()
+                _error.value = e.userSentence()
                 if (notifyVersion == version) _notifyMode.value = notifyMode()
             }
         }
@@ -384,14 +385,22 @@ class RoomModel(
 
     suspend fun profile(userId: String): uniffi.morpheus_ffi.ProfileCard? = timeline?.profile(userId)
 
-    private fun launchSafely(block: suspend () -> Unit) {
+    /**
+     * A call the person did not ask for (a typing notice, a read receipt): when it fails it is logged with the room and what it was, and that is all (#1005).
+     * Only what the person asked for (send, edit, leave, ...) may tell them, in the app's normal places, in words.
+     */
+    private fun background(op: String, block: suspend () -> Unit) {
         scope.launch {
             try {
                 block()
             } catch (e: Exception) {
-                _error.value = e.sentence()
+                logBackground(op, e)
             }
         }
+    }
+
+    private fun logBackground(op: String, e: Exception) {
+        android.util.Log.w("Morpheus", "room ${room.id}: $op failed: ${e.message}")
     }
 
     fun close() {

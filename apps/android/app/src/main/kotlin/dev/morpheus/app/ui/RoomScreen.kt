@@ -468,11 +468,9 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             }
             // The floating call window (#528) keeps above this, the composer.
             KeepClear("composer")
+            // What the person asked for and could not have is said in the app's toast (#1005), in words: never a line drawn over the messages.
             val problem by model.error.collectAsState()
-            // Over the composer, so it stays a line above it (a toast would cover the send button).
-            problem?.let {
-                Text(it, Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("room-error"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            }
+            LaunchedEffect(problem) { problem?.let { Toasts.say(it, "room-error", long = true) } }
             if (selection.active) SelectionBar(selection, rows.filterIsInstance<TimelineRow.Message>().map { it.message })
             ComposerDock {
             Composer(

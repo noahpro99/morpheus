@@ -74,6 +74,8 @@ impl Session {
 #[derive(Clone, Default)]
 pub struct TypingNotice {
     stop_timer: Arc<Mutex<Option<AbortHandle>>>,
+    /// Whether the room has been told we are typing (a start that succeeded): a stop is only sent after one (#1005).
+    started: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl TimelineHandle {
@@ -83,13 +85,17 @@ impl TimelineHandle {
         let timeline = self.timeline.clone();
         let core = self.core.clone();
         let stop_timer = self.typing.stop_timer.clone();
+        let started = self.typing.started.clone();
         self.core.run(async move {
             timeline.room().typing_notice(true).await?;
+            started.store(true, std::sync::atomic::Ordering::SeqCst);
 
             let stop = core.spawn({
                 let timeline = timeline.clone();
+                let started = started.clone();
                 async move {
                     crate::rt::sleep(TYPING_TIMEOUT).await;
+                    started.store(false, std::sync::atomic::Ordering::SeqCst);
                     let _ = timeline.room().typing_notice(false).await;
                 }
             });
@@ -113,8 +119,12 @@ impl TimelineHandle {
         {
             timer.abort();
         }
+        let started = self.typing.started.clone();
         self.core.run(async move {
-            timeline.room().typing_notice(false).await?;
+            // No stop without a start that got through: there is no notice to clear, and a stop on a dead connection is only a second failure.
+            if started.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                timeline.room().typing_notice(false).await?;
+            }
             Ok(())
         })
     }

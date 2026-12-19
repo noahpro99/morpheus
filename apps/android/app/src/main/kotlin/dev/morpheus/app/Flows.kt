@@ -78,3 +78,14 @@ fun Morpheus.securityChanges(): Flow<Unit> = callbackFlow {
     })
     awaitClose { handle.cancel() }
 }
+
+/**
+ * A failure as the person is told it (#1005): never the SDK's raw text or a URL. A request that did not get through is one calm sentence; anything the
+ * core already worded as a sentence for people (a refusal, "you are not allowed to") is kept.
+ */
+fun Throwable.userSentence(): String = readableError(sentence())
+
+fun readableError(text: String): String =
+    if ("://" in text || "/_matrix/" in text || text.contains("error sending request", ignoreCase = true)) {
+        dev.morpheus.app.ui.t("Could not reach the server. Check your connection and try again.")
+    } else text

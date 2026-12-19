@@ -518,6 +518,8 @@ async fn build_client(
 ) -> Result<Client> {
     Ok(with_store(
         tls_roots(Client::builder())
+            .http_client(session_http_client())
+            .request_config(matrix_sdk::config::RequestConfig::new().retry_limit(REQUEST_RETRIES))
             // Accepts "matrix.org" or a full URL and follows `.well-known`.
             .server_name_or_homeserver_url(homeserver),
         &data_dir.join(STORE_DIR),
@@ -766,6 +768,28 @@ pub(crate) fn http_builder() -> matrix_sdk::reqwest::ClientBuilder {
     }
     #[cfg(not(target_os = "android"))]
     builder
+}
+
+/// How long an idle connection may stay in the pool (#1005): shorter than the idle timeouts of the NATs and proxies a phone sits behind, so a request
+/// never goes out on a connection the network already dropped (the "error sending request" of a typing notice after a pause or a resume).
+pub(crate) const POOL_IDLE: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// TCP keep-alive probes, which find a connection a network change killed.
+pub(crate) const TCP_KEEPALIVE: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// A request that fails to connect is tried again this many times, with the SDK's short backoff, then fails: a typing notice or a receipt that
+/// cannot be sent is not worth minutes of retrying (the SDK's default retries a quarter of an hour).
+pub(crate) const REQUEST_RETRIES: usize = 3;
+
+/// The HTTP client of a signed-in session: the SDK's own settings, with the pool and keep-alive above.
+pub(crate) fn session_http_client() -> matrix_sdk::reqwest::Client {
+    http_builder()
+        .user_agent("matrix-rust-sdk")
+        .min_tls_version(matrix_sdk::reqwest::tls::Version::TLS_1_2)
+        .pool_idle_timeout(POOL_IDLE)
+        .tcp_keepalive(TCP_KEEPALIVE)
+        .build()
+        .unwrap_or_default()
 }
 
 /// A client with no particular timeouts (see [`http_builder`]).
@@ -1228,6 +1252,16 @@ mod tests {
     use matrix_sdk::authentication::matrix::MatrixSession;
     use matrix_sdk::ruma::{owned_device_id, owned_user_id};
     use matrix_sdk::{SessionMeta, SessionTokens};
+
+    /// #1005: a pooled connection is dropped before a NAT or proxy forgets it, a dead one is found by keep-alive probes, and a request that cannot
+    /// connect gives up after a few tries instead of the SDK's quarter of an hour.
+    #[test]
+    fn the_session_http_client_drops_stale_connections_and_retries_briefly() {
+        assert!(POOL_IDLE <= std::time::Duration::from_secs(30), "idle connections leave the pool within 30 s");
+        assert!(TCP_KEEPALIVE <= std::time::Duration::from_secs(60));
+        assert!((1..=3).contains(&REQUEST_RETRIES));
+        let _ = session_http_client();
+    }
 
     /// A one-answer web server: `response` (head and body) to the first request; the address.
     async fn answer_once(response: Vec<u8>) -> String {

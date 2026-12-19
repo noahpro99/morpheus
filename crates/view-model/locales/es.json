@@ -540,6 +540,7 @@
   "Settings · %{page}": "Ajustes · %{page}",
   "%{n} watching": "%{n} viendo",
   "Could not reach %{server}: %{err}": "No se pudo conectar con %{server}: %{err}",
+  "Could not reach the server. Check your connection and try again.": "No se pudo conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
   "Left #%{name}": "Saliste de #%{name}",
   "Log out": "Cerrar sesión",
   "Check status": "Comprobar estado",
