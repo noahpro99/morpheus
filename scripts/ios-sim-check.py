@@ -271,6 +271,35 @@ def check_sso(wait_s):
     dismiss_save_password()
 
 
+def pull_down(rows_prefix, times=6):
+    """Drag a list's content down from the middle (a person pulling the top of a bottom-first list towards the thumb) and return the highest row."""
+    for _ in range(times):
+        swipe_pt(150, 200, 150, 700, 400)
+        time.sleep(0.6)
+    time.sleep(1)
+    rows = [e for e in tree() if e["id"].startswith(rows_prefix)]
+    return min(rows, key=lambda e: e["frame"][1]) if rows else None
+
+
+def check_pull():
+    """#1014 (android_771): the top row of the Rooms list can be pulled down to at least mid-screen, not stuck under the status bar."""
+    sign_in()
+    show_servers()
+    time.sleep(1)
+    tap("server-Rooms")
+    time.sleep(1.5)
+    top = pull_down("room-")
+    expect(top is not None, "the Rooms list has rows")
+    if top:
+        print(fmt(top))
+        expect(top["frame"][1] >= H / 2 - 100, f"the top row ({top['id']}) is pulled down to around mid-screen (y={top['frame'][1]:g}, wanted >= {H / 2 - 100:g})")
+    show_dms()
+    top = pull_down("room-")
+    if top:
+        print(fmt(top))
+        expect(top["frame"][1] >= H / 2 - 100, f"the top DM ({top['id']}) is pulled down to around mid-screen (y={top['frame'][1]:g})")
+
+
 def main():
     global DEV
     a = sys.argv[1:]
@@ -286,6 +315,8 @@ def main():
         expect(find("sign-in-submit") is not None, "the sign-in screen is up")
     elif name == "lists":
         check_lists()
+    elif name == "pull":
+        check_pull()
     elif name == "dms":
         check_dms()
     elif name == "chat":

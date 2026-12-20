@@ -432,7 +432,11 @@ struct RoomRow: View {
             // A voice channel joins its call (its chat is the button at its end); anything else opens the chat.
             if room.isVoice { startCall(CallTarget(id: room.id, name: room.name)) } else { openRoute(.room(id: room.id, name: room.name)) }
         } label: { RoomRowContent(room: room) }
-            .buttonStyle(.plain)
+            .buttonStyle(PressedRow { down in
+                // Pressed: the room is opened off screen before the finger lifts, so a tap only slides it in (Android's `warm`, #901).
+                if down, !warmed, !room.isVoice { warmed = true; model.warm(room: room.id) }
+                if !down { warmed = false }
+            })
             .background {
                 if selected {
                     // The room you are in: a rounded capsule of Liquid Glass tinted lightly with the accent, the text readable on top. Exactly as wide as the row (the list bar pill under it on the DMs, #982; between the screen edge and the rail on Servers).
@@ -470,10 +474,6 @@ struct RoomRow: View {
                     .padding(.trailing, 4)
                 }
             }
-            // Pressed: the room is opened off screen before the finger lifts, so a tap only slides it in (Android's `warm`, #901).
-            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in
-                if !warmed, !room.isVoice { warmed = true; model.warm(room: room.id) }
-            }.onEnded { _ in warmed = false })
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                 guard !model.nav.swiping else { return }
                 Haptics.longPress()
@@ -652,5 +652,15 @@ struct VerifyBanner: View {
                 try? await Task.sleep(for: .seconds(3))
             }
         }
+    }
+}
+
+/// A plain button that says when it is pressed. (A `DragGesture(minimumDistance: 0)` on a row, which did the same, took every vertical drag from the
+/// scroll view under it: the Rooms list did not scroll at all, #1014.)
+struct PressedRow: ButtonStyle {
+    let pressed: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onChange(of: configuration.isPressed) { _, down in pressed(down) }
     }
 }
