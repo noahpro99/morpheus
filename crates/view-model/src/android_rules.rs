@@ -56,7 +56,6 @@ const TEXT_WITHOUT_STYLE_IN: &[(&str, &str, &str)] = &[
 /// Files where emoji or symbol characters are right: (file, the text, why).
 const EMOJI_ALLOWED: &[(&str, &str, &str)] = &[
     ("ui/RoomScreen.kt", "Say hi! 👋", "the button's label is the greeting it sends: a message, not an icon"),
-    ("ui/RoomScreen.kt", "quickReactions", "the reactions offered on a message are emoji: they are what gets sent, not icons"),
 ];
 
 /// Where a back-looking icon or label is right: (file, the text, why). A back button is never right; this is for the icon used as

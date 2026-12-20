@@ -647,6 +647,9 @@ pub fn translatable_labels() -> Vec<String> {
     out
 }
 
+/// The quick reactions at the top of a message's sheet on the phone, in order (RoomScreen.kt, #995): thumbs up, heart, laughing, party, surprised.
+pub const MESSAGE_QUICK_REACTIONS: [&str; 5] = ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F389}", "\u{1F62E}"];
+
 /// The tuned layout tokens the apps share (dp on Android, pt on iOS), in one table so a value tuned once is the same everywhere.
 pub struct Tokens;
 
@@ -872,6 +875,12 @@ mod tests {
             }
         }
         assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    #[test]
+    fn the_message_sheet_offers_five_quick_reactions() {
+        assert_eq!(MESSAGE_QUICK_REACTIONS.len(), 5);
+        assert_eq!(MESSAGE_QUICK_REACTIONS[4], "\u{1F62E}");
     }
 
     #[test]

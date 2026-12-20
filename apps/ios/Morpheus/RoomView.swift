@@ -329,7 +329,7 @@ struct RoomView: View {
             })
         }
         .sheet(item: $menuMessage) { message in
-            MenuSheet(title: "Message", load: { try await model.morpheus.messageMenuRows(roomId: roomId, message: message) }, outcome: { outcome in
+            MenuSheet(title: message.senderName, load: { try await model.morpheus.messageMenuRows(roomId: roomId, message: message) }, outcome: { outcome in
                 switch outcome {
                 case .reply: actions.reply(message)
                 case .thread: actions.thread(message)
@@ -338,7 +338,7 @@ struct RoomView: View {
                 case let .react(key): if let id = message.eventId { actions.react(id, key) }
                 default: break
                 }
-            }, quickReactions: ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F389}"])
+            }, quickReactions: screenQuickReactions())
         }
         .photosPicker(isPresented: $showPhotos, selection: $photos, maxSelectionCount: 10, matching: .images)
         .onChange(of: photos) { _, items in if !items.isEmpty { Task { await attach(items) } } }

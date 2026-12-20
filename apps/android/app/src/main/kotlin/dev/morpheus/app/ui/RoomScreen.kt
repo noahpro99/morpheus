@@ -147,7 +147,7 @@ import uniffi.morpheus_ffi.GalleryTile
 import uniffi.morpheus_ffi.RoomItem
 import uniffi.morpheus_ffi.TimelineRow
 
-private val quickReactions = listOf("👍", "❤️", "😂", "🎉", "😮")
+private val quickReactions: List<String> by lazy { uniffi.morpheus_ffi.screenQuickReactions() } // the core's (#995): both apps offer the same five
 
 /** What the picture viewer is showing: the pictures it swipes through and the one it opens on (#905: a gallery's own items). */
 private class Viewer(val pictures: List<MediaHandle>, val start: Int)

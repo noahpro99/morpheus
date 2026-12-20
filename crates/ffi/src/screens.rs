@@ -287,6 +287,12 @@ pub fn screen_chat_chips(encrypted: bool) -> ScreenDef {
     def(screens::chat_chips(encrypted))
 }
 
+/// The quick reactions of a message's sheet on the phone, in order.
+#[uniffi::export]
+pub fn screen_quick_reactions() -> Vec<String> {
+    screens::MESSAGE_QUICK_REACTIONS.iter().map(|e| (*e).to_owned()).collect()
+}
+
 /// The tuned layout tokens.
 #[uniffi::export]
 pub fn screen_tokens() -> ScreenTokens {
