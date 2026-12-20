@@ -91,17 +91,24 @@ private fun SettingsContent(app: AppModel, groupList: androidx.compose.foundatio
                 // A swipe left follows the finger to the page last opened; with none yet it does nothing (it does not close Settings).
                 leftGoes = remembered != null,
                 next = remembered?.let { l -> { SettingsLayer(app, l, remembered, "settings-next", groupList) } },
-                onNext = { remembered?.let { app.openSettingsPage(it) } },
+                onNext = { remembered?.let { app.openSettingsPage(it, animate = false) } },
             ) { SettingsLayer(app, null, remembered, "settings-screen", groupList) }
             // The Settings search is the quick switcher limited to settings (#631): over the list, swiped away like it, Back closes it.
             if (searching) SwipeBack(Modifier.fillMaxSize()) { QuickFind(app, settings = true) }
         }
     } else {
+        // Opened by a tap, the page slides in from the right on the swipes' own spec (#1018); brought by a swipe left, it is already in place under the finger.
+        val slides = remember { dev.morpheus.app.AppState.settingsPageEnter }
         SwipeBack(
             Modifier.fillMaxSize(),
+            enter = slides,
             under = { androidx.compose.runtime.SideEffect { dev.morpheus.app.AppState.settingsUnderSeen = true }; SettingsLayer(app, null, page, "settings-under", groupList) },
             leftGoes = false,
-        ) { SettingsLayer(app, page, last, "settings-screen", groupList) }
+        ) {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().onGloballyPositioned { dev.morpheus.app.AppState.slide(5, it.positionInWindow().x) }) {
+                SettingsLayer(app, page, last, "settings-screen", groupList)
+            }
+        }
     }
 }
 

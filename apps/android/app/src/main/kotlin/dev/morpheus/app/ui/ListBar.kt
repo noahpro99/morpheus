@@ -103,7 +103,7 @@ fun ServerButton(scope: ScopeItem, onClick: () -> Unit, modifier: Modifier = Mod
     }
 }
 
-/** On the DMs: your picture. A tap opens Settings (the profile, the accounts, Sign out); a long press opens the account menu (switch account). */
+/** On the DMs: your picture. A tap opens Settings (the profile, the accounts, Sign out); a long press opens the account switcher sheet straight away (#1019). */
 @Composable
 fun MeButton(model: AppModel, modifier: Modifier = Modifier) {
     val me = when (val s = model.screen.collectAsState().value) {
@@ -115,12 +115,13 @@ fun MeButton(model: AppModel, modifier: Modifier = Modifier) {
     val own by model.ownProfile.collectAsState()
     val ownKey by model.ownAvatarKey.collectAsState()
     val name = own?.name ?: People.nameOf(me, names)
+    val view = androidx.compose.ui.platform.LocalView.current
     // Taps by pointerInput, not clickable: that would merge the picture into one node.
     Box(
         modifier.size(Size.target)
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onLongPress = { model.openSheet(t("You")) { model.morpheus.accountMenuRows() } },
+                    onLongPress = { Haptics.grab(view); Haptics.longPress(); model.openAccountSwitcher() },
                     onTap = { model.openSettings() },
                 )
             }

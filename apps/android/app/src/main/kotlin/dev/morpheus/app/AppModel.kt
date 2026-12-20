@@ -440,7 +440,9 @@ class AppModel(val morpheus: Morpheus, private val morpheusApp: MorpheusApp? = n
     private val _lastSettingsPage = MutableStateFlow<String?>(null)
     val lastSettingsPage: StateFlow<String?> = _lastSettingsPage.asStateFlow()
 
-    fun openSettingsPage(group: String?, anchor: String? = null) {
+    /** [animate] false when a swipe left already brought the page in under the finger (#1018): it is then at rest, not slid in again. */
+    fun openSettingsPage(group: String?, anchor: String? = null, animate: Boolean = true) {
+        AppState.settingsPageEnter = animate
         _settingsPage.value = group
         if (group != null) _lastSettingsPage.value = group
         _settingsAnchor.value = anchor
@@ -1671,6 +1673,9 @@ object AppState {
     @Volatile var chatUnderSeen = false
     /** Whether the Settings screen being opened slides in (a tap) or is already in place (a swipe brought it, #878). */
     @Volatile var settingsEnter = true
+
+    /** Whether the Settings page now opening slides in (a tap) or is already in place (a swipe brought it, #1018). */
+    @Volatile var settingsPageEnter = true
 
     /** #599 (the debug bridge sets it): the kind (bluetooth, headphones) of a made-up headset the system plays to, or null. */
     @Volatile var fakeOutput: String? = null

@@ -3,9 +3,8 @@
 
 use std::sync::Arc;
 
-use morpheus_view_model::menu::account_menu;
 
-use crate::{Account, FfiError, MediaHandle, Morpheus, menus::MenuRow};
+use crate::{Account, FfiError, MediaHandle, Morpheus};
 
 /// The signed-in person as they show: name and picture.
 #[derive(uniffi::Record)]
@@ -80,15 +79,6 @@ impl Morpheus {
             rooms.clear();
         }
         Ok(self.keep(session))
-    }
-
-    /// The menu of the You button's long press: the desktop's account menu (the accounts to switch to, adding one, signing out).
-    pub async fn account_menu_rows(&self) -> Result<Vec<MenuRow>, FfiError> {
-        let session = self.session()?;
-        let me = session.user_id().ok_or(FfiError::SignedOut)?;
-        let accounts = self.core.accounts().await?;
-        let items = account_menu(&me, &accounts);
-        Ok(self.store_menu(&items))
     }
 }
 
