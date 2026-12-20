@@ -859,6 +859,18 @@ mod tests {
     }
 
     #[test]
+    fn both_apps_draw_the_rails_marks_from_the_tokens() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let (mut kotlin, mut swift) = (String::new(), String::new());
+        source_files(&root.join("apps/android/app/src/main"), "kt", &mut kotlin);
+        source_files(&root.join("apps/ios/Morpheus"), "swift", &mut swift);
+        for token in ["railMarkWidth", "railMarkSelected", "railMarkNews"] {
+            assert!(kotlin.contains(token), "Android reads {token} from the core");
+            assert!(swift.contains(token), "iOS reads {token} from the core");
+        }
+    }
+
+    #[test]
     fn room_info_rests_on_its_header_with_leave_above_and_the_people_on_top() {
         let info = room_info(true);
         let sections: Vec<&str> = info.sections.iter().map(|s| s.id.as_str()).collect();

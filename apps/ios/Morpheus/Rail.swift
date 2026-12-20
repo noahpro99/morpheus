@@ -127,7 +127,7 @@ private struct RailIcon: View {
     let selected: Bool
     let action: () -> Void
 
-    private var markHeight: CGFloat { selected ? 40 : scope.hasUnread ? 8 : 0 }
+    private var markHeight: CGFloat { let t = screenTokens(); return CGFloat(selected ? t.railMarkSelected : scope.hasUnread ? t.railMarkNews : 0) }
     private var markColour: Color { !selected && scope.highlights > 0 ? model.theme.danger : Color(rgb: 0xFFFFFF) }
 
     var body: some View {
@@ -140,7 +140,7 @@ private struct RailIcon: View {
                 .overlay(alignment: .trailing) {
                     UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 4, style: .continuous)
                         .fill(markColour)
-                        .frame(width: 4, height: markHeight)
+                        .frame(width: CGFloat(screenTokens().railMarkWidth), height: markHeight)
                         .animation(.spring(response: 0.35, dampingFraction: 0.75), value: markHeight)
                         .accessibilityHidden(true)
                 }

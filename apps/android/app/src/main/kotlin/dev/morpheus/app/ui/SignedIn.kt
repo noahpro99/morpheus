@@ -669,8 +669,8 @@ private fun Rail(
                     }
                 }
                 Surface(
-                    Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(4.dp)
-                        .height(if (on) 40.dp else if (scope.hasUnread) 8.dp else 0.dp)
+                    Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(uniffi.morpheus_ffi.screenTokens().railMarkWidth.dp)
+                        .height(if (on) uniffi.morpheus_ffi.screenTokens().railMarkSelected.dp else if (scope.hasUnread) uniffi.morpheus_ffi.screenTokens().railMarkNews.dp else 0.dp)
                         .clip(if (onLeft) RoundedCornerShape(topEnd = Radius.xs, bottomEnd = Radius.xs) else RoundedCornerShape(topStart = Radius.xs, bottomStart = Radius.xs)) // white on the rail, as the desktop mark; red for news that mentions you (#778)
                         .then(if (on) Modifier.testTag("rail-pill-selected") else if (scope.hasUnread) Modifier.testTag("dot-${scope.title}").semantics { stateDescription = if (scope.highlights > 0UL) "mentions" else "unread" } else Modifier),
                     color = if (!on && scope.highlights > 0UL) MaterialTheme.colorScheme.error else Identity.MediaLight,
