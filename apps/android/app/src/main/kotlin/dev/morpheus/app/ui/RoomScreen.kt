@@ -1300,7 +1300,7 @@ private fun MessageRow(
         if (pills.isNotEmpty()) {
             reactionSheet?.let { first ->
                 PeopleSheet(
-                    "reactions-sheet", t("Reactions"), "reaction-by",
+                    "reactions-sheet",
                     pills.map { PeopleGroup(it.key, if (it.emoji != null) "${it.count}" else "${it.key} ${it.count}", it.senders) },
                     first = pills.indexOfFirst { it.key == first }, room = LocalProfileRoom.current,
                 ) { reactionSheet = null }
@@ -2167,7 +2167,7 @@ private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier, i
             }
             if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = MaterialTheme.colorScheme.onSurfaceVariant, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
         }
-        if (open) PeopleSheet("read-by-sheet", t("Seen by"), "read-by", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
+        if (open) PeopleSheet("read-by-sheet", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
     }
 }
 
@@ -2195,7 +2195,7 @@ private fun ReadReceiptsBelow(readers: List<String>, modifier: Modifier = Modifi
             }
             if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = MaterialTheme.colorScheme.onSurfaceVariant, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
         }
-        if (open) PeopleSheet("read-by-sheet", t("Seen by"), "read-by", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
+        if (open) PeopleSheet("read-by-sheet", listOf(PeopleGroup("seen", "", readers)), room = room) { open = false }
     }
 }
 

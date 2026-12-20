@@ -283,6 +283,25 @@ pub fn composer_bar() -> Screen {
     }
 }
 
+/// The people sheet both "Seen by" (#601, `seen`) and a message's reactions (#602, who reacted) open (PeopleSheet.kt): a sheet read top down, its title, a tab per
+/// group (a slot: an emoji and its count, only with more than one group), then the people (a slot: one row each with the picture and name, a tap opens
+/// their profile). Its ids are `<id>-title`, `<id>-tab-<group>`, `<id>-list`, and the rows `reaction-by-<user>` / `read-by-<user>`.
+pub fn people_sheet(seen: bool) -> Screen {
+    let (id, title, rows) = if seen { ("read-by-sheet", "Seen by", "read-by") } else { ("reactions-sheet", "Reactions", "reaction-by") };
+    Screen {
+        id: id.into(),
+        surface: Surface::Sheet,
+        edge: Edge::Trailing,
+        bottom_first: false,
+        pull_room: false,
+        sections: vec![
+            part("people-title", None, None, vec![row(&format!("{id}-title"), title, Icon::Person, ItemKind::Info, Action::None)]),
+            part("people-tabs", None, None, vec![slot(&format!("{id}-tab"))]),
+            part("people-list", None, None, vec![slot(&format!("{id}-list")), Item { action: Action::Command("open-profile".into()), ..slot(rows) }]),
+        ],
+    }
+}
+
 /// The account switcher sheet (AccountSwitcher.kt, #628, #911): a sheet read top down, "Accounts" over the list of the accounts on this phone (a slot: each
 /// one a row with its picture, name over ID, the current one selected; its rows are `account-row-<id>`), then Add an account and, in red, Sign out (which asks).
 pub fn account_switcher() -> Screen {
@@ -629,7 +648,7 @@ pub fn pins() -> Screen {
 
 /// Every screen of the phone that is not Settings home or a Settings page, in each of its variants: what the translation and the drift tests walk.
 pub fn phone_screens() -> Vec<Screen> {
-    vec![composer_bar(), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins(), account_switcher()]
+    vec![composer_bar(), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins(), account_switcher(), people_sheet(false), people_sheet(true)]
 }
 
 /// A screen by its id, for the apps: `settings` and `settings:<Page>` (the others come with their own steps).
@@ -644,6 +663,8 @@ pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
         "composer-bar" => return Some(composer_bar()),
         "lists-bar" => return Some(lists_bar(flags.contains(&"servers"))),
         "account-switcher" => return Some(account_switcher()),
+        "reactions-sheet" => return Some(people_sheet(false)),
+        "read-by-sheet" => return Some(people_sheet(true)),
         _ => {}
     }
     let key = id.strip_prefix("settings:")?;
@@ -866,7 +887,7 @@ mod tests {
 
     /// Screens whose rows an app draws from the core's list by id (the home's pages, a sheet's title and slots): the test checks the screen's own id is named by
     /// both apps, which is where they open it.
-    const GENERIC_SCREENS: &[&str] = &["settings"];
+    const GENERIC_SCREENS: &[&str] = &["settings", "reactions-sheet", "read-by-sheet"];
 
     fn source_files(dir: &std::path::Path, extension: &str, out: &mut String) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
@@ -935,6 +956,18 @@ mod tests {
         assert_eq!((sign_out.kind, &sign_out.action), (ItemKind::Destructive, &Action::ConfirmCommand("sign-out".into())));
         assert_eq!(settings_home(false).sections.iter().flat_map(|s| &s.items).find(|i| i.id == "account-switch").unwrap().action, Action::Sheet(sheet.id.clone()));
         assert!(screen("account-switcher", &[]).is_some());
+    }
+
+    #[test]
+    fn the_people_sheets_are_a_title_tabs_and_the_people_for_both_reactions_and_seen_by() {
+        for (seen, id, title, rows) in [(false, "reactions-sheet", "Reactions", "reaction-by"), (true, "read-by-sheet", "Seen by", "read-by")] {
+            let sheet = people_sheet(seen);
+            assert_eq!((sheet.id.as_str(), sheet.surface, sheet.bottom_first), (id, Surface::Sheet, false));
+            assert_eq!(sheet.sections[0].items[0].label, title);
+            let want = [format!("{id}-title"), format!("{id}-tab"), format!("{id}-list"), rows.to_owned()];
+            assert_eq!(ids(&sheet), want.iter().map(String::as_str).collect::<Vec<_>>());
+            assert_eq!(screen(id, &[]).map(|s| s.id), Some(sheet.id));
+        }
     }
 
     #[test]

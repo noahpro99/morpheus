@@ -841,9 +841,15 @@ struct MessageView: View {
         .accessibilityValue(reaction.mine ? "You reacted" : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("reaction")
-        .sheet(isPresented: $seen) { SeenBySheet(users: message.readBy, people: actions.reader) }
+        .sheet(isPresented: $seen) { PeopleSheet(screenId: "read-by-sheet", groups: [PeopleGroupItem(key: "seen", label: "", people: message.readBy)], people: actions.reader) }
         .sheet(item: Binding(get: { who.flatMap { $0.key == reaction.key ? ReactionWho(reaction: $0) : nil } }, set: { if $0 == nil { who = nil } })) { item in
-            ReactionsSheet(reaction: item.reaction)
+            let reactions = message.reactions
+            PeopleSheet(
+                screenId: "reactions-sheet",
+                groups: reactions.map { PeopleGroupItem(key: $0.key, label: $0.emoji != nil ? String($0.count) : "\($0.key) \($0.count)", people: $0.senders) },
+                first: reactions.firstIndex { $0.key == item.reaction.key } ?? 0,
+                people: actions.reader
+            )
         }
     }
 
@@ -1211,54 +1217,74 @@ struct ReactionWho: Identifiable {
     var id: String { reaction.key }
 }
 
-/// Who reacted with this (Android's `PeopleSheet`, a bottom sheet): the people's names, the core's people for the room.
-struct ReactionsSheet: View {
-    @Environment(AppModel.self) private var model
-    let reaction: ReactionItem
-
-    var body: some View {
-        List {
-            Section("\(reaction.key) \(reaction.count)") {
-                ForEach(reaction.senders, id: \.self) { sender in
-                    Text(sender.split(separator: ":").first.map { String($0.dropFirst()) } ?? sender)
-                }
-            }
-            .listRowBackground(model.theme.raised)
-        }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(model.theme.surface)
-        .defaultScrollAnchor(.bottom)
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
-        .accessibilityIdentifier("reactions-sheet")
-    }
+/// One tab of the people sheet: its label (an emoji and its count) and the people under it (user IDs).
+struct PeopleGroupItem {
+    let key: String
+    let label: String
+    let people: [String]
 }
 
-/// Who has seen a message (Android's "Seen by" `PeopleSheet`), a bottom sheet.
-struct SeenBySheet: View {
+/// The people list both "Seen by" and a reaction's long press open (Android's `PeopleSheet`, #601, #602), a bottom sheet from the core's definition
+/// (#963: `reactions-sheet` or `read-by-sheet`): the title, a tab per group (with more than one), and a row per person (picture and name).
+struct PeopleSheet: View {
     @Environment(AppModel.self) private var model
-    let users: [String]
+    let screenId: String
+    let groups: [PeopleGroupItem]
     let people: (String) -> MemberItem?
+    @State private var selected: Int
+
+    init(screenId: String, groups: [PeopleGroupItem], first: Int = 0, people: @escaping (String) -> MemberItem?) {
+        self.screenId = screenId
+        self.groups = groups
+        self.people = people
+        _selected = State(initialValue: min(max(first, 0), max(groups.count - 1, 0)))
+    }
 
     var body: some View {
-        List {
-            Section("Seen by") {
-                ForEach(users, id: \.self) { user in
-                    HStack(spacing: 12) {
-                        Avatar(name: people(user)?.name ?? user, media: people(user)?.avatar, size: 32)
-                        Text(people(user)?.name ?? String(user.dropFirst().split(separator: ":").first ?? ""))
+        let def = coreScreen(screenId)
+        let title = def.part("people-title").items[0]
+        let tab = def.part("people-tabs").items[0]
+        let rows = def.part("people-list").items
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title.label).font(.headline).foregroundStyle(model.theme.text).padding(.horizontal, 16).padding(.vertical, 12)
+                .accessibilityIdentifier(title.id)
+            if groups.count > 1 {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                            Button { Haptics.selection(); selected = index } label: {
+                                Text(group.label).font(.subheadline).padding(.horizontal, 12).padding(.vertical, 6)
+                                    .foregroundStyle(index == selected ? model.theme.onAccentSolid : model.theme.text)
+                                    .background(index == selected ? model.theme.accentSolid : model.theme.raised, in: Capsule())
+                            }
+                            .accessibilityIdentifier("\(tab.id)-\(group.key)")
+                            .accessibilityAddTraits(index == selected ? .isSelected : [])
+                        }
                     }
+                    .padding(.horizontal, 12).padding(.bottom, 8)
                 }
             }
-            .listRowBackground(model.theme.raised)
+            List {
+                ForEach(groups.indices.contains(selected) ? groups[selected].people : [], id: \.self) { user in
+                    let member = people(user)
+                    HStack(spacing: 16) {
+                        Avatar(name: member?.name ?? user, media: member?.avatar, size: 40)
+                        Text(member?.name ?? String(user.dropFirst().split(separator: ":").first ?? "")).foregroundStyle(model.theme.text)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("\(rows[rows.count - 1].id)-\(user)")
+                }
+                .listRowBackground(model.theme.raised)
+            }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .accessibilityIdentifier(rows[0].id)
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
         .background(model.theme.surface)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
-        .accessibilityIdentifier("read-by-sheet")
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(def.id)
     }
 }
 

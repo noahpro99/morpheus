@@ -35,11 +35,18 @@ class PeopleGroup(val key: String, val label: String, val people: List<String>)
 /**
  * The people list both "Seen by" (#601) and a reaction's long press (#602) open: a bottom sheet with a title, an optional tab per group (an
  * emoji and its count), and one Material 3 list item per person (picture and name; a tap opens their profile). It opens at its first item.
- * Rows are tagged "<rowTag>-<user id>", the sheet `tag`.
+ * Its structure is the core's `screenId` (#963); rows are tagged "<row prefix>-<user id>", tabs "<id>-tab-<group>".
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PeopleSheet(tag: String, title: String, rowTag: String, groups: List<PeopleGroup>, room: String?, first: Int = 0, onClose: () -> Unit) {
+fun PeopleSheet(screenId: String, groups: List<PeopleGroup>, room: String?, first: Int = 0, onClose: () -> Unit) {
+    // The sheet's structure is the core's (#963): its title, tab and list ids, the row prefix. `screenId` is `reactions-sheet` or `read-by-sheet`.
+    val def = rememberScreen(screenId)
+    val tag = def.id
+    val title = def.part("people-title").items.first().label
+    val tabTag = def.part("people-tabs").items.first().id
+    val listTag = def.part("people-list").items.first().id
+    val rowTag = def.part("people-list").items.last().id
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val names by People.names.collectAsState()
     val avatars by People.avatars.collectAsState()
@@ -49,11 +56,11 @@ fun PeopleSheet(tag: String, title: String, rowTag: String, groups: List<PeopleG
     val openProfile = LocalOpenProfile.current
     ModalBottomSheet(onDismissRequest = onClose, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().testTag(tag)) {
-            Text(title, Modifier.padding(horizontal = Space.lg, vertical = Space.sm).testTag("$tag-title"), style = MaterialTheme.typography.titleMedium)
+            Text(title, Modifier.padding(horizontal = Space.lg, vertical = Space.sm).testTag(def.part("people-title").items.first().id), style = MaterialTheme.typography.titleMedium)
             if (groups.size > 1) {
                 ScrollableTabRow(selectedTabIndex = selected, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, edgePadding = Space.sm) {
                     groups.forEachIndexed { i, g ->
-                        Tab(selected = i == selected, onClick = { selected = i }, modifier = Modifier.testTag("$tag-tab-${g.key}")) {
+                        Tab(selected = i == selected, onClick = { selected = i }, modifier = Modifier.testTag("$tabTag-${g.key}")) {
                             Text(g.label, Modifier.padding(horizontal = Space.sm, vertical = Space.sm))
                         }
                     }
@@ -62,7 +69,7 @@ fun PeopleSheet(tag: String, title: String, rowTag: String, groups: List<PeopleG
             val list = rememberLazyListState()
             // The list starts at its first person, whichever tab it was left on (#568).
             LaunchedEffect(selected) { list.scrollToItem(0) }
-            LazyColumn(Modifier.stretch(list).fillMaxWidth().testTag("$tag-list"), state = list) {
+            LazyColumn(Modifier.stretch(list).fillMaxWidth().testTag(listTag), state = list) {
                 items(people, key = { it }) { id ->
                     val name = People.nameOf(id, names)
                     ListRow(

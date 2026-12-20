@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCENARIOS = ["signin", "servers", "dms", "switcher", "inbox", "room-menu", "server-menu", "room-general", "room-info", "room-search", "room-pins",
-             "message-sheet", "settings-home", "account-switcher", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
+             "message-sheet", "reactions-sheet", "settings-home", "account-switcher", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
              "settings-help", "onboarding-theme", "onboarding-layout", "onboarding-profile", "onboarding-notifications"]
 OWN_MESSAGE = "parity own message"  # sent by alice in #general by both halves; the message sheet is opened on it
 SETTINGS = ["appearance", "voicevideo", "notifications", "security", "help"]
@@ -116,6 +116,15 @@ def ios(out):
         capture("message-sheet")
         if not any(e["id"] == "menu-Edit message" for e in sim.tree()):
             sys.exit("parity ios: Edit message is missing from the sheet on alice's own message (#995)")
+        # Who reacted: a quick reaction on the message, then a long press on its chip (#963 people sheet).
+        sim.tap("react-\U0001F44D")
+        sim.wait("reaction", 20)
+        time.sleep(1.5)
+        chip = sim.find("reaction")
+        x, y, w, h = chip["frame"]
+        sim.swipe_pt(x + w / 2, y + h / 2, x + w / 2, y + h / 2, 900)
+        time.sleep(2)
+        capture("reactions-sheet")
     fresh()
     sim.show_dms()
     sim.tap("me-button")

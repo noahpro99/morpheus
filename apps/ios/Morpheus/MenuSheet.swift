@@ -76,6 +76,7 @@ struct MenuSheet: View {
                     Text(key).font(.title3).frame(width: 48, height: 48).background(model.theme.raised, in: Circle())
                 }
                 .accessibilityLabel(key)
+                .accessibilityIdentifier("react-\(key)")
             }
             Spacer(minLength: 0)
         }
