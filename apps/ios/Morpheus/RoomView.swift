@@ -32,7 +32,13 @@ final class RoomModel {
     }
 
     func preview(_ url: String) async -> PreviewCard? {
-        (try? await timeline?.linkPreview(url: url)) ?? nil
+        #if DEBUG
+        if let fixture = MorpheusTestBridge.previewFixture { // (the e2e suite answers a card itself, after a wait like a real fetch)
+            if fixture.ms > 0 { try? await Task.sleep(nanoseconds: fixture.ms * 1_000_000) }
+            return PreviewCard(url: url, site: fixture.site, title: fixture.title, description: fixture.description, image: nil, imageWidth: nil, imageHeight: nil)
+        }
+        #endif
+        return (try? await timeline?.linkPreview(url: url)) ?? nil
     }
 
     /// Where the timeline rested when it was left scrolled away from the newest end (the last row on screen), so a chat that comes back is put there.
@@ -154,7 +160,11 @@ final class RoomModel {
         try? await timeline?.deleteMessage(eventIdOf: eventId)
     }
 
+    /// The pills this screen's own taps added (`eventId|key`): the reader's own input shows at once and may grow the row (#938); anyone else's waits (#1016).
+    var tappedReactions: Set<String> = []
+
     func react(_ eventId: String, _ key: String) async {
+        tappedReactions.insert("\(eventId)|\(key)")
         Marks.mark("react \(key) on \(eventId) asked")
         do {
             try await timeline?.toggleReaction(eventIdOf: eventId, key: key)
@@ -216,13 +226,11 @@ struct RoomView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     if !room.atStart {
-                        Button { Task { await room.loadOlder() } } label: {
-                            Text("Load earlier messages").font(.footnote).foregroundStyle(model.theme.text)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                            .accessibilityIdentifier("load-older")
-                            .onAppear { if scrolled { Task { await room.loadOlder() } } }
+                        OlderSkeleton(loading: room.loadingOlder)
+                            // On screen (and again after each page that lands while it still is): the page before is asked for.
+                            .task(id: room.rows.count) { if scrolled { await room.loadOlder() } }
+                            .onTapGesture { Task { await room.loadOlder() } }
+                            .accessibilityAddTraits(.isButton)
                     }
                     ForEach(room.rows, id: \.key) { row in
                         rowView(row)
@@ -234,6 +242,12 @@ struct RoomView: View {
                                 if scrolled, row.key == room.rows.first?.key { Task { await room.loadOlder() } }
                             }
                             .onDisappear { room.visibleKeys.remove(row.key) }
+                            // The room's start, as Android's 1 dp marker above the first row (no layout of its own: it moves nothing).
+                            .background(alignment: .top) {
+                                if room.atStart, row.key == room.rows.first?.key {
+                                    Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel("Start of the conversation").accessibilityIdentifier("timeline-start")
+                                }
+                            }
                     }
                 }
                 .padding(.horizontal)
@@ -347,7 +361,7 @@ struct RoomView: View {
     private func rowView(_ row: TimelineRow) -> some View {
         switch row {
         case let .message(message):
-            MessageView(message: message, actions: actions)
+            MessageView(message: message, actions: actions, newest: row.key == room.rows.last?.key)
         case let .date(_, timestampMs):
             HStack(spacing: 10) {
                 Rectangle().fill(model.theme.muted.opacity(0.3)).frame(height: 1)
@@ -382,6 +396,7 @@ struct RoomView: View {
             },
             delete: { id in Task { await room.delete(id) } },
             react: { id, key in Task { await room.react(id, key) } },
+            tappedReaction: { id, key in room.tappedReactions.contains("\(id)|\(key)") },
             more: { menuMessage = $0 },
             profile: { profileOf = $0 },
             memberMenu: { memberMenuOf = $0 },
@@ -613,6 +628,7 @@ struct MessageActions {
     var edit: (MessageItem) -> Void
     var delete: (String) -> Void
     var react: (String, String) -> Void
+    var tappedReaction: (String, String) -> Bool = { _, _ in false }
     var more: (MessageItem) -> Void = { _ in }
     var profile: (MessageItem) -> Void = { _ in }
     var memberMenu: (MessageItem) -> Void = { _ in }
@@ -647,6 +663,10 @@ struct MessageView: View {
     @Environment(AppModel.self) private var model
     let message: MessageItem
     let actions: MessageActions
+    /// The newest row of a timeline that follows its end: it may grow and push the timeline up (AGENTS.md section 4).
+    var newest = false
+    /// The reactions this row was drawn with: another person's first reaction waits while the row is on screen (#1016, as Android's `reactionsWhileVisible`).
+    @State private var drawnReactions: [ReactionItem]?
     @State private var who: ReactionItem?
     @State private var seen = false
 
@@ -684,6 +704,12 @@ struct MessageView: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("message-row") // (Android's row tag: the whole row, its parts stay their own elements)
+        .onAppear { if drawnReactions == nil { drawnReactions = message.reactions } }
+        .onChange(of: message.reactions.map { "\($0.key) \($0.count) \($0.mine)" }) { _, _ in
+            let now = message.reactions
+            let drawn = others(drawnReactions ?? now)
+            if newest || drawn.count == others(now).count { drawnReactions = now }
+        }
         .background(message.mentionsMe ? model.theme.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         // Who has read up to here: a mark at the trailing end that takes no room, so a receipt arriving never moves a row.
         .overlay(alignment: .bottomTrailing) {
@@ -778,11 +804,18 @@ struct MessageView: View {
     /// The reaction pills, as Android draws them (RoomScreen.kt, tuned in #920): 2 pt under the message (the column's own gap), 28 pt tall
     /// with no invisible padding above them, 8 pt apart, 12 pt by 4 pt inside, a 20 pt emoji. A tap adds or takes back the reaction; a long press
     /// lists who reacted, in a sheet.
+    private var shownReactions: [ReactionItem] { drawnReactions ?? message.reactions }
+
+    /// What another person's reaction changes in a row: the pills of everyone but this account (its own tap grows the row at once, #938).
+    private func others(_ reactions: [ReactionItem]) -> [String] {
+        reactions.filter { reaction in !(reaction.mine && message.eventId.map { actions.tappedReaction($0, reaction.key) } == true) }.map(\.key)
+    }
+
     @ViewBuilder
     private var reactions: some View {
-        if !message.reactions.isEmpty {
+        if !shownReactions.isEmpty {
             HStack(spacing: 8) {
-                ForEach(message.reactions, id: \.key) { reaction in
+                ForEach(shownReactions, id: \.key) { reaction in
                     reactionChip(reaction)
                 }
             }
@@ -1027,32 +1060,35 @@ struct LinkCard: View {
     static let height: CGFloat = 72
 
     var body: some View {
-        Button { if let link = URL(string: url) { openURL(link) } } label: {
-            HStack(spacing: 10) {
-                Group {
-                    if let image = card?.image { MediaThumb(media: image) } else {
-                        Image(systemName: "link").foregroundStyle(model.theme.muted)
-                            .accessibilityHidden(true)
-                    }
+        HStack(spacing: 10) {
+            Group {
+                if let image = card?.image { MediaThumb(media: image) } else {
+                    Image(systemName: "link").foregroundStyle(model.theme.muted)
+                        .accessibilityHidden(true)
                 }
-                .frame(width: Self.height - 16, height: Self.height - 16)
-                .background(model.theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(card?.site ?? URL(string: url)?.host ?? url).font(.caption).foregroundStyle(model.theme.muted).lineLimit(1)
-                    Text(card?.title ?? (done ? url : " ")).font(.subheadline.bold()).foregroundStyle(model.theme.text).lineLimit(1)
-                    Text(card?.description ?? " ").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1)
-                }
-                Spacer(minLength: 0)
             }
-            .padding(8)
-            .frame(maxWidth: 360, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
-            .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .redacted(reason: done ? [] : .placeholder)
+            .frame(width: Self.height - 16, height: Self.height - 16)
+            .background(model.theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(card?.site ?? URL(string: url)?.host ?? url).font(.caption).foregroundStyle(model.theme.muted).lineLimit(1).accessibilityIdentifier("preview-site")
+                Text(card?.title ?? (done ? url : " ")).font(.subheadline.bold()).foregroundStyle(model.theme.text).lineLimit(1).accessibilityIdentifier("preview-title")
+                Text(card?.description ?? " ").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1).accessibilityIdentifier("preview-description")
+            }
+            Spacer(minLength: 0)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Link \(card?.title ?? url)")
-        .accessibilityIdentifier("link-preview")
+        .padding(8)
+        .frame(maxWidth: 360, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+        .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .redacted(reason: done ? [] : .placeholder)
+        // The texts are their own elements (the e2e suite reads the title); the whole card is one tappable element over them.
+        .accessibilityElement(children: .contain)
+        .overlay {
+            Button { if let link = URL(string: url) { openURL(link) } } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Link \(card?.title ?? url)")
+                .accessibilityIdentifier("preview-card")
+        }
         .task(id: url) {
             card = await load(url)
             done = true

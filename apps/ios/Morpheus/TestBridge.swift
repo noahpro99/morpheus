@@ -20,6 +20,14 @@ import QuartzCore
 // `sample_stop`, which the driver turns into Android's `sample_all`), and `older_delay`. A release build has none of this: the whole file is #if DEBUG,
 // and scripts/check-ipa.sh asserts that the marker string below is not in the .ipa.
 
+/// A link's card as the e2e suite answers it.
+struct PreviewFixture {
+    var site: String?
+    var title: String
+    var description: String?
+    var ms: UInt64
+}
+
 /// One marked view's last place on the screen.
 struct ProbeFrame {
     var tag: String
@@ -53,6 +61,10 @@ final class MorpheusTestBridge {
     static let port: UInt16 = 47101
     /// How long each page of older messages is held back before it is asked for (the `older_delay` op), in ms.
     nonisolated(unsafe) static var olderDelayMs: UInt64 = 0
+    /// How long each picture is held back before it loads (the `image_delay` op), in ms.
+    nonisolated(unsafe) static var imageDelayMs: UInt64 = 0
+    /// The words a link's card is answered with (after `ms`) instead of asking the homeserver, which the dev one cannot preview a local page for (`preview_fixture`).
+    nonisolated(unsafe) static var previewFixture: PreviewFixture?
 
     private var probes: [UUID: ProbeFrame] = [:]
     private var listener: NWListener?
@@ -60,6 +72,10 @@ final class MorpheusTestBridge {
     private let ticker = FrameTicker()
     private var frames: [[Any]] = []
     private var only: Set<String>?
+
+    /// A line the app leaves for the next sampled frame (a node tagged `note`): what a fix decided, for the person reading a failing run.
+    nonisolated(unsafe) static var notes: [String] = []
+    static func note(_ text: String) { MainActor.assumeIsolated { notes.append(text) } }
 
     func place(_ id: UUID, _ frame: ProbeFrame) { probes[id] = frame }
     func remove(_ id: UUID) { probes[id] = nil }
@@ -112,6 +128,16 @@ final class MorpheusTestBridge {
         case "older_delay":
             Self.olderDelayMs = (request["ms"] as? NSNumber)?.uint64Value ?? 0
             reply(connection, id: id, result: [String: Any]())
+        case "image_delay":
+            Self.imageDelayMs = (request["ms"] as? NSNumber)?.uint64Value ?? 0
+            reply(connection, id: id, result: [String: Any]())
+        case "preview_fixture":
+            if let title = request["title"] as? String, !title.isEmpty {
+                Self.previewFixture = PreviewFixture(site: request["site"] as? String, title: title, description: request["description"] as? String, ms: (request["ms"] as? NSNumber)?.uint64Value ?? 0)
+            } else {
+                Self.previewFixture = nil
+            }
+            reply(connection, id: id, result: [String: Any]())
         default:
             reply(connection, id: id, result: ["error": "unknown op \(op)"])
         }
@@ -139,7 +165,10 @@ final class MorpheusTestBridge {
         let nodes: [Any] = probes.values
             .filter { only?.contains($0.tag) ?? true }
             .map { [$0.tag, $0.text, "", $0.rect.minX, $0.rect.minY, $0.rect.width, $0.rect.height] as [Any] }
-        frames.append(nodes)
+        var withNotes = nodes
+        for text in Self.notes { withNotes.append(["note", text, "", 0, 0, 0, 0] as [Any]) }
+        Self.notes = []
+        frames.append(withNotes)
     }
 }
 #endif
