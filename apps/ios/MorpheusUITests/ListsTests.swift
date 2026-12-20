@@ -46,7 +46,7 @@ extension ListsTests {
     func testSignOutReturnsToSignIn() throws {
         signIn()
         showDirectMessages()
-        app.buttons["account-menu"].tap()
+        app.buttons["me-button"].tap()
         let signOut = app.buttons["sign-out"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 10), "the Sign out row on the Settings page")
         settle(signOut)

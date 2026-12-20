@@ -5,7 +5,7 @@ final class ListsFeatureTests: MorpheusTestCase {
     func testSearchBarOpensTheCommandPaletteAndFindsARoomAcrossServers() throws {
         signIn()
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60))
-        app.buttons["search"].tap()
+        app.buttons["list-search"].tap()
         XCTAssertTrue(app.textFields["switcher-input"].waitForExistence(timeout: 20), "the palette, not a filter")
         app.textFields["switcher-input"].typeText("gen")
         XCTAssertTrue(app.buttons["hit-general"].waitForExistence(timeout: 20), "the palette lists the channel")
@@ -16,11 +16,11 @@ final class ListsFeatureTests: MorpheusTestCase {
     func testBarHasTheBellAndTheServerButtonOnServers() throws {
         signIn()
         XCTAssertTrue(app.buttons["bell"].waitForExistence(timeout: 30), "the inbox button")
-        XCTAssertTrue(app.buttons["server-menu"].exists, "the server's button on Servers")
+        XCTAssertTrue(app.buttons["server-button"].exists, "the server's button on Servers")
         app.buttons["bell"].tap()
         XCTAssertTrue(app.otherElements["inbox"].waitForExistence(timeout: 20), "the inbox page")
         goBack()
-        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["list-search"].waitForExistence(timeout: 20))
     }
 
     func testSwipingLeftOnTheChannelListReopensTheLastChat() throws {

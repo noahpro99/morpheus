@@ -253,6 +253,21 @@ pub fn chat_chips(encrypted: bool) -> Screen {
     }
 }
 
+/// The bar at the foot of the Rooms lists (ListBar.kt `ListSearchBar`, #500): the search pill that opens the quick switcher over every room, DM, server and command, the bell (the inbox) and, at its
+/// end, your picture on the DMs or the server's own picture on Servers (`servers` flag). A panel: the bar reads left to right. The ids are the e2e tags both apps carry.
+pub fn lists_bar(servers: bool) -> Screen {
+    let mut items = vec![
+        item("list-search", "Search", Some(Icon::Search), ItemKind::Action, Action::Command("palette".into())),
+        item("bell", "Inbox", Some(Icon::Bell), ItemKind::Action, Action::Command("inbox".into())),
+    ];
+    if servers {
+        items.push(item("server-button", "", None, ItemKind::Action, Action::Command("server-menu".into())));
+    } else {
+        items.push(item("me-button", "", None, ItemKind::Action, Action::Command("settings".into())));
+    }
+    Screen { id: "lists-bar".into(), surface: Surface::Panel, edge: Edge::Trailing, bottom_first: false, pull_room: false, sections: vec![part("list-bar", None, None, items)] }
+}
+
 fn part(id: &str, title: Option<&str>, note: Option<&str>, items: Vec<Item>) -> Section {
     Section { id: id.to_owned(), title: title.map(str::to_owned), note: note.map(str::to_owned), items }
 }
@@ -582,6 +597,7 @@ pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
         "room-info" => return Some(room_info(flags.contains(&"encrypted"))),
         "search" => return Some(search_panel()),
         "pins" => return Some(pins()),
+        "lists-bar" => return Some(lists_bar(flags.contains(&"servers"))),
         _ => {}
     }
     let key = id.strip_prefix("settings:")?;
@@ -594,7 +610,7 @@ pub fn translatable_labels() -> Vec<String> {
     let flag_sets: [&[&str]; 3] = [&[], &["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "mic-on"], &["in-call"]];
     let mut out = Vec::new();
     for flags in flag_sets {
-        let mut screens = vec![settings_home(flags.contains(&"update")), chat_chips(true), room_info(true), room_info(false), search_panel(), pins()];
+        let mut screens = vec![settings_home(flags.contains(&"update")), chat_chips(true), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins()];
         screens.extend(SettingsPage::ALL.into_iter().filter_map(|page| settings_page(page, flags)));
         for screen in screens {
             for section in screen.sections {
@@ -819,7 +835,7 @@ mod tests {
         source_files(&root.join("apps/android/app/src/main"), "kt", &mut kotlin);
         source_files(&root.join("apps/ios/Morpheus"), "swift", &mut swift);
         let all = ["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "mic-on"];
-        let mut screens = vec![settings_home(true), room_info(true), search_panel(), pins()];
+        let mut screens = vec![settings_home(true), lists_bar(true), lists_bar(false), room_info(true), search_panel(), pins()];
         screens.extend(SettingsPage::on_the_phone().into_iter().filter_map(|p| settings_page(p, &all)));
         let mut missing = Vec::new();
         for screen in screens {

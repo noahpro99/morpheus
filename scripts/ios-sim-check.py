@@ -71,24 +71,24 @@ def sign_in():
         type_into("sign-in-username", "alice")
         type_into("sign-in-password", "alice-password")
         tap("sign-in-submit")
-    wait("search", 90)
+    wait("list-search", 90)
     dismiss_save_password()
     time.sleep(2)  # the lists page settles (a screenshot or a frame taken while it slides in is not the resting layout)
 
 
 def show_servers():
-    if find("account-menu"):  # (on the DMs: swipe to the servers page)
+    if find("me-button"):  # (on the DMs: swipe to the servers page)
         swipe_pt(360, 450, 40, 450)
         time.sleep(1)
-    wait("server-menu", 60)
+    wait("server-button", 60)
 
 
 def show_dms():
-    if find("account-menu"):
+    if find("me-button"):
         return
-    wait("server-menu", 60)
+    wait("server-button", 60)
     swipe_pt(40, 450, 360, 450)  # the servers page, swiped right: the direct messages
-    wait("account-menu", 20)
+    wait("me-button", 20)
 
 
 def fmt(e):
@@ -112,7 +112,7 @@ def check_lists():
     els = tree()
     for e in els:
         print(fmt(e))
-    rail = [e for e in els if e["id"].startswith("server-") and e["id"] != "server-menu"]
+    rail = [e for e in els if e["id"].startswith("server-") and e["id"] != "server-button"]
     rows = [e for e in els if e["id"].startswith("room-")]
     expect(bool(rail), "the server rail has tiles")
     expect(all(e["frame"][0] + e["frame"][2] <= W for e in rail), "every server tile is inside the screen")
@@ -128,7 +128,7 @@ def check_lists():
 def check_settings():
     sign_in()
     show_dms()
-    tap("account-menu")
+    tap("me-button")
     wait("profile-row", 20)
     time.sleep(1)
     rows = sorted((e for e in tree() if e["id"] == "profile-row" or e["id"].startswith("settings-")), key=lambda e: e["frame"][1])
@@ -148,7 +148,7 @@ def check_onboarding():
     """The first-run setup reopened from Help (#990): all four steps, Back and Next, the dots, landing on Settings."""
     sign_in()
     show_dms()
-    tap("account-menu")
+    tap("me-button")
     wait("profile-row", 20)
     tap("settings-group-help")
     tap("help-onboarding")
@@ -181,7 +181,7 @@ def check_onboarding():
 def pick_theme(key):
     sign_in()
     show_dms()
-    tap("account-menu")
+    tap("me-button")
     tap("settings-group-appearance")
     tap("theme-" + key)
     time.sleep(2)
@@ -227,9 +227,9 @@ def check_dms():
     time.sleep(1)
     els = tree()
     for e in els:
-        if e["id"].startswith("room-") or e["id"] in ("search", "bell", "account-menu"):
+        if e["id"].startswith("room-") or e["id"] in ("list-search", "bell", "me-button"):
             print(fmt(e))
-    bar = [e for e in els if e["id"] in ("search", "bell", "account-menu")]
+    bar = [e for e in els if e["id"] in ("list-search", "bell", "me-button")]
     expect(bool(bar), "the list bar is there")
     selected = [e for e in els if e["id"].startswith("room-") and e.get("selected")]
     pill = (min(e["frame"][0] for e in bar), max(e["frame"][0] + e["frame"][2] for e in bar) + 4) if bar else None  # (the picture has 4 pt of the pill after it)
@@ -261,13 +261,13 @@ def check_sso(wait_s):
         sb("type", DEV, "alice-password")
         sb("tap", DEV, "button:Continue", check=False)
     end = time.time() + 90
-    while time.time() < end and not find("search"):
+    while time.time() < end and not find("list-search"):
         # (MAS may ask to allow the app on a second page of the sheet)
         text = sb("snapshot", DEV, "--text", check=False)
         if "SafariViewService" in text and "form-1" not in text:
             sb("tap", DEV, "button:Continue", check=False)
         time.sleep(3)
-    expect(find("search") is not None, "signed in after the redirect: the lists are up (waited %ds on the page)" % wait_s)
+    expect(find("list-search") is not None, "signed in after the redirect: the lists are up (waited %ds on the page)" % wait_s)
     dismiss_save_password()
 
 
@@ -341,7 +341,7 @@ def main():
     elif name.startswith("page-"):
         sign_in()
         show_dms()
-        tap("account-menu")
+        tap("me-button")
         wait("profile-row", 20)
         tap("settings-group-" + name[5:])  # page-appearance, page-voicevideo, ...: the Settings page, left open for `ios-sim.sh shot`
         time.sleep(1.5)

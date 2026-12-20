@@ -173,7 +173,7 @@ struct ListsView: View {
             .buttonStyle(.plain)
             .animation(.easeInOut(duration: 0.2), value: searchHint)
             .accessibilityLabel(searchHint)
-            .accessibilityIdentifier("search")
+            .accessibilityIdentifier("list-search")
             Bell()
             ZStack {
                 serverButton.opacity(place).allowsHitTesting(place > 0.5)
@@ -198,7 +198,7 @@ struct ListsView: View {
                     .frame(width: 48, height: 48).contentShape(Rectangle())
             }
             .accessibilityLabel(server.title)
-            .accessibilityIdentifier("server-menu")
+            .accessibilityIdentifier("server-button")
         }
     }
 
@@ -292,7 +292,7 @@ struct Bell: View {
                 }
                 .accessibilityHidden(true)
         }
-        .accessibilityLabel("Inbox")
+        .accessibilityLabel(coreScreen("lists-bar").part("list-bar").row("bell").label)
         .accessibilityValue(news > 0 ? "\(news)" : "")
         .accessibilityIdentifier("bell")
     }
@@ -314,7 +314,7 @@ struct MeButton: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Account")
             .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("account-menu")
+            .accessibilityIdentifier("me-button")
             .task { profile = try? await model.morpheus.ownProfile() }
     }
 }

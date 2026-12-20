@@ -15,7 +15,7 @@ final class RestingPositionTests: MorpheusTestCase {
     func testSettingsOpensAtRestAndStaysPutWhileDraggedAway() throws {
         signIn()
         showDirectMessages()
-        app.buttons["account-menu"].tap()
+        app.buttons["me-button"].tap()
         let first = app.buttons["profile-row"]
         assertAtRestAndStill(first, "the first Settings row")
         let y = first.frame.minY
@@ -49,7 +49,7 @@ extension RestingPositionTests {
     func testSettingsSitsAgainstTheBottomAndPullsDownToTheMiddle() throws {
         signIn()
         showDirectMessages()
-        app.buttons["account-menu"].tap()
+        app.buttons["me-button"].tap()
         let last = app.buttons["account-switch"]
         let bar = app.buttons["settings-search"]
         XCTAssertTrue(last.waitForExistence(timeout: 30), "the last row")

@@ -74,7 +74,7 @@ final class EncryptionTests: MorpheusTestCase {
         app.terminate()
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" }
         app.launch()
-        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 60), "signed in again")
+        XCTAssertTrue(app.buttons["list-search"].waitForExistence(timeout: 60), "signed in again")
         XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list again")
         app.buttons["server-Test Server"].tap()
         XCTAssertTrue(app.buttons["room-\(name)"].firstMatch.waitForExistence(timeout: 30))

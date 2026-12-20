@@ -87,7 +87,7 @@ private fun Bell(model: AppModel) {
     val bar by model.sidebar.collectAsState()
     val news = bar?.let { b -> b.scopes.filter { it.kind != ScopeKind.DMS }.sumOf { it.highlights } + b.scopes.filter { it.kind == ScopeKind.DMS }.sumOf { it.highlights } + b.invites.size.toULong() } ?: 0UL
     BadgedBox(badge = { if (news > 0UL) Badge(Modifier.testTag("bell-badge")) { Text(if (news > 99UL) "99+" else news.toString()) } }) {
-        IconAction(dev.morpheus.app.R.drawable.ic_ms_notifications, t("Inbox"), "bell", { model.openInbox() }, tint = ComposerColours.hint(MaterialTheme.colorScheme))
+        IconAction(dev.morpheus.app.R.drawable.ic_ms_notifications, rememberScreen("lists-bar").part("list-bar").row("bell").label, "bell", { model.openInbox() }, tint = ComposerColours.hint(MaterialTheme.colorScheme))
     }
 }
 

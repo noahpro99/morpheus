@@ -5,8 +5,8 @@ final class SettingsFeatureTests: MorpheusTestCase {
     private func openYou() {
         signIn()
         showDirectMessages()
-        XCTAssertTrue(app.buttons["account-menu"].waitForExistence(timeout: 20), "your picture on the DMs")
-        app.buttons["account-menu"].tap()
+        XCTAssertTrue(app.buttons["me-button"].waitForExistence(timeout: 20), "your picture on the DMs")
+        app.buttons["me-button"].tap()
         XCTAssertTrue(app.buttons["profile-row"].waitForExistence(timeout: 20), "the Settings page")
     }
 
@@ -14,7 +14,7 @@ final class SettingsFeatureTests: MorpheusTestCase {
         openYou()
         XCTAssertEqual(app.navigationBars.count, 0, "no title bar")
         goBack()
-        XCTAssertTrue(app.buttons["account-menu"].waitForExistence(timeout: 20), "back on the DMs")
+        XCTAssertTrue(app.buttons["me-button"].waitForExistence(timeout: 20), "back on the DMs")
     }
 
     func testProfileCanBeEdited() throws {
@@ -61,9 +61,9 @@ final class SettingsFeatureTests: MorpheusTestCase {
         app.terminate()
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" }
         app.launch()
-        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 60), "signed in again")
+        XCTAssertTrue(app.buttons["list-search"].waitForExistence(timeout: 60), "signed in again")
         showDirectMessages()
-        app.buttons["account-menu"].tap()
+        app.buttons["me-button"].tap()
         app.buttons["settings-group-appearance"].tap()
         XCTAssertTrue(app.buttons["theme-midnight"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["theme-midnight"].isSelected, "Midnight is still the look after a restart")

@@ -26,7 +26,7 @@ class MorpheusTestCase: XCTestCase {
         let password = app.secureTextFields["sign-in-password"]
         password.focusAndType("alice-pass-1")
         app.buttons["sign-in-submit"].tap()
-        XCTAssertTrue(app.buttons["search"].waitForExistence(timeout: 60), "the lists after signing in")
+        XCTAssertTrue(app.buttons["list-search"].waitForExistence(timeout: 60), "the lists after signing in")
     }
 
     /// Apple's audit: contrast, hit regions, Dynamic Type, labels, clipped text.

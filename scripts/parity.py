@@ -42,7 +42,7 @@ def ios(out):
     def fresh():
         """The app again with its session: the lists, nothing open (what a scenario starts from)."""
         subprocess.run([str(HERE / "ios-sim.sh"), "relaunch"], check=True, capture_output=True)
-        sim.wait("server-menu", 90)
+        sim.wait("server-button", 90)
         time.sleep(2)
         sim.dismiss_save_password()
 
@@ -59,7 +59,7 @@ def ios(out):
     capture("servers")
     sim.show_dms()
     capture("dms")
-    sim.tap("search")  # (the DMs' search bar)
+    sim.tap("list-search")  # (the DMs' search bar)
     time.sleep(1.5)
     capture("switcher")
     fresh()
@@ -74,7 +74,7 @@ def ios(out):
     fresh()
     sim.tap("server-Projects")
     time.sleep(1.5)
-    sim.tap("server-menu")  # (the server's own picture in the list bar: its menu; Android opens it by a long press on the rail tile)
+    sim.tap("server-button")  # (the server's own picture in the list bar: its menu; Android opens it by a long press on the rail tile)
     time.sleep(1.5)
     capture("server-menu")
     # #general: the timeline with its composer, Room Info, Search, Pins, a message's sheet.
@@ -99,7 +99,7 @@ def ios(out):
         capture("message-sheet")
     fresh()
     sim.show_dms()
-    sim.tap("account-menu")
+    sim.tap("me-button")
     sim.wait("profile-row", 20)
     capture("settings-home")
     for group in SETTINGS:
