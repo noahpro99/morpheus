@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCENARIOS = ["signin", "servers", "dms", "switcher", "inbox", "room-menu", "server-menu", "room-general", "room-info", "room-search", "room-pins",
-             "message-sheet", "settings-home", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
+             "message-sheet", "settings-home", "account-switcher", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
              "settings-help", "onboarding-theme", "onboarding-layout", "onboarding-profile", "onboarding-notifications"]
 OWN_MESSAGE = "parity own message"  # sent by alice in #general by both halves; the message sheet is opened on it
 SETTINGS = ["appearance", "voicevideo", "notifications", "security", "help"]
@@ -121,6 +121,12 @@ def ios(out):
     sim.tap("me-button")
     sim.wait("profile-row", 20)
     capture("settings-home")
+    sim.tap("account-switch")
+    sim.wait("account-add", 20)
+    time.sleep(1.5)
+    capture("account-switcher")
+    sim.swipe_pt(200, 430, 200, 800, 300)  # (the sheet is swiped down)
+    sim.wait("profile-row", 20)
     for group in SETTINGS:
         sim.tap(f"settings-group-{group}")
         time.sleep(1.5)

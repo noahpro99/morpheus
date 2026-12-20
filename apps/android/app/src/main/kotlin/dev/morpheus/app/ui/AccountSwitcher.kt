@@ -83,16 +83,20 @@ fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
     val own by model.ownProfile.collectAsState()
     val ownKey by model.ownAvatarKey.collectAsState()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // The sheet's structure is the core's (#963): its title, the list slot, then Add an account and Sign out, with their ids, words and icons.
+    val def = rememberScreen("account-switcher")
+    val add = def.part("account-actions").row("account-add")
+    val signOut = def.part("account-actions").row("account-sign-out")
     val pick: (AccountItem) -> Unit = { account -> if (account.active) onClose() else { onClose(); model.switchAccountTo(account.key) } }
     ModalBottomSheet(onDismissRequest = onClose, sheetState = state, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().testTag("account-sheet")) {
-            Text(t("Accounts"), Modifier.padding(horizontal = Space.lg, vertical = Space.sm), style = MaterialTheme.typography.titleMedium)
+            Text(def.part("accounts").title.orEmpty(), Modifier.padding(horizontal = Space.lg, vertical = Space.sm), style = MaterialTheme.typography.titleMedium)
             val list = androidx.compose.foundation.lazy.rememberLazyListState()
-            LazyColumn(Modifier.stretch(list).fillMaxWidth().testTag("account-list"), state = list) {
+            LazyColumn(Modifier.stretch(list).fillMaxWidth().testTag(def.part("accounts").row("account-list").id), state = list) {
                 // The accounts are one Material 3 group (#911): the current account's highlight is the group's row, rounded to
                 // its place by the shared settings-row shape (concentric with the group), not a square fill.
                 item(key = "accounts") {
-                    SettingsGroup(null, "accounts") {
+                    SettingsGroup(null, def.part("accounts").id) {
                         for (account in accounts) {
                             val look = AccountLooks.read(context, account.userId)
                             // The saved name until it is known: the ID's local part.
@@ -141,18 +145,18 @@ fun AccountChooserSheet(model: AppModel, onClose: () -> Unit) {
             // the avatar's 40 dp leading slot and 16 dp to the text, so their icons sit on the avatar's column and their
             // labels start where the account's name does.
             ListRow(
-                t("Add an account"), "account-add", modifier = Modifier.padding(horizontal = Space.lg), headlineTag = "account-add-label",
+                add.label, add.id, modifier = Modifier.padding(horizontal = Space.lg), headlineTag = "account-add-label",
                 leading = {
                     Box(Modifier.size(Size.avatar), contentAlignment = Alignment.Center) {
-                        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_add, Modifier.testTag("account-add-icon"))
+                        GlyphIcon(requireNotNull(iconRes(add.icon)), Modifier.testTag("account-add-icon"))
                     }
                 },
             ) { onClose(); model.beginAddAccount() }
             ListRow(
-                t("Sign out"), "account-sign-out", modifier = Modifier.padding(horizontal = Space.lg), danger = true, headlineTag = "account-sign-out-label",
+                signOut.label, signOut.id, modifier = Modifier.padding(horizontal = Space.lg), danger = signOut.kind == uniffi.morpheus_ffi.ScreenItemKind.DESTRUCTIVE, headlineTag = "account-sign-out-label",
                 leading = {
                     Box(Modifier.size(Size.avatar), contentAlignment = Alignment.Center) {
-                        GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_logout, Modifier.testTag("account-sign-out-icon"))
+                        GlyphIcon(requireNotNull(iconRes(signOut.icon)), Modifier.testTag("account-sign-out-icon"))
                     }
                 },
             ) { onClose(); model.askSignOut() }

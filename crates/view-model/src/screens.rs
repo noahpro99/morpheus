@@ -283,6 +283,30 @@ pub fn composer_bar() -> Screen {
     }
 }
 
+/// The account switcher sheet (AccountSwitcher.kt, #628, #911): a sheet read top down, "Accounts" over the list of the accounts on this phone (a slot: each
+/// one a row with its picture, name over ID, the current one selected; its rows are `account-row-<id>`), then Add an account and, in red, Sign out (which asks).
+pub fn account_switcher() -> Screen {
+    Screen {
+        id: "account-switcher".into(),
+        surface: Surface::Sheet,
+        edge: Edge::Trailing,
+        bottom_first: false,
+        pull_room: false,
+        sections: vec![
+            part("accounts", Some("Accounts"), None, vec![slot("account-list")]),
+            part(
+                "account-actions",
+                None,
+                None,
+                vec![
+                    row("account-add", "Add an account", Icon::Add, ItemKind::Action, Action::Command("add-account".into())),
+                    row("account-sign-out", "Sign out", Icon::Logout, ItemKind::Destructive, Action::ConfirmCommand("sign-out".into())),
+                ],
+            ),
+        ],
+    }
+}
+
 fn part(id: &str, title: Option<&str>, note: Option<&str>, items: Vec<Item>) -> Section {
     Section { id: id.to_owned(), title: title.map(str::to_owned), note: note.map(str::to_owned), items }
 }
@@ -603,6 +627,11 @@ pub fn pins() -> Screen {
     }
 }
 
+/// Every screen of the phone that is not Settings home or a Settings page, in each of its variants: what the translation and the drift tests walk.
+pub fn phone_screens() -> Vec<Screen> {
+    vec![composer_bar(), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins(), account_switcher()]
+}
+
 /// A screen by its id, for the apps: `settings` and `settings:<Page>` (the others come with their own steps).
 pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
     if id == "settings" {
@@ -614,6 +643,7 @@ pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
         "pins" => return Some(pins()),
         "composer-bar" => return Some(composer_bar()),
         "lists-bar" => return Some(lists_bar(flags.contains(&"servers"))),
+        "account-switcher" => return Some(account_switcher()),
         _ => {}
     }
     let key = id.strip_prefix("settings:")?;
@@ -626,7 +656,8 @@ pub fn translatable_labels() -> Vec<String> {
     let flag_sets: [&[&str]; 3] = [&[], &["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "mic-on"], &["in-call"]];
     let mut out = Vec::new();
     for flags in flag_sets {
-        let mut screens = vec![settings_home(flags.contains(&"update")), chat_chips(true), composer_bar(), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins()];
+        let mut screens = vec![settings_home(flags.contains(&"update")), chat_chips(true)];
+        screens.extend(phone_screens());
         screens.extend(SettingsPage::ALL.into_iter().filter_map(|page| settings_page(page, flags)));
         for screen in screens {
             for section in screen.sections {
@@ -833,6 +864,10 @@ mod tests {
         ("help-diagnostics-row", "iOS tags the diagnostics text (help-diagnostics)"),
     ];
 
+    /// Screens whose rows an app draws from the core's list by id (the home's pages, a sheet's title and slots): the test checks the screen's own id is named by
+    /// both apps, which is where they open it.
+    const GENERIC_SCREENS: &[&str] = &["settings"];
+
     fn source_files(dir: &std::path::Path, extension: &str, out: &mut String) {
         let Ok(entries) = std::fs::read_dir(dir) else { return };
         for entry in entries.flatten() {
@@ -854,13 +889,14 @@ mod tests {
         source_files(&root.join("apps/android/app/src/main"), "kt", &mut kotlin);
         source_files(&root.join("apps/ios/Morpheus"), "swift", &mut swift);
         let all = ["has-picture", "manage-url", "update", "can-lock", "camera-on", "can-flip-camera", "mic-on"];
-        let mut screens = vec![settings_home(true), composer_bar(), lists_bar(true), lists_bar(false), room_info(true), search_panel(), pins()];
+        let mut screens = vec![settings_home(true)];
+        screens.extend(phone_screens());
         screens.extend(SettingsPage::on_the_phone().into_iter().filter_map(|p| settings_page(p, &all)));
         let mut missing = Vec::new();
         for screen in screens {
             for item in screen.sections.iter().flat_map(|s| &s.items) {
                 // The home's page rows and the rows the apps draw from the list alike (`for row in section.items`) are drawn by the loop.
-                let generic = screen.id == "settings";
+                let generic = GENERIC_SCREENS.contains(&screen.id.as_str());
                 let quoted = format!("\"{}\"", item.id);
                 if !generic && !NOT_IN_ANDROID.contains(&item.id.as_str()) {
                     if !kotlin.contains(&quoted) {
@@ -874,7 +910,31 @@ mod tests {
                 }
             }
         }
+        for id in GENERIC_SCREENS {
+            let quoted = format!("\"{id}\"");
+            if *id != "settings" {
+                if !kotlin.contains(&quoted) {
+                    missing.push(format!("Android never names the screen {id}"));
+                }
+                if !swift.contains(&quoted) {
+                    missing.push(format!("iOS never names the screen {id}"));
+                }
+            }
+        }
         assert!(missing.is_empty(), "{missing:#?}");
+    }
+
+    #[test]
+    fn the_account_switcher_is_a_sheet_of_the_accounts_then_add_then_sign_out() {
+        let sheet = account_switcher();
+        assert_eq!(sheet.surface, Surface::Sheet);
+        assert!(!sheet.bottom_first, "read top down, as Android draws it");
+        assert_eq!(sheet.sections[0].title.as_deref(), Some("Accounts"));
+        assert_eq!(ids(&sheet), ["account-list", "account-add", "account-sign-out"]);
+        let sign_out = sheet.sections[1].items.last().unwrap();
+        assert_eq!((sign_out.kind, &sign_out.action), (ItemKind::Destructive, &Action::ConfirmCommand("sign-out".into())));
+        assert_eq!(settings_home(false).sections.iter().flat_map(|s| &s.items).find(|i| i.id == "account-switch").unwrap().action, Action::Sheet(sheet.id.clone()));
+        assert!(screen("account-switcher", &[]).is_some());
     }
 
     #[test]

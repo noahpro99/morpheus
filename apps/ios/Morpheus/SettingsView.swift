@@ -26,12 +26,7 @@ struct SettingsRoot: View {
         .animation(Motion.slide, value: searching)
         .background(model.theme.surface)
         .sheet(isPresented: $accounts) { AccountSwitcherSheet() }
-        .alert(asking?.title ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { ask in
-            Button(ask.confirm, role: .destructive) { Task { await model.signOut() } }
-            Button("Cancel", role: .cancel) {}
-        } message: { ask in
-            Text([ask.body, ask.warning, ask.next].compactMap { $0 }.joined(separator: "\n\n"))
-        }
+        .signOutAlert($asking)
         .accessibilityIdentifier("settings")
     }
 
@@ -122,11 +117,7 @@ struct SettingsRoot: View {
         .accessibilityIdentifier("settings-search")
     }
 
-    private func askSignOut() async {
-        let status = try? await model.morpheus.securityStatus()
-        let others = max(0, ((try? await model.morpheus.savedAccounts())?.count ?? 1) - 1)
-        asking = signOutAsk(recovery: status?.recovery ?? .unknown, otherDevices: status?.otherDevices ?? 0, otherAccounts: UInt32(others))
-    }
+    private func askSignOut() async { asking = await model.signOutQuestion() }
 
     private func pageRow<Label: View>(_ key: String, @ViewBuilder label: () -> Label) -> some View {
         Button { Haptics.tap(); model.nav.push(.settingsPage(key)) } label: {
@@ -306,41 +297,6 @@ private struct AccountPage: View {
     }
 }
 
-/// The saved accounts: tap one to switch to it, or add another beside this one.
-struct AccountsSection: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var accounts: [AccountItem] = []
-
-    var body: some View {
-        PageSection("Accounts") {
-            ForEach(accounts, id: \.key) { account in
-                Button {
-                    guard !account.active else { return }
-                    Haptics.selection()
-                    dismiss()
-                    Task { await model.switchTo(account: account.key) }
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(account.userId).foregroundStyle(model.theme.text)
-                            Text(account.homeserver).font(.footnote).foregroundStyle(model.theme.muted)
-                        }
-                        Spacer()
-                        if account.active { Image(systemName: "checkmark").foregroundStyle(model.theme.accent).accessibilityLabel("Signed in") }
-                    }
-                }
-            }
-            Button {
-                dismiss()
-                model.addingAccount = true
-            } label: { Label("Add account", systemImage: "person.badge.plus") }
-            .accessibilityIdentifier("add-account")
-        }
-        .task { accounts = (try? await model.morpheus.savedAccounts()) ?? [] }
-    }
-}
-
 /// The profile row of Settings home as Android's HomeProfile: the picture, the name over the account, and the presence with the status message.
 private struct ProfileRowContent: View {
     @Environment(AppModel.self) private var model
@@ -370,6 +326,34 @@ private struct ProfileRowContent: View {
         .task {
             own = try? await model.morpheus.ownProfile()
             status = (try? await model.morpheus.ownStatus()) ?? ""
+        }
+    }
+}
+
+extension AppModel {
+    /// The question Sign out asks first, in the core's words: what would be lost (keys not backed up, other devices, other accounts).
+    func signOutQuestion() async -> SignOutAsk {
+        let status = try? await morpheus.securityStatus()
+        let others = max(0, ((try? await morpheus.savedAccounts())?.count ?? 1) - 1)
+        return signOutAsk(recovery: status?.recovery ?? .unknown, otherDevices: status?.otherDevices ?? 0, otherAccounts: UInt32(others))
+    }
+}
+
+extension View {
+    /// The Sign out confirmation, shared by Settings home and the account switcher (both ask the same question).
+    func signOutAlert(_ asking: Binding<SignOutAsk?>) -> some View { modifier(SignOutAlert(asking: asking)) }
+}
+
+private struct SignOutAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Binding var asking: SignOutAsk?
+
+    func body(content: Content) -> some View {
+        content.alert(asking?.title ?? "", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { ask in
+            Button(ask.confirm, role: .destructive) { Task { await model.signOut() } }
+            Button("Cancel", role: .cancel) {}
+        } message: { ask in
+            Text([ask.body, ask.warning, ask.next].compactMap { $0 }.joined(separator: "\n\n"))
         }
     }
 }

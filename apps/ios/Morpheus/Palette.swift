@@ -79,44 +79,75 @@ struct Palette: View {
     }
 }
 
-/// Your accounts as a bottom sheet (Android's `AccountSwitcher`): the one signed in, the others to switch to, and a way to add one.
+/// Your accounts as a bottom sheet (Android's `AccountSwitcher`), from the core's `account-switcher` definition (#963): the title, the accounts on this
+/// phone (the current one marked), Add an account and, in red, Sign out (which asks first).
 struct AccountSwitcherSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var accounts: [AccountItem] = []
+    @State private var asking: SignOutAsk?
 
     var body: some View {
-        List {
-            // Bottom-first: the add row is the lowest.
-            Section {
+        let def = coreScreen("account-switcher")
+        let list = def.part("accounts")
+        let actions = def.part("account-actions")
+        VStack(spacing: 0) {
+            List {
+            Section(list.title ?? "") {
                 ForEach(accounts, id: \.key) { account in
-                    Button {
-                        guard !account.active else { return }
-                        Haptics.selection()
-                        dismiss()
-                        Task { await model.switchTo(account: account.key) }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(account.userId).foregroundStyle(model.theme.text)
-                                Text(account.homeserver).font(.footnote).foregroundStyle(model.theme.muted)
-                            }
-                            Spacer()
-                            if account.active { Image(systemName: "checkmark").foregroundStyle(model.theme.accent).accessibilityLabel("Signed in") }
-                        }
-                    }
+                    accountRow(account)
                 }
-                Button { dismiss(); model.addingAccount = true } label: { Label("Add account", systemImage: "person.badge.plus") }
-                    .accessibilityIdentifier("add-account")
+            }
+            .listRowBackground(model.theme.raised)
+            Section {
+                CoreRow(item: actions.row("account-add")) { run(actions.row("account-add")) }
+                CoreRow(item: actions.row("account-sign-out")) { run(actions.row("account-sign-out")) }
             }
             .listRowBackground(model.theme.raised)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .accessibilityIdentifier(list.row("account-list").id)
+        }
         .background(model.theme.surface)
+        .accessibilityElement(children: .contain)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
+        .signOutAlert($asking)
         .task { accounts = (try? await model.morpheus.savedAccounts()) ?? [] }
-        .accessibilityIdentifier("account-switcher")
+        .accessibilityIdentifier("account-sheet")
+    }
+
+    /// An account: its picture, its name over its ID, a check on the current one; a tap switches to it.
+    private func accountRow(_ account: AccountItem) -> some View {
+        Button {
+            guard !account.active else { dismiss(); return }
+            Haptics.selection()
+            dismiss()
+            Task { await model.switchTo(account: account.key) }
+        } label: {
+            HStack(spacing: 16) {
+                Avatar(name: account.userId, media: nil, size: 40).accessibilityIdentifier("account-avatar-\(account.userId)")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(account.userId.dropFirst().split(separator: ":").first.map(String.init) ?? account.userId)
+                        .foregroundStyle(model.theme.text).accessibilityIdentifier("account-name-\(account.userId)")
+                    Text(account.userId).font(.footnote).foregroundStyle(model.theme.muted)
+                }
+                Spacer(minLength: 0)
+                if account.active { Image(systemName: "checkmark").foregroundStyle(model.theme.accent).accessibilityHidden(true) }
+            }
+            .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("account-row-\(account.userId)")
+        .accessibilityAddTraits(account.active ? .isSelected : [])
+    }
+
+    /// What choosing Add an account or Sign out does, as the core says.
+    private func run(_ item: ScreenItem) {
+        switch item.action {
+        case .command: dismiss(); model.addingAccount = true
+        case .confirmCommand: Task { asking = await model.signOutQuestion() }
+        default: break
+        }
     }
 }
