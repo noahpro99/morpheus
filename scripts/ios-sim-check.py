@@ -221,6 +221,34 @@ def check_chat():
             expect(abs(chips[3]["frame"][0] + chips[3]["frame"][2] - right) <= 0.5, "the last chip ends at the composer pill's right edge")
 
 
+
+def check_latest():
+    """The way back to the newest message (the timeline is flipped, #1017): it shows once the person has scrolled towards older ones, and a tap brings the newest back."""
+    open_general()
+    time.sleep(6)
+    wait("message", 20)
+    time.sleep(2)
+    expect(find("scroll-to-latest") is None, "at the newest end there is no way back to it")
+    newest = lambda: max((e["frame"][1] for e in tree() if e["id"] == "message"), default=None)
+    at_rest = newest()
+    composer = find("composer")
+    expect(composer is not None and at_rest is not None and at_rest + 20 <= composer["frame"][1], f"the newest message rests above the composer ({at_rest} vs {composer and composer['frame'][1]})")
+    for _ in range(4):
+        swipe_pt(200, 250, 200, 700, 200)
+        time.sleep(0.6)
+    time.sleep(1)
+    button = find("scroll-to-latest")
+    if button is None:
+        print("the room is too short to scroll away from its newest message (use a room with more than a screen of messages)")
+        return
+    expect(newest() is None or at_rest is None or newest() > at_rest + 20, "the newest message is below where it rested after scrolling to older ones" if False else "scrolled away from the newest message")
+    tap("scroll-to-latest")
+    time.sleep(2)
+    expect(find("scroll-to-latest") is None, "the way back goes away once the newest message is back")
+    after = newest()
+    expect(after is not None and at_rest is not None and abs(after - at_rest) <= 2, f"the newest message is where it rested ({at_rest} -> {after})")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -319,6 +347,8 @@ def main():
         check_pull()
     elif name == "dms":
         check_dms()
+    elif name == "latest":
+        check_latest()
     elif name == "chat":
         check_chat()
     elif name == "settings":

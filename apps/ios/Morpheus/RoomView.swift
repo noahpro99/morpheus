@@ -44,6 +44,15 @@ final class RoomModel {
     /// Where the timeline rested when it was left scrolled away from the newest end (the last row on screen), so a chat that comes back is put there.
     var restKey: String?
     var visibleKeys: Set<String> = []
+    /// The messages drawn with their name header: a row keeps it for the run, even when a page landing above makes it a continuation (#924, #922, as Android's DrawnHeaders), so no row shrinks under the reader.
+    @ObservationIgnored var drawnHeaders: Set<String> = []
+    func keepingHeader(_ message: MessageItem) -> MessageItem {
+        if message.showHeader { drawnHeaders.insert(message.eventId ?? message.key); return message }
+        guard drawnHeaders.contains(message.eventId ?? message.key) else { return message }
+        var held = message
+        held.showHeader = true
+        return held
+    }
     private var opened = false
 
     /// Opens the timeline once: a kept room that comes back is already open, with its rows (Android's kept rooms, #922).
@@ -206,8 +215,13 @@ struct RoomView: View {
     @State private var profileOf: MessageItem?
     @State private var memberMenuOf: MessageItem?
     @State private var composerHeight: CGFloat = 60
+    /// The bar at the top of the screen (the timeline takes no safe areas), the bottom of the scroll view and the top of the composer, in the room's space.
+    @State private var topInset: CGFloat = 0
+    @State private var bottomInset: CGFloat = 0
+    /// What the floating composer covers at the bottom of the (full-bleed) scroll view: itself and what is under it (the home indicator, or the keyboard).
+    private var composerFootprint: CGFloat { composerHeight + bottomInset }
     @State private var chipsWidth: CGFloat = UIScreen.main.bounds.width - 24
-    @State private var position = ScrollPosition(edge: .bottom)
+    @State private var position = ScrollPosition(edge: .top)
     @State private var distanceFromNewest: CGFloat = 0
     @State private var jumping = false
     @State private var timelineContentHeight: CGFloat = 0
@@ -221,21 +235,19 @@ struct RoomView: View {
     var thread: String?
 
     var body: some View {
+        // The timeline is FLIPPED (#1017): the scroll view and each row are turned over vertically, the newest message is the list's first item
+        // (at its start, which is the screen's bottom) and an older page goes in at the END: a page that lands moves nothing that is drawn, with
+        // no anchor arithmetic. Everything that has a direction below is written in the list's own: "start" is the newest end, "end" the oldest.
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    if !room.atStart {
-                        OlderSkeleton(loading: room.loadingOlder)
-                            // On screen (and again after each page that lands while it still is): the page before is asked for.
-                            .task(id: room.rows.count) { if scrolled { await room.loadOlder() } }
-                            .onTapGesture { Task { await room.loadOlder() } }
-                            .accessibilityAddTraits(.isButton)
-                    }
-                    ForEach(room.rows, id: \.key) { row in
+                    // Where the composer floats and, at the far end, the bar at the top: the scroll view takes no safe areas, so these are all there is.
+                    Color.clear.frame(height: max(0, composerFootprint)).accessibilityHidden(true)
+                    ForEach(Array(room.rows.reversed()), id: \.key) { row in
                         rowView(row)
-                            // The first row to come on screen asks for the page before it: a row has its own identity, so each
-                            // new first row (after a page is prepended) appears, and asks, again.
+                            .scaleEffect(y: -1)
+                            // The oldest row to come on screen asks for the page before it.
                             .onAppear {
                                 if row.key == room.rows.first?.key { Marks.mark("the first row came on screen (scrolled \(scrolled))") }
                                 room.visibleKeys.insert(row.key)
@@ -249,20 +261,32 @@ struct RoomView: View {
                                 }
                             }
                     }
+                    if !room.atStart {
+                        OlderSkeleton(loading: room.loadingOlder)
+                            .scaleEffect(y: -1)
+                            // On screen (and again after each page that lands while it still is): the page before is asked for.
+                            .task(id: room.rows.count) { if scrolled { await room.loadOlder() } }
+                            .onTapGesture { Task { await room.loadOlder() } }
+                            .accessibilityAddTraits(.isButton)
+                    }
+                    Color.clear.frame(height: topInset).accessibilityHidden(true)
                 }
                 .padding(.horizontal)
             }
-            .modifier(LoadsWhenNearTheTop(scrolled: $scrolled, typing: composing, rowCount: room.rows.count) { Task { await room.loadOlder() } })
+            .modifier(LoadsWhenNearTheEnd(scrolled: $scrolled, typing: composing, rowCount: room.rows.count) { Task { await room.loadOlder() } })
             .coordinateSpace(name: "timeline")
             .modifier(HardScrollEdges())
-            .defaultScrollAnchor(.bottom)
-            .scrollDismissesKeyboard(.interactively)
-            // The id goes on the scroll view alone, before the composer is inset: after it, it overrides every control in the composer.
+            .scrollDismissesKeyboard(.immediately)
             .accessibilityIdentifier("timeline")
-            .safeAreaInset(edge: .bottom, spacing: 0) { composer }
+            .ignoresSafeArea()
+            .scaleEffect(y: -1)
             .scrollPosition($position)
+            // Until the person scrolls, the list rests at its start (the newest message): the first measures of the composer must not leave it elsewhere.
+            .onChange(of: composerFootprint) { _, _ in if !scrolled { position.scrollTo(edge: .top) } }
+            .onChange(of: room.rows.count) { _, _ in if !scrolled { position.scrollTo(edge: .top) } }
             .onScrollGeometryChange(for: TimelineMetrics.self) { geometry in
-                TimelineMetrics(distance: geometry.contentSize.height - geometry.contentOffset.y - geometry.containerSize.height,
+                // The distance from the newest end: the offset itself (the list starts there).
+                TimelineMetrics(distance: geometry.contentOffset.y + geometry.contentInsets.top,
                                 content: geometry.contentSize.height, viewport: geometry.containerSize.height)
             } action: { _, now in
                 distanceFromNewest = now.distance
@@ -275,40 +299,44 @@ struct RoomView: View {
             // A chat that comes back (a kept room) is put where it rested, when it was left scrolled away from the newest end.
             .onAppear {
                 guard let key = room.restKey else { return }
-                DispatchQueue.main.async { proxy.scrollTo(key, anchor: .bottom) }
+                DispatchQueue.main.async { proxy.scrollTo(key, anchor: .top) }
             }
             .onDisappear {
                 room.restKey = nearBottom ? nil : room.rows.last { room.visibleKeys.contains($0.key) }?.key
             }
-            // A new message shows when the person is near the bottom, and always after they sent one: pages added above (and the scroll
-            // position they leave) must not hide their own message (the echo and the reply quote were out of sight).
+            // A new message shows when the person is near the newest end, and always after they sent one.
             .onChange(of: room.rows.last?.key) { _, _ in
                 // Something new arrived while a jump is going: the target moves with it.
-                if jumping { position.scrollTo(edge: .bottom) }
+                if jumping { position.scrollTo(edge: .top) }
             }
             .onChange(of: room.rows.last?.key) { _, key in
                 guard let key, nearBottom || followLast else { return }
                 followLast = false
                 Marks.mark("scrolled to the newest message (near the bottom: \(nearBottom))")
-                proxy.scrollTo(key, anchor: .bottom)
+                proxy.scrollTo(key, anchor: .top)
             }
-            // Over the timeline, taking no room: the way to the newest message, and to the unread divider.
-            .overlay(alignment: .bottomTrailing) {
-                if !nearBottom {
-                    Button {
-                        Haptics.tap()
-                        jumpToPresent()
-                    } label: {
-                        Image(systemName: "chevron.down").font(.body.bold()).frame(width: 44, height: 44)
-                            .contentShape(Circle())
-                    }
-                    .glass(in: Circle(), interactive: true)
-                    .padding(.trailing, 16).padding(.bottom, composerHeight + 8)
-                    .accessibilityLabel("Scroll to latest")
-                    .accessibilityIdentifier("scroll-to-latest")
-                    .transition(.opacity)
+            }
+        }
+        .coordinateSpace(name: "room")
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.top } action: { topInset = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+        // The floating composer rides on the keyboard (the container's safe area), over the timeline's last screen.
+        .overlay(alignment: .bottom) { composer }
+        // The way to the newest message.
+        .overlay(alignment: .bottomTrailing) {
+            if !nearBottom {
+                Button {
+                    Haptics.tap()
+                    jumpToPresent()
+                } label: {
+                    Image(systemName: "chevron.down").font(.body.bold()).frame(width: 44, height: 44)
+                        .contentShape(Circle())
                 }
-            }
+                .glass(in: Circle(), interactive: true)
+                .padding(.trailing, 16).padding(.bottom, composerHeight + 8)
+                .accessibilityLabel("Scroll to latest")
+                .accessibilityIdentifier("scroll-to-latest")
+                .transition(.opacity)
             }
         }
         .background(model.theme.surface)
@@ -361,7 +389,7 @@ struct RoomView: View {
     private func rowView(_ row: TimelineRow) -> some View {
         switch row {
         case let .message(message):
-            MessageView(message: message, actions: actions, newest: row.key == room.rows.last?.key)
+            MessageView(message: room.keepingHeader(message), actions: actions, newest: row.key == room.rows.last?.key)
         case let .date(_, timestampMs):
             HStack(spacing: 10) {
                 Rectangle().fill(model.theme.muted.opacity(0.3)).frame(height: 1)
@@ -518,7 +546,7 @@ struct RoomView: View {
         .padding(.horizontal, geometry.side)
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GeometryReader { proxy in Color.clear.onChange(of: proxy.size.height, initial: true) { _, h in composerHeight = h } })
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
         .task(id: draft) {
             // Emoji shortcodes and @mentions: the core suggests, choosing one is the draft with it in.
             try? await Task.sleep(for: .milliseconds(120))
@@ -543,9 +571,9 @@ struct RoomView: View {
         jumping = true
         followLast = true
         if distanceFromNewest > 2500 {
-            position.scrollTo(y: max(0, timelineContentHeight - timelineViewport - 1400))
+            position.scrollTo(y: 1400)
         }
-        withAnimation(.easeOut(duration: 0.35)) { position.scrollTo(edge: .bottom) }
+        withAnimation(.easeOut(duration: 0.35)) { position.scrollTo(edge: .top) }
     }
 
     private var hasUnread: Bool { room.rows.contains { if case .new = $0 { true } else { false } } }
@@ -872,6 +900,8 @@ extension TimelineRow {
 /// height and the view's height.
 private struct ContentMetrics: Equatable {
     var top: CGFloat = 0
+    /// How far the list is from its start (the newest end).
+    var offset: CGFloat = 0
     var height: CGFloat = 0
     var viewport: CGFloat = 0
 }
@@ -881,7 +911,7 @@ private struct ContentMetrics: Equatable {
 /// scroll: once the room has settled (it is not asked at once, a send during the opening must not queue behind it) the page is asked for
 /// by itself. The position comes from the scroll geometry callback (iOS 18, the app's minimum: a preference on the content, which iOS 17 would
 /// need, reported nothing on the CI runner).
-private struct LoadsWhenNearTheTop: ViewModifier {
+private struct LoadsWhenNearTheEnd: ViewModifier {
     @Binding var scrolled: Bool
     /// The composer has the keyboard: a page prepended under the scroll view dismisses it (scrollDismissesKeyboard), so nothing is asked then.
     let typing: Bool
@@ -902,8 +932,8 @@ private struct LoadsWhenNearTheTop: ViewModifier {
         // The person has scrolled when the content moved after the room settled (it lays out and anchors to the bottom while it
         // opens): no gesture is added on top of the timeline, which would compete with the system's edge swipe back.
         if Date().timeIntervalSince(shownAt) > 1.5 {
-            if let firstTop, abs(now.top - firstTop) > 40, !scrolled { scrolled = true }
-            if firstTop == nil { firstTop = now.top }
+            if let firstTop, abs(now.offset - firstTop) > 40, !scrolled { scrolled = true }
+            if firstTop == nil { firstTop = now.offset }
         }
         if near != wasNear { Marks.mark("near the top of the timeline: \(near) (scrolled \(scrolled), fits \(fits))") }
         if near, !wasNear, wantsMore { load() }
@@ -912,7 +942,7 @@ private struct LoadsWhenNearTheTop: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: ContentMetrics.self) { geometry in
-                ContentMetrics(top: -(geometry.contentOffset.y + geometry.contentInsets.top), height: geometry.contentSize.height, viewport: geometry.containerSize.height)
+                ContentMetrics(top: -(geometry.contentSize.height - geometry.contentOffset.y - geometry.containerSize.height), offset: geometry.contentOffset.y + geometry.contentInsets.top, height: geometry.contentSize.height, viewport: geometry.containerSize.height)
             } action: { _, now in
                 apply(now)
             }
