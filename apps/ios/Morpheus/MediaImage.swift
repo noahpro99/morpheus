@@ -49,6 +49,9 @@ struct MediaImage: View {
             image = hit
             return
         }
+        #if DEBUG
+        if MorpheusTestBridge.imageDelayMs > 0 { try? await Task.sleep(nanoseconds: MorpheusTestBridge.imageDelayMs * 1_000_000) } // (the e2e suite holds each picture back)
+        #endif
         if let data = await media.thumbnail(width: 960, height: 960), let picture = UIImage(data: data) {
             imageCache.setObject(picture, forKey: key)
             image = picture
