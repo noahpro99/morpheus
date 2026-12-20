@@ -12,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 SCENARIOS = ["signin", "servers", "dms", "switcher", "inbox", "room-menu", "server-menu", "room-general", "room-info", "room-search", "room-pins",
              "message-sheet", "settings-home", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
              "settings-help", "onboarding-theme", "onboarding-layout", "onboarding-profile", "onboarding-notifications"]
+OWN_MESSAGE = "parity own message"  # sent by alice in #general by both halves; the message sheet is opened on it
 SETTINGS = ["appearance", "voicevideo", "notifications", "security", "help"]
 
 
@@ -91,12 +92,30 @@ def ios(out):
         capture(name)
         back()
         sim.wait("room-info-button", 20)
-    msg = next((e for e in sim.tree() if e["id"] == "message" and e["frame"][1] > 200), None)
+    # The message sheet is on alice's own message (#995: Edit message shows): the same text both halves send, then press.
+    fresh()  # (the room again from the lists: the timeline at its newest message, as a person finds it)
+    sim.tap("server-Rooms")
+    time.sleep(1.5)
+    sim.tap("room-general")
+    sim.wait("room-info-button", 30)
+    time.sleep(3)
+    sim.type_into("composer", OWN_MESSAGE)
+    time.sleep(1)
+    sim.tap("send")
+    end = time.time() + 30
+    msg = None
+    while time.time() < end and not msg:
+        time.sleep(1)
+        msg = next((e for e in reversed(sim.tree()) if e["id"] == "message" and (e.get("label") or "").startswith(OWN_MESSAGE)), None)
+    if not msg:
+        print("parity ios: the message sent for the sheet never showed:", [e.get("label") for e in sim.tree() if e["id"] == "message"][-3:])
     if msg:
         x, y, w, h = msg["frame"]
         sim.swipe_pt(x + w / 2, y + h / 2, x + w / 2, y + h / 2, 900)
         time.sleep(1.2)
         capture("message-sheet")
+        if not any(e["id"] == "menu-Edit message" for e in sim.tree()):
+            sys.exit("parity ios: Edit message is missing from the sheet on alice's own message (#995)")
     fresh()
     sim.show_dms()
     sim.tap("me-button")
