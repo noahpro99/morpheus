@@ -62,6 +62,7 @@ pub enum ScreenIcon {
     Folder,
     NoEncryption,
     PinOff,
+    Send,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -200,6 +201,7 @@ fn icon(icon: screens::Icon) -> ScreenIcon {
         I::Folder => ScreenIcon::Folder,
         I::NoEncryption => ScreenIcon::NoEncryption,
         I::PinOff => ScreenIcon::PinOff,
+        I::Send => ScreenIcon::Send,
     }
 }
 

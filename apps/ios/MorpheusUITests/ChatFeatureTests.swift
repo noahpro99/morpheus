@@ -88,7 +88,7 @@ final class ChatFeatureTests: MorpheusTestCase {
         for width in widths { XCTAssertEqual(width, widths[0], accuracy: 1.0, "the four chips are equal in width") }
         // The row ends exactly at the pill's edges: the pill is 4 pt wider than its buttons on each side.
         XCTAssertEqual(chips[0].frame.minX, app.buttons["attach"].frame.minX - 4, accuracy: 1.0, "the first chip starts at the pill's left edge")
-        XCTAssertEqual(chips[3].frame.maxX, app.buttons["emoji"].frame.maxX + 4, accuracy: 1.0, "the last chip ends at the pill's right edge")
+        XCTAssertEqual(chips[3].frame.maxX, app.buttons["emoji-button"].frame.maxX + 4, accuracy: 1.0, "the last chip ends at the pill's right edge")
         // The + button is on the avatar column's centre, and the typed text starts on the message text's line.
         let plus = app.buttons["attach"]
         let avatar = app.staticTexts.matching(identifier: "avatar").firstMatch
@@ -100,7 +100,7 @@ final class ChatFeatureTests: MorpheusTestCase {
     func testAttachMenuAndEmojiPanel() throws {
         openGeneral()
         XCTAssertTrue(app.buttons["attach"].exists)
-        app.buttons["emoji"].tap()
+        app.buttons["emoji-button"].tap()
         XCTAssertTrue(app.otherElements["emoji-sheet"].waitForExistence(timeout: 20), "the panel under the composer")
     }
 }

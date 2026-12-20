@@ -453,7 +453,7 @@ struct RoomView: View {
                             .contentShape(Rectangle())
                             .accessibilityHidden(true)
                     }
-                    .accessibilityLabel("Attach")
+                    .accessibilityLabel(coreScreen("composer-bar").part("composer-bar").row("attach").label)
                     .accessibilityIdentifier("attach")
                     TextField("", text: $draft, prompt: placeholder, axis: .vertical)
                         .lineLimit(1...5)
@@ -470,8 +470,8 @@ struct RoomView: View {
                         Image(systemName: "face.smiling").font(.body).frame(width: geometry.target, height: geometry.target).contentShape(Rectangle())
                             .accessibilityHidden(true)
                     }
-                    .accessibilityLabel("Emoji")
-                    .accessibilityIdentifier("emoji")
+                    .accessibilityLabel(coreScreen("composer-bar").part("composer-bar").row("emoji-button").label)
+                    .accessibilityIdentifier("emoji-button")
                 }
                 .padding(geometry.inset)
                 .filledGlassBackground(in: RoundedRectangle(cornerRadius: CGFloat(screenTokens().pillRadius), style: .continuous))
@@ -486,7 +486,7 @@ struct RoomView: View {
                             .contentShape(Rectangle())
                     }
                     .padding(.bottom, geometry.inset)
-                    .accessibilityLabel("Send")
+                    .accessibilityLabel(coreScreen("composer-bar").part("composer-bar").row("send").label)
                     .accessibilityIdentifier("send")
                     .transition(.scale.combined(with: .opacity))
                 }

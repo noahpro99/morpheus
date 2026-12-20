@@ -78,6 +78,7 @@ internal fun iconRes(icon: ScreenIcon?): Int? = when (icon) {
     ScreenIcon.FOLDER -> dev.morpheus.app.R.drawable.ic_ms_folder
     ScreenIcon.NO_ENCRYPTION -> dev.morpheus.app.R.drawable.ic_ms_no_encryption
     ScreenIcon.PIN_OFF -> dev.morpheus.app.R.drawable.ic_ms_keep_off
+    ScreenIcon.SEND -> dev.morpheus.app.R.drawable.ic_ms_send
 }
 
 /** An item's leading icon, if it has one. */
@@ -123,3 +124,7 @@ internal fun CoreToggle(item: ScreenItem, checked: Boolean, onToggle: (Boolean) 
 
 /** What opening a row's page or sheet does, as the core names it: a Settings page by its screen id (`settings:Appearance`). */
 internal fun settingsPageKey(screen: String): String = screen.removePrefix("settings:")
+
+/** A button of the composer pill the core defines (attach, emoji-button, send): its words in the language in use. */
+@Composable
+internal fun composerButton(id: String): ScreenItem = rememberScreen("composer-bar").part("composer-bar").row(id)

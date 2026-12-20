@@ -1657,7 +1657,7 @@ fn composer_text_field_start_padding_alignment() {
 
     // The attach button is centered in the rounded corner radius (center at 28.dp) (#732, #737)
     assert!(
-        composer.contains("IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t(\"Attach a file\"), \"attach\", onAttach")
+        composer.contains("IconAction(dev.morpheus.app.R.drawable.ic_ms_add, composerButton(\"attach\").label, \"attach\", onAttach")
             && composer.contains("modifier = Modifier.padding(start = inset)"),
         "the attach button must be centered in the rounded corner radius (#732, #737): {composer}"
     );

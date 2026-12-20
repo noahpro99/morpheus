@@ -1737,6 +1737,8 @@ private fun Composer(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
+        val emojiLabel = composerButton("emoji-button").label
+        val sendLabel = composerButton("send").label
         val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
         val touches = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
         val touching by touches.collectIsPressedAsState()
@@ -1751,7 +1753,7 @@ private fun Composer(
         LaunchedEffect(touching) { if (touching && panel) { panelChanged(false); keyboard?.show() } }
         ReceivesFiles(LocalContext.current, { onReceive(it.name, it.mime, it.bytes) }) {
         SurfaceRow(Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).clip(RoundedCornerShape(Radius.pill)).onGloballyPositioned { onFieldTop(it.positionInRoot().y) }.testTag("composer-field"), color = fill, verticalAlignment = Alignment.CenterVertically, fill = false) {
-        IconAction(dev.morpheus.app.R.drawable.ic_ms_add, t("Attach a file"), "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
+        IconAction(dev.morpheus.app.R.drawable.ic_ms_add, composerButton("attach").label, "attach", onAttach, modifier = Modifier.padding(start = inset), tint = hint)
         val composerModifier = Modifier.weight(1f).heightIn(min = 56.dp, max = 160.dp).focusRequester(focus).onFocusChanged { focused = it.isFocused }
             .onGloballyPositioned { SwipeTouch.setTextFieldBounds(it.boundsInRoot()) }
             .tracksTextSelectionTouches().testTag("composer")
@@ -1789,7 +1791,7 @@ private fun Composer(
         androidx.compose.material3.IconButton(
             // The panel takes the keyboard's place (the keyboard goes, the panel is as tall as it was); the box again brings the keyboard back.
             { if (panel) { onPanel(false); keyboard?.show() } else { onPanel(true); keyboard?.hide() } },
-            Modifier.padding(end = inset).size(Size.target).semantics { contentDescription = t("Emoji") }.testTag("emoji-button"),
+            Modifier.padding(end = inset).size(Size.target).semantics { contentDescription = emojiLabel }.testTag("emoji-button"),
         ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_mood, tint = hint) }
         }
         }
@@ -1802,7 +1804,7 @@ private fun Composer(
             androidx.compose.material3.FilledIconButton(
                 doSend,
                 // Level with a one-line field (56 dp tall): 4 dp up from its bottom.
-                Modifier.padding(bottom = Space.xs).size(Size.target).semantics { contentDescription = t("Send") }.testTag("send"),
+                Modifier.padding(bottom = Space.xs).size(Size.target).semantics { contentDescription = sendLabel }.testTag("send"),
                 colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = scheme.primary, contentColor = scheme.onPrimary),
             ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_send, size = 24.dp) }
         }
