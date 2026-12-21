@@ -200,6 +200,8 @@ struct RoomView: View {
     @State private var sentCount = 0
     @State private var nearBottom = true
     @State private var followLast = false
+    /// The newest row the reader had when they went away from the newest end: what came after it is counted on the way back (#1020).
+    @State private var awayFrom: String?
     /// Set once the person has scrolled: older messages are loaded by scrolling up to them, never as the room opens (a page asked for
     /// while it opens holds up the send of the first message behind it).
     @State private var scrolled = false
@@ -244,9 +246,11 @@ struct RoomView: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     // Where the composer floats and, at the far end, the bar at the top: the scroll view takes no safe areas, so these are all there is.
                     Color.clear.frame(height: max(0, composerFootprint)).accessibilityHidden(true)
-                    ForEach(Array(room.rows.reversed()), id: \.key) { row in
+                    ForEach(Array(room.rows.reversed().enumerated()), id: \.element.key) { index, row in
                         rowView(row)
                             .scaleEffect(y: -1)
+                            // VoiceOver reads oldest to newest, the order of the screen: the list's own order is newest first.
+                            .accessibilitySortPriority(Double(index))
                             // The oldest row to come on screen asks for the page before it.
                             .onAppear {
                                 if row.key == room.rows.first?.key { Marks.mark("the first row came on screen (scrolled \(scrolled))") }
@@ -268,6 +272,9 @@ struct RoomView: View {
                             .task(id: room.rows.count) { if scrolled { await room.loadOlder() } }
                             .onTapGesture { Task { await room.loadOlder() } }
                             .accessibilityAddTraits(.isButton)
+                    } else {
+                        // At the room's start the skeleton's place stays (empty, as Android keeps its height drawn invisible, #944): nothing at the end moves when the start is reached.
+                        Color.clear.frame(height: OlderSkeleton.height).accessibilityHidden(true)
                     }
                     Color.clear.frame(height: topInset).accessibilityHidden(true)
                 }
@@ -305,6 +312,8 @@ struct RoomView: View {
                 room.restKey = nearBottom ? nil : room.rows.last { room.visibleKeys.contains($0.key) }?.key
             }
             // A new message shows when the person is near the newest end, and always after they sent one.
+            .onChange(of: nearBottom) { _, near in awayFrom = near ? nil : room.rows.last?.key }
+            .onChange(of: followLast) { _, now in if now { awayFrom = nil } }
             .onChange(of: room.rows.last?.key) { _, _ in
                 // Something new arrived while a jump is going: the target moves with it.
                 if jumping { position.scrollTo(edge: .top) }
@@ -329,10 +338,19 @@ struct RoomView: View {
                     Haptics.tap()
                     jumpToPresent()
                 } label: {
-                    Image(systemName: "chevron.down").font(.body.bold()).frame(width: 44, height: 44)
+                    Image(systemName: "chevron.down").font(.body.bold()).frame(width: 44, height: 44).accessibilityHidden(true)
                         .contentShape(Circle())
                 }
                 .glass(in: Circle(), interactive: true)
+                .overlay(alignment: .topTrailing) {
+                    if arrivedWhileAway > 0 {
+                        Text(String(arrivedWhileAway)).font(.caption2.bold()).foregroundStyle(model.theme.onAccent)
+                            .padding(.horizontal, 6).frame(minWidth: 18, minHeight: 18)
+                            .background(model.theme.accent, in: Capsule())
+                            .offset(x: 4, y: -4)
+                            .accessibilityIdentifier("new-while-away")
+                    }
+                }
                 .padding(.trailing, 16).padding(.bottom, composerHeight + 8)
                 .accessibilityLabel("Scroll to latest")
                 .accessibilityIdentifier("scroll-to-latest")
@@ -570,11 +588,18 @@ struct RoomView: View {
     /// message that arrives meanwhile is followed. The button is never disabled.
     private func jumpToPresent() {
         jumping = true
+        awayFrom = nil
         followLast = true
         if distanceFromNewest > 2500 {
             position.scrollTo(y: 1400)
         }
         withAnimation(.easeOut(duration: 0.35)) { position.scrollTo(edge: .top) }
+    }
+
+    /// How many messages have come in since the reader went away from the newest end.
+    private var arrivedWhileAway: Int {
+        guard let held = awayFrom, let index = room.rows.firstIndex(where: { $0.key == held }) else { return 0 }
+        return room.rows[(index + 1)...].filter { if case .message = $0 { true } else { false } }.count
     }
 
     private var hasUnread: Bool { room.rows.contains { if case .new = $0 { true } else { false } } }

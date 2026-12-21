@@ -3,6 +3,8 @@ import SwiftUI
 /// Skeleton rows above the oldest message while an older page is awaited (#1015), as Android's `older-skeleton` (#501): the block keeps its
 /// height while nothing is awaited, drawn invisible (#944), so its coming and going moves no message the person is reading.
 struct OlderSkeleton: View {
+    /// Three rows of 56 and 8 above and below.
+    static let height: CGFloat = 3 * 56 + 16
     @Environment(AppModel.self) private var model
     let loading: Bool
 
