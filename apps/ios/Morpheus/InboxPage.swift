@@ -23,6 +23,8 @@ struct InboxPage: View {
     var body: some View {
         let nothing = rooms.isEmpty && model.invites.isEmpty && mentions.isEmpty
         VStack(spacing: 0) {
+            // The page's own mark for VoiceOver and the e2e suite (Android's `inbox-screen`): there whatever the page holds, even while it loads.
+            Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel("Inbox").accessibilityAddTraits(.isHeader).accessibilityIdentifier("inbox")
             if nothing && model.sidebar?.loaded != true {
                 BottomList {
                     ForEach(0..<5, id: \.self) { _ in
@@ -40,14 +42,13 @@ struct InboxPage: View {
                     }
                     if !model.invites.isEmpty { group("Invitations") { InviteRows(direct: true); InviteRows(direct: false) } }
                 } empty: { "" }
-                if !rooms.isEmpty {
-                    Button { Haptics.tap(); Task { try? await model.morpheus.markRoomsRead(roomIds: rooms.map(\.id)) } } label: {
-                        Text("Mark read").font(.subheadline.bold()).padding(.horizontal, 20).frame(minHeight: 44)
-                            .overlay(Capsule().strokeBorder(model.theme.muted.opacity(0.5), lineWidth: 1))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
-                    .accessibilityIdentifier("mark-read")
+                // Mark read stays whenever the page has anything on it (Android's does): mentions alone are read by it too.
+                Button { Haptics.tap(); Task { try? await model.morpheus.markRoomsRead(roomIds: rooms.map(\.id)) } } label: {
+                    Text("Mark read").font(.subheadline.bold()).padding(.horizontal, 20).frame(minHeight: 44)
+                        .overlay(Capsule().strokeBorder(model.theme.muted.opacity(0.5), lineWidth: 1))
                 }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
+                .accessibilityIdentifier("mark-read")
             }
         }
         .accessibilityElement(children: .contain)

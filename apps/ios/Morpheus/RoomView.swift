@@ -349,7 +349,7 @@ struct RoomView: View {
                     Haptics.tap()
                     jumpToPresent()
                 } label: {
-                    Image(systemName: "chevron.down").font(.body.bold()).frame(width: 44, height: 44).accessibilityHidden(true)
+                    Image(systemName: "chevron.down").font(.body.bold()).frame(width: geometry.target, height: geometry.target).accessibilityHidden(true)
                         .contentShape(Circle())
                 }
                 .glass(in: Circle(), interactive: true)
@@ -362,7 +362,7 @@ struct RoomView: View {
                             .accessibilityIdentifier("new-while-away")
                     }
                 }
-                .padding(.trailing, 16).padding(.bottom, composerHeight + 8)
+                .padding(.trailing, geometry.side).padding(.bottom, composerHeight + geometry.side)
                 .accessibilityLabel("Scroll to latest")
                 .accessibilityIdentifier("scroll-to-latest")
                 .transition(.opacity)

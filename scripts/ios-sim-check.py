@@ -509,6 +509,31 @@ def check_order():
     expect(ys == sorted(ys), "the tree walks the messages oldest to newest (top to bottom)")
 
 
+def check_jump():
+    """android_848: the way back to the newest message shares the send button's centre line and size (the send button is in the column the
+    composer's side inset gives it)."""
+    sign_in()
+    show_servers()
+    tap("server-Rooms")
+    time.sleep(1.5)
+    sb("tap", DEV, "id:room-" + os.environ.get("ROOM", "deep"))
+    wait("composer", 40)
+    time.sleep(4)
+    sb("type", DEV, "draft", "--into", "id:composer")
+    time.sleep(1)
+    for _ in range(5):
+        swipe_pt(200, 250, 200, 700, 200)
+        time.sleep(0.5)
+    time.sleep(1)
+    jump = wait("scroll-to-latest", 20)
+    send = wait("send", 20)
+    print(fmt(jump))
+    print(fmt(send))
+    cj, cs = jump["frame"][0] + jump["frame"][2] / 2, send["frame"][0] + send["frame"][2] / 2
+    expect(abs(cj - cs) <= 1, f"the jump button's centre ({cj:g}) is the send button's ({cs:g})")
+    expect(abs(jump["frame"][2] - send["frame"][2]) <= 1 and abs(jump["frame"][3] - send["frame"][3]) <= 1, f"the same size ({jump['frame'][2:]} and {send['frame'][2:]})")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -611,6 +636,8 @@ def main():
         check_order()
     elif name == "latest":
         check_latest()
+    elif name == "jump":
+        check_jump()
     elif name == "qrsignin":
         check_qrsignin()
     elif name == "bridges":
