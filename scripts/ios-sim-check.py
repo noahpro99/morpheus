@@ -477,6 +477,28 @@ def check_bridges():
     expect(bool((note.get("label") or "").strip()), "a bot that is not there is refused in words")
 
 
+def check_qrsignin():
+    """#969: the sign-in screen has Android's QR card under the password fields: on a server without OAuth (the dev Synapse) it says QR sign-in is not
+    available; on the MAS one (`just hs-mas-up`, :8018) it shows the code (`qr-code`) and the caption."""
+    sb("terminate", DEV, "dev.morpheus.ios", check=False)
+    subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "ios-sim.sh"), "launch"], capture_output=True)
+    wait("sign-in-homeserver", 60)
+    time.sleep(4)
+    end = time.time() + 40
+    while time.time() < end and not find("qr-unavailable"):
+        time.sleep(1)
+    expect(find("qr-unavailable") is not None, "a server without OAuth says QR sign-in is not available")
+    type_into("sign-in-homeserver", "http://localhost:8018")
+    end = time.time() + 60
+    while time.time() < end and not find("qr-code"):
+        time.sleep(1)
+    code = find("qr-code")
+    print(fmt(code) if code else "no code")
+    expect(code is not None, "the MAS server shows the code")
+    expect(find("qr-caption") is not None, "the caption says who scans it")
+    expect(code is not None and abs(code["frame"][2] - 196) <= 1 and abs(code["frame"][3] - 196) <= 1, "the code fills the 220 pt card inside its 12 pt padding (196 x 196)")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -577,6 +599,8 @@ def main():
         check_dms()
     elif name == "latest":
         check_latest()
+    elif name == "qrsignin":
+        check_qrsignin()
     elif name == "bridges":
         check_bridges()
     elif name == "shield":

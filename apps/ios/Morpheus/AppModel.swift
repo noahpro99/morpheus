@@ -43,6 +43,9 @@ final class AppModel {
     /// security state as it changes (a reset, a recovery key, a verification), not only the first time it is read (#1001).
     var verifyBanner = false
     private var securityTask: TaskHandle?
+    /// The QR sign-in on the sign-in screen (#969): the code to show, then each step; nil until the server answers.
+    var qrState: QrSignInState?
+    @ObservationIgnored var qrTask: Task<Void, Never>?
     /// Signing in another account beside this one (the sign-in screen over the lists).
     var addingAccount = false
     let defaultHomeserver: String

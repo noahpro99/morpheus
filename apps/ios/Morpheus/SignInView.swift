@@ -87,6 +87,7 @@ struct SignInView: View {
                             .accessibilityIdentifier("sign-in-password")
                     }
                 }
+                QrSignInCard()
                 if let error = model.error {
                     Text(error).font(.body).foregroundStyle(model.theme.danger)
                         .accessibilityIdentifier("sign-in-error")
@@ -126,6 +127,13 @@ struct SignInView: View {
             // A single sign-on the server turned out not to support: say so (it is the error) and open the fields.
             if let error, signInIsSsoUnsupported(message: error) { passwordOpen = true }
         }
+        .task(id: homeserver) {
+            // The QR code for signing in from a device that is signed in (#969): restarted when the server changes, after the address has settled.
+            model.startQrSignIn("")
+            try? await Task.sleep(for: .milliseconds(600))
+            if !Task.isCancelled { model.startQrSignIn(homeserver) }
+        }
+        .onDisappear { model.stopQrSignIn() }
         .task(id: homeserver) {
             // What the server offers (password, single sign-on), once the address has stopped changing. Unknown until it answers: the
             // single sign-on layout shows meanwhile, never the password fields (Android, #812); a server that does not answer is a password one.
