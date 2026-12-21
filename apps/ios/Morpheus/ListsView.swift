@@ -630,7 +630,7 @@ struct PeekChat: Equatable {
 /// Security & Privacy. (Android's other banner, "Background notifications are off", is for a phone with no push app: not on iOS, which has APNs.)
 struct VerifyBanner: View {
     @Environment(AppModel.self) private var model
-    @State private var shown = false
+    private var shown: Bool { model.verifyBanner }
 
     var body: some View {
         VStack(spacing: 0) {  // (a container, so the task runs while nothing is shown)
@@ -655,12 +655,10 @@ struct VerifyBanner: View {
             }
         }
         .task {
-            // Until the status is known nothing shows (Android's banner needs the security state too); it is asked again while the lists are open.
+            // Until the status is known nothing shows (Android's banner needs the security state too); it is asked again while the lists are open,
+            // besides the core's own word that it changed.
             while !Task.isCancelled {
-                if let status = try? await model.morpheus.securityStatus() {
-                    shown = !(status.deviceVerified && status.recovery != .needsKey)
-                    if status.recovery != .unknown { break }
-                }
+                await model.refreshSecurity()
                 try? await Task.sleep(for: .seconds(3))
             }
         }

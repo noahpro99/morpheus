@@ -76,7 +76,11 @@ def sign_in():
         tap("sign-in-submit")
     wait("list-search", 90)
     dismiss_save_password()
-    time.sleep(2)  # the lists page settles (a screenshot or a frame taken while it slides in is not the resting layout)
+    time.sleep(2)
+    if find("composer"):  # (a restart comes back in the chat that was open, #1010: the checks start from the lists)
+        swipe_pt(10, 450, 390, 450, 300)
+        time.sleep(2)
+    # the lists page settles (a screenshot or a frame taken while it slides in is not the resting layout)
 
 
 def show_servers():
@@ -383,6 +387,33 @@ def check_inbox():
         expect(not any(e["id"].startswith("inbox-mention-") and text in (e.get("label") or "") for e in tree()), "a read mention is gone")
 
 
+def check_securitykey():
+    """#1000 (android_security): Enter your recovery key opens a dialog; a wrong key keeps it open with an error (`settings-error`); Cancel closes it."""
+    relaunch()
+    sign_in()
+    show_dms()
+    tap("me-button")
+    tap("settings-group-security")
+    wait("recovery-key-row", 180)
+    time.sleep(1)
+    tap("recovery-key-row")
+    wait("recovery-key", 20)
+    expect(True, "the dialog has the key field")
+    sb("type", DEV, "not a key", "--into", "id:recovery-key", "--clear")
+    time.sleep(1)
+    sb("tap", DEV, "id:recover", check=False)
+    end, error = time.time() + 40, None
+    while time.time() < end and not error:
+        error = next((e for e in tree() if e["id"] == "settings-error" and (e.get("label") or "").strip()), None)
+        time.sleep(1)
+    print("error:", error and error.get("label"))
+    expect(error is not None, "a wrong key says so (settings-error with words)")
+    expect(find("recovery-key") is not None, "the dialog is still open after a wrong key")
+    sb("tap", DEV, "id:dialog-cancel", check=False)
+    time.sleep(2)
+    expect(find("recovery-key") is None, "Cancel closes the dialog")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -483,6 +514,8 @@ def main():
         check_dms()
     elif name == "latest":
         check_latest()
+    elif name == "securitykey":
+        check_securitykey()
     elif name == "inbox":
         check_inbox()
     elif name == "restoreroom":

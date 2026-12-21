@@ -11,7 +11,6 @@ struct SecurityPage: View {
     @State private var choices: [LockTimeoutChoice] = []
     @State private var newKey: String?
     @State private var entering = false
-    @State private var key = ""
     @State private var changing = false
     @State private var resetting = false
     @State private var password = ""
@@ -104,20 +103,11 @@ struct SecurityPage: View {
             await reload()
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(4))
-                status = try? await model.morpheus.securityStatus()
+                status = await model.refreshSecurity()
             }
         }
-        .alert("Recovery key", isPresented: $entering) {
-            TextField("Recovery key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
-            Button("Cancel", role: .cancel) { key = "" }
-            Button("Unlock") {
-                Task {
-                    do { try await model.morpheus.recover(recoveryKey: key.trimmingCharacters(in: .whitespaces)); failure = nil } catch { failure = "\(error)" }
-                    key = ""
-                    await reload()
-                }
-            }
-        }
+        // A dialog that keeps itself open on a wrong key, with the reason in it (#1000; a SwiftUI .alert closes on every button).
+        .sheet(isPresented: $entering) { RecoveryKeySheet { Task { await reload() } } }
         .alert("New recovery key", isPresented: $changing) {
             Button("Create new key") { make { try await model.morpheus.changeRecoveryKey() } }
             Button("Cancel", role: .cancel) {}
@@ -185,7 +175,7 @@ struct SecurityPage: View {
     private func run(_ kind: SecurityActionKind) {
         switch kind {
         case .verify: model.nav.push(.verify)
-        case .enterKey: key = ""; entering = true
+        case .enterKey: entering = true
         case .newKey: changing = true
         case .identityReset: resetting = true
         case .setUp: make { try await model.morpheus.enableRecovery() }
@@ -203,7 +193,7 @@ struct SecurityPage: View {
     }
 
     private func reload() async {
-        status = try? await model.morpheus.securityStatus()
+        status = await model.refreshSecurity()
         devices = (try? await model.morpheus.ownDeviceList()) ?? []
     }
 
@@ -247,6 +237,53 @@ struct SecurityPage: View {
         case .newKey: "new-recovery-key-action"
         case .identityReset: "identity-reset"
         case .setUp: "set-up-recovery"
+        }
+    }
+}
+
+/// Enter your recovery key: the key is typed here; a wrong one leaves the dialog open with the reason under the field, the right one closes it
+/// (Android's `ConfirmDialog` with `unlockHere`, #881).
+private struct RecoveryKeySheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let unlocked: () -> Void
+    @State private var key = ""
+    @State private var problem: String?
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Recovery key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityIdentifier("recovery-key")
+                } footer: {
+                    if let problem { Text(problem).foregroundStyle(model.theme.danger).accessibilityIdentifier("settings-error") }
+                }
+            }
+            .navigationTitle("Recovery key")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("dialog-cancel") }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Unlock") { unlock() }.disabled(busy || key.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("recover")
+                }
+            }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func unlock() {
+        busy = true
+        Task {
+            do {
+                try await model.morpheus.recover(recoveryKey: key.trimmingCharacters(in: .whitespaces))
+                unlocked()
+                dismiss()
+            } catch {
+                if case let FfiError.Failed(reason) = error, !reason.contains("://") { problem = reason } else { problem = "That recovery key did not work. Check it and try again." }
+            }
+            busy = false
         }
     }
 }

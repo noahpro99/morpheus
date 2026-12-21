@@ -39,6 +39,10 @@ final class AppModel {
     var rawMentions: [MentionItem] = []
     private var seenMentions: Set<String> = []
     private var mentionTask: TaskHandle?
+    /// Whether the Verify banner shows: this device is not verified, or cannot read the key backup yet (Android's `SecurityBanner`). It follows the
+    /// security state as it changes (a reset, a recovery key, a verification), not only the first time it is read (#1001).
+    var verifyBanner = false
+    private var securityTask: TaskHandle?
     /// Signing in another account beside this one (the sign-in screen over the lists).
     var addingAccount = false
     let defaultHomeserver: String
@@ -114,6 +118,8 @@ final class AppModel {
         sidebarTask?.cancel()
         try? await morpheus.logout()
         morpheus.forgetKeptUi()
+        verifyBanner = false
+        securityTask?.cancel()
         mentionTask?.cancel()
         mentionTask = nil
         rawMentions = []
@@ -141,6 +147,8 @@ final class AppModel {
             }
             sidebarTask = try? await morpheus.watchSidebar(listener: bridge)
             let mentions = MentionBridge { [weak self] items in Task { @MainActor in self?.rawMentions = items } }
+            securityTask?.cancel()
+            securityTask = try? await morpheus.watchSecurityChanges(listener: SecurityBridge { [weak self] in Task { @MainActor in await self?.refreshSecurity() } })
             mentionTask?.cancel()
             mentionTask = try? morpheus.watchMentions(listener: mentions)
         }
@@ -369,5 +377,21 @@ extension AppModel {
         seenMentions.insert(item.eventId)
         if case .inbox? = nav.stack.last { nav.pop() }
         nav.push(.room(id: item.roomId, name: item.roomName))
+    }
+}
+
+final class SecurityBridge: SecurityListener, @unchecked Sendable {
+    let handler: @Sendable () -> Void
+    init(_ handler: @escaping @Sendable () -> Void) { self.handler = handler }
+    func onChange() { handler() }
+}
+
+extension AppModel {
+    /// Reads the security state again and moves the Verify banner with it. Nothing shows until the backup's state is known.
+    @discardableResult
+    func refreshSecurity() async -> SecurityStatus? {
+        guard let status = try? await morpheus.securityStatus() else { return nil }
+        if status.recovery != .unknown { verifyBanner = !(status.deviceVerified && status.recovery != .needsKey) }
+        return status
     }
 }
