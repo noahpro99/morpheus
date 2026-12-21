@@ -8,7 +8,7 @@ Usage: ios-sim-check.py [-d DEVICE] NAME      NAME: frames | lists | settings | 
   settings  sign in, DMs, your picture: the first and the last Settings row
   signin    the sign-in screen's fields
 Run through scripts/ios-sim.sh (`just ios-sim-check NAME`), which puts simbox and python on the PATH."""
-import json, subprocess, sys, time
+import json, os, subprocess, sys, time
 
 DEV = "iphone"
 W, H = 402, 874
@@ -65,6 +65,9 @@ def dismiss_save_password():
 
 
 def sign_in():
+    end = time.time() + 30  # (an app just launched shows neither yet)
+    while time.time() < end and not (find("sign-in-homeserver") or find("list-search")):
+        time.sleep(1)
     if find("sign-in-homeserver"):
         type_into("sign-in-homeserver", "http://localhost:8008")
         time.sleep(3)  # the form hides while the server is asked what it offers (the core's signInLayout), then the fields come back
@@ -249,6 +252,37 @@ def check_latest():
     expect(after is not None and at_rest is not None and abs(after - at_rest) <= 2, f"the newest message is where it rested ({at_rest} -> {after})")
 
 
+def check_roomopen():
+    """#1007: opening a room never shows a blank timeline: from the moment the room is up, every sample has message rows or skeleton rows
+    ("skeleton"), and the way back to the newest ("scroll-to-latest") is not there while there is nothing below. The first rows are held back 60 s
+    (MORPHEUS_OPEN_DELAY_MS, a debug build's slow network) so the empty window is long enough to sample."""
+    subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "ios-sim.sh"), "launch"], env={**os.environ, "MORPHEUS_OPEN_DELAY_MS": "60000"}, capture_output=True)
+    sign_in()
+    show_servers()
+    tap("server-Rooms")
+    time.sleep(1.5)
+    sb("tap", DEV, "id:room-" + os.environ.get("ROOM", "deep"))
+    start, samples, blank, stray, states = time.time(), 0, [], [], []
+    while time.time() < start + 12:
+        els = tree()
+        ids = {e["id"] for e in els}
+        if "room-info-button" in ids or "composer" in ids:
+            samples += 1
+            rows = "message" in ids
+            states.append((round(time.time() - start, 1), "rows" if rows else "skeleton" if "skeleton" in ids else "BLANK"))
+            if not rows and "skeleton" not in ids:
+                blank.append(round(time.time() - start, 1))
+            if not rows and "scroll-to-latest" in ids:
+                stray.append(round(time.time() - start, 1))
+            if rows:
+                break
+    print(f"states: {states}")
+    print(f"{samples} samples with the room up; blank at {blank}; stray arrow at {stray}")
+    expect(samples > 0, "the room opened")
+    expect(not blank, "never a blank timeline: message rows or skeleton rows in every sample")
+    expect(not stray, "no scroll-to-latest arrow while there are no rows")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -349,6 +383,8 @@ def main():
         check_dms()
     elif name == "latest":
         check_latest()
+    elif name == "roomopen":
+        check_roomopen()
     elif name == "chat":
         check_chat()
     elif name == "settings":

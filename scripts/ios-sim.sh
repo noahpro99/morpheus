@@ -44,13 +44,14 @@ launch)
     up
     # The test hooks of the XCUITests (MorpheusTestCase.setUpWithError): the dev homeserver, a file session store, no onboarding.
     phone terminate "$bundle" >/dev/null 2>&1 || true
-    phone launch --env MORPHEUS_HOMESERVER=http://localhost:8008 --env MORPHEUS_FILE_SESSION_STORE=1 --env MORPHEUS_SKIP_ONBOARDING=1 "$bundle" -reset
+    phone launch --env MORPHEUS_HOMESERVER=http://localhost:8008 --env MORPHEUS_FILE_SESSION_STORE=1 --env MORPHEUS_SKIP_ONBOARDING=1 ${MORPHEUS_OPEN_DELAY_MS:+--env MORPHEUS_OPEN_DELAY_MS=$MORPHEUS_OPEN_DELAY_MS} "$bundle" -reset
     ;;
 relaunch)
     # The app again with its data kept (no -reset): what a restart shows.
     up
     phone terminate "$bundle" >/dev/null 2>&1 || true
-    phone launch --env MORPHEUS_HOMESERVER=http://localhost:8008 --env MORPHEUS_FILE_SESSION_STORE=1 --env MORPHEUS_SKIP_ONBOARDING=1 "$bundle"
+    # MORPHEUS_OPEN_DELAY_MS=N holds a room's first rows back N ms (a slow network, #1007).
+    phone launch --env MORPHEUS_HOMESERVER=http://localhost:8008 --env MORPHEUS_FILE_SESSION_STORE=1 --env MORPHEUS_SKIP_ONBOARDING=1 ${MORPHEUS_OPEN_DELAY_MS:+--env MORPHEUS_OPEN_DELAY_MS=$MORPHEUS_OPEN_DELAY_MS} "$bundle"
     ;;
 shot)
     [ -n "${2:-}" ] || { echo "usage: $0 shot NAME" >&2; exit 2; }

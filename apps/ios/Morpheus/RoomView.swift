@@ -84,6 +84,10 @@ final class RoomModel {
                 if Marks.on, Marks.pending != nil { Marks.mark("rows applied to the screen: \($0.count)") }
             }
         }
+        #if DEBUG
+        // The e2e and the simulator checks hold the first rows back, as a slow network does (#1007).
+        if let ms = UInt64(ProcessInfo.processInfo.environment["MORPHEUS_OPEN_DELAY_MS"] ?? ""), ms > 0 { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
+        #endif
         do {
             if let thread {
                 timeline = try await morpheus.openThread(roomId: roomId, rootEventId: thread, listener: bridge)
@@ -246,6 +250,8 @@ struct RoomView: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     // Where the composer floats and, at the far end, the bar at the top: the scroll view takes no safe areas, so these are all there is.
                     Color.clear.frame(height: max(0, composerFootprint)).accessibilityHidden(true)
+                    // Nothing yet: placeholders where the messages will be (Android's `SkeletonRows(7)`), never a blank page (#1007).
+                    if room.rows.isEmpty, room.failed == nil { TimelineSkeleton().scaleEffect(y: -1) }
                     ForEach(Array(room.rows.reversed().enumerated()), id: \.element.key) { index, row in
                         rowView(row)
                             .scaleEffect(y: -1)
@@ -333,7 +339,7 @@ struct RoomView: View {
         .overlay(alignment: .bottom) { composer }
         // The way to the newest message.
         .overlay(alignment: .bottomTrailing) {
-            if !nearBottom {
+            if !nearBottom, !room.rows.isEmpty {
                 Button {
                     Haptics.tap()
                     jumpToPresent()

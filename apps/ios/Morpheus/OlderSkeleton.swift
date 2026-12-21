@@ -31,3 +31,28 @@ struct OlderSkeleton: View {
         .testProbe(loading ? "older-skeleton" : "older-room", "")
     }
 }
+
+/// The placeholder rows of a room whose first page has not come yet (#1007), as Android's `SkeletonRows(7)` under an empty timeline: in the
+/// real rows' shape, so nothing flashes blank and nothing jumps when the messages arrive.
+struct TimelineSkeleton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(0 ..< 7, id: \.self) { index in
+                HStack(spacing: 10) {
+                    Circle().fill(model.theme.text.opacity(0.12)).frame(width: 36, height: 36)
+                    VStack(alignment: .leading, spacing: 6) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(model.theme.text.opacity(0.12)).frame(width: 90, height: 12)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(model.theme.text.opacity(0.12)).frame(width: CGFloat(120 + (index * 31) % 100), height: 12)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(height: 56)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading messages")
+        .accessibilityIdentifier("skeleton")
+    }
+}
