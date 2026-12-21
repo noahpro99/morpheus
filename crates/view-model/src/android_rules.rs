@@ -1129,7 +1129,7 @@ fn call_controls_live_in_a_persistent_sheet_with_the_timer_in_its_expanded_part(
     assert!(body.contains("LaunchedEffect"), "the ticking runs in a coroutine loop (#690): {body}");
 
     // Rendered as centred muted small text with a stable test tag...
-    assert!(body.contains("testTag(\"call-vc-timer\")"), "timer has testTag call-vc-timer (#690): {body}");
+    assert!(body.contains("testTag(c(\"call-vc-timer\").id)"), "timer has testTag call-vc-timer (#690): {body}");
     assert!(body.contains("MaterialTheme.colorScheme.onSurfaceVariant"), "timer is muted (#690): {body}");
     assert!(body.contains("MaterialTheme.typography.labelMedium"), "timer uses labelMedium style (#690): {body}");
     assert!(body.contains("TextAlign.Center") || body.contains("contentAlignment = Alignment.Center") || body.contains("textAlign = androidx.compose.ui.text.style.TextAlign.Center"), "timer is centred (#690): {body}");
@@ -1139,7 +1139,7 @@ fn call_controls_live_in_a_persistent_sheet_with_the_timer_in_its_expanded_part(
     let buttons_at = body.find("ConnectedGroup").expect("the dock's connected group");
     assert!(peek_at < buttons_at, "the top row is the part of the sheet that is always on screen (#932): {body}");
     assert!(body.contains("ConnectedGroup(Modifier.weight(1f))"), "the group takes the row's rest (#899): {body}");
-    assert!(body.contains("HangUpPill(Modifier.width(HangUpWidth))"), "the hang-up is a pill at the end of the bar (#899): {body}");
+    assert!(body.contains("HangUpPill(c(\"call-hangup\").label, c(\"call-hangup\").id, requireNotNull(iconRes(c(\"call-hangup\").icon)), Modifier.width(HangUpWidth))"), "the hang-up is a pill at the end of the bar (#899): {body}");
     // A segment keeps its 48 dp target: Share screen (then Camera) wait in the expanded part rather than squeeze the row (#899).
     assert!(body.contains("if ((width - reserved) / segments() < Size.target) dockShare = false"), "Share screen moves off the row when it is too narrow (#899): {body}");
     assert!(body.contains("if ((width - reserved) / segments() < Size.target) dockCamera = false"), "Camera moves off the row when it is still too narrow (#899): {body}");

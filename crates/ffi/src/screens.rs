@@ -64,6 +64,12 @@ pub enum ScreenIcon {
     PinOff,
     Send,
     More,
+    Headphones,
+    ScreenShare,
+    VolumeUp,
+    CallEnd,
+    PersonAdd,
+    Chat,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -204,6 +210,12 @@ fn icon(icon: screens::Icon) -> ScreenIcon {
         I::PinOff => ScreenIcon::PinOff,
         I::Send => ScreenIcon::Send,
         I::More => ScreenIcon::More,
+        I::Headphones => ScreenIcon::Headphones,
+        I::ScreenShare => ScreenIcon::ScreenShare,
+        I::VolumeUp => ScreenIcon::VolumeUp,
+        I::CallEnd => ScreenIcon::CallEnd,
+        I::PersonAdd => ScreenIcon::PersonAdd,
+        I::Chat => ScreenIcon::Chat,
     }
 }
 

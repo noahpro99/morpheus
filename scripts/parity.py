@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCENARIOS = ["signin", "servers", "dms", "switcher", "inbox", "room-menu", "server-menu", "room-general", "room-info", "room-search", "room-pins",
-             "message-sheet", "reactions-sheet", "profile-card", "settings-home", "account-switcher", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
+             "message-sheet", "reactions-sheet", "profile-card", "call-screen", "settings-home", "account-switcher", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
              "settings-help", "onboarding-theme", "onboarding-layout", "onboarding-profile", "onboarding-notifications"]
 OWN_MESSAGE = "parity own message"  # sent by alice in #general by both halves; the message sheet is opened on it
 SETTINGS = ["appearance", "voicevideo", "notifications", "security", "help"]
@@ -120,7 +120,7 @@ def ios(out):
         sim.tap("react-\U0001F44D")
         sim.wait("reaction", 20)
         time.sleep(1.5)
-        chip = sim.find("reaction")
+        chip = max((e for e in sim.tree() if e["id"] == "reaction" and 120 < e["frame"][1] < 800), key=lambda e: e["frame"][1])  # (the newest chip on screen)
         x, y, w, h = chip["frame"]
         sim.swipe_pt(x + w / 2, y + h / 2, x + w / 2, y + h / 2, 900)
         time.sleep(2)
@@ -167,6 +167,21 @@ def ios(out):
         if step != "notifications":
             sim.tap("onboarding-next")
             time.sleep(1.2)
+
+    # The call screen (#963): a voice channel's row, the controls on the sheet as they come up (the call may still be connecting).
+    fresh()
+    sim.tap("server-Rooms")
+    time.sleep(1.5)
+    row = max((e for e in sim.tree() if e["id"] == "room-hangout"), key=lambda e: e["frame"][2])
+    rx, ry, rw, rh = row["frame"]
+    sim.sb("tap", sim.DEV, "--x", str(int((rx + 80) * sim.PX)), "--y", str(int((ry + rh / 2) * sim.PX)))  # (the row, not its call badge)
+    time.sleep(3)
+    capture("call-screen-opening")
+    sim.wait("call-hangup", 40)
+    time.sleep(2)
+    capture("call-screen")
+    sim.tap("call-hangup")
+    time.sleep(1.5)
 
 
 def report(folder):

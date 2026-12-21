@@ -72,6 +72,12 @@ pub enum Icon {
     PinOff,
     Send,
     More,
+    Headphones,
+    ScreenShare,
+    VolumeUp,
+    CallEnd,
+    PersonAdd,
+    Chat,
 }
 
 /// The haptic an interaction plays (Android's `Haptics`, #485).
@@ -348,6 +354,42 @@ pub fn profile_card(flags: &[&str]) -> Screen {
         }
     }
     Screen { id: "profile-card".into(), surface: Surface::Sheet, edge: Edge::Trailing, bottom_first: false, pull_room: false, sections }
+}
+
+/// The call screen's controls (CallScreen.kt `CallControls`, #899, #932, #945): the peek bar that is always on screen, left to right, Mute, Deafen, Camera and Share
+/// screen when the call can send them, Speaker and, as a pill of its own at the end, Hang up; and what a swipe up on the sheet's handle reveals, top down: the
+/// call's duration, Call settings, Invite to call, Open chat, Flip camera while the camera is on, and the connection's quality. `flags` are the facts only the app knows:
+/// `can-video`, `can-share`, `camera-on`, `can-flip-camera`. A control that cannot work yet is greyed out by the app, never missing.
+pub fn call_screen(flags: &[&str]) -> Screen {
+    let has = |flag: &str| flags.contains(&flag);
+    let toggle_button = |id: &str, label: &str, icon: Icon| Item { haptic: Haptic::Tick, ..row(id, label, icon, ItemKind::Toggle, Action::Command(id.to_owned())) };
+    let mut bar = vec![toggle_button("call-mute", "Mute", Icon::Mic), toggle_button("call-deafen", "Deafen", Icon::Headphones)];
+    if has("can-video") {
+        bar.push(toggle_button("call-camera", "Camera", Icon::Video));
+    }
+    if has("can-share") {
+        bar.push(toggle_button("call-share", "Share screen", Icon::ScreenShare));
+    }
+    bar.push(toggle_button("call-speaker", "Speaker", Icon::VolumeUp));
+    bar.push(Item { haptic: Haptic::Commit, ..row("call-hangup", "Hang up", Icon::CallEnd, ItemKind::Destructive, Action::Command("call-hangup".into())) });
+    let mut more = vec![
+        item("call-vc-timer", "", None, ItemKind::Slot, Action::None),
+        command("call-settings", "Call settings", Icon::Settings),
+        command("call-invite-button", "Invite to call", Icon::PersonAdd),
+        command("call-chat", "Open chat", Icon::Chat),
+    ];
+    if has("camera-on") && has("can-flip-camera") {
+        more.push(command("call-camera-flip", "Flip camera", Icon::Refresh));
+    }
+    more.push(row("call-signal", "Connection", Icon::Info, ItemKind::Info, Action::None));
+    Screen {
+        id: "call".into(),
+        surface: Surface::Sheet,
+        edge: Edge::Trailing,
+        bottom_first: false,
+        pull_room: false,
+        sections: vec![part("call-controls", None, None, bar), part("call-more", None, None, more)],
+    }
 }
 
 /// The account switcher sheet (AccountSwitcher.kt, #628, #911): a sheet read top down, "Accounts" over the list of the accounts on this phone (a slot: each
@@ -696,7 +738,7 @@ pub fn pins() -> Screen {
 
 /// Every screen of the phone that is not Settings home or a Settings page, in each of its variants: what the translation and the drift tests walk.
 pub fn phone_screens() -> Vec<Screen> {
-    vec![composer_bar(), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins(), account_switcher(), people_sheet(false), people_sheet(true), profile_card(&[]), profile_card(&["me"]), profile_card(&["room", "friend", "ignored", "note"])]
+    vec![composer_bar(), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins(), account_switcher(), people_sheet(false), people_sheet(true), profile_card(&[]), profile_card(&["me"]), profile_card(&["room", "friend", "ignored", "note"]), call_screen(&[]), call_screen(&["can-video", "can-share", "camera-on", "can-flip-camera"])]
 }
 
 /// A screen by its id, for the apps: `settings` and `settings:<Page>` (the others come with their own steps).
@@ -711,6 +753,7 @@ pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
         "composer-bar" => return Some(composer_bar()),
         "lists-bar" => return Some(lists_bar(flags.contains(&"servers"))),
         "account-switcher" => return Some(account_switcher()),
+        "call" => return Some(call_screen(flags)),
         "profile-card" => return Some(profile_card(flags)),
         "reactions-sheet" => return Some(people_sheet(false)),
         "read-by-sheet" => return Some(people_sheet(true)),
@@ -924,6 +967,14 @@ mod tests {
         ("room-notify-all", "drawn from the core's list, the id after the prefix"),
         ("update-notice", "the home's update notice waits for an update check on iPhone"),
         ("card-mod-view", "Mod view is not on iPhone yet"),
+        ("call-share", "screen sharing is not on iPhone yet"),
+        ("call-speaker", "there is no output picker in the call on iPhone yet"),
+        ("call-vc-timer", "iOS shows the duration in its status line (call-status)"),
+        ("call-settings", "call settings are not on iPhone yet"),
+        ("call-invite-button", "inviting to a call is not on iPhone yet"),
+        ("call-chat", "the call is not a sheet over the chat on iPhone yet"),
+        ("call-camera-flip", "flipping the camera is not on iPhone yet"),
+        ("call-signal", "the connection quality is not on iPhone yet"),
         ("streamer-now", "Streamer mode is not on iPhone yet"),
         ("streamer-auto", "Streamer mode is not on iPhone yet"),
         ("streamer-names", "Streamer mode is not on iPhone yet"),
@@ -1031,6 +1082,19 @@ mod tests {
         assert!(ids(&other).iter().all(|id| !id.starts_with("card-own")));
         let me = profile_card(&["me", "room", "note"]);
         assert_eq!(ids(&me), ["card-avatar", "card-name", "card-id", "card-own-name", "card-own-name-save", "card-own-picture", "card-manage-account", "card-role", "card-status", "card-mutual", "card-mutual-rooms"]);
+    }
+
+    #[test]
+    fn the_call_screen_has_the_bar_left_to_right_with_hang_up_last_and_the_more_part_top_down() {
+        let plain = call_screen(&[]);
+        assert_eq!(ids(&plain), ["call-mute", "call-deafen", "call-speaker", "call-hangup", "call-vc-timer", "call-settings", "call-invite-button", "call-chat", "call-signal"]);
+        let full = call_screen(&["can-video", "can-share", "camera-on", "can-flip-camera"]);
+        assert_eq!(ids(&full), ["call-mute", "call-deafen", "call-camera", "call-share", "call-speaker", "call-hangup", "call-vc-timer", "call-settings", "call-invite-button", "call-chat", "call-camera-flip", "call-signal"]);
+        let hang_up = full.sections[0].items.last().unwrap();
+        assert_eq!((hang_up.kind, hang_up.haptic, hang_up.icon), (ItemKind::Destructive, Haptic::Commit, Some(Icon::CallEnd)));
+        assert!(full.sections[0].items.iter().filter(|i| i.kind == ItemKind::Toggle).all(|i| i.haptic == Haptic::Tick));
+        assert!(!ids(&call_screen(&["can-flip-camera"])).contains(&"call-camera-flip"), "flipping needs the camera on");
+        assert!(screen("call", &[]).is_some());
     }
 
     #[test]

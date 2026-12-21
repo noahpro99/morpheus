@@ -461,7 +461,8 @@ struct ProfileCardSheet: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(model.theme.surface)
-        .presentationDetents([.medium, .large])
+        // Your own card has the most rows (the name, the picture, the account): it opens tall enough to show its first group whole.
+        .presentationDetents(mine ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         .sheet(item: $moreOf) { person in
             MenuSheet(title: person.name, load: { try await model.morpheus.profileMoreRows(userId: person.userId) }, outcome: { outcome in
@@ -509,11 +510,14 @@ struct ProfileCardSheet: View {
             LabeledContent(nameItem.label) {
                 TextField(nameItem.label, text: $ownName).multilineTextAlignment(.trailing).accessibilityIdentifier(nameItem.id)
             }
-            Button(save.label) {
-                Haptics.tap()
-                Task { await run { try await model.morpheus.setOwnName(name: ownName) } }
+            // Save comes with an edit, as in Contacts.
+            if !ownName.isEmpty, ownName != card.name {
+                Button(save.label) {
+                    Haptics.tap()
+                    Task { await run { try await model.morpheus.setOwnName(name: ownName) } }
+                }
+                .bold().accessibilityIdentifier(save.id)
             }
-            .disabled(ownName.isEmpty || ownName == card.name).accessibilityIdentifier(save.id)
             PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Label(picture.label, systemImage: "photo") }
                 .accessibilityIdentifier(picture.id)
             Button { Haptics.tap(); dismiss(); model.nav.push(.settingsPage("Account")) } label: {

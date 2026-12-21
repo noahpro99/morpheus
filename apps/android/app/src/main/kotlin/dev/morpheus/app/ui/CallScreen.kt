@@ -535,6 +535,15 @@ private fun CallControls(
         }
     }
     val timerText = uniffi.morpheus_ffi.callTimer(nowMs.toULong(), snapshot.startedMs)
+    // The controls' structure is the core's (#963): their order, ids, words and the icons that do not change with the state; the app keeps what a control holds.
+    val def = rememberScreen(
+        "call",
+        *listOfNotNull(
+            "can-video".takeIf { snapshot.canSendVideo }, "can-share".takeIf { snapshot.canShareScreen },
+            "camera-on".takeIf { snapshot.camera }, "can-flip-camera".takeIf { calls.canFlipCamera },
+        ).toTypedArray(),
+    )
+    fun c(id: String) = def.sections.flatMap { it.items }.first { it.id == id }
     // The connection quality (#440) sits in the sheet's expanded part (#932): bars, and a tap shows the round-trip delay.
     var showPing by remember { mutableStateOf(false) }
     var signal by remember { mutableStateOf(uniffi.morpheus_ffi.callConnectionSignal()) }
@@ -565,13 +574,13 @@ private fun CallControls(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ConnectedGroup(Modifier.weight(1f)) {
-                ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, t("Mute"), "call-mute", snapshot.muted, Modifier.weight(1f)) { calls.toggleMute() }
-                ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, t("Deafen"), "call-deafen", snapshot.deafened, Modifier.weight(1f)) { calls.toggleDeafen() }
-                if (dockCamera) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", snapshot.camera, Modifier.weight(1f), enabled = usable) { calls.toggleCamera() }
-                if (dockShare) ControlSegment(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", sharing, Modifier.weight(1f), enabled = usable) { calls.toggleScreenShare() }
-                ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, t("Speaker"), "call-speaker", speaker, Modifier.weight(1f), onClick = openOutput)
+                ControlSegment(if (snapshot.muted) dev.morpheus.app.R.drawable.ic_ms_mic_off_fill else dev.morpheus.app.R.drawable.ic_ms_mic, c("call-mute").label, c("call-mute").id, snapshot.muted, Modifier.weight(1f)) { calls.toggleMute() }
+                ControlSegment(if (snapshot.deafened) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_lucide_headphones, c("call-deafen").label, c("call-deafen").id, snapshot.deafened, Modifier.weight(1f)) { calls.toggleDeafen() }
+                if (dockCamera) ControlSegment(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, c("call-camera").label, c("call-camera").id, snapshot.camera, Modifier.weight(1f), enabled = usable) { calls.toggleCamera() }
+                if (dockShare) ControlSegment(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, c("call-share").label, c("call-share").id, sharing, Modifier.weight(1f), enabled = usable) { calls.toggleScreenShare() }
+                ControlSegment(if (speaker) dev.morpheus.app.R.drawable.ic_ms_volume_up_fill else dev.morpheus.app.R.drawable.ic_ms_call, c("call-speaker").label, c("call-speaker").id, speaker, Modifier.weight(1f), onClick = openOutput)
             }
-            HangUpPill(Modifier.width(HangUpWidth)) { calls.hangUp() }
+            HangUpPill(c("call-hangup").label, c("call-hangup").id, requireNotNull(iconRes(c("call-hangup").icon)), Modifier.width(HangUpWidth)) { calls.hangUp() }
         }
         // #932: what a swipe up on the sheet's handle reveals: the call's duration and the rest of the controls (they were
         // behind #900's More button, which is gone).
@@ -584,7 +593,7 @@ private fun CallControls(
                 if (open) {
                     Text(
                         timerText.orEmpty(),
-                        Modifier.fillMaxWidth().testTag("call-vc-timer"),
+                        Modifier.fillMaxWidth().testTag(c("call-vc-timer").id),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium,
                         textAlign = TextAlign.Center,
@@ -597,9 +606,9 @@ private fun CallControls(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Call settings, Invite, Open chat from the left: the one most often wanted mid-call, the chat, is under the right thumb (#945).
-                LargeAction(dev.morpheus.app.R.drawable.ic_ms_settings, t("Call settings"), "call-settings", { collapse(); openSettings() }, Modifier.weight(1f))
-                LargeAction(dev.morpheus.app.R.drawable.ic_ms_person_add, t("Invite to call"), "call-invite-button", { collapse(); openInvite() }, Modifier.weight(1f), enabled = usable)
-                LargeAction(dev.morpheus.app.R.drawable.ic_voice_chat, t("Open chat"), "call-chat", { collapse(); onChat() }, Modifier.weight(1f))
+                LargeAction(requireNotNull(iconRes(c("call-settings").icon)), c("call-settings").label, c("call-settings").id, { collapse(); openSettings() }, Modifier.weight(1f))
+                LargeAction(requireNotNull(iconRes(c("call-invite-button").icon)), c("call-invite-button").label, c("call-invite-button").id, { collapse(); openInvite() }, Modifier.weight(1f), enabled = usable)
+                LargeAction(requireNotNull(iconRes(c("call-chat").icon)), c("call-chat").label, c("call-chat").id, { collapse(); onChat() }, Modifier.weight(1f))
             }
             if (snapshot.canSendVideo || snapshot.canShareScreen) {
                 Row(
@@ -608,19 +617,19 @@ private fun CallControls(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // A narrow window moves them here from the bar (#899); on a wide one they are in the peek already.
-                    if (snapshot.canSendVideo && !dockCamera) LargeAction(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, t("Camera"), "call-camera", { collapse(); calls.toggleCamera() }, Modifier.weight(1f), enabled = usable)
-                    if (snapshot.canShareScreen && !dockShare) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, t("Share screen"), "call-share", { collapse(); calls.toggleScreenShare() }, Modifier.weight(1f), enabled = usable)
+                    if (snapshot.canSendVideo && !dockCamera) LargeAction(if (snapshot.camera) dev.morpheus.app.R.drawable.ic_ms_videocam_fill else dev.morpheus.app.R.drawable.ic_ms_videocam, c("call-camera").label, c("call-camera").id, { collapse(); calls.toggleCamera() }, Modifier.weight(1f), enabled = usable)
+                    if (snapshot.canShareScreen && !dockShare) LargeAction(if (sharing) dev.morpheus.app.R.drawable.ic_ms_stop_screen_share_fill else dev.morpheus.app.R.drawable.ic_ms_screen_share, c("call-share").label, c("call-share").id, { collapse(); calls.toggleScreenShare() }, Modifier.weight(1f), enabled = usable)
                 }
             }
             if (snapshot.camera && calls.canFlipCamera) {
-                LargeAction(dev.morpheus.app.R.drawable.ic_ms_refresh, t("Flip camera"), "call-camera-flip", { collapse(); calls.flipCamera() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+                LargeAction(requireNotNull(iconRes(c("call-camera-flip").icon)), c("call-camera-flip").label, c("call-camera-flip").id, { collapse(); calls.flipCamera() }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
             }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = Size.target),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SignalBars(signal, { showPing = !showPing })
-                Text(t("Connection"), Modifier.padding(start = 8.dp).weight(1f), style = MaterialTheme.typography.bodyLarge)
+                SignalBars(signal, c("call-signal").label, c("call-signal").id, { showPing = !showPing })
+                Text(c("call-signal").label, Modifier.padding(start = 8.dp).weight(1f), style = MaterialTheme.typography.bodyLarge)
                 if (showPing && signal.quality != "unknown") {
                     Text(signal.tooltip, Modifier.testTag("call-signal-detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
@@ -685,13 +694,13 @@ private val CallSheetHandle = SheetHandleArea
 
 /** The end of the call (#899): a danger-coloured pill at the end of the control bar (not full width: that was easy to press by accident), its on-colour from the scheme's error pair. */
 @Composable
-private fun HangUpPill(modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun HangUpPill(label: String, tag: String, icon: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
     androidx.compose.material3.FilledIconButton(
         { onClick() },
-        modifier.height(56.dp).semantics { contentDescription = t("Hang up") }.testTag("call-hangup"),
+        modifier.height(56.dp).semantics { contentDescription = label }.testTag(tag),
         shape = RoundedCornerShape(Radius.pill),
         colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-    ) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_call_end, size = 28.dp) }
+    ) { GlyphIcon(icon, size = 28.dp) }
 }
 
 
@@ -1152,7 +1161,7 @@ internal fun personCardColour(avatar: uniffi.morpheus_ffi.MediaHandle?, name: St
 
 /** Three bars lit by how good the call's connection is (green good, yellow fair, red poor; #440); a tap shows the round-trip delay. */
 @Composable
-private fun SignalBars(signal: uniffi.morpheus_ffi.ConnectionSignal, onClick: () -> Unit) {
+private fun SignalBars(signal: uniffi.morpheus_ffi.ConnectionSignal, label: String, tag: String, onClick: () -> Unit) {
     val lit = when (signal.quality) {
         "good" -> Identity.Green
         "fair" -> Identity.Warn
@@ -1161,7 +1170,7 @@ private fun SignalBars(signal: uniffi.morpheus_ffi.ConnectionSignal, onClick: ()
     }
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(Size.target).semantics { contentDescription = t("Connection"); stateDescription = signal.quality }.testTag("call-signal"),
+        modifier = Modifier.size(Size.target).semantics { contentDescription = label; stateDescription = signal.quality }.testTag(tag),
     ) {
         Row(Modifier.height(16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
             for (i in 0 until 3) {

@@ -80,6 +80,12 @@ internal fun iconRes(icon: ScreenIcon?): Int? = when (icon) {
     ScreenIcon.PIN_OFF -> dev.morpheus.app.R.drawable.ic_ms_keep_off
     ScreenIcon.SEND -> dev.morpheus.app.R.drawable.ic_ms_send
     ScreenIcon.MORE -> dev.morpheus.app.R.drawable.ic_ms_more_horiz
+    ScreenIcon.HEADPHONES -> dev.morpheus.app.R.drawable.ic_lucide_headphones
+    ScreenIcon.SCREEN_SHARE -> dev.morpheus.app.R.drawable.ic_ms_screen_share
+    ScreenIcon.VOLUME_UP -> dev.morpheus.app.R.drawable.ic_ms_volume_up
+    ScreenIcon.CALL_END -> dev.morpheus.app.R.drawable.ic_ms_call_end
+    ScreenIcon.PERSON_ADD -> dev.morpheus.app.R.drawable.ic_ms_person_add
+    ScreenIcon.CHAT -> dev.morpheus.app.R.drawable.ic_voice_chat
 }
 
 /** An item's leading icon, if it has one. */

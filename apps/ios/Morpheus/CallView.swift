@@ -75,6 +75,7 @@ struct CallView: View {
         }
         .onChange(of: phase) { _, now in if now == .background { pip.start() } else if now == .active { pip.stop() } }
         .task { await call.join(model.morpheus, roomId: roomId) }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("call")
     }
 
@@ -110,12 +111,15 @@ struct CallView: View {
     private var controls: some View {
         let muted = call.snapshot?.muted ?? false
         let deafened = call.snapshot?.deafened ?? false
+        // The bar's controls, their order, ids and words are the core's (#963, `call`); the sharing, speaker, settings, invite, chat, flip and signal rows of the
+        // sheet under it are not on iPhone yet. The app keeps what each control holds (muted, deafened, camera on).
+        let def = coreScreen("call", flags: call.snapshot?.canSendVideo == true ? ["can-video"] : [])
+        let hangUp = def.row("call-hangup")
         return HStack(spacing: 16) {
-            control(muted ? "mic.slash.fill" : "mic.fill", "Mute", on: muted) { call.toggleMute() }
-            control(deafened ? "speaker.slash.fill" : "speaker.wave.2.fill", "Deafen", on: deafened) { call.toggleDeafen() }
+            control(muted ? "mic.slash.fill" : "mic.fill", def.row("call-mute"), on: muted) { call.toggleMute() }
+            control(CoreIcons.symbol(def.row("call-deafen").icon), def.row("call-deafen"), on: deafened) { call.toggleDeafen() }
             if call.snapshot?.canSendVideo == true {
-                control(call.cameraOn ? "video.fill" : "video.slash.fill", "Camera", on: call.cameraOn) { call.setCamera(!call.cameraOn) }
-                    .accessibilityIdentifier("call-camera")
+                control(call.cameraOn ? "video.fill" : "video.slash.fill", def.row("call-camera"), on: call.cameraOn) { call.setCamera(!call.cameraOn) }
             }
             Button {
                 Haptics.tap()
@@ -126,15 +130,15 @@ struct CallView: View {
                     .foregroundStyle(model.theme.onDanger)
                     .background(model.theme.danger, in: Circle())
             }
-            .accessibilityLabel("Hang up")
-            .accessibilityIdentifier("call-hangup")
+            .accessibilityLabel(hangUp.label)
+            .accessibilityIdentifier(hangUp.id)
         }
         .padding(10)
         .glass(in: Capsule())
         .padding(.bottom, 8)
     }
 
-    private func control(_ symbol: String, _ label: String, on: Bool, action: @escaping () -> Void) -> some View {
+    private func control(_ symbol: String, _ item: ScreenItem, on: Bool, action: @escaping () -> Void) -> some View {
         Button {
             Haptics.selection()
             action()
@@ -144,7 +148,8 @@ struct CallView: View {
                 .foregroundStyle(on ? model.theme.onAccentSolid : model.theme.text)
                 .background(on ? model.theme.accentSolid : model.theme.raised, in: Circle())
         }
-        .accessibilityLabel(label)
+        .accessibilityLabel(item.label)
+        .accessibilityIdentifier(item.id)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
