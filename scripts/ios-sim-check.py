@@ -498,6 +498,16 @@ def check_qrsignin():
     expect(find("qr-caption") is not None, "the caption says who scans it")
     expect(code is not None and abs(code["frame"][2] - 196) <= 1 and abs(code["frame"][3] - 196) <= 1, "the code fills the 220 pt card inside its 12 pt padding (196 x 196)")
 
+def check_order():
+    """What a screen reader walks through is the accessibility tree in its own order: in a chat (a flipped list, #1017) it must run oldest to newest, top to bottom."""
+    open_general()
+    wait("message", 30)
+    time.sleep(2)
+    ys = [e["frame"][1] for e in tree() if e["id"] == "message"]
+    print("messages in tree order, y:", [round(y) for y in ys])
+    expect(len(ys) >= 3, "there are messages to walk")
+    expect(ys == sorted(ys), "the tree walks the messages oldest to newest (top to bottom)")
+
 
 def check_dms():
     sign_in()
@@ -597,6 +607,8 @@ def main():
         check_pull()
     elif name == "dms":
         check_dms()
+    elif name == "order":
+        check_order()
     elif name == "latest":
         check_latest()
     elif name == "qrsignin":

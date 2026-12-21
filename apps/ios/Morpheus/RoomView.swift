@@ -146,6 +146,9 @@ final class RoomModel {
         if MorpheusTestBridge.olderDelayMs > 0 { try? await Task.sleep(nanoseconds: MorpheusTestBridge.olderDelayMs * 1_000_000) } // (the e2e suite holds each older page back)
         #endif
         if let reached = try? await timeline.loadOlder() { atStart = reached }
+        #if DEBUG
+        MorpheusTestBridge.note("loadOlder: \(rows.count) rows, at start \(atStart)")
+        #endif
         loadingOlder = false
         Marks.mark("loadOlder done: at the start \(atStart), \(rows.count) rows now")
     }
@@ -292,6 +295,7 @@ struct RoomView: View {
             .modifier(HardScrollEdges())
             .scrollDismissesKeyboard(.immediately)
             .accessibilityIdentifier("timeline")
+            .testProbe("timeline", "<timeline>")
             .ignoresSafeArea()
             .scaleEffect(y: -1)
             .scrollPosition($position)
@@ -581,6 +585,7 @@ struct RoomView: View {
         .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
+        .testProbe("composer", "<composer>")
         .task(id: draft) {
             // Emoji shortcodes and @mentions: the core suggests, choosing one is the draft with it in.
             try? await Task.sleep(for: .milliseconds(120))
