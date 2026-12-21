@@ -79,6 +79,7 @@ internal fun iconRes(icon: ScreenIcon?): Int? = when (icon) {
     ScreenIcon.NO_ENCRYPTION -> dev.morpheus.app.R.drawable.ic_ms_no_encryption
     ScreenIcon.PIN_OFF -> dev.morpheus.app.R.drawable.ic_ms_keep_off
     ScreenIcon.SEND -> dev.morpheus.app.R.drawable.ic_ms_send
+    ScreenIcon.MORE -> dev.morpheus.app.R.drawable.ic_ms_more_horiz
 }
 
 /** An item's leading icon, if it has one. */

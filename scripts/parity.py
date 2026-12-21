@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCENARIOS = ["signin", "servers", "dms", "switcher", "inbox", "room-menu", "server-menu", "room-general", "room-info", "room-search", "room-pins",
-             "message-sheet", "reactions-sheet", "settings-home", "account-switcher", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
+             "message-sheet", "reactions-sheet", "profile-card", "settings-home", "account-switcher", "settings-appearance", "settings-voicevideo", "settings-notifications", "settings-security",
              "settings-help", "onboarding-theme", "onboarding-layout", "onboarding-profile", "onboarding-notifications"]
 OWN_MESSAGE = "parity own message"  # sent by alice in #general by both halves; the message sheet is opened on it
 SETTINGS = ["appearance", "voicevideo", "notifications", "security", "help"]
@@ -125,6 +125,20 @@ def ios(out):
         sim.swipe_pt(x + w / 2, y + h / 2, x + w / 2, y + h / 2, 900)
         time.sleep(2)
         capture("reactions-sheet")
+        # A person's profile card: the picture of alice's own message (the card of yourself, with the name and picture to change).
+        fresh()
+        sim.tap("server-Rooms")
+        time.sleep(1.5)
+        sim.tap("room-general")
+        sim.wait("room-info-button", 30)
+        time.sleep(3)
+        avatar = next(e for e in sim.tree() if e["id"] == "msg-avatar" and 120 < e["frame"][1] < 650)
+        ax, ay, aw, ah = avatar["frame"]
+        sim.sb("tap", sim.DEV, "--x", str(int((ax + aw / 2) * sim.PX)), "--y", str(int((ay + ah / 2) * sim.PX)))  # (a touch: the picture's own gesture)
+        time.sleep(2)
+        capture("profile-card")
+        if not sim.find("card-name"):
+            sys.exit("parity ios: the profile card did not open from the picture")
     fresh()
     sim.show_dms()
     sim.tap("me-button")

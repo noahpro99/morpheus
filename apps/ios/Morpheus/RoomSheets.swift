@@ -402,56 +402,183 @@ struct RoomEditPage: View {
     }
 }
 
-/// Someone's profile card as a bottom sheet (Android's `ProfileSheet`, #431): their picture, name, role and status, the rooms you share, and the
-/// message button. It opens at once with what is known; the card fills in as it arrives.
+/// A person to open a profile card for: from a message, a reaction row, a read receipt or the picture of a DM (#992).
+struct ProfileTarget: Identifiable {
+    let userId: String
+    let name: String
+    let avatar: MediaHandle?
+    var id: String { userId }
+}
+
+/// Someone's profile card as a bottom sheet (Android's `ProfileSheet`, #431, #808), from the core's `profile-card` definition (#963) and for a user, not a
+/// message: their picture, name and ID (a tap copies each), More, the role and status, the rooms you share, Message, the friend and ignore buttons, Mod view
+/// and your private note; for yourself the name, the picture and the way to the account's settings. It opens at once with what is known; the card fills in
+/// as it arrives.
 struct ProfileCardSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let message: MessageItem
-    let timeline: RoomTimeline?
+    let target: ProfileTarget
+    let roomId: String?
     let openRoom: (String, String) -> Void
     @State private var card: ProfileCard?
+    @State private var friend = false
+    @State private var ignored = false
+    @State private var note = ""
+    @State private var noteLoaded = false
+    @State private var ownName = ""
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var moreOf: ProfileTarget?
+    @State private var problem: String?
+
+    private var mine: Bool { card?.isMe == true }
+
+    private var flags: [String] {
+        var out: [String] = []
+        if mine { out.append("me") }
+        if roomId != nil { out.append("room") }
+        if friend { out.append("friend") }
+        if ignored { out.append("ignored") }
+        if noteLoaded && !mine { out.append("note") }
+        return out
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let def = coreScreen("profile-card", flags: flags)
+        let name = card?.name ?? target.name
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                Avatar(name: card?.name ?? message.senderName, media: card?.avatar ?? message.senderAvatar, size: 56)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(card?.name ?? message.senderName).font(.title3.bold()).foregroundStyle(model.theme.text)
-                    Text(message.senderId).font(.footnote).foregroundStyle(model.theme.muted)
-                    if let role = card?.role { Text(role).font(.footnote.bold()).foregroundStyle(model.theme.accent) }
+                Avatar(name: name, media: card?.avatar ?? target.avatar, size: 56).accessibilityIdentifier(def.row("card-avatar").id)
+                VStack(alignment: .leading, spacing: 0) {
+                    Button { copy(name) } label: { Text(name).font(.title3.bold()).foregroundStyle(model.theme.text) }
+                        .accessibilityIdentifier(def.row("card-name").id)
+                    Button { copy(target.userId) } label: { Text(target.userId).font(.footnote).foregroundStyle(model.theme.muted) }
+                        .accessibilityIdentifier(def.row("card-id").id)
                 }
                 Spacer(minLength: 0)
             }
-            if let status = card?.status, !status.isEmpty { Text(status).font(.subheadline).foregroundStyle(model.theme.text) }
-            if let card, !card.mutualRooms.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(card.mutualHeading).font(.footnote.bold()).foregroundStyle(model.theme.muted)
-                    Text(card.mutualRooms.joined(separator: ", ")).font(.subheadline).foregroundStyle(model.theme.text)
+            if let card {
+                if mine { own(def, card) } else {
+                    let more = def.row("card-more")
+                    Button { Haptics.tap(); moreOf = target } label: { Image(systemName: CoreIcons.symbol(more.icon)).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .accessibilityLabel(more.label).accessibilityIdentifier(more.id)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
+                if let role = card.role { Text(role).font(.subheadline).foregroundStyle(model.theme.accent).accessibilityIdentifier(def.row("card-role").id) }
+                if let status = card.status, !status.isEmpty { Text(status).font(.body).foregroundStyle(model.theme.muted).accessibilityIdentifier(def.row("card-status").id) }
+                Text(card.mutualHeading).font(.caption).foregroundStyle(model.theme.muted).accessibilityIdentifier(def.row("card-mutual").id)
+                Text(card.mutualRooms.joined(separator: ", ")).font(.subheadline).foregroundStyle(model.theme.text).lineLimit(3)
+                    .accessibilityIdentifier(def.row("card-mutual-rooms").id)
+                if !mine { actions(def, card) }
+            } else {
+                RoundedRectangle(cornerRadius: 8).fill(model.theme.raised).frame(width: 160, height: 16).accessibilityIdentifier("profile-skeleton")
+                RoundedRectangle(cornerRadius: 8).fill(model.theme.raised).frame(width: 220, height: 12).accessibilityHidden(true)
             }
-            if card?.isMe != true {
-                Button {
-                    Haptics.tap()
-                    Task {
-                        if let id = try? await model.morpheus.startDm(typed: message.senderId) {
-                            dismiss()
-                            openRoom(id, message.senderName)
-                        }
-                    }
-                } label: {
-                    Label("Message", systemImage: "bubble.left").font(.body.bold()).frame(maxWidth: .infinity, minHeight: 48)
-                        .foregroundStyle(model.theme.onAccentSolid).background(model.theme.accentSolid, in: Capsule())
-                }
-                .accessibilityIdentifier("profile-message")
-            }
+            if let problem { Text(problem).font(.footnote).foregroundStyle(model.theme.danger) }
         }
         .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 16)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(model.theme.surface)
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .task { card = try? await timeline?.profile(userId: message.senderId) }
-        .accessibilityIdentifier("profile-card")
+        .sheet(item: $moreOf) { person in
+            MenuSheet(title: person.name, load: { try await model.morpheus.profileMoreRows(userId: person.userId) }, outcome: { outcome in
+                if case let .openRoom(id) = outcome { dismiss(); openRoom(id, person.name) }
+            })
+        }
+        .task { await load() }
+        .onChange(of: photos) { _, items in setPicture(items) }
+        .onDisappear { saveNote() }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(def.id)
+    }
+
+    /// Your own card: the name to change in place, the picture, and the way to the account's settings.
+    @ViewBuilder
+    private func own(_ def: ScreenDef, _ card: ProfileCard) -> some View {
+        let nameItem = def.row("card-own-name")
+        let save = def.row("card-own-name-save")
+        let picture = def.row("card-own-picture")
+        let manage = def.row("card-manage-account")
+        HStack(spacing: 8) {
+            TextField(nameItem.label, text: $ownName).textFieldStyle(.roundedBorder).accessibilityIdentifier(nameItem.id)
+            Button(save.label) {
+                Haptics.tap()
+                Task { await run { try await model.morpheus.setOwnName(name: ownName) } }
+            }
+            .buttonStyle(.borderedProminent).disabled(ownName.isEmpty || ownName == card.name).accessibilityIdentifier(save.id)
+        }
+        HStack(spacing: 8) {
+            PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Text(picture.label) }
+                .buttonStyle(.bordered).accessibilityIdentifier(picture.id)
+            Button(manage.label) { Haptics.tap(); dismiss(); model.nav.push(.settingsPage("Account")) }
+                .buttonStyle(.bordered).accessibilityIdentifier(manage.id)
+        }
+    }
+
+    /// Message, the friend and ignore buttons, and your private note (Mod view is not on iPhone yet).
+    @ViewBuilder
+    private func actions(_ def: ScreenDef, _ card: ProfileCard) -> some View {
+        let message = def.row("card-message")
+        let friendItem = def.row("card-friend")
+        let ignore = def.row("card-ignore")
+        HStack(spacing: 8) {
+            Button(message.label) {
+                Haptics.tap()
+                Task {
+                    if let id = try? await model.morpheus.startDm(typed: target.userId) { dismiss(); openRoom(id, target.name) }
+                }
+            }
+            .buttonStyle(.borderedProminent).accessibilityIdentifier(message.id)
+            Button(friendItem.label) {
+                Haptics.tap()
+                Task { await run { try await model.morpheus.setFriend(userId: target.userId, friend: !friend); friend.toggle() } }
+            }
+            .buttonStyle(.bordered).accessibilityIdentifier(friendItem.id)
+            Button(ignore.label) {
+                Haptics.tap()
+                Task { await run { try await model.morpheus.setIgnored(userId: target.userId, ignored: !ignored); ignored.toggle() } }
+            }
+            .buttonStyle(.bordered).accessibilityIdentifier(ignore.id)
+        }
+        if noteLoaded, let noteItem = def.part("card-note").items.first {
+            TextField(noteItem.label, text: $note, prompt: Text(noteItem.supporting ?? "")).textFieldStyle(.roundedBorder).accessibilityIdentifier(noteItem.id)
+        }
+    }
+
+    private func copy(_ text: String) {
+        UIPasteboard.general.string = text
+        Haptics.tap()
+    }
+
+    private func run(_ work: () async throws -> Void) async {
+        do { try await work(); problem = nil } catch { problem = "\(error)" }
+    }
+
+    private func load() async {
+        card = try? await model.morpheus.profileCard(roomId: roomId, userId: target.userId)
+        friend = card?.isFriend ?? false
+        ownName = card?.name ?? ""
+        ignored = ((try? await model.morpheus.ignoredPeople()) ?? []).contains(target.userId)
+        if card?.isMe != true, let kept = try? await model.morpheus.noteOf(userId: target.userId) {
+            note = kept
+            noteLoaded = true
+        }
+    }
+
+    private func saveNote() {
+        guard noteLoaded else { return }
+        let (id, text) = (target.userId, note)
+        Task { try? await model.morpheus.setNote(userId: id, note: text) }
+    }
+
+    private func setPicture(_ items: [PhotosPickerItem]) {
+        guard let item = items.first else { return }
+        Task {
+            if let data = try? await item.loadTransferable(type: Data.self) {
+                await run { try await model.morpheus.setOwnPicture(fileName: "picture.jpg", bytes: data) }
+                card = try? await model.morpheus.profileCard(roomId: roomId, userId: target.userId)
+            }
+            photos = []
+        }
     }
 }

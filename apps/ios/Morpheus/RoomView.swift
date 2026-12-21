@@ -212,7 +212,7 @@ struct RoomView: View {
     @State private var showCamera = false
     @State private var newVisible = false
     @State private var menuMessage: MessageItem?
-    @State private var profileOf: MessageItem?
+    @State private var profileOf: ProfileTarget?
     @State private var memberMenuOf: MessageItem?
     @State private var composerHeight: CGFloat = 60
     /// The bar at the top of the screen (the timeline takes no safe areas), the bottom of the scroll view and the top of the composer, in the room's space.
@@ -348,8 +348,8 @@ struct RoomView: View {
             }
         }
         .animation(Motion.slide, value: sheet)
-        .sheet(item: $profileOf) { message in
-            ProfileCardSheet(message: message, timeline: room.timeline, openRoom: { id, name in openRoute(.room(id: id, name: name)) })
+        .sheet(item: $profileOf) { person in
+            ProfileCardSheet(target: person, roomId: roomId, openRoom: { id, name in openRoute(.room(id: id, name: name)) })
         }
         .sheet(item: $memberMenuOf) { message in
             MenuSheet(title: message.senderName, load: { try await model.morpheus.memberMenuRows(roomId: roomId, userId: message.senderId) }, outcome: { outcome in
@@ -426,7 +426,8 @@ struct RoomView: View {
             react: { id, key in Task { await room.react(id, key) } },
             tappedReaction: { id, key in room.tappedReactions.contains("\(id)|\(key)") },
             more: { menuMessage = $0 },
-            profile: { profileOf = $0 },
+            profile: { profileOf = ProfileTarget(userId: $0.senderId, name: $0.senderName, avatar: $0.senderAvatar) },
+            person: { profileOf = $0 },
             memberMenu: { memberMenuOf = $0 },
             thread: { message in if let id = message.eventId { openRoute(.thread(roomId: roomId, root: id, name: title)) } },
             reader: { room.people[$0] },
@@ -659,6 +660,7 @@ struct MessageActions {
     var tappedReaction: (String, String) -> Bool = { _, _ in false }
     var more: (MessageItem) -> Void = { _ in }
     var profile: (MessageItem) -> Void = { _ in }
+    var person: (ProfileTarget) -> Void = { _ in }
     var memberMenu: (MessageItem) -> Void = { _ in }
     var thread: (MessageItem) -> Void = { _ in }
     var reader: (String) -> MemberItem? = { _ in nil }
@@ -869,14 +871,15 @@ struct MessageView: View {
         .accessibilityValue(reaction.mine ? "You reacted" : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("reaction")
-        .sheet(isPresented: $seen) { PeopleSheet(screenId: "read-by-sheet", groups: [PeopleGroupItem(key: "seen", label: "", people: message.readBy)], people: actions.reader) }
+        .sheet(isPresented: $seen) { PeopleSheet(screenId: "read-by-sheet", groups: [PeopleGroupItem(key: "seen", label: "", people: message.readBy)], people: actions.reader, open: actions.person) }
         .sheet(item: Binding(get: { who.flatMap { $0.key == reaction.key ? ReactionWho(reaction: $0) : nil } }, set: { if $0 == nil { who = nil } })) { item in
             let reactions = message.reactions
             PeopleSheet(
                 screenId: "reactions-sheet",
                 groups: reactions.map { PeopleGroupItem(key: $0.key, label: $0.emoji != nil ? String($0.count) : "\($0.key) \($0.count)", people: $0.senders) },
                 first: reactions.firstIndex { $0.key == item.reaction.key } ?? 0,
-                people: actions.reader
+                people: actions.reader,
+                open: actions.person
             )
         }
     }
@@ -1261,12 +1264,16 @@ struct PeopleSheet: View {
     let screenId: String
     let groups: [PeopleGroupItem]
     let people: (String) -> MemberItem?
+    /// Opens a person's profile card (a tap on a row), once this sheet is gone.
+    let open: (ProfileTarget) -> Void
+    @Environment(\.dismiss) private var dismiss
     @State private var selected: Int
 
-    init(screenId: String, groups: [PeopleGroupItem], first: Int = 0, people: @escaping (String) -> MemberItem?) {
+    init(screenId: String, groups: [PeopleGroupItem], first: Int = 0, people: @escaping (String) -> MemberItem?, open: @escaping (ProfileTarget) -> Void = { _ in }) {
         self.screenId = screenId
         self.groups = groups
         self.people = people
+        self.open = open
         _selected = State(initialValue: min(max(first, 0), max(groups.count - 1, 0)))
     }
 
@@ -1297,9 +1304,17 @@ struct PeopleSheet: View {
             List {
                 ForEach(groups.indices.contains(selected) ? groups[selected].people : [], id: \.self) { user in
                     let member = people(user)
-                    HStack(spacing: 16) {
-                        Avatar(name: member?.name ?? user, media: member?.avatar, size: 40)
-                        Text(member?.name ?? String(user.dropFirst().split(separator: ":").first ?? "")).foregroundStyle(model.theme.text)
+                    let shown = member?.name ?? String(user.dropFirst().split(separator: ":").first ?? "")
+                    Button {
+                        Haptics.tap()
+                        dismiss()
+                        Task { try? await Task.sleep(for: .milliseconds(450)); open(ProfileTarget(userId: user, name: shown, avatar: member?.avatar)) }
+                    } label: {
+                        HStack(spacing: 16) {
+                            Avatar(name: shown, media: member?.avatar, size: 40)
+                            Text(shown).foregroundStyle(model.theme.text)
+                        }
+                        .contentShape(Rectangle())
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("\(rows[rows.count - 1].id)-\(user)")

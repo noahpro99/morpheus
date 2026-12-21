@@ -70,6 +70,7 @@ pub enum Icon {
     NoEncryption,
     PinOff,
     Send,
+    More,
 }
 
 /// The haptic an interaction plays (Android's `Haptics`, #485).
@@ -300,6 +301,52 @@ pub fn people_sheet(seen: bool) -> Screen {
             part("people-list", None, None, vec![slot(&format!("{id}-list")), Item { action: Action::Command("open-profile".into()), ..slot(rows) }]),
         ],
     }
+}
+
+/// A person's profile card (ProfileSheet in RoomInfo.kt, #431, #808): a sheet read top down. The header (the picture, the name and the ID, each a tap that
+/// copies it), then for yourself the way to change your name and picture and to the account's settings, for anyone else More (their menu); the role and
+/// status when there are some, the mutual rooms, then Message, the friend and ignore buttons, Mod view (opened from a room) and your private note.
+/// `flags` are what only the app knows: `me`, `room` (opened from a room), `friend` (they are one), `ignored`, `note` (the note has loaded).
+pub fn profile_card(flags: &[&str]) -> Screen {
+    let has = |flag: &str| flags.contains(&flag);
+    let me = has("me");
+    let mut sections = vec![part("card-header", None, None, vec![slot("card-avatar"), item("card-name", "", None, ItemKind::Action, Action::Command("copy-name".into())), item("card-id", "", None, ItemKind::Action, Action::Command("copy-id".into()))])];
+    if me {
+        sections.push(part(
+            "card-own",
+            None,
+            None,
+            vec![
+                labelled_slot("card-own-name", "Display name"),
+                item("card-own-name-save", "Save", None, ItemKind::Action, Action::Command("save-name".into())),
+                item("card-own-picture", "Change picture", None, ItemKind::Action, Action::Command("change-picture".into())),
+                item("card-manage-account", "Manage account", None, ItemKind::Navigation, Action::Page("settings:Account".into())),
+            ],
+        ));
+    } else {
+        sections.push(part("card-more", None, None, vec![row("card-more", "More", Icon::More, ItemKind::Action, Action::Command("more".into()))]));
+    }
+    sections.push(part("card-about", None, None, vec![slot("card-role"), slot("card-status"), slot("card-mutual"), slot("card-mutual-rooms")]));
+    if !me {
+        let ignored = has("ignored");
+        sections.push(part(
+            "card-actions",
+            None,
+            None,
+            vec![
+                item("card-message", "Message", None, ItemKind::Action, Action::Command("message".into())),
+                item("card-friend", if has("friend") { "Remove friend" } else { "Add friend" }, None, ItemKind::Action, Action::Command("friend".into())),
+                item("card-ignore", if ignored { "Unignore" } else { "Ignore" }, None, ItemKind::Action, Action::Command("ignore".into())),
+            ],
+        ));
+        if has("room") {
+            sections.push(part("card-mod", None, None, vec![item("card-mod-view", "Mod view", None, ItemKind::Navigation, Action::Page("mod-view".into()))]));
+        }
+        if has("note") {
+            sections.push(part("card-note", None, None, vec![Item { supporting: Some("Only you can see this".into()), ..labelled_slot("card-note", "Note") }]));
+        }
+    }
+    Screen { id: "profile-card".into(), surface: Surface::Sheet, edge: Edge::Trailing, bottom_first: false, pull_room: false, sections }
 }
 
 /// The account switcher sheet (AccountSwitcher.kt, #628, #911): a sheet read top down, "Accounts" over the list of the accounts on this phone (a slot: each
@@ -648,7 +695,7 @@ pub fn pins() -> Screen {
 
 /// Every screen of the phone that is not Settings home or a Settings page, in each of its variants: what the translation and the drift tests walk.
 pub fn phone_screens() -> Vec<Screen> {
-    vec![composer_bar(), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins(), account_switcher(), people_sheet(false), people_sheet(true)]
+    vec![composer_bar(), lists_bar(true), lists_bar(false), room_info(true), room_info(false), search_panel(), pins(), account_switcher(), people_sheet(false), people_sheet(true), profile_card(&[]), profile_card(&["me"]), profile_card(&["room", "friend", "ignored", "note"])]
 }
 
 /// A screen by its id, for the apps: `settings` and `settings:<Page>` (the others come with their own steps).
@@ -663,6 +710,7 @@ pub fn screen(id: &str, flags: &[&str]) -> Option<Screen> {
         "composer-bar" => return Some(composer_bar()),
         "lists-bar" => return Some(lists_bar(flags.contains(&"servers"))),
         "account-switcher" => return Some(account_switcher()),
+        "profile-card" => return Some(profile_card(flags)),
         "reactions-sheet" => return Some(people_sheet(false)),
         "read-by-sheet" => return Some(people_sheet(true)),
         _ => {}
@@ -874,6 +922,7 @@ mod tests {
         ("room-notify-mentions", "drawn from the core's list, the id after the prefix"),
         ("room-notify-all", "drawn from the core's list, the id after the prefix"),
         ("update-notice", "the home's update notice waits for an update check on iPhone"),
+        ("card-mod-view", "Mod view is not on iPhone yet"),
         ("streamer-now", "Streamer mode is not on iPhone yet"),
         ("streamer-auto", "Streamer mode is not on iPhone yet"),
         ("streamer-names", "Streamer mode is not on iPhone yet"),
@@ -968,6 +1017,19 @@ mod tests {
             assert_eq!(ids(&sheet), want.iter().map(String::as_str).collect::<Vec<_>>());
             assert_eq!(screen(id, &[]).map(|s| s.id), Some(sheet.id));
         }
+    }
+
+    #[test]
+    fn the_profile_card_is_a_sheet_that_differs_for_yourself_and_follows_the_flags() {
+        let other = profile_card(&[]);
+        assert_eq!((other.id.as_str(), other.surface, other.bottom_first), ("profile-card", Surface::Sheet, false));
+        assert_eq!(ids(&other), ["card-avatar", "card-name", "card-id", "card-more", "card-role", "card-status", "card-mutual", "card-mutual-rooms", "card-message", "card-friend", "card-ignore"]);
+        let all = profile_card(&["room", "friend", "ignored", "note"]);
+        let labels: Vec<&str> = all.sections.iter().flat_map(|s| &s.items).map(|i| i.label.as_str()).collect();
+        assert!(labels.contains(&"Remove friend") && labels.contains(&"Unignore") && labels.contains(&"Mod view") && labels.contains(&"Note"));
+        assert!(ids(&other).iter().all(|id| !id.starts_with("card-own")));
+        let me = profile_card(&["me", "room", "note"]);
+        assert_eq!(ids(&me), ["card-avatar", "card-name", "card-id", "card-own-name", "card-own-name-save", "card-own-picture", "card-manage-account", "card-role", "card-status", "card-mutual", "card-mutual-rooms"]);
     }
 
     #[test]

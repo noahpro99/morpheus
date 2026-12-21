@@ -36,7 +36,7 @@ enum CoreIcons {
         .forward: "square.and.arrow.up", .login: "qrcode.viewfinder", .manageAccounts: "person.crop.circle.badge.checkmark", .image: "photo",
         .delete: "trash", .edit: "pencil", .mood: "face.smiling", .video: "video", .videoOff: "video.slash", .micOff: "mic.slash", .key: "key",
         .verified: "checkmark.shield", .devices: "laptopcomputer.and.iphone",
-        .folder: "folder", .noEncryption: "lock.open", .pinOff: "pin.slash", .send: "arrow.up",
+        .folder: "folder", .noEncryption: "lock.open", .pinOff: "pin.slash", .send: "arrow.up", .more: "ellipsis",
     ]
 
     /// The core's semantic icon as an SF Symbol.
@@ -91,5 +91,13 @@ struct CoreRow: View {
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier(item.id)
+    }
+}
+
+extension ScreenDef {
+    /// An item anywhere on the screen by its id (a sheet whose sections are few and whose ids are unique).
+    func row(_ id: String) -> ScreenItem {
+        guard let found = sections.lazy.flatMap(\.items).first(where: { $0.id == id }) else { fatalError("no item \(id) on \(self.id)") }
+        return found
     }
 }

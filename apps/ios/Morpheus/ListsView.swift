@@ -13,6 +13,7 @@ struct ListsView: View {
     @State private var selectedServer: String?
     @State private var menuTarget: CallTarget?
     @State private var serverMenu: CallTarget?
+    @State private var profileOf: ProfileTarget?
     @State private var accounts = false
     @State private var palette = false
     @State private var touches = 0
@@ -47,6 +48,10 @@ struct ListsView: View {
             MenuSheet(title: target.name) { try await model.morpheus.roomMenuRows(roomId: target.id) }
         }
         .environment(\.showRoomMenu) { menuTarget = $0 }
+        .environment(\.showProfile) { profileOf = $0 }
+        .sheet(item: $profileOf) { person in
+            ProfileCardSheet(target: person, roomId: nil, openRoom: { id, name in model.nav.push(.room(id: id, name: name)) })
+        }
         .sheet(item: $serverMenu) { target in
             MenuSheet(title: target.name) { try await model.morpheus.serverMenuRows(spaceId: target.id) }
         }
@@ -392,6 +397,10 @@ private struct OpenRouteKey: EnvironmentKey {
     static let defaultValue: (Route) -> Void = { _ in }
 }
 
+private struct ProfileKey: EnvironmentKey {
+    static let defaultValue: (ProfileTarget) -> Void = { _ in }
+}
+
 private struct RoomMenuKey: EnvironmentKey {
     static let defaultValue: (CallTarget) -> Void = { _ in }
 }
@@ -400,6 +409,10 @@ extension EnvironmentValues {
     var openRoute: (Route) -> Void {
         get { self[OpenRouteKey.self] }
         set { self[OpenRouteKey.self] = newValue }
+    }
+    var showProfile: (ProfileTarget) -> Void {
+        get { self[ProfileKey.self] }
+        set { self[ProfileKey.self] = newValue }
     }
     var showRoomMenu: (CallTarget) -> Void {
         get { self[RoomMenuKey.self] }
@@ -415,6 +428,7 @@ struct RoomRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.startCall) private var startCall
     @Environment(\.showRoomMenu) private var showRoomMenu
+    @Environment(\.showProfile) private var showProfile
     @Environment(\.openRoute) private var openRoute
     let room: RoomItem
     @State private var warmed = false
@@ -444,14 +458,13 @@ struct RoomRow: View {
                         .padding(.vertical, 2)
                 }
             }
-            // The picture of a DM is an element of its own (Android's `dm-avatar-<name>`; VoiceOver reaches it). It opens the chat as the row does: a person's
-            // profile from the list (#992) needs a card for a user, which the chat's card (made from a message) is not.
+            // The picture of a DM is an element of its own (Android's `dm-avatar-<name>`; VoiceOver reaches it). It opens the person's profile card (#992).
             .overlay(alignment: .leading) {
                 if room.isDm {
                     Button {
                         guard !model.nav.swiping else { return }
                         Haptics.tap()
-                        openRoute(.room(id: room.id, name: room.name))
+                        if let user = room.dmUser { showProfile(ProfileTarget(userId: user, name: room.name, avatar: room.avatar)) } else { openRoute(.room(id: room.id, name: room.name)) }
                     } label: {
                         Color.clear.frame(width: 40, height: 40).contentShape(Circle()).accessibilityHidden(true)
                     }

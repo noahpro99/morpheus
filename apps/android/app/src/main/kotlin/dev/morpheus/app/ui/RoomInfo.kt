@@ -219,6 +219,7 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
     }
     val card = loaded
     var friend by remember(request, card?.isFriend) { mutableStateOf(card?.isFriend ?: false) }
+    val ignored by People.ignored.collectAsState()
     val scope = rememberCoroutineScope()
     // A note only I can see: loaded, then kept a moment after the last key (and when the card goes away).
     var note by remember(userId) { mutableStateOf("") }
@@ -226,6 +227,14 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
     val latestNote by androidx.compose.runtime.rememberUpdatedState(note)
     val latestKept by androidx.compose.runtime.rememberUpdatedState(kept)
     val mine = card?.isMe == true
+    // The card's structure is the core's (#963): its sections, ids, words and icons for what is known now (yourself or another, from a room, a friend, ignored, the note).
+    val def = rememberScreen(
+        "profile-card",
+        *listOfNotNull(
+            "me".takeIf { mine }, "room".takeIf { request.roomId != null }, "friend".takeIf { friend },
+            "ignored".takeIf { card != null && card.userId in ignored }, "note".takeIf { kept != null },
+        ).toTypedArray(),
+    )
     // A tap on the name or the id copies it (#810).
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     fun copy(text: String) { clipboard.setText(androidx.compose.ui.text.AnnotatedString(text)); Toasts.say(t("Copied"), "profile-copied") }
@@ -247,7 +256,7 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
     LaunchedEffect(page) { if (page != null) onClose() }
     ModalBottomSheet(
         onDismissRequest = onClose,
-        modifier = Modifier.testTag("profile-card"),
+        modifier = Modifier.testTag(def.id),
         sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
@@ -256,12 +265,12 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(card?.avatar ?: request.avatar, card?.name ?: request.name, 56.dp)
+                Avatar(card?.avatar ?: request.avatar, card?.name ?: request.name, 56.dp, Modifier.testTag(def.card("card-avatar").id))
                 Column {
-                    Surface(onClick = { copy(card?.name ?: request.name) }, modifier = Modifier.testTag("card-name"), color = Color.Transparent) {
+                    Surface(onClick = { copy(card?.name ?: request.name) }, modifier = Modifier.testTag(def.card("card-name").id), color = Color.Transparent) {
                         Text(dev.morpheus.app.Streamer.name(card?.name ?: request.name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
-                    Surface(onClick = { copy(userId) }, modifier = Modifier.testTag("card-id"), color = Color.Transparent) {
+                    Surface(onClick = { copy(userId) }, modifier = Modifier.testTag(def.card("card-id").id), color = Color.Transparent) {
                         Text(dev.morpheus.app.Streamer.id(userId), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
@@ -278,12 +287,12 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
                     }
                 }
             } else {
-                if (card.isMe) OwnProfileEdit(app, card, request, onClose) { loaded = it }
-                if (!card.isMe) IconAction(dev.morpheus.app.R.drawable.ic_ms_more_horiz, t("More"), "card-more", { app.openSheet(card.name) { app.morpheus.profileMoreRows(card.userId) } }, Modifier.align(Alignment.End))
-                card.role?.let { Text(it, Modifier.testTag("card-role"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
-                card.status?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
-                Text(card.mutualHeading, Modifier.testTag("card-mutual"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                Text(card.mutualRooms.joinToString(", "), maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                if (card.isMe) OwnProfileEdit(app, def, card, request, onClose) { loaded = it }
+                if (!card.isMe) IconAction(requireNotNull(iconRes(def.card("card-more").icon)), def.card("card-more").label, def.card("card-more").id, { app.openSheet(card.name) { app.morpheus.profileMoreRows(card.userId) } }, Modifier.align(Alignment.End))
+                card.role?.let { Text(it, Modifier.testTag(def.card("card-role").id), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
+                card.status?.let { Text(it, Modifier.testTag(def.card("card-status").id), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge) }
+                Text(card.mutualHeading, Modifier.testTag(def.card("card-mutual").id), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                Text(card.mutualRooms.joinToString(", "), Modifier.testTag(def.card("card-mutual-rooms").id), maxLines = 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                 if (!card.isMe) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({
@@ -296,7 +305,7 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
                                     problem = e.sentence()
                                 }
                             }
-                        }, Modifier.testTag("card-message")) { Text(t("Message")) }
+                        }, Modifier.testTag(def.card("card-message").id)) { Text(def.card("card-message").label) }
                         TextButton({
                             scope.launch {
                                 try {
@@ -306,20 +315,19 @@ internal fun ProfileSheet(app: AppModel, request: dev.morpheus.app.ProfileReques
                                     problem = e.sentence()
                                 }
                             }
-                        }, Modifier.testTag("card-friend")) { Text(if (friend) "Remove friend" else "Add friend") }
-                        val ignored by People.ignored.collectAsState()
-                        TextButton({ app.setIgnored(card.userId, card.userId !in ignored) }, Modifier.testTag("card-ignore")) {
-                            Text(if (card.userId in ignored) t("Unignore") else t("Ignore"))
+                        }, Modifier.testTag(def.card("card-friend").id)) { Text(def.card("card-friend").label) }
+                        TextButton({ app.setIgnored(card.userId, card.userId !in ignored) }, Modifier.testTag(def.card("card-ignore").id)) {
+                            Text(def.card("card-ignore").label)
                         }
                     }
                 }
                 if (!card.isMe && request.roomId != null) {
-                    TextButton({ app.openPage(dev.morpheus.app.PageRequest("mod-view", card.userId)) }, Modifier.testTag("card-mod-view")) { Text(t("Mod view")) }
+                    TextButton({ app.openPage(dev.morpheus.app.PageRequest("mod-view", card.userId)) }, Modifier.testTag(def.card("card-mod-view").id)) { Text(def.card("card-mod-view").label) }
                 }
                 if (!card.isMe && kept != null) {
                     androidx.compose.material3.OutlinedTextField(
-                        note, { note = it }, Modifier.fillMaxWidth().testTag("card-note"),
-                        label = { Text(t("Note")) }, placeholder = { Text(t("Only you can see this")) },
+                        note, { note = it }, Modifier.fillMaxWidth().testTag(def.card("card-note").id),
+                        label = { Text(def.card("card-note").label) }, placeholder = { Text(def.card("card-note").supporting.orEmpty()) },
                     )
                 }
             }
@@ -336,7 +344,7 @@ fun Skeleton(modifier: Modifier = Modifier, shape: androidx.compose.ui.graphics.
 
 /** My own profile, opened in full (#808): the name to change in place, the picture to change, and the way to the account's settings. Others' profiles have none of it. */
 @Composable
-private fun OwnProfileEdit(app: AppModel, card: ProfileCard, request: dev.morpheus.app.ProfileRequest, onClose: () -> Unit, reloaded: (ProfileCard) -> Unit) {
+private fun OwnProfileEdit(app: AppModel, def: uniffi.morpheus_ffi.ScreenDef, card: ProfileCard, request: dev.morpheus.app.ProfileRequest, onClose: () -> Unit, reloaded: (ProfileCard) -> Unit) {
     val scope = rememberCoroutineScope()
     var name by remember(card.userId) { mutableStateOf(card.name) }
     var busy by remember { mutableStateOf(false) }
@@ -357,12 +365,12 @@ private fun OwnProfileEdit(app: AppModel, card: ProfileCard, request: dev.morphe
     // One Column (the card's own 8 dp spacing), so the function emits from one source (compose-rules).
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.OutlinedTextField(name, { name = it }, Modifier.weight(1f).testTag("card-own-name"), singleLine = true, label = { Text(t("Display name")) })
-            Button({ run(t("Saved.")) { app.morpheus.setOwnName(name) } }, Modifier.testTag("card-own-name-save"), enabled = !busy && name.isNotBlank() && name != card.name) { Text(t("Save")) }
+            androidx.compose.material3.OutlinedTextField(name, { name = it }, Modifier.weight(1f).testTag(def.card("card-own-name").id), singleLine = true, label = { Text(def.card("card-own-name").label) })
+            Button({ run(t("Saved.")) { app.morpheus.setOwnName(name) } }, Modifier.testTag(def.card("card-own-name-save").id), enabled = !busy && name.isNotBlank() && name != card.name) { Text(def.card("card-own-name-save").label) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.OutlinedButton({ picker.pick() }, Modifier.testTag("card-own-picture")) { Text(t("Change picture")) }
-            androidx.compose.material3.OutlinedButton({ onClose(); app.closeRoom(); app.openSettings(); app.openSettingsPage("Account") }, Modifier.testTag("card-manage-account")) { Text(t("Manage account")) }
+            androidx.compose.material3.OutlinedButton({ picker.pick() }, Modifier.testTag(def.card("card-own-picture").id)) { Text(def.card("card-own-picture").label) }
+            androidx.compose.material3.OutlinedButton({ onClose(); app.closeRoom(); app.openSettings(); app.openSettingsPage("Account") }, Modifier.testTag(def.card("card-manage-account").id)) { Text(def.card("card-manage-account").label) }
         }
         picker.Show()
     }
@@ -373,3 +381,6 @@ private fun roleWord(role: String): String = when (role) {
     "Moderator" -> t("Mod")
     else -> t(role)
 }
+
+/** An item of the profile card's definition by its id (also its test tag). */
+private fun uniffi.morpheus_ffi.ScreenDef.card(id: String): uniffi.morpheus_ffi.ScreenItem = sections.flatMap { it.items }.first { it.id == id }
