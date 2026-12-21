@@ -34,6 +34,11 @@ final class AppModel {
     var scopeKey = "rooms"
     /// The room that was open when the app last ended (#1010): reopened once, when the lists are known, and only if the person has not already gone somewhere.
     @ObservationIgnored var pendingRoom: String?
+    /// The messages that mentioned me since the app started, newest last (the Inbox's Mentions, #448), watched from sign-in as Android's `rawMentions` is,
+    /// so a mention that came before the Inbox was opened is there.
+    var rawMentions: [MentionItem] = []
+    private var seenMentions: Set<String> = []
+    private var mentionTask: TaskHandle?
     /// Signing in another account beside this one (the sign-in screen over the lists).
     var addingAccount = false
     let defaultHomeserver: String
@@ -109,6 +114,10 @@ final class AppModel {
         sidebarTask?.cancel()
         try? await morpheus.logout()
         morpheus.forgetKeptUi()
+        mentionTask?.cancel()
+        mentionTask = nil
+        rawMentions = []
+        seenMentions = []
         scopeKey = "rooms"
         pendingRoom = nil
         sidebar = nil
@@ -131,6 +140,9 @@ final class AppModel {
                 self?.latest.push(sidebar) { self?.sidebar = $0; self?.restorePendingRoom() }
             }
             sidebarTask = try? await morpheus.watchSidebar(listener: bridge)
+            let mentions = MentionBridge { [weak self] items in Task { @MainActor in self?.rawMentions = items } }
+            mentionTask?.cancel()
+            mentionTask = try? morpheus.watchMentions(listener: mentions)
         }
     }
 
@@ -343,5 +355,19 @@ extension AppModel {
               let room = sidebar.scopes.flatMap({ $0.sections.flatMap(\.rooms) }).first(where: { $0.id == id }),
               !morpheus.lockState(roomId: id).locked else { return }
         nav.pushInPlace(.room(id: id, name: room.name))
+    }
+}
+
+extension AppModel {
+    /// The mentions not opened yet, leaving out chats locked with a password (Android's `mentions`).
+    var mentions: [MentionItem] {
+        rawMentions.filter { !seenMentions.contains($0.eventId) && !morpheus.lockState(roomId: $0.roomId).locked }
+    }
+
+    /// Opens the chat a mention is in; the mention is read, and the Inbox closes (Android's `openMention`).
+    func openMention(_ item: MentionItem) {
+        seenMentions.insert(item.eventId)
+        if case .inbox? = nav.stack.last { nav.pop() }
+        nav.push(.room(id: item.roomId, name: item.roomName))
     }
 }

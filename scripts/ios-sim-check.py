@@ -332,6 +332,57 @@ def check_restoreroom():
     expect(find("composer") is None and find("list-search") is not None, "a chat that was closed is not reopened")
 
 
+def hs_call(method, path, token=None, body=None):
+    import urllib.request
+    req = urllib.request.Request("http://localhost:8008/_matrix/client/v3/" + path, method=method, data=json.dumps(body).encode() if body is not None else None)
+    req.add_header("Content-Type", "application/json")
+    if token:
+        req.add_header("Authorization", "Bearer " + token)
+    return json.load(urllib.request.urlopen(req, timeout=20))
+
+
+def hs_login(user):
+    return hs_call("POST", "login", body={"type": "m.login.password", "identifier": {"type": "m.id.user", "user": user}, "password": user + "-password"})["access_token"]
+
+
+def check_inbox():
+    """#999 (android_inbox): carol mentions alice; the Inbox lists one row per mention message, `inbox-mention-N`, whose words have the sender and the
+    message; Mark read is at the bottom left; opening the row opens its chat, and read it leaves the list."""
+    sign_in()
+    stamp = str(int(time.time()))
+    carol = hs_login("carol")
+    room = hs_call("POST", "createRoom", carol, {"name": "mentions " + stamp, "preset": "public_chat"})["room_id"]
+    alice = hs_login("alice")
+    hs_call("POST", "join/" + room.replace("!", "%21"), alice, {})
+    time.sleep(3)
+    text = "hello alice, ping " + stamp
+    hs_call("PUT", f"rooms/{room.replace('!', '%21')}/send/m.room.message/m{stamp}", carol, {"msgtype": "m.text", "body": text, "m.mentions": {"user_ids": ["@alice:localhost"]}})
+    time.sleep(4)
+    show_servers()
+    tap("bell")
+    wait("mark-read", 30)
+    time.sleep(1.5)
+    els = tree()
+    for e in els:
+        print(fmt(e), "|", e.get("label"))
+    row = next((e for e in els if e["id"] == "inbox-mention-0" and text in (e.get("label") or "")), None)
+    expect(row is not None, "the mention is listed as inbox-mention-0 with its message")
+    if row:
+        expect("carol" in row["label"], f"it says who: {row['label']}")
+        mark = next(e for e in els if e["id"] == "mark-read")
+        expect(mark["frame"][1] > H * 0.75 and mark["frame"][0] + mark["frame"][2] / 2 < W / 2, "Mark read is at the bottom, on the left")
+        expect(row["frame"][1] + row["frame"][3] / 2 > H * 0.5, "the newest row is in the lower half, built up from the bottom")
+        sb("tap", DEV, "id:inbox-mention-0")
+        wait("composer", 30)
+        swipe_pt(10, 450, 390, 450, 300)
+        wait("bell", 20)
+        time.sleep(1)
+        tap("bell")
+        wait("mark-read", 30)
+        time.sleep(1)
+        expect(not any(e["id"].startswith("inbox-mention-") and text in (e.get("label") or "") for e in tree()), "a read mention is gone")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -432,6 +483,8 @@ def main():
         check_dms()
     elif name == "latest":
         check_latest()
+    elif name == "inbox":
+        check_inbox()
     elif name == "restoreroom":
         check_restoreroom()
     elif name == "restore":

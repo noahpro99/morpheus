@@ -11,8 +11,7 @@ final class MentionBridge: MentionListener, @unchecked Sendable {
 /// still coming it is rows' worth of grey in the rows' places.
 struct InboxPage: View {
     @Environment(AppModel.self) private var model
-    @State private var mentions: [MentionItem] = []
-    @State private var watch: TaskHandle?
+    private var mentions: [MentionItem] { model.mentions }
 
     private var rooms: [RoomItem] {
         var seen = Set<String>()
@@ -37,7 +36,7 @@ struct InboxPage: View {
                     // Top to bottom: the rooms with news, then mentions, then the invitations lowest (Android's list is bottom-first).
                     if !rooms.isEmpty { group("Unread") { ForEach(Array(rooms.reversed()), id: \.id) { room in InboxRoomRow(room: room) } } }
                     if !mentions.isEmpty {
-                        group("Mentions") { ForEach(Array(mentions.reversed()), id: \.eventId) { mention in mentionRow(mention) } }
+                        group("Mentions") { ForEach(Array(mentions.enumerated().reversed()), id: \.element.eventId) { index, mention in mentionRow(mention, index: index) } }
                     }
                     if !model.invites.isEmpty { group("Invitations") { InviteRows(direct: true); InviteRows(direct: false) } }
                 } empty: { "" }
@@ -51,11 +50,8 @@ struct InboxPage: View {
                 }
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("inbox")
-        .task {
-            let bridge = MentionBridge { items in Task { @MainActor in mentions = items } }
-            watch = try? model.morpheus.watchMentions(listener: bridge)
-        }
     }
 
     @ViewBuilder
@@ -65,8 +61,8 @@ struct InboxPage: View {
         content()
     }
 
-    private func mentionRow(_ mention: MentionItem) -> some View {
-        Button { Haptics.tap(); model.nav.push(.room(id: mention.roomId, name: mention.roomName)) } label: {
+    private func mentionRow(_ mention: MentionItem, index: Int) -> some View {
+        Button { Haptics.tap(); model.openMention(mention) } label: {
             HStack(spacing: 12) {
                 Avatar(name: mention.sender, media: nil, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
@@ -80,6 +76,8 @@ struct InboxPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("inbox-mention-\(index)")
     }
 }
 
