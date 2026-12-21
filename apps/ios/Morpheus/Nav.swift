@@ -242,7 +242,13 @@ struct AppShell: View {
         .background(model.theme.surface)
         .environment(\.openRoute) { model.nav.push($0) }
         .environment(\.startCall) { model.nav.calling = $0 }
-        .onChange(of: model.nav.stack) { _, now in if case let .room(id, _)? = now.last { model.noteOpened(room: id) } }
+        .onChange(of: model.nav.stack) { _, now in
+            if case let .room(id, _)? = now.last { model.noteOpened(room: id) }
+            // What a restart comes back to: the chat that is open, none when the lists are in front.
+            var open: String?
+            for case let .room(id, _) in now { open = id }
+            model.keepOpenRoom(open)
+        }
         .fullScreenCover(item: Bindable(model.nav).calling) { CallView(roomId: $0.id, title: $0.name) }
     }
 

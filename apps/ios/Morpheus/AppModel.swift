@@ -29,6 +29,11 @@ final class AppModel {
     var lastChats = UserDefaults.standard.string(forKey: "last-chats") ?? "" {
         didSet { UserDefaults.standard.set(lastChats, forKey: "last-chats") }
     }
+    /// The rail entry the channel list shows (Android's `scopeKey`): kept by the core (`kept_ui`) and read before the first frame, so what a person taps
+    /// is never undone by a restore that comes later (#1006).
+    var scopeKey = "rooms"
+    /// The room that was open when the app last ended (#1010): reopened once, when the lists are known, and only if the person has not already gone somewhere.
+    @ObservationIgnored var pendingRoom: String?
     /// Signing in another account beside this one (the sign-in screen over the lists).
     var addingAccount = false
     let defaultHomeserver: String
@@ -69,6 +74,9 @@ final class AppModel {
         started = true
         morpheus = await Task.detached(priority: .userInitiated) { Self.makeCore() }.value
         applyTheme()
+        let kept = morpheus.keptUi()
+        scopeKey = kept.scope ?? "rooms"
+        pendingRoom = kept.room
         if CommandLine.arguments.contains("-reset") {
             phase = .signedOut
             return
@@ -100,6 +108,9 @@ final class AppModel {
     func signOut() async {
         sidebarTask?.cancel()
         try? await morpheus.logout()
+        morpheus.forgetKeptUi()
+        scopeKey = "rooms"
+        pendingRoom = nil
         sidebar = nil
         phase = .signedOut
     }
@@ -117,7 +128,7 @@ final class AppModel {
         phase = .signedIn
         Task {
             let bridge = SidebarBridge { [weak self] sidebar in
-                self?.latest.push(sidebar) { self?.sidebar = $0 }
+                self?.latest.push(sidebar) { self?.sidebar = $0; self?.restorePendingRoom() }
             }
             sidebarTask = try? await morpheus.watchSidebar(listener: bridge)
         }
@@ -307,5 +318,30 @@ extension AppModel {
         guard !morpheus.lockState(roomId: id).locked else { return }
         let kept = roomModel(id)
         Task { await kept.open(morpheus, roomId: id) }
+    }
+}
+
+extension AppModel {
+    /// The person chose a server: it is the one the list shows, and the one a restart shows.
+    func selectScope(_ key: String) {
+        scopeKey = key
+        morpheus.keepUi(field: .scope, value: key)
+    }
+
+    /// A room that is open (or none) is what a restart comes back to.
+    func keepOpenRoom(_ id: String?) {
+        pendingRoom = nil
+        morpheus.keepUi(field: .room, value: id)
+    }
+
+    /// The chat that was open when the app ended comes back (Android's `openRoomWhenKnown`): once, from the first lists, in place with no slide,
+    /// never over a page the person already opened and never a locked room.
+    func restorePendingRoom() {
+        guard let id = pendingRoom, let sidebar else { return }
+        pendingRoom = nil
+        guard nav.stack.isEmpty,
+              let room = sidebar.scopes.flatMap({ $0.sections.flatMap(\.rooms) }).first(where: { $0.id == id }),
+              !morpheus.lockState(roomId: id).locked else { return }
+        nav.pushInPlace(.room(id: id, name: room.name))
     }
 }

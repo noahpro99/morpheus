@@ -68,3 +68,46 @@ impl Morpheus {
         })
     }
 }
+
+/// Where the app was left (the server list, the tab and the open room), kept in the data folder (#1006, #1010).
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct KeptUi {
+    pub scope: Option<String>,
+    pub tab: Option<String>,
+    pub room: Option<String>,
+}
+
+/// One kept field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum KeptUiField {
+    Scope,
+    Tab,
+    Room,
+}
+
+#[uniffi::export]
+impl Morpheus {
+    /// The place the app was left in, read at once (a small file), before the first frame.
+    pub fn kept_ui(&self) -> KeptUi {
+        let kept = morpheus_view_model::kept_ui::load(&self.dir);
+        KeptUi {
+            scope: kept.scope,
+            tab: kept.tab,
+            room: kept.room,
+        }
+    }
+
+    /// Keeps one field (none forgets it).
+    pub fn keep_ui(&self, field: KeptUiField, value: Option<String>) {
+        let _ = morpheus_view_model::kept_ui::update(&self.dir, |kept| match field {
+            KeptUiField::Scope => kept.scope = value,
+            KeptUiField::Tab => kept.tab = value,
+            KeptUiField::Room => kept.room = value,
+        });
+    }
+
+    /// Forgets the place (sign-out).
+    pub fn forget_kept_ui(&self) {
+        let _ = morpheus_view_model::kept_ui::clear(&self.dir);
+    }
+}

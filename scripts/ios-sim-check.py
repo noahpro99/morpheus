@@ -283,6 +283,55 @@ def check_roomopen():
     expect(not stray, "no scroll-to-latest arrow while there are no rows")
 
 
+def relaunch():
+    subprocess.run([os.path.join(os.path.dirname(os.path.abspath(__file__)), "ios-sim.sh"), "relaunch"], capture_output=True)
+
+
+def selected_server():
+    return next((e["id"] for e in tree() if e["id"].startswith("server-") and e["id"] != "server-button" and e.get("selected")), None)
+
+
+def check_restore():
+    """#1006: the server the person taps right after the lists show stays: nothing restored a moment later undoes it. Then the last server
+    chosen is the one a restart shows (kept, applied before the first frame)."""
+    sign_in()
+    show_servers()
+    tap("server-Projects")
+    time.sleep(1.5)
+    relaunch()
+    wait("server-Rooms", 60)
+    sb("tap", DEV, "id:server-Rooms")
+    seen = []
+    end = time.time() + 5
+    while time.time() < end:
+        seen.append(selected_server())
+        time.sleep(0.5)
+    print("selected after the tap:", seen)
+    expect(all(s == "server-Rooms" for s in seen), "Rooms stays selected for 5 s after the tap")
+    relaunch()
+    wait("server-Rooms", 60)
+    first = selected_server()
+    expect(first == "server-Rooms", f"a restart shows the last server chosen (Rooms), from the first frame ({first})")
+
+
+def check_restoreroom():
+    """#1010: after the app is ended and started again the chat that was open is in front (the composer is there), as on Android; and a chat
+    closed before the restart is not reopened."""
+    open_general()
+    relaunch()
+    end, back = time.time() + 40, False
+    while time.time() < end and not back:
+        back = find("composer") is not None
+        time.sleep(1)
+    expect(back, "the open chat is back after a restart (composer on screen)")
+    sb("swipe", DEV, "--coords", *[str(int(v * PX)) for v in (10, 450, 390, 450)], "--ms", "300")
+    wait("list-search", 20)
+    time.sleep(1.5)
+    relaunch()
+    time.sleep(12)
+    expect(find("composer") is None and find("list-search") is not None, "a chat that was closed is not reopened")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -383,6 +432,10 @@ def main():
         check_dms()
     elif name == "latest":
         check_latest()
+    elif name == "restoreroom":
+        check_restoreroom()
+    elif name == "restore":
+        check_restore()
     elif name == "roomopen":
         check_roomopen()
     elif name == "chat":

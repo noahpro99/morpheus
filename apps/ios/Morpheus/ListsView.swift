@@ -10,7 +10,6 @@ struct ListsView: View {
     @State private var place: CGFloat = 1
     @State private var totals = SwipeTotals()
     @State private var dragStart: CGFloat?
-    @State private var selectedServer: String?
     @State private var menuTarget: CallTarget?
     @State private var serverMenu: CallTarget?
     @State private var profileOf: ProfileTarget?
@@ -223,7 +222,7 @@ struct ListsView: View {
     }
 
     private var currentServer: ScopeItem? {
-        model.railScopes.first { $0.key == selectedServer } ?? model.railScopes.first { $0.kind == .server } ?? model.railScopes.first
+        model.railScopes.first { $0.key == model.scopeKey } ?? model.railScopes.first { $0.kind == .server } ?? model.railScopes.first
     }
 
     private var dmList: some View {
@@ -243,7 +242,7 @@ struct ListsView: View {
     private var serversPage: some View {
         HStack(spacing: 0) {
             ChannelsPane(scope: currentServer, highlighted: currentServer.flatMap { lastChatInServer(kept: model.lastChats, server: $0.key) })
-            Rail(selected: currentServer?.key, select: { selectedServer = $0 }, menu: { serverMenu = CallTarget(id: String($0.key.dropFirst("space:".count)), name: $0.title) })
+            Rail(selected: currentServer?.key, select: { model.selectScope($0) }, menu: { serverMenu = CallTarget(id: String($0.key.dropFirst("space:".count)), name: $0.title) })
         }
         .accessibilityHidden(place < 0.5)
     }
@@ -254,7 +253,7 @@ struct ListsView: View {
         if hit.kind == .action { command(hit.id); return }
         switch hit.kind {
         case .server:
-            if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { selectedServer = scope.key; withAnimation(Motion.settle) { place = 1 } }
+            if let scope = model.railScopes.first(where: { $0.key == "space:\(hit.id)" }) { model.selectScope(scope.key); withAnimation(Motion.settle) { place = 1 } }
         case .channel, .dm: model.nav.push(.room(id: hit.id, name: hit.label))
         case .setting:
             model.nav.push(.settings)
