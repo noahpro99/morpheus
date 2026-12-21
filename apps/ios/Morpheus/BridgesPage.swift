@@ -8,6 +8,9 @@ struct BridgesPage: View {
     @State private var bots: [BridgeBot]?
     @State private var note: String?
     @State private var botOpen = false
+    @State private var store = BridgeStore()
+    /// The bot whose question is being answered: its sheet belongs to the page, so a row redrawn by a new snapshot never closes it.
+    @State private var answering: BridgeBot?
 
     var body: some View {
         NativeBottomList {
@@ -23,7 +26,7 @@ struct BridgesPage: View {
                     Text("Looking for bridges…").font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridges-looking")
                 }
             }
-            ForEach(bots ?? [], id: \.bot) { bot in BridgeCard(bot: bot) }
+            ForEach(bots ?? [], id: \.bot) { bot in BridgeCard(bot: bot, store: store) { answering = bot } }
             NativeSection("Another bridge bot") {
                 Text("Bridges are run by your server's administrator. If the bot of yours has another name, type it here.")
                     .font(.footnote).foregroundStyle(model.theme.muted)
@@ -32,8 +35,13 @@ struct BridgesPage: View {
                 if let note { Text(note).font(.footnote).foregroundStyle(model.theme.danger).accessibilityIdentifier("bridges-note") }
             }
         }
-        .accessibilityIdentifier("bridges-screen")
+        .accessibilityElement(children: .contain)
         .task { await find() }
+        .onDisappear { store.stopAll() }
+        .sheet(item: $answering) { bot in
+            TextEntrySheet(title: "Type your answer", prompt: "Type your answer", confirm: "Send",
+                           fieldId: "bridge-answer-\(local(bot.bot))", confirmId: "bridge-send-\(local(bot.bot))") { typed in store.handle(bot.bot)?.answer(typed: typed) }
+        }
         .sheet(isPresented: $botOpen) {
             TextEntrySheet(title: "Another bridge bot", prompt: "Bot name, e.g. discordbot or @bot:example.org", confirm: "Add",
                            fieldId: "bridge-bot-input", confirmId: "bridge-bot-add") { name in
@@ -43,7 +51,33 @@ struct BridgesPage: View {
     }
 
     private func find() async {
-        do { bots = try await model.morpheus.bridgeBots() } catch { note = AppModel.sentence(error); bots = bots ?? [] }
+        do {
+            let found = try await model.morpheus.bridgeBots()
+            for bot in found { store.open(bot.bot, model.morpheus) }
+            bots = found
+        } catch { note = AppModel.sentence(error); bots = bots ?? [] }
+    }
+}
+
+/// The conversations with the bots live as long as the page, not as long as a row is on screen (a list drops the rows it scrolls past, and a dropped row
+/// must not end a login in progress).
+@Observable
+@MainActor
+final class BridgeStore {
+    var snapshots: [String: BridgeSnapshot] = [:]
+    private var handles: [String: BridgeHandle] = [:]
+
+    func open(_ bot: String, _ morpheus: Morpheus) {
+        guard handles[bot] == nil else { return }
+        let bridge = BridgeBridge { [weak self] snap in Task { @MainActor in self?.snapshots[bot] = snap } }
+        handles[bot] = try? morpheus.openBridge(bot: bot, listener: bridge)
+    }
+
+    func handle(_ bot: String) -> BridgeHandle? { handles[bot] }
+
+    func stopAll() {
+        for handle in handles.values { handle.stop() }
+        handles = [:]
     }
 }
 
@@ -80,14 +114,16 @@ struct TextEntrySheet: View {
 }
 
 /// The localpart of a bot's ID, for ids (`@discordbot:server` -> `discordbot`).
-private func local(_ bot: String) -> String { String(bot.drop { $0 == "@" }.prefix { $0 != ":" }) }
+func local(_ bot: String) -> String { String(bot.drop { $0 == "@" }.prefix { $0 != ":" }) }
 
 private struct BridgeCard: View {
     @Environment(AppModel.self) private var model
     let bot: BridgeBot
-    @State private var snapshot = BridgeSnapshot(phase: .unknown, label: "Not connected", detail: nil, qr: nil)
-    @State private var handle: BridgeHandle?
-    @State private var answering = false
+    let store: BridgeStore
+    let answer: () -> Void
+
+    private var snapshot: BridgeSnapshot { store.snapshots[bot.bot] ?? BridgeSnapshot(phase: .unknown, label: "Not connected", detail: nil, qr: nil) }
+    private var handle: BridgeHandle? { store.handle(bot.bot) }
 
     private var id: String { local(bot.bot) }
     private var connecting: Bool { [.starting, .qr, .prompt].contains(snapshot.phase) }
@@ -101,11 +137,10 @@ private struct BridgeCard: View {
             HStack(spacing: 12) {
                 Image(systemName: "link").frame(width: 24).foregroundStyle(model.theme.accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(bot.name).accessibilityIdentifier("bridge-name-\(id)")
+                    Text(bot.name).accessibilityIdentifier("bridge-row-\(id)")
                     Text(status).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridge-status-\(id)")
                 }
             }
-            .accessibilityIdentifier("bridge-row-\(id)")
             Text(bot.bot).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridge-bot-\(id)")
             if connecting { Text(bot.steps).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridge-steps-\(id)") }
             if snapshot.phase == .qr, let data = snapshot.qr, let picture = UIImage(data: data) {
@@ -114,7 +149,7 @@ private struct BridgeCard: View {
             }
             if snapshot.phase == .prompt {
                 Text(snapshot.detail ?? "").accessibilityIdentifier("bridge-question-\(id)")
-                Button { answering = true } label: { Label("Type your answer", systemImage: "paperplane") }
+                Button { answer() } label: { Label("Type your answer", systemImage: "paperplane") }
                     .accessibilityIdentifier("bridge-answer-row-\(id)")
             }
             if [.error, .needsLogin].contains(snapshot.phase), let detail = snapshot.detail {
@@ -133,15 +168,6 @@ private struct BridgeCard: View {
             }
             .buttonStyle(.bordered)
         }
-        .task {
-            let bridge = BridgeBridge { snap in Task { @MainActor in snapshot = snap } }
-            handle = try? model.morpheus.openBridge(bot: bot.bot, listener: bridge)
-        }
-        .onDisappear { handle?.stop() }
-        .sheet(isPresented: $answering) {
-            TextEntrySheet(title: "Type your answer", prompt: "Type your answer", confirm: "Send",
-                           fieldId: "bridge-answer-\(id)", confirmId: "bridge-send-\(id)") { typed in handle?.answer(typed: typed) }
-        }
     }
 }
 
@@ -150,3 +176,4 @@ final class BridgeBridge: BridgeListener, @unchecked Sendable {
     init(_ handler: @escaping @Sendable (BridgeSnapshot) -> Void) { self.handler = handler }
     func onBridge(snapshot: BridgeSnapshot) { handler(snapshot) }
 }
+extension BridgeBot: Identifiable { public var id: String { bot } }

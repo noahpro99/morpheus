@@ -168,6 +168,15 @@ The e2e driver (`NativeIos` in morpheus-e2e) reads `simbox native snapshot --jso
 - An alert's text fields and buttons (SwiftUI `.alert`) are reported without their identifiers; the driver finds them by role and words ("Recovery key", "Unlock"). A `TextField` inside a sheet (the emoji picker's search) was also reported without the identifier set on it.
 - A picture inside a row that is one combined element (the DM row's `Avatar`) has no element of its own.
 - A text field's value is its placeholder while it is empty (the composer says the room's name there, which is what the driver reports as `room-title`).
+### The shared e2e on this PC's simulator (`ios-e2e-local.sh`)
+
+`local-run.sh --lane ios-sim --e2e <file>` runs the Android suite against the iOS app on envy. When envy is full, busy or away, the same run happens on
+this PC: `~/morpheus-agent-scratch/ios-e2e-local.sh <file> [test]` builds and installs the app from the tree you stand in (`NO_INSTALL=1` skips that when
+it is installed already), starts x86sim's automation server and runs `cargo test --test <file>` with `MORPHEUS_E2E_PLATFORM=ios` (the e2e sibling is
+`$MORPHEUS_E2E_DIR`, default `../morpheus-e2e-work` for `morpheus-work`). It holds `~/morpheus-agent-scratch/ios-sim.lock` for the whole run, so another
+agent's install can never replace the app under a test. The driver (`morpheus-e2e` `src/native_ios.rs`) reads the resting tree (two reads 200 ms apart
+the same, because a page sliding in has moving elements) and lets the screen settle before a back swipe.
+
 ### Parity check (#972): `just parity`
 
 Side-by-side Android/iOS screenshots of named scenarios (signin, servers, dms, switcher, settings-home and five Settings pages), each reached the

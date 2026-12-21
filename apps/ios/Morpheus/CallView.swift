@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 
 final class CallBridge: CallListener, @unchecked Sendable {
@@ -36,6 +37,9 @@ struct CallView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var call = CallModel()
     @State private var pip = CallPip()
+    @State private var more = false
+    @State private var settings = false
+    @State private var inviting = false
     @Environment(\.scenePhase) private var phase
     let roomId: String
     let title: String
@@ -121,6 +125,7 @@ struct CallView: View {
             if call.snapshot?.canSendVideo == true {
                 control(call.cameraOn ? "video.fill" : "video.slash.fill", def.row("call-camera"), on: call.cameraOn) { call.setCamera(!call.cameraOn) }
             }
+            OutputPicker(item: def.row("call-speaker"))
             Button {
                 Haptics.tap()
                 Task { await call.leave(); dismiss() }
@@ -136,6 +141,55 @@ struct CallView: View {
         .padding(10)
         .glass(in: Capsule())
         .padding(.bottom, 8)
+        // The sheet's handle (Android's persistent bottom sheet, #932): a tap or a swipe up on it brings the rest of the call's controls.
+        .overlay(alignment: .top) {
+            Capsule().fill(model.theme.muted.opacity(0.6)).frame(width: 36, height: 5)
+                .frame(width: 120, height: 44).contentShape(Rectangle())
+                .offset(y: -34)
+                .onTapGesture { Haptics.tap(); more = true } // lint-ok: the handle's swipe and tap are one control, its accessibility action opens More
+                .gesture(DragGesture(minimumDistance: 12).onEnded { if $0.translation.height < 0 { Haptics.commit(); more = true } })
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("More call controls")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { more = true }
+                .accessibilityIdentifier("call-more-handle")
+        }
+        .sheet(isPresented: $more) { moreSheet }
+        .sheet(isPresented: $settings) { VoicePage().environment(model).presentationDetents([.large]) }
+        .sheet(isPresented: $inviting) { InvitePeopleSheet(roomId: roomId).environment(model).presentationDetents([.large]) }
+    }
+
+    /// What a swipe up on the handle reveals, top down as the core lists it (`call-more`): the duration, Call settings, Invite to call, Flip camera while the
+    /// camera is on, and the connection's quality. (Open chat is not here: the call is not a sheet over the chat on iPhone yet.)
+    private var moreSheet: some View {
+        let def = coreScreen("call", flags: moreFlags).part("call-more")
+        return List {
+            ForEach(def.topDown, id: \.id) { item in
+                switch item.id {
+                case "call-vc-timer":
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in Text(status) }.foregroundStyle(model.theme.text).accessibilityIdentifier(item.id)
+                case "call-settings":
+                    Button { more = false; settings = true } label: { Label(item.label, systemImage: CoreIcons.symbol(item.icon)) }.accessibilityIdentifier(item.id)
+                case "call-invite-button":
+                    Button { more = false; inviting = true } label: { Label(item.label, systemImage: CoreIcons.symbol(item.icon)) }.accessibilityIdentifier(item.id)
+                case "call-camera-flip":
+                    Button { CameraFeed.shared.flip() } label: { Label(item.label, systemImage: "camera.rotate") }.accessibilityIdentifier(item.id)
+                case "call-signal":
+                    SignalRow(item: item, live: call.snapshot?.phase == .connected)
+                default: EmptyView()
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(model.theme.surface)
+        .presentationDetents([.medium])
+    }
+
+    private var moreFlags: [String] {
+        var flags: [String] = []
+        if call.cameraOn { flags.append("camera-on") }
+        if CameraFeed.shared.canFlip { flags.append("can-flip-camera") }
+        return flags
     }
 
     private func control(_ symbol: String, _ item: ScreenItem, on: Bool, action: @escaping () -> Void) -> some View {
@@ -187,6 +241,61 @@ struct VideoCardTile: View {
                     pip.show(picture)
                 }
                 try? await Task.sleep(for: .milliseconds(66))
+            }
+        }
+    }
+}
+
+/// Where the call's sound goes: the system's route picker (Android's output sheet, #932), as the bar's Speaker control.
+private struct OutputPicker: View {
+    @Environment(AppModel.self) private var model
+    let item: ScreenItem
+
+    var body: some View {
+        RoutePickerButton(tint: UIColor(model.theme.text))
+            .frame(width: 56, height: 56)
+            .background(model.theme.raised, in: Circle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(item.label)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier(item.id)
+    }
+}
+
+private struct RoutePickerButton: UIViewRepresentable {
+    let tint: UIColor
+
+    func makeUIView(context _: Context) -> AVRoutePickerView {
+        let picker = AVRoutePickerView()
+        picker.activeTintColor = tint
+        picker.tintColor = tint
+        picker.prioritizesVideoDevices = false
+        return picker
+    }
+
+    func updateUIView(_ view: AVRoutePickerView, context _: Context) { view.tintColor = tint }
+}
+
+/// The connection's quality (Android's `SignalBars`, #440): bars, and its words; asked about once a second while connected.
+private struct SignalRow: View {
+    @Environment(AppModel.self) private var model
+    let item: ScreenItem
+    let live: Bool
+    @State private var signal = callConnectionSignal()
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "cellularbars", variableValue: Double(signal.bars) / 4).foregroundStyle(model.theme.accent).accessibilityHidden(true)
+            Text(item.label)
+            Spacer()
+            if signal.quality != "unknown" { Text(signal.tooltip).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("call-signal-detail") }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(item.id)
+        .task(id: live) {
+            while live, !Task.isCancelled {
+                signal = callConnectionSignal()
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
