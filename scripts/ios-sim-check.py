@@ -414,6 +414,26 @@ def check_securitykey():
     expect(find("recovery-key") is None, "Cancel closes the dialog")
 
 
+def check_appearance():
+    """#1004 (android_902): the Theme group is the lowest on Appearance and rests at the foot of the page: Share theme is under 32 pt above the
+    home indicator's 34 pt (what the shared e2e takes for the navigation bar); Language, Time format, Zoom and Layout are above the theme tiles."""
+    sign_in()
+    show_dms()
+    tap("me-button")
+    tap("settings-group-appearance")
+    wait("theme-share", 20)
+    time.sleep(2)
+    els = {e["id"]: e for e in tree()}
+    share = els["theme-share"]
+    gap = (H - 34) - (share["frame"][1] + share["frame"][3])
+    print(f"Share theme bottom {share['frame'][1] + share['frame'][3]:g}, {gap:g} pt above the home indicator")
+    expect(gap < 32, f"the Theme group rests at the bottom of the page ({gap:g} pt above the navigation bar, limit 32)")
+    tiles = els.get("theme-dark")
+    for what in ("clock-24-hour", "zoom-value", "left-rail"):
+        if what in els and tiles:
+            expect(els[what]["frame"][1] < tiles["frame"][1], f"{what} is above the Theme tiles")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -514,6 +534,8 @@ def main():
         check_dms()
     elif name == "latest":
         check_latest()
+    elif name == "appearance":
+        check_appearance()
     elif name == "securitykey":
         check_securitykey()
     elif name == "inbox":

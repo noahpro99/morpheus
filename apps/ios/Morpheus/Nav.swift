@@ -403,6 +403,7 @@ struct NativeBottomList<Content: View>: View {
         .scrollContentBackground(.hidden)
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.always)
+        .padding(.top, -6)
         .background(model.theme.surface)
         .softTopEdge(flipped: true)
         .flipped
