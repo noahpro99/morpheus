@@ -9,7 +9,7 @@ struct MessageShield: View {
 
     var body: some View {
         Button { Haptics.tap(); open() } label: {
-            Image(systemName: "shield").font(.system(size: 14)).foregroundStyle(shield.red ? model.theme.danger : model.theme.muted)
+            Image(systemName: "shield").font(.footnote).foregroundStyle(shield.red ? model.theme.danger : model.theme.muted)
                 .frame(width: 16, height: 16).accessibilityHidden(true)
         }
         .buttonStyle(.plain)
