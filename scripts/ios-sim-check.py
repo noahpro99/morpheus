@@ -434,6 +434,27 @@ def check_appearance():
             expect(els[what]["frame"][1] < tiles["frame"][1], f"{what} is above the Theme tiles")
 
 
+def check_shield():
+    """#1011 (android_869): a message with a shield (the seeded `encrypted` room has plain state events in it, "Not encrypted.") carries `msg-shield`
+    with the reason as its words; a tap opens the sheet that says why (title, who, reason), and Close closes it."""
+    sign_in()
+    show_servers()
+    tap("server-Rooms")
+    time.sleep(1.5)
+    sb("tap", DEV, "id:room-encrypted")
+    shield = wait("msg-shield", 60)
+    print(fmt(shield), "|", shield.get("label"))
+    expect(bool((shield.get("label") or "").strip()), "the shield says its reason")
+    sb("tap", DEV, "id:msg-shield")
+    reason = wait("shield-sheet-reason", 20)
+    time.sleep(1)
+    print("sheet reason:", reason.get("label"))
+    expect(find("shield-sheet-title") is not None and find("shield-sheet-who") is not None, "the sheet has its title and the sender")
+    sb("tap", DEV, "id:shield-sheet-close")
+    time.sleep(2)
+    expect(find("shield-sheet-reason") is None, "Close closes the sheet")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -534,6 +555,8 @@ def main():
         check_dms()
     elif name == "latest":
         check_latest()
+    elif name == "shield":
+        check_shield()
     elif name == "appearance":
         check_appearance()
     elif name == "securitykey":

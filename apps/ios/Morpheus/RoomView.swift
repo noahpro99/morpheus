@@ -220,6 +220,7 @@ struct RoomView: View {
     @State private var menuMessage: MessageItem?
     @State private var profileOf: ProfileTarget?
     @State private var memberMenuOf: MessageItem?
+    @State private var shieldOf: MessageItem?
     @State private var composerHeight: CGFloat = 60
     /// The bar at the top of the screen (the timeline takes no safe areas), the bottom of the scroll view and the top of the composer, in the room's space.
     @State private var topInset: CGFloat = 0
@@ -375,6 +376,13 @@ struct RoomView: View {
         .sheet(item: $profileOf) { person in
             ProfileCardSheet(target: person, roomId: roomId, openRoom: { id, name in openRoute(.room(id: id, name: name)) })
         }
+        .sheet(item: $shieldOf) { message in
+            if let flag = message.shield {
+                ShieldSheet(message: message, shield: flag,
+                            profile: { profileOf = ProfileTarget(userId: message.senderId, name: message.senderName, avatar: message.senderAvatar) },
+                            learnMore: { openRoute(.settingsPage("Security")) })
+            }
+        }
         .sheet(item: $memberMenuOf) { message in
             MenuSheet(title: message.senderName, load: { try await model.morpheus.memberMenuRows(roomId: roomId, userId: message.senderId) }, outcome: { outcome in
                 if case let .openRoom(id) = outcome { openRoute(.room(id: id, name: message.senderName)) }
@@ -450,6 +458,7 @@ struct RoomView: View {
             react: { id, key in Task { await room.react(id, key) } },
             tappedReaction: { id, key in room.tappedReactions.contains("\(id)|\(key)") },
             more: { menuMessage = $0 },
+            shield: { shieldOf = $0 },
             profile: { profileOf = ProfileTarget(userId: $0.senderId, name: $0.senderName, avatar: $0.senderAvatar) },
             person: { profileOf = $0 },
             memberMenu: { memberMenuOf = $0 },
@@ -690,6 +699,7 @@ struct MessageActions {
     var react: (String, String) -> Void
     var tappedReaction: (String, String) -> Bool = { _, _ in false }
     var more: (MessageItem) -> Void = { _ in }
+    var shield: (MessageItem) -> Void = { _ in }
     var profile: (MessageItem) -> Void = { _ in }
     var person: (ProfileTarget) -> Void = { _ in }
     var memberMenu: (MessageItem) -> Void = { _ in }
@@ -760,6 +770,8 @@ struct MessageView: View {
                 threadChip
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // The shield's column, after the content (Android's row ends with it): a tap says why.
+            if let flag = message.shield { MessageShield(shield: flag) { actions.shield(message) } }
         }
         .padding(.top, message.showHeader ? 10 : 0)
         .padding(.vertical, 2)
