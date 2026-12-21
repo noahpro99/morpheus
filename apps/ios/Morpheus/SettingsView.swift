@@ -164,6 +164,7 @@ struct SettingsPageView: View {
             case "VoiceVideo": VoicePage()
             case "Security": SecurityPage()
             case "Help": HelpPage()
+            case "Bridges": BridgesPage()
             default:
                 ContentUnavailableView(label(key), systemImage: SettingsRoot.symbol(key), description: Text("Not on iPhone yet."))
             }

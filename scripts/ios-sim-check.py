@@ -455,6 +455,28 @@ def check_shield():
     expect(find("shield-sheet-reason") is None, "Close closes the sheet")
 
 
+def check_bridges():
+    """#1003 (android_bridges): Settings > Bridges is a real page (`bridges-screen`), with the add-a-bot row that opens a sheet with `bridge-bot-input`
+    and `bridge-bot-add`; a bot that is not there is refused in words (`bridges-note`). Bridge bots themselves need the e2e's fake bots."""
+    relaunch()
+    sign_in()
+    show_dms()
+    tap("me-button")
+    tap("settings-group-bridges")
+    wait("bridge-bot-row", 40)
+    time.sleep(1)
+    expect(find("bridge-bot-input") is None, "no inline bot field on the page")
+    expect(find("bridges-looking") is not None or find("bridges-none") is not None or any(e["id"].startswith("bridge-row-") for e in tree()), "the page says what it found")
+    tap("bridge-bot-row")
+    wait("bridge-bot-input", 20)
+    sb("type", DEV, "nosuchbot", "--into", "id:bridge-bot-input", "--clear")
+    time.sleep(1)
+    sb("tap", DEV, "id:bridge-bot-add")
+    note = wait("bridges-note", 60)
+    print("note:", note.get("label"))
+    expect(bool((note.get("label") or "").strip()), "a bot that is not there is refused in words")
+
+
 def check_dms():
     sign_in()
     show_dms()
@@ -555,6 +577,8 @@ def main():
         check_dms()
     elif name == "latest":
         check_latest()
+    elif name == "bridges":
+        check_bridges()
     elif name == "shield":
         check_shield()
     elif name == "appearance":
