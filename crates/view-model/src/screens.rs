@@ -1,7 +1,8 @@
 //! Screens defined once, for every app (#963): which **surface** a screen is, its sections and items **in order** (the phone's order is bottom-first, the
 //! first item the lowest, nearest the thumb), each item's stable id (the apps' `testTag` / `accessibilityIdentifier`), label, semantic icon, kind, value
 //! and **action**, the haptic its interaction plays, and the tuned layout tokens the apps must share. The apps only decide how it looks (Material on
-//! Android, SwiftUI components and Liquid Glass on iOS); they cannot drift apart in structure because the structure is here.
+//! Android, SwiftUI components and Liquid Glass on iOS); they cannot drift apart in structure because the structure is here. Nothing here says how a
+//! screen looks (no colours, fonts, shapes or component choices): only the logical UI, and the tuned measurements in [`Tokens`].
 //!
 //! Step 1 is Settings: the home (profile, accounts, the pages, Sign out) and the page list.
 

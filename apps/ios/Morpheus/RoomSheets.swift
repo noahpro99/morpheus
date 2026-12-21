@@ -445,38 +445,21 @@ struct ProfileCardSheet: View {
     var body: some View {
         let def = coreScreen("profile-card", flags: flags)
         let name = card?.name ?? target.name
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Avatar(name: name, media: card?.avatar ?? target.avatar, size: 56).accessibilityIdentifier(def.row("card-avatar").id)
-                VStack(alignment: .leading, spacing: 0) {
-                    Button { copy(name) } label: { Text(name).font(.title3.bold()).foregroundStyle(model.theme.text) }
-                        .accessibilityIdentifier(def.row("card-name").id)
-                    Button { copy(target.userId) } label: { Text(target.userId).font(.footnote).foregroundStyle(model.theme.muted) }
-                        .accessibilityIdentifier(def.row("card-id").id)
-                }
-                Spacer(minLength: 0)
-            }
+        // A native inset-grouped sheet, as a Contacts card is: the header on the system's background, then grouped sections of rows. The core says which
+        // rows there are and their order, ids and words; how they look is the system's.
+        List {
+            header(def, name)
             if let card {
-                if mine { own(def, card) } else {
-                    let more = def.row("card-more")
-                    Button { Haptics.tap(); moreOf = target } label: { Image(systemName: CoreIcons.symbol(more.icon)).frame(width: 44, height: 44).contentShape(Rectangle()) }
-                        .accessibilityLabel(more.label).accessibilityIdentifier(more.id)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
-                if let role = card.role { Text(role).font(.subheadline).foregroundStyle(model.theme.accent).accessibilityIdentifier(def.row("card-role").id) }
-                if let status = card.status, !status.isEmpty { Text(status).font(.body).foregroundStyle(model.theme.muted).accessibilityIdentifier(def.row("card-status").id) }
-                Text(card.mutualHeading).font(.caption).foregroundStyle(model.theme.muted).accessibilityIdentifier(def.row("card-mutual").id)
-                Text(card.mutualRooms.joined(separator: ", ")).font(.subheadline).foregroundStyle(model.theme.text).lineLimit(3)
-                    .accessibilityIdentifier(def.row("card-mutual-rooms").id)
-                if !mine { actions(def, card) }
+                if mine { own(def, card) }
+                about(def, card)
+                if !mine { actions(def) }
             } else {
-                RoundedRectangle(cornerRadius: 8).fill(model.theme.raised).frame(width: 160, height: 16).accessibilityIdentifier("profile-skeleton")
-                RoundedRectangle(cornerRadius: 8).fill(model.theme.raised).frame(width: 220, height: 12).accessibilityHidden(true)
+                Section { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("profile-skeleton") }.listRowBackground(Color.clear)
             }
-            if let problem { Text(problem).font(.footnote).foregroundStyle(model.theme.danger) }
+            if let problem { Section { Text(problem).font(.footnote).foregroundStyle(model.theme.danger) } }
         }
-        .padding(.horizontal, 16).padding(.top, 24).padding(.bottom, 16)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
         .background(model.theme.surface)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -492,56 +475,105 @@ struct ProfileCardSheet: View {
         .accessibilityIdentifier(def.id)
     }
 
-    /// Your own card: the name to change in place, the picture, and the way to the account's settings.
+    /// The picture over the name and the ID, centred as on a Contacts card; the role under them; More at the corner.
+    private func header(_ def: ScreenDef, _ name: String) -> some View {
+        Section {
+            VStack(spacing: 4) {
+                Avatar(name: name, media: card?.avatar ?? target.avatar, size: 88).accessibilityIdentifier(def.row("card-avatar").id)
+                Button { copy(name) } label: { Text(name).font(.title2.bold()).foregroundStyle(model.theme.text) }
+                    .buttonStyle(.plain).padding(.top, 8).accessibilityIdentifier(def.row("card-name").id)
+                Button { copy(target.userId) } label: { Text(target.userId).font(.subheadline).foregroundStyle(model.theme.muted) }
+                    .buttonStyle(.plain).accessibilityIdentifier(def.row("card-id").id)
+                if let role = card?.role { Text(role).font(.subheadline.weight(.medium)).foregroundStyle(model.theme.accent).accessibilityIdentifier(def.row("card-role").id) }
+            }
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topTrailing) {
+                if card != nil, !mine {
+                    let more = def.row("card-more")
+                    Button { Haptics.tap(); moreOf = target } label: { Image(systemName: CoreIcons.symbol(more.icon)).font(.title3).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .accessibilityLabel(more.label).accessibilityIdentifier(more.id)
+                }
+            }
+        }
+        .listRowBackground(Color.clear)
+    }
+
+    /// Your own card: the name to change in a labelled row, the picture, and the way to the account's settings.
     @ViewBuilder
     private func own(_ def: ScreenDef, _ card: ProfileCard) -> some View {
         let nameItem = def.row("card-own-name")
         let save = def.row("card-own-name-save")
         let picture = def.row("card-own-picture")
         let manage = def.row("card-manage-account")
-        HStack(spacing: 8) {
-            TextField(nameItem.label, text: $ownName).textFieldStyle(.roundedBorder).accessibilityIdentifier(nameItem.id)
+        Section {
+            LabeledContent(nameItem.label) {
+                TextField(nameItem.label, text: $ownName).multilineTextAlignment(.trailing).accessibilityIdentifier(nameItem.id)
+            }
             Button(save.label) {
                 Haptics.tap()
                 Task { await run { try await model.morpheus.setOwnName(name: ownName) } }
             }
-            .buttonStyle(.borderedProminent).disabled(ownName.isEmpty || ownName == card.name).accessibilityIdentifier(save.id)
+            .disabled(ownName.isEmpty || ownName == card.name).accessibilityIdentifier(save.id)
+            PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Label(picture.label, systemImage: "photo") }
+                .accessibilityIdentifier(picture.id)
+            Button { Haptics.tap(); dismiss(); model.nav.push(.settingsPage("Account")) } label: {
+                HStack {
+                    Label(manage.label, systemImage: "person.crop.circle")
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                }
+            }
+            .accessibilityIdentifier(manage.id)
         }
-        HStack(spacing: 8) {
-            PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Text(picture.label) }
-                .buttonStyle(.bordered).accessibilityIdentifier(picture.id)
-            Button(manage.label) { Haptics.tap(); dismiss(); model.nav.push(.settingsPage("Account")) }
-                .buttonStyle(.bordered).accessibilityIdentifier(manage.id)
-        }
+        .listRowBackground(model.theme.raised)
     }
 
-    /// Message, the friend and ignore buttons, and your private note (Mod view is not on iPhone yet).
+    /// The status, and the rooms you share under their heading.
     @ViewBuilder
-    private func actions(_ def: ScreenDef, _ card: ProfileCard) -> some View {
+    private func about(_ def: ScreenDef, _ card: ProfileCard) -> some View {
+        if let status = card.status, !status.isEmpty {
+            Section { Text(status).foregroundStyle(model.theme.text).accessibilityIdentifier(def.row("card-status").id) }
+                .listRowBackground(model.theme.raised)
+        }
+        Section {
+            Text(card.mutualRooms.joined(separator: ", ")).foregroundStyle(model.theme.text).accessibilityIdentifier(def.row("card-mutual-rooms").id)
+        } header: {
+            Text(card.mutualHeading).accessibilityIdentifier(def.row("card-mutual").id)
+        }
+        .listRowBackground(model.theme.raised)
+    }
+
+    /// Message, the friend and ignore rows, and your private note (Mod view is not on iPhone yet).
+    @ViewBuilder
+    private func actions(_ def: ScreenDef) -> some View {
         let message = def.row("card-message")
         let friendItem = def.row("card-friend")
         let ignore = def.row("card-ignore")
-        HStack(spacing: 8) {
-            Button(message.label) {
+        Section {
+            Button {
                 Haptics.tap()
                 Task {
                     if let id = try? await model.morpheus.startDm(typed: target.userId) { dismiss(); openRoom(id, target.name) }
                 }
-            }
-            .buttonStyle(.borderedProminent).accessibilityIdentifier(message.id)
-            Button(friendItem.label) {
+            } label: { Label(message.label, systemImage: "bubble.left") }
+                .accessibilityIdentifier(message.id)
+            Button {
                 Haptics.tap()
                 Task { await run { try await model.morpheus.setFriend(userId: target.userId, friend: !friend); friend.toggle() } }
-            }
-            .buttonStyle(.bordered).accessibilityIdentifier(friendItem.id)
-            Button(ignore.label) {
+            } label: { Label(friendItem.label, systemImage: friend ? "person.badge.minus" : "person.badge.plus") }
+                .accessibilityIdentifier(friendItem.id)
+            Button(role: ignored ? nil : .destructive) {
                 Haptics.tap()
                 Task { await run { try await model.morpheus.setIgnored(userId: target.userId, ignored: !ignored); ignored.toggle() } }
-            }
-            .buttonStyle(.bordered).accessibilityIdentifier(ignore.id)
+            } label: { Label(ignore.label, systemImage: "nosign") }
+                .accessibilityIdentifier(ignore.id)
         }
+        .listRowBackground(model.theme.raised)
         if noteLoaded, let noteItem = def.part("card-note").items.first {
-            TextField(noteItem.label, text: $note, prompt: Text(noteItem.supporting ?? "")).textFieldStyle(.roundedBorder).accessibilityIdentifier(noteItem.id)
+            Section(noteItem.label) {
+                TextField(noteItem.label, text: $note, prompt: Text(noteItem.supporting ?? ""), axis: .vertical).accessibilityIdentifier(noteItem.id)
+            }
+            .listRowBackground(model.theme.raised)
         }
     }
 

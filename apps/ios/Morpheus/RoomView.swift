@@ -1289,11 +1289,8 @@ struct PeopleSheet: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
-                            Button { Haptics.selection(); selected = index } label: {
-                                Text(group.label).font(.subheadline).padding(.horizontal, 12).padding(.vertical, 6)
-                                    .foregroundStyle(index == selected ? model.theme.onAccentSolid : model.theme.text)
-                                    .background(index == selected ? model.theme.accentSolid : model.theme.raised, in: Capsule())
-                            }
+                            Button { Haptics.selection(); selected = index } label: { Text(group.label).font(.subheadline) }
+                                .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(index == selected ? model.theme.accentSolid : model.theme.muted)
                             .accessibilityIdentifier("\(tab.id)-\(group.key)")
                             .accessibilityAddTraits(index == selected ? .isSelected : [])
                         }
