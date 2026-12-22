@@ -63,6 +63,9 @@ final class MorpheusTestBridge {
     nonisolated(unsafe) static var olderDelayMs: UInt64 = 0
     /// How long each picture is held back before it loads (the `image_delay` op), in ms.
     nonisolated(unsafe) static var imageDelayMs: UInt64 = 0
+    /// How long the server menu's rows are held back (`servermenu_delay`), in ms, and how many asks then fail (`servermenu_fail`) (#1027).
+    nonisolated(unsafe) static var serverMenuDelayMs: UInt64 = 0
+    nonisolated(unsafe) static var serverMenuFails = 0
     /// The words a link's card is answered with (after `ms`) instead of asking the homeserver, which the dev one cannot preview a local page for (`preview_fixture`).
     nonisolated(unsafe) static var previewFixture: PreviewFixture?
 
@@ -127,6 +130,12 @@ final class MorpheusTestBridge {
             reply(connection, id: id, result: endSampling())
         case "older_delay":
             Self.olderDelayMs = (request["ms"] as? NSNumber)?.uint64Value ?? 0
+            reply(connection, id: id, result: [String: Any]())
+        case "servermenu_delay":
+            Self.serverMenuDelayMs = (request["ms"] as? NSNumber)?.uint64Value ?? 0
+            reply(connection, id: id, result: [String: Any]())
+        case "servermenu_fail":
+            Self.serverMenuFails = (request["count"] as? NSNumber)?.intValue ?? 0
             reply(connection, id: id, result: [String: Any]())
         case "image_delay":
             Self.imageDelayMs = (request["ms"] as? NSNumber)?.uint64Value ?? 0

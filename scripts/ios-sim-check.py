@@ -551,6 +551,57 @@ def check_dms():
         expect(abs(e["frame"][0] - pill[0]) <= 0.5 and abs(e["frame"][0] + e["frame"][2] - pill[1]) <= 0.5, f"the highlight's edges ({e['frame'][0]}, {e['frame'][0] + e['frame'][2]}) are the list bar pill's {pill}")
 
 
+def bridge(op, **fields):
+    """A request to the app's debug bridge (TestBridge.swift: the simulator shares the host's loopback)."""
+    import socket
+    with socket.create_connection(("127.0.0.1", 47101), timeout=10) as s:
+        s.sendall((json.dumps({"op": op, "id": 1, **fields}) + "\n").encode())
+        s.makefile().readline()
+
+
+def menu_rows():
+    return [e["id"] for e in tree() if e["id"].startswith("menu-") and e["id"] not in ("menu-sheet", "menu-loading", "menu-error", "menu-retry")]
+
+
+def open_server_menu():
+    show_servers()
+    tap("server-button")
+    wait("menu-sheet", 10)
+
+
+def close_sheet():
+    swipe_pt(200, 300, 200, 850, 300)
+    time.sleep(1.5)
+
+
+def check_servermenu():
+    """#1027: the server menu sheet is never empty: placeholders while the core's rows are held back, the rows when they come, a readable error with
+    Retry when the ask fails (and the rows after Retry)."""
+    sign_in()
+    # the rows held back 6 s
+    bridge("servermenu_delay", ms=6000)
+    open_server_menu()
+    time.sleep(1.5)
+    expect(find("menu-loading") is not None and not find("menu-error"), "while the rows are held back the sheet shows its placeholders, not an empty sheet")
+    end = time.time() + 20
+    while time.time() < end and not menu_rows():
+        time.sleep(1)
+    expect(len(menu_rows()) > 0 and not find("menu-loading"), "the rows replace the placeholders when they arrive (%d rows)" % len(menu_rows()))
+    close_sheet()
+    # the ask fails once
+    bridge("servermenu_delay", ms=0)
+    bridge("servermenu_fail", count=1)
+    open_server_menu()
+    wait("menu-error", 10)
+    expect(find("menu-retry") is not None and not menu_rows(), "a failed ask says so in words, with Retry")
+    tap("menu-retry")
+    end = time.time() + 20
+    while time.time() < end and not menu_rows():
+        time.sleep(1)
+    expect(len(menu_rows()) > 0 and not find("menu-error"), "Retry reads the rows again (%d rows)" % len(menu_rows()))
+    bridge("servermenu_fail", count=0)
+
+
 def check_sso(wait_s):
     """#1009: the whole single sign-on against the local MAS (`just hs-mas-up`, alice-password): the sheet, MAS's own login page, the redirect back by
     `morpheus://sso` and the lists. `wait_s` is how long the person looks at the MAS page before signing in (60 s: the slow path, where the old
@@ -660,6 +711,8 @@ def main():
         check_chat()
     elif name == "settings":
         check_settings()
+    elif name == "servermenu":
+        check_servermenu()
     elif name in ("sso", "sso-slow"):
         check_sso(60 if name == "sso-slow" else 0)
     elif name == "sso-probe":

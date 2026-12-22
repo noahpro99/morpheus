@@ -218,7 +218,11 @@ impl Morpheus {
         let space = self.room_summary(&space_id).ok_or_else(|| failed("that server is not in the list"))?;
         let rooms = self.rooms_now.lock().map(|r| r.clone()).unwrap_or_default();
         let children = morpheus_view_model::scopes::rooms_in_scope(&rooms, &morpheus_view_model::scopes::Scope::Space(space.id.clone()));
-        let prefs = session.ui_prefs().await?;
+        // From this device's store, no request: the sheet must not wait on (or fail with) the homeserver for a setting (#1027).
+        let prefs = match session.ui_prefs_cached().await {
+            Ok(prefs) => prefs,
+            Err(_) => session.ui_prefs().await?,
+        };
         let folders = morpheus_view_model::rail_folders::folder_choices(&prefs, space.id.as_str());
         let hide_muted = prefs.get("hide_muted").and_then(|v| v.as_bool()).unwrap_or(false);
         let items: Vec<_> = space_menu(&space, &children, hide_muted, &folders)

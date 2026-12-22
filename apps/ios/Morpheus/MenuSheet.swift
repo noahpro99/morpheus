@@ -13,7 +13,10 @@ struct MenuSheet: View {
     var outcome: (MenuOutcome) -> Void = { _ in }
     /// A row of emoji above the menu that react at once (a message's sheet has them first).
     var quickReactions: [String] = []
+    /// What the rows were read from: a change (a server's rooms arriving after the sheet opened) reads them again.
+    var refresh = ""
     @State private var rows: [MenuRow]?
+    @State private var failure: String?
     @State private var trail: [MenuRow] = []
     @State private var note: String?
     @State private var sure: String?
@@ -23,7 +26,16 @@ struct MenuSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if rows == nil {
+            if let failure {
+                VStack(spacing: 12) {
+                    Text(failure).font(.body).foregroundStyle(model.theme.muted).multilineTextAlignment(.center)
+                        .accessibilityIdentifier("menu-error")
+                    Button("Retry") { Haptics.tap(); Task { await reload() } }
+                        .buttonStyle(.borderedProminent).accessibilityIdentifier("menu-retry")
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 24).padding(.top, 24)
+            } else if rows == nil {
                 // Rows' shape while the menu is built, so the sheet does not flash empty.
                 VStack(spacing: 0) {
                     ForEach(0..<5, id: \.self) { _ in
@@ -32,6 +44,7 @@ struct MenuSheet: View {
                     }
                     Spacer(minLength: 0)
                 }
+                .accessibilityElement(children: .ignore).accessibilityIdentifier("menu-loading")
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -46,9 +59,20 @@ struct MenuSheet: View {
         .background(model.theme.surface)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .task { rows = (try? await load()) ?? [] }
+        .task(id: refresh) { await reload() }
         .alert(note ?? "", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("OK") {} }
         .accessibilityIdentifier("menu-sheet")
+    }
+
+    /// Reads the rows: placeholders show until they come (a re-read keeps the rows up), a failure or an empty menu says so in words with Retry.
+    private func reload() async {
+        do {
+            let loaded = try await load()
+            rows = loaded
+            failure = loaded.isEmpty ? "There is nothing in this menu yet." : nil
+        } catch {
+            failure = "Could not load this menu. Check your connection and try again."
+        }
     }
 
     private var header: some View {
@@ -163,3 +187,8 @@ struct MenuSheet: View {
         glyph.flatMap { symbols[$0] }
     }
 }
+
+#if DEBUG
+/// A menu load the e2e suite made fail (`servermenu_fail`).
+enum MenuLoadError: Error { case held }
+#endif

@@ -52,7 +52,13 @@ struct ListsView: View {
             ProfileCardSheet(target: person, roomId: nil, openRoom: { id, name in model.nav.push(.room(id: id, name: name)) })
         }
         .sheet(item: $serverMenu) { target in
-            MenuSheet(title: target.name) { try await model.morpheus.serverMenuRows(spaceId: target.id) }
+            MenuSheet(title: target.name, refresh: String(model.scope("space:" + target.id)?.sections.reduce(0) { $0 + $1.rooms.count } ?? 0)) {
+                #if DEBUG
+                if MorpheusTestBridge.serverMenuDelayMs > 0 { try? await Task.sleep(nanoseconds: MorpheusTestBridge.serverMenuDelayMs * 1_000_000) } // (the e2e suite holds the rows back)
+                if MorpheusTestBridge.serverMenuFails > 0 { MorpheusTestBridge.serverMenuFails -= 1; throw MenuLoadError.held }
+                #endif
+                return try await model.morpheus.serverMenuRows(spaceId: target.id)
+            }
         }
         .sheet(isPresented: $accounts) { AccountSwitcherSheet() }
         .onChange(of: model.nav.stack.isEmpty && !palette) { _, enabled in

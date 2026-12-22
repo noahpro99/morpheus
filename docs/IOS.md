@@ -120,6 +120,7 @@ just ios-sim-check lists       # sign in as alice on the dev homeserver (:8008, 
 just ios-sim-check settings    # ... DMs, your picture, Settings: the frames of its rows
 just ios-sim-check chat        # #general: the four chips under the composer equal in width, flush with the composer pill, 8 pt apart (#981)
 just ios-sim-check dms         # the highlighted DM row as wide as the list bar pill (#982); `lists` does the same against the rail on Servers
+just ios-sim-check servermenu   # the server menu sheet never empty: placeholders while its rows are held back, an error with Retry when the ask fails (#1027)
 just ios-sim-check frames      # every element of the screen as it is: id, role, frame in points (402x874)
 just ios-sim-shot <name>       # ~/morpheus-agent-scratch/simbox/shots/<name>.png (waits 2 s: animations settle; take shots only at rest)
 scripts/ios-sim.sh tree|launch|stop|up
