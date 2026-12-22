@@ -49,6 +49,8 @@ pub struct Denoiser {
     noise: f32,
     /// Frames the model has cleaned in a row (since [`Denoiser::pass`]).
     run: usize,
+    /// The model as DeepFilterNet ships it, without our limits and smoothing (the benchmark's reference, #1028).
+    raw: bool,
 }
 
 impl Denoiser {
@@ -94,10 +96,22 @@ impl Denoiser {
             gain: 1.0,
             noise: 0.0,
             run: delay / FRAME + 1,
+            raw: false,
             tuning: *tuning,
         };
         denoiser.tune(tuning);
         Ok(denoiser)
+    }
+
+    /// Runs the model as DeepFilterNet ships it: its own thresholds (-15, 35, 35 dB), no attenuation
+    /// limit, no post-filter, and none of our floor, mix-back and fall limit. For the benchmark (#1028).
+    pub fn set_untuned(&mut self) {
+        self.raw = true;
+        self.model.set_atten_lim(100.0);
+        self.model.set_pf_beta(0.0);
+        self.model.min_db_thresh = -15.0;
+        self.model.max_db_erb_thresh = 35.0;
+        self.model.max_db_df_thresh = 35.0;
     }
 
     /// Which model is running.
@@ -113,6 +127,9 @@ impl Denoiser {
     /// Tune the model and the smoothing from the next frame (the model keeps
     /// its state, so a voice in the middle of a word is not cut).
     pub fn tune(&mut self, tuning: &NoiseTuning) {
+        if self.raw {
+            return;
+        }
         let tuning = tuning.clamped();
         self.model.set_atten_lim(tuning.atten_limit_db);
         self.model
@@ -162,6 +179,10 @@ impl Denoiser {
             return;
         }
         self.run += 1;
+        if self.raw {
+            frame.iter_mut().zip(self.output.iter()).for_each(|(s, o)| *s = o.clamp(-1.0, 1.0));
+            return;
+        }
         let before = energy(&came);
         self.follow_noise(before);
         if self.run <= self.delay / FRAME {

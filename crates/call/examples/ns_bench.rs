@@ -6,7 +6,7 @@
 //!
 //!     cargo run --release -p morpheus-call --example ns_bench -- \
 //!         --in DIR --out DIR [--modes off,standard,strong] [--label NAME] \
-//!         [--set atten_limit_db=30] [--switch post_filter=on] [--model dfn3|dfn3ll]
+//!         [--set atten_limit_db=30] [--switch post_filter=on] [--model dfn3|dfn3ll] [--untuned]
 //!
 //! Writes `OUT/<label>/<clip>.wav` and appends one line per clip to `OUT/timing.csv`: the time one frame
 //! took (mean, median, 99th percentile, worst; the CPU share is the mean over 10 ms) and the delay.
@@ -61,6 +61,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (mut input, mut out, mut modes, mut label) = (None, None, "off,standard,strong".to_owned(), None);
     let mut tuning = NoiseTuning::default();
+    let mut untuned = false;
     let mut i = 0;
     while i < args.len() {
         let value = args.get(i + 1).cloned().unwrap_or_default();
@@ -76,6 +77,11 @@ fn main() {
             "--switch" => {
                 let (k, v) = value.split_once('=').expect("--switch key=on|off");
                 tuning = tuning.with_switch(k, v == "on" || v == "true");
+            }
+            "--untuned" => {
+                untuned = true;
+                i += 1;
+                continue;
             }
             "--model" => tuning.model = NoiseModel::from_key(&value).expect("dfn3 or dfn3ll"),
             other => panic!("unknown argument {other}"),
@@ -103,7 +109,7 @@ fn main() {
         fs::create_dir_all(&dir).expect("label dir");
         for clip in &clips {
             let samples = read_wav(clip);
-            let mut pipe = BenchPipeline::new(mode, tuning);
+            let mut pipe = BenchPipeline::new(mode, tuning, untuned);
             assert_eq!(pipe.applied(), mode, "{key}: the model did not load");
             let delay = pipe.delay_samples();
             let flush = delay.div_ceil(FRAME) + 1;

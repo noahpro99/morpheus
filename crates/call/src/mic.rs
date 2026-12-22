@@ -286,12 +286,16 @@ pub struct BenchPipeline {
 
 impl BenchPipeline {
     /// `mode` with `tuning` (the app's defaults are [`NoiseTuning::default`]), as a real microphone
-    /// (echo cancellation and gain on). Strong loads its model here.
-    pub fn new(mode: NoiseSuppression, tuning: NoiseTuning) -> Self {
+    /// (echo cancellation and gain on). Strong loads its model here. `untuned`: the model as
+    /// DeepFilterNet ships it ([`Denoiser::set_untuned`]).
+    pub fn new(mode: NoiseSuppression, tuning: NoiseTuning, untuned: bool) -> Self {
         let mut processor = Processor::new(mode, true);
         processor.set_tuning(tuning);
         if processor.needs_model() {
             processor.load_model();
+        }
+        if untuned && let Some(denoiser) = processor.denoiser.as_mut() {
+            denoiser.set_untuned();
         }
         Self { processor, silence: vec![0; FRAME] }
     }
