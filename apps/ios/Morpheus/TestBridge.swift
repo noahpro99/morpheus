@@ -49,6 +49,9 @@ struct TestProbe: ViewModifier {
     }
 }
 
+/// A menu load the e2e suite made fail (`servermenu_fail`).
+enum MenuLoadError: Error { case held }
+
 private final class FrameTicker: NSObject {
     var onTick: () -> Void = {}
     @objc func tick() { onTick() }

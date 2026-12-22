@@ -187,8 +187,3 @@ struct MenuSheet: View {
         glyph.flatMap { symbols[$0] }
     }
 }
-
-#if DEBUG
-/// A menu load the e2e suite made fail (`servermenu_fail`).
-enum MenuLoadError: Error { case held }
-#endif
