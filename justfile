@@ -349,3 +349,9 @@ ios-sim-check name="frames":
 # ~/morpheus-agent-scratch/parity/<date>/report.html (then reviewed for structure, docs/IOS.md "Parity check"). `just parity ios` runs half.
 parity half="all":
     scripts/ios-sim.sh parity {{half}} ~/morpheus-agent-scratch/parity/$(date +%F)
+
+# The noise-suppression benchmark (#1028), run on envy-15: real speech + real noise through Off / Standard /
+# Strong, scored with DNSMOS P.835, SI-SDR, ESTOI and PESQ (and Discord's recording if there is one); the
+# report's path is printed. Extra args go to the runner: `just ns-bench --modes strong --label try1 --set atten_limit_db=30`.
+ns-bench *args:
+    scripts/ns-bench/run.sh {{args}}

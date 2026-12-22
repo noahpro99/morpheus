@@ -277,6 +277,42 @@ impl Processor {
     }
 }
 
+/// The capture pipeline without a device, for the noise-suppression benchmark (#1028,
+/// `examples/ns_bench.rs`): the same [`Processor`] the capture thread runs, frame by frame.
+pub struct BenchPipeline {
+    processor: Processor,
+    silence: Vec<i16>,
+}
+
+impl BenchPipeline {
+    /// `mode` with `tuning` (the app's defaults are [`NoiseTuning::default`]), as a real microphone
+    /// (echo cancellation and gain on). Strong loads its model here.
+    pub fn new(mode: NoiseSuppression, tuning: NoiseTuning) -> Self {
+        let mut processor = Processor::new(mode, true);
+        processor.set_tuning(tuning);
+        if processor.needs_model() {
+            processor.load_model();
+        }
+        Self { processor, silence: vec![0; FRAME] }
+    }
+
+    /// What it really runs ([`NoiseSuppression::Off`] when Strong's model did not load).
+    pub fn applied(&self) -> NoiseSuppression {
+        self.processor.applied()
+    }
+
+    /// How late its output comes, in samples.
+    pub fn delay_samples(&self) -> usize {
+        self.processor.delay()
+    }
+
+    /// One 10 ms frame (480 samples at 48 kHz), cleaned in place.
+    pub fn process(&mut self, frame: &mut [i16]) {
+        self.processor.far_end(&mut self.silence);
+        self.processor.process_paced(frame, true);
+    }
+}
+
 // ---------------------------------------------------------------- the capture
 
 /// What the capture thread shares with the rest of the crate.

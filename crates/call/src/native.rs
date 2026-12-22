@@ -127,6 +127,7 @@ pub(crate) mod system_audio_sck;
 mod system_audio_frames;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use mic::{
+    BenchPipeline,
     AudioStats, audio_stats, mic_level, mic_loopback, mic_test_running, reset_audio_stats,
     start_mic_test, stop_mic_test,
 };
