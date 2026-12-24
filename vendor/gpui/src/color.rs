@@ -719,6 +719,18 @@ impl std::fmt::Debug for Background {
     }
 }
 
+impl Background {
+    /// Whether this is a solid colour (not a gradient or a pattern).
+    pub(crate) fn is_solid(&self) -> bool {
+        matches!(self.tag, BackgroundTag::Solid)
+    }
+
+    /// A solid background of `color`.
+    pub(crate) fn solid_of(color: Hsla) -> Background {
+        solid_background(color)
+    }
+}
+
 impl Eq for Background {}
 impl Default for Background {
     fn default() -> Self {

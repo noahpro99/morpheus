@@ -618,6 +618,13 @@ pub trait InteractiveElement: Sized {
         self
     }
 
+    /// Makes a change of this element's colours (a selected row, a switched track) ease over a
+    /// short span, as its hover and pressed looks do. The element needs an id.
+    fn transition_colours(mut self) -> Self {
+        self.interactivity().transition = true;
+        self
+    }
+
     /// Set whether this element is a tab stop.
     ///
     /// When false, the element remains in tab-index order but cannot be reached via keyboard navigation.
@@ -1514,6 +1521,8 @@ pub struct Interactivity {
     pub(crate) tab_index: Option<isize>,
     pub(crate) tab_group: bool,
     pub(crate) tab_stop: bool,
+    /// Whether a change of this element's colours (not only hover and active) eases.
+    pub(crate) transition: bool,
 
     #[cfg(any(feature = "inspector", debug_assertions))]
     pub(crate) source_location: Option<&'static core::panic::Location<'static>>,
@@ -2541,14 +2550,61 @@ impl Interactivity {
                 style.refine(&group.style)
             }
 
+            let pressed = clicked_state.element;
             if let Some(active_style) = self.active_style.as_ref()
-                && clicked_state.element
+                && pressed
             {
                 style.refine(active_style)
+            } else if pressed && self.presses_dim() {
+                // No pressed look of its own: a clickable element dims a little while held.
+                style.opacity = Some(style.opacity.unwrap_or(1.0).min(0.78));
+            }
+            drop(clicked_state);
+
+            if self.eases_colours()
+                && let Some(target) = crate::transition::Tint::of(&style)
+            {
+                let (tint, moving) = crate::transition::step(
+                    &mut element_state.transition,
+                    target,
+                    std::time::Instant::now(),
+                );
+                if moving {
+                    window.request_animation_frame();
+                }
+                if let Some(id) = &self.element_id {
+                    crate::transition::probe(id, &tint);
+                }
+                if tint != target {
+                    tint.put(&mut style);
+                }
             }
         }
 
         style
+    }
+
+    /// Whether a click that is held on this element dims it: it has click listeners, shows the
+    /// pointing hand and has no pressed look of its own.
+    fn presses_dim(&self) -> bool {
+        !self.click_listeners.is_empty()
+            && self.active_style.is_none()
+            && self.group_active_style.is_none()
+            && matches!(
+                self.base_style.mouse_cursor,
+                Some(crate::CursorStyle::PointingHand)
+            )
+    }
+
+    /// Whether the colours of this element ease when they change.
+    fn eases_colours(&self) -> bool {
+        self.transition
+            || !self.click_listeners.is_empty()
+            || self.hover_style.is_some()
+            || self.group_hover_style.is_some()
+            || self.active_style.is_some()
+            || self.group_active_style.is_some()
+            || self.presses_dim()
     }
 }
 
@@ -2562,6 +2618,7 @@ pub struct InteractiveElementState {
     pub(crate) pending_mouse_down: Option<Rc<RefCell<Option<MouseDownEvent>>>>,
     pub(crate) scroll_offset: Option<Rc<RefCell<Point<Pixels>>>>,
     pub(crate) active_tooltip: Option<Rc<RefCell<Option<ActiveTooltip>>>>,
+    pub(crate) transition: Option<crate::transition::Running>,
 }
 
 /// Whether or not the element or a group that contains it is clicked by the mouse.

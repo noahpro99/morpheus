@@ -621,8 +621,12 @@ pub(crate) fn overlay(
         })
         .on_mouse_down(MouseButton::Left, move |_, window, cx| close(window, cx))
         .child(content)
-        .child(focus_in)
-        .e2e("div", "overlay");
+        .child(focus_in);
+    // The dim and the dialog fade in together, the dialog rising a few pixels into its place.
+    let layer = crate::motion::appear(layer, "overlay-in", move |el, t| {
+        el.opacity(t).pt(px(top + 12.0 * (1.0 - t)))
+    })
+    .e2e("div", "overlay");
     deferred(layer).with_priority(20).into_any_element()
 }
 
@@ -1105,7 +1109,7 @@ pub fn render_toasts(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElemen
         .max_w(px(360.0))
         .children(shell.toasts.items.iter().map(|toast| {
             let id = toast.id;
-            div()
+            let el = div()
                 .id(ElementId::from(SharedString::from(format!("toast-{id}"))))
                 .flex()
                 .items_center()
@@ -1154,7 +1158,8 @@ pub fn render_toasts(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElemen
                         .e2e("button", "toast-undo")
                         .text(t("Undo")),
                     )
-                })
+                });
+            crate::motion::slide_in(el, SharedString::from(format!("toast-in-{id}")), 24.0)
                 .e2e("div", "toast")
                 .attr("role", "status")
         }))

@@ -36,6 +36,8 @@ mod scene;
 mod shared_string;
 mod shared_uri;
 mod style;
+mod transition;
+pub use transition::{painted, reduce_motion, set_probe as set_transition_probe, set_reduce_motion, set_transition_span};
 mod styled;
 mod subscription;
 mod svg_renderer;

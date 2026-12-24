@@ -647,8 +647,12 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
         .child(avatar_el)
         .child(user_info)
         .child(divider)
-        .child(actions)
-        .e2e("div", "user-panel-expanded");
+        .child(actions);
+    let card = crate::motion::appear(card, "user-panel-in", |el, t| {
+        el.opacity(t)
+            .bottom(px(theme::BOTTOM_H + theme::BOTTOM_GAP - crate::motion::RISE * (1.0 - t)))
+    })
+    .e2e("div", "user-panel-expanded");
 
     gpui::deferred(card).with_priority(30).into_any_element()
 }
@@ -847,7 +851,8 @@ fn render_account_flyout(shell: &Shell, window: &gpui::Window, cx: &mut Context<
             .attr("title", ts("Add Account")),
     );
 
-    col.e2e("div", "account-flyout")
+    crate::motion::fade_in(col, "account-flyout-in")
+        .e2e("div", "account-flyout")
         .attr("id", "account-flyout")
         .into_any_element()
 }

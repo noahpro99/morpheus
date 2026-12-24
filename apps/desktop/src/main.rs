@@ -50,6 +50,7 @@ mod member_actions;
 mod members;
 mod memory;
 mod menu;
+mod motion;
 mod message;
 mod mini_call;
 mod mod_view;
@@ -949,6 +950,7 @@ fn main() {
         std::process::exit(code);
     }
     fd_limit::raise();
+    motion::init();
     if status_feed::native_messaging_requested() {
         status_feed::run_native_host();
         return;

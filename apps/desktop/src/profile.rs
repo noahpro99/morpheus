@@ -1051,7 +1051,8 @@ impl Render for ProfileCard {
             .line_height(relative(theme::LINE_HEIGHT))
             .child(banner)
             .child(body)
-            .children(self.reporting.then(|| self.report_form(cx)))
+            .children(self.reporting.then(|| self.report_form(cx)));
+        let card = crate::motion::rise_in(card, "profile-card-in")
             .e2e("div", "profile-card")
             .focusable(&self.focus);
         let layer = div()

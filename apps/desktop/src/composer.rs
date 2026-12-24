@@ -1198,7 +1198,9 @@ impl Composer {
                 .left(px(16.0))
                 .right(px(16.0))
                 .mb(px(-8.0))
-                .child(list.e2e("div", "autocomplete").attr("role", "listbox"))
+                .child(
+                    crate::motion::rise_in(list, "autocomplete-in")
+                        .e2e("div", "autocomplete").attr("role", "listbox"))
                 .into_any_element(),
         )
     }
@@ -1318,7 +1320,11 @@ impl Composer {
                 .bottom(relative(1.0))
                 .right(px(16.0))
                 .mb(px(-8.0))
-                .child(grid.e2e("div", "emoji-panel").attr("role", "dialog"))
+                .child(
+                    crate::motion::rise_in(grid, "emoji-panel-in")
+                        .e2e("div", "emoji-panel")
+                        .attr("role", "dialog"),
+                )
                 .into_any_element(),
         )
     }

@@ -300,7 +300,7 @@ fn panel(
     for (row, item) in menu.items.iter().enumerate() {
         column = column.child(item_el(menu, row, None, item, width, height, cx));
     }
-    column
+    crate::motion::rise_in(column, "context-menu-in")
         .e2e("div", "context-menu")
         .attr("radius", theme::radius_attr(theme::RADIUS_LG))
         .attr(

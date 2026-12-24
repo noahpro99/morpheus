@@ -101,7 +101,15 @@ pub(crate) fn toggle_row_ext(
         theme::RADIUS_SM,
     );
 
+    // The knob slides between its two ends (and the track and the knob change colour) over the
+    // short ease, instead of jumping.
+    let slide = crate::motion::eased(&format!("knob-{switch}"), if on { 1.0 } else { 0.0 }, cx);
     let knob = div()
+        .id(ElementId::from(SharedString::from(format!("knob-{switch}"))))
+        .transition_colours()
+        .absolute()
+        .top(px(2.0))
+        .left(px(2.0 + 18.0 * slide))
         .size(px(16.0))
         .rounded_full()
         .bg(rgb(theme::on(if on {
@@ -111,13 +119,12 @@ pub(crate) fn toggle_row_ext(
         })));
     let toggle = div()
         .id(switch)
+        .transition_colours()
+        .relative()
         .flex_none()
         .w(px(38.0))
         .h(px(20.0))
         .rounded_full()
-        .p(px(2.0))
-        .flex()
-        .when(on, |d| d.justify_end())
         .bg(if on {
             rgb(theme::accent_solid())
         } else {
