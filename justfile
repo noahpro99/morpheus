@@ -352,6 +352,6 @@ parity half="all":
 
 # The noise-suppression benchmark (#1028), run on envy-15: real speech + real noise through Off / Standard /
 # Strong, scored with DNSMOS P.835, SI-SDR, ESTOI and PESQ (and Discord's recording if there is one); the
-# report's path is printed. Extra args go to the runner: `just ns-bench --modes strong --label try1 --set atten_limit_db=30`.
+# report's path is printed. Extra args go to the runner: `just ns-bench --modes strong --label try1 --set atten_limit_db=30` (on envy-15, or here when envy is down).
 ns-bench *args:
     scripts/ns-bench/run.sh {{args}}
