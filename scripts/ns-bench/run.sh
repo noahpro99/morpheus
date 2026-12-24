@@ -31,6 +31,8 @@ RUN="nice -n 19 target/release/examples/ns_bench --in $NS_BENCH/corpus/noisy --o
 if [ "$#" -eq 0 ]; then
   rm -f "$NS_BENCH/systems/timing.csv"
   # Suppression alone (AGC pumps the level and swamps SI-SDR and PESQ), and Strong as the apps run it, with AGC.
+  # The clean clips through the same pipeline without suppression: the reference of the intrusive metrics.
+  nice -n 19 target/release/examples/ns_bench --in "$NS_BENCH/corpus/clean" --out "$NS_BENCH/systems" --modes off --label _ref --switch auto_gain=off --switch gate_auto=off
   $RUN --modes off,standard,strong --switch auto_gain=off
   $RUN --modes strong --label strong-agc
 else

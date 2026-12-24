@@ -169,7 +169,7 @@ def main():
     manifest = json.load(open(os.path.join(here, "MANIFEST.json")))
     clips = manifest["clips"]
     sysdir = os.path.join(root, "systems")
-    labels = [s for s in args.systems.split(",") if s] or sorted(d for d in os.listdir(sysdir) if os.path.isdir(os.path.join(sysdir, d)))
+    labels = [s for s in args.systems.split(",") if s] or sorted(d for d in os.listdir(sysdir) if os.path.isdir(os.path.join(sysdir, d)) and not d.startswith("_"))
     from pesq import pesq
     from pystoi import stoi
     mos = Dnsmos(os.path.join(root, "models", "sig_bak_ovr.onnx"))
@@ -179,6 +179,10 @@ def main():
         noisy = load(os.path.join(root, "corpus", "noisy", name + ".wav"))
         clean = load(os.path.join(root, "corpus", "clean", name + ".wav")) if c["clean"] else None
         speech = speech_frames(clean) if clean is not None else None
+        # Ours go through WebRTC's high-pass and band split, which shift phases: SI-SDR, PESQ and ESTOI are taken against
+        # the clean clip through the same pipeline with no suppression (systems/_ref, made by run.sh), not the raw clean.
+        refp = os.path.join(sysdir, "_ref", name + ".wav")
+        pref = load(refp) if os.path.exists(refp) and clean is not None else clean
         systems = [("input", noisy)] + ([("clean", clean)] if clean is not None else [])
         for lab in labels:
             p = os.path.join(sysdir, lab, name + ".wav")
@@ -190,21 +194,22 @@ def main():
                 x, lag = align(x, noisy, 1500)
             if lab not in ("input", "clean") and clean is not None:
                 # ours come out lined up by the runner to within a few samples (the delay it knows is approximate)
-                x, shift = fine_align(x, clean)
+                x, shift = fine_align(x, pref)
                 lag += shift / 48.0
             sig, bak, ovr = mos(x)
             row = dict(system=lab, clip=name, kind=c["kind"], noise=c["noise"] or "", snr=c["snr_db"] if c["snr_db"] is not None else "",
                        speaker=c["speaker"] or "", sig=sig, bak=bak, ovrl=ovr, lag_ms=lag,
                        sisdr="", estoi="", pesq="", onset_db="", pause_db="", resid_db="")
             if clean is not None and lab != "clean":
-                n = min(len(x), len(clean))
-                row["sisdr"] = si_sdr(to16(x[:n]), to16(clean[:n]))
+                ref = clean if lab.startswith("discord") or lab == "input" or pref is None else pref
+                n = min(len(x), len(ref))
+                row["sisdr"] = si_sdr(to16(x[:n]), to16(ref[:n]))
                 try:
-                    row["estoi"] = stoi(to16(clean[:n]), to16(x[:n]), R, extended=True)
+                    row["estoi"] = stoi(to16(ref[:n]), to16(x[:n]), R, extended=True)
                 except Exception:
                     pass
                 try:
-                    row["pesq"] = pesq(R, to16(clean[:n]), to16(x[:n]), "wb")
+                    row["pesq"] = pesq(R, to16(ref[:n]), to16(x[:n]), "wb")
                 except Exception:
                     pass
                 row["onset_db"] = onset_loss_db(x[:n], clean[:n], speech[: n // 480])
