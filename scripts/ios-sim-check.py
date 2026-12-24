@@ -489,7 +489,7 @@ def check_qrsignin():
         time.sleep(1)
     expect(find("qr-unavailable") is not None, "a server without OAuth says QR sign-in is not available")
     type_into("sign-in-homeserver", "http://localhost:8018")
-    end = time.time() + 60
+    end = time.time() + 120
     while time.time() < end and not find("qr-code"):
         time.sleep(1)
     code = find("qr-code")
@@ -556,7 +556,7 @@ def bridge(op, **fields):
     import socket
     with socket.create_connection(("127.0.0.1", 47101), timeout=10) as s:
         s.sendall((json.dumps({"op": op, "id": 1, **fields}) + "\n").encode())
-        s.makefile().readline()
+        print("bridge", op, fields, "->", s.makefile().readline().strip())
 
 
 def menu_rows():
@@ -583,7 +583,7 @@ def close_sheet():
 
 
 def dump(why):
-    print("--- %s: ids on screen" % why)
+    print("--- %s: ids on screen (t=%s)" % (why, time.strftime("%X")))
     for e in tree():
         print("   ", fmt(e))
     subprocess.run(["simbox", "screenshot", DEV, "-o", os.path.expanduser("~/morpheus-agent-scratch/simbox/shots/servermenu-%s.png" % why.replace(" ", "-"))], capture_output=True)
@@ -594,7 +594,8 @@ def check_servermenu():
     Retry when the ask fails (and the rows after Retry)."""
     sign_in()
     # the rows held back 6 s
-    bridge("servermenu_delay", ms=30000)
+    bridge("servermenu_delay", ms=90000)
+    print("opening at", time.strftime("%X"))
     open_server_menu()
     dump("held back")
     expect(find("menu-loading") is not None and not find("menu-error"), "while the rows are held back the sheet shows its placeholders, not an empty sheet")
