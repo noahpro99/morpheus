@@ -116,6 +116,7 @@ struct CallView: View {
         VStack(spacing: 8) {
             Avatar(name: card.name, media: card.avatar, size: 72)
                 .overlay(Circle().strokeBorder(Color.green, lineWidth: card.speaking ? 3 : 0).padding(-4))
+                .animation(.easeOut(duration: 0.2), value: card.speaking)
             Text(card.name).font(.subheadline).foregroundStyle(model.theme.text).lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: 132)
@@ -242,6 +243,7 @@ struct VideoCardTile: View {
         .aspectRatio(16 / 9, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.green, lineWidth: speaking ? 3 : 0))
+        .animation(.easeOut(duration: 0.2), value: speaking)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) video")
         .accessibilityIdentifier("call-video")

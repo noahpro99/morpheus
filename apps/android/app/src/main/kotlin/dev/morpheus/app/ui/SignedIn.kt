@@ -788,7 +788,7 @@ private fun ChannelList(
             ) {
                 items(totalItems, key = { entries[it].key }) { insertionIndex ->
                     // Insertion order is drawing order; a reverse-layout list draws it bottom-up, so count down from the total for TalkBack (#607).
-                    val order = Modifier.semantics { traversalIndex = if (reverseLayout) (totalItems - 1 - insertionIndex).toFloat() else insertionIndex.toFloat() }
+                    val order = Modifier.animateItem().semantics { traversalIndex = if (reverseLayout) (totalItems - 1 - insertionIndex).toFloat() else insertionIndex.toFloat() }
                     when (val entry = entries[insertionIndex]) {
                         is ChannelEntry.Header -> SectionHeader(entry.title, order)
                         is ChannelEntry.Invite -> InviteCard(entry.invite, model, order)

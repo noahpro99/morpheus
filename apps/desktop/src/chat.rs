@@ -449,6 +449,12 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 }
                 content = content.child(composer.clone());
             }
+            // A room switch eases the new room in from a little dim (nothing moves; input is not held up).
+            let content = crate::motion::appear(
+                content,
+                gpui::SharedString::from(format!("chat-in-{}", room.id)),
+                |el, t| el.opacity(0.6 + 0.4 * t),
+            );
             let mut body = div().flex().flex_1().min_h_0().child(content);
             // The side column: the search results, else the member list.
             let searching = shell.search.as_ref().is_some_and(|(id, _)| id == &room.id);

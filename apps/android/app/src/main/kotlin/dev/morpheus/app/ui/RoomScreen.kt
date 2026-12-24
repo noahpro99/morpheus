@@ -426,7 +426,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
                 val typing = typingLine
                 if (typing != null) {
                     Surface(
-                        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                        Modifier.fadeInOnce().padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                         shape = androidx.compose.foundation.shape.CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
@@ -821,6 +821,9 @@ private fun Timeline(
         contentPadding = listPadding,
     ) {
         items(items, key = { rowKey(it) }) { row ->
+            // A row that arrives (a new message, a call chip) fades in over the standard motion; nothing is moved (no placement, no fade out):
+            // the rows that are drawn never shift (#1029, AGENTS.md section 4).
+            Box(Modifier.animateItem(fadeInSpec = androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.StandardDecelerate), placementSpec = null, fadeOutSpec = null)) {
             when (row) {
                 is TimelineRow.Message -> if (row.message.senderId in ignored && row.message.key !in revealed) {
                     Surface(onClick = { revealed = revealed + row.message.key }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("ignored-fold"), color = Color.Transparent) {
@@ -886,6 +889,7 @@ private fun Timeline(
                     HorizontalDivider(Modifier.weight(1f).testTag("new-line"), color = MaterialTheme.colorScheme.error)
                 }
             }
+            }
         }
         // Older messages on their way (#501): skeleton rows above the oldest, so scrolling up never meets a blank edge. They are the last item of
         // this bottom-up list, past the one the list is anchored on (#470), so their coming and going moves nothing the person is reading.
@@ -909,14 +913,20 @@ private fun Timeline(
     val unreadBelow by remember(items, dividerAt) { derivedStateOf { if (dividerAt < 0) 0 else items.withIndex().count { (i, row) -> row is TimelineRow.Message && i < minOf(state.firstVisibleItemIndex, dividerAt) } } }
     var countWhenAway by remember { mutableIntStateOf(messageCount) }
     LaunchedEffect(away) { if (away) countWhenAway = messageCount }
-    if (away) {
+    // It fades and scales in and fades out (#1029), on the Material 3 motion tokens; it is drawn at its place from the first frame.
+    androidx.compose.animation.AnimatedVisibility(
+        visible = away,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = Space.sm, bottom = controlsInset),
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedDecelerate)) +
+            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedDecelerate), initialScale = 0.8f),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.StandardAccelerate)),
+    ) {
         val scope = jumpScope
         // The unread messages below what is on the screen: those newer than the NEW divider, or what came in while the reader was up here (#556).
         val fresh = if (dividerAt >= 0) unreadBelow else (messageCount - countWhenAway).coerceAtLeast(0)
         // A round button the same size and horizontal inset as the send button (#848), above the composer; a count of what is new below on its corner.
         androidx.compose.material3.BadgedBox(
             { if (fresh > 0) androidx.compose.material3.Badge { Text(if (fresh > 99) "99+" else fresh.toString(), Modifier.testTag("jump-present-count")) } },
-            Modifier.align(Alignment.BottomEnd).padding(end = Space.sm, bottom = controlsInset),
         ) {
             androidx.compose.material3.SmallFloatingActionButton(
                 { scope.launch { state.jumpToPresent(density) } },
@@ -1322,9 +1332,9 @@ private fun MessageRow(
                                     if (reaction.mine) stateDescription = t("You reacted")
                                 }
                                 .testTag("reaction-${reaction.key}"),
-                            color = if (reaction.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent,
+                            color = androidx.compose.animation.animateColorAsState(if (reaction.mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0f), androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.Standard), label = "reaction-fill").value,
                             shape = RoundedCornerShape(Radius.card),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, if (reaction.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.animation.animateColorAsState(if (reaction.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh, androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.Standard), label = "reaction-edge").value),
                         ) {
                             Row(
                                 Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -2121,7 +2131,7 @@ internal fun ComposerBanner(@androidx.annotation.DrawableRes icon: Int, barTag: 
     // block's top edge and never show through it (#886, #851). It keeps the field's own 8 dp below it (#915), so the banner has
     // the same gap above it (to the background's top edge) as below it (to the field).
     SurfaceRow(
-        Modifier.fillMaxWidth().padding(bottom = Space.sm).testTag(barTag),
+        Modifier.fadeInOnce().fillMaxWidth().padding(bottom = Space.sm).testTag(barTag),
         color = MaterialTheme.colorScheme.surface,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.sm),

@@ -37,8 +37,8 @@ struct ListsView: View {
                     .zIndex(0.5)
             }
             if palette {
-                Palette(close: { palette = false }, choose: choose)
-                    .swipePage(back: { palette = false })
+                Palette(close: { withAnimation(Motion.slide) { palette = false } }, choose: choose)
+                    .swipePage(back: { withAnimation(Motion.slide) { palette = false } })
                     .zIndex(1)
             }
         }
@@ -168,7 +168,7 @@ struct ListsView: View {
     /// own picture (its menu), on the DMs your picture (Settings; a long press switches account).
     private var bar: some View {
         HStack(spacing: 0) {
-            Button { Haptics.tap(); palette = true } label: {
+            Button { Haptics.tap(); withAnimation(Motion.slide) { palette = true } } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
                     Text(searchHint).foregroundStyle(model.theme.muted)
@@ -658,8 +658,10 @@ struct VerifyBanner: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("verify-banner")
+                .transition(.opacity)
             }
         }
+        .animation(.easeOut(duration: 0.25), value: shown)
         .task {
             // Until the status is known nothing shows (Android's banner needs the security state too); it is asked again while the lists are open,
             // besides the core's own word that it changed.

@@ -225,6 +225,9 @@ pub struct SettingsView {
     /// view (#800), and how many frames that has been trying.
     scroll_to_highlight: bool,
     scroll_attempts: u8,
+    /// The page last drawn, and the page whose content is easing in (#1029): not the first page drawn when Settings opens.
+    shown_page: Option<SettingsPage>,
+    fading_page: Option<SettingsPage>,
     /// The defaults for direct messages (0) and group rooms (1), as the
     /// server has them, and what saving them said.
     notify_defaults: [Option<NotifyMode>; 2],
@@ -652,6 +655,8 @@ impl SettingsView {
             result_cursor: 0,
             scroll_to_highlight: false,
             scroll_attempts: 0,
+            shown_page: None,
+            fading_page: None,
             notify_defaults: [None, None],
             notify_notes: [None, None],
             on_here: true,
@@ -2345,6 +2350,8 @@ impl Render for SettingsView {
             return self.onboarding_panel(step, window, cx);
         }
         if !self.open {
+            self.shown_page = None;
+            self.fading_page = None;
             return div().into_any_element();
         }
         // Whatever holds the focus has gone from the window (a page switched away from a
@@ -2388,6 +2395,10 @@ impl Render for SettingsView {
             self.key_input.read(cx).focus(window);
         }
         let page = self.page;
+        if self.shown_page.is_some_and(|p| p != page) {
+            self.fading_page = Some(page);
+        }
+        self.shown_page = Some(page);
         let query = self.search.read(cx).value().to_owned();
         let searching = !query.trim().is_empty();
         let found = find_settings(&query, true);
@@ -2769,10 +2780,15 @@ impl Render for SettingsView {
             .relative()
             .shadow_lg()
             .child(nav)
-            .child(crate::motion::fade_in(
-                content_area,
-                gpui::SharedString::from(format!("settings-page-in-{page:?}")),
-            ))
+            .child(if self.fading_page == Some(page) {
+                crate::motion::fade_in(
+                    content_area,
+                    gpui::SharedString::from(format!("settings-page-in-{page:?}")),
+                )
+                .into_any_element()
+            } else {
+                content_area.into_any_element()
+            })
             .child(close_button)
             .e2e("div", "settings")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
