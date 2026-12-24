@@ -50,13 +50,18 @@ final class MicPump: @unchecked Sendable {
 
     private var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
 
+    /// A voice-like test signal (a noise suppressor removes a bare sine): the 220 Hz fundamental with its harmonics, 1.4 s on, 0.6 s off.
     private func playTone() async {
-        var phase = 0.0
+        var n = 0
         while isRunning {
-            let chunk = (0..<480).map { _ -> Int16 in
-                phase += 2 * Double.pi * 440 / 48_000
-                return Int16(sin(phase) * 8000)
+            let chunk = (0..<480).map { i -> Int16 in
+                let t = Double(n + i) / 48_000
+                guard t.truncatingRemainder(dividingBy: 2.0) < 1.4 else { return 0 }
+                var v = 0.0
+                for h in 1...12 { v += sin(2 * Double.pi * 220 * Double(h) * t) / Double(h) }
+                return Int16(v * 4000)
             }
+            n += 480
             if !pushCallMic(samples: chunk) { return }
             frames += 1
             try? await Task.sleep(nanoseconds: 10_000_000)

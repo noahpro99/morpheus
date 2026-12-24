@@ -730,6 +730,22 @@ def check_call():
     last = seen[-1] if seen else ""
     cleaned = int(last.split()[1]) if last.startswith("mic-frames") else 0
     expect(cleaned > 500, f"the model cleaned and sent frames from the pump ({last!r})")
+    if "--bob" in sys.argv:  # a second party records what arrives (morpheus-e2e ios_call_audio.rs): speak, mute, unmute
+        events = os.path.join(os.environ["IOS_CALL_DIR"], "events.txt")
+
+        def note(name):
+            with open(events, "a") as f:
+                f.write(f"{name} {int(time.time() * 1000)}\n")
+
+        note("speaking")
+        time.sleep(9)
+        tap("call-mute")
+        note("muted")
+        time.sleep(6)
+        tap("call-mute")
+        note("unmuted")
+        time.sleep(7)
+        note("end")
     if "--hold" in sys.argv:
         time.sleep(float(sys.argv[sys.argv.index("--hold") + 1]))
     tap("call-hangup")
