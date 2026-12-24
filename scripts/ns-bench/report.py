@@ -2,9 +2,9 @@
 import csv, html, os
 import numpy as np
 
-ORDER = ["input", "off", "standard", "strong", "strong-agc", "discord", "clean"]
+ORDER = ["input", "off", "standard", "strong", "strong-agc", "dfn-untuned", "discord", "clean"]
 NAMES = {"input": "Input (noisy)", "off": "Morpheus Off", "standard": "Morpheus Standard", "strong": "Morpheus Strong",
-         "discord": "Discord (Krisp)", "strong-agc": "Morpheus Strong, with AGC (as the apps run it)", "clean": "Clean reference"}
+         "discord": "Discord (Krisp)", "strong-agc": "Morpheus Strong, with AGC (as the apps run it)", "dfn-untuned": "DeepFilterNet 3, untuned (reference)", "clean": "Clean reference"}
 METRICS = [("sig", "SIG", 2), ("bak", "BAK", 2), ("ovrl", "OVRL", 2), ("sisdr", "SI-SDR dB", 1), ("estoi", "ESTOI", 3),
            ("pesq", "PESQ-WB", 2), ("onset_db", "Onset dB", 1), ("pause_db", "Pause dB", 1)]
 
