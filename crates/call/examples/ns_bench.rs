@@ -7,7 +7,7 @@
 //!
 //!     cargo run --release -p morpheus-call --example ns_bench -- \
 //!         --in DIR --out DIR [--modes off,standard,strong] [--label NAME] \
-//!         [--set atten_limit_db=30] [--switch post_filter=on] [--model dfn3|dfn3ll] [--untuned]
+//!         [--set atten_limit_db=30] [--switch post_filter=on] [--model dfn3|dfn3ll] [--untuned] [--model-dir DIR]
 //!
 //! Writes `OUT/<label>/<clip>.wav` and appends one line per clip to `OUT/timing.csv`: the time one frame
 //! took (mean, median, 99th percentile, worst; the CPU share is the mean over 10 ms) and the delay.
@@ -89,6 +89,7 @@ fn main() {
                 i += 1;
                 continue;
             }
+            "--model-dir" => morpheus_call::set_model_dir(value.clone().into()),
             "--model" => tuning.model = NoiseModel::from_key(&value).expect("dfn3 or dfn3ll"),
             other => panic!("unknown argument {other}"),
         }
