@@ -101,6 +101,6 @@ final class ChatFeatureTests: MorpheusTestCase {
         openGeneral()
         XCTAssertTrue(app.buttons["attach"].exists)
         app.buttons["emoji-button"].tap()
-        XCTAssertTrue(app.otherElements["emoji-sheet"].waitForExistence(timeout: 20), "the panel under the composer")
+        XCTAssertTrue(app.otherElements["emoji-panel"].waitForExistence(timeout: 20), "the panel under the composer")
     }
 }

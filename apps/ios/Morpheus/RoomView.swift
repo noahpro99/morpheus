@@ -79,7 +79,13 @@ final class RoomModel {
                 let echoed = rows.contains { if case let .message(m) = $0 { m.plainText == text } else { false } }
                 Marks.mark("rows arrived: \(rows.count) rows, echo of the sent message \(echoed ? "in them" : "not in them")")
             }
+            #if DEBUG
+            if rows.isEmpty { DispatchQueue.main.async { if self?.rows.isEmpty == false { MorpheusTestBridge.note("rows arrived: 0 (the core snapshot is empty) after \(self?.rows.count ?? 0)") } } }
+            #endif
             self?.latest.push(rows) {
+                #if DEBUG
+                if let was = self?.rows.count, $0.count < was, self?.loadingOlder == true || $0.isEmpty { MorpheusTestBridge.note("rows dropped \(was) -> \($0.count) (older page loading: \(self?.loadingOlder == true))") }
+                #endif
                 self?.rows = $0
                 if Marks.on, Marks.pending != nil { Marks.mark("rows applied to the screen: \($0.count)") }
             }
@@ -573,7 +579,7 @@ struct RoomView: View {
                 }
             }
             .animation(.snappy(duration: 0.2), value: canSend)
-            if showEmoji { EmojiPanel { draft += $0 }.transition(.move(edge: .bottom)) }
+            if showEmoji { EmojiPanel(pick: { draft += $0 }, backspace: { if !draft.isEmpty { draft.removeLast() } }).transition(.move(edge: .bottom)) }
             // They slide up and expand in (Medium2, emphasized decelerate), and out (Short4, emphasized accelerate), as Android's do.
             if !composing, thread == nil {
                 chips.transition(.asymmetric(
@@ -1068,17 +1074,22 @@ struct CameraPicker: UIViewControllerRepresentable {
 struct EmojiPanel: View {
     @Environment(AppModel.self) private var model
     let pick: (String) -> Void
+    /// The key beside the search box: a press takes back the emoji (the whole grapheme) before the end of the draft, holding it repeats (Android's BackspaceKey, #890).
+    let backspace: () -> Void
     @State private var query = ""
 
     var body: some View {
         let panel = model.morpheus.emojiPanel(query: query)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
-                TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("emoji-search")
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
+                    TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("emoji-search")
+                }
+                .padding(.horizontal, 14).frame(minHeight: 44)
+                .glassBackground(in: Capsule())
+                BackspaceKey(backspace: backspace)
             }
-            .padding(.horizontal, 14).frame(minHeight: 44)
-            .glassBackground(in: Capsule())
             .padding(.horizontal, 12).padding(.bottom, 8)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 12) {
@@ -1098,7 +1109,61 @@ struct EmojiPanel: View {
             }
         }
         .frame(height: 300)
-        .accessibilityIdentifier("emoji-sheet")
+        .overlay(alignment: .topLeading) {
+            Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("Emoji panel").accessibilityIdentifier("emoji-panel")
+        }
+    }
+}
+
+/// The emoji panel's backspace: one press takes one emoji back, a press held for 0.4 s repeats every 50 ms (Android's BackspaceKey).
+struct BackspaceKey: View {
+    @Environment(AppModel.self) private var model
+    let backspace: () -> Void
+
+    var body: some View {
+        Button {} label: {
+            Image(systemName: "delete.left").accessibilityHidden(true)
+                .foregroundStyle(model.theme.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(RepeatingKeyStyle(press: backspace))
+        .accessibilityLabel("Backspace")
+        .accessibilityAction(.default) { backspace() }
+        .accessibilityIdentifier("emoji-backspace")
+    }
+}
+
+/// A key that acts on the press and, held, again every 50 ms after 0.4 s.
+private struct RepeatingKeyStyle: ButtonStyle {
+    let press: () -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        Repeater(pressed: configuration.isPressed, press: press) { configuration.label }
+    }
+
+    private struct Repeater<Label: View>: View {
+        let pressed: Bool
+        let press: () -> Void
+        @ViewBuilder let label: Label
+        @State private var repeating: Task<Void, Never>?
+
+        var body: some View {
+            label
+                .onChange(of: pressed) { _, now in
+                    repeating?.cancel()
+                    guard now else { return }
+                    press()
+                    repeating = Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(400))
+                        while !Task.isCancelled {
+                            press()
+                            try? await Task.sleep(for: .milliseconds(50))
+                        }
+                    }
+                }
+                .onDisappear { repeating?.cancel() }
+        }
     }
 }
 
