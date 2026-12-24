@@ -88,16 +88,41 @@ class HttpFile(io.RawIOBase):
         return len(data)
 
 
+def download(url, path, workers=12, chunk=64 << 20):
+    """A big file by parallel range requests (the server gives about 2 MB/s a connection), written in place."""
+    from concurrent.futures import ThreadPoolExecutor
+    size = HttpFile(url).size
+    fd = os.open(path, os.O_RDWR | os.O_CREAT)
+    os.ftruncate(fd, size)
+
+    def part(lo):
+        hi = min(lo + chunk, size) - 1
+        for attempt in range(6):
+            try:
+                req = urllib.request.Request(url, headers={"Range": f"bytes={lo}-{hi}"})
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    data = r.read()
+                if len(data) == hi - lo + 1:
+                    os.pwrite(fd, data, lo)
+                    return
+            except OSError:
+                pass
+        raise RuntimeError(f"{url}: bytes {lo}-{hi} failed")
+
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(part, range(0, size, chunk)))
+    os.close(fd)
+
+
 def fetch_vctk(raw):
     """The big VCTK zip is a zip inside a deflated zip, so it cannot be read by ranges: download it (11.7 GB,
     resumable), take the inner zip out, and delete the outer. The inner zip is deleted again at the end."""
-    import subprocess
     tmp = os.path.join(raw, "_vctk")
     os.makedirs(tmp, exist_ok=True)
     inner = os.path.join(tmp, "VCTK-Corpus-0.92.zip")
     if not os.path.exists(inner):
         outer = os.path.join(tmp, "DS_10283_3443.zip")
-        subprocess.run(["curl", "-fL", "-C", "-", "--retry", "5", "-o", outer, VCTK_URL], check=True)
+        download(VCTK_URL, outer)
         with zipfile.ZipFile(outer) as z, z.open("VCTK-Corpus-0.92.zip") as src, open(inner + ".part", "wb") as dst:
             while chunk := src.read(1 << 24):
                 dst.write(chunk)
@@ -144,7 +169,7 @@ def main():
     vz = zipfile.ZipFile(fetch_vctk(raw))
     names = {}
     for n in vz.namelist():
-        if "/wav48_silence_trimmed/" in n and n.endswith("_mic1.flac"):
+        if n.startswith("wav48_silence_trimmed/") and n.endswith("_mic1.flac"):
             names.setdefault(n.split("/")[-2], []).append(n)
     for spk in names:
         names[spk].sort()
@@ -232,6 +257,8 @@ def main():
         n = int(8 * SR)
         nz, start = noise_segment(key, n)
         nz = nz * 10 ** ((NOISE_ONLY_DBFS - rms_db(nz)) / 20)
+        if np.abs(nz).max() > 0.9:  # a clatter: keep it below clipping
+            nz = nz * (0.9 / np.abs(nz).max())
         name = f"noiseonly_{key}"
         clips.append(dict(name=name, kind="noise_only", noise=key, snr_db=None, speaker=None, utterances=[],
                           noise_env=dict((a, b) for a, b, _ in NOISES)[key], noise_offset_s=start / SR,

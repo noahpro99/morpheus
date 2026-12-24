@@ -39,6 +39,22 @@ def to16(x):
     return sps.resample_poly(x, 1, 3).astype(np.float32)
 
 
+def fine_align(x, ref, span=24):
+    """Shifts `x` by up to +-span samples (48 kHz) to where it correlates best with `ref`; returns it and the shift."""
+    best = (-1e30, 0)
+    for k in range(-span, span + 1):
+        seg = x[k:k + len(ref)] if k >= 0 else np.concatenate([np.zeros(-k, np.float32), x[:len(ref) + k]])
+        m = min(len(seg), len(ref))
+        c = float(seg[:m].astype(np.float64) @ ref[:m].astype(np.float64))
+        if c > best[0]:
+            best = (c, k)
+    k = best[1]
+    y = np.zeros(len(ref), np.float32)
+    seg = x[k:k + len(ref)] if k >= 0 else np.concatenate([np.zeros(-k, np.float32), x[:len(ref) + k]])
+    y[:len(seg)] = seg[:len(ref)]
+    return y, k
+
+
 def align(x, ref, max_ms):
     """Shifts `x` to line up with `ref` (cross-correlation of 16 kHz envelopes' signals), within +-max_ms.
     Returns (aligned x of len(ref), lag in ms; positive: x was late)."""
@@ -50,6 +66,17 @@ def align(x, ref, max_ms):
     cand = np.concatenate([corr[:m + 1], corr[-m:]]) if m else corr[:1]
     lags = np.concatenate([np.arange(m + 1), -np.arange(m, 0, -1)]) if m else np.zeros(1, int)
     lag = int(lags[int(np.argmax(cand))]) * 3
+    # refine at 48 kHz: the best of +-3 samples around it
+    best = (-1e30, lag)
+    for d in range(-3, 4):
+        k = lag + d
+        seg = x[max(k, 0):k + len(ref)] if k >= 0 else x[:len(ref) + k]
+        r = ref[:len(seg)] if k >= 0 else ref[-k:-k + len(seg)]
+        m = min(len(seg), len(r))
+        c = float(seg[:m].astype(np.float64) @ r[:m].astype(np.float64))
+        if c > best[0]:
+            best = (c, k)
+    lag = best[1]
     y = np.zeros(len(ref), np.float32)
     if lag >= 0:
         seg = x[lag:lag + len(ref)]
@@ -159,8 +186,12 @@ def main():
                 systems.append((lab, load(p)))
         for lab, x in systems:
             lag = 0.0
-            if lab not in ("input", "clean"):
-                x, lag = align(x, noisy, 1500 if lab.startswith("discord") else 150)
+            if lab.startswith("discord"):
+                x, lag = align(x, noisy, 1500)
+            if lab not in ("input", "clean") and clean is not None:
+                # ours come out lined up by the runner to within a few samples (the delay it knows is approximate)
+                x, shift = fine_align(x, clean)
+                lag += shift / 48.0
             sig, bak, ovr = mos(x)
             row = dict(system=lab, clip=name, kind=c["kind"], noise=c["noise"] or "", snr=c["snr_db"] if c["snr_db"] is not None else "",
                        speaker=c["speaker"] or "", sig=sig, bak=bak, ovrl=ovr, lag_ms=lag,

@@ -1,0 +1,745 @@
+{
+ "about": "Noise-suppression benchmark corpus (#1028). Rebuild with scripts/ns-bench/corpus.py; the audio is not in git.",
+ "sample_rate": 48000,
+ "seed": 1028,
+ "speech_active_dbfs": -26.0,
+ "noise_only_dbfs": -30.0,
+ "lead_in_seconds": 0.6,
+ "sources": [
+  {
+   "name": "VCTK Corpus 0.92",
+   "role": "clean speech",
+   "url": "https://datashare.ed.ac.uk/handle/10283/3443",
+   "download": "https://datashare.ed.ac.uk/download/DS_10283_3443.zip",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "citation": "Yamagishi, Veaux, MacDonald. CSTR VCTK Corpus: English Multi-speaker Corpus for CSTR Voice Cloning Toolkit (version 0.92). University of Edinburgh. The Centre for Speech Technology Research (CSTR)."
+  },
+  {
+   "name": "DEMAND: Diverse Environments Multichannel Acoustic Noise Database",
+   "role": "noise",
+   "url": "https://zenodo.org/records/1227121",
+   "download": "https://zenodo.org/records/1227121/files/{env}_48k.zip",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+   "citation": "Thiemann, Ito, Vincent. The Diverse Environments Multi-channel Acoustic Noise Database (DEMAND). Proc. Meetings on Acoustics 19, 035081 (2013)."
+  }
+ ],
+ "noise_types": [
+  {
+   "key": "keyboard_office",
+   "demand_environment": "OOFFICE",
+   "about": "small office, typing and mouse clicks"
+  },
+  {
+   "key": "kitchen",
+   "demand_environment": "DKITCHEN",
+   "about": "a kitchen being used"
+  },
+  {
+   "key": "appliance_fan",
+   "demand_environment": "DWASHING",
+   "about": "a washing machine (steady motor and fan-like noise)"
+  },
+  {
+   "key": "traffic",
+   "demand_environment": "STRAFFIC",
+   "about": "a busy road"
+  },
+  {
+   "key": "car",
+   "demand_environment": "TCAR",
+   "about": "inside a driving car"
+  },
+  {
+   "key": "cafe_babble",
+   "demand_environment": "PCAFETER",
+   "about": "a university cafeteria (babble and cutlery)"
+  },
+  {
+   "key": "meeting_babble",
+   "demand_environment": "OMEETING",
+   "about": "a meeting room full of talking"
+  },
+  {
+   "key": "public_square",
+   "demand_environment": "SPSQUARE",
+   "about": "a public square (voices, steps, distant traffic)"
+  }
+ ],
+ "missing_noise_types": "DEMAND has no dog, music or a mouth breath. Those come from the DNS Challenge noise set (per-file CC BY) and the user's own recordings: not in this version.",
+ "derived": "Clips are excerpts, concatenated and level-scaled, mixed at the stated SNR (speech active level over noise RMS); a derived work under the same CC BY 4.0, with attribution above.",
+ "clips": [
+  {
+   "name": "keyboard_office_snr00_p225",
+   "kind": "mix",
+   "noise": "keyboard_office",
+   "snr_db": 0,
+   "speaker": "p225",
+   "utterances": [
+    "p225_001_mic1.flac",
+    "p225_002_mic1.flac"
+   ],
+   "noise_env": "OOFFICE",
+   "noise_offset_s": 161.69102083333334,
+   "seconds": 7.4401875,
+   "clean": "corpus/clean/keyboard_office_snr00_p225.wav",
+   "noisy": "corpus/noisy/keyboard_office_snr00_p225.wav",
+   "clean_sha256": "b58221df835bf4c365aa01a60cde6eec546804ec9b65afbb1dfc7bae55815a05",
+   "noisy_sha256": "96ad2d7a27588f4ec2f34cf61e1f7f979becf1c0cc28ac9970d6d89da18d4b75"
+  },
+  {
+   "name": "kitchen_snr00_p226",
+   "kind": "mix",
+   "noise": "kitchen",
+   "snr_db": 0,
+   "speaker": "p226",
+   "utterances": [
+    "p226_001_mic1.flac",
+    "p226_002_mic1.flac"
+   ],
+   "noise_env": "DKITCHEN",
+   "noise_offset_s": 208.278,
+   "seconds": 8.562375,
+   "clean": "corpus/clean/kitchen_snr00_p226.wav",
+   "noisy": "corpus/noisy/kitchen_snr00_p226.wav",
+   "clean_sha256": "7c14bef97e1f7283487826560d717f7b5ac1ef4ec53bb21ad6cb34437f381f44",
+   "noisy_sha256": "0fe7ab6783aa9df75f5e81ad1ddaa0736fac521c2519063e843219e5ee284af4"
+  },
+  {
+   "name": "appliance_fan_snr00_p227",
+   "kind": "mix",
+   "noise": "appliance_fan",
+   "snr_db": 0,
+   "speaker": "p227",
+   "utterances": [
+    "p227_001_mic1.flac",
+    "p227_002_mic1.flac"
+   ],
+   "noise_env": "DWASHING",
+   "noise_offset_s": 137.55904166666667,
+   "seconds": 9.143083333333333,
+   "clean": "corpus/clean/appliance_fan_snr00_p227.wav",
+   "noisy": "corpus/noisy/appliance_fan_snr00_p227.wav",
+   "clean_sha256": "cf192c36c6fc8399836c285563fd36d40707960b09d91e80196b8f50bf102065",
+   "noisy_sha256": "2cabd2ed2740f594f0820d87cf75ae0900912d36585c134d19b865bb1fb79eed"
+  },
+  {
+   "name": "traffic_snr00_p228",
+   "kind": "mix",
+   "noise": "traffic",
+   "snr_db": 0,
+   "speaker": "p228",
+   "utterances": [
+    "p228_001_mic1.flac",
+    "p228_002_mic1.flac"
+   ],
+   "noise_env": "STRAFFIC",
+   "noise_offset_s": 220.02972916666667,
+   "seconds": 9.024604166666666,
+   "clean": "corpus/clean/traffic_snr00_p228.wav",
+   "noisy": "corpus/noisy/traffic_snr00_p228.wav",
+   "clean_sha256": "14aac6406e02a6271ebbd09996238b54cb1ec3c35647ccae2710b0b04c6fbf32",
+   "noisy_sha256": "b355535e143dac9e5157f7fc732d01b266d1bd39e9d85ea34251847662ca4025"
+  },
+  {
+   "name": "car_snr00_p232",
+   "kind": "mix",
+   "noise": "car",
+   "snr_db": 0,
+   "speaker": "p232",
+   "utterances": [
+    "p232_001_mic1.flac",
+    "p232_002_mic1.flac"
+   ],
+   "noise_env": "TCAR",
+   "noise_offset_s": 88.22202083333333,
+   "seconds": 6.6378125,
+   "clean": "corpus/clean/car_snr00_p232.wav",
+   "noisy": "corpus/noisy/car_snr00_p232.wav",
+   "clean_sha256": "aea5d2f56a6ab7f2c03814ea7a4812308461ea0dc30d082a33ab9f70201d9ee8",
+   "noisy_sha256": "4b25e043bba965f8ba69206ac8f8425fda198b7ba464a7502788d5cea51201f1"
+  },
+  {
+   "name": "cafe_babble_snr00_p234",
+   "kind": "mix",
+   "noise": "cafe_babble",
+   "snr_db": 0,
+   "speaker": "p234",
+   "utterances": [
+    "p234_001_mic1.flac",
+    "p234_002_mic1.flac"
+   ],
+   "noise_env": "PCAFETER",
+   "noise_offset_s": 271.1526666666667,
+   "seconds": 8.1981875,
+   "clean": "corpus/clean/cafe_babble_snr00_p234.wav",
+   "noisy": "corpus/noisy/cafe_babble_snr00_p234.wav",
+   "clean_sha256": "c3bef89136e67012c1cffd8a887733c16be0da8ff7e90c19ec7e0f56be337d68",
+   "noisy_sha256": "ec27f5d434c41e98ec94f5b2a1e7653250389f1497f54b72548d990e89c848b1"
+  },
+  {
+   "name": "meeting_babble_snr00_p236",
+   "kind": "mix",
+   "noise": "meeting_babble",
+   "snr_db": 0,
+   "speaker": "p236",
+   "utterances": [
+    "p236_002_mic1.flac",
+    "p236_003_mic1.flac"
+   ],
+   "noise_env": "OMEETING",
+   "noise_offset_s": 68.658,
+   "seconds": 11.054958333333333,
+   "clean": "corpus/clean/meeting_babble_snr00_p236.wav",
+   "noisy": "corpus/noisy/meeting_babble_snr00_p236.wav",
+   "clean_sha256": "80fbdc860a64fdc1abe6e8d08320842a26dedace3cf4a47a0cd936ea64a2a932",
+   "noisy_sha256": "31c6728d4c52064b99aff92a78f7467606cc4d4b038caab938e77242b1b46843"
+  },
+  {
+   "name": "public_square_snr00_p237",
+   "kind": "mix",
+   "noise": "public_square",
+   "snr_db": 0,
+   "speaker": "p237",
+   "utterances": [
+    "p237_001_mic1.flac",
+    "p237_002_mic1.flac"
+   ],
+   "noise_env": "SPSQUARE",
+   "noise_offset_s": 163.065125,
+   "seconds": 7.970541666666667,
+   "clean": "corpus/clean/public_square_snr00_p237.wav",
+   "noisy": "corpus/noisy/public_square_snr00_p237.wav",
+   "clean_sha256": "e793de5fb8da4d2a93cb477eb282802cc36ca46f5a6c2bcb6dfccb3054b807d8",
+   "noisy_sha256": "e0f0b0c7692f0a2e747a8d2f58e22f53d7899e3f0da73d8aab99a3c066993227"
+  },
+  {
+   "name": "keyboard_office_snr05_p228",
+   "kind": "mix",
+   "noise": "keyboard_office",
+   "snr_db": 5,
+   "speaker": "p228",
+   "utterances": [
+    "p228_004_mic1.flac"
+   ],
+   "noise_env": "OOFFICE",
+   "noise_offset_s": 120.5861875,
+   "seconds": 7.645333333333333,
+   "clean": "corpus/clean/keyboard_office_snr05_p228.wav",
+   "noisy": "corpus/noisy/keyboard_office_snr05_p228.wav",
+   "clean_sha256": "4a4efb493035ed1fcf3c690f9b06b32ae87279450a749021d69dac280ab2d95a",
+   "noisy_sha256": "d41350610b0e3aa400093906adcfb26230d35ffb0bc8bba246857987d1ebbc35"
+  },
+  {
+   "name": "kitchen_snr05_p232",
+   "kind": "mix",
+   "noise": "kitchen",
+   "snr_db": 5,
+   "speaker": "p232",
+   "utterances": [
+    "p232_004_mic1.flac"
+   ],
+   "noise_env": "DKITCHEN",
+   "noise_offset_s": 190.90816666666666,
+   "seconds": 5.6401875,
+   "clean": "corpus/clean/kitchen_snr05_p232.wav",
+   "noisy": "corpus/noisy/kitchen_snr05_p232.wav",
+   "clean_sha256": "ec9cea652f01006276858176a8f94c49055681085e2a1954a2ca8914893bfa06",
+   "noisy_sha256": "8f8d982a914ef10e87b678f6fbf6f191bb63bbb57a1283f104646bf43d5345d5"
+  },
+  {
+   "name": "appliance_fan_snr05_p234",
+   "kind": "mix",
+   "noise": "appliance_fan",
+   "snr_db": 5,
+   "speaker": "p234",
+   "utterances": [
+    "p234_004_mic1.flac"
+   ],
+   "noise_env": "DWASHING",
+   "noise_offset_s": 134.59997916666666,
+   "seconds": 5.887875,
+   "clean": "corpus/clean/appliance_fan_snr05_p234.wav",
+   "noisy": "corpus/noisy/appliance_fan_snr05_p234.wav",
+   "clean_sha256": "fd5c98134ea10185ae62d7b79d5c28f4f434962da272be96c66407b877dbf6dc",
+   "noisy_sha256": "e066f5bf9d78c8641406731cc008c4a226c12fcefaf70d44cbbe638f0c62bf4b"
+  },
+  {
+   "name": "traffic_snr05_p236",
+   "kind": "mix",
+   "noise": "traffic",
+   "snr_db": 5,
+   "speaker": "p236",
+   "utterances": [
+    "p236_005_mic1.flac"
+   ],
+   "noise_env": "STRAFFIC",
+   "noise_offset_s": 69.32404166666667,
+   "seconds": 8.414625,
+   "clean": "corpus/clean/traffic_snr05_p236.wav",
+   "noisy": "corpus/noisy/traffic_snr05_p236.wav",
+   "clean_sha256": "f41875d545845446100d93eb34c3f42b3529676af460b5f876204af3ecc76209",
+   "noisy_sha256": "2995938414fdd80dd2f8002c1a6cd45229beb4af90dd238d26c880ea376191a8"
+  },
+  {
+   "name": "car_snr05_p237",
+   "kind": "mix",
+   "noise": "car",
+   "snr_db": 5,
+   "speaker": "p237",
+   "utterances": [
+    "p237_004_mic1.flac"
+   ],
+   "noise_env": "TCAR",
+   "noise_offset_s": 8.612208333333333,
+   "seconds": 6.460333333333334,
+   "clean": "corpus/clean/car_snr05_p237.wav",
+   "noisy": "corpus/noisy/car_snr05_p237.wav",
+   "clean_sha256": "3ecf247ac55b611229f3356e3ae8534f1d0a4fd66aef9bea1bb7c33074305df2",
+   "noisy_sha256": "be687e102d3542186401f02c5d174c929a96acd349a235f188a1e080936fd2e8"
+  },
+  {
+   "name": "cafe_babble_snr05_p225",
+   "kind": "mix",
+   "noise": "cafe_babble",
+   "snr_db": 5,
+   "speaker": "p225",
+   "utterances": [
+    "p225_004_mic1.flac"
+   ],
+   "noise_env": "PCAFETER",
+   "noise_offset_s": 8.9608125,
+   "seconds": 5.611291666666666,
+   "clean": "corpus/clean/cafe_babble_snr05_p225.wav",
+   "noisy": "corpus/noisy/cafe_babble_snr05_p225.wav",
+   "clean_sha256": "d6e4c886095678ed9952cd951374f40c444df295d3925415de6065e640d9f1b3",
+   "noisy_sha256": "b4e4b81a5b7a1e39478d37830d3f836f01ba1817bf3736d2f303831fa2362bae"
+  },
+  {
+   "name": "meeting_babble_snr05_p226",
+   "kind": "mix",
+   "noise": "meeting_babble",
+   "snr_db": 5,
+   "speaker": "p226",
+   "utterances": [
+    "p226_004_mic1.flac"
+   ],
+   "noise_env": "OMEETING",
+   "noise_offset_s": 39.34585416666667,
+   "seconds": 7.294291666666667,
+   "clean": "corpus/clean/meeting_babble_snr05_p226.wav",
+   "noisy": "corpus/noisy/meeting_babble_snr05_p226.wav",
+   "clean_sha256": "7121be4ffd3ff098e264eb9d92ce884db620aa5ac833a92e04110aad2a76bb61",
+   "noisy_sha256": "a148833cf7b9797002ce9e74acb63baba70b667c43edfaf8438eeb3dcb8a707f"
+  },
+  {
+   "name": "public_square_snr05_p227",
+   "kind": "mix",
+   "noise": "public_square",
+   "snr_db": 5,
+   "speaker": "p227",
+   "utterances": [
+    "p227_004_mic1.flac"
+   ],
+   "noise_env": "SPSQUARE",
+   "noise_offset_s": 236.14675,
+   "seconds": 6.586333333333333,
+   "clean": "corpus/clean/public_square_snr05_p227.wav",
+   "noisy": "corpus/noisy/public_square_snr05_p227.wav",
+   "clean_sha256": "4d8f198acf53fa98c60349fba4022126d79888aa2ee11c402df77905f9ed4dbd",
+   "noisy_sha256": "83d9af63ce054ca6bb5e1995bcab3cced7025cff9d8faa320117486664fb0ed2"
+  },
+  {
+   "name": "keyboard_office_snr10_p236",
+   "kind": "mix",
+   "noise": "keyboard_office",
+   "snr_db": 10,
+   "speaker": "p236",
+   "utterances": [
+    "p236_009_mic1.flac",
+    "p236_010_mic1.flac"
+   ],
+   "noise_env": "OOFFICE",
+   "noise_offset_s": 270.7914583333333,
+   "seconds": 8.8774375,
+   "clean": "corpus/clean/keyboard_office_snr10_p236.wav",
+   "noisy": "corpus/noisy/keyboard_office_snr10_p236.wav",
+   "clean_sha256": "78b6bed421e3826d5459d78a4543d73bc5f568b3f67e162dbc7e47bad2ecc6e9",
+   "noisy_sha256": "21e631eb8f812ebdcad509458ecad6ea258ef252883738c189a16482432c3bcc"
+  },
+  {
+   "name": "kitchen_snr10_p237",
+   "kind": "mix",
+   "noise": "kitchen",
+   "snr_db": 10,
+   "speaker": "p237",
+   "utterances": [
+    "p237_007_mic1.flac"
+   ],
+   "noise_env": "DKITCHEN",
+   "noise_offset_s": 282.953875,
+   "seconds": 5.797083333333333,
+   "clean": "corpus/clean/kitchen_snr10_p237.wav",
+   "noisy": "corpus/noisy/kitchen_snr10_p237.wav",
+   "clean_sha256": "431f8522492de9b3619379b7aea4f098fac9ea3089e751889b5c4b49777caf7d",
+   "noisy_sha256": "b3fcc6a805572c79c7e9d2d53d8bc4d228a38079a638f75afa9c29fa8c04b434"
+  },
+  {
+   "name": "appliance_fan_snr10_p225",
+   "kind": "mix",
+   "noise": "appliance_fan",
+   "snr_db": 10,
+   "speaker": "p225",
+   "utterances": [
+    "p225_007_mic1.flac"
+   ],
+   "noise_env": "DWASHING",
+   "noise_offset_s": 226.62283333333335,
+   "seconds": 6.8226875,
+   "clean": "corpus/clean/appliance_fan_snr10_p225.wav",
+   "noisy": "corpus/noisy/appliance_fan_snr10_p225.wav",
+   "clean_sha256": "d8a0778ea5185eb7915587a7387c6e33a533249272b9e535177ab7607c3794e8",
+   "noisy_sha256": "c1826c90e90d74f688d97cc3a93beaa22ba2a13ed0aa65a4278dd2445cce428a"
+  },
+  {
+   "name": "traffic_snr10_p226",
+   "kind": "mix",
+   "noise": "traffic",
+   "snr_db": 10,
+   "speaker": "p226",
+   "utterances": [
+    "p226_007_mic1.flac"
+   ],
+   "noise_env": "STRAFFIC",
+   "noise_offset_s": 222.52372916666667,
+   "seconds": 6.7625,
+   "clean": "corpus/clean/traffic_snr10_p226.wav",
+   "noisy": "corpus/noisy/traffic_snr10_p226.wav",
+   "clean_sha256": "c7e1bdcc8d350cc858765abb93f5e8b89ae198546e47a9e5f77acc8ff8f29e0c",
+   "noisy_sha256": "2e79e77e52090abba4ff2b1b312d6b33eae76922957a3b62501df5bd54017055"
+  },
+  {
+   "name": "car_snr10_p227",
+   "kind": "mix",
+   "noise": "car",
+   "snr_db": 10,
+   "speaker": "p227",
+   "utterances": [
+    "p227_008_mic1.flac"
+   ],
+   "noise_env": "TCAR",
+   "noise_offset_s": 29.486645833333334,
+   "seconds": 9.014083333333334,
+   "clean": "corpus/clean/car_snr10_p227.wav",
+   "noisy": "corpus/noisy/car_snr10_p227.wav",
+   "clean_sha256": "34a70cdabb44bf14fa552aa1c3170ffb5aabec97714de85f226f4643d1d124ca",
+   "noisy_sha256": "0e82dd7716d3afc1573799cd88fdcd1c5bd029364c898d582df3af1b3c5af206"
+  },
+  {
+   "name": "cafe_babble_snr10_p228",
+   "kind": "mix",
+   "noise": "cafe_babble",
+   "snr_db": 10,
+   "speaker": "p228",
+   "utterances": [
+    "p228_007_mic1.flac"
+   ],
+   "noise_env": "PCAFETER",
+   "noise_offset_s": 76.04145833333334,
+   "seconds": 6.790229166666666,
+   "clean": "corpus/clean/cafe_babble_snr10_p228.wav",
+   "noisy": "corpus/noisy/cafe_babble_snr10_p228.wav",
+   "clean_sha256": "986827f72041a9eb4f123dc912456d5425faea06057d1b573a700fa6cc7c2bec",
+   "noisy_sha256": "433d4790f6202ce935c8703234711f640e197da7e49505bed49b82318d206d41"
+  },
+  {
+   "name": "meeting_babble_snr10_p232",
+   "kind": "mix",
+   "noise": "meeting_babble",
+   "snr_db": 10,
+   "speaker": "p232",
+   "utterances": [
+    "p232_007_mic1.flac"
+   ],
+   "noise_env": "OMEETING",
+   "noise_offset_s": 200.29345833333332,
+   "seconds": 5.543229166666666,
+   "clean": "corpus/clean/meeting_babble_snr10_p232.wav",
+   "noisy": "corpus/noisy/meeting_babble_snr10_p232.wav",
+   "clean_sha256": "a43a1565dccec57da82c7c091357a5216f96c7802ad7b03672fe9c1b4a0b4f47",
+   "noisy_sha256": "8008b768d756c000961225403c13130a51a6d47308f2ad955832c4f57e2704cf"
+  },
+  {
+   "name": "public_square_snr10_p234",
+   "kind": "mix",
+   "noise": "public_square",
+   "snr_db": 10,
+   "speaker": "p234",
+   "utterances": [
+    "p234_007_mic1.flac"
+   ],
+   "noise_env": "SPSQUARE",
+   "noise_offset_s": 26.086645833333332,
+   "seconds": 6.310791666666667,
+   "clean": "corpus/clean/public_square_snr10_p234.wav",
+   "noisy": "corpus/noisy/public_square_snr10_p234.wav",
+   "clean_sha256": "f438de9156f5bf1640792d59d46efd7c869c4c7be35c4af9ffa1f51e06175806",
+   "noisy_sha256": "c982e95c4c70f9e6a3f284448aa448d74208a8e76d290fcc1d586f32aa6a2a8c"
+  },
+  {
+   "name": "keyboard_office_snr20_p226",
+   "kind": "mix",
+   "noise": "keyboard_office",
+   "snr_db": 20,
+   "speaker": "p226",
+   "utterances": [
+    "p226_010_mic1.flac"
+   ],
+   "noise_env": "OOFFICE",
+   "noise_offset_s": 26.933291666666666,
+   "seconds": 5.0353125,
+   "clean": "corpus/clean/keyboard_office_snr20_p226.wav",
+   "noisy": "corpus/noisy/keyboard_office_snr20_p226.wav",
+   "clean_sha256": "fb01dbc034422e4d61cec1caff9ba526ff9fb2290d3d8f9919dd3b2a16b86bd9",
+   "noisy_sha256": "1c0e18544c043c18ae10c63fb4a9a6a06d55a5447cf614726b7fc79c606ce5c8"
+  },
+  {
+   "name": "kitchen_snr20_p227",
+   "kind": "mix",
+   "noise": "kitchen",
+   "snr_db": 20,
+   "speaker": "p227",
+   "utterances": [
+    "p227_011_mic1.flac"
+   ],
+   "noise_env": "DKITCHEN",
+   "noise_offset_s": 239.86302083333334,
+   "seconds": 9.683145833333333,
+   "clean": "corpus/clean/kitchen_snr20_p227.wav",
+   "noisy": "corpus/noisy/kitchen_snr20_p227.wav",
+   "clean_sha256": "0671bafc755db87c22805e0116a211089bff2e0c3fdde39ee3b8800c8376dec9",
+   "noisy_sha256": "5203b4133abdc38c935a4490de788dcca2cec7dd535939e1d6fa22710a8283fc"
+  },
+  {
+   "name": "appliance_fan_snr20_p228",
+   "kind": "mix",
+   "noise": "appliance_fan",
+   "snr_db": 20,
+   "speaker": "p228",
+   "utterances": [
+    "p228_010_mic1.flac"
+   ],
+   "noise_env": "DWASHING",
+   "noise_offset_s": 37.08447916666667,
+   "seconds": 5.549895833333333,
+   "clean": "corpus/clean/appliance_fan_snr20_p228.wav",
+   "noisy": "corpus/noisy/appliance_fan_snr20_p228.wav",
+   "clean_sha256": "d0d1b63452e3b3a8a119a31ecace32ee66fa7a07e0633a34ac31ded99b40a4f8",
+   "noisy_sha256": "3e9fee67d73b1823022a27f18e3c03630f46cf744524ea7ccb126df0aca99a52"
+  },
+  {
+   "name": "traffic_snr20_p232",
+   "kind": "mix",
+   "noise": "traffic",
+   "snr_db": 20,
+   "speaker": "p232",
+   "utterances": [
+    "p232_010_mic1.flac"
+   ],
+   "noise_env": "STRAFFIC",
+   "noise_offset_s": 109.78147916666667,
+   "seconds": 4.234375,
+   "clean": "corpus/clean/traffic_snr20_p232.wav",
+   "noisy": "corpus/noisy/traffic_snr20_p232.wav",
+   "clean_sha256": "7e725e4dc9750aed04cd84a4d0936e8b6aa3981033d12ff5585e668d44969638",
+   "noisy_sha256": "efdd4ab4def1fe84074f3d585f11c11f3284ccc014802cdaf199672d6c9c12c1"
+  },
+  {
+   "name": "car_snr20_p234",
+   "kind": "mix",
+   "noise": "car",
+   "snr_db": 20,
+   "speaker": "p234",
+   "utterances": [
+    "p234_010_mic1.flac",
+    "p234_012_mic1.flac"
+   ],
+   "noise_env": "TCAR",
+   "noise_offset_s": 19.694458333333333,
+   "seconds": 9.273375,
+   "clean": "corpus/clean/car_snr20_p234.wav",
+   "noisy": "corpus/noisy/car_snr20_p234.wav",
+   "clean_sha256": "00c45804c05abc20523e89a1073626af0fdcf34e96b5917a471e1d24af11828f",
+   "noisy_sha256": "854aa4e4e1e780795663adde73d3f894dd2fc4754dac00527e31bd5471597a20"
+  },
+  {
+   "name": "cafe_babble_snr20_p236",
+   "kind": "mix",
+   "noise": "cafe_babble",
+   "snr_db": 20,
+   "speaker": "p236",
+   "utterances": [
+    "p236_012_mic1.flac",
+    "p236_013_mic1.flac"
+   ],
+   "noise_env": "PCAFETER",
+   "noise_offset_s": 263.92175,
+   "seconds": 9.565104166666666,
+   "clean": "corpus/clean/cafe_babble_snr20_p236.wav",
+   "noisy": "corpus/noisy/cafe_babble_snr20_p236.wav",
+   "clean_sha256": "d0cb232276f4be3142f576af3ef6bd8b17125ddb3dbe0d1bf66f265e013ebc36",
+   "noisy_sha256": "b97a2396819ced8701dd7d329607419019934ee38e401fc6626c38df930bcedd"
+  },
+  {
+   "name": "meeting_babble_snr20_p237",
+   "kind": "mix",
+   "noise": "meeting_babble",
+   "snr_db": 20,
+   "speaker": "p237",
+   "utterances": [
+    "p237_010_mic1.flac"
+   ],
+   "noise_env": "OMEETING",
+   "noise_offset_s": 60.596833333333336,
+   "seconds": 4.7458125,
+   "clean": "corpus/clean/meeting_babble_snr20_p237.wav",
+   "noisy": "corpus/noisy/meeting_babble_snr20_p237.wav",
+   "clean_sha256": "171bbecd49d03d940af78bf82a75bd2e236fca9962e4090c193b5e28bb8b2896",
+   "noisy_sha256": "4d2d2461b1405aa70ce5c93860753912beae951a3efa4144f09664a82d73e1b7"
+  },
+  {
+   "name": "public_square_snr20_p225",
+   "kind": "mix",
+   "noise": "public_square",
+   "snr_db": 20,
+   "speaker": "p225",
+   "utterances": [
+    "p225_010_mic1.flac"
+   ],
+   "noise_env": "SPSQUARE",
+   "noise_offset_s": 122.99795833333333,
+   "seconds": 4.42625,
+   "clean": "corpus/clean/public_square_snr20_p225.wav",
+   "noisy": "corpus/noisy/public_square_snr20_p225.wav",
+   "clean_sha256": "01bb5ffb4d7d796ea69d86f3fc842ee84121493ffa53a208e3bf15f22a294990",
+   "noisy_sha256": "cdd01a7021421735768489f6e887bae7a1c03b4a8840f70fdc6510aa7d051400"
+  },
+  {
+   "name": "cleanonly_p225",
+   "kind": "clean_only",
+   "noise": null,
+   "snr_db": null,
+   "speaker": "p225",
+   "utterances": [
+    "p225_013_mic1.flac"
+   ],
+   "seconds": 5.918708333333333,
+   "clean": "corpus/clean/cleanonly_p225.wav",
+   "noisy": "corpus/noisy/cleanonly_p225.wav",
+   "clean_sha256": "15254661f9772e5e5f07fba993dfcbea4191410736bf2504dd7a483b6e861e1c",
+   "noisy_sha256": "15254661f9772e5e5f07fba993dfcbea4191410736bf2504dd7a483b6e861e1c"
+  },
+  {
+   "name": "cleanonly_p226",
+   "kind": "clean_only",
+   "noise": null,
+   "snr_db": null,
+   "speaker": "p226",
+   "utterances": [
+    "p226_013_mic1.flac"
+   ],
+   "seconds": 7.250229166666666,
+   "clean": "corpus/clean/cleanonly_p226.wav",
+   "noisy": "corpus/noisy/cleanonly_p226.wav",
+   "clean_sha256": "fdaa9fe8507d7e3e4d71fcdcc2f4160e00996cebe9327ce507441b14ebf8b928",
+   "noisy_sha256": "fdaa9fe8507d7e3e4d71fcdcc2f4160e00996cebe9327ce507441b14ebf8b928"
+  },
+  {
+   "name": "cleanonly_p227",
+   "kind": "clean_only",
+   "noise": null,
+   "snr_db": null,
+   "speaker": "p227",
+   "utterances": [
+    "p227_014_mic1.flac"
+   ],
+   "seconds": 7.308291666666666,
+   "clean": "corpus/clean/cleanonly_p227.wav",
+   "noisy": "corpus/noisy/cleanonly_p227.wav",
+   "clean_sha256": "2b79940a5326cccdcdca529f5d59dc4e371f64acd6e49bf771712a00cd4d4fea",
+   "noisy_sha256": "2b79940a5326cccdcdca529f5d59dc4e371f64acd6e49bf771712a00cd4d4fea"
+  },
+  {
+   "name": "cleanonly_p228",
+   "kind": "clean_only",
+   "noise": null,
+   "snr_db": null,
+   "speaker": "p228",
+   "utterances": [
+    "p228_013_mic1.flac"
+   ],
+   "seconds": 6.2288958333333335,
+   "clean": "corpus/clean/cleanonly_p228.wav",
+   "noisy": "corpus/noisy/cleanonly_p228.wav",
+   "clean_sha256": "be9c8088e8fdcc538905544441a3ceab9880208261c655df331a73c3010ec9da",
+   "noisy_sha256": "be9c8088e8fdcc538905544441a3ceab9880208261c655df331a73c3010ec9da"
+  },
+  {
+   "name": "noiseonly_keyboard_office",
+   "kind": "noise_only",
+   "noise": "keyboard_office",
+   "snr_db": null,
+   "speaker": null,
+   "utterances": [],
+   "noise_env": "OOFFICE",
+   "noise_offset_s": 213.36352083333333,
+   "seconds": 8.0,
+   "clean": null,
+   "noisy": "corpus/noisy/noiseonly_keyboard_office.wav",
+   "noisy_sha256": "f24d5ae675558f29a40a29b3385d71162e3619b0157ca747d90c0c5842dba45d"
+  },
+  {
+   "name": "noiseonly_kitchen",
+   "kind": "noise_only",
+   "noise": "kitchen",
+   "snr_db": null,
+   "speaker": null,
+   "utterances": [],
+   "noise_env": "DKITCHEN",
+   "noise_offset_s": 149.5389375,
+   "seconds": 8.0,
+   "clean": null,
+   "noisy": "corpus/noisy/noiseonly_kitchen.wav",
+   "noisy_sha256": "935f706dd8ccb4e1b21f88f0acc6286c0a626fe0391f20dcce2036e499236564"
+  },
+  {
+   "name": "noiseonly_traffic",
+   "kind": "noise_only",
+   "noise": "traffic",
+   "snr_db": null,
+   "speaker": null,
+   "utterances": [],
+   "noise_env": "STRAFFIC",
+   "noise_offset_s": 79.29514583333334,
+   "seconds": 8.0,
+   "clean": null,
+   "noisy": "corpus/noisy/noiseonly_traffic.wav",
+   "noisy_sha256": "8f1bd3fd59b07ee3c1fbe2af0690599730b8bcba16f4b1ce5f21f51b80d6bdb3"
+  },
+  {
+   "name": "noiseonly_cafe_babble",
+   "kind": "noise_only",
+   "noise": "cafe_babble",
+   "snr_db": null,
+   "speaker": null,
+   "utterances": [],
+   "noise_env": "PCAFETER",
+   "noise_offset_s": 183.84610416666666,
+   "seconds": 8.0,
+   "clean": null,
+   "noisy": "corpus/noisy/noiseonly_cafe_babble.wav",
+   "noisy_sha256": "cc54431cf57137d83536e8731d3fe880d71f689bd0848caea0ae64ef4df2c19c"
+  }
+ ]
+}

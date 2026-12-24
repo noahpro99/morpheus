@@ -27,8 +27,15 @@ fi
 [ -d "$NS_BENCH/corpus/noisy" ] || nice -n 19 "$PY" scripts/ns-bench/corpus.py
 flock /tmp/morpheus-envy-build.lock nice -n 19 nix develop -c cargo build --release -p morpheus-call --example ns_bench
 # one run per call: Off, Standard, Strong with the apps' own tuning, unless the caller names its own run
-if [ "$#" -eq 0 ]; then rm -f "$NS_BENCH/systems/timing.csv"; set -- --modes off,standard,strong; fi
-nice -n 19 target/release/examples/ns_bench --in "$NS_BENCH/corpus/noisy" --out "$NS_BENCH/systems" "$@"
+RUN="nice -n 19 target/release/examples/ns_bench --in $NS_BENCH/corpus/noisy --out $NS_BENCH/systems"
+if [ "$#" -eq 0 ]; then
+  rm -f "$NS_BENCH/systems/timing.csv"
+  # Suppression alone (AGC pumps the level and swamps SI-SDR and PESQ), and Strong as the apps run it, with AGC.
+  $RUN --modes off,standard,strong --switch auto_gain=off
+  $RUN --modes strong --label strong-agc
+else
+  $RUN "$@"
+fi
 nice -n 19 "$PY" scripts/ns-bench/score.py
 echo "report: $NS_BENCH/report/index.html (on $HOSTNAME)"
 REMOTE

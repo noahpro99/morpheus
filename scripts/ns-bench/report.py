@@ -2,9 +2,9 @@
 import csv, html, os
 import numpy as np
 
-ORDER = ["input", "off", "standard", "strong", "discord", "clean"]
+ORDER = ["input", "off", "standard", "strong", "strong-agc", "discord", "clean"]
 NAMES = {"input": "Input (noisy)", "off": "Morpheus Off", "standard": "Morpheus Standard", "strong": "Morpheus Strong",
-         "discord": "Discord (Krisp)", "clean": "Clean reference"}
+         "discord": "Discord (Krisp)", "strong-agc": "Morpheus Strong, with AGC (as the apps run it)", "clean": "Clean reference"}
 METRICS = [("sig", "SIG", 2), ("bak", "BAK", 2), ("ovrl", "OVRL", 2), ("sisdr", "SI-SDR dB", 1), ("estoi", "ESTOI", 3),
            ("pesq", "PESQ-WB", 2), ("onset_db", "Onset dB", 1), ("pause_db", "Pause dB", 1)]
 
@@ -18,6 +18,8 @@ def num(v):
 
 
 def mean(rows, key):
+    if key == "onset_db":  # only where the noise does not drown the estimate
+        rows = [r for r in rows if r["kind"] == "clean_only" or (r["kind"] == "mix" and num(r["snr"]) is not None and num(r["snr"]) >= 10)]
     v = [num(r[key]) for r in rows if num(r[key]) is not None]
     return float(np.mean(v)) if v else None
 
