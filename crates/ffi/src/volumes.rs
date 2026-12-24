@@ -192,11 +192,11 @@ pub struct NoiseChoice {
 /// A call going wants the phone's microphone frames (Strong noise suppression, #531): the app captures it and gives it to [`push_call_mic`].
 #[uniffi::export]
 pub fn call_mic_wanted() -> bool {
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         morpheus_call::mic_wanted()
     }
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         false
     }
@@ -205,11 +205,11 @@ pub fn call_mic_wanted() -> bool {
 /// The phone's microphone: 16-bit samples, 48 kHz, mono, any number at a time; cleaned and sent into the call. False when no call wants them.
 #[uniffi::export]
 pub fn push_call_mic(samples: Vec<i16>) -> bool {
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         morpheus_call::push_mic(&samples)
     }
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         let _ = samples;
         false
@@ -219,11 +219,11 @@ pub fn push_call_mic(samples: Vec<i16>) -> bool {
 /// How many cleaned 10 ms frames the strong noise model has sent into calls (tests read it).
 #[uniffi::export]
 pub fn call_mic_frames_cleaned() -> u64 {
-    #[cfg(target_os = "android")]
+    #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         morpheus_call::frames_cleaned()
     }
-    #[cfg(not(target_os = "android"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         0
     }

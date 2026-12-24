@@ -14,10 +14,11 @@ final class CallModel {
     var failed: String?
     private var handle: CallHandle?
     nonisolated private let latest = Latest<CallSnapshot>()
+    private let micPump = MicPump()
 
     func join(_ morpheus: Morpheus, roomId: String) async {
         let bridge = CallBridge { [weak self] snapshot in
-            self?.latest.push(snapshot) { self?.snapshot = $0 }
+            self?.latest.push(snapshot) { self?.snapshot = $0; if $0.phase == .connected { self?.micPump.start() } else if $0.phase == .ended { self?.micPump.stop() } }
         }
         do { handle = try await morpheus.joinCall(roomId: roomId, listener: bridge) } catch { failed = "\(error)" }
     }
@@ -28,7 +29,7 @@ final class CallModel {
     func setCamera(_ on: Bool) { handle?.setCamera(on: on) }
     func frame(_ feed: String) -> VideoFrame? { handle?.frame(feed: feed) }
     func hasVideo() -> Bool { snapshot?.cards.contains { $0.feed != nil } ?? false }
-    func leave() async { await handle?.leave() }
+    func leave() async { micPump.stop(); await handle?.leave() }
 }
 
 /// A call, full screen over the lists: the people as cards (a ring round the one speaking), the controls on glass at the bottom.
