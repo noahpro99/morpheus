@@ -15,7 +15,7 @@ pub const DELAY: usize = crate::noise::DFN_DELAY;
 use crate::noise::NoiseTuning;
 
 /// A frame with more than this times the noise floor's energy is speech...
-const SPEECH_OVER: f32 = 4.0;
+const SPEECH_OVER: f32 = 8.0;
 // ...and keeps at least `tuning.floor_margin_db` (-3 dB by default) of what
 // is above it (`(1 - SPEECH_OVER * floor / energy).sqrt()`).
 /// How fast the noise floor (the quietest frame lately) rises: 3 dB/s.
