@@ -350,6 +350,7 @@ struct RoomView: View {
         .overlay(alignment: .bottom) { composer }
         // The way to the newest message.
         .overlay(alignment: .bottomTrailing) {
+            ZStack {
             if !nearBottom, !room.rows.isEmpty {
                 Button {
                     Haptics.tap()
@@ -371,8 +372,11 @@ struct RoomView: View {
                 .padding(.trailing, geometry.side).padding(.bottom, composerHeight + geometry.side)
                 .accessibilityLabel("Scroll to latest")
                 .accessibilityIdentifier("scroll-to-latest")
-                .transition(.opacity)
+                .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
+            }
+            // The button fades and scales in and out (#1029); its transition was declared but nothing drove it.
+            .animation(.snappy(duration: 0.2), value: nearBottom)
         }
         .background(model.theme.surface)
         .overlay {
