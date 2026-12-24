@@ -103,4 +103,5 @@
 
 ## 6. CI & Releases
 - GitHub Actions builds must stay fast with a working Rust cache on Linux, Windows and macOS: whenever CI runs, check the cache restore line and per-platform build time, and fix a cold or slow platform.
+- Before a release run `just ns-gate` and `scripts/ios-call-audio.sh` (docs/releasing.md, "Quality checks before tagging"): they need the private clips and the simulator, so GitHub CI cannot.
 - Release steps are in `docs/releasing.md`; tag `morpheus` and `morpheus-e2e` together.

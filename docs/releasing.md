@@ -192,6 +192,13 @@ never need it (the test bridge compiles only with the `e2e` feature). Before a
 release, run `just e2e <file>` for the files you care about, or its headless
 workflow (Actions > "e2e (headless)" in that repo).
 
+## Quality checks before tagging (#1028, #531)
+
+Two checks need the private e2e repo or the iOS simulator, so GitHub CI cannot run them; run them on this machine or envy before tagging:
+
+- `just ns-gate`: Strong noise suppression on six clips (`../morpheus-e2e/fixtures/ns-gate`); fails when the mean DNSMOS OVRL, BAK or SIG falls more than 0.05 under `scripts/ns-bench/gate.json`. It also runs the offline benchmark path (`just ns-bench` is the full report).
+- `scripts/ios-call-audio.sh` (inside the simulator lock, see its header): alice on the iPhone simulator, bob on the desktop; bob must hear alice and muting must silence her, so an iPhone call is never released without audio.
+
 ## The macOS keychain (#159)
 
 Morpheus keeps every account's session in **one** keychain item (service
