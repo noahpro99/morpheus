@@ -103,7 +103,7 @@ pub(crate) fn toggle_row_ext(
 
     // The knob slides between its two ends (and the track and the knob change colour) over the
     // short ease, instead of jumping.
-    let slide = crate::motion::eased(&format!("knob-{switch}"), if on { 1.0 } else { 0.0 }, cx);
+    let slide = crate::motion::eased(&format!("knob-{switch}"), if on { 1.0 } else { 0.0 });
     let knob = div()
         .id(ElementId::from(SharedString::from(format!("knob-{switch}"))))
         .transition_colours()

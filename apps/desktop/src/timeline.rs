@@ -2284,8 +2284,8 @@ impl Render for TimelineView {
                     .w_full()
                     .flex()
                     .justify_center()
-                    .child(
-                        div()
+                    .child({
+                        let pill = div()
                             .id("jump-to-bottom")
                             .group("jump-pill")
                             .px(px(12.0))
@@ -2313,15 +2313,17 @@ impl Render for TimelineView {
                                     hover_fill,
                                     "jump-pill",
                                 )
-                            }))
+                            }));
+                        // It rises into place and fades in (and is drawn at its place at once).
+                        crate::motion::rise_in(pill, "jump-to-bottom-in")
                             .e2e("button", "jump-to-bottom")
                             .attr("title", "Jump to the newest message (Esc)")
                             .text(if show_key {
                                 "Jump to present ↓ Esc"
                             } else {
                                 "Jump to present ↓"
-                            }),
-                    ),
+                            })
+                    }),
             );
         }
         let switch = crate::switch_timing::last();

@@ -856,6 +856,7 @@ fn run_window(core: Core, commands: Commands, first: Option<Command>, start_hidd
         }
     });
     application.run(move |cx: &mut App| {
+        motion::bind(cx);
         load_fonts(cx);
         // macOS: the menu bar and its shortcuts.
         mac_menu::install(cx);

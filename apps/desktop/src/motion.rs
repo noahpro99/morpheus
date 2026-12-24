@@ -173,7 +173,7 @@ fn value_at(tween: Tween, span: Duration, now: Instant) -> f32 {
 /// A number that eases to `target` (a switch knob's place from 0 to 1, a mark's height), by
 /// `key`. The first time a key is seen it is at `target` at once; when `target` changes it moves
 /// there over [`STATE`] from where it is now, and windows redraw until it arrives.
-pub fn eased(key: &str, target: f32, cx: &gpui::App) -> f32 {
+pub fn eased(key: &str, target: f32) -> f32 {
     let now = Instant::now();
     let span = if reduced() { Duration::ZERO } else { STATE };
     let (value, moving) = {
@@ -198,18 +198,37 @@ pub fn eased(key: &str, target: f32, cx: &gpui::App) -> f32 {
         }
     };
     if moving && !TICKING.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        cx.spawn(async move |cx| {
-            loop {
-                cx.background_executor().timer(Duration::from_millis(8)).await;
-                if cx.update(|cx| cx.refresh_windows()).is_err() || !any_moving() {
-                    break;
-                }
+        match APP.with(|a| a.borrow().clone()) {
+            Some(app) => {
+                let ticker = app.clone();
+                app.foreground_executor()
+                    .spawn(async move {
+                        loop {
+                            ticker
+                                .background_executor()
+                                .timer(Duration::from_millis(8))
+                                .await;
+                            if ticker.refresh().is_err() || !any_moving() {
+                                break;
+                            }
+                        }
+                        TICKING.store(false, std::sync::atomic::Ordering::SeqCst);
+                    })
+                    .detach();
             }
-            TICKING.store(false, std::sync::atomic::Ordering::SeqCst);
-        })
-        .detach();
+            None => TICKING.store(false, std::sync::atomic::Ordering::SeqCst),
+        }
     }
     value
+}
+
+thread_local! {
+    static APP: std::cell::RefCell<Option<gpui::AsyncApp>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Hands the app to [`eased`], which redraws the windows while a number moves.
+pub fn bind(cx: &gpui::App) {
+    APP.with(|a| *a.borrow_mut() = Some(cx.to_async()));
 }
 
 #[cfg(test)]

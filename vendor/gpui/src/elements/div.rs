@@ -1610,7 +1610,7 @@ impl Interactivity {
                     );
                 }
 
-                let style = self.compute_style_internal(None, element_state.as_mut(), window, cx);
+                let style = self.compute_style_internal(None, element_state.as_mut(), window, cx, false);
                 let layout_id = f(style, window, cx);
                 (layout_id, element_state)
             },
@@ -1650,7 +1650,7 @@ impl Interactivity {
             |element_state, window| {
                 let mut element_state =
                     element_state.map(|element_state| element_state.unwrap_or_default());
-                let style = self.compute_style_internal(None, element_state.as_mut(), window, cx);
+                let style = self.compute_style_internal(None, element_state.as_mut(), window, cx, false);
 
                 if let Some(element_state) = element_state.as_mut() {
                     if let Some(clicked_state) = element_state.clicked_state.as_ref() {
@@ -1792,7 +1792,7 @@ impl Interactivity {
                 let mut element_state =
                     element_state.map(|element_state| element_state.unwrap_or_default());
 
-                let style = self.compute_style_internal(hitbox, element_state.as_mut(), window, cx);
+                let style = self.compute_style_internal(hitbox, element_state.as_mut(), window, cx, true);
 
                 #[cfg(any(feature = "test-support", test))]
                 if let Some(debug_selector) = &self.debug_selector {
@@ -2463,7 +2463,7 @@ impl Interactivity {
         window.with_optional_element_state(global_id, |element_state, window| {
             let mut element_state =
                 element_state.map(|element_state| element_state.unwrap_or_default());
-            let style = self.compute_style_internal(hitbox, element_state.as_mut(), window, cx);
+            let style = self.compute_style_internal(hitbox, element_state.as_mut(), window, cx, false);
             (style, element_state)
         })
     }
@@ -2475,6 +2475,7 @@ impl Interactivity {
         element_state: Option<&mut InteractiveElementState>,
         window: &mut Window,
         cx: &mut App,
+        paint: bool,
     ) -> Style {
         let mut style = Style::default();
         style.refine(&self.base_style);
@@ -2561,7 +2562,9 @@ impl Interactivity {
             }
             drop(clicked_state);
 
-            if self.eases_colours()
+            // Only the paint pass moves the ease (the layout passes see no hover and would undo it).
+            if paint
+                && self.eases_colours()
                 && let Some(target) = crate::transition::Tint::of(&style)
             {
                 let (tint, moving) = crate::transition::step(

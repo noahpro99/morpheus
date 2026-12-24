@@ -2769,7 +2769,10 @@ impl Render for SettingsView {
             .relative()
             .shadow_lg()
             .child(nav)
-            .child(content_area)
+            .child(crate::motion::fade_in(
+                content_area,
+                gpui::SharedString::from(format!("settings-page-in-{page:?}")),
+            ))
             .child(close_button)
             .e2e("div", "settings")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));

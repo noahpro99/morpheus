@@ -171,7 +171,7 @@ impl ThreadPanel {
 
 impl Render for ThreadPanel {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
+        let panel = div()
             .flex()
             .flex_col()
             .flex_1()
@@ -235,7 +235,8 @@ impl Render for ThreadPanel {
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, _, _| this.active = true),
             )
-            .on_mouse_down_out(cx.listener(|this, _, _, _| this.active = false))
-            .e2e("section", "thread-panel")
+            .on_mouse_down_out(cx.listener(|this, _, _, _| this.active = false));
+        // The panel fades in where it opens (the timeline beside it does not move).
+        crate::motion::fade_in(panel, "thread-panel-in").e2e("section", "thread-panel")
     }
 }

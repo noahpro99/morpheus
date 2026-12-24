@@ -206,7 +206,10 @@ impl Badge {
                     .child(
                         div()
                             .w(px(4.0))
-                            .h(px(pill_height))
+                            .h(px(crate::motion::eased(
+                                &format!("pill-{}", self.id),
+                                pill_height,
+                            )))
                             .rounded_r(px(4.0))
                             .bg(rgb(pill_colour))
                             .e2e("span", "rail-pill")
