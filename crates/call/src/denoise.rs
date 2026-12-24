@@ -220,7 +220,8 @@ impl Denoiser {
             1.0
         };
         let least = if quiet {
-            self.gain * 10f32.powf(-env_f("NS_QFALL", 6.0) / 20.0)
+            let q = self.gain * 10f32.powf(-env_f("NS_QFALL", 6.0) / 20.0);
+            if env_f("NS_QKEEP", 0.0) > 0.0 { q.max(self.speech(before) * self.keep()) } else { q }
         } else {
             (self.gain * self.fall()).max(self.speech(before) * self.keep())
         };
