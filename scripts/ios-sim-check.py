@@ -559,6 +559,10 @@ def bridge(op, **fields):
         print("bridge", op, fields, "->", s.makefile().readline().strip())
 
 
+def screen():
+    return sb("snapshot", DEV, "--text", check=False)
+
+
 def menu_rows():
     return [e["id"] for e in tree() if e["id"].startswith("menu-") and e["id"] not in ("menu-sheet", "menu-loading", "menu-error", "menu-retry")]
 
@@ -594,15 +598,15 @@ def check_servermenu():
     Retry when the ask fails (and the rows after Retry)."""
     sign_in()
     # the rows held back 6 s
-    bridge("servermenu_delay", ms=90000)
+    bridge("servermenu_delay", ms=60000)
     print("opening at", time.strftime("%X"))
     open_server_menu()
     dump("held back")
-    expect(find("menu-loading") is not None and not find("menu-error"), "while the rows are held back the sheet shows its placeholders, not an empty sheet")
-    end = time.time() + 60
+    expect("Loading" in screen() and "Could not load" not in screen() and not menu_rows(), "while the rows are held back the sheet shows its placeholders, not an empty sheet")
+    end = time.time() + 120
     while time.time() < end and not menu_rows():
         time.sleep(1)
-    expect(len(menu_rows()) > 0 and not find("menu-loading"), "the rows replace the placeholders when they arrive (%d rows)" % len(menu_rows()))
+    expect(len(menu_rows()) > 0 and "Loading" not in screen(), "the rows replace the placeholders when they arrive (%d rows)" % len(menu_rows()))
     close_sheet()
     # the ask fails once
     bridge("servermenu_delay", ms=0)
@@ -610,13 +614,15 @@ def check_servermenu():
     open_server_menu()
     time.sleep(3)
     dump("failed once")
-    wait("menu-error", 40)
-    expect(find("menu-retry") is not None and not menu_rows(), "a failed ask says so in words, with Retry")
-    tap("menu-retry")
+    end = time.time() + 40
+    while time.time() < end and "Could not load this menu" not in screen():
+        time.sleep(1)
+    expect("Could not load this menu" in screen() and "Retry" in screen() and not menu_rows(), "a failed ask says so in words, with Retry")
+    sb("tap", DEV, "button:Retry")
     end = time.time() + 20
     while time.time() < end and not menu_rows():
         time.sleep(1)
-    expect(len(menu_rows()) > 0 and not find("menu-error"), "Retry reads the rows again (%d rows)" % len(menu_rows()))
+    expect(len(menu_rows()) > 0 and "Could not load" not in screen(), "Retry reads the rows again (%d rows)" % len(menu_rows()))
     bridge("servermenu_fail", count=0)
 
 
