@@ -179,12 +179,15 @@ def main():
     ap.add_argument("--systems", default="")
     ap.add_argument("--report", default=None)
     ap.add_argument("--csv", default=None)
+    ap.add_argument("--manifest", default="MANIFEST.json")
+    ap.add_argument("--corpus", default="corpus")
+    ap.add_argument("--sysdir", default="systems")
     args = ap.parse_args()
     root = args.root
     here = os.path.dirname(os.path.abspath(__file__))
-    manifest = json.load(open(os.path.join(here, "MANIFEST.json")))
+    manifest = json.load(open(os.path.join(here, args.manifest)))
     clips = manifest["clips"]
-    sysdir = os.path.join(root, "systems")
+    sysdir = os.path.join(root, args.sysdir)
     labels = [s for s in args.systems.split(",") if s] or sorted(d for d in os.listdir(sysdir) if os.path.isdir(os.path.join(sysdir, d)) and not d.startswith("_"))
     from pesq import pesq
     from pystoi import stoi
@@ -192,8 +195,8 @@ def main():
     rows = []
     for c in clips:
         name = c["name"]
-        noisy = load(os.path.join(root, "corpus", "noisy", name + ".wav"))
-        clean = load(os.path.join(root, "corpus", "clean", name + ".wav")) if c["clean"] else None
+        noisy = load(os.path.join(root, args.corpus, "noisy", name + ".wav"))
+        clean = load(os.path.join(root, args.corpus, "clean", name + ".wav")) if c["clean"] else None
         speech = speech_frames(clean) if clean is not None else None
         # Ours go through WebRTC's high-pass and band split, which shift phases: SI-SDR, PESQ and ESTOI are taken against
         # the clean clip through the same pipeline with no suppression (systems/_ref, made by run.sh), not the raw clean.
@@ -246,7 +249,7 @@ def main():
         w.writeheader()
         w.writerows(rows)
     print("wrote", csv_path)
-    timing = os.path.join(root, "systems", "timing.csv")
+    timing = os.path.join(sysdir, "timing.csv")
     import report
     report.write(root, rows, manifest, args.report or os.path.join(root, "report"), timing if os.path.exists(timing) else None)
 
