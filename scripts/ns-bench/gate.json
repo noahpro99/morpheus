@@ -1,0 +1,17 @@
+{
+ "about": "The Strong quality gate (#1028): scripts/ns-bench/gate.sh. Baseline: mean DNSMOS of Strong (AGC off) on these clips.",
+ "tolerance": 0.05,
+ "clips": {
+  "cafe_babble_snr00_p234": "ec27f5d434c41e98ec94f5b2a1e7653250389f1497f54b72548d990e89c848b1",
+  "keyboard_office_snr05_p228": "d41350610b0e3aa400093906adcfb26230d35ffb0bc8bba246857987d1ebbc35",
+  "kitchen_snr05_p232": "8f8d982a914ef10e87b678f6fbf6f191bb63bbb57a1283f104646bf43d5345d5",
+  "meeting_babble_snr10_p232": "8008b768d756c000961225403c13130a51a6d47308f2ad955832c4f57e2704cf",
+  "public_square_snr05_p227": "83d9af63ce054ca6bb5e1995bcab3cced7025cff9d8faa320117486664fb0ed2",
+  "traffic_snr10_p226": "2e79e77e52090abba4ff2b1b312d6b33eae76922957a3b62501df5bd54017055"
+ },
+ "baseline": {
+  "sig": 3.523,
+  "bak": 4.016,
+  "ovrl": 3.219
+ }
+}

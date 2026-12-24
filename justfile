@@ -355,3 +355,7 @@ parity half="all":
 # report's path is printed. Extra args go to the runner: `just ns-bench --modes strong --label try1 --set atten_limit_db=30` (on envy-15, or here when envy is down).
 ns-bench *args:
     scripts/ns-bench/run.sh {{args}}
+
+# Strong's noise-suppression quality gate (#1028): six clips, fails when the mean DNSMOS OVRL/BAK/SIG falls more than 0.05 under scripts/ns-bench/gate.json.
+ns-gate *args:
+    scripts/ns-bench/gate.sh {{args}}
