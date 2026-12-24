@@ -565,6 +565,10 @@ def menu_rows():
 
 def open_server_menu():
     show_servers()
+    server = next((e["id"] for e in tree() if e["id"].startswith("server-") and e["id"] not in ("server-button", "server-Rooms")), None)
+    if server:  # (a server, not the Rooms scope, which is nobody's server and has no menu)
+        tap(server)
+        time.sleep(1.5)
     tap("server-button")
     wait("menu-sheet", 10)
 
