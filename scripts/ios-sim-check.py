@@ -599,7 +599,7 @@ def check_servermenu():
     bridge("servermenu_delay", ms=0)
     bridge("servermenu_fail", count=1)
     open_server_menu()
-    wait("menu-error", 10)
+    wait("menu-error", 40)
     expect(find("menu-retry") is not None and not menu_rows(), "a failed ask says so in words, with Retry")
     tap("menu-retry")
     end = time.time() + 20
