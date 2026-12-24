@@ -22,7 +22,7 @@ def mean(rs, k):
 
 
 mix = [r for r in rows if r["kind"] == "mix"]
-cols = ["sig", "bak", "ovrl", "sisdr", "estoi", "pesq", "pause_db"]
+cols = ["sig", "bak", "ovrl", "sisdr", "estoi", "pesq", "pause_db", "dropout_pct", "flutter"]
 print("%-22s" % "mixes (all 32)", *["%8s" % c for c in cols], "%8s" % "onset")
 for s in want:
     rs = [r for r in mix if r["system"] == s]

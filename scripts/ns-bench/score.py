@@ -153,6 +153,22 @@ def onset_loss_db(est, clean, speech):
     return float(np.mean(loss)) if loss else float("nan")
 
 
+def dropouts(est, ref):
+    """Choppiness against the reference through the same pipeline: the share of speech frames (10 ms, within 30 dB of the
+    loudest) whose gain (least-squares scale of the reference in the output) is under -10 dB, in percent, and the
+    number of gain steps over 8 dB between neighbouring speech frames per second of speech (flutter)."""
+    n = len(ref) // 480
+    e = est[: n * 480].reshape(n, 480).astype(np.float64)
+    r = ref[: n * 480].reshape(n, 480).astype(np.float64)
+    er = (r ** 2).sum(1)
+    speech = er > er.max() * 1e-3
+    g = (e * r).sum(1) / (er + 1e-12)
+    gdb = 20 * np.log10(np.clip(g, 1e-3, 10))
+    drop = 100.0 * float(np.mean(gdb[speech] < -10)) if speech.any() else float("nan")
+    steps = sum(1 for i in range(1, n) if speech[i] and speech[i - 1] and abs(gdb[i] - gdb[i - 1]) > 8)
+    return drop, steps / max(speech.sum() / 100.0, 1e-3)
+
+
 def rms_db(x):
     return 10 * np.log10(np.mean(x.astype(np.float64) ** 2) + 1e-12)
 
@@ -199,7 +215,7 @@ def main():
             sig, bak, ovr = mos(x)
             row = dict(system=lab, clip=name, kind=c["kind"], noise=c["noise"] or "", snr=c["snr_db"] if c["snr_db"] is not None else "",
                        speaker=c["speaker"] or "", sig=sig, bak=bak, ovrl=ovr, lag_ms=lag,
-                       sisdr="", estoi="", pesq="", onset_db="", pause_db="", resid_db="")
+                       sisdr="", estoi="", pesq="", dropout_pct="", flutter="", onset_db="", pause_db="", resid_db="")
             if clean is not None and lab != "clean":
                 ref = clean if lab.startswith("discord") or lab == "input" or pref is None else pref
                 n = min(len(x), len(ref))
@@ -213,6 +229,7 @@ def main():
                 except Exception:
                     pass
                 row["onset_db"] = onset_loss_db(x[:n], clean[:n], speech[: n // 480])
+                row["dropout_pct"], row["flutter"] = dropouts(x[:n], ref[:n])
                 pause = np.repeat(~speech[: n // 480], 480)
                 m = len(pause)
                 # skip the first 100 ms: the model is still learning the room

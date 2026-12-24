@@ -1,16 +1,12 @@
 //! Strong noise suppression: DeepFilterNet 3 (libDF, run with tract), at
 //! 48 kHz in 10 ms frames, on this device's microphone before it is sent.
 //!
-//! Tuned so a voice trailing off fades instead of chopping. Out of the box
-//! the model takes a frame down 100 dB (a zero mask) whenever it guesses
-//! the frame's speech-to-noise ratio is under -10 dB, and the quiet end of
-//! a sentence 6-12 dB above the noise was guessed so, frame by frame: it
-//! came through in bits. Here no frame goes down more than
-//! the attenuation limit (40 dB by default); a frame clearly louder than the noise floor keeps at
-//! least part of itself ([`SPEECH_OVER`], the floor margin); and the
-//! frame's overall gain falls at most the fall rate (2 dB) per frame. What is
-//! kept beyond the model's output is mixed back from the frame as it came
-//! in.
+//! Run as DeepFilterNet ships it (its thresholds, 35 dB for both stages, which the old 20 dB deep-filter cut-off had
+//! turned off in loud speech), with a light smoothing on top (#1028): no frame goes down more than the attenuation limit
+//! (40 dB); a frame clearly louder than the noise floor (what the model itself took down, not the quietest frame) keeps
+//! at least part of itself ([`SPEECH_OVER`], the floor margin); and the gain falls at most 2 dB per frame, so a voice
+//! trailing off fades instead of chopping. What is kept beyond the model's output is mixed back from the frame as it came
+//! in. The benchmark (scripts/ns-bench) measured the old tuning against this: DNSMOS OVRL 2.92 to 3.16, BAK 3.72 to 4.00.
 
 /// How late the cleaned voice comes out, in samples (30 ms).
 #[allow(dead_code)]
@@ -49,6 +45,9 @@ pub struct Denoiser {
     noise: f32,
     /// Frames the model has cleaned in a row (since [`Denoiser::pass`]).
     run: usize,
+    /// The noise energy per frame as the model itself judges it: a slow average of the frames it took down by 12 dB or more
+    /// (0 until there is one). Better than the quietest frame, which keys, babble and a kitchen put far under their usual level.
+    confirmed: f32,
     /// The model as DeepFilterNet ships it, without our limits and smoothing (the benchmark's reference, #1028).
     raw: bool,
 }
@@ -96,11 +95,18 @@ impl Denoiser {
             gain: 1.0,
             noise: 0.0,
             run: delay / FRAME + 1,
+            confirmed: 0.0,
             raw: false,
             tuning: *tuning,
         };
         denoiser.tune(tuning);
         Ok(denoiser)
+    }
+
+    /// Only the model: its output as it is, with this tuning's thresholds and attenuation limit but none of our floor,
+    /// mix-back and fall limit. For the benchmark (#1028).
+    pub fn set_raw(&mut self) {
+        self.raw = true;
     }
 
     /// Runs the model as DeepFilterNet ships it: its own thresholds (-15, 35, 35 dB), no attenuation
@@ -179,10 +185,6 @@ impl Denoiser {
             return;
         }
         self.run += 1;
-        if self.raw {
-            frame.iter_mut().zip(self.output.iter()).for_each(|(s, o)| *s = o.clamp(-1.0, 1.0));
-            return;
-        }
         let before = energy(&came);
         self.follow_noise(before);
         if self.run <= self.delay / FRAME {
@@ -190,8 +192,17 @@ impl Denoiser {
             self.hold(frame, &came, before);
             return;
         }
-        // The model's gain for the frame, then the least it may have.
         let after = energy(self.output.as_slice().unwrap_or_default());
+        if before > 1e-9 && after < before * 0.0631 {
+            self.confirmed = if self.confirmed == 0.0 { before } else { 0.95 * self.confirmed + 0.05 * before };
+        }
+        if self.raw || !self.tuning.smoothing() {
+            // The model's own output (the benchmark found our floor and fall limit leak noise and only cost speech, #1028).
+            self.gain = 1.0;
+            frame.iter_mut().zip(self.output.iter()).for_each(|(s, o)| *s = o.clamp(-1.0, 1.0));
+            return;
+        }
+        // The model's gain for the frame, then the least it may have.
         let gain = if before > 1e-9 {
             (after / before).sqrt().min(1.0)
         } else {
@@ -249,10 +260,15 @@ impl Denoiser {
     /// (amplitude; 0 for noise).
     fn speech(&self, before: f32) -> f32 {
         if before > 1e-9 {
-            (1.0 - SPEECH_OVER * self.noise / before).max(0.0).sqrt()
+            (1.0 - SPEECH_OVER * self.floor() / before).max(0.0).sqrt()
         } else {
             0.0
         }
+    }
+
+    /// The noise floor now: what the model took down if it has, else the quietest frame lately.
+    fn floor(&self) -> f32 {
+        if self.confirmed > 0.0 { self.confirmed } else { self.noise }
     }
 
     /// The most the gain falls per frame (amplitude).

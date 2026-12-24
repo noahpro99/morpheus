@@ -1,3 +1,4 @@
+#![allow(clippy::chunks_exact_to_as_chunks)]
 #![allow(clippy::expect_used, clippy::unwrap_used)]
 //! The offline half of the noise-suppression benchmark (#1028): every WAV of a directory (16-bit mono
 //! 48 kHz) goes through the capture pipeline the apps run (WebRTC's high-pass, echo canceller and gain
@@ -61,7 +62,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (mut input, mut out, mut modes, mut label) = (None, None, "off,standard,strong".to_owned(), None);
     let mut tuning = NoiseTuning::default();
-    let mut untuned = false;
+    let mut untuned = 0u8;
     let mut i = 0;
     while i < args.len() {
         let value = args.get(i + 1).cloned().unwrap_or_default();
@@ -79,7 +80,12 @@ fn main() {
                 tuning = tuning.with_switch(k, v == "on" || v == "true");
             }
             "--untuned" => {
-                untuned = true;
+                untuned = 1;
+                i += 1;
+                continue;
+            }
+            "--raw" => {
+                untuned = 2;
                 i += 1;
                 continue;
             }

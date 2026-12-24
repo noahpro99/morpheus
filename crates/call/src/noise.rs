@@ -265,9 +265,9 @@ impl Default for NoiseTuning {
         Self {
             model: NoiseModel::default(),
             atten_limit_db: 40.0,
-            min_snr_db: -10.0,
-            max_erb_snr_db: 30.0,
-            max_df_snr_db: 20.0,
+            min_snr_db: -15.0,
+            max_erb_snr_db: 35.0,
+            max_df_snr_db: 35.0,
             post_filter: false,
             post_filter_beta: 0.02,
             floor_margin_db: -3.0,
@@ -303,7 +303,7 @@ impl NoiseTuning {
             min: -30.0,
             max: 0.0,
             step: 5.0,
-            default: -10.0,
+            default: -15.0,
             get: |t| t.min_snr_db,
             set: |t, v| t.min_snr_db = v,
         },
@@ -315,7 +315,7 @@ impl NoiseTuning {
             min: 10.0,
             max: 50.0,
             step: 5.0,
-            default: 30.0,
+            default: 35.0,
             get: |t| t.max_erb_snr_db,
             set: |t, v| t.max_erb_snr_db = v,
         },
@@ -327,7 +327,7 @@ impl NoiseTuning {
             min: 5.0,
             max: 40.0,
             step: 5.0,
-            default: 20.0,
+            default: 35.0,
             get: |t| t.max_df_snr_db,
             set: |t, v| t.max_df_snr_db = v,
         },
@@ -423,6 +423,13 @@ impl NoiseTuning {
             set: |t, v| t.gate_auto = v,
         },
     ];
+
+    /// Whether our floor, mix-back and fall limit are on: at the ends of their ranges (-12 dB, 10 dB) they are off and the
+    /// model's own output goes out as it is (the default since #1028: the smoothing leaked the noise it was meant to keep out
+    /// of the way of).
+    pub fn smoothing(&self) -> bool {
+        self.floor_margin_db > -12.0 || self.max_fall_db < 10.0
+    }
 
     /// `self` with every number inside its range (a NaN is the default)
     /// and rounded to what a step shows.

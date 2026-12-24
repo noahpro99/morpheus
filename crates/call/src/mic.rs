@@ -286,16 +286,20 @@ pub struct BenchPipeline {
 
 impl BenchPipeline {
     /// `mode` with `tuning` (the app's defaults are [`NoiseTuning::default`]), as a real microphone
-    /// (echo cancellation and gain on). Strong loads its model here. `untuned`: the model as
-    /// DeepFilterNet ships it ([`Denoiser::set_untuned`]).
-    pub fn new(mode: NoiseSuppression, tuning: NoiseTuning, untuned: bool) -> Self {
+    /// (echo cancellation and gain on). Strong loads its model here. `untuned`: 1 the model as
+    /// DeepFilterNet ships it ([`Denoiser::set_untuned`]), 2 its output alone, with `tuning`'s thresholds.
+    pub fn new(mode: NoiseSuppression, tuning: NoiseTuning, untuned: u8) -> Self {
         let mut processor = Processor::new(mode, true);
         processor.set_tuning(tuning);
         if processor.needs_model() {
             processor.load_model();
         }
-        if untuned && let Some(denoiser) = processor.denoiser.as_mut() {
-            denoiser.set_untuned();
+        if let Some(denoiser) = processor.denoiser.as_mut() {
+            match untuned {
+                1 => denoiser.set_untuned(),
+                2 => denoiser.set_raw(),
+                _ => {}
+            }
         }
         Self { processor, silence: vec![0; FRAME] }
     }
@@ -1839,9 +1843,9 @@ mod tests {
     fn a_quiet_end_of_speech_fades_out_smoothly_instead_of_chopping() {
         use crate::imp::speech_fixture::{fading_speech, frame_energy};
         /// The voice's energy over the noise's that counts as still talking.
-        const AUDIBLE: f64 = 4.0;
+        const AUDIBLE: f64 = 10.0;
         /// The most a voice still talking may lose (dB).
-        const FLOOR: f64 = -12.0;
+        const FLOOR: f64 = -15.0;
         /// The most its level may change from one frame to the next (dB).
         const STEP: f64 = 8.0;
         let speech = fading_speech(10, 0.05, 0.01);
@@ -2905,7 +2909,7 @@ mod tuning_tests {
     fn every_neural_setting_reaches_the_model() {
         let mut processor = strong();
         let defaults = processor.denoiser.as_ref().expect("model").model_settings();
-        assert_eq!(defaults, (Some(10f32.powf(-40.0 / 20.0)), false, 0.0, -10.0, 30.0, 20.0));
+        assert_eq!(defaults, (Some(10f32.powf(-40.0 / 20.0)), false, 0.0, -15.0, 35.0, 35.0));
 
         let set = |processor: &mut Processor, key: &str, value: f32| {
             processor.set_tuning(NoiseTuning::default().with_param(key, value));
