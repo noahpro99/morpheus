@@ -50,6 +50,12 @@ pub struct Denoiser {
     confirmed: f32,
     /// The model as DeepFilterNet ships it, without our limits and smoothing (the benchmark's reference, #1028).
     raw: bool,
+    /// Frames in a row the model has called non-speech (local SNR under a threshold).
+    quiet_run: usize,
+}
+
+fn env_f(k: &str, d: f32) -> f32 {
+    std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
 }
 
 impl Denoiser {
@@ -97,6 +103,7 @@ impl Denoiser {
             run: delay / FRAME + 1,
             confirmed: 0.0,
             raw: false,
+            quiet_run: 0,
             tuning: *tuning,
         };
         denoiser.tune(tuning);
@@ -177,13 +184,17 @@ impl Denoiser {
             .for_each(|(i, s)| *i = *s);
         self.history.extend(frame.iter());
         let came: Vec<f32> = self.history.drain(..FRAME).collect();
-        if self
-            .model
-            .process(self.input.view(), self.output.view_mut())
-            .is_err()
-        {
-            return;
+        let quiet = !self.raw && self.tuning.smoothing() && self.quiet_run >= env_f("NS_QN", 10.0) as usize;
+        if quiet {
+            self.model.set_atten_lim(env_f("NS_QATTEN", 70.0));
+        } else {
+            self.model.set_atten_lim(self.tuning.atten_limit_db);
         }
+        let lsnr = match self.model.process(self.input.view(), self.output.view_mut()) {
+            Ok(l) => l,
+            Err(_) => return,
+        };
+        self.quiet_run = if lsnr < env_f("NS_QLSNR", -5.0) { self.quiet_run + 1 } else { 0 };
         self.run += 1;
         let before = energy(&came);
         self.follow_noise(before);
@@ -208,7 +219,11 @@ impl Denoiser {
         } else {
             1.0
         };
-        let least = (self.gain * self.fall()).max(self.speech(before) * self.keep());
+        let least = if quiet {
+            self.gain * 10f32.powf(-env_f("NS_QFALL", 6.0) / 20.0)
+        } else {
+            (self.gain * self.fall()).max(self.speech(before) * self.keep())
+        };
         let mix = (least - gain).max(0.0);
         self.gain = gain.max(least);
         frame
