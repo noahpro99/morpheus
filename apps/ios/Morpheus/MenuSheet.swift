@@ -44,7 +44,7 @@ struct MenuSheet: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .accessibilityElement(children: .ignore).accessibilityIdentifier("menu-loading")
+                .accessibilityElement(children: .ignore).accessibilityLabel("Loading").accessibilityIdentifier("menu-loading")
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {

@@ -574,8 +574,12 @@ def open_server_menu():
 
 
 def close_sheet():
-    swipe_pt(200, 300, 200, 850, 300)
-    time.sleep(1.5)
+    for _ in range(4):
+        if not find("menu-sheet"):
+            return
+        swipe_pt(200, 120, 200, 860, 400)  # (the sheet's top edge dragged down, or the dimmed page above it)
+        time.sleep(2)
+    expect(find("menu-sheet") is None, "the sheet closes")
 
 
 def check_servermenu():
@@ -583,11 +587,10 @@ def check_servermenu():
     Retry when the ask fails (and the rows after Retry)."""
     sign_in()
     # the rows held back 6 s
-    bridge("servermenu_delay", ms=6000)
+    bridge("servermenu_delay", ms=30000)
     open_server_menu()
-    time.sleep(1.5)
     expect(find("menu-loading") is not None and not find("menu-error"), "while the rows are held back the sheet shows its placeholders, not an empty sheet")
-    end = time.time() + 20
+    end = time.time() + 60
     while time.time() < end and not menu_rows():
         time.sleep(1)
     expect(len(menu_rows()) > 0 and not find("menu-loading"), "the rows replace the placeholders when they arrive (%d rows)" % len(menu_rows()))
