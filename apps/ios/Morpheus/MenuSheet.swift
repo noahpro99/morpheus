@@ -8,13 +8,13 @@ struct MenuSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let title: String
+    /// What the rows were read from: a change (a server's rooms arriving after the sheet opened) reads them again.
+    var refresh = ""
     let load: () async throws -> [MenuRow]
     /// An outcome only the screen that opened the menu can do (reply, edit, delete, react).
     var outcome: (MenuOutcome) -> Void = { _ in }
     /// A row of emoji above the menu that react at once (a message's sheet has them first).
     var quickReactions: [String] = []
-    /// What the rows were read from: a change (a server's rooms arriving after the sheet opened) reads them again.
-    var refresh = ""
     @State private var rows: [MenuRow]?
     @State private var failure: String?
     @State private var trail: [MenuRow] = []
