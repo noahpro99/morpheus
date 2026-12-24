@@ -582,6 +582,13 @@ def close_sheet():
     expect(find("menu-sheet") is None, "the sheet closes")
 
 
+def dump(why):
+    print("--- %s: ids on screen" % why)
+    for e in tree():
+        print("   ", fmt(e))
+    subprocess.run(["simbox", "screenshot", DEV, "-o", os.path.expanduser("~/morpheus-agent-scratch/simbox/shots/servermenu-%s.png" % why.replace(" ", "-"))], capture_output=True)
+
+
 def check_servermenu():
     """#1027: the server menu sheet is never empty: placeholders while the core's rows are held back, the rows when they come, a readable error with
     Retry when the ask fails (and the rows after Retry)."""
@@ -589,6 +596,7 @@ def check_servermenu():
     # the rows held back 6 s
     bridge("servermenu_delay", ms=30000)
     open_server_menu()
+    dump("held back")
     expect(find("menu-loading") is not None and not find("menu-error"), "while the rows are held back the sheet shows its placeholders, not an empty sheet")
     end = time.time() + 60
     while time.time() < end and not menu_rows():
@@ -599,6 +607,8 @@ def check_servermenu():
     bridge("servermenu_delay", ms=0)
     bridge("servermenu_fail", count=1)
     open_server_menu()
+    time.sleep(3)
+    dump("failed once")
     wait("menu-error", 40)
     expect(find("menu-retry") is not None and not menu_rows(), "a failed ask says so in words, with Retry")
     tap("menu-retry")
