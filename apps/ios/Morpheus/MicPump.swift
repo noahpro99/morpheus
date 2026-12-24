@@ -9,6 +9,26 @@ final class MicPump: @unchecked Sendable {
     private var running = false
     private(set) var frames: UInt64 = 0
 
+    /// Debug builds: `MORPHEUS_MIC_TONE=1` stands a tone in for the microphone (the simulator has none), as Android's `MicPump.tone`.
+    static var tone: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["MORPHEUS_MIC_TONE"] == "1"
+        #else
+        return false
+        #endif
+    }
+
+    /// Whether this phone can give frames: an input with a usable format (the simulator has none, and installing a tap on such an input
+    /// raises an exception that ends the app). When it cannot, the call keeps the platform's microphone (`callSetAppMic`).
+    static func canCapture() -> Bool {
+        if tone { return true }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, mode: .voiceChat, options: [.allowBluetooth, .defaultToSpeaker])
+        try? session.setActive(true)
+        // (The session only: touching the engine's input node in the simulator ends the app.)
+        return session.isInputAvailable && session.inputNumberOfChannels > 0 && session.sampleRate > 0
+    }
+
     /// Starts once the call has asked for the microphone (it asks after making its track); gives up after 10 s.
     func start() {
         lock.lock(); defer { lock.unlock() }
@@ -18,7 +38,7 @@ final class MicPump: @unchecked Sendable {
             var waited = 0
             while isRunning && !callMicWanted() && waited < 100 { try? await Task.sleep(nanoseconds: 100_000_000); waited += 1 }
             guard isRunning, callMicWanted() else { return }
-            capture()
+            if Self.tone { await playTone() } else { capture() }
         }
     }
 
@@ -30,11 +50,25 @@ final class MicPump: @unchecked Sendable {
 
     private var isRunning: Bool { lock.lock(); defer { lock.unlock() }; return running }
 
+    private func playTone() async {
+        var phase = 0.0
+        while isRunning {
+            let chunk = (0..<480).map { _ -> Int16 in
+                phase += 2 * Double.pi * 440 / 48_000
+                return Int16(sin(phase) * 8000)
+            }
+            if !pushCallMic(samples: chunk) { return }
+            frames += 1
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+
     private func capture() {
         let input = engine.inputNode
         try? input.setVoiceProcessingEnabled(true)
         let format = input.outputFormat(forBus: 0)
-        guard let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48_000, channels: 1, interleaved: true),
+        guard format.sampleRate > 0, format.channelCount > 0,
+              let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 48_000, channels: 1, interleaved: true),
               let converter = AVAudioConverter(from: format, to: target) else { return }
         var pending: [Int16] = []
         input.installTap(onBus: 0, bufferSize: 960, format: format) { [weak self] buffer, _ in

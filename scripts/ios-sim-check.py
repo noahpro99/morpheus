@@ -688,6 +688,53 @@ def check_pull():
         expect(top["frame"][1] >= H / 2 - 100, f"the top DM ({top['id']}) is pulled down to around mid-screen (y={top['frame'][1]:g})")
 
 
+def check_call():
+    """Joins the first voice channel of Test Server as alice and reads what the call's microphone does (#531): the debug label
+    `call-mic-frames` says how many frames the pump handed over and how many the model cleaned and sent."""
+    sign_in()
+    show_servers()
+    wait("server-button", 60)
+    names = [e["id"] for e in tree() if e["id"].startswith("server-")]
+    print("servers:", names)
+    tap("server-Rooms")  # (the dev seed: its voice channel is #hangout)
+    voice = None
+    end = time.time() + 20
+    while time.time() < end and voice is None:
+        voice = next((e for e in tree() if e["id"] == "room-hangout" and e["frame"][3] > 50), None)
+        time.sleep(1)
+    expect(voice is not None, "a voice channel is listed")
+    if voice is None:
+        return
+    sb("tap", DEV, "id:" + voice["id"])
+    wait("call-button", 30)  # (a voice channel opens as a room, with the call button in its bar)
+    tap("call-button")
+    end = time.time() + 60
+    while time.time() < end and not find("call-hangup"):
+        time.sleep(1)
+    if not find("call-hangup"):
+        print("no call screen; the app shows:", [e["id"] for e in tree()][:40])
+        sb("screenshot", DEV, "-o", "/tmp/claude-1000/call-fail.png", check=False)
+        sys.exit(1)
+    time.sleep(3)
+    print("call screen:", [(e["id"], e.get("label")) for e in tree()][:30])
+    sb("screenshot", DEV, "-o", "/tmp/claude-1000/call-screen.png", check=False)
+    seen = []
+    for _ in range(45):
+        time.sleep(1)
+        e = find("call-status")
+        if e and "mic-frames" in (e.get("label") or ""):
+            seen.append((e.get("label") or "").split("mic-frames", 1)[1].strip() and "mic-frames " + (e.get("label") or "").split("mic-frames", 1)[1].strip())
+            if "mic-frames" in seen[-1] and int(seen[-1].split()[1]) > 500:
+                break
+    print("mic frames over up to 45 s:", seen[:1], "...", seen[-1:])
+    last = seen[-1] if seen else ""
+    cleaned = int(last.split()[1]) if last.startswith("mic-frames") else 0
+    expect(cleaned > 500, f"the model cleaned and sent frames from the pump ({last!r})")
+    if "--hold" in sys.argv:
+        time.sleep(float(sys.argv[sys.argv.index("--hold") + 1]))
+    tap("call-hangup")
+
+
 def main():
     global DEV
     a = sys.argv[1:]
@@ -703,6 +750,8 @@ def main():
         expect(find("sign-in-submit") is not None, "the sign-in screen is up")
     elif name == "lists":
         check_lists()
+    elif name == "call":
+        check_call()
     elif name == "pull":
         check_pull()
     elif name == "dms":

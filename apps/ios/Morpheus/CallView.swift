@@ -15,8 +15,10 @@ final class CallModel {
     private var handle: CallHandle?
     nonisolated private let latest = Latest<CallSnapshot>()
     private let micPump = MicPump()
+    var micFrames: UInt64 { micPump.frames }
 
     func join(_ morpheus: Morpheus, roomId: String) async {
+        callSetAppMic(available: MicPump.canCapture())
         let bridge = CallBridge { [weak self] snapshot in
             self?.latest.push(snapshot) { self?.snapshot = $0; if $0.phase == .connected { self?.micPump.start() } else if $0.phase == .ended { self?.micPump.stop() } }
         }
@@ -51,7 +53,7 @@ struct CallView: View {
                 VStack(spacing: 4) {
                     Spacer(minLength: 0)
                     Text(title).font(.headline).foregroundStyle(model.theme.text)
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in Text(status) }.font(.footnote).foregroundStyle(model.theme.muted)
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in Text(status + debugMic) }.font(.footnote).foregroundStyle(model.theme.muted)
                         .accessibilityIdentifier("call-status")
                         .padding(.bottom, 16)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
@@ -82,6 +84,15 @@ struct CallView: View {
         .task { await call.join(model.morpheus, roomId: roomId) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("call")
+    }
+
+    /// The e2e driver reads the mic pump from the status line (#531): frames the model cleaned and sent, and frames the pump handed over.
+    private var debugMic: String {
+        #if DEBUG
+        return " mic-frames \(callMicFramesCleaned()) pump \(call.micFrames) src \(MicPump.tone ? "tone" : "mic")"
+        #else
+        return ""
+        #endif
     }
 
     private var status: String {

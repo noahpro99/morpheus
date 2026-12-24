@@ -91,7 +91,18 @@ impl Cleaner {
 }
 
 /// What a call going to start should take from the app: the model (Strong), and the input sensitivity gate when one is set (#545).
+/// Whether the app can capture the microphone itself (Android always; iOS says so before a call, #531): when it cannot, a call keeps the
+/// platform microphone, so a phone call never ends up without one.
+static APP_MIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(cfg!(target_os = "android"));
+
+pub fn set_app_mic(available: bool) {
+    APP_MIC.store(available, Ordering::Relaxed);
+}
+
 pub(crate) fn wants() -> (bool, Option<(bool, f32)>) {
+    if !APP_MIC.load(Ordering::Relaxed) {
+        return (false, None);
+    }
     let tuning = crate::noise_tuning();
     let gate = Gate::active(tuning.gate_auto, tuning.gate_threshold_db).then_some((tuning.gate_auto, tuning.gate_threshold_db));
     (crate::noise_suppression() == crate::NoiseSuppression::Strong, gate)

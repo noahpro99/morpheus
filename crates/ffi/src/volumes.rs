@@ -412,3 +412,17 @@ impl Morpheus {
 pub fn gate_level_db(samples: Vec<i16>) -> f32 {
     morpheus_call::mic_level_db(&samples)
 }
+
+/// The app says, before a call, whether it can capture the microphone itself (iOS: an input with a usable format). When it cannot, the call
+/// keeps the platform's own microphone (Standard) instead of waiting for frames that never come (#531).
+#[uniffi::export]
+pub fn call_set_app_mic(available: bool) {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        morpheus_call::set_app_mic(available);
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let _ = available;
+    }
+}

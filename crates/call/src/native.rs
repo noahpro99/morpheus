@@ -85,7 +85,7 @@ mod denoise;
 #[path = "android_mic.rs"]
 mod android_mic;
 #[cfg(any(target_os = "android", target_os = "ios"))]
-pub use android_mic::{frames_cleaned, mic_wanted, push_mic};
+pub use android_mic::{frames_cleaned, mic_wanted, push_mic, set_app_mic};
 #[cfg(target_os = "windows")]
 #[path = "ducking.rs"]
 mod ducking;
