@@ -77,14 +77,14 @@ mod screen_sources_win;
 pub(crate) use screen_sources_win::WindowsSources;
 pub use platform_camera::{PlatformCamera, camera_frame, camera_preview_on, set_platform_camera, start_camera_preview, stop_camera_preview};
 pub use platform_screen::{PlatformScreen, screen_frame, set_platform_screen};
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "android"))]
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "android", target_os = "ios"))]
 #[path = "denoise.rs"]
 mod denoise;
-#[cfg(any(target_os = "android", test))]
-#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+#[cfg(any(target_os = "android", target_os = "ios", test))]
+#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
 #[path = "android_mic.rs"]
 mod android_mic;
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "ios"))]
 pub use android_mic::{frames_cleaned, mic_wanted, push_mic};
 #[cfg(target_os = "windows")]
 #[path = "ducking.rs"]
@@ -476,7 +476,7 @@ impl Call {
                 #[allow(unused_mut)]
                 let mut return_source: Option<NativeAudioSource> = None;
                 // Strong (#531): the app captures the microphone and this cleans it with DeepFilterNet; the platform's own recording is off.
-                #[cfg(target_os = "android")]
+                #[cfg(any(target_os = "android", target_os = "ios"))]
                 {
                     let (strong, gate) = android_mic::wants();
                     if strong || gate.is_some() {
@@ -502,7 +502,7 @@ impl Call {
                 #[allow(unused_mut)]
                 let mut return_tone_cleaned = false;
                 // Strong on a phone: the tone goes through the cleaner, as a microphone would (#531).
-                #[cfg(target_os = "android")]
+                #[cfg(any(target_os = "android", target_os = "ios"))]
                 {
                     let (strong, gate) = android_mic::wants();
                     if (strong || gate.is_some()) && android_mic::attach(source.clone(), strong, gate) {
