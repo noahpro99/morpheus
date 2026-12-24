@@ -466,7 +466,8 @@ impl Render for EmojiPicker {
             .line_height(relative(theme::LINE_HEIGHT))
             .child(top)
             .child(body)
-            .children(tone_menu)
+            .children(tone_menu);
+        let panel = crate::motion::rise_in(panel, "emoji-picker-in")
             .e2e("div", "emoji-picker")
             .attr("role", "dialog")
             .focusable(&self.focus);

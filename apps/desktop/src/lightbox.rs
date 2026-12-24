@@ -644,7 +644,8 @@ impl Render for Lightbox {
             )
             .child(boxed)
             .child(toolbar)
-            .children(self.menu_el(cx))
+            .children(self.menu_el(cx));
+        let layer = crate::motion::fade_in(layer, "lightbox-in")
             .e2e("div", "overlay lightbox-overlay")
             .focusable(&self.focus);
         deferred(layer).with_priority(30).into_any_element()

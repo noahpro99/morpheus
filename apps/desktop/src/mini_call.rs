@@ -408,7 +408,8 @@ pub fn render(
     }
     tile = tile.child(name_label).child(back).child(grip);
     Some(
-        tile.e2e("div", "mini-call")
+        crate::motion::fade_in(tile, "mini-call-in")
+            .e2e("div", "mini-call")
             .attr("data-feed", key)
             .attr("data-user", feed.user.to_string())
             .attr("data-side", place.side.key())

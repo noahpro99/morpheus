@@ -80,7 +80,8 @@ pub fn popover(
         .border_color(rgba(theme::edge()))
         .shadow_lg()
         .child(content)
-        .child(close_button)
+        .child(close_button);
+    let panel = crate::motion::rise_in(panel, "colour-popover-in")
         .e2e("div", "colour-popover custom-colour")
         .focusable(focus);
     deferred(
