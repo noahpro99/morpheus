@@ -74,6 +74,7 @@ fun PeopleSheet(screenId: String, groups: List<PeopleGroup>, room: String?, firs
                     val name = People.nameOf(id, names)
                     ListRow(
                         name, "$rowTag-$id",
+                        modifier = Modifier.animateItem(),
                         leading = { Avatar(avatars[id], name, Size.avatar, key = null) },
                     ) { openProfile?.invoke(id, name, avatars[id], room) }
                 }

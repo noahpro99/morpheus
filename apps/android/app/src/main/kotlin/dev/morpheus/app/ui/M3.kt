@@ -11,6 +11,7 @@ import android.view.Window
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -1266,4 +1267,16 @@ fun SheetHandle(modifier: Modifier = Modifier, tag: String = "sheet-drag-handle"
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
         ) {}
     }
+}
+
+/**
+ * Fades in once, when it is first composed (#1029): alpha 0 to 1 over the short-4 motion token on the decelerate curve. The layout is the
+ * final one from the first frame, so nothing moves; for things that appear at one place (a banner, the typing line), never for lazy rows
+ * (they are composed again every time they scroll into view).
+ */
+@Composable
+fun Modifier.fadeInOnce(): Modifier {
+    val alpha = remember { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { alpha.animateTo(1f, androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.StandardDecelerate)) }
+    return this.graphicsLayer { this.alpha = alpha.value }
 }

@@ -372,7 +372,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                     ) {
                         items(snapshot.cards, key = { it.key }) { card ->
-                            Card(
+                            Box(Modifier.animateItem()) { Card(
                                 calls,
                                 snapshot,
                                 card,
@@ -382,7 +382,7 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
                                 openVolume = { id ->
                                     menuCard = snapshot.cards.firstOrNull { c -> c.userId == id.removePrefix(SCREEN_PREFIX) || c.key == id } ?: card
                                 },
-                            )
+                            ) }
                         }
                     }
                 }
@@ -396,6 +396,9 @@ private fun CallPanel(calls: CallModel, snapshot: CallSnapshot, onChat: () -> Un
 
 @Composable
 private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, videoHidden: Boolean, focus: () -> Unit, openMenu: () -> Unit, openVolume: (String) -> Unit) {
+    // The ring grows in and fades out (#1029) instead of snapping.
+    val ringWidth by androidx.compose.animation.core.animateDpAsState(if (card.speaking) 4.dp else 0.dp, androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.Standard), label = "speaking-ring")
+    val ringColour by androidx.compose.animation.animateColorAsState(if (card.speaking) speakingGreen else Color.Transparent, androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.Standard), label = "speaking-colour")
     val own = calls.ownProfile?.invoke()
     val person = snapshot.people.firstOrNull { it.userId == card.userId }
     val avatar = card.avatar ?: if (person?.me == true) own?.avatar else null
@@ -414,7 +417,7 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                     )
                 }
             }
-            .border(if (card.speaking) 4.dp else 0.dp, if (card.speaking) speakingGreen else Color.Transparent, RoundedCornerShape(Radius.card))
+            .border(ringWidth, ringColour, RoundedCornerShape(Radius.card))
             // The ring says who is speaking; the card says it to a screen reader and a test too (no dot by the name, #476).
             .semantics { if (card.speaking) stateDescription = t("Speaking") }
             .testTag(if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) "card-screen-${card.name}" else "card-${card.name}"),
