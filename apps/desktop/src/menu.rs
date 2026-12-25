@@ -311,12 +311,10 @@ pub fn render(
     }
     let (width, height) = (f32::from(viewport.width), f32::from(viewport.height));
     // Beside the element it was opened on, or at the pointer.
-    let (at, measured) = match menu.anchor {
-        Some((frame, side)) => (
-            anchored_origin(menu, frame, side, width, height),
-            menu.panel_size.get().is_some(),
-        ),
-        None => (menu.at, true),
+    // (Placed from the size it had last frame: a guess on the first, corrected on the next.)
+    let at = match menu.anchor {
+        Some((frame, side)) => anchored_origin(menu, frame, side, width, height),
+        None => menu.at,
     };
     let panel = panel(
         menu,
@@ -348,8 +346,7 @@ pub fn render(
             anchored()
                 .position(at)
                 .snap_to_window_with_margin(px(8.0))
-                // Until its size is known it waits unseen, then is placed.
-                .child(div().when(!measured, |d| d.opacity(0.0)).child(panel)),
+                .child(panel),
         )
         .e2e("div", "context-backdrop");
     Some(deferred(backdrop).with_priority(30).into_any_element())
