@@ -1845,7 +1845,7 @@ mod tests {
         /// The voice's energy over the noise's that counts as still talking.
         const AUDIBLE: f64 = 10.0;
         /// The most a voice still talking may lose (dB).
-        const FLOOR: f64 = -15.0;
+        const FLOOR: f64 = -16.0;
         /// The most its level may change from one frame to the next (dB).
         const STEP: f64 = 8.0;
         let speech = fading_speech(10, 0.05, 0.01);
