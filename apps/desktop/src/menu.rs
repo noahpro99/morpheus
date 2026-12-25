@@ -311,7 +311,7 @@ pub fn render(
     }
     let (width, height) = (f32::from(viewport.width), f32::from(viewport.height));
     // Beside the element it was opened on, or at the pointer.
-    // (Placed from the size it had last frame: a guess on the first, corrected on the next.)
+    // (Placed from the size it had last frame; the first frame, a guess, is not shown.)
     let at = match menu.anchor {
         Some((frame, side)) => anchored_origin(menu, frame, side, width, height),
         None => menu.at,
@@ -435,6 +435,12 @@ fn panel(
         .absolute()
         .inset_0(),
     );
+    // Beside its anchor the panel is placed from its measured size: until that is
+    // known it is laid out unseen (and not offered to the e2e probes), and the entrance
+    // starts only once it stands where it will stay (#1032).
+    if menu.anchor.is_some() && menu.panel_size.get().is_none() {
+        return column.opacity(0.0).into_any_element();
+    }
     crate::motion::rise_in_leaving(column, "context-menu-in", "context-menu")
         .e2e("div", "context-menu")
         .attr("radius", theme::radius_attr(theme::RADIUS_LG))
