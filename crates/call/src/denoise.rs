@@ -21,6 +21,15 @@ const SPEECH_OVER: f32 = 8.0;
 /// How fast the noise floor (the quietest frame lately) rises: 3 dB/s.
 const FLOOR_RISE_DB: f32 = 0.03;
 
+/// The model is sure a frame is not speech when its local SNR estimate is under this (dB) for [`QUIET_FRAMES`] frames in a
+/// row (#1028). Then the attenuation limit is [`QUIET_ATTEN_DB`], and neither the floor margin nor the 2 dB fall limit applies:
+/// the gain falls [`QUIET_FALL_DB`] per frame. The first frame the model hears as speech again ends it at once. The benchmark:
+/// noise-only clips -26.5 dB to -49 dB, the rest unchanged within 0.02 DNSMOS.
+const QUIET_LSNR: f32 = -5.0;
+const QUIET_FRAMES: usize = 6;
+const QUIET_ATTEN_DB: f32 = 70.0;
+const QUIET_FALL_DB: f32 = 20.0;
+
 /// 10 ms at 48 kHz.
 pub const FRAME: usize = 480;
 
@@ -52,10 +61,6 @@ pub struct Denoiser {
     raw: bool,
     /// Frames in a row the model has called non-speech (local SNR under a threshold).
     quiet_run: usize,
-}
-
-fn env_f(k: &str, d: f32) -> f32 {
-    std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d)
 }
 
 impl Denoiser {
@@ -184,9 +189,10 @@ impl Denoiser {
             .for_each(|(i, s)| *i = *s);
         self.history.extend(frame.iter());
         let came: Vec<f32> = self.history.drain(..FRAME).collect();
-        let quiet = !self.raw && self.tuning.smoothing() && self.quiet_run >= env_f("NS_QN", 10.0) as usize;
-        if quiet {
-            self.model.set_atten_lim(env_f("NS_QATTEN", 70.0));
+        let quiet = !self.raw && self.tuning.smoothing() && self.quiet_run >= QUIET_FRAMES;
+        if self.raw {
+        } else if quiet {
+            self.model.set_atten_lim(QUIET_ATTEN_DB);
         } else {
             self.model.set_atten_lim(self.tuning.atten_limit_db);
         }
@@ -194,7 +200,7 @@ impl Denoiser {
             Ok(l) => l,
             Err(_) => return,
         };
-        self.quiet_run = if lsnr < env_f("NS_QLSNR", -5.0) { self.quiet_run + 1 } else { 0 };
+        self.quiet_run = if lsnr < QUIET_LSNR { self.quiet_run + 1 } else { 0 };
         self.run += 1;
         let before = energy(&came);
         self.follow_noise(before);
@@ -220,8 +226,7 @@ impl Denoiser {
             1.0
         };
         let least = if quiet {
-            let q = self.gain * 10f32.powf(-env_f("NS_QFALL", 6.0) / 20.0);
-            if env_f("NS_QKEEP", 0.0) > 0.0 { q.max(self.speech(before) * self.keep()) } else { q }
+            self.gain * 10f32.powf(-QUIET_FALL_DB / 20.0)
         } else {
             (self.gain * self.fall()).max(self.speech(before) * self.keep())
         };
@@ -248,6 +253,7 @@ impl Denoiser {
         let before = energy(&came);
         self.follow_noise(before);
         self.run = 0;
+        self.quiet_run = 0;
         self.hold(frame, &came, before);
     }
 
