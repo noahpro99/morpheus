@@ -2238,8 +2238,12 @@ fn sender_target(
             open(RowAction::Sender(event.position()), &uid, window, cx)
         });
         let (menu, uid) = (actions.clone(), unique_id.to_owned());
+        // The profile menu opens beside the picture or name, not under the pointer (#1032).
+        let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Auto);
+        el = el.child(slot.probe());
         el = el.on_mouse_down(MouseButton::Right, move |event, window, cx| {
             cx.stop_propagation();
+            slot.note();
             menu(RowAction::SenderMenu(event.position), &uid, window, cx)
         });
     }

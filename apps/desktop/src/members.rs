@@ -382,6 +382,8 @@ fn member_row(
 ) -> impl IntoElement {
     let (open, menu) = (Box::new(member.clone()), member.clone());
     let permissions_of = |this: &MembersView| this.permissions;
+    // Right-panel rows open their menu to the left of the row (#1032).
+    let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Left).outset(8.0);
     let mut row = div()
         .id(gpui::SharedString::from(format!(
             "member-{}",
@@ -402,9 +404,11 @@ fn member_row(
         .on_click(cx.listener(move |_, event: &gpui::ClickEvent, _, cx| {
             cx.emit(MemberEvent::Open(open.clone(), event.position()))
         }))
+        .child(slot.probe())
         .on_mouse_down(
             MouseButton::Right,
             cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                slot.note();
                 cx.emit(MemberEvent::Context(
                     Box::new(menu.clone()),
                     permissions_of(this),

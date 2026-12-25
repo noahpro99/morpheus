@@ -708,6 +708,69 @@ pub fn place_menu(at: (f32, f32), size: (f32, f32), window: (f32, f32), margin: 
     (clamp_into(x, size.0, window.0, margin), clamp_into(y, size.1, window.1, margin))
 }
 
+/// Which side of its anchor a menu prefers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// The anchor's right (profiles, left-panel rows and the server rail).
+    Right,
+    /// The anchor's left (right-panel rows).
+    Left,
+    /// Toward the middle of the window: the right in its left half, the left otherwise.
+    Auto,
+}
+
+/// Where a menu of `size` (w, h) goes beside the `anchor` element it was opened
+/// on (#1032), inside a window of `window` (w, h) kept `margin` from the edges.
+/// It opens on the preferred side with its top lined up with the anchor's, on the
+/// other side when the preferred one has no room, and below or above the anchor
+/// when neither side has room. It is moved along the anchor's edge to stay inside
+/// the window, and never overlaps the anchor unless the window is too small for
+/// any placement (then it is clamped inside). Returns the menu's top-left.
+pub fn place_beside(
+    anchor: Frame,
+    side: Side,
+    size: (f32, f32),
+    window: (f32, f32),
+    margin: f32,
+) -> (f32, f32) {
+    const GAP: f32 = 4.0;
+    let (w, h) = size;
+    let right = anchor.right() + GAP;
+    let left = anchor.x - GAP - w;
+    let right_fits = right + w + margin <= window.0;
+    let left_fits = left >= margin;
+    let prefer_left = match side {
+        Side::Right => false,
+        Side::Left => true,
+        Side::Auto => anchor.x + anchor.w / 2.0 > window.0 / 2.0,
+    };
+    let (first_fits, first, second_fits, second) = if prefer_left {
+        (left_fits, left, right_fits, right)
+    } else {
+        (right_fits, right, left_fits, left)
+    };
+    let top = clamp_into(anchor.y, h, window.1, margin);
+    if first_fits {
+        return (first, top);
+    }
+    if second_fits {
+        return (second, top);
+    }
+    // No room beside it: under the anchor, or over it, lined up with its left edge.
+    let x = clamp_into(anchor.x, w, window.0, margin);
+    let below = anchor.bottom() + GAP;
+    if below + h + margin <= window.1 {
+        return (x, below);
+    }
+    let above = anchor.y - GAP - h;
+    if above >= margin {
+        return (x, above);
+    }
+    // A window too small for any of it: the side with more room, clamped.
+    let x = if window.0 - anchor.right() >= anchor.x { right } else { left };
+    (clamp_into(x, w, window.0, margin), top)
+}
+
 /// `pos` moved so a span of `len` fits in `0..limit` with `margin` to spare
 /// (the start edge wins when it cannot).
 fn clamp_into(pos: f32, len: f32, limit: f32, margin: f32) -> f32 {
@@ -1071,5 +1134,54 @@ mod tests {
         let at = place_menu((5.0, 5.0), (188.0, 700.0), WIN, 8.0);
         assert_eq!(at.0, 8.0);
         assert_eq!(at.1, 8.0);
+    }
+
+    #[test]
+    fn a_menu_opens_right_of_its_anchor_lined_up_with_its_top() {
+        let anchor = Frame { x: 100.0, y: 120.0, w: 40.0, h: 40.0 };
+        assert_eq!(
+            place_beside(anchor, Side::Right, (188.0, 200.0), WIN, 8.0),
+            (144.0, 120.0)
+        );
+    }
+
+    #[test]
+    fn a_menu_for_the_right_panel_opens_to_the_left_of_the_row() {
+        let row = Frame { x: 600.0, y: 100.0, w: 200.0, h: 40.0 };
+        let (x, y) = place_beside(row, Side::Left, (188.0, 200.0), (1000.0, 600.0), 8.0);
+        assert_eq!((x + 188.0 + 4.0, y), (600.0, 100.0));
+    }
+
+    #[test]
+    fn a_menu_flips_to_the_other_side_when_the_preferred_one_has_no_room() {
+        let anchor = Frame { x: 700.0, y: 100.0, w: 40.0, h: 40.0 };
+        let (x, _) = place_beside(anchor, Side::Right, (188.0, 100.0), WIN, 8.0);
+        assert_eq!(x, 700.0 - 4.0 - 188.0);
+        let anchor = Frame { x: 20.0, y: 100.0, w: 40.0, h: 40.0 };
+        let (x, _) = place_beside(anchor, Side::Left, (188.0, 100.0), WIN, 8.0);
+        assert_eq!(x, 64.0);
+    }
+
+    #[test]
+    fn a_menu_beside_an_anchor_is_clamped_vertically_and_never_overlaps_it() {
+        let anchor = Frame { x: 100.0, y: 560.0, w: 40.0, h: 30.0 };
+        let (x, y) = place_beside(anchor, Side::Right, (188.0, 200.0), WIN, 8.0);
+        assert_eq!((x, y), (144.0, 392.0));
+        // Neither side has room: under or over the anchor, never on it.
+        let wide = Frame { x: 10.0, y: 50.0, w: 780.0, h: 30.0 };
+        let (x, y) = place_beside(wide, Side::Right, (188.0, 200.0), WIN, 8.0);
+        assert!(y >= wide.bottom() && inside((x, y), (188.0, 200.0)), "{x},{y}");
+        let low = Frame { x: 10.0, y: 500.0, w: 780.0, h: 30.0 };
+        let (x, y) = place_beside(low, Side::Right, (188.0, 200.0), WIN, 8.0);
+        assert!(y + 200.0 <= low.y && inside((x, y), (188.0, 200.0)), "{x},{y}");
+    }
+
+    #[test]
+    fn an_auto_menu_opens_toward_the_middle_of_the_window() {
+        let size = (188.0, 100.0);
+        let near_left = Frame { x: 100.0, y: 100.0, w: 40.0, h: 40.0 };
+        assert_eq!(place_beside(near_left, Side::Auto, size, WIN, 8.0).0, 144.0);
+        let near_right = Frame { x: 600.0, y: 100.0, w: 40.0, h: 40.0 };
+        assert_eq!(place_beside(near_right, Side::Auto, size, WIN, 8.0).0, 600.0 - 4.0 - 188.0);
     }
 }

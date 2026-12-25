@@ -18,7 +18,9 @@ use crate::{
     icons::icon,
     shell::Shell,
     theme,
-    view_model::menu::{Frame, MenuAction, MenuItem, MenuTarget, QUICK_REACTIONS, place_flyout},
+    view_model::menu::{
+        Frame, MenuAction, MenuItem, MenuTarget, QUICK_REACTIONS, Side, place_beside, place_flyout,
+    },
 };
 
 /// The open menu.
@@ -42,6 +44,11 @@ pub struct OpenMenu {
     /// the row it belongs to), so the flyout can be placed inside the window.
     pub row_frame: Rc<Cell<gpui::Bounds<Pixels>>>,
     pub flyout_size: Rc<Cell<Option<(usize, gpui::Size<Pixels>)>>>,
+    /// The element the menu was opened on and the side it prefers (#1032): it is
+    /// placed beside it, not at the pointer. `None` for a menu at the pointer.
+    pub anchor: Option<(Frame, Side)>,
+    /// The size the panel had last frame, to place it beside its anchor.
+    pub panel_size: Rc<Cell<Option<gpui::Size<Pixels>>>>,
     /// The servers' pictures for the invite flyout, as the rail has them (set
     /// each frame by [`render`]).
     pub pictures: std::collections::HashMap<morpheus_core::OwnedRoomId, MenuPic>,
@@ -71,6 +78,8 @@ impl OpenMenu {
             flyout_scroll: ScrollHandle::new(),
             row_frame: Rc::default(),
             flyout_size: Rc::default(),
+            anchor: None,
+            panel_size: Rc::default(),
             pictures: Default::default(),
             account_pictures: Default::default(),
         }
@@ -87,7 +96,11 @@ impl OpenMenu {
 }
 
 impl Shell {
-    pub fn open_menu(&mut self, menu: OpenMenu, cx: &mut Context<Self>) {
+    pub fn open_menu(&mut self, mut menu: OpenMenu, cx: &mut Context<Self>) {
+        // The element that was right-clicked, if it noted itself (see [`AnchorSlot`]).
+        if menu.anchor.is_none() {
+            menu.anchor = take_noted(menu.at);
+        }
         crate::motion::cancel("context-menu");
         self.user_panel_open = false;
         self.calls.audio_menu = None;
@@ -180,6 +193,89 @@ impl Shell {
     }
 }
 
+// The element a right-click landed on, noted by its handler just before the
+// menu opens, so the menu is placed beside it (#1032).
+thread_local! {
+    static NOTED: Cell<Option<(Frame, Side)>> = const { Cell::new(None) };
+}
+
+/// Take what the right-clicked element noted, if the pointer `at` is on it.
+fn take_noted(at: Point<Pixels>) -> Option<(Frame, Side)> {
+    let (frame, side) = NOTED.with(Cell::take)?;
+    let (x, y) = (f32::from(at.x), f32::from(at.y));
+    (x >= frame.x - 1.0 && x <= frame.right() + 1.0 && y >= frame.y - 1.0 && y <= frame.bottom() + 1.0)
+        .then_some((frame, side))
+}
+
+/// Lets an element anchor the menu opened by its right-click: add
+/// [`AnchorSlot::probe`] as a child (it records where the element is drawn) and
+/// call [`AnchorSlot::note`] in the right-click handler before opening the menu.
+#[derive(Clone)]
+pub struct AnchorSlot {
+    bounds: Rc<Cell<gpui::Bounds<Pixels>>>,
+    side: Side,
+    /// How far past the element, sideways, the menu keeps (a panel's padding, so a
+    /// row's menu opens outside the panel and not on its edge).
+    outset: f32,
+}
+
+impl AnchorSlot {
+    pub fn new(side: Side) -> Self {
+        Self {
+            bounds: Rc::default(),
+            side,
+            outset: 0.0,
+        }
+    }
+
+    /// The menu keeps `by` more pixels clear of the element on both sides.
+    pub fn outset(mut self, by: f32) -> Self {
+        self.outset = by;
+        self
+    }
+
+    /// An invisible child covering the element, which records its bounds.
+    pub fn probe(&self) -> AnyElement {
+        let cell = self.bounds.clone();
+        canvas(move |bounds, _, _| cell.set(bounds), |_, _, _, _| {})
+            .absolute()
+            .inset_0()
+            .into_any_element()
+    }
+
+    /// The element was right-clicked: the menu about to open goes beside it.
+    pub fn note(&self) {
+        let b = self.bounds.get();
+        if b.size.width > px(0.0) {
+            NOTED.with(|n| {
+                n.set(Some((
+                    Frame {
+                        x: f32::from(b.origin.x) - self.outset,
+                        y: f32::from(b.origin.y),
+                        w: f32::from(b.size.width) + 2.0 * self.outset,
+                        h: f32::from(b.size.height),
+                    },
+                    self.side,
+                )))
+            });
+        }
+    }
+}
+
+/// Where the panel's top-left goes beside its anchor, from its last measured size
+/// (a guess until then).
+fn anchored_origin(menu: &OpenMenu, frame: Frame, side: Side, width: f32, height: f32) -> Point<Pixels> {
+    let size = menu.panel_size.get().map_or(
+        (
+            200.0,
+            (menu.items.len() as f32 * 35.0 + 14.0 + if menu.react { 44.0 } else { 0.0 }).min(height),
+        ),
+        |s| (f32::from(s.width), f32::from(s.height)),
+    );
+    let (x, y) = place_beside(frame, side, size, (width, height), 8.0);
+    gpui::point(px(x), px(y))
+}
+
 /// The menu over the window, if one is open.
 pub fn render(
     shell: &mut Shell,
@@ -213,7 +309,15 @@ pub fn render(
     if std::mem::take(&mut menu.take_focus) {
         window.focus(&focus);
     }
-    let at = menu.at;
+    let (width, height) = (f32::from(viewport.width), f32::from(viewport.height));
+    // Beside the element it was opened on, or at the pointer.
+    let (at, measured) = match menu.anchor {
+        Some((frame, side)) => (
+            anchored_origin(menu, frame, side, width, height),
+            menu.panel_size.get().is_some(),
+        ),
+        None => (menu.at, true),
+    };
     let panel = panel(
         menu,
         &focus,
@@ -244,7 +348,8 @@ pub fn render(
             anchored()
                 .position(at)
                 .snap_to_window_with_margin(px(8.0))
-                .child(panel),
+                // Until its size is known it waits unseen, then is placed.
+                .child(div().when(!measured, |d| d.opacity(0.0)).child(panel)),
         )
         .e2e("div", "context-backdrop");
     Some(deferred(backdrop).with_priority(30).into_any_element())
@@ -316,6 +421,23 @@ fn panel(
     for (row, item) in menu.items.iter().enumerate() {
         column = column.child(item_el(menu, row, None, item, width, height, cx));
     }
+    let size_cell = menu.panel_size.clone();
+    column = column.child(
+        canvas(
+            move |bounds, window, _| {
+                if size_cell.get().is_none_or(|s| {
+                    (s.width - bounds.size.width).abs() > px(0.5)
+                        || (s.height - bounds.size.height).abs() > px(0.5)
+                }) {
+                    size_cell.set(Some(bounds.size));
+                    window.refresh();
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0(),
+    );
     crate::motion::rise_in_leaving(column, "context-menu-in", "context-menu")
         .e2e("div", "context-menu")
         .attr("radius", theme::radius_attr(theme::RADIUS_LG))

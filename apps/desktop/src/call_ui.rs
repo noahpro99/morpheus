@@ -1135,6 +1135,7 @@ fn person_card(
         classes.push_str(" speaking");
     }
     let card_bg = person_card_bg(shell, user);
+    let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Auto);
     let mut tile = sized(
         div().id(gpui::SharedString::from(format!("card-{key}"))),
         fit,
@@ -1157,10 +1158,12 @@ fn person_card(
     })
     .cursor_pointer()
     .on_click(cx.listener(move |this, _, _, cx| this.toggle_focus(&click_key, cx)))
+    .child(slot.probe())
     .on_mouse_down(MouseButton::Right, {
         let (room, user, key) = (room.clone(), user.clone(), key.clone());
         cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
             cx.stop_propagation();
+            slot.note();
             this.open_call_card_menu(
                 room.clone(),
                 user.clone(),
@@ -1254,6 +1257,7 @@ fn video_card(
     let zoomable = feed.screen && matches!(fit, Fit::Main(..));
     let frame = shell.calls.frames.get(&key).cloned();
     let view = frame.as_ref().map(|f| f.read(cx).view).unwrap_or_default();
+    let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Auto);
     let mut tile = sized(
         div().id(gpui::SharedString::from(format!("card-{key}"))),
         fit,
@@ -1272,11 +1276,13 @@ fn video_card(
         rgb(theme::bg_elevated())
     })
     .cursor_pointer();
+    tile = tile.child(slot.probe());
     tile = tile.on_mouse_down(MouseButton::Right, {
         let (room, user, key) = (room.clone(), feed.user.clone(), key.clone());
         let screen = feed.screen;
         cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
             cx.stop_propagation();
+            slot.note();
             this.open_call_card_menu(
                 room.clone(),
                 user.clone(),

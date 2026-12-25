@@ -128,9 +128,12 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     this.open_space_menu(&space_id, event.position(), cx)
                 }
             }));
+        let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Right).outset(8.0);
+        name = name.child(slot.probe());
         name = name.on_mouse_down(
             MouseButton::Right,
             cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                slot.note();
                 this.open_space_menu(&space_id, event.position, cx)
             }),
         );
@@ -879,6 +882,7 @@ fn room_button(
     let id = room.id.clone();
     let view = cx.entity();
     let chat_shown = room.is_voice && !room.is_dm && shell.hovered_voice.as_ref() == Some(&room.id);
+    let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Right).outset(8.0);
     let mut button = div()
         .id(gpui::SharedString::from(format!("room-{}", room.id)))
         .flex()
@@ -917,9 +921,11 @@ fn room_button(
                 })
             }
         })
+        .child(slot.probe())
         .on_mouse_down(MouseButton::Right, {
             let room = room.clone();
             cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
+                slot.note();
                 this.open_room_menu(room.clone(), event.position, cx)
             })
         });

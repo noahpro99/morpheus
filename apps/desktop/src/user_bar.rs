@@ -135,6 +135,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             theme::text_muted()
         };
         let tint = |alpha: u32| gpui::rgba((theme::danger() << 8) | alpha);
+        let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Right);
         let main = div()
             .id(id)
             .size(px(GHOST))
@@ -154,10 +155,12 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             })
             .child(icon(glyph, 18.0).text_color(rgb(colour)))
             .on_click(cx.listener(move |this, _, _, cx| toggle(this, cx)))
+            .child(slot.probe())
             .on_mouse_down(
                 gpui::MouseButton::Right,
                 cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
                     cx.stop_propagation();
+                    slot.note();
                     this.open_audio_menu(speakers, false, event.position, cx)
                 }),
             )

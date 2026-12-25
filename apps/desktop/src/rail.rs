@@ -187,7 +187,10 @@ impl Badge {
         }
         button = crate::press::press(button, &self.id, self.on_hover.clone());
         if let Some(context) = self.context.clone() {
+            let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Right).outset(12.0);
+            button = button.child(slot.probe());
             button = button.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                slot.note();
                 context(event.position, window, cx)
             });
         }
