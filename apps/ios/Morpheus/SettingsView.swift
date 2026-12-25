@@ -260,9 +260,15 @@ struct NotificationsPage: View {
                         if !onboarding {
                             // Honest about the limit: without push, iOS gives a closed app no way to hear of a message.
                             let limited = section.row("notify-limited")
-                            VStack(alignment: .leading, spacing: 2) {
-                                Label(limited.label, systemImage: CoreIcons.symbol(limited.icon)).foregroundStyle(model.theme.text)
-                                if let words = limited.supporting { Text(words).font(.footnote).foregroundStyle(model.theme.muted) }
+                            // The same columns as every row: the icon in a 24 pt column, the words after a 12 pt gap.
+                            HStack(alignment: .top, spacing: 12) {
+                                Image(systemName: CoreIcons.symbol(limited.icon)).frame(width: 24)
+                                    .foregroundStyle(model.theme.accent).accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(limited.label).foregroundStyle(model.theme.text)
+                                    if let words = limited.supporting { Text(words).font(.footnote).foregroundStyle(model.theme.muted) }
+                                }
+                                Spacer(minLength: 0)
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier(limited.id)

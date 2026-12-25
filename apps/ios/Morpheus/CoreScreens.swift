@@ -32,7 +32,7 @@ enum CoreIcons {
         .eyeOff: "eye.slash", .link: "link", .help: "questionmark.circle", .logout: "rectangle.portrait.and.arrow.right", .switchAccount: "person.2",
         .refresh: "arrow.triangle.2.circlepath", .rocket: "paperplane", .settings: "gearshape", .phone: "phone", .search: "magnifyingglass",
         .pin: "pin", .info: "info.circle", .lock: "lock", .lockOpen: "lock.open", .zoom: "arrow.up.left.and.arrow.down.right", .add: "plus",
-        .remove: "minus", .copy: "doc.on.doc", .forum: "bubble.left.and.bubble.right", .star: "star", .bug: "ladybug",
+        .remove: "minus", .copy: "doc.on.doc", .forum: "bubble.left.and.bubble.right", .star: "star", .heart: "heart", .bug: "ladybug",
         .forward: "square.and.arrow.up", .login: "qrcode.viewfinder", .manageAccounts: "person.crop.circle.badge.checkmark", .image: "photo",
         .delete: "trash", .edit: "pencil", .mood: "face.smiling", .video: "video", .videoOff: "video.slash", .micOff: "mic.slash", .key: "key",
         .verified: "checkmark.shield", .devices: "laptopcomputer.and.iphone",
