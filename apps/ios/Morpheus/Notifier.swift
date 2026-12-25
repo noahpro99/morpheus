@@ -1,6 +1,6 @@
-import BackgroundTasks
+@preconcurrency import BackgroundTasks
 import SwiftUI
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// Message notifications on the iPhone, Phase 1 (#1033): local notifications, no push. The words, who notifies (the homeserver's push rules: mutes,
 /// mentions, the DMs setting), this device's switches and the room on screen are the core's (`watchNotices`, as Android's `previewPush`); this file
@@ -20,7 +20,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private(set) var status: UNAuthorizationStatus = .notDetermined
     /// A room a tap named, until the lists are there to open it.
     var roomToOpen: String?
-    var onOpen: (() -> Void)?
+    var onOpen: (@MainActor () -> Void)?
     private var watch: TaskHandle?
     private var bridge: NoticeBridge?
 
@@ -33,7 +33,8 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         center.setNotificationCategories([UNNotificationCategory(identifier: Self.category, actions: [read, reply], intentIdentifiers: [], options: [])])
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshId, using: nil) { task in
             guard let task = task as? BGAppRefreshTask else { return }
-            Task { @MainActor in await Notifier.shared.refresh(task) }
+            let box = Unchecked(task)
+            Task { @MainActor in await Notifier.shared.refresh(box.value) }
         }
         Task { await refreshStatus() }
     }
@@ -116,26 +117,29 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         scheduleRefresh()
         let core = AppModel.sharedCore
         let wasRunning = core.account() != nil
-        guard wasRunning || ((try? await core.restoreSession()) ?? nil) != nil else {
+        var signedIn = wasRunning
+        if !signedIn { signedIn = ((try? await core.restoreSession()) ?? nil) != nil }
+        guard signedIn else {
             task.setTaskCompleted(success: true)
             return
         }
-        var expired = false
-        task.expirationHandler = { expired = true }
+        let expired = Flag()
+        let box = Unchecked(task)
+        task.expirationHandler = { _ = box; expired.raise() }
         watch(core, catchUp: true)
         // Give the sync its turn: until it runs, then a few seconds for the news to come through (the system allows about 30 s).
         let state = SyncState()
         let sync = try? core.watchSync(listener: state)
-        for second in 0..<25 where !expired {
+        for second in 0..<25 where !expired.raised {
             if second >= 4 && state.value == "running" { break }
             try? await Task.sleep(for: .seconds(1))
         }
-        if !expired { try? await Task.sleep(for: .seconds(3)) }
+        if !expired.raised { try? await Task.sleep(for: .seconds(3)) }
         sync?.cancel()
         core.noticesSeenNow()
         stopWatching()
         if !wasRunning && UIApplication.shared.applicationState == .background { try? await core.suspend() }
-        task.setTaskCompleted(success: !expired)
+        task.setTaskCompleted(success: !expired.raised)
     }
 
     // MARK: UNUserNotificationCenterDelegate
@@ -149,9 +153,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         let info = response.notification.request.content.userInfo
         guard let room = info["room"] as? String else { return }
         let event = info["event"] as? String ?? ""
+        let action = response.actionIdentifier
         let words = (response as? UNTextInputNotificationResponse)?.userText.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         await MainActor.run {
-            switch response.actionIdentifier {
+            switch action {
             case Self.replyAction:
                 if !words.isEmpty { Task { try? await replyFromPush(dataDir: AppModel.dataDir, roomId: room, text: words) } }
             case Self.readAction:
@@ -177,4 +182,18 @@ final class SyncState: SyncListener, @unchecked Sendable {
     private var state = ""
     var value: String { lock.withLock { state } }
     func onSyncState(state: String) { lock.withLock { self.state = state } }
+}
+
+/// A value the system hands over on its own queue, used on the main actor only.
+struct Unchecked<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
+}
+
+/// Set once, from any thread (the background task's time is up).
+final class Flag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var set = false
+    var raised: Bool { lock.withLock { set } }
+    func raise() { lock.withLock { set = true } }
 }
