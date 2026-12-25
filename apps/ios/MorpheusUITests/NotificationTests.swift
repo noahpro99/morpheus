@@ -27,22 +27,25 @@ final class NotificationTests: MorpheusTestCase {
         XCTAssertTrue(app.staticTexts["notify-limited"].exists || app.otherElements["notify-limited"].exists || app.descendants(matching: .any)["notify-limited"].exists,
                       "the honest line about background delivery")
         XCTAssertTrue(app.buttons["notify-donate"].exists, "the donate row")
-        let allow = app.buttons["notify-allow"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 20), "Allow notifications while the system has not been asked")
         keepShot(app, "notifications-settings-before", on: self)
-        allow.tap()
-        allowTheSystemQuestion()
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: allow)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the row goes once the question is answered")
+        // The simulator keeps the answer between tests (an earlier test may have given it): the row is there only while the system has not been asked.
+        let allow = app.buttons["notify-allow"]
+        if allow.waitForExistence(timeout: 10) {
+            allow.tap()
+            allowTheSystemQuestion()
+            let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: allow)
+            XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the row goes once the question is answered")
+        }
         keepShot(app, "notifications-settings-after", on: self)
     }
 
     func testAMessageWhileTheAppIsAwayIsANotificationAndATapOpensTheChat() throws {
         openNotificationSettings()
         let allow = app.buttons["notify-allow"]
-        XCTAssertTrue(allow.waitForExistence(timeout: 20))
-        allow.tap()
-        allowTheSystemQuestion()
+        if allow.waitForExistence(timeout: 10) {
+            allow.tap()
+            allowTheSystemQuestion()
+        }
         goBack()
         goBack()
         XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 20), "back on the direct messages")
@@ -54,8 +57,14 @@ final class NotificationTests: MorpheusTestCase {
         let words = "notify me \(UUID().uuidString.prefix(6))"
         Homeserver.say(words, room: dm, token: bob)
         // The banner of the system, from the springboard: the sender's name over the words.
-        let banner = springboard.otherElements["NotificationShortLookView"].firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 60), "a notification banner")
+        // (any element of the springboard that carries the words: the banner, or the notification on the cover sheet)
+        let banner = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        if !banner.waitForExistence(timeout: 30) {
+            // The banner may be gone by now: the cover sheet keeps the notification.
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
+        }
+        if !banner.waitForExistence(timeout: 20) { print("--- springboard at failure ---\n\(springboard.debugDescription)") }
+        XCTAssertTrue(banner.exists, "a notification banner")
         XCTAssertTrue(banner.label.contains(words), "it carries the message: \(banner.label)")
         XCTAssertTrue(banner.label.contains("bob"), "and who sent it: \(banner.label)")
         let shot = springboard.screenshot()
