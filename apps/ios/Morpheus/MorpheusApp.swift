@@ -6,6 +6,7 @@ struct MorpheusApp: App {
 
     init() {
         callSetCameraDriver(driver: CameraFeed.shared)
+        Notifier.shared.install()
         #if DEBUG
         MorpheusTestBridge.shared.start()
         #endif
@@ -21,6 +22,7 @@ struct MorpheusApp: App {
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         Group {
             switch model.phase {
@@ -38,6 +40,8 @@ struct RootView: View {
         .background(model.theme.background)
         .tint(model.theme.accent)
         .task { await model.start() }
+        .onAppear { Notifier.shared.onOpen = { [weak model] in model?.openRoomFromNotice() } }
+        .onChange(of: scenePhase) { _, now in model.appMoved(active: now == .active) }
         // The look is the core's theme (Dark until one is picked), never the system's light or dark: the system's own chrome follows it.
         .preferredColorScheme(model.themeIsLight ? .light : .dark)
     }

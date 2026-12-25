@@ -39,6 +39,7 @@ mod mentions;
 mod mod_view;
 mod menus;
 mod nicknames;
+mod notices;
 mod onboarding;
 mod profiles;
 mod qr_sign_in;

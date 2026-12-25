@@ -61,6 +61,7 @@ internal fun iconRes(icon: ScreenIcon?): Int? = when (icon) {
     ScreenIcon.COPY -> dev.morpheus.app.R.drawable.ic_ms_content_copy
     ScreenIcon.FORUM -> dev.morpheus.app.R.drawable.ic_ms_forum
     ScreenIcon.STAR -> dev.morpheus.app.R.drawable.ic_ms_star
+    ScreenIcon.HEART -> dev.morpheus.app.R.drawable.ic_ms_favorite
     ScreenIcon.BUG -> dev.morpheus.app.R.drawable.ic_ms_bug_report
     ScreenIcon.FORWARD -> dev.morpheus.app.R.drawable.ic_ms_forward
     ScreenIcon.LOGIN -> dev.morpheus.app.R.drawable.ic_ms_login

@@ -38,7 +38,8 @@ targets:
           UIApplicationSupportsMultipleScenes: false
         NSMicrophoneUsageDescription: Morpheus uses the microphone in voice calls.
         NSCameraUsageDescription: Morpheus uses the camera to take photos to send.
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [dev.morpheus.ios.refresh]
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:

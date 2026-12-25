@@ -188,12 +188,16 @@ struct NotificationsPage: View {
     @State private var sounds = true
     @State private var content = "full"
     @State private var defaults: NotifyDefaults?
+    @State private var status = Notifier.shared.status
     @State private var previews = PreviewSettings(enabled: true, inEncrypted: false, dismissed: [])
+
+    private var asking: Bool { status == .notDetermined }
 
     var body: some View {
         // The page is the core's definition (#963): its sections from the top, their titles, rows, ids, labels and icons; the first-run step shows
         // only what a notification shows and this device's switches.
-        let def = coreScreen("settings:Notifications")
+        // This phone's two facts (flags): the system has not been asked yet, and delivery is limited with no push.
+        let def = coreScreen("settings:Notifications", flags: onboarding ? (asking ? ["notify-ask"] : []) : ["notify-limited"] + (asking ? ["notify-ask"] : []))
         NativeBottomList {
             if let heading { OnboardingHeading(text: heading) }
             ForEach(def.topDown.filter { !onboarding || $0.id == "notify-content" || $0.id == "notifications" }, id: \.id) { section in
@@ -245,6 +249,27 @@ struct NotificationsPage: View {
                         CoreRow(item: section.row("notify-system")) {
                             if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
                         }
+                        if asking {
+                            CoreRow(item: section.row("notify-allow")) {
+                                Task {
+                                    await Notifier.shared.requestPermission()
+                                    status = Notifier.shared.status
+                                }
+                            }
+                        }
+                        if !onboarding {
+                            // Honest about the limit: without push, iOS gives a closed app no way to hear of a message.
+                            let limited = section.row("notify-limited")
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(limited.label, systemImage: CoreIcons.symbol(limited.icon)).foregroundStyle(model.theme.text)
+                                if let words = limited.supporting { Text(words).font(.footnote).foregroundStyle(model.theme.muted) }
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier(limited.id)
+                            CoreRow(item: section.row("notify-donate")) {
+                                if let url = URL(string: "https://github.com/sponsors/noahpro99") { openURL(url) }
+                            }
+                        }
                     }
                 default: EmptyView()
                 }
@@ -256,6 +281,10 @@ struct NotificationsPage: View {
             sounds = device.sounds
             content = device.content
             previews = model.morpheus.previewSettings()
+        }
+        .task {
+            await Notifier.shared.refreshStatus()
+            status = Notifier.shared.status
         }
         .task { defaults = try? await model.morpheus.notifyDefaults() }
     }

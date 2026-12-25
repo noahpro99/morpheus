@@ -52,6 +52,7 @@ pub enum Icon {
     Copy,
     Forum,
     Star,
+    Heart,
     Bug,
     Forward,
     Login,
@@ -486,11 +487,23 @@ pub fn settings_page(page: SettingsPage, flags: &[&str]) -> Option<Screen> {
                     "notifications",
                     Some("Notifications"),
                     None,
-                    vec![
+                    {
+                        // iPhone only (flags the app raises; Android pushes through UnifiedPush and has neither): the system's question not yet answered, and the honest limit.
+                        let mut rows = Vec::new();
+                        if has("notify-limited") {
+                            rows.push(command("notify-donate", "Donate $100 to the developer so iOS gets real push notifications", Icon::Heart).supporting("About what the Apple Developer account costs. Opens the sponsor page."));
+                            rows.push(row("notify-limited", "Background delivery is limited", Icon::Info, ItemKind::Info, Action::None).supporting("Without push, messages notify while Morpheus is open or just after you leave it. iOS decides when Morpheus may check for more in the background, so some arrive late or only when you open the app."));
+                        }
+                        if has("notify-ask") {
+                            rows.push(command("notify-allow", "Allow notifications", Icon::Bell));
+                        }
+                        rows.extend([
                         row("notify-system", "System notification settings", Icon::Settings, ItemKind::Navigation, Action::Command("notify-system".into())),
                         toggle("notify-sounds", "Message sounds"),
                         toggle("notify-device", "Notifications on this device"),
-                    ],
+                        ]);
+                        rows
+                    },
                 ),
                 part("notify-content", Some("What a notification shows"), None, vec![slot("notify-content")]),
                 part(
@@ -940,6 +953,15 @@ mod tests {
         let busy = page(SettingsPage::VoiceVideo, &["in-call"]);
         let calling = ids(&busy);
         assert!(calling.contains(&"camera-preview-busy") && !calling.contains(&"camera-preview") && !calling.contains(&"mic-test"));
+    }
+
+    #[test]
+    fn the_iphone_notification_rows_follow_their_flags() {
+        let ids_of = |flags: &[&str]| ids(&page(SettingsPage::Notifications, flags)).iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let bare = ids_of(&[]);
+        assert!(!bare.contains(&"notify-limited".to_string()) && !bare.contains(&"notify-allow".to_string()), "Android raises neither");
+        let iphone = ids_of(&["notify-limited", "notify-ask"]);
+        assert!(iphone.contains(&"notify-limited".to_string()) && iphone.contains(&"notify-allow".to_string()));
     }
 
     #[test]

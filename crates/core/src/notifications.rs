@@ -57,6 +57,12 @@ impl NotificationUpdates {
 impl Session {
     /// Subscribe to notification-worthy messages across all joined rooms.
     pub fn notifications(&self) -> CoreFuture<NotificationUpdates> {
+        self.notifications_since(None)
+    }
+
+    /// As [`Session::notifications`], but a message sent after `since_ms` (milliseconds since the epoch) is news even when it was sent before this
+    /// call: a background refresh on a phone that was asleep reports what came in meanwhile.
+    pub fn notifications_since(&self, since_ms: Option<u64>) -> CoreFuture<NotificationUpdates> {
         let client = self.client.clone();
         let own_user = self.user_id();
 
@@ -66,7 +72,9 @@ impl Session {
             // closed, or in the first sync backlog) is history, however
             // recently: no grace period, or a message sent seconds before
             // sign-in chimed at launch.
-            let cutoff = MilliSecondsSinceUnixEpoch::now().0;
+            let cutoff = since_ms
+                .map(matrix_sdk::ruma::UInt::new_saturating)
+                .unwrap_or_else(|| MilliSecondsSinceUnixEpoch::now().0);
 
             // The handler is dropped with the client; a dropped consumer just
             // makes sends fail, which is fine.

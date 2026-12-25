@@ -51,6 +51,9 @@ final class AppModel {
     let defaultHomeserver: String
     private var sidebarTask: TaskHandle?
     private var syncTask: TaskHandle?
+    /// The chat that is open, and whether the app is in front: a message in it is not announced while the person is looking at it.
+    @ObservationIgnored private var openRoom: String?
+    @ObservationIgnored private var appActive = true
     private var started = false
     nonisolated private let latest = Latest<Sidebar>()
     /// The rooms whose timelines stay open for a swipe back (Android's `KEPT_ROOMS`).
@@ -66,10 +69,17 @@ final class AppModel {
         }
     }
 
+    /// The folder of everything the core keeps.
+    nonisolated static var dataDir: String {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("morpheus", isDirectory: true).path
+    }
+
+    /// The one core of the process: the app's screens and the background refresh (which can wake the app with no screen) share it.
+    nonisolated static let sharedCore: Morpheus = makeCore()
+
     /// The core and its folder, made away from the main thread: file work there stalled the first screen on slow disks.
     nonisolated private static func makeCore() -> Morpheus {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("morpheus", isDirectory: true)
+        let base = URL(fileURLWithPath: dataDir, isDirectory: true)
         // Tests start from nothing (`-reset`).
         if CommandLine.arguments.contains("-reset") {
             try? FileManager.default.removeItem(at: base)
@@ -84,7 +94,7 @@ final class AppModel {
     func start() async {
         guard !started else { return }
         started = true
-        morpheus = await Task.detached(priority: .userInitiated) { Self.makeCore() }.value
+        morpheus = await Task.detached(priority: .userInitiated) { Self.sharedCore }.value
         applyTheme()
         let kept = morpheus.keptUi()
         scopeKey = kept.scope ?? "rooms"
@@ -93,7 +103,7 @@ final class AppModel {
             phase = .signedOut
             return
         }
-        if let account = try? await morpheus.restoreSession() {
+        if let account = morpheus.account() { signedIn(account) } else if let account = try? await morpheus.restoreSession() {
             signedIn(account)
         } else {
             phase = .signedOut
@@ -125,6 +135,8 @@ final class AppModel {
         securityTask?.cancel()
         mentionTask?.cancel()
         mentionTask = nil
+        Notifier.shared.stopWatching()
+        Notifier.shared.setBadge(0)
         rawMentions = []
         seenMentions = []
         scopeKey = "rooms"
@@ -146,7 +158,7 @@ final class AppModel {
         phase = .signedIn
         Task {
             let bridge = SidebarBridge { [weak self] sidebar in
-                self?.latest.push(sidebar) { self?.sidebar = $0; self?.restorePendingRoom() }
+                self?.latest.push(sidebar) { self?.sidebar = $0; self?.restorePendingRoom(); self?.openRoomFromNotice(); self?.updateBadge() }
             }
             sidebarTask = try? await morpheus.watchSidebar(listener: bridge)
             let mentions = MentionBridge { [weak self] items in Task { @MainActor in self?.rawMentions = items } }
@@ -154,6 +166,7 @@ final class AppModel {
             securityTask = try? await morpheus.watchSecurityChanges(listener: SecurityBridge { [weak self] in Task { @MainActor in await self?.refreshSecurity() } })
             mentionTask?.cancel()
             mentionTask = try? morpheus.watchMentions(listener: mentions)
+            Notifier.shared.watch(morpheus)
         }
     }
 
@@ -354,6 +367,9 @@ extension AppModel {
     /// A room that is open (or none) is what a restart comes back to.
     func keepOpenRoom(_ id: String?) {
         pendingRoom = nil
+        openRoom = id
+        morpheus.setRoomOnScreen(roomId: appActive ? id : nil)
+        if let id { Notifier.shared.clear(room: id) }
         morpheus.keepUi(field: .room, value: id)
     }
 
@@ -396,5 +412,39 @@ extension AppModel {
         guard let status = try? await morpheus.securityStatus() else { return nil }
         if status.recovery != .unknown { verifyBanner = !(status.deviceVerified && status.recovery != .needsKey) }
         return status
+    }
+}
+
+extension AppModel {
+    /// The app came to the front or went away. Away, nothing is on screen (so the open chat's messages are announced too) and the core is told what has
+    /// been seen, for the background refresh.
+    func appMoved(active: Bool) {
+        appActive = active
+        guard phase == .signedIn else { return }
+        morpheus.setRoomOnScreen(roomId: active ? openRoom : nil)
+        if active {
+            if let openRoom { Notifier.shared.clear(room: openRoom) }
+            Task { await Notifier.shared.refreshStatus() }
+        } else {
+            morpheus.noticesSeenNow()
+            Notifier.shared.scheduleRefresh()
+        }
+    }
+
+    /// The number on the icon follows the unread messages (rooms not muted).
+    func updateBadge() {
+        Notifier.shared.setBadge(morpheus.badgeCount())
+    }
+
+    /// A tap on a notification opens that chat: from the lists, once they are there (a cold start waits for the first lists). A locked chat stays shut.
+    func openRoomFromNotice() {
+        guard phase == .signedIn, let id = Notifier.shared.roomToOpen, let sidebar else { return }
+        Notifier.shared.roomToOpen = nil
+        guard let room = sidebar.scopes.flatMap({ $0.sections.flatMap(\.rooms) }).first(where: { $0.id == id }),
+              !morpheus.lockState(roomId: id).locked else { return }
+        pendingRoom = nil
+        if case let .room(open, _)? = nav.stack.last, open == id { return }
+        nav.clear()
+        nav.pushInPlace(.room(id: id, name: room.name))
     }
 }

@@ -1,0 +1,69 @@
+import XCTest
+
+/// Message notifications on the iPhone, Phase 1 (#1033): the permission is asked in Settings, a message from a second account that arrives while the
+/// app is away is a notification, and a tap on it opens that chat.
+final class NotificationTests: MorpheusTestCase {
+    private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    private func openNotificationSettings() {
+        signIn()
+        showDirectMessages()
+        XCTAssertTrue(app.buttons["me-button"].waitForExistence(timeout: 20), "your picture on the DMs")
+        app.buttons["me-button"].tap()
+        XCTAssertTrue(app.buttons["settings-group-notifications"].waitForExistence(timeout: 20), "the Notifications row")
+        app.buttons["settings-group-notifications"].tap()
+    }
+
+    /// Allow in the system's question (it is the springboard's alert).
+    private func allowTheSystemQuestion() {
+        let allow = springboard.alerts.buttons["Allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 20), "the system asks for the permission")
+        allow.tap()
+    }
+
+    func testSettingsAsksForThePermissionAndSaysDeliveryIsLimited() throws {
+        openNotificationSettings()
+        XCTAssertTrue(app.buttons["notify-device"].waitForExistence(timeout: 20) || app.switches["notify-device"].exists, "the device switch")
+        XCTAssertTrue(app.staticTexts["notify-limited"].exists || app.otherElements["notify-limited"].exists || app.descendants(matching: .any)["notify-limited"].exists,
+                      "the honest line about background delivery")
+        XCTAssertTrue(app.buttons["notify-donate"].exists, "the donate row")
+        let allow = app.buttons["notify-allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 20), "Allow notifications while the system has not been asked")
+        keepShot(app, "notifications-settings-before", on: self)
+        allow.tap()
+        allowTheSystemQuestion()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: allow)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the row goes once the question is answered")
+        keepShot(app, "notifications-settings-after", on: self)
+    }
+
+    func testAMessageWhileTheAppIsAwayIsANotificationAndATapOpensTheChat() throws {
+        openNotificationSettings()
+        let allow = app.buttons["notify-allow"]
+        XCTAssertTrue(allow.waitForExistence(timeout: 20))
+        allow.tap()
+        allowTheSystemQuestion()
+        goBack()
+        goBack()
+        XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 20), "back on the direct messages")
+        Thread.sleep(forTimeInterval: 3) // the listening has begun
+        XCUIDevice.shared.press(.home)
+        let bob = Homeserver.login("bob")
+        let alice = Homeserver.login("alice")
+        let dm = Homeserver.directRoom(token: alice)
+        let words = "notify me \(UUID().uuidString.prefix(6))"
+        Homeserver.say(words, room: dm, token: bob)
+        // The banner of the system, from the springboard: the sender's name over the words.
+        let banner = springboard.otherElements["NotificationShortLookView"].firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 60), "a notification banner")
+        XCTAssertTrue(banner.label.contains(words), "it carries the message: \(banner.label)")
+        XCTAssertTrue(banner.label.contains("bob"), "and who sent it: \(banner.label)")
+        let shot = springboard.screenshot()
+        try? FileManager.default.createDirectory(atPath: "/tmp/morpheus-shots", withIntermediateDirectories: true)
+        try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/morpheus-shots/notification-banner.png"))
+        banner.tap()
+        XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30), "the tap opened the chat")
+        XCTAssertTrue(app.staticTexts[words].waitForExistence(timeout: 30), "with the message in it")
+        keepShot(app, "notification-opened-room", on: self)
+    }
+}

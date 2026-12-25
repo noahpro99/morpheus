@@ -243,3 +243,22 @@ mod tests {
         assert!(should_show(false) && !should_show(true));
     }
 }
+
+/// The number on the app's icon where the system has one (iPhone): the unread messages of every room that is not muted, each room counted once
+/// however many lists it is in. `rooms`: (room id, unread messages, muted).
+pub fn badge_count<'a>(rooms: impl IntoIterator<Item = (&'a str, u64, bool)>) -> u64 {
+    let mut seen = std::collections::HashSet::new();
+    rooms.into_iter().filter(|(id, _, muted)| !muted && seen.insert(*id)).map(|(_, unread, _)| unread).sum()
+}
+
+#[cfg(test)]
+mod badge_tests {
+    use super::*;
+
+    #[test]
+    fn the_badge_counts_unmuted_rooms_once() {
+        let rooms = [("!a:x", 3, false), ("!b:x", 5, true), ("!a:x", 3, false), ("!c:x", 2, false)];
+        assert_eq!(badge_count(rooms), 5, "the muted room is left out and a room in two lists counts once");
+        assert_eq!(badge_count([]), 0);
+    }
+}
