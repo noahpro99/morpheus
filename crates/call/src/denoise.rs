@@ -27,7 +27,9 @@ const FLOOR_RISE_DB: f32 = 0.03;
 /// noise-only clips -26.5 dB to -49 dB, the rest unchanged within 0.02 DNSMOS.
 const QUIET_LSNR: f32 = -5.0;
 const QUIET_FRAMES: usize = 6;
-const QUIET_ATTEN_DB: f32 = 70.0;
+const QUIET_EXIT: usize = 2;
+const QUIET_EXTRA_DB: f32 = 30.0;
+const QUIET_EXTRA_FALL_DB: f32 = 3.0;
 const QUIET_FALL_DB: f32 = 20.0;
 
 /// 10 ms at 48 kHz.
@@ -61,6 +63,12 @@ pub struct Denoiser {
     raw: bool,
     /// Frames in a row the model has called non-speech (local SNR under a threshold).
     quiet_run: usize,
+    /// The extra gain while quiet (amplitude): falls to [`QUIET_EXTRA_DB`] under the model's own output, back to 1 at once.
+    extra: f32,
+    /// Frames in a row the model has called speech (counted while it is quiet).
+    loud_run: usize,
+    /// The quiet state: entered after [`QUIET_FRAMES`] non-speech frames, left after [`QUIET_EXIT`] speech ones.
+    quiet_on: bool,
 }
 
 impl Denoiser {
@@ -109,6 +117,9 @@ impl Denoiser {
             confirmed: 0.0,
             raw: false,
             quiet_run: 0,
+            extra: 1.0,
+            loud_run: 0,
+            quiet_on: false,
             tuning: *tuning,
         };
         denoiser.tune(tuning);
@@ -189,18 +200,18 @@ impl Denoiser {
             .for_each(|(i, s)| *i = *s);
         self.history.extend(frame.iter());
         let came: Vec<f32> = self.history.drain(..FRAME).collect();
-        let quiet = !self.raw && self.tuning.smoothing() && self.quiet_run >= QUIET_FRAMES;
-        if self.raw {
-        } else if quiet {
-            self.model.set_atten_lim(QUIET_ATTEN_DB);
-        } else {
-            self.model.set_atten_lim(self.tuning.atten_limit_db);
-        }
+        let quiet = !self.raw && self.tuning.smoothing() && self.quiet_on;
         let lsnr = match self.model.process(self.input.view(), self.output.view_mut()) {
             Ok(l) => l,
             Err(_) => return,
         };
         self.quiet_run = if lsnr < QUIET_LSNR { self.quiet_run + 1 } else { 0 };
+        self.loud_run = if lsnr < QUIET_LSNR { 0 } else { self.loud_run + 1 };
+        if self.quiet_run >= QUIET_FRAMES {
+            self.quiet_on = true;
+        } else if self.loud_run >= QUIET_EXIT {
+            self.quiet_on = false;
+        }
         self.run += 1;
         let before = energy(&came);
         self.follow_noise(before);
@@ -232,10 +243,11 @@ impl Denoiser {
         };
         let mix = (least - gain).max(0.0);
         self.gain = gain.max(least);
+        self.extra = if quiet { (self.extra * 10f32.powf(-QUIET_EXTRA_FALL_DB / 20.0)).max(10f32.powf(-QUIET_EXTRA_DB / 20.0)) } else { 1.0 };
         frame
             .iter_mut()
             .zip(self.output.iter().zip(&came))
-            .for_each(|(s, (o, c))| *s = (o + mix * c).clamp(-1.0, 1.0));
+            .for_each(|(s, (o, c))| *s = ((o + mix * c) * self.extra).clamp(-1.0, 1.0));
     }
 
     /// One frame without the model, when the capture is behind and must
@@ -254,6 +266,9 @@ impl Denoiser {
         self.follow_noise(before);
         self.run = 0;
         self.quiet_run = 0;
+        self.loud_run = 0;
+        self.quiet_on = false;
+        self.extra = 1.0;
         self.hold(frame, &came, before);
     }
 
