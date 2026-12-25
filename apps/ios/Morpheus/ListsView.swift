@@ -460,9 +460,11 @@ struct RoomRow: View {
                 if selected {
                     // The room you are in: a rounded capsule of Liquid Glass tinted lightly with the accent, the text readable on top. Exactly as wide as the row (the list bar pill under it on the DMs, #982; between the screen edge and the rail on Servers).
                     Color.clear.glass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), tint: model.theme.accent.opacity(0.2))
+                        .transition(.opacity)
                         .padding(.vertical, 2)
                 }
             }
+            .animation(.easeOut(duration: 0.18), value: selected)
             // The picture of a DM is an element of its own (Android's `dm-avatar-<name>`; VoiceOver reaches it). It opens the person's profile card (#992).
             .overlay(alignment: .leading) {
                 if room.isDm {

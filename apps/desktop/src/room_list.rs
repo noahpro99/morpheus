@@ -59,6 +59,13 @@ pub fn sections(
 }
 
 pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
+    // The rooms the list is first drawn with are simply there; rooms that come later fade in (#1029).
+    static ROWS_DRAWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !shell.rooms.is_empty() && !ROWS_DRAWN.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        for room in &shell.rooms {
+            crate::motion::seen_already(&format!("row-{}", room.id));
+        }
+    }
     let scope = &shell.scope;
     let found = sections(
         &shell.rooms,
@@ -635,7 +642,13 @@ fn row(
                 this.drop_channel(dragged.id.clone(), drop, container.clone(), cx)
             }));
     }
-    open_gap(wrap, aside, &room.id.to_string())
+    // A room that joins fades in at its place; the ones the list opened with do not (#1029).
+    let fade = crate::motion::arrived(&format!("row-{}", room.id));
+    open_gap(
+        wrap.when(fade < 1.0, |d| d.opacity(fade)),
+        aside,
+        &room.id.to_string(),
+    )
 }
 
 /// Rows move aside to show where the dragged one will land: the row under the

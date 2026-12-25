@@ -122,15 +122,17 @@ fun InboxList(
             // The list is laid out from the bottom: the first item is the lowest, and a group's rows are given newest-last
             // so its newest sits at its foot.
             if (invites.isNotEmpty()) item(key = "invites") {
-                SettingsGroup(t("Invitations"), "inbox-invites") { for (invite in invites.asReversed()) InboxInvite(invite, onInvite) }
-            }
-            if (mentions.isNotEmpty()) item(key = "mentions") {
-                SettingsGroup(t("Mentions"), "inbox-mentions") {
-                    for (index in mentions.indices.reversed()) InboxMention(mentions[index], index, known, onMention)
+                Box(Modifier.animateItem()) { SettingsGroup(t("Invitations"), "inbox-invites") { for (invite in invites.asReversed()) InboxInvite(invite, onInvite) }
                 }
             }
+            if (mentions.isNotEmpty()) item(key = "mentions") {
+                Box(Modifier.animateItem()) { SettingsGroup(t("Mentions"), "inbox-mentions") {
+                    for (index in mentions.indices.reversed()) InboxMention(mentions[index], index, known, onMention)
+                } }
+            }
             if (rooms.isNotEmpty()) item(key = "rooms") {
-                SettingsGroup(t("Unread"), "inbox-rooms") { for (room in rooms.asReversed()) InboxRoom(room, onRoom) }
+                Box(Modifier.animateItem()) { SettingsGroup(t("Unread"), "inbox-rooms") { for (room in rooms.asReversed()) InboxRoom(room, onRoom) }
+                }
             }
         }
     }

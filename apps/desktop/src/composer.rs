@@ -916,7 +916,7 @@ impl Composer {
                 .attr("title", "Cancel (Esc)")
                 .text("✕"),
         );
-        Some(banner.e2e("div", "composer-banner").into_any_element())
+        Some(crate::motion::fade_in(banner, "composer-banner-in").e2e("div", "composer-banner").into_any_element())
     }
 
     fn tiles_el(&self, with_banner: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -1091,7 +1091,7 @@ impl Composer {
                     .attr("title", tile.name.clone()),
             );
         }
-        Some(row.e2e("div", "composer-attachments").into_any_element())
+        Some(crate::motion::fade_in(row, "composer-attachments-in").e2e("div", "composer-attachments").into_any_element())
     }
 
     fn autocomplete_el(&self, cx: &mut Context<Self>) -> Option<AnyElement> {

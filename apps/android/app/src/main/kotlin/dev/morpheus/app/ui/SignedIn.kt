@@ -991,7 +991,7 @@ private fun verifyBannerShown(model: AppModel): Boolean {
 private fun SecurityBanner(model: AppModel) {
     if (!verifyBannerShown(model)) return
     // #863: the row's own raised fill runs under the transparent navigation bar; the row itself stays above it.
-    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(Modifier.fadeInOnce().fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         Box(Modifier.navigationBarsPadding()) {
         ListRow(
             t("Verify this device to read your encrypted messages"), "verify-banner",

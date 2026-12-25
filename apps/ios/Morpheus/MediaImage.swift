@@ -23,7 +23,7 @@ struct MediaImage: View {
     var body: some View {
         ZStack {
             if let image {
-                Image(uiImage: image).resizable().scaledToFit()
+                Image(uiImage: image).resizable().scaledToFit().transition(.opacity)
             } else {
                 model.theme.raised
                 ProgressView()
@@ -54,7 +54,8 @@ struct MediaImage: View {
         #endif
         if let data = await media.thumbnail(width: 960, height: 960), let picture = UIImage(data: data) {
             imageCache.setObject(picture, forKey: key)
-            image = picture
+            // A picture that arrives fades in (#1029); the frame was reserved, so nothing moves.
+            withAnimation(.easeOut(duration: 0.25)) { image = picture }
         }
     }
 }

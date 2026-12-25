@@ -624,15 +624,18 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                         })
                     }
                 });
+                // The members slide open and shut (#1029): their column grows from nothing to its height.
+                let grow = crate::motion::eased(&format!("folder-{id}"), if open { 1.0 } else { 0.0 });
+                let shown = open || grow > 0.0;
                 let mut folder = div()
                     .flex()
                     .flex_col()
                     .items_center()
                     .gap(px(8.0))
                     .rounded(px(theme::RADIUS_XL))
-                    .when(open, |d| d.bg(rgba(theme::bg_hover())).pb(px(8.0)))
+                    .when(shown, |d| d.bg(rgba(theme::bg_hover())).pb(px(8.0)))
                     .child(badge);
-                if open {
+                if shown {
                     let mut items = div().flex().flex_col().gap(px(8.0));
                     for space in &members {
                         let selected = current.space_id() == Some(&space.id);
@@ -649,7 +652,18 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                             None,
                         ));
                     }
-                    folder = folder.child(items.e2e("div", "folder-items"));
+                    let full = members.len() as f32 * 48.0 - 8.0;
+                    let items = items.e2e("div", "folder-items");
+                    folder = folder.child(if grow < 1.0 {
+                        div()
+                            .h(px(full * grow))
+                            .overflow_hidden()
+                            .opacity(grow)
+                            .child(items)
+                            .into_any_element()
+                    } else {
+                        items.into_any_element()
+                    });
                 }
                 let member_ids: Vec<OwnedRoomId> = members.iter().map(|s| s.id.clone()).collect();
                 let folder = folder

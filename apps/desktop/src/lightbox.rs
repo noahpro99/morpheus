@@ -274,6 +274,14 @@ impl Lightbox {
 }
 
 impl Lightbox {
+    /// Closes the viewer: it fades out first (#1029).
+    fn dismiss(&mut self, cx: &mut Context<Self>) {
+        let me = cx.entity();
+        crate::motion::leave_app(cx, "lightbox", move |cx| {
+            me.update(cx, |_, cx| cx.emit(Closed));
+        });
+    }
+
     /// Copy image: the picture shown onto the clipboard.
     fn copy_image(&mut self, cx: &mut Context<Self>) {
         self.menu = None;
@@ -519,7 +527,7 @@ impl Render for Lightbox {
             .child(crate::dialogs::modal_close_at(
                 -36.0,
                 -8.0,
-                cx.listener(|_, _: &ClickEvent, _, cx| cx.emit(Closed)),
+                cx.listener(|this, _: &ClickEvent, _, cx| this.dismiss(cx)),
             ))
             .child(row)
             .when(zoom <= 1.001, |d| {
@@ -586,7 +594,7 @@ impl Render for Lightbox {
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 match event.keystroke.key.as_str() {
                     "escape" if this.menu.take().is_some() => cx.notify(),
-                    "escape" => cx.emit(Closed),
+                    "escape" => this.dismiss(cx),
                     "left" => this.step(-1, cx),
                     "right" => this.step(1, cx),
                     "+" | "=" => this.zoom_middle(this.view.zoom * STEP, cx),
@@ -638,14 +646,14 @@ impl Render for Lightbox {
                     if this.menu.take().is_some() {
                         cx.notify();
                     } else {
-                        cx.emit(Closed)
+                        this.dismiss(cx)
                     }
                 }),
             )
             .child(boxed)
             .child(toolbar)
             .children(self.menu_el(cx));
-        let layer = crate::motion::fade_in(layer, "lightbox-in")
+        let layer = crate::motion::fade_in_leaving(layer, "lightbox-in", "lightbox")
             .e2e("div", "overlay lightbox-overlay")
             .focusable(&self.focus);
         deferred(layer).with_priority(30).into_any_element()

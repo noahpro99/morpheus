@@ -57,8 +57,9 @@ struct CallView: View {
                         .accessibilityIdentifier("call-status")
                         .padding(.bottom, 16)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
-                        ForEach(call.snapshot?.cards ?? [], id: \.key) { card in tile(card) }
+                        ForEach(call.snapshot?.cards ?? [], id: \.key) { card in tile(card).transition(.opacity.combined(with: .scale(scale: 0.96))) }
                     }
+                    .animation(.easeOut(duration: 0.25), value: (call.snapshot?.cards ?? []).map(\.key))
                 }
                 .padding(16)
                 .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
@@ -211,9 +212,11 @@ struct CallView: View {
             action()
         } label: {
             Image(systemName: symbol).font(.title3)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 56, height: 56)
                 .foregroundStyle(on ? model.theme.onAccentSolid : model.theme.text)
                 .background(on ? model.theme.accentSolid : model.theme.raised, in: Circle())
+                .animation(.easeOut(duration: 0.2), value: on)
         }
         .accessibilityLabel(item.label)
         .accessibilityIdentifier(item.id)

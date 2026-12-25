@@ -69,7 +69,7 @@ fun OfflineBanner(model: AppModel, modifier: Modifier = Modifier) {
     }
     if (!up) return
     SurfaceRow(
-        modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
+        modifier.fadeInOnce().fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("offline-banner"),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentModifier = Modifier.statusBarsPadding().padding(horizontal = Space.lg, vertical = Space.xs),
         verticalAlignment = Alignment.CenterVertically,

@@ -97,6 +97,30 @@ pub fn rise_in<E: Styled + IntoElement + 'static>(
     })
 }
 
+/// [`rise_in`] that fades out while `leave_key` is leaving (see [`leave`]).
+pub fn rise_in_leaving<E: Styled + IntoElement + 'static>(
+    el: E,
+    key: impl Into<ElementId>,
+    leave_key: &'static str,
+) -> AnimationElement<E> {
+    appear(el, key, move |el, t| match leaving(leave_key) {
+        Some(gone) => el.opacity(1.0 - gone),
+        None => el.opacity(t).relative().top(px(RISE * (1.0 - t))),
+    })
+}
+
+/// [`fade_in`] that fades out while `leave_key` is leaving (see [`leave`]).
+pub fn fade_in_leaving<E: Styled + IntoElement + 'static>(
+    el: E,
+    key: impl Into<ElementId>,
+    leave_key: &'static str,
+) -> AnimationElement<E> {
+    appear(el, key, move |el, t| match leaving(leave_key) {
+        Some(gone) => el.opacity(1.0 - gone),
+        None => el.opacity(t),
+    })
+}
+
 /// `el` fades in and slides in from `dx` pixels to the side (a toast, a side panel).
 pub fn slide_in<E: Styled + IntoElement + 'static>(
     el: E,
@@ -113,6 +137,189 @@ pub fn slide_in<E: Styled + IntoElement + 'static>(
             el.opacity(t).relative().left(px(dx * (1.0 - t)))
         },
     )
+}
+
+/// Something that leaves: shorter than it took to arrive, so closing never feels slow.
+pub const EXIT: Duration = Duration::from_millis(120);
+
+static LEAVING: Mutex<Option<HashMap<&'static str, Instant>>> = Mutex::new(None);
+
+/// Lets `key` fade out for [`EXIT`], then runs `then` (which unmounts it). The thing stays drawn
+/// and in place meanwhile (so the state it was drawn from is still there) and reads
+/// [`alive`] to dim. A second call while it leaves does nothing; with reduced motion `then`
+/// runs at once.
+pub fn leave(
+    window: &mut gpui::Window,
+    cx: &mut gpui::App,
+    key: &'static str,
+    then: impl FnOnce(&mut gpui::Window, &mut gpui::App) + 'static,
+) {
+    if reduced() {
+        then(window, cx);
+        return;
+    }
+    {
+        let Ok(mut all) = LEAVING.lock() else {
+            then(window, cx);
+            return;
+        };
+        let all = all.get_or_insert_with(HashMap::new);
+        if all.contains_key(key) {
+            return;
+        }
+        all.insert(key, Instant::now());
+    }
+    window.refresh();
+    window
+        .spawn(cx, async move |cx| {
+            let end = Instant::now() + EXIT;
+            while Instant::now() < end {
+                cx.background_executor().timer(Duration::from_millis(8)).await;
+                cx.update(|window, _| window.refresh()).ok();
+            }
+            cx.update(|window, cx| {
+                if let Ok(mut all) = LEAVING.lock()
+                    && let Some(all) = all.as_mut()
+                {
+                    all.remove(key);
+                }
+                note(&format!("{key}-out"), 1.0);
+                then(window, cx);
+            })
+            .ok();
+        })
+        .detach();
+}
+
+/// [`leave`] for a place that has no window at hand (an event handler): `then` gets the app.
+pub fn leave_app(cx: &mut gpui::App, key: &'static str, then: impl FnOnce(&mut gpui::App) + 'static) {
+    if reduced() {
+        then(cx);
+        return;
+    }
+    {
+        let Ok(mut all) = LEAVING.lock() else {
+            then(cx);
+            return;
+        };
+        let all = all.get_or_insert_with(HashMap::new);
+        if all.contains_key(key) {
+            return;
+        }
+        all.insert(key, Instant::now());
+    }
+    cx.refresh_windows();
+    cx.spawn(async move |cx| {
+        let end = Instant::now() + EXIT;
+        while Instant::now() < end {
+            cx.background_executor().timer(Duration::from_millis(8)).await;
+            cx.update(|cx| cx.refresh_windows()).ok();
+        }
+        cx.update(|cx| {
+            if let Ok(mut all) = LEAVING.lock()
+                && let Some(all) = all.as_mut()
+            {
+                all.remove(key);
+            }
+            note(&format!("{key}-out"), 1.0);
+            then(cx);
+        })
+        .ok();
+    })
+    .detach();
+}
+
+/// How far `key` has faded out (0 just started, 1 gone), None when it is not leaving.
+pub fn leaving(key: &'static str) -> Option<f32> {
+    let since = *LEAVING.lock().ok()?.as_ref()?.get(key)?;
+    let t = ease_out((since.elapsed().as_secs_f32() / EXIT.as_secs_f32()).min(1.0));
+    note(&format!("{key}-out"), t);
+    Some(t)
+}
+
+/// The opacity to draw `key` at while it leaves (1 when it is not leaving).
+pub fn alive(key: &'static str) -> f32 {
+    leaving(key).map_or(1.0, |t| 1.0 - t)
+}
+
+static HANDOFF: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// A layer that is about to be replaced by another one (the palette, then the dialog it opened):
+/// the next layer drawn within a moment appears at once, so the dim never dips and rises again.
+pub fn hand_off() {
+    if let Ok(mut h) = HANDOFF.lock() {
+        *h = Some(Instant::now());
+    }
+}
+
+/// Whether a layer was handed off a moment ago (see [`hand_off`]).
+pub fn handed_off() -> bool {
+    HANDOFF
+        .lock()
+        .ok()
+        .and_then(|h| *h)
+        .is_some_and(|at| at.elapsed() < Duration::from_millis(400))
+}
+
+static ARRIVED: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+
+/// A thing that comes in by itself (a picture that has loaded, a row that is new): its opacity,
+/// 0 to 1 over [`ENTER`] from the first time `key` is asked about; 1 for ever after, and at
+/// once with reduced motion. Draw it at its final size and place from the first frame.
+pub fn arrived(key: &str) -> f32 {
+    if reduced() {
+        return 1.0;
+    }
+    let now = Instant::now();
+    let since = {
+        let Ok(mut all) = ARRIVED.lock() else {
+            return 1.0;
+        };
+        *all.get_or_insert_with(HashMap::new)
+            .entry(key.to_owned())
+            .or_insert(now)
+    };
+    let t = (now.saturating_duration_since(since).as_secs_f32() / ENTER.as_secs_f32()).min(1.0);
+    if t < 1.0 {
+        keep_drawing();
+    }
+    ease_out(t)
+}
+
+/// `key` was there from the start (the first draw of a list): it does not fade.
+pub fn seen_already(key: &str) {
+    if let Ok(mut all) = ARRIVED.lock() {
+        all.get_or_insert_with(HashMap::new)
+            .entry(key.to_owned())
+            .or_insert_with(|| Instant::now() - ENTER * 2);
+    }
+}
+
+/// Redraws the windows for a while (until nothing is moving).
+fn keep_drawing() {
+    if TICKING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    match APP.with(|a| a.borrow().clone()) {
+        Some(app) => {
+            let ticker = app.clone();
+            app.foreground_executor()
+                .spawn(async move {
+                    loop {
+                        ticker
+                            .background_executor()
+                            .timer(Duration::from_millis(8))
+                            .await;
+                        if ticker.refresh().is_err() || !any_moving() {
+                            break;
+                        }
+                    }
+                    TICKING.store(false, std::sync::atomic::Ordering::SeqCst);
+                })
+                .detach();
+        }
+        None => TICKING.store(false, std::sync::atomic::Ordering::SeqCst),
+    }
 }
 
 use std::{collections::HashMap, sync::Mutex, sync::atomic::AtomicBool, time::Instant};
@@ -153,6 +360,12 @@ static TICKING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::n
 
 fn any_moving() -> bool {
     let now = Instant::now();
+    if ARRIVED.lock().is_ok_and(|all| {
+        all.as_ref()
+            .is_some_and(|all| all.values().any(|t| now.saturating_duration_since(*t) < ENTER))
+    }) {
+        return true;
+    }
     TWEENS.lock().is_ok_and(|all| {
         all.as_ref()
             .is_some_and(|all| all.values().any(|t| now.saturating_duration_since(t.since) < STATE))
@@ -197,29 +410,29 @@ pub fn eased(key: &str, target: f32) -> f32 {
             }
         }
     };
-    if moving && !TICKING.swap(true, std::sync::atomic::Ordering::SeqCst) {
-        match APP.with(|a| a.borrow().clone()) {
-            Some(app) => {
-                let ticker = app.clone();
-                app.foreground_executor()
-                    .spawn(async move {
-                        loop {
-                            ticker
-                                .background_executor()
-                                .timer(Duration::from_millis(8))
-                                .await;
-                            if ticker.refresh().is_err() || !any_moving() {
-                                break;
-                            }
-                        }
-                        TICKING.store(false, std::sync::atomic::Ordering::SeqCst);
-                    })
-                    .detach();
-            }
-            None => TICKING.store(false, std::sync::atomic::Ordering::SeqCst),
-        }
+    if moving {
+        keep_drawing();
     }
     value
+}
+
+/// [`eased`], but only for a key that [`eased`] has been asked about already (a message that was a
+/// local echo eases to full; the thousands that never were cost nothing).
+pub fn eased_if_seen(key: &str, target: f32) -> f32 {
+    let seen = TWEENS
+        .lock()
+        .is_ok_and(|all| all.as_ref().is_some_and(|all| all.contains_key(key)));
+    if seen { eased(key, target) } else { target }
+}
+
+/// The opacity of a message row: dim while it is sent, easing to full once the server has it (#1029).
+pub fn echo_opacity(unique_id: &str, sending: bool) -> f32 {
+    let key = format!("echo-{unique_id}");
+    if sending {
+        eased(&key, 0.55)
+    } else {
+        eased_if_seen(&key, 1.0)
+    }
 }
 
 thread_local! {

@@ -94,6 +94,17 @@ impl Shell {
         cx.notify();
     }
 
+    /// Closes the menu the way a click away or Escape does: it fades out first (#1029).
+    pub fn dismiss_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.is_none() {
+            return;
+        }
+        let shell = cx.entity();
+        crate::motion::leave(window, cx, "context-menu", move |_, cx| {
+            shell.update(cx, |this, cx| this.close_menu(cx));
+        });
+    }
+
     pub fn close_menu(&mut self, cx: &mut Context<Self>) {
         if self.menu.take().is_some() {
             cx.notify();
@@ -218,11 +229,11 @@ pub fn render(
         .occlude()
         .on_mouse_down(
             MouseButton::Left,
-            cx.listener(|this, _, _, cx| this.close_menu(cx)),
+            cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
         )
         .on_mouse_down(
             MouseButton::Right,
-            cx.listener(|this, _, _, cx| this.close_menu(cx)),
+            cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
         )
         .child(
             anchored()
@@ -246,9 +257,9 @@ fn panel(
     let mut column = div()
         .id("context-menu")
         .track_focus(focus)
-        .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+        .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
             if event.keystroke.key == "escape" {
-                this.close_menu(cx);
+                this.dismiss_menu(window, cx);
             }
         }))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -300,7 +311,7 @@ fn panel(
     for (row, item) in menu.items.iter().enumerate() {
         column = column.child(item_el(menu, row, None, item, width, height, cx));
     }
-    crate::motion::rise_in(column, "context-menu-in")
+    crate::motion::rise_in_leaving(column, "context-menu-in", "context-menu")
         .e2e("div", "context-menu")
         .attr("radius", theme::radius_attr(theme::RADIUS_LG))
         .attr(
