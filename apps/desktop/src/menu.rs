@@ -88,10 +88,22 @@ impl OpenMenu {
 
 impl Shell {
     pub fn open_menu(&mut self, menu: OpenMenu, cx: &mut Context<Self>) {
+        crate::motion::cancel("context-menu");
         self.user_panel_open = false;
         self.calls.audio_menu = None;
         self.menu = Some(menu);
         cx.notify();
+    }
+
+    /// Closes the menu the way a click away or Escape does: it fades out first (#1029).
+    pub fn dismiss_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.is_none() {
+            return;
+        }
+        let shell = cx.entity();
+        crate::motion::leave(window, cx, "context-menu", move |_, cx| {
+            shell.update(cx, |this, cx| this.close_menu(cx));
+        });
     }
 
     pub fn close_menu(&mut self, cx: &mut Context<Self>) {
@@ -210,20 +222,24 @@ pub fn render(
         cx,
         false,
     );
+    // While the menu fades out the layer lets clicks through to what is under it (#1029).
+    let live = crate::motion::leaving("context-menu").is_none();
     let backdrop = div()
         .absolute()
         .top_0()
         .left_0()
         .size_full()
-        .occlude()
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(|this, _, _, cx| this.close_menu(cx)),
-        )
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(|this, _, _, cx| this.close_menu(cx)),
-        )
+        .when(live, |d| {
+            d.occlude()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
+                )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
+                )
+        })
         .child(
             anchored()
                 .position(at)
@@ -246,9 +262,9 @@ fn panel(
     let mut column = div()
         .id("context-menu")
         .track_focus(focus)
-        .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+        .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
             if event.keystroke.key == "escape" {
-                this.close_menu(cx);
+                this.dismiss_menu(window, cx);
             }
         }))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -300,7 +316,7 @@ fn panel(
     for (row, item) in menu.items.iter().enumerate() {
         column = column.child(item_el(menu, row, None, item, width, height, cx));
     }
-    crate::motion::rise_in(column, "context-menu-in")
+    crate::motion::rise_in_leaving(column, "context-menu-in", "context-menu")
         .e2e("div", "context-menu")
         .attr("radius", theme::radius_attr(theme::RADIUS_LG))
         .attr(

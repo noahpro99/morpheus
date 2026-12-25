@@ -270,7 +270,7 @@ impl Shell {
             // Popups close from the window, whoever has the focus (#779): a menu first (it is on top
             // of a card), then a profile card or the full profile.
             if self.menu.is_some() {
-                self.close_menu(cx);
+                self.dismiss_menu(window, cx);
                 return true;
             }
             if let Some(card) = self.card.clone() {

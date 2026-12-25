@@ -237,6 +237,6 @@ impl Render for ThreadPanel {
             )
             .on_mouse_down_out(cx.listener(|this, _, _, _| this.active = false));
         // The panel fades in where it opens (the timeline beside it does not move).
-        crate::motion::fade_in(panel, "thread-panel-in").e2e("section", "thread-panel")
+        crate::motion::fade_in_leaving(panel, "thread-panel-in", "thread-panel").e2e("section", "thread-panel")
     }
 }

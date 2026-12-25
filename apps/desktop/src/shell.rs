@@ -882,6 +882,7 @@ impl Shell {
 
     /// Opens a message's thread in the room's own area, in place of the room.
     pub fn open_thread(&mut self, root: Message, cx: &mut Context<Self>) {
+        crate::motion::cancel("thread-panel");
         let Some(room) = self.selected.clone() else {
             return;
         };
@@ -911,7 +912,12 @@ impl Shell {
         cx.subscribe(
             &panel,
             |this: &mut Self, _, event: &ThreadEvent, cx| match event {
-                ThreadEvent::Close => this.close_thread(cx),
+                ThreadEvent::Close => {
+                    let shell = cx.entity();
+                    crate::motion::leave_app(cx, "thread-panel", move |cx| {
+                        shell.update(cx, |this, cx| this.close_thread(cx));
+                    });
+                }
                 ThreadEvent::Sender(message, at) => {
                     let seen = Some((message.sender_name.clone(), message.sender_avatar.clone()));
                     this.open_profile(message.sender.clone(), Some(*at), seen, cx)

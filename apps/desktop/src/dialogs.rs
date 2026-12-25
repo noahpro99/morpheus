@@ -549,14 +549,19 @@ pub(crate) fn overlay(
     // The focus goes back to the shell's root the moment it closes, not at the next
     // render (#302): a key arriving in between found the gone layer focused and no
     // handler at all.
+    let close = Rc::new(close);
     let close: Rc<dyn Fn(&mut Window, &mut gpui::App)> = Rc::new(move |window, cx| {
-        close(window, cx);
-        if let Some(root) = cx
-            .try_global::<crate::shell::RootFocus>()
-            .map(|r| r.0.clone())
-        {
-            window.focus(&root);
-        }
+        // The dim and the box fade out first (#1029); a second Esc or click meanwhile is ignored.
+        let close = close.clone();
+        crate::motion::leave(window, cx, "overlay", move |window, cx| {
+            close(window, cx);
+            if let Some(root) = cx
+                .try_global::<crate::shell::RootFocus>()
+                .map(|r| r.0.clone())
+            {
+                window.focus(&root);
+            }
+        });
     });
     cx.set_global(ModalClose(close.clone()));
     // Keys reach the layer only while focus is inside it: painted with the layer, so
@@ -605,26 +610,36 @@ pub(crate) fn overlay(
         .pt(px(top))
         .pb(px(MODAL_MARGIN))
         .bg(rgba(0x0000008c))
-        .occlude()
         .track_focus(&trap)
-        .on_key_down({
-            let trap = trap.clone();
-            let close = close.clone();
-            move |event, window, cx| {
-                if crate::tab::on_key(event, Some(&trap), window, cx) {
-                    cx.stop_propagation();
-                } else if event.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    close(window, cx);
-                }
-            }
+        // While it fades out the layer lets clicks and keys through to what is under it (#1029).
+        .when(crate::motion::leaving("overlay").is_none(), |d| {
+            d.occlude()
+                .on_key_down({
+                    let trap = trap.clone();
+                    let close = close.clone();
+                    move |event, window, cx| {
+                        if crate::tab::on_key(event, Some(&trap), window, cx) {
+                            cx.stop_propagation();
+                        } else if event.keystroke.key == "escape" {
+                            cx.stop_propagation();
+                            close(window, cx);
+                        }
+                    }
+                })
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| close(window, cx))
         })
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| close(window, cx))
         .child(content)
         .child(focus_in);
     // The dim and the dialog fade in together, the dialog rising a few pixels into its place.
+    let handed = crate::motion::handed_off();
     let layer = crate::motion::appear(layer, "overlay-in", move |el, t| {
-        el.opacity(t).pt(px(top + 12.0 * (1.0 - t)))
+        if let Some(gone) = crate::motion::leaving("overlay") {
+            el.opacity(1.0 - gone)
+        } else if handed {
+            el
+        } else {
+            el.opacity(t).pt(px(top + 12.0 * (1.0 - t)))
+        }
     })
     .e2e("div", "overlay");
     deferred(layer).with_priority(20).into_any_element()

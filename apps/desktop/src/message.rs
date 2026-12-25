@@ -1240,6 +1240,7 @@ fn image_el(
     let covered = is_spoiler && !spoiler_revealed(&scope, &spoiler_key);
     let mut element = match picture {
         Some(image) => {
+            let fade = crate::motion::arrived(&format!("pic-{spoiler_key}"));
             let mut el = base
                 .cursor_pointer()
                 .when_some(open, |el, (actions, key)| {
@@ -1259,7 +1260,8 @@ fn image_el(
                         .left_0()
                         .size_full()
                         .rounded(px(theme::RADIUS))
-                        .object_fit(ObjectFit::Contain),
+                        .object_fit(ObjectFit::Contain)
+                        .opacity(fade),
                 );
             if covered {
                 el = el.child(
@@ -1377,6 +1379,7 @@ fn gallery_el(
                     .left_0()
                     .size_full()
                     .object_fit(ObjectFit::Cover)
+                    .opacity(crate::motion::arrived(&format!("gallery-{key}-{}", tile.index)))
                     .e2e("img", "gallery-image")
                     .attr("alt", item.body.clone())
                     .attr("title", item.body.clone()),
@@ -2654,8 +2657,9 @@ pub fn message_el(
     } else {
         line.hover(|s| s.bg(rgba(theme::bg_hover())))
     };
-    if m.is_sending() {
-        line = line.opacity(0.55);
+    let echo = crate::motion::echo_opacity(&m.unique_id, m.is_sending());
+    if echo < 1.0 {
+        line = line.opacity(echo);
     }
     line = if show_header {
         line.child(
@@ -3009,8 +3013,9 @@ fn bubble_el(
     } else {
         line.hover(|s| s.bg(rgba(theme::bg_hover())))
     };
-    if m.is_sending() {
-        line = line.opacity(0.55);
+    let echo = crate::motion::echo_opacity(&m.unique_id, m.is_sending());
+    if echo < 1.0 {
+        line = line.opacity(echo);
     }
     if show_header && !own {
         line = line.child(
@@ -3456,7 +3461,8 @@ fn preview_el(
                 .child(
                     img(crate::media::drawn(image.clone()))
                         .size_full()
-                        .object_fit(ObjectFit::Cover),
+                        .object_fit(ObjectFit::Cover)
+                        .opacity(crate::motion::arrived(&format!("preview-img-{unique_id}"))),
                 )
                 .e2e("div", "preview-image")
                 .attr("data-loaded", "true")

@@ -143,7 +143,7 @@ impl Switcher {
                 cx.notify();
             }
             NavKey::Enter => this.choose(this.cursor_now(cx), cx),
-            NavKey::Escape => cx.emit(SwitcherEvent::Close),
+            NavKey::Escape => this.dismiss(cx),
             NavKey::Tab => {}
         })
         .detach();
@@ -237,6 +237,14 @@ impl Switcher {
         self.cursor.min(self.entries(cx).len().saturating_sub(1))
     }
 
+    /// Closes without choosing: the palette fades out first (#1029).
+    fn dismiss(&mut self, cx: &mut Context<Self>) {
+        let me = cx.entity();
+        crate::motion::leave_app(cx, "switcher", move |cx| {
+            me.update(cx, |_, cx| cx.emit(SwitcherEvent::Close));
+        });
+    }
+
     fn choose(&mut self, index: usize, cx: &mut Context<Self>) {
         match self.entries(cx).get(index) {
             Some(Entry::Room(room)) => {
@@ -265,7 +273,7 @@ impl Switcher {
                 cx.emit(SwitcherEvent::Menu(self.context[*at].action.clone()))
             }
             Some(Entry::Setting(setting)) => cx.emit(SwitcherEvent::Setting(setting)),
-            None => cx.emit(SwitcherEvent::Close),
+            None => self.dismiss(cx),
         }
     }
 }
@@ -512,22 +520,26 @@ impl Render for Switcher {
                     ))),
             )
             .e2e("div", "switcher");
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .flex()
-            .justify_center()
-            .items_start()
-            .pt(viewport.height * 0.15)
-            .bg(rgba(0x0000008c))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|_, _, _, cx| cx.emit(SwitcherEvent::Close)),
-            )
-            .child(panel)
-            .e2e("div", "overlay")
+        crate::motion::fade_in_leaving(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .flex()
+                .justify_center()
+                .items_start()
+                .pt(viewport.height * 0.15)
+                .bg(rgba(0x0000008c))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| this.dismiss(cx)),
+                )
+                .child(panel),
+            "switcher-in",
+            "switcher",
+        )
+        .e2e("div", "overlay")
     }
 }
 
@@ -618,10 +630,13 @@ impl crate::shell::Shell {
 
     /// Ctrl+K: opens the switcher, or closes it.
     pub fn toggle_switcher(&mut self, cx: &mut Context<Self>) {
-        if self.switcher.take().is_some() {
+        // Ctrl+K while the palette is fading out opens it again; otherwise it closes it.
+        let fading = crate::motion::leaving("switcher").is_some();
+        if self.switcher.take().is_some() && !fading {
             cx.notify();
             return;
         }
+        crate::motion::cancel("switcher");
         let list = self.switch_rooms();
         let accounts = self.switch_accounts();
         let state = self.palette_state();
@@ -633,6 +648,10 @@ impl crate::shell::Shell {
             &switcher,
             |this: &mut Self, _, event: &SwitcherEvent, cx| {
                 this.switcher = None;
+                if !matches!(event, SwitcherEvent::Close) {
+                    // A dialog the palette opens appears at once: the dim does not dip between them.
+                    crate::motion::hand_off();
+                }
                 match event {
                     SwitcherEvent::Room(id) => {
                         // A server opens as its rail button does.
