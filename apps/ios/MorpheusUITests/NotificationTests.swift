@@ -65,12 +65,21 @@ final class NotificationTests: MorpheusTestCase {
         }
         if !banner.waitForExistence(timeout: 20) { print("--- springboard at failure ---\n\(springboard.debugDescription)") }
         XCTAssertTrue(banner.exists, "a notification banner")
-        XCTAssertTrue(banner.label.contains(words), "it carries the message: \(banner.label)")
-        XCTAssertTrue(banner.label.contains("bob"), "and who sent it: \(banner.label)")
+        // A banner stays for about five seconds: take what is needed from it and tap it at once, and check and keep the rest afterwards.
+        let label = banner.label
         let shot = springboard.screenshot()
+        banner.tap()
+        XCTAssertTrue(label.contains(words), "it carries the message: \(label)")
+        XCTAssertTrue(label.contains("bob"), "and who sent it: \(label)")
         try? FileManager.default.createDirectory(atPath: "/tmp/morpheus-shots", withIntermediateDirectories: true)
         try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/morpheus-shots/notification-banner.png"))
-        banner.tap()
+        if !app.textFields["composer"].waitForExistence(timeout: 8) {
+            // The banner was gone before the tap landed: the notification is on the cover sheet.
+            XCUIDevice.shared.press(.home)
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
+            let cell = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+            if cell.waitForExistence(timeout: 10) { cell.tap() }
+        }
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30), "the tap opened the chat")
         XCTAssertTrue(app.staticTexts[words].waitForExistence(timeout: 30), "with the message in it")
         keepShot(app, "notification-opened-room", on: self)
