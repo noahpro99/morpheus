@@ -630,10 +630,13 @@ impl crate::shell::Shell {
 
     /// Ctrl+K: opens the switcher, or closes it.
     pub fn toggle_switcher(&mut self, cx: &mut Context<Self>) {
-        if self.switcher.take().is_some() {
+        // Ctrl+K while the palette is fading out opens it again; otherwise it closes it.
+        let fading = crate::motion::leaving("switcher").is_some();
+        if self.switcher.take().is_some() && !fading {
             cx.notify();
             return;
         }
+        crate::motion::cancel("switcher");
         let list = self.switch_rooms();
         let accounts = self.switch_accounts();
         let state = self.palette_state();

@@ -1260,7 +1260,8 @@ fn image_el(
                         .left_0()
                         .size_full()
                         .rounded(px(theme::RADIUS))
-                        .object_fit(ObjectFit::Contain),
+                        .object_fit(ObjectFit::Contain)
+                        .opacity(fade),
                 );
             if covered {
                 el = el.child(

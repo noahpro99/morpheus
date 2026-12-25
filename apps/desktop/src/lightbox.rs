@@ -668,6 +668,7 @@ impl crate::shell::Shell {
         index: usize,
         cx: &mut Context<Self>,
     ) {
+        crate::motion::cancel("lightbox");
         let Some(session) = self.session.clone() else {
             return;
         };

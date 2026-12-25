@@ -146,7 +146,7 @@ static LEAVING: Mutex<Option<HashMap<&'static str, Instant>>> = Mutex::new(None)
 
 /// Lets `key` fade out for [`EXIT`], then runs `then` (which unmounts it). The thing stays drawn
 /// and in place meanwhile (so the state it was drawn from is still there) and reads
-/// [`alive`] to dim. A second call while it leaves does nothing; with reduced motion `then`
+/// [`leaving`] to dim. A second call while it leaves does nothing; with reduced motion `then`
 /// runs at once.
 pub fn leave(
     window: &mut gpui::Window,
@@ -154,6 +154,7 @@ pub fn leave(
     key: &'static str,
     then: impl FnOnce(&mut gpui::Window, &mut gpui::App) + 'static,
 ) {
+    let started = Instant::now();
     if reduced() {
         then(window, cx);
         return;
@@ -167,24 +168,20 @@ pub fn leave(
         if all.contains_key(key) {
             return;
         }
-        all.insert(key, Instant::now());
+        all.insert(key, started);
     }
     window.refresh();
     window
         .spawn(cx, async move |cx| {
-            let end = Instant::now() + EXIT;
+            let end = started + EXIT;
             while Instant::now() < end {
                 cx.background_executor().timer(Duration::from_millis(8)).await;
                 cx.update(|window, _| window.refresh()).ok();
             }
             cx.update(|window, cx| {
-                if let Ok(mut all) = LEAVING.lock()
-                    && let Some(all) = all.as_mut()
-                {
-                    all.remove(key);
+                if finish(key, started) {
+                    then(window, cx);
                 }
-                note(&format!("{key}-out"), 1.0);
-                then(window, cx);
             })
             .ok();
         })
@@ -193,6 +190,7 @@ pub fn leave(
 
 /// [`leave`] for a place that has no window at hand (an event handler): `then` gets the app.
 pub fn leave_app(cx: &mut gpui::App, key: &'static str, then: impl FnOnce(&mut gpui::App) + 'static) {
+    let started = Instant::now();
     if reduced() {
         then(cx);
         return;
@@ -206,7 +204,7 @@ pub fn leave_app(cx: &mut gpui::App, key: &'static str, then: impl FnOnce(&mut g
         if all.contains_key(key) {
             return;
         }
-        all.insert(key, Instant::now());
+        all.insert(key, started);
     }
     cx.refresh_windows();
     cx.spawn(async move |cx| {
@@ -216,17 +214,34 @@ pub fn leave_app(cx: &mut gpui::App, key: &'static str, then: impl FnOnce(&mut g
             cx.update(|cx| cx.refresh_windows()).ok();
         }
         cx.update(|cx| {
-            if let Ok(mut all) = LEAVING.lock()
-                && let Some(all) = all.as_mut()
-            {
-                all.remove(key);
+            if finish(key, started) {
+                then(cx);
             }
-            note(&format!("{key}-out"), 1.0);
-            then(cx);
         })
         .ok();
     })
     .detach();
+}
+
+/// The fade of `key` that began at `started` is over: forgets it, and says whether it was still wanted (a
+/// [`cancel`] in between, say a new menu opened, means the thing that left is not to be closed now).
+fn finish(key: &'static str, started: Instant) -> bool {
+    let wanted = LEAVING
+        .lock()
+        .ok()
+        .and_then(|mut all| all.as_mut().and_then(|all| all.remove(key)))
+        == Some(started);
+    note(&format!("{key}-out"), 1.0);
+    wanted
+}
+
+/// Stops `key` leaving (a new one of it opened): it is drawn in full again and is not closed.
+pub fn cancel(key: &'static str) {
+    if let Ok(mut all) = LEAVING.lock()
+        && let Some(all) = all.as_mut()
+    {
+        all.remove(key);
+    }
 }
 
 /// How far `key` has faded out (0 just started, 1 gone), None when it is not leaving.
@@ -235,11 +250,6 @@ pub fn leaving(key: &'static str) -> Option<f32> {
     let t = ease_out((since.elapsed().as_secs_f32() / EXIT.as_secs_f32()).min(1.0));
     note(&format!("{key}-out"), t);
     Some(t)
-}
-
-/// The opacity to draw `key` at while it leaves (1 when it is not leaving).
-pub fn alive(key: &'static str) -> f32 {
-    leaving(key).map_or(1.0, |t| 1.0 - t)
 }
 
 static HANDOFF: Mutex<Option<Instant>> = Mutex::new(None);

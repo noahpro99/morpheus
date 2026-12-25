@@ -88,6 +88,7 @@ impl OpenMenu {
 
 impl Shell {
     pub fn open_menu(&mut self, menu: OpenMenu, cx: &mut Context<Self>) {
+        crate::motion::cancel("context-menu");
         self.user_panel_open = false;
         self.calls.audio_menu = None;
         self.menu = Some(menu);
@@ -221,20 +222,24 @@ pub fn render(
         cx,
         false,
     );
+    // While the menu fades out the layer lets clicks through to what is under it (#1029).
+    let live = crate::motion::leaving("context-menu").is_none();
     let backdrop = div()
         .absolute()
         .top_0()
         .left_0()
         .size_full()
-        .occlude()
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
-        )
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
-        )
+        .when(live, |d| {
+            d.occlude()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
+                )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|this, _, window, cx| this.dismiss_menu(window, cx)),
+                )
+        })
         .child(
             anchored()
                 .position(at)

@@ -610,21 +610,24 @@ pub(crate) fn overlay(
         .pt(px(top))
         .pb(px(MODAL_MARGIN))
         .bg(rgba(0x0000008c))
-        .occlude()
         .track_focus(&trap)
-        .on_key_down({
-            let trap = trap.clone();
-            let close = close.clone();
-            move |event, window, cx| {
-                if crate::tab::on_key(event, Some(&trap), window, cx) {
-                    cx.stop_propagation();
-                } else if event.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    close(window, cx);
-                }
-            }
+        // While it fades out the layer lets clicks and keys through to what is under it (#1029).
+        .when(crate::motion::leaving("overlay").is_none(), |d| {
+            d.occlude()
+                .on_key_down({
+                    let trap = trap.clone();
+                    let close = close.clone();
+                    move |event, window, cx| {
+                        if crate::tab::on_key(event, Some(&trap), window, cx) {
+                            cx.stop_propagation();
+                        } else if event.keystroke.key == "escape" {
+                            cx.stop_propagation();
+                            close(window, cx);
+                        }
+                    }
+                })
+                .on_mouse_down(MouseButton::Left, move |_, window, cx| close(window, cx))
         })
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| close(window, cx))
         .child(content)
         .child(focus_in);
     // The dim and the dialog fade in together, the dialog rising a few pixels into its place.

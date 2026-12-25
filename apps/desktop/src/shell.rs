@@ -882,6 +882,7 @@ impl Shell {
 
     /// Opens a message's thread in the room's own area, in place of the room.
     pub fn open_thread(&mut self, root: Message, cx: &mut Context<Self>) {
+        crate::motion::cancel("thread-panel");
         let Some(room) = self.selected.clone() else {
             return;
         };
