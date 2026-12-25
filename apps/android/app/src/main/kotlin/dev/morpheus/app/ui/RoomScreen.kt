@@ -821,9 +821,6 @@ private fun Timeline(
         contentPadding = listPadding,
     ) {
         items(items, key = { rowKey(it) }) { row ->
-            // A row that arrives (a new message, a call chip) fades in over the standard motion; nothing is moved (no placement, no fade out):
-            // the rows that are drawn never shift (#1029, AGENTS.md section 4).
-            Box(Modifier.animateItem(fadeInSpec = androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.StandardDecelerate), placementSpec = null, fadeOutSpec = null)) {
             when (row) {
                 is TimelineRow.Message -> if (row.message.senderId in ignored && row.message.key !in revealed) {
                     Surface(onClick = { revealed = revealed + row.message.key }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("ignored-fold"), color = Color.Transparent) {
@@ -889,7 +886,6 @@ private fun Timeline(
                     HorizontalDivider(Modifier.weight(1f).testTag("new-line"), color = MaterialTheme.colorScheme.error)
                 }
             }
-            }
         }
         // Older messages on their way (#501): skeleton rows above the oldest, so scrolling up never meets a blank edge. They are the last item of
         // this bottom-up list, past the one the list is anchored on (#470), so their coming and going moves nothing the person is reading.
@@ -918,8 +914,9 @@ private fun Timeline(
         visible = away,
         modifier = Modifier.align(Alignment.BottomEnd).padding(end = Space.sm, bottom = controlsInset),
         enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedDecelerate)) +
-            androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedDecelerate), initialScale = 0.8f),
-        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.StandardAccelerate)),
+            androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.EmphasizedDecelerate)) { it / 2 },
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.StandardAccelerate)) +
+            androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.StandardAccelerate)) { it / 2 },
     ) {
         val scope = jumpScope
         // The unread messages below what is on the screen: those newer than the NEW divider, or what came in while the reader was up here (#556).
