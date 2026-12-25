@@ -122,6 +122,7 @@ final class MorpheusTestBridge {
         connection.send(content: data, completion: .contentProcessed { _ in })
     }
 
+    // swiftlint:disable:next cyclomatic_complexity
     private func handle(_ line: Data, on connection: NWConnection) {
         guard let request = try? JSONSerialization.jsonObject(with: line) as? [String: Any], let op = request["op"] as? String else { return }
         let id = request["id"]
@@ -143,6 +144,9 @@ final class MorpheusTestBridge {
         case "image_delay":
             Self.imageDelayMs = (request["ms"] as? NSNumber)?.uint64Value ?? 0
             reply(connection, id: id, result: [String: Any]())
+        case "notice_tap":
+            noticeTap(request)
+            reply(connection, id: id, result: [String: Any]())
         case "preview_fixture":
             if let title = request["title"] as? String, !title.isEmpty {
                 Self.previewFixture = PreviewFixture(site: request["site"] as? String, title: title, description: request["description"] as? String, ms: (request["ms"] as? NSNumber)?.uint64Value ?? 0)
@@ -153,6 +157,12 @@ final class MorpheusTestBridge {
         default:
             reply(connection, id: id, result: ["error": "unknown op \(op)"])
         }
+    }
+
+    /// What the system hands the app when a notification is tapped (the simulator on this PC cannot route a tap from the Lock Screen).
+    private func noticeTap(_ request: [String: Any]) {
+        guard let room = request["room"] as? String else { return }
+        Task { @MainActor in Notifier.shared.open(room: room) }
     }
 
     private func beginSampling(only: Set<String>?) {

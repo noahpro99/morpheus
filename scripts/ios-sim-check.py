@@ -751,6 +751,77 @@ def check_call():
     tap("call-hangup")
 
 
+def system_text():
+    """The text of the system's own windows (a banner, an alert) and the home screen, as the snapshot prints it."""
+    return sb("snapshot", DEV, "--text", check=False)
+
+
+def check_notify():
+    """#1033: Settings asks for the permission, a message from bob while the app is away is a notification, a tap opens the chat."""
+    import uuid
+    sign_in()
+    show_dms()
+    tap("me-button")
+    wait("profile-row", 20)
+    tap("settings-group-notifications")
+    wait("notify-limited", 20)
+    expect(find("notify-donate") is not None, "the donate row is on the page")
+    expect("Background delivery is limited" in tree_text(), "the honest line about background delivery")
+    if find("notify-allow"):
+        tap("notify-allow")
+        for _ in range(20):
+            if "Would Like to Send You Notifications" in system_text():
+                break
+            time.sleep(1)
+        expect("Would Like to Send You Notifications" in system_text(), "the system asks for the permission")
+        sb("tap", DEV, "button:Allow")
+        time.sleep(2)
+    expect(find("notify-allow") is None, "the Allow row goes once the question is answered")
+    # back to the direct messages, then away from the app
+    swipe_pt(100, 450, 390, 450, 300)
+    wait("room-bob", 20)
+    time.sleep(3)  # the listening has begun
+    sb("button", DEV, "home")
+    time.sleep(2)
+    bob = hs_login("bob")
+    alice = hs_login("alice")
+    rooms = hs_call("GET", "user/@alice:localhost/account_data/m.direct", alice)
+    room = rooms["@bob:localhost"][0]
+    words = "notify me " + uuid.uuid4().hex[:6]
+    hs_call("PUT", f"rooms/{room}/send/m.room.message/n{uuid.uuid4().hex}", bob, {"msgtype": "m.text", "body": words})
+    seen = ""
+    for _ in range(60):
+        seen = system_text()
+        if words in seen:
+            break
+        time.sleep(1)
+    shot = os.path.expanduser("~/morpheus-agent-scratch/simbox/shots/notify-banner.png")
+    time.sleep(1.2)  # (the banner grows in)
+    sb("screenshot", DEV, "--out", shot, check=False)
+    print(seen[:1500])
+    expect(words in seen, "a notification with the message while the app is away")
+    expect("bob" in seen, "and who sent it")
+    # The simulator on this PC cannot route a tap on a notification (SpringBoard keeps the Lock Screen up), so the tap is handed to the app as the
+    # system hands it (the debug bridge's notice_tap, the same Notifier.open(room:) the delegate calls).
+    time.sleep(6)  # (the banner goes; the cover sheet keeps the notification)
+    swipe_pt(200, 7, 200, 500, 400)
+    time.sleep(2)
+    sb("screenshot", DEV, "--out", os.path.expanduser("~/morpheus-agent-scratch/simbox/shots/notify-cover-sheet.png"), check=False)
+    sb("button", DEV, "home", check=False)
+    time.sleep(1)
+    sb("launch", DEV, "dev.morpheus.ios", check=False)
+    time.sleep(2)
+    bridge("notice_tap", room=room)
+    wait("composer", 30)
+    time.sleep(2)
+    sb("screenshot", DEV, "--out", os.path.expanduser("~/morpheus-agent-scratch/simbox/shots/notify-opened-room.png"), check=False)
+    expect(find("composer") is not None, "the tap opened the chat")
+
+
+def tree_text():
+    return sb("snapshot", DEV, "--text", check=False)
+
+
 def main():
     global DEV
     a = sys.argv[1:]
@@ -766,6 +837,8 @@ def main():
         expect(find("sign-in-submit") is not None, "the sign-in screen is up")
     elif name == "lists":
         check_lists()
+    elif name == "notify":
+        check_notify()
     elif name == "call":
         check_call()
     elif name == "pull":

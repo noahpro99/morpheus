@@ -423,11 +423,13 @@ extension AppModel {
         guard phase == .signedIn else { return }
         morpheus.setRoomOnScreen(roomId: active ? openRoom : nil)
         if active {
+            Notifier.shared.endGrace()
             if let openRoom { Notifier.shared.clear(room: openRoom) }
             Task { await Notifier.shared.refreshStatus() }
         } else {
             morpheus.noticesSeenNow()
             Notifier.shared.scheduleRefresh()
+            Notifier.shared.beginGrace()
         }
     }
 

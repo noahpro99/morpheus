@@ -103,6 +103,27 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    // MARK: The grace period
+
+    private var grace = UIBackgroundTaskIdentifier.invalid
+
+    /// Leaving the app asks iOS for the time it allows a task to finish (about 30 s): the sync goes on, and what arrives is posted. Then the app is
+    /// suspended and only the background refresh can wake it.
+    func beginGrace() {
+        guard grace == .invalid else { return }
+        grace = UIApplication.shared.beginBackgroundTask(withName: "morpheus-sync") { [weak self] in Task { @MainActor in self?.endGrace() } }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(25))
+            self?.endGrace()
+        }
+    }
+
+    func endGrace() {
+        guard grace != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(grace)
+        grace = .invalid
+    }
+
     // MARK: Background refresh
 
     /// Asks iOS for a refresh no sooner than 15 minutes from now; iOS decides when (and whether) it runs.
@@ -142,6 +163,12 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         task.setTaskCompleted(success: !expired.raised)
     }
 
+    /// A tap on a notification: that chat opens (once the lists are there, on a cold start).
+    func open(room: String) {
+        roomToOpen = room
+        onOpen?()
+    }
+
     // MARK: UNUserNotificationCenterDelegate
 
     nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
@@ -163,8 +190,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
                 Task { try? await readFromPush(dataDir: AppModel.dataDir, roomId: room, eventId: event) }
                 self.clear(room: room)
             default:
-                self.roomToOpen = room
-                self.onOpen?()
+                self.open(room: room)
             }
         }
     }
