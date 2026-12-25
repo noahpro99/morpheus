@@ -57,8 +57,9 @@ struct CallView: View {
                         .accessibilityIdentifier("call-status")
                         .padding(.bottom, 16)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
-                        ForEach(call.snapshot?.cards ?? [], id: \.key) { card in tile(card) }
+                        ForEach(call.snapshot?.cards ?? [], id: \.key) { card in tile(card).transition(.opacity.combined(with: .scale(scale: 0.96))) }
                     }
+                    .animation(.easeOut(duration: 0.25), value: (call.snapshot?.cards ?? []).map(\.key))
                 }
                 .padding(16)
                 .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
@@ -116,6 +117,7 @@ struct CallView: View {
         VStack(spacing: 8) {
             Avatar(name: card.name, media: card.avatar, size: 72)
                 .overlay(Circle().strokeBorder(Color.green, lineWidth: card.speaking ? 3 : 0).padding(-4))
+                .animation(.easeOut(duration: 0.2), value: card.speaking)
             Text(card.name).font(.subheadline).foregroundStyle(model.theme.text).lineLimit(1)
         }
         .frame(maxWidth: .infinity, minHeight: 132)
@@ -210,9 +212,11 @@ struct CallView: View {
             action()
         } label: {
             Image(systemName: symbol).font(.title3)
+                .contentTransition(.symbolEffect(.replace))
                 .frame(width: 56, height: 56)
                 .foregroundStyle(on ? model.theme.onAccentSolid : model.theme.text)
                 .background(on ? model.theme.accentSolid : model.theme.raised, in: Circle())
+                .animation(.easeOut(duration: 0.2), value: on)
         }
         .accessibilityLabel(item.label)
         .accessibilityIdentifier(item.id)
@@ -242,6 +246,7 @@ struct VideoCardTile: View {
         .aspectRatio(16 / 9, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.green, lineWidth: speaking ? 3 : 0))
+        .animation(.easeOut(duration: 0.2), value: speaking)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) video")
         .accessibilityIdentifier("call-video")

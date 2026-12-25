@@ -489,6 +489,8 @@ struct RoomView: View {
             // The line of who is typing keeps its place whether or not anyone is, so it never moves the rows above it.
             Text(room.typing ?? "").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1)
                 .padding(.leading, 8).frame(height: 16)
+                .opacity(room.typing == nil ? 0 : 1)
+                .animation(.easeOut(duration: 0.2), value: room.typing == nil)
                 .accessibilityHidden(room.typing == nil)
                 .accessibilityIdentifier("typing")
             if !suggestions.isEmpty {
@@ -529,6 +531,7 @@ struct RoomView: View {
                 }
                 .padding(.leading, 12).padding(.trailing, 2)
                 .glass(in: Capsule())
+                .transition(.opacity.combined(with: .scale(scale: 0.95, anchor: .bottomLeading)))
             }
             // The message row's columns decide where everything sits (#761): the + button's centre is on the avatar column's centre and the typed text
             // starts on the message text's line; the buttons are concentric with the pill (the core's `concentric_end_cap_inset`).
@@ -593,6 +596,8 @@ struct RoomView: View {
         }
         .padding(.horizontal, geometry.side)
         .padding(.bottom, 6)
+        .animation(.easeOut(duration: 0.2), value: modeBanner)
+        .animation(.easeOut(duration: 0.2), value: suggestions.isEmpty)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
         .testProbe("composer", "<composer>")
@@ -882,6 +887,7 @@ struct MessageView: View {
                     .italic(isEmote)
                 // The instant local echo is greyed until the server has it (#397).
                 .opacity(message.sending ? 0.5 : 1)
+                .animation(.easeOut(duration: 0.25), value: message.sending)
                 .accessibilityValue(message.sending ? "sending" : "sent")
                 .accessibilityIdentifier("message")
                 .testProbe("msg-body", message.plainText)
@@ -921,6 +927,7 @@ struct MessageView: View {
         .foregroundStyle(model.theme.text)
         .background(reaction.mine ? model.theme.accent.opacity(0.2) : Color.clear, in: shape)
         .overlay(shape.strokeBorder(reaction.mine ? model.theme.accent : model.theme.raised, lineWidth: 1))
+        .animation(.snappy(duration: 0.2), value: reaction.mine)
         .contentShape(shape)
         .onTapGesture { if let id = message.eventId { actions.react(id, reaction.key) } }
         .onLongPressGesture(minimumDuration: 0.45) { Haptics.longPress(); who = reaction }
