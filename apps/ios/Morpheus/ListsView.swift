@@ -237,10 +237,12 @@ struct ListsView: View {
             InviteRows(direct: true)
             ForEach(model.directMessages.reversed(), id: \.id) { room in
                 RoomRow(room: room, highlighted: room.id == dmHighlight)
+                    .transition(.opacity)
             }
         } empty: {
             "No direct messages yet"
         }
+        .animation(Motion.rows, value: model.directMessages.map(\.id))
         .accessibilityHidden(place > 0.5)
     }
 
@@ -347,11 +349,13 @@ struct ChannelsPane: View {
                 }
                 ForEach(section.rooms.reversed(), id: \.id) { room in
                     RoomRow(room: room, highlighted: room.id == highlighted)
+                        .transition(.opacity)
                 }
             }
         } empty: {
             "No channels"
         }
+        .animation(Motion.rows, value: (scope?.sections ?? []).flatMap { $0.rooms.map(\.id) })
         .accessibilityIdentifier("channels")
     }
 }

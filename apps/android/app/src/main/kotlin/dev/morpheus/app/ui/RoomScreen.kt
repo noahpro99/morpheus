@@ -686,6 +686,9 @@ private fun Timeline(
     val items = remember(rows) { rows.asReversed() }
     // The newest message of a list resting at the bottom may grow and push the timeline up; every other row stays as drawn (#904).
     val newestKey = (items.firstOrNull() as? TimelineRow.Message)?.message?.key
+    // #1029: a message that arrives after the room was first drawn fades in (alpha only: no wrapper, nothing moves); what was there at the start or comes with older pages does not.
+    var baselineKey by remember { mutableStateOf<String?>(null) }
+    if (baselineKey == null && newestKey != null) baselineKey = newestKey
     val atNewest by remember { derivedStateOf { state.firstVisibleItemIndex == 0 } }
     val atStart = rows.any { it is TimelineRow.Start }
     val sayHi = remember(rows, isDm) { uniffi.morpheus_ffi.sayHiOffered(isDm, atStart, rows.filterIsInstance<TimelineRow.Message>().map { it.message.isEvent }) }
@@ -838,7 +841,7 @@ private fun Timeline(
                     var drawnHeader by remember { mutableStateOf(row.message.showHeader || DrawnHeaders.has(row.message.eventId ?: row.message.key)) }
                     if (row.message.showHeader) { drawnHeader = true; DrawnHeaders.add(row.message.eventId ?: row.message.key) }
                     val shown = if (drawnHeader && !row.message.showHeader) row.message.copy(showHeader = true) else row.message
-                    MessageRow(shown, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, isDm, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey)
+                    MessageRow(shown, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, isDm, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey, arrives = atNewest && baselineKey != null && row.message.key == newestKey && newestKey != baselineKey)
                 }
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
@@ -976,6 +979,7 @@ private fun MessageRow(
     bubbles: Boolean,
     highlighted: Boolean = false,
     newest: Boolean = false,
+    arrives: Boolean = false,
 ) {
     // The gesture lives as long as the message's key: it must see the message as it is now (a reaction that came since), not as it was.
     val latest by androidx.compose.runtime.rememberUpdatedState(message)
@@ -991,6 +995,9 @@ private fun MessageRow(
     // #922: a message's row is its event, the same in every timeline it is opened in; its remembered state (the text it was
     // measured from, a trapped sheet) follows that, not the timeline's own per-instance item id.
     val rowId = message.eventId ?: message.key
+    // #1029: a message that has just arrived fades in over 200 ms, once (alpha only, so no row moves).
+    val arrival = remember(message.key) { androidx.compose.animation.core.Animatable(if (arrives && message.key !in ArrivedRows.done) 0f else 1f) }
+    LaunchedEffect(message.key) { if (arrival.value < 1f) { ArrivedRows.done.add(message.key); arrival.animateTo(1f, androidx.compose.animation.core.tween(200)) } }
     // #922: the measure a row was last drawn with is remembered for the run, so a row drawn again draws its faces where they
     // rest from its first frame instead of measuring them null for a frame (the receipts' own line came and went, 23 dp).
     var bodyLayout by remember(rowId) { mutableStateOf(BodyLayouts.of(rowId, body)) }
@@ -1357,6 +1364,7 @@ private fun MessageRow(
             .fillMaxWidth()
             .testTag("message-row")
             .alpha(if (message.sending) 0.6f else 1f)
+            .graphicsLayer { alpha = arrival.value }
             // Drawn, not laid out: the row's own geometry is the same with or without a highlight.
             .drawBehind {
                 if (tintAlpha > 0f) {
@@ -2062,6 +2070,8 @@ private object ComposerRest {
  * none, and its key is stable enough until the server's echo brings one. The oldest keys go once a long run has kept a few
  * thousand, so the map cannot grow without end.
  */
+private object ArrivedRows { val done = HashSet<String>() }
+
 private object DrawnHeaders {
     private const val KEEP = 4096
     private val keys = java.util.LinkedHashSet<String>()

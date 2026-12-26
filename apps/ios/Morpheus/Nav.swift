@@ -89,6 +89,9 @@ final class Navigator {
 enum Motion {
     static let slide = Animation.timingCurve(0.2, 0, 0, 1, duration: 0.3)
 
+    /// Rows arriving, leaving or moving in a list (#1029): a room that appears fades in, one that goes fades out, the rest ease to their new place.
+    static let rows = Animation.easeOut(duration: 0.2)
+
     /// A finger moving a page: an interactive spring, which SwiftUI retargets from the presented value (a swipe can start while the last settles).
     static let follow = Animation.interactiveSpring(response: 0.12, dampingFraction: 0.9)
     /// A page or the lists going on to where a swipe was heading, or back.

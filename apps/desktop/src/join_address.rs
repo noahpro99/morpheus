@@ -183,7 +183,7 @@ impl crate::shell::Shell {
         };
         let dialog = cx.new(|cx| JoinAddress::new(session, cx));
         cx.subscribe(&dialog, |this: &mut Self, _, _: &Closed, cx| {
-            this.dialog_close(cx)
+            this.dialog_leave(cx)
         })
         .detach();
         cx.subscribe(&dialog, |this: &mut Self, _, found: &Found, cx| {

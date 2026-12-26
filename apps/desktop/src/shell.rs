@@ -187,6 +187,8 @@ pub struct Shell {
     pub diag_timer: bool,
     /// Deletions waiting out their Undo toast, by toast.
     pub pending: HashMap<u32, PendingUndo>,
+    /// Toasts fading out (#1029), by toast: when each began.
+    pub leaving_toasts: HashMap<u32, std::time::Instant>,
     /// Rooms just left, still undoable: out of the lists.
     pub hidden_rooms: HashSet<String>,
     /// Private marks: pinned and closed DMs, ignored people, timed mutes.
@@ -671,6 +673,7 @@ impl Shell {
             diag_overlay: false,
             diag_timer: false,
             pending: HashMap::new(),
+            leaving_toasts: HashMap::new(),
             hidden_rooms: HashSet::new(),
             marks: Marks::default(),
             friends: Vec::new(),

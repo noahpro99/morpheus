@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,6 +140,10 @@ private fun ActionSheet(model: AppModel, request: dev.morpheus.app.SheetRequest,
         if (live && request.quickReactions.isNotEmpty()) Box(Modifier.size(1.dp).testTag("actions"))
         var shown by remember(request.rows) { mutableStateOf<List<MenuRow>>(request.rows) }
         var trail by remember { mutableStateOf<List<MenuRow>>(emptyList()) }
+        // #1029: going into a submenu or back out fades the new level in (alpha only; the first level comes with the sheet).
+        val levelAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+        var firstLevel by remember { mutableStateOf(true) }
+        LaunchedEffect(trail.size) { if (firstLevel) firstLevel = false else { levelAlpha.snapTo(0f); levelAlpha.animateTo(1f, androidx.compose.animation.core.tween(160)) } }
         val sheetList = androidx.compose.foundation.lazy.rememberLazyListState()
         // The rows arrive after the sheet is up: the list starts at its top with them (rows inserted above the one it was anchored on would leave it scrolled, #568).
         LaunchedEffect(request.rows) { sheetList.scrollToItem(0) }
@@ -164,7 +169,7 @@ private fun ActionSheet(model: AppModel, request: dev.morpheus.app.SheetRequest,
                 Column(Modifier.fillMaxWidth().weight(1f)) { for (row in shown.take(10)) SheetRow(row, interactive = false) { } }
             } else if (request.loading) {
                 Column(Modifier.fillMaxWidth().weight(1f).padding(top = Space.md)) { SkeletonRows(5, avatars = false) }
-            } else LazyColumn(Modifier.stretch(sheetList).fillMaxWidth().weight(1f).testTag("sheet-list"), state = sheetList) {
+            } else LazyColumn(Modifier.stretch(sheetList).fillMaxWidth().weight(1f).graphicsLayer { alpha = levelAlpha.value }.testTag("sheet-list"), state = sheetList) {
                 if (trail.isEmpty() && request.quickReactions.isNotEmpty()) {
                     item(key = "quick") {
                         Row(Modifier.padding(horizontal = Space.lg, vertical = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -225,7 +230,7 @@ private fun SheetRow(row: MenuRow, interactive: Boolean = true, onClick: () -> U
         trailing = if (row.checked || row.children.isNotEmpty()) {
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                    if (row.checked) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("sheet-check-${row.id}"))
+                    androidx.compose.animation.AnimatedVisibility(visible = row.checked, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120))) { GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_check, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("sheet-check-${row.id}")) }
                     if (row.children.isNotEmpty()) GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_chevron_right)
                 }
             }

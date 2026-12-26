@@ -99,10 +99,36 @@ impl Shell {
             cx.background_executor()
                 .timer(Duration::from_secs(TOAST_SECS))
                 .await;
+            this.update(cx, |this, cx| this.dismiss_toast(id, cx))
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Takes toast `id` off after it has faded out and slid away (#1029); with reduced motion at once.
+    pub fn dismiss_toast(&mut self, id: u32, cx: &mut Context<Self>) {
+        if crate::motion::reduced() {
+            if self.toasts.dismiss(id) {
+                cx.notify();
+            }
+            return;
+        }
+        if self.leaving_toasts.contains_key(&id) || !self.toasts.items.iter().any(|t| t.id == id) {
+            return;
+        }
+        let started = std::time::Instant::now();
+        self.leaving_toasts.insert(id, started);
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            while started.elapsed() < crate::motion::EXIT {
+                cx.background_executor().timer(Duration::from_millis(8)).await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+            }
             this.update(cx, |this, cx| {
-                if this.toasts.dismiss(id) {
-                    cx.notify();
-                }
+                this.leaving_toasts.remove(&id);
+                this.toasts.dismiss(id);
+                crate::motion::note("toast-out", 1.0);
+                cx.notify();
             })
             .ok();
         })
@@ -330,7 +356,7 @@ impl Shell {
             MenuAction::Report => {
                 if let (Some(session), Some(room), Some(event_id)) = (session, room, event_id) {
                     let dialog = cx.new(|cx| ReportDialog::new(session, room, event_id, cx));
-                    cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_close(cx))
+                    cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_leave(cx))
                         .detach();
                     self.dialog_open(Dialog::Report(dialog), cx);
                 }
@@ -370,13 +396,25 @@ impl Shell {
         }
     }
 
+    /// [`Self::dialog_close`] after the dialog has faded out (#1029): for the dialogs' own buttons
+    /// (Cancel, Close, a Closed event), as Esc, the backdrop and the X already do.
+    pub fn dialog_leave(&mut self, cx: &mut Context<Self>) {
+        if self.dialog.is_none() {
+            return;
+        }
+        let this = cx.weak_entity();
+        crate::motion::leave_app(cx, "overlay", move |cx| {
+            this.update(cx, |this, cx| this.dialog_close(cx)).ok();
+        });
+    }
+
     /// The header's pin button: the room's pinned messages.
     pub fn open_pinned(&mut self, cx: &mut Context<Self>) {
         let (Some(session), Some(room)) = (self.session.clone(), self.selected.clone()) else {
             return;
         };
         let dialog = cx.new(|cx| PinnedDialog::new(session, room, cx));
-        cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_close(cx))
+        cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_leave(cx))
             .detach();
         cx.subscribe(&dialog, |this, _, _: &PinsChanged, cx| {
             this.refresh_pinned(cx)
@@ -433,9 +471,7 @@ impl Shell {
                 .await;
             this.update(cx, |this, cx| {
                 this.commit(id, cx);
-                if this.toasts.dismiss(id) {
-                    cx.notify();
-                }
+                this.dismiss_toast(id, cx);
             })
             .ok();
         })
@@ -457,9 +493,7 @@ impl Shell {
             }
             None => {}
         }
-        if self.toasts.dismiss(id) {
-            cx.notify();
-        }
+        self.dismiss_toast(id, cx);
     }
 
     /// The toast ran out: the action is done for good.
@@ -831,7 +865,7 @@ pub fn render_dialog(
                 .child(actions(vec![
                     dialog_button("confirm-cancel", ts("Cancel"), false)
                         .text_color(rgb(theme::text()))
-                        .on_click(cx.listener(|this, _, _, cx| this.dialog_close(cx)))
+                        .on_click(cx.listener(|this, _, _, cx| this.dialog_leave(cx)))
                         .e2e("button", "secondary confirm-cancel")
                         .text(t("Cancel"))
                         .into_any_element(),
@@ -1140,11 +1174,7 @@ pub fn render_toasts(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElemen
                 .text_color(rgb(theme::text()))
                 .cursor_pointer()
                 .occlude()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if this.toasts.dismiss(id) {
-                        cx.notify();
-                    }
-                }))
+                .on_click(cx.listener(move |this, _, _, cx| this.dismiss_toast(id, cx)))
                 .child(
                     div()
                         .flex_1()
@@ -1174,9 +1204,24 @@ pub fn render_toasts(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElemen
                         .text(t("Undo")),
                     )
                 });
+            // Leaving (#1029): it fades and slides away; the entrance stops animating meanwhile.
+            if let Some(since) = shell.leaving_toasts.get(&id) {
+                let t = crate::motion::ease_out(
+                    (since.elapsed().as_secs_f32() / crate::motion::EXIT.as_secs_f32()).min(1.0),
+                );
+                crate::motion::note("toast-out", t);
+                return el
+                    .opacity(1.0 - t)
+                    .relative()
+                    .left(px(24.0 * t))
+                    .e2e("div", "toast")
+                    .attr("role", "status")
+                    .into_any_element();
+            }
             crate::motion::slide_in(el, SharedString::from(format!("toast-in-{id}")), 24.0)
                 .e2e("div", "toast")
                 .attr("role", "status")
+                .into_any_element()
         }))
         .e2e("div", "toast-layer")
         .attr("aria-live", "polite");
@@ -1786,7 +1831,7 @@ fn open_prompt(
         .hover(|s| s.bg(rgba(theme::bg_hover())))
         .child(t("Cancel"))
         .child(key_cap("Esc", None))
-        .on_click(cx.listener(|this, _, _, cx| this.dialog_close(cx)))
+        .on_click(cx.listener(|this, _, _, cx| this.dialog_leave(cx)))
         .e2e("button", "secondary confirm-cancel")
         .text(t("Cancel"));
     let dont_ask = key_button("confirm-dont-ask")
@@ -1823,7 +1868,7 @@ fn open_prompt(
             let action = action.clone();
             move |this, event: &gpui::KeyDownEvent, _, cx| match event.keystroke.key.as_str() {
                 "enter" => this.confirmed(action.clone(), cx),
-                "escape" => this.dialog_close(cx),
+                "escape" => this.dialog_leave(cx),
                 _ => {}
             }
         }))
