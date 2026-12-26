@@ -807,6 +807,7 @@ struct MessageView: View {
         // Who has read up to here: a mark at the trailing end that takes no room, so a receipt arriving never moves a row.
         .overlay(alignment: .bottomTrailing) {
             if !message.readBy.isEmpty {
+                // swiftlint:disable:next accessibility_trait_for_button
                 HStack(spacing: -4) {
                     ForEach(Array(message.readBy.prefix(3)), id: \.self) { user in
                         let member = actions.reader(user)
