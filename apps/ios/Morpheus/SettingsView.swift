@@ -27,6 +27,8 @@ struct SettingsRoot: View {
         .background(model.theme.surface)
         .sheet(isPresented: $accounts) { AccountSwitcherSheet() }
         .signOutAlert($asking)
+        // A container of its own: an id set on the page itself went onto the search bar and the rows that had set theirs (the bar was "settings").
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings")
     }
 

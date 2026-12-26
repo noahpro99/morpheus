@@ -104,13 +104,13 @@ final class ListsFeatureTests: MorpheusTestCase {
         general.tap()
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         settle(app.textFields["composer"])
-        let beforeSwipe = app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(4).map { "\($0.label)@\(Int($0.frame.minY))" }
         let timeline = app.scrollViews["timeline"]
-        timeline.swipeDown()
-        Thread.sleep(forTimeInterval: 1.0)
-        print("HISTORY rest: before the swipe \(beforeSwipe), after \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(4).map { "\($0.label)@\(Int($0.frame.minY))" })")
-        let message = app.staticTexts.matching(identifier: "message").firstMatch
-        XCTAssertTrue(message.exists)
+        // Scrolled well away from the newest end (a room within about 200 pt of it is "at the newest end" and comes back there).
+        for _ in 0..<3 { timeline.swipeDown() }
+        Thread.sleep(forTimeInterval: 1.5)
+        let window = app.windows.firstMatch.frame
+        let shown = app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.filter { $0.frame.minY > window.height * 0.25 && $0.frame.maxY < window.height * 0.6 }
+        guard let message = shown.first else { return XCTFail("a message in the middle of the screen after scrolling away") }
         let label = message.label
         let y = message.frame.minY
         goBack()
@@ -120,7 +120,6 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         let again = app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label == %@", label)).firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 10), "the same message is there at once")
-        print("HISTORY rest: back, the message \(label) at \(Int(again.frame.minY)), first rows \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(4).map { "\($0.label)@\(Int($0.frame.minY))" })")
         XCTAssertEqual(again.frame.minY, y, accuracy: 24, "at the place it rested")
         XCTAssertFalse(app.buttons["load-older"].exists && !app.activityIndicators.allElementsBoundByIndex.isEmpty, "no loading row")
     }
@@ -152,6 +151,6 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(server.waitForExistence(timeout: 60))
         settle(server)
         server.press(forDuration: 1.0)
-        XCTAssertTrue(app.otherElements["menu-sheet"].waitForExistence(timeout: 20), "the server's menu")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "menu-sheet").firstMatch.waitForExistence(timeout: 20), "the server's menu")
     }
 }

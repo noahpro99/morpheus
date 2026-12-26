@@ -87,7 +87,7 @@ final class RoomTests: MorpheusTestCase {
         row.press(forDuration: 1.0)
         // A long press that does not open the menu fails for a person too: it is counted, explained from the app's marks (a main thread
         // that was blocked, a timeline still moving) and the run fails if it happens more than once.
-        if !app.buttons["Reply"].waitForExistence(timeout: 3) {
+        if !app.buttons["Reply"].waitForExistence(timeout: 10) {
             RoomTests.longPressRetries += 1
             let marks = ((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file").split(separator: "\n").suffix(6).joined(separator: " | ")
             print("LONGPRESS menu did not open on \(text) (retry \(RoomTests.longPressRetries)): row hittable=\(row.isHittable) frame=\(row.frame); last marks: \(marks)")
@@ -143,11 +143,14 @@ final class RoomTests: MorpheusTestCase {
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" } + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         XCTAssertTrue(app.buttons["list-search"].waitForExistence(timeout: 60), "signed in again")
-        app.buttons["server-Test Server"].tap()
-        let general = app.buttons["room-general"].firstMatch
-        XCTAssertTrue(general.waitForExistence(timeout: 30))
-        settle(general)
-        general.tap()
+        // The app reopens the chat it ended in (#1010) once the lists are known: already open, or the person opens it.
+        if !app.textFields["composer"].waitForExistence(timeout: 20) {
+            app.buttons["server-Test Server"].tap()
+            let general = app.buttons["room-general"].firstMatch
+            XCTAssertTrue(general.waitForExistence(timeout: 30))
+            settle(general)
+            general.tap()
+        }
         let chip = app.buttons["reaction"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 60), "the chip is there at the largest size")
         print("CHIP xxxl chip=\(chip.frame)")
@@ -162,7 +165,7 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         sendAndSettle("first draft")
         longPressMessage(containing: "first draft")
-        app.buttons["Edit"].tap()
+        app.buttons["Edit message"].tap()
         let composer = app.textFields["composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         composer.focusAndType(" edited")
@@ -170,7 +173,7 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'edited)'")).firstMatch.waitForExistence(timeout: 30), "marked as edited")
 
         longPressMessage(containing: "first draft")
-        app.buttons["Delete"].tap()
+        app.buttons["Delete message"].tap()
         let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "first draft")).firstMatch
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "deleted")

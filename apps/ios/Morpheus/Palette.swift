@@ -55,6 +55,8 @@ struct Palette: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
         }
         .background(model.theme.background)
+        // A container of its own: the page's id went onto the input (it was "switcher", not "switcher-input").
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("switcher")
         .task { try? await Task.sleep(for: .milliseconds(50)); focused = true }
         .task(id: query) {

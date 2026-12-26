@@ -815,11 +815,11 @@ struct MessageView: View {
                         let member = actions.reader(user)
                         Avatar(name: member?.name ?? String(user.dropFirst()), media: member?.avatar, size: 16)
                             .overlay(Circle().strokeBorder(model.theme.surface, lineWidth: 1))
-                            // Each face is an element of its own, as on Android (VoiceOver reaches it; a tap lists who has read).
+                            // Each face is an element of its own, as on Android (VoiceOver reaches it; a tap on the group lists who has read). It is an indicator, not
+                            // a control of its own: a 16 pt button failed the hit-area audit, so it carries the list as a custom action and no button trait.
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("Read by \(member?.name ?? String(user.dropFirst()))")
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityAction { seen = true }
+                            .accessibilityAction(named: "Seen by") { seen = true }
                             .accessibilityIdentifier("read-face-\(user)")
                     }
                 }

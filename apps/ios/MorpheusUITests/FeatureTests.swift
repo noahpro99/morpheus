@@ -75,10 +75,15 @@ final class EncryptionTests: MorpheusTestCase {
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" }
         app.launch()
         XCTAssertTrue(app.buttons["list-search"].waitForExistence(timeout: 60), "signed in again")
-        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list again")
-        app.buttons["server-Test Server"].tap()
-        XCTAssertTrue(app.buttons["room-\(name)"].firstMatch.waitForExistence(timeout: 30))
-        app.buttons["room-\(name)"].firstMatch.tap()
+        // The app reopens the chat it ended in (#1010), once the lists are known: it is already open (and covers the list) or the person opens it.
+        if !app.textFields["composer"].waitForExistence(timeout: 20) {
+            XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 30), "the servers list again")
+            app.buttons["server-Test Server"].tap()
+            let again = app.buttons["room-\(name)"].firstMatch
+            XCTAssertTrue(again.waitForExistence(timeout: 30))
+            settle(again)
+            again.tap()
+        }
         XCTAssertTrue(app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label == %@", secret)).firstMatch.waitForExistence(timeout: 60), "the message decrypts after a restart")
     }
 }
