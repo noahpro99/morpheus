@@ -27,9 +27,12 @@ final class RestingPositionTests: MorpheusTestCase {
 
     func testListsOpenAtRestAndInfoStaysPut() throws {
         signIn()
-        let channel = app.buttons["room-general"]
-        assertAtRestAndStill(channel, "the first channel")
+        // The lists open on the server the person was last in or the first one: the channels are the Test Server's, beside its rail button.
+        XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60), "the servers page")
         app.buttons["server-Test Server"].tap()
+        let channel = app.buttons["room-general"].firstMatch
+        assertAtRestAndStill(channel, "the first channel")
+        settle(channel)
         channel.tap()
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         settle(app.textFields["composer"])

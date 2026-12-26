@@ -650,11 +650,10 @@ struct VerifyBanner: View {
                     HStack(spacing: 16) {
                         Image(systemName: "shield").foregroundStyle(model.theme.accent).accessibilityHidden(true)
                         Text("Verify this device to read your encrypted messages").font(.subheadline).foregroundStyle(model.theme.text)
-                            .lineLimit(1)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(model.theme.muted).accessibilityHidden(true)
                     }
-                    .padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                     .background(model.theme.raised)
                     .contentShape(Rectangle())
                 }

@@ -104,7 +104,9 @@ extension XCUIApplication {
         let e = issue.element
         switch issue.auditType {
         case .textClipped: return e == nil || e?.elementType == .textField || e?.identifier == "reaction"
-        case .sufficientElementDescription, .contrast: return e == nil
+        case .sufficientElementDescription: return e == nil
+        // A disabled control is exempt from the contrast rule (WCAG 1.4.3: inactive components), the Sign in button before the fields are filled.
+        case .contrast: return e == nil || e?.isEnabled == false
         case .dynamicType: return e == nil || e?.elementType == .staticText
         default: return false
         }
