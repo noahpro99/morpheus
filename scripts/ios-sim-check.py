@@ -698,7 +698,7 @@ def check_call():
     print("servers:", names)
     tap("server-Rooms")  # (the dev seed: its voice channel is #hangout)
     def hangout_on_screen():
-        return next((e for e in tree() if e["id"] == "room-hangout" and e["frame"][3] > 50 and 0 < e["frame"][1] < H - 50), None)
+        return next((e for e in tree() if e["id"] == "room-hangout" and e["frame"][3] > 50 and 0 < e["frame"][1] < H - 80), None)
 
     voice = None
     end = time.time() + 20
@@ -717,9 +717,12 @@ def check_call():
     expect(voice is not None, "a voice channel is listed")
     if voice is None:
         return
-    sb("tap", DEV, "id:" + voice["id"])
-    wait("call-button", 30)  # (a voice channel opens as a room, with the call button in its bar)
-    tap("call-button")
+    time.sleep(2)  # (let the scroll settle, then take the row's frame as it rests)
+    voice = hangout_on_screen() or voice
+    # A voice channel's row joins its call (042e6af9; its chat is the "Open chat" button at the row's end, which carries the row's id too, so
+    # the row is tapped by its own point: near its left, over the name).
+    x, y, _, h = voice["frame"]
+    sb("tap", DEV, "--x", str(int((x + 80) * PX)), "--y", str(int((y + h / 2) * PX)))
     end = time.time() + 60
     while time.time() < end and not find("call-hangup"):
         time.sleep(1)
