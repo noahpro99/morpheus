@@ -63,10 +63,11 @@ final class AppearanceTests: XCTestCase {
         }
     }
 
-    /// Submit as a person does: the Sign in button when it is in reach, else the keyboard's Go key (at the largest text size the button is under the keyboard).
+    /// Submit as a person does with the keyboard up: its Go key (at the largest text size the Sign in button is under the keyboard, where a tap on it
+    /// lands on a key); with no keyboard, the button.
     private func submit(_ app: XCUIApplication) {
-        let button = app.buttons["sign-in-submit"]
-        if button.isHittable { button.tap() } else { app.secureTextFields["sign-in-password"].typeText("\n") }
+        let go = app.keyboards.buttons.matching(identifier: "Go").firstMatch
+        if go.exists { go.tap() } else { app.buttons["sign-in-submit"].tap() }
     }
 
     private func keep(_ app: XCUIApplication, _ name: String) {
