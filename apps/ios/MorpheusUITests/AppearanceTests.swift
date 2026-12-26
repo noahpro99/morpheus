@@ -45,12 +45,28 @@ final class AppearanceTests: XCTestCase {
             _ = XCTWaiter().wait(for: [ready], timeout: 20)
             user.focusAndType("alice")
             app.secureTextFields["sign-in-password"].focusAndType("alice-pass-1")
-            app.buttons["sign-in-submit"].tap()
+            submit(app)
+            // The soft keyboard on a loaded runner now and then types a wrong key into the password (the server answers "Invalid username or password" with the
+            // right number of dots): a person would clear it and type it again, so does the test, once.
+            if !app.buttons["server-Test Server"].waitForExistence(timeout: 30), app.staticTexts["sign-in-error"].exists {
+                print("APPEARANCE the sign-in was refused (a mistyped password): typing it again")
+                let password = app.secureTextFields["sign-in-password"]
+                password.tap()
+                password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
+                password.typeText("alice-pass-1")
+                submit(app)
+            }
             XCTAssertTrue(app.buttons["server-Test Server"].waitForExistence(timeout: 60), configuration.name)
             keep(app, "lists-\(configuration.name)")
             try app.auditing()
             app.terminate()
         }
+    }
+
+    /// Submit as a person does: the Sign in button when it is in reach, else the keyboard's Go key (at the largest text size the button is under the keyboard).
+    private func submit(_ app: XCUIApplication) {
+        let button = app.buttons["sign-in-submit"]
+        if button.isHittable { button.tap() } else { app.secureTextFields["sign-in-password"].typeText("\n") }
     }
 
     private func keep(_ app: XCUIApplication, _ name: String) {

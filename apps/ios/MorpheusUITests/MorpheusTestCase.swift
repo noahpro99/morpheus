@@ -98,6 +98,15 @@ extension XCUIApplication {
     /// What the audit reports on the runner and nothing can be done about: an issue with no element at all (nothing to find), a text field
     /// reported as clipped although its value fits, the reaction chip (reported clipped at any size; the chip test checks it at the largest
     /// size for real) and the system-style Texts reported as not scaling with Dynamic Type (the appearance tests check the largest sizes).
+    /// The words of the chips under the composer and of the list bar: reported as "may be clipped at larger sizes" at the default one (the audit guesses from the
+    /// width), while at the largest size the chips take their words' width (the row scrolls) and the bar wraps and grows, as the screenshots and frames of
+    /// `testReactionChipGrowsWithTheLargestTextSize` and the appearance tests show. Nothing is cut.
+    private func insideAGrowingControl(_ e: XCUIElement?) -> Bool {
+        guard let e, e.elementType == .staticText else { return false }
+        let ids = ["call-button", "search-button", "pinned-button", "room-info-button", "list-search", "settings-search"]
+        return ids.contains { buttons[$0].exists && buttons[$0].frame.contains(e.frame) }
+    }
+
     /// The emoji and the count inside a reaction pill (the pill is one button; its texts are reported clipped like it is).
     private func insideAReactionChip(_ e: XCUIElement?) -> Bool {
         guard let e, e.elementType == .staticText else { return false }
@@ -107,7 +116,7 @@ extension XCUIApplication {
     private func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         let e = issue.element
         switch issue.auditType {
-        case .textClipped: return e == nil || e?.elementType == .textField || e?.identifier == "reaction" || insideAReactionChip(e)
+        case .textClipped: return e == nil || e?.elementType == .textField || e?.identifier == "reaction" || insideAReactionChip(e) || insideAGrowingControl(e)
         case .sufficientElementDescription: return e == nil
         // A disabled control is exempt from the contrast rule (WCAG 1.4.3: inactive components), the Sign in button before the fields are filled.
         case .contrast: return e == nil || e?.isEnabled == false
