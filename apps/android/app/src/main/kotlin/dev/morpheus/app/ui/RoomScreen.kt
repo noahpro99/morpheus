@@ -997,7 +997,7 @@ private fun MessageRow(
     val rowId = message.eventId ?: message.key
     // #1029: a message that has just arrived fades in over 200 ms, once (alpha only, so no row moves).
     val arrival = remember(message.key) { androidx.compose.animation.core.Animatable(if (arrives && message.key !in ArrivedRows.done) 0f else 1f) }
-    LaunchedEffect(message.key) { if (arrival.value < 1f) { ArrivedRows.done.add(message.key); arrival.animateTo(1f, androidx.compose.animation.core.tween(200)) } }
+    LaunchedEffect(message.key) { if (arrival.value < 1f) { ArrivedRows.done.add(message.key); arrival.animateTo(1f, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing)) } }
     // #922: the measure a row was last drawn with is remembered for the run, so a row drawn again draws its faces where they
     // rest from its first frame instead of measuring them null for a frame (the receipts' own line came and went, 23 dp).
     var bodyLayout by remember(rowId) { mutableStateOf(BodyLayouts.of(rowId, body)) }
@@ -1364,7 +1364,7 @@ private fun MessageRow(
             .fillMaxWidth()
             .testTag("message-row")
             .alpha(if (message.sending) 0.6f else 1f)
-            .graphicsLayer { alpha = arrival.value }
+            .graphicsLayer { alpha = arrival.value; translationY = (1f - arrival.value) * 8.dp.toPx() }
             // Drawn, not laid out: the row's own geometry is the same with or without a highlight.
             .drawBehind {
                 if (tintAlpha > 0f) {
@@ -1576,13 +1576,15 @@ private fun GalleryTilePicture(item: GalleryItemBody) {
 @Composable
 private fun GalleryTileVideo(item: GalleryItemBody) {
     val poster = item.thumbnail ?: item.media
-    val bitmap by produceState<ImageBitmap?>(null, poster.key()) {
+    val posterCached = remember(poster.key()) { Images.memory(poster.key(), 720, 720) != null }
+    val bitmap by produceState<ImageBitmap?>(Images.memory(poster.key(), 720, 720), poster.key()) {
+        if (value != null) return@produceState
         if (dev.morpheus.app.AppState.imageDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.imageDelayMs)
         value = Images.load(poster, 720, 720)
     }
     // One Box (the tile's own, filled and centred), so the function emits from one source (compose-rules).
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        bitmap?.let { Image(it, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        bitmap?.let { Image(it, item.name, Modifier.fillMaxSize().fadeInOnArrival(posterCached), contentScale = ContentScale.Crop) }
         Surface(Modifier.size(28.dp).clip(CircleShape), color = Identity.Scrim) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_play_arrow, size = 20.dp, tint = onColour(Identity.MediaBackdrop))

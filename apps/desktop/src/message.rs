@@ -2662,8 +2662,12 @@ pub fn message_el(
         line.hover(|s| s.bg(rgba(theme::bg_hover())))
     };
     let echo = crate::motion::echo_opacity(&m.unique_id, m.is_sending());
-    if echo < 1.0 {
-        line = line.opacity(echo);
+    let entering = crate::motion::entering(&format!("msg-{}", m.unique_id));
+    if echo < 1.0 || entering.is_some() {
+        line = line.opacity(echo * entering.unwrap_or(1.0));
+    }
+    if let Some(t) = entering {
+        line = line.relative().top(px(crate::motion::RISE * (1.0 - t)));
     }
     line = if show_header {
         line.child(
@@ -3018,8 +3022,12 @@ fn bubble_el(
         line.hover(|s| s.bg(rgba(theme::bg_hover())))
     };
     let echo = crate::motion::echo_opacity(&m.unique_id, m.is_sending());
-    if echo < 1.0 {
-        line = line.opacity(echo);
+    let entering = crate::motion::entering(&format!("msg-{}", m.unique_id));
+    if echo < 1.0 || entering.is_some() {
+        line = line.opacity(echo * entering.unwrap_or(1.0));
+    }
+    if let Some(t) = entering {
+        line = line.relative().top(px(crate::motion::RISE * (1.0 - t)));
     }
     if show_header && !own {
         line = line.child(

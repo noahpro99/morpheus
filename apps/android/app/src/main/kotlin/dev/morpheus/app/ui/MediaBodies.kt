@@ -82,7 +82,8 @@ fun AnimatedPicture(media: MediaHandle, caption: String, modifier: Modifier) {
 @Composable
 fun VideoCard(body: FileBody, onLongPress: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val poster by produceState<ImageBitmap?>(null, body.thumbnail?.key()) { value = body.thumbnail?.let { Images.load(it, 720, 720) } }
+    val posterCached = remember(body.thumbnail?.key()) { body.thumbnail?.let { Images.memory(it.key(), 720, 720) } != null }
+    val poster by produceState<ImageBitmap?>(body.thumbnail?.let { Images.memory(it.key(), 720, 720) }, body.thumbnail?.key()) { if (value == null) value = body.thumbnail?.let { Images.load(it, 720, 720) } }
     val ratio = if ((body.width ?: 0u) > 0u && (body.height ?: 0u) > 0u) body.width!!.toFloat() / body.height!!.toFloat() else 16f / 9f
     val length = body.durationMs?.let { uniffi.morpheus_ffi.durationLabel(it) }
     SurfaceBox(
@@ -96,7 +97,7 @@ fun VideoCard(body: FileBody, onLongPress: () -> Unit) {
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         contentAlignment = Alignment.Center,
     ) {
-        poster?.let { Image(it, body.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        poster?.let { Image(it, body.name, Modifier.fillMaxSize().fadeInOnArrival(posterCached), contentScale = ContentScale.Crop) }
         SurfaceBox(Modifier.size(48.dp).clip(CircleShape), color = MaterialTheme.colorScheme.primary, contentAlignment = Alignment.Center) {
             GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_play_arrow, size = 24.dp, tint = MaterialTheme.colorScheme.onPrimary)
         }

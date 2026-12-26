@@ -476,3 +476,30 @@ mod tests {
         assert!(ease_out(0.5) > 0.8);
     }
 }
+
+static ENTERING: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+
+/// `key` (a message row that has just arrived at the newest end) starts to come in: [`entering`] runs from 0 to 1 over [`ENTER`].
+pub fn enter(key: &str) {
+    if reduced() {
+        return;
+    }
+    if let Ok(mut all) = ENTERING.lock() {
+        let all = all.get_or_insert_with(HashMap::new);
+        all.retain(|_, since| since.elapsed() < ENTER * 2);
+        all.insert(key.to_owned(), Instant::now());
+    }
+}
+
+/// How far `key` has come in (eased, 0 to 1) while it enters; None when it never did, or is in.
+pub fn entering(key: &str) -> Option<f32> {
+    let since = *ENTERING.lock().ok()?.as_ref()?.get(key)?;
+    let t = since.elapsed().as_secs_f32() / ENTER.as_secs_f32();
+    if t >= 1.0 {
+        return None;
+    }
+    keep_drawing();
+    let t = ease_out(t);
+    note("message-in", t);
+    Some(t)
+}

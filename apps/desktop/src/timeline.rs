@@ -927,6 +927,20 @@ impl TimelineView {
                 });
             }
         }
+        // Messages that arrive at the newest end rise and fade in (#1029); older pages, the first load and rebuilt rows do not.
+        if let Some(last_old) = self.rows.iter().rev().find_map(|r| match r {
+            Row::Message { row, .. } => Some(row.message.unique_id.clone()),
+            _ => None,
+        }) && let Some(pos) = rows.iter().position(|r| matches!(r, Row::Message { row, .. } if row.message.unique_id == last_old))
+        {
+            for row in &rows[pos + 1..] {
+                if let Row::Message { row, .. } = row
+                    && !self.rows.iter().any(|r| matches!(r, Row::Message { row: old, .. } if old.message.unique_id == row.message.unique_id))
+                {
+                    crate::motion::enter(&format!("msg-{}", row.message.unique_id));
+                }
+            }
+        }
         self.rows = rows;
     }
 
