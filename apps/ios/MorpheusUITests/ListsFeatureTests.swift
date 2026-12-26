@@ -16,7 +16,7 @@ final class ListsFeatureTests: MorpheusTestCase {
     func testBarHasTheBellAndTheServerButtonOnServers() throws {
         signIn()
         XCTAssertTrue(app.buttons["bell"].waitForExistence(timeout: 30), "the inbox button")
-        XCTAssertTrue(app.buttons["server-button"].exists, "the server's button on Servers")
+        XCTAssertTrue(app.buttons["server-button"].waitForExistence(timeout: 20), "the server's button on Servers")
         app.buttons["bell"].tap()
         XCTAssertTrue(app.otherElements["inbox"].waitForExistence(timeout: 20), "the inbox page")
         goBack()
