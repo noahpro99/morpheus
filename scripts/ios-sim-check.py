@@ -697,11 +697,23 @@ def check_call():
     names = [e["id"] for e in tree() if e["id"].startswith("server-")]
     print("servers:", names)
     tap("server-Rooms")  # (the dev seed: its voice channel is #hangout)
+    def hangout_on_screen():
+        return next((e for e in tree() if e["id"] == "room-hangout" and e["frame"][3] > 50 and 0 < e["frame"][1] < H - 50), None)
+
     voice = None
     end = time.time() + 20
     while time.time() < end and voice is None:
-        voice = next((e for e in tree() if e["id"] == "room-hangout" and e["frame"][3] > 50), None)
+        voice = hangout_on_screen()
         time.sleep(1)
+    # (the dev server keeps the rooms the e2e batches leave behind, so the list can be many screens long: scroll it, as a
+    # person would, to its top and then back down, until #hangout is on screen)
+    for direction in (1, -1):
+        for _ in range(40):
+            if voice is not None:
+                break
+            swipe_pt(150, 450 - 250 * direction, 150, 450 + 250 * direction, 300)
+            time.sleep(0.8)
+            voice = hangout_on_screen()
     expect(voice is not None, "a voice channel is listed")
     if voice is None:
         return
