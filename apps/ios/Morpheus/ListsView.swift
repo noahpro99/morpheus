@@ -456,6 +456,9 @@ struct RoomRow: View {
                 if down, !warmed, !room.isVoice { warmed = true; model.warm(room: room.id) }
                 if !down { warmed = false }
             })
+            // The row's own id and selected mark sit on the row's button before the overlays: set after them they were pushed onto the picture's and the chat's buttons too (two room-bob).
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier("room-\(room.name)")
             .background {
                 if selected {
                     // The room you are in: a rounded capsule of Liquid Glass tinted lightly with the accent, the text readable on top. Exactly as wide as the row (the list bar pill under it on the DMs, #982; between the screen edge and the rail on Servers).
@@ -499,8 +502,6 @@ struct RoomRow: View {
                 Haptics.longPress()
                 showRoomMenu(CallTarget(id: room.id, name: room.name))
             })
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityIdentifier("room-\(room.name)")
     }
 }
 

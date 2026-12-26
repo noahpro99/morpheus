@@ -19,8 +19,14 @@ final class AppModel {
     private(set) var morpheus: Morpheus!
     /// Whether the look in use is a light one (Light): it picks the system's own chrome (keyboard, alerts, status bar), never the system's setting.
     var themeIsLight = false
+    /// Tests start from nothing (`-reset`): the data folder goes in `makeCore`, and what the app keeps in UserDefaults (the chats opened last, the look chosen)
+    /// goes here, first: it survives the app being launched again on the same simulator, so one test's opened chat was the next one's highlighted row.
+    nonisolated private static let defaultsReady: Bool = {
+        if CommandLine.arguments.contains("-reset"), let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        return true
+    }()
     /// A look picked on the Appearance page: kept across launches, so the system's light or dark does not write over it.
-    var themeChosen = UserDefaults.standard.bool(forKey: "theme-chosen") {
+    var themeChosen = AppModel.defaultsReady && UserDefaults.standard.bool(forKey: "theme-chosen") {
         didSet { UserDefaults.standard.set(themeChosen, forKey: "theme-chosen") }
     }
     /// The room opened last: its row is drawn selected on the lists (Android's "Last opened").

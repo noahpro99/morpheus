@@ -104,9 +104,11 @@ final class ListsFeatureTests: MorpheusTestCase {
         general.tap()
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         settle(app.textFields["composer"])
+        let beforeSwipe = app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(4).map { "\($0.label)@\(Int($0.frame.minY))" }
         let timeline = app.scrollViews["timeline"]
         timeline.swipeDown()
         Thread.sleep(forTimeInterval: 1.0)
+        print("HISTORY rest: before the swipe \(beforeSwipe), after \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(4).map { "\($0.label)@\(Int($0.frame.minY))" })")
         let message = app.staticTexts.matching(identifier: "message").firstMatch
         XCTAssertTrue(message.exists)
         let label = message.label
@@ -118,6 +120,7 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         let again = app.staticTexts.matching(identifier: "message").matching(NSPredicate(format: "label == %@", label)).firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 10), "the same message is there at once")
+        print("HISTORY rest: back, the message \(label) at \(Int(again.frame.minY)), first rows \(app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.prefix(4).map { "\($0.label)@\(Int($0.frame.minY))" })")
         XCTAssertEqual(again.frame.minY, y, accuracy: 24, "at the place it rested")
         XCTAssertFalse(app.buttons["load-older"].exists && !app.activityIndicators.allElementsBoundByIndex.isEmpty, "no loading row")
     }
