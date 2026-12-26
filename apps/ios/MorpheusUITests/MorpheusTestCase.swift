@@ -122,7 +122,9 @@ extension XCUIApplication {
         case .contrast: return e == nil || e?.isEnabled == false
         // The read-receipt faces are 16 pt as Android's (#1013, tagged per face for the shared e2e); a tap on the group opens the list of readers.
         case .hitRegion: return e?.identifier.hasPrefix("read-face-") == true
-        case .dynamicType: return e == nil || e?.elementType == .staticText
+        // (A SwiftUI text field does follow Dynamic Type: at the largest size the appearance test finds the sign-in fields grown from 22 to 65 pt; the audit reports
+        // the homeserver field as unsupported on some runs only.)
+        case .dynamicType: return e == nil || e?.elementType == .staticText || e?.elementType == .textField
         default: return false
         }
     }
