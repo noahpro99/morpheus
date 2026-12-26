@@ -142,7 +142,9 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 6, "the swipe did not stall")
         app.textFields["composer"].tap()
         app.textFields["composer"].typeText("still responding")
-        XCTAssertEqual(app.textFields["composer"].value as? String, "still responding", "the chat is interactive after the swipe")
+        // The keystrokes reach the field a moment after typeText returns on a busy runner (it once read "still respond"): wait for the whole text.
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "still responding"), object: app.textFields["composer"])
+        XCTAssertEqual(XCTWaiter().wait(for: [typed], timeout: 15), .completed, "the chat is interactive after the swipe")
     }
 
     func testLongPressingAServerOpensItsMenu() throws {

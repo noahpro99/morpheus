@@ -49,7 +49,9 @@ struct QrSignInCard: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous).fill(model.theme.raised)
                 content.padding(12)
             }
-            .frame(width: 220, height: textSize.isAccessibilitySize ? 420 : 220)
+            // One size whatever it holds, so nothing moves when the server answers; at the accessibility text sizes it grows with its words (a fixed card let them run over the fields above).
+            .frame(width: 220, height: textSize.isAccessibilitySize ? nil : 220)
+            .frame(minHeight: 220)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("qr-card")
             if case .unavailable? = model.qrState {} else {
@@ -64,9 +66,9 @@ struct QrSignInCard: View {
     private var content: some View {
         switch model.qrState {
         case nil:
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(model.theme.muted.opacity(0.15)).accessibilityIdentifier("qr-loading")
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(model.theme.muted.opacity(0.15)).aspectRatio(1, contentMode: .fit).accessibilityIdentifier("qr-loading")
         case let .ready(width, dark, _):
-            QrCode(width: Int(width), dark: dark).accessibilityIdentifier("qr-code")
+            QrCode(width: Int(width), dark: dark).aspectRatio(1, contentMode: .fit).accessibilityIdentifier("qr-code")
         case let .unavailable(reason):
             Label("QR sign-in is not available on this server", systemImage: "qrcode").font(.subheadline).foregroundStyle(model.theme.muted)
                 .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).accessibilityValue(reason).accessibilityIdentifier("qr-unavailable")

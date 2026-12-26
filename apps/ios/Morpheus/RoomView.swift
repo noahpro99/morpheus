@@ -1313,7 +1313,7 @@ extension RoomView {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: Self.symbol(item.icon)).font(.body).accessibilityHidden(true)
-                Text(item.label).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(item.label).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 48)

@@ -650,7 +650,7 @@ struct VerifyBanner: View {
                 } label: {
                     HStack(spacing: 16) {
                         Image(systemName: "shield").foregroundStyle(model.theme.accent).accessibilityHidden(true)
-                        Text("Verify this device to read your encrypted messages").font(.subheadline).foregroundStyle(model.theme.text)
+                        Text("Verify this device to read your encrypted messages").font(.subheadline).foregroundStyle(model.theme.text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(model.theme.muted).accessibilityHidden(true)
                     }
