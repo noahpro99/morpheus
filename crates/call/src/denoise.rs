@@ -21,15 +21,19 @@ const SPEECH_OVER: f32 = 8.0;
 /// How fast the noise floor (the quietest frame lately) rises: 3 dB/s.
 const FLOOR_RISE_DB: f32 = 0.03;
 
-/// The model is sure a frame is not speech when its local SNR estimate is under this (dB) for [`QUIET_FRAMES`] frames in a
-/// row (#1028). Then the attenuation limit is [`QUIET_ATTEN_DB`], and neither the floor margin nor the 2 dB fall limit applies:
-/// the gain falls [`QUIET_FALL_DB`] per frame. Two frames the model hears as speech end it. The benchmark:
-/// noise-only clips -26.5 dB to -40.8 dB, DNSMOS within 0.02, dropouts 4.1% to 4.4%.
-const QUIET_LSNR: f32 = -3.0;
-const QUIET_FRAMES: usize = 4;
+/// The model is sure a frame is not speech when its local SNR estimate (floored at -15 dB) is under [`QUIET_LSNR`] for
+/// [`QUIET_FRAMES`] frames in a row (#1028). Then the attenuation limit is [`QUIET_ATTEN_DB`], and neither the floor margin
+/// nor the 2 dB fall limit applies: the gain falls [`QUIET_FALL_DB`] per frame. Two frames at or above [`QUIET_EXIT_LSNR`], or
+/// one at or above [`QUIET_EXIT_NOW`], end it, for the frame itself too (so a voice's first frame keeps its floor margin).
+/// The benchmark (mean of 32 mixes): noise-only clips -26.5 dB to -49.3 dB, DNSMOS within 0.02, dropouts 4.1% to 4.26%
+/// (an entry at -3 dB cost 4.36%: speech the model rates low, in traffic and babble, fell with the noise).
+const QUIET_LSNR: f32 = -12.0;
+const QUIET_FRAMES: usize = 3;
 const QUIET_EXIT: usize = 2;
-const QUIET_ATTEN_DB: f32 = 70.0;
-const QUIET_FALL_DB: f32 = 20.0;
+const QUIET_EXIT_LSNR: f32 = -3.0;
+const QUIET_EXIT_NOW: f32 = 0.0;
+const QUIET_ATTEN_DB: f32 = 90.0;
+const QUIET_FALL_DB: f32 = 40.0;
 
 /// 10 ms at 48 kHz.
 pub const FRAME: usize = 480;
@@ -208,10 +212,10 @@ impl Denoiser {
             Err(_) => return,
         };
         self.quiet_run = if lsnr < QUIET_LSNR { self.quiet_run + 1 } else { 0 };
-        self.loud_run = if lsnr < QUIET_LSNR { 0 } else { self.loud_run + 1 };
+        self.loud_run = if lsnr < QUIET_EXIT_LSNR { 0 } else { self.loud_run + 1 };
         if self.quiet_run >= QUIET_FRAMES {
             self.quiet_on = true;
-        } else if self.loud_run >= QUIET_EXIT {
+        } else if self.loud_run >= QUIET_EXIT || lsnr >= QUIET_EXIT_NOW {
             self.quiet_on = false;
         }
         self.run += 1;
@@ -238,7 +242,7 @@ impl Denoiser {
         } else {
             1.0
         };
-        let least = if quiet {
+        let least = if self.quiet_on {
             self.gain * 10f32.powf(-QUIET_FALL_DB / 20.0)
         } else {
             (self.gain * self.fall()).max(self.speech(before) * self.keep())
@@ -367,7 +371,7 @@ mod tests {
         assert!(pauses <= -6.0, "noise between phrases only {pauses:.1} dB down");
         // Each frame out is the frame that came DELAY before it, the ones
         // just after the passes (the model starting again) too: compared
-        // where the voice is loud (the first frame of a voice after quiet may be mostly gone, #1028: the quiet state falls fast).
+        // where the voice is loud.
         let loud = 4.0 * energy(&speech.noise[..FRAME]) + 0.1;
         let mut worst = (1.0f32, 0);
         for f in DELAY / FRAME..out.len() / FRAME {
@@ -381,7 +385,7 @@ mod tests {
             }
         }
         eprintln!("worst {worst:?}");
-        assert!(worst.0 > 0.2, "frame {} out matches what came only {:.2}", worst.1, worst.0);
+        assert!(worst.0 > 0.6, "frame {} out matches what came only {:.2}", worst.1, worst.0);
     }
 
     fn low_delay_tuning() -> NoiseTuning {
