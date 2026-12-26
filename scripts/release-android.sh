@@ -23,6 +23,16 @@ workspace=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 
 (cd apps/android && gradle assembleRelease -q -PrustAbis=arm64-v8a -PrustProfile=release)
 
+# #1035: Gradle's buildRust task once reused a stale libmorpheus_ffi.so after only crates/ changed. Refuse to ship
+# a library older than the newest tracked Rust source (the .so is packed into the APK, so it must postdate them).
+so=apps/android/app/build/rust/jniLibs/arm64-v8a/libmorpheus_ffi.so
+[ -f "$so" ] || { echo "$so is missing (the Rust build did not run)" >&2; exit 1; }
+newest=$(git ls-files -z -- '*.rs' '*.toml' Cargo.lock | xargs -0 stat -c '%Y %n' | sort -rn | head -1)
+if [ "$(stat -c %Y "$so")" -lt "${newest%% *}" ]; then
+    echo "stale $so: older than ${newest#* } (delete apps/android/app/build/rust and rebuild)" >&2
+    exit 1
+fi
+
 apk=apps/android/app/build/outputs/apk/release/app-release.apk
 [ -f "$apk" ] || { echo "$apk is missing (the build did not sign it)" >&2; exit 1; }
 mkdir -p target/dist

@@ -33,13 +33,16 @@ val buildRust = tasks.register<Exec>("buildRust") {
         rustOut.get().asFile.absolutePath, rustAbis,
         (findProperty("rustProfile") as String?) ?: "android-dev",
     )
-    // Up to date when no Rust source, manifest or this script changed, so a
-    // Kotlin-only change does not even start cargo.
+    // Up to date only when nothing cargo builds changed: every file under crates/ (all workspace members,
+    // their build scripts and manifests) and vendor/ (the patched dependencies), plus the workspace manifest,
+    // lock file, toolchain, cargo config and this script. A hand-kept list of "the crates ffi uses" went stale
+    // (crates/call and crates/video were missing: #1035, a release APK nearly shipped an old libmorpheus_ffi.so),
+    // so no crate is named. Gradle re-hashes only files whose size or mtime moved, so a no-change build stays quick.
     inputs.files(
-        fileTree(repoRoot) {
-            include("crates/ffi/**", "crates/core/**", "crates/view-model/**", "Cargo.toml", "Cargo.lock", "scripts/android-ffi.sh")
-            exclude("**/target/**")
-        },
+        fileTree(repoRoot.resolve("crates")) { exclude("**/target/**") },
+        fileTree(repoRoot.resolve("vendor")) { exclude("**/target/**") },
+        fileTree(repoRoot.resolve(".cargo")),
+        files(listOf("Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "scripts/android-ffi.sh").map { repoRoot.resolve(it) }),
     )
     inputs.property("abis", rustAbis)
     inputs.property("profile", (findProperty("rustProfile") as String?) ?: "android-dev")
