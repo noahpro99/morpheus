@@ -359,3 +359,16 @@ ns-bench *args:
 # Strong's noise-suppression quality gate (#1028): six clips, fails when the mean DNSMOS OVRL/BAK/SIG falls more than 0.05 under scripts/ns-bench/gate.json.
 ns-gate *args:
     scripts/ns-bench/gate.sh {{args}}
+
+# The motion inventory (#1037): every site in the Android, iOS and desktop UI code where a view can appear, disappear, move or
+# restyle, scanned from the code into docs/motion-inventory.csv (statuses you classified are kept; new sites start as `new`),
+# and the trigger cross-check docs/motion-triggers.csv. Builds the one file with rustc (std only).
+motion-inventory:
+    rustc --edition 2021 -O scripts/motion-inventory.rs -o target/motion-inventory
+    target/motion-inventory generate
+
+# The drift test (CI runs it too): fails when the code has a site the CSV lacks, the CSV lists one that is gone, a row is
+# unclassified, or an event/action has no row (docs/motion-triggers.csv).
+motion-check:
+    rustc --edition 2021 --test scripts/motion-inventory.rs -o target/motion_inventory
+    target/motion_inventory

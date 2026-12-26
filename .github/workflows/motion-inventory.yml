@@ -1,0 +1,38 @@
+# The motion inventory drift test (#1037): docs/motion-inventory.csv lists every site in the Android, iOS and desktop UI code
+# where a view can appear, disappear, move or restyle, and docs/motion-triggers.csv maps every event and user action to a row.
+# The check fails when a site is in the code and not in the CSV (or the reverse), or a row is unclassified. rustc only, std only:
+# it runs in seconds, so it is its own workflow and runs for any change to the UI code (not tied to one platform's job).
+name: Motion inventory
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "apps/android/app/src/main/**"
+      - "apps/ios/Morpheus/**"
+      - "apps/desktop/src/**"
+      - "crates/view-model/src/screens.rs"
+      - "scripts/motion-inventory.rs"
+      - "docs/motion-*.csv"
+      - .github/workflows/motion-inventory.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: motion-inventory-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Drift test
+        run: |
+          rustc --edition 2021 --test scripts/motion-inventory.rs -o motion_inventory
+          ./motion_inventory
