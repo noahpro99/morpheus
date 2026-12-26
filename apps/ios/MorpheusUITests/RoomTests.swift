@@ -99,7 +99,8 @@ final class RoomTests: MorpheusTestCase {
     func testReplyShowsTheQuoteAndReactionAppearsAsAChip() throws {
         openGeneral()
         XCTAssertTrue(app.staticTexts["history 60"].waitForExistence(timeout: 60))
-        longPressMessage(containing: "history 60")
+        // (Not the newest, which the reaction test marks with a pill: a press next to a pill is a risk of its own.)
+        longPressMessage(containing: "history 58")
         app.buttons["Reply"].tap()
         XCTAssertTrue(app.staticTexts["composer-mode"].waitForExistence(timeout: 5), "the composer says it is a reply")
         app.textFields["composer"].typeText("answering")
@@ -108,7 +109,7 @@ final class RoomTests: MorpheusTestCase {
         if !quoted { print("REPLY quote missing; marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")") }
         XCTAssertTrue(quoted, "the reply quotes its message")
 
-        longPressMessage(containing: "history 59")
+        longPressMessage(containing: "history 57")
         let heart = app.buttons["\u{2764}\u{FE0F}"]
         print("REACT menu: heart exists=\(heart.exists) hittable=\(heart.exists ? heart.isHittable : false) frame=\(heart.frame) keyboard=\(app.keyboards.count) buttons=\(app.buttons.allElementsBoundByIndex.prefix(12).map(\.label))")
         heart.tap()
@@ -173,7 +174,11 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'edited)'")).firstMatch.waitForExistence(timeout: 30), "marked as edited")
 
         longPressMessage(containing: "first draft")
-        app.buttons["Delete message"].tap()
+        // The core's delete asks once: the row says "Tap again to delete".
+        let delete = app.buttons["menu-Delete message"]
+        delete.tap()
+        XCTAssertTrue(app.buttons["Tap again to delete"].waitForExistence(timeout: 5), "the row asks before it deletes")
+        delete.tap()
         let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "first draft")).firstMatch
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "deleted")

@@ -19,6 +19,7 @@ final class AppearanceTests: XCTestCase {
     /// When a test fails, the app's marks say whether its main thread was blocked (the UI query timeouts on the runner).
     override func tearDown() {
         if (testRun?.failureCount ?? 0) > 0 {
+            XCUIApplication().printTree()
             print("APPEARANCE marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")")
         }
         super.tearDown()

@@ -19,9 +19,12 @@ final class RestingPositionTests: MorpheusTestCase {
         let first = app.buttons["profile-row"]
         assertAtRestAndStill(first, "the first Settings row")
         let y = first.frame.minY
-        // A slow drag to the right, held with the finger down: the page follows, its content stays where it was.
+        // A slow drag to the right, held with the finger down: the page follows, its content stays where it was. The drag is short of what the core
+        // takes for a swipe away (a tenth of the width, 40 pt, or a quick flick) so that on release the page springs back: a longer drag went on
+        // and left the screen, and whether its row was still there to be read when the gesture returned was a race (this test was flaky).
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.45))
-        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 1.5)
+        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.27, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 1.5)
+        settle(first)
         XCTAssertEqual(first.frame.minY, y, accuracy: 0.5, "the page's content did not scroll while it was dragged")
     }
 

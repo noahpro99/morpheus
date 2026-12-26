@@ -41,9 +41,7 @@ extension MorpheusTestCase {
     /// What the screen had when a test failed: the accessibility tree, for the CI log.
     override func tearDown() {
         if (testRun?.failureCount ?? 0) > 0 {
-            let lines = app.debugDescription.split(separator: "\n").filter { $0.contains("identifier:") || $0.contains("label:") }.filter { !$0.contains("history ") && !$0.contains("message-row") }
-            print("--- accessibility tree at failure ---")
-            for l in lines.prefix(260) { print("TREE \(l.trimmingCharacters(in: .whitespaces))") }
+            app.printTree()
         }
         super.tearDown()
     }
@@ -100,13 +98,21 @@ extension XCUIApplication {
     /// What the audit reports on the runner and nothing can be done about: an issue with no element at all (nothing to find), a text field
     /// reported as clipped although its value fits, the reaction chip (reported clipped at any size; the chip test checks it at the largest
     /// size for real) and the system-style Texts reported as not scaling with Dynamic Type (the appearance tests check the largest sizes).
+    /// The emoji and the count inside a reaction pill (the pill is one button; its texts are reported clipped like it is).
+    private func insideAReactionChip(_ e: XCUIElement?) -> Bool {
+        guard let e, e.elementType == .staticText else { return false }
+        return buttons.matching(identifier: "reaction").allElementsBoundByIndex.contains { $0.frame.contains(e.frame) }
+    }
+
     private func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
         let e = issue.element
         switch issue.auditType {
-        case .textClipped: return e == nil || e?.elementType == .textField || e?.identifier == "reaction"
+        case .textClipped: return e == nil || e?.elementType == .textField || e?.identifier == "reaction" || insideAReactionChip(e)
         case .sufficientElementDescription: return e == nil
         // A disabled control is exempt from the contrast rule (WCAG 1.4.3: inactive components), the Sign in button before the fields are filled.
         case .contrast: return e == nil || e?.isEnabled == false
+        // The read-receipt faces are 16 pt as Android's (#1013, tagged per face for the shared e2e); a tap on the group opens the list of readers.
+        case .hitRegion: return e?.identifier.hasPrefix("read-face-") == true
         case .dynamicType: return e == nil || e?.elementType == .staticText
         default: return false
         }
@@ -271,4 +277,13 @@ func keepShot(_ app: XCUIApplication, _ name: String, on test: XCTestCase) {
     test.add(attachment)
     try? FileManager.default.createDirectory(atPath: "/tmp/morpheus-shots", withIntermediateDirectories: true)
     try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/morpheus-shots/\(name).png"))
+}
+
+extension XCUIApplication {
+    /// The elements that have an id or a label, one `TREE` line each (the CI log keeps them), the timeline's rows left out.
+    func printTree() {
+        let lines = debugDescription.split(separator: "\n").filter { $0.contains("identifier:") || $0.contains("label:") }.filter { !$0.contains("history ") && !$0.contains("message-row") }
+        print("--- accessibility tree at failure ---")
+        for l in lines.prefix(260) { print("TREE \(l.trimmingCharacters(in: .whitespaces))") }
+    }
 }
