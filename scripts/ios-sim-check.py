@@ -755,10 +755,10 @@ def check_call():
         note("speaking")
         time.sleep(9)
         tap("call-mute")
-        note("muted")
+        note("muted")  # (after the tap: the mute is on by now, so the test's silent window starts after it)
         time.sleep(6)
+        note("unmuted")  # (before the tap, which takes about a second: the voice is back only after it, so the silent window ends before)
         tap("call-mute")
-        note("unmuted")
         time.sleep(7)
         note("end")
     if "--hold" in sys.argv:
