@@ -139,6 +139,13 @@ it does, and `linux.yml` runs the same check.
    aapt2 dump badging target/dist/morpheus-X.Y.Z-android-arm64.apk | head -1   # versionCode
    ```
 
+   The script refuses to pack a stale library (#1035): after the build it
+   fails if `app/build/rust/jniLibs/arm64-v8a/libmorpheus_ffi.so` is older than
+   the newest tracked `*.rs`, `*.toml` or `Cargo.lock`. Gradle's `buildRust`
+   task takes every file under `crates/` and `vendor/` plus the manifests as
+   inputs, so this should never fire; if it does, delete
+   `apps/android/app/build/rust` and run it again.
+
    Smoke test the release build on the emulator with `just
    e2e-android-native-release` (#264; it builds an x86_64 twin signed with the
    debug key, the arm64 file is the one that ships). Then

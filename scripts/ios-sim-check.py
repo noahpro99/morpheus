@@ -697,17 +697,32 @@ def check_call():
     names = [e["id"] for e in tree() if e["id"].startswith("server-")]
     print("servers:", names)
     tap("server-Rooms")  # (the dev seed: its voice channel is #hangout)
+    def hangout_on_screen():
+        return next((e for e in tree() if e["id"] == "room-hangout" and e["frame"][3] > 50 and 0 < e["frame"][1] < H - 80), None)
+
     voice = None
     end = time.time() + 20
     while time.time() < end and voice is None:
-        voice = next((e for e in tree() if e["id"] == "room-hangout" and e["frame"][3] > 50), None)
+        voice = hangout_on_screen()
         time.sleep(1)
+    # (the dev server keeps the rooms the e2e batches leave behind, so the list can be many screens long: scroll it, as a
+    # person would, to its top and then back down, until #hangout is on screen)
+    for direction in (1, -1):
+        for _ in range(40):
+            if voice is not None:
+                break
+            swipe_pt(150, 450 - 250 * direction, 150, 450 + 250 * direction, 300)
+            time.sleep(0.8)
+            voice = hangout_on_screen()
     expect(voice is not None, "a voice channel is listed")
     if voice is None:
         return
-    sb("tap", DEV, "id:" + voice["id"])
-    wait("call-button", 30)  # (a voice channel opens as a room, with the call button in its bar)
-    tap("call-button")
+    time.sleep(2)  # (let the scroll settle, then take the row's frame as it rests)
+    voice = hangout_on_screen() or voice
+    # A voice channel's row joins its call (042e6af9; its chat is the "Open chat" button at the row's end, which carries the row's id too, so
+    # the row is tapped by its own point: near its left, over the name).
+    x, y, _, h = voice["frame"]
+    sb("tap", DEV, "--x", str(int((x + 80) * PX)), "--y", str(int((y + h / 2) * PX)))
     end = time.time() + 60
     while time.time() < end and not find("call-hangup"):
         time.sleep(1)
@@ -740,10 +755,10 @@ def check_call():
         note("speaking")
         time.sleep(9)
         tap("call-mute")
-        note("muted")
+        note("muted")  # (after the tap: the mute is on by now, so the test's silent window starts after it)
         time.sleep(6)
+        note("unmuted")  # (before the tap, which takes about a second: the voice is back only after it, so the silent window ends before)
         tap("call-mute")
-        note("unmuted")
         time.sleep(7)
         note("end")
     if "--hold" in sys.argv:
