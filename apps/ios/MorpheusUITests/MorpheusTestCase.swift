@@ -41,7 +41,9 @@ extension MorpheusTestCase {
     /// What the screen had when a test failed: the accessibility tree, for the CI log.
     override func tearDown() {
         if (testRun?.failureCount ?? 0) > 0 {
-            print("--- accessibility tree at failure ---\n\(app.debugDescription)")
+            let lines = app.debugDescription.split(separator: "\n").filter { $0.contains("identifier:") || $0.contains("label:") }.filter { !$0.contains("history ") && !$0.contains("message-row") }
+            print("--- accessibility tree at failure ---")
+            for l in lines.prefix(260) { print("TREE \(l.trimmingCharacters(in: .whitespaces))") }
         }
         super.tearDown()
     }
