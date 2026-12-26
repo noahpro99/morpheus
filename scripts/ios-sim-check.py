@@ -833,6 +833,27 @@ def check_notify():
     expect(find("composer") is not None, "the tap opened the chat")
 
 
+
+def check_settingsdrag():
+    """RestingPositionTests.testSettingsOpensAtRestAndStaysPutWhileDraggedAway: the first Settings row stays where it is, and exists, while the page is dragged away."""
+    sign_in()
+    show_dms()
+    tap("me-button")
+    first = wait("profile-row", 20)
+    time.sleep(1.5)
+    y = first["frame"][1]
+    p = subprocess.Popen(["simbox", "native", "swipe", DEV, "--coords", *[str(int(v * PX)) for v in (80, 393, 220, 393)], "--ms", "3000"])
+    seen = []
+    t0 = time.time()
+    while time.time() - t0 < 3.5:
+        e = find("profile-row")
+        seen.append(None if e is None else (round(e["frame"][0]), round(e["frame"][1])))
+        time.sleep(0.3)
+    p.wait()
+    print("profile-row during the drag:", seen)
+    expect(all(s is not None for s in seen), "the row is there for the whole drag")
+    expect(all(s is None or abs(s[1] - y) < 1 for s in seen), f"the row never moves vertically (was {y})")
+
 def tree_text():
     return sb("snapshot", DEV, "--text", check=False)
 
@@ -852,6 +873,8 @@ def main():
         expect(find("sign-in-submit") is not None, "the sign-in screen is up")
     elif name == "lists":
         check_lists()
+    elif name == "settingsdrag":
+        check_settingsdrag()
     elif name == "notify":
         check_notify()
     elif name == "call":
