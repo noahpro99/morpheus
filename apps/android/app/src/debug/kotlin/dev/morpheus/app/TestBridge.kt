@@ -280,6 +280,22 @@ class TestBridge(private val app: Application) {
         "sample_all" -> {
             // Every drawn node of a pane each 10 ms for `ms` (with an optional `swipe` under it), as `drawnNodes`: a whole pane can
             // then be compared with how it rests, frame by frame (#852).
+            // #1037 (the motion guard): `actions` are taps or backs made while the frames are sampled, each `at` ms in: [{at, tag|text|x,y, back}].
+            request.optJSONArray("actions")?.let { acts ->
+                Thread {
+                    val t0 = SystemClock.uptimeMillis()
+                    for (i in 0 until acts.length()) {
+                        val a = acts.getJSONObject(i)
+                        val wait = t0 + a.getLong("at") - SystemClock.uptimeMillis()
+                        if (wait > 0) Thread.sleep(wait)
+                        if (a.optBoolean("back")) onMain { pressBack() }
+                        else {
+                            val p = if (a.has("x")) a.getDouble("x").toFloat() to a.getDouble("y").toFloat() else runCatching { onMain { boxOf(find(a)).center.let { it.x to it.y } } }.getOrNull()
+                            if (p != null) tap(p.first, p.second)
+                        }
+                    }
+                }.start()
+            }
             request.optJSONObject("swipe")?.let { s ->
                 Thread {
                     val via = s.optJSONArray("via")
