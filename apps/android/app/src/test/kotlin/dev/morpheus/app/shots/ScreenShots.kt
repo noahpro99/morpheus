@@ -241,7 +241,7 @@ class ScreenShots(private val light: Boolean) {
                 Box(Modifier.weight(1f).fillMaxWidth())
                 dev.morpheus.app.ui.ComposerDock {
                     Box(Modifier.fillMaxWidth().padding(8.dp).heightIn(min = 56.dp).clip(RoundedCornerShape(28.dp)).background(dev.morpheus.app.ui.ComposerColours.fill(MaterialTheme.colorScheme)))
-                    dev.morpheus.app.ui.ChatActions(true, {}, {}, {}, {})
+                    dev.morpheus.app.ui.ChatActions(true, false, {}, {}, {}, {})
                 }
             }
         }
