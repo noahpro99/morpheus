@@ -760,6 +760,8 @@ struct MessageView: View {
     @State private var drawnReactions: [ReactionItem]?
     @State private var who: ReactionItem?
     @State private var seen = false
+    /// The reaction pill is 28 pt at the default size (#920) and grows with the text (the largest sizes, where a fixed 28 cut the emoji and the count off).
+    @ScaledMetric(relativeTo: .title3) private var chipHeight: CGFloat = 28
 
     /// The quick reactions of the long-press menu.
 
@@ -924,7 +926,7 @@ struct MessageView: View {
             Text(String(reaction.count)).font(.subheadline)
         }
         .padding(.horizontal, 12).padding(.vertical, 4)
-        .frame(height: 28)
+        .frame(height: chipHeight)
         .foregroundStyle(model.theme.text)
         .background(reaction.mine ? model.theme.accent.opacity(0.2) : Color.clear, in: shape)
         .overlay(shape.strokeBorder(reaction.mine ? model.theme.accent : model.theme.raised, lineWidth: 1))

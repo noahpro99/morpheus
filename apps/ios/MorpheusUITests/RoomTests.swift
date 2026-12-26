@@ -9,7 +9,10 @@ final class RoomTests: MorpheusTestCase {
         app.buttons["server-Test Server"].tap()
         let general = app.buttons["room-general"].firstMatch
         XCTAssertTrue(general.waitForExistence(timeout: 20), "the general channel")
+        // The row must be still before it is tapped (the list slides in after the sign-in and the server switch): a tap on a moving row does nothing.
+        settle(general)
         general.tap()
+        if !app.textFields["composer"].waitForExistence(timeout: 20) { general.tap() }
     }
 
     func testRoomShowsTheNewestMessagesAndLoadsOlderHistory() throws {
@@ -143,11 +146,12 @@ final class RoomTests: MorpheusTestCase {
         app.buttons["server-Test Server"].tap()
         let general = app.buttons["room-general"].firstMatch
         XCTAssertTrue(general.waitForExistence(timeout: 30))
+        settle(general)
         general.tap()
         let chip = app.buttons["reaction"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 60), "the chip is there at the largest size")
         print("CHIP xxxl chip=\(chip.frame)")
-        // At the default size the chip is 48.7 x 44 pt: at the largest text size it has grown to hold the larger text, nothing cut off.
+        // At the default size the chip is 28 pt tall (#920, as Android's): at the largest text size it has grown to hold the larger text, nothing cut off.
         XCTAssertGreaterThanOrEqual(chip.frame.height, 44, "a touch target")
         XCTAssertGreaterThan(chip.frame.width, 70, "the chip grew with the text")
         XCTAssertGreaterThan(chip.frame.height, 50, "the chip grew with the text")
