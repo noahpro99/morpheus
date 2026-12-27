@@ -241,7 +241,7 @@ pub struct TimelineView {
 /// How a following view keeps still while a change at its newest end is drawn (#1029).
 enum Hold {
     /// A long view: its top stays where it was (px from the top of the content) and it scrolls down to the end afterwards.
-    Scroll(f32),
+    Scroll(ListOffset),
     /// A short view: the rows that changed (list indexes) and the height of the rows they replace; see `glide`.
     Glide(Vec<usize>, f32),
 }
@@ -290,23 +290,6 @@ impl Scrollable for ListProbe {
 
     fn scroll_by(&self, down: f32) {
         self.0.scroll_by(px(down));
-    }
-}
-
-impl ListProbe {
-    /// Puts the view's top `top` px below the top of the content.
-    /// (Not the scrollbar's setter: that one reads "as far as the list goes" as the newest end, which is where the new row is not
-    /// yet counted.)
-    fn scroll_to_top(&self, top: f32) {
-        let mut above = 0.0;
-        for ix in 0..self.0.item_count() {
-            let h = self.0.item_height(ix).map_or(0.0, f32::from);
-            if above + h > top {
-                self.0.scroll_to(ListOffset { item_ix: ix, offset_in_item: px(top - above) });
-                return;
-            }
-            above += h;
-        }
     }
 }
 
@@ -866,6 +849,11 @@ impl TimelineView {
             return;
         };
         let at = self.list.logical_scroll_top();
+        if std::env::var("MORPHEUS_GLIDE_LOG").is_ok() {
+            let m = metrics(&self.list);
+            glide_log(&format!("glide: step at {:?}/{} expected {:?}/{} from_bottom {} range {}", at.item_ix, f32::from(at.offset_in_item), settle.expected.item_ix, f32::from(settle.expected.offset_in_item), m.from_bottom, m.range));
+        }
+
         let by_reader = at.item_ix != settle.expected.item_ix || (f32::from(at.offset_in_item) - f32::from(settle.expected.offset_in_item)).abs() > 2.0;
         if by_reader || crate::motion::reduced() {
             // Scrolled by the reader (or reduced motion): where it is now is where it stays.
@@ -879,8 +867,12 @@ impl TimelineView {
         let measured = self.rows.len().checked_sub(1).is_none_or(|last| self.list.item_height(last).is_some());
         if (measured && m.from_bottom <= 1.0) || settle.began.elapsed() > std::time::Duration::from_millis(1500) {
             self.settle = None;
+            for key in std::mem::take(&mut self.settle_enter) {
+                crate::motion::enter(&key);
+            }
             self.list.scroll_to(ListOffset { item_ix: self.rows.len(), offset_in_item: px(0.0) });
             return;
+
         }
         if measured {
             for key in std::mem::take(&mut self.settle_enter) {
@@ -925,7 +917,22 @@ impl TimelineView {
             return None;
         }
         if now.range > 1.0 {
-            return Some(Hold::Scroll(now.range));
+            // Where the view's top is now, by row (a row that is replaced is not counted by the list until it is drawn again, so a
+            // place in px would slide): the row that crosses the top, and how far above the top it starts.
+            let mut above = 0.0;
+            for ix in 0..first {
+                above += f32::from(self.list.item_height(ix)?);
+            }
+            let (mut ix, mut offset) = (first, now.range - above);
+            while ix + 1 < self.rows.len() {
+                let height = f32::from(self.list.item_height(ix)?);
+                if offset < height {
+                    break;
+                }
+                offset -= height;
+                ix += 1;
+            }
+            return Some(Hold::Scroll(ListOffset { item_ix: ix, offset_in_item: px(offset.max(0.0)) }));
         }
         // Content that fits: the rows are pinned to the bottom, so they all move up by the change. The rows that replace others (and
         // the new ones) are measured by the glide, and the height of what they replace is read here.
@@ -1136,9 +1143,18 @@ impl TimelineView {
             }
         }
         let scroll_hold = matches!(hold, Some(Hold::Scroll(_)));
+        if std::env::var("MORPHEUS_GLIDE_LOG").is_ok() {
+            let plan = match &hold {
+                Some(Hold::Scroll(top)) => format!("scroll {}/{}", top.item_ix, f32::from(top.offset_in_item)),
+
+                Some(Hold::Glide(rows, was)) => format!("glide {rows:?} was {was}"),
+                None => "none".into(),
+            };
+            glide_log(&format!("glide: rebuild edits {edits:?} plan {plan} following {}", !self.away_from_present()));
+        }
         match hold {
             Some(Hold::Scroll(top)) => {
-                ListProbe(self.list.clone()).scroll_to_top(top);
+                self.list.scroll_to(top);
                 let now = std::time::Instant::now();
                 self.settle = Some(Settle { expected: self.list.logical_scroll_top(), last: now, began: now });
             }
@@ -3405,5 +3421,13 @@ impl TimelineView {
         self.edit
             .as_ref()
             .is_some_and(|e| e.input.read(cx).is_focused(window))
+    }
+}
+
+/// Debug trace of the glide (MORPHEUS_GLIDE_LOG), appended to a file in the temp dir.
+fn glide_log(line: &str) {
+    use std::io::Write as _;
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/morpheus-glide.log") {
+        let _ = writeln!(file, "{line}");
     }
 }
