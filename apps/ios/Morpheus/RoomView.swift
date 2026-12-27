@@ -296,9 +296,10 @@ struct RoomView: View {
                     }
                     Color.clear.frame(height: topInset).accessibilityHidden(true)
                 }
-                // A message that arrives or is sent at the newest end: the rows above it ease up instead of jumping, the loading rows fade out as the first load lands and the
-                // start marker takes the skeleton's place by fading. Older pages go in at the far end, off screen, so nothing is animated for them (AGENTS.md section 4, #1029).
-                .eases(room.rows.last?.key)
+                // A message that arrives or is sent at the newest end while the reader follows it: the rows above ease up instead of jumping (only while following, and never for
+                // the first load or older pages, which go in off screen: animating those moved the room open at its oldest end). The loading rows fade out as the first load
+                // lands and the start marker takes the skeleton's place by fading (AGENTS.md section 4, #1029).
+                .eases(arrivalKey)
                 .eases(room.rows.isEmpty)
                 .eases(room.atStart)
                 .padding(.horizontal)
@@ -682,6 +683,12 @@ struct RoomView: View {
         let side = CGFloat(t.spaceLg + t.avatar / 2 - t.target / 2) - inset
         let textGap = CGFloat(t.spaceLg + t.avatar + t.spaceMd) - (side + inset + CGFloat(t.target))
         return ComposerGeometry(target: CGFloat(t.target), inset: inset, side: side, textGap: textGap)
+    }
+
+    /// The newest row while a message that came in after the room opened is being followed at the newest end; nil otherwise (the animation of the rows is keyed on it).
+    private var arrivalKey: String? {
+        guard let base = baselineKey, let last = room.rows.last?.key, last != base, nearBottom || followLast else { return nil }
+        return last
     }
 
     private var canSend: Bool { !draft.trimmingCharacters(in: .whitespaces).isEmpty }

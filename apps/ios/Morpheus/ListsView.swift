@@ -38,7 +38,7 @@ struct ListsView: View {
             }
             if palette {
                 Palette(close: { withAnimation(Motion.slide) { palette = false } }, choose: choose)
-                    .swipePage(back: { withAnimation(Motion.slide) { palette = false } })
+                    .swipePage(back: { palette = false })
                     .zIndex(1)
             }
         }

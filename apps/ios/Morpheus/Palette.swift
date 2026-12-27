@@ -38,6 +38,7 @@ struct Palette: View {
                     .buttonStyle(.plain)
                     .accessibilityValue(index == 0 ? "Best match" : "")
                     .testID("hit-\(hit.label)")
+                    .transition(.opacity)
                 }
             } empty: { "" }
             // Results come and go as the query changes: a row fades in or out, the others ease to their place, the best match's mark follows (#1029).
