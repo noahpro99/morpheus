@@ -240,11 +240,13 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                       label: &'static str,
                       enabled: bool,
                       step: isize| {
-        let mut b = bar_button(shell, cx, id).child(icon(glyph, 18.0));
+        // It dims when there is nowhere to go (and comes back) over a few frames.
+        let alpha = crate::motion::eased(&format!("nav-{id}"), if enabled { 1.0 } else { 0.35 });
+        let mut b = bar_button(shell, cx, id).child(icon(glyph, 18.0)).opacity(alpha);
         if enabled {
             b = b.on_click(cx.listener(move |this, _, _, cx| this.nav_jump(step, cx)));
         } else {
-            b = b.opacity(0.35).cursor_default();
+            b = b.cursor_default();
         }
         let tagged = b
             .tip(label)

@@ -332,6 +332,8 @@ class TestBridge(private val app: Application) {
         "windows" -> onMain { JSONArray(windows().map { JSONObject().put("view", it.view.javaClass.name).put("over", it.over).put("modal", it.modal).put("w", it.view.width).put("h", it.view.height).put("x", it.dx).put("y", it.dy) }) }
         "haptics_reset" -> { AppState.hapticLog.clear(); true }
         "slide_reset" -> { AppState.slideLog.clear(); true }
+        "arrival_reset" -> { AppState.arrivalLog.clear(); true }
+        "arrival_log" -> JSONArray(AppState.arrivalLog.map { it.toDouble() })
         "bar_fade_reset" -> { AppState.barFadeLog.clear(); true }
         "bar_fade" -> JSONArray(AppState.barFadeLog.map { JSONArray().put(it.first.toDouble()).put(it.second.toDouble()).put(it.third.toDouble()) })
         "clock_offset" -> { AppState.clockOffsetMs = request.getLong("ms"); true }

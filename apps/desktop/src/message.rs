@@ -894,7 +894,9 @@ fn thread_chip(
         .attr("radius", theme::radius_attr(theme::RADIUS_SM))
 }
 
-fn reply_quote(reply: &morpheus_core::ReplyPreview) -> impl IntoElement {
+fn reply_quote(reply: &morpheus_core::ReplyPreview, unique_id: &str) -> impl IntoElement {
+    // A quote that comes after its message (the echo has none, the server's event does) fades in.
+    let alpha = crate::motion::arrives_late(&format!("reply-quote-{unique_id}"), true);
     let name = reply
         .sender_name
         .clone()
@@ -948,6 +950,7 @@ fn reply_quote(reply: &morpheus_core::ReplyPreview) -> impl IntoElement {
     };
     quote
         .cursor_pointer()
+        .opacity(alpha)
         .e2e("div", "reply-quote")
         .attr("title", reply.event_id.to_string())
 }
@@ -2613,7 +2616,9 @@ pub fn message_el(
         );
     }
     if let Some(reply) = &m.in_reply_to {
-        main = main.child(reply_quote(reply));
+        main = main.child(reply_quote(reply, &m.unique_id));
+    } else {
+        crate::motion::arrives_late(&format!("reply-quote-{}", m.unique_id), false);
     }
     main = match pics.editor.borrow_mut().take() {
         Some(editor) => main.child(editor),
@@ -2775,7 +2780,7 @@ pub fn message_el(
         line = line.on_mouse_down(MouseButton::Right, move |event, window, cx| {
             menu(RowAction::Context(event.position), &unique_id, window, cx)
         });
-        if !m.is_local_echo {
+        if !m.is_sending() {
             line = line.child(actions_bar(m, group, actions));
         }
     }
@@ -2924,7 +2929,9 @@ fn bubble_el(
         }
     }
     if let Some(reply) = &m.in_reply_to {
-        content = content.child(reply_quote(reply));
+        content = content.child(reply_quote(reply, &m.unique_id));
+    } else {
+        crate::motion::arrives_late(&format!("reply-quote-{}", m.unique_id), false);
     }
     content = match pics.editor.borrow_mut().take() {
         Some(editor) => content.child(editor),
@@ -3144,7 +3151,7 @@ fn bubble_el(
         line = line.on_mouse_down(MouseButton::Right, move |event, window, cx| {
             menu(RowAction::Context(event.position), &unique_id, window, cx)
         });
-        if !m.is_local_echo {
+        if !m.is_sending() {
             line = line.child(actions_bar(m, group, actions));
         }
     }

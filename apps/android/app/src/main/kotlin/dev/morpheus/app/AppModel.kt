@@ -1734,6 +1734,9 @@ object AppState {
         while (slideLog.size > 300) slideLog.poll()
     }
 
+    /** #1029: the progress (0 to 1) of every message arrival that has run, frame by frame, for the debug bridge (the sampler is too slow to catch 220 ms). */
+    val arrivalLog = java.util.concurrent.ConcurrentLinkedQueue<Float>()
+
     /** The bottom bar's two buttons at each frame of a swipe between the lists: how far the swipe is (0 DMs, 1 Servers), your picture's alpha and the server icon's (the debug bridge reports it; #596). */
     val barFadeLog = java.util.concurrent.ConcurrentLinkedQueue<Triple<Float, Float, Float>>()
 

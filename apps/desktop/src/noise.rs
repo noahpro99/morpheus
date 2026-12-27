@@ -490,7 +490,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement> {
                 .position(at - gpui::point(px(0.0), px(8.0)))
                 .anchor(gpui::Corner::BottomLeft)
                 .snap_to_window_with_margin(px(8.0))
-                .child(panel),
+                .child(crate::motion::rise_in(div().child(panel), "noise-card-in")),
         )
         .e2e("div", "noise-card-backdrop");
     Some(deferred(backdrop).with_priority(30).into_any_element())

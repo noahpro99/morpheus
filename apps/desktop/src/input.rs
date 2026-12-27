@@ -1127,7 +1127,7 @@ impl TextInput {
             Some(SpellChoice::Paste),
             cx,
         ));
-        let panel = div()
+        let panel = crate::motion::fade_in(div()
             .id("spell-menu")
             .absolute()
             .left(menu.at.x)
@@ -1148,7 +1148,7 @@ impl TextInput {
             .text_color(rgb(theme::text_muted()))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-            .children(rows)
+            .children(rows), "spell-menu-in")
             .e2e("div", "context-menu")
             .attr("role", "menu");
         let close =

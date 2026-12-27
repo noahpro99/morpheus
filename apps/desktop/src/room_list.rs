@@ -162,8 +162,11 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .text(title)
                 .into_any_element()
         });
+    // The rows glide when another goes above them, and a new one fades in (see `flip`).
+    let mut keys = std::collections::HashSet::new();
     let mut list = div()
         .id("room-list")
+        .relative()
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
@@ -201,7 +204,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     if !pending.is_empty() {
         list = list.child(section("Invites", "invites"));
         for room in &pending {
-            list = list.child(crate::invites::invite_row(shell, cx, room));
+            list = list.child(flipped_as(shell, &mut keys, &format!("invite-{}", room.id), Some(room), crate::invites::invite_row(shell, cx, room)));
         }
     }
     // The Friends page, at the top of the DMs (as in Discord).
@@ -213,7 +216,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             list = list.child(section("Direct messages", ""));
         }
         for room in &found.dms {
-            list = list.child(row(shell, cx, room, None, None));
+            list = list.child(flipped(shell, &mut keys, room, row(shell, cx, room, None, None)));
         }
     }
     // The Rooms heading carries the create-room plus (#369), so it shows in every
@@ -224,7 +227,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     if !found.channels.is_empty() {
         for (i, room) in found.channels.iter().enumerate() {
             let next = found.channels.get(i + 1).map(|r| &r.id);
-            list = list.child(row(shell, cx, room, reorder.as_ref(), next));
+            list = list.child(flipped(shell, &mut keys, room, row(shell, cx, room, reorder.as_ref(), next)));
         }
     }
     let shown: Vec<&OwnedRoomId> = found
@@ -258,13 +261,15 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         ));
         for (i, room) in members.iter().enumerate() {
             let next = members.get(i + 1).map(|r| &r.id);
-            list = list.child(row(shell, cx, room, can_edit.then_some(id), next));
+            list = list.child(flipped(shell, &mut keys, room, row(shell, cx, room, can_edit.then_some(id), next)));
         }
     }
     if !found.unjoined.is_empty() {
         list = list.child(section("More channels", "more-channels"));
         for room in &found.unjoined {
-            list = list.child(unjoined_row(shell, cx, room));
+            let key = format!("more-{}", room.id);
+            shell.more_cache.borrow_mut().insert(key.clone(), room.clone());
+            list = list.child(flipped_as(shell, &mut keys, &key, None, unjoined_row(shell, cx, room)));
         }
     } else if shell.directory_loading && matches!(scope, Scope::Space(_)) {
         // One grey row per child the server lists that we are not in yet: the real rows'
@@ -279,6 +284,37 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
 
     if !shell.directory_loading {
         morpheus_view_model::scopes::latched_placeholders(&mut shell.placeholder_latch.borrow_mut(), "", false, 0);
+    }
+    let scope_key = shell_scope_key(shell);
+    if crate::flip::forget_except(&scope_key, &keys) {
+        // A frame once the rows that went have faded, so their pictures are taken down.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(crate::motion::EXIT + std::time::Duration::from_millis(90))
+                .await;
+            this.update(cx, |_, cx| cx.notify()).ok();
+        })
+        .detach();
+    }
+    // The rows that went a moment ago fade out where they were (a kept picture, see `flip`); the rows below them glide up.
+    for (key, y, h, at) in crate::flip::gone(&scope_key) {
+        let picture: gpui::AnyElement = if key.starts_with("more-") {
+            let cached = shell.more_cache.borrow().get(&key).cloned();
+            let Some(room) = cached else { continue };
+            unjoined_row(shell, cx, &room).into_any_element()
+        } else {
+            let cached = shell.row_cache.borrow().get(&key).cloned();
+            let Some(room) = cached else { continue };
+            if key.starts_with("invite-") {
+                crate::invites::invite_row(shell, cx, &room).into_any_element()
+            } else {
+                row(shell, cx, &room, None, None).into_any_element()
+            }
+        };
+        list = list.child(crate::e2e::ghost(crate::motion::fade_out(
+            div().absolute().top(px(y)).left(px(8.0)).right(px(8.0)).h(px(h)).child(picture),
+            gpui::SharedString::from(format!("room-out-{key}-{}", crate::flip::stamp(at))),
+        )));
     }
     let list = scroll_on_drag::<DraggedRoom>(list, cx);
     let list = scroll_on_drag::<DraggedCategory>(list, cx);
@@ -1630,4 +1666,24 @@ pub fn channel_glyph_live(voice: bool, live: Option<u32>) -> AnyElement {
         )
         .into_any_element()
     }
+}
+
+/// The list's key for `flip`: the scope whose rooms it shows.
+fn shell_scope_key(shell: &Shell) -> String {
+    shell.scope.key()
+}
+
+/// `row` of `room` as a gliding, fading-in row of the list (see `flip`).
+fn flipped(shell: &Shell, keys: &mut std::collections::HashSet<String>, room: &RoomSummary, row: impl IntoElement) -> crate::flip::Flip {
+    flipped_as(shell, keys, room.id.as_str(), Some(room), row)
+}
+
+/// [`flipped`] under `key` (what else is in the list: an invite, a room not joined yet).
+fn flipped_as(shell: &Shell, keys: &mut std::collections::HashSet<String>, key: &str, room: Option<&RoomSummary>, row: impl IntoElement) -> crate::flip::Flip {
+    let key = key.to_owned();
+    if let Some(room) = room {
+        shell.row_cache.borrow_mut().insert(key.clone(), room.clone());
+    }
+    keys.insert(key.clone());
+    crate::flip::Flip::new(shell_scope_key(shell), key, &shell.room_scroll, row)
 }

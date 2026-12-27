@@ -28,6 +28,7 @@ mod emoji_picker;
 mod fd_limit;
 mod friend_picker;
 mod friends;
+mod flip;
 mod glide;
 mod global_shortcut;
 mod graphics;

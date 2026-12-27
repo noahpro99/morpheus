@@ -493,19 +493,22 @@ impl SettingsView {
         }
         if let (Status::Qr, Some(qr)) = (&status, &row.qr) {
             body.push(
-                div()
-                    .flex()
-                    .justify_center()
-                    .p(px(12.0))
-                    .rounded(px(theme::RADIUS_SM))
-                    .bg(rgb(0xffffff)) // fixed: a QR code is black on white
-                    .child(
-                        gpui::img(crate::media::drawn(qr.clone()))
-                            .size(px(220.0))
-                            .object_fit(gpui::ObjectFit::Contain)
-                            .e2e("img", "bridge-qr"),
-                    )
-                    .into_any_element(),
+                crate::motion::fade_in(
+                    div()
+                        .flex()
+                        .justify_center()
+                        .p(px(12.0))
+                        .rounded(px(theme::RADIUS_SM))
+                        .bg(rgb(0xffffff)) // fixed: a QR code is black on white
+                        .child(
+                            gpui::img(crate::media::drawn(qr.clone()))
+                                .size(px(220.0))
+                                .object_fit(gpui::ObjectFit::Contain)
+                                .e2e("img", "bridge-qr"),
+                        ),
+                    gpui::SharedString::from(format!("bridge-qr-in-{index}")),
+                )
+                .into_any_element(),
             );
         }
         if let Status::Prompt(question) = &status {
@@ -521,9 +524,10 @@ impl SettingsView {
         if let Status::Error(what) | Status::NeedsLogin(what) = &status {
             let text = what.clone();
             body.push(
-                div()
-                    .text_color(rgb(theme::danger()))
-                    .child(text.clone())
+                crate::motion::fade_in(
+                    div().text_color(rgb(theme::danger())).child(text.clone()),
+                    gpui::SharedString::from(format!("bridge-error-in-{index}")),
+                )
                     .e2e("p", "bridge-error")
                     .text(text)
                     .into_any_element(),

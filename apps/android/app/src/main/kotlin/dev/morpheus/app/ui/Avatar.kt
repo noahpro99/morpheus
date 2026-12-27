@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
@@ -231,3 +232,11 @@ fun avatarColours(name: String, scheme: ColorScheme): Pair<Color, Color> {
 }
 
 fun colourOf(name: String, scheme: ColorScheme): Color = avatarColours(name, scheme).first
+
+/** #1029: a picture that arrives after the row was drawn fades in over 200 ms (alpha only, so nothing moves); `immediate`: it was already there (kept in memory), so it is drawn at once. */
+@androidx.compose.runtime.Composable
+fun androidx.compose.ui.Modifier.fadeInOnArrival(immediate: Boolean): androidx.compose.ui.Modifier {
+    val at = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(if (immediate) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (at.value < 1f) at.animateTo(1f, androidx.compose.animation.core.tween(200)) }
+    return this.then(androidx.compose.ui.Modifier.graphicsLayer { alpha = at.value })
+}
