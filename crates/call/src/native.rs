@@ -2941,7 +2941,7 @@ async fn watch_mic(mic: LocalAudioTrack, me: String, speech: UnboundedSender<Spe
         };
         failures = 0;
         let now = if own_gate && crate::applied_noise_suppression().is_some() {
-            crate::input_sensitivity().2
+            crate::own_ring_open()
         } else {
             gate.feed(level, std::time::Instant::now())
         };

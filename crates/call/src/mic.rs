@@ -62,6 +62,8 @@ pub struct Processor {
     gate_delay: std::collections::VecDeque<i16>,
     /// The microphone frame before, for the gate's pitch.
     prev_raw: Vec<i16>,
+    /// The speaking ring of what is sent (#1062), as the receivers decide it.
+    ring: crate::gate::RingVad,
 }
 
 impl Processor {
@@ -76,6 +78,7 @@ impl Processor {
             gate: crate::gate::Gate::new(),
             gate_delay: std::collections::VecDeque::new(),
             prev_raw: Vec::new(),
+            ring: crate::gate::RingVad::new(),
         }
     }
 
@@ -215,6 +218,7 @@ impl Processor {
         let _ = self.apm.process_stream(frame, SAMPLE_RATE as i32, 1);
         let ran = self.suppress(frame, neural);
         self.gate_frame(frame, level, sharp, voiced);
+        crate::noise::note_ring(self.ring.push(frame));
         ran
     }
 

@@ -664,6 +664,8 @@ mod tests {
 static INPUT_DB: AtomicU32 = AtomicU32::new(0);
 static GATE_DB: AtomicU32 = AtomicU32::new(0);
 static GATE_OPEN: AtomicU8 = AtomicU8::new(0);
+/// Whether the voice detector the others run over what we send lights our own ring (#1062).
+static RING_OPEN: AtomicU8 = AtomicU8::new(0);
 
 /// The capture tells what it measures: the input's level and the threshold
 /// (dBFS), and whether the gate lets the voice through (`None`: not yet).
@@ -673,6 +675,18 @@ pub(crate) fn note_gate(level: f32, threshold: f32, open: Option<bool>) {
     if let Some(open) = open {
         GATE_OPEN.store(if open { 2 } else { 1 }, Ordering::Relaxed);
     }
+}
+
+/// The capture tells whether the speaking ring is lit for what it sends.
+pub(crate) fn note_ring(lit: bool) {
+    RING_OPEN.store(u8::from(lit), Ordering::Relaxed);
+}
+
+/// Whether our own speaking ring is lit: the ring detector over the sent signal (after suppression, gain and gate),
+/// so it matches what others see for us. Not the raw-microphone gate ([`input_sensitivity`]), which opens on a key
+/// that Strong then takes out (#1062).
+pub fn own_ring_open() -> bool {
+    RING_OPEN.load(Ordering::Relaxed) == 1
 }
 
 /// What the capture measures for input sensitivity: the level of the voice

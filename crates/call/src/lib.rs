@@ -33,7 +33,7 @@ pub use gate::{RingVad, LOOKAHEAD as GATE_LOOKAHEAD, HOLD as GATE_HOLD, AUTO_MAR
 )]
 mod noise;
 pub use noise::{
-    NoiseModel, NoiseParam, NoiseSwitch, NoiseTuning, applied_noise_tuning, input_sensitivity, noise_tuning, set_noise_tuning,
+    NoiseModel, NoiseParam, NoiseSwitch, NoiseTuning, applied_noise_tuning, input_sensitivity, own_ring_open, noise_tuning, set_noise_tuning,
     NoiseSuppression, applied_noise_suppression, applied_platform_noise_suppression, noise_suppression, set_noise_suppression,
     strong_too_slow,
 };

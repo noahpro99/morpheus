@@ -36,8 +36,20 @@ fn speech_frames(clean: &[i16], ref_db: f64) -> Vec<bool> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(mode) = args.iter().position(|a| a == "--mode").and_then(|i| args.get(i + 1)) {
+        // The own ring: the clips through the capture pipeline, the ring from the raw-microphone gate vs from what is sent.
+        for post in [false, true] {
+            println!("own ring, {} ({mode}):", if post { "post-suppression RingVad" } else { "raw-mic gate" });
+            score(&args, Some((mode.clone(), post)));
+        }
+    } else {
+        score(&args, None);
+    }
+}
+
+fn score(args: &[String], own: Option<(String, bool)>) {
     let get = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
-    let sys = get("--sys").expect("--sys");
+    let sys = get("--sys").or_else(|| get("--own")).expect("--sys DIR (a system's wavs) or --own DIR --mode strong (the inputs)");
     let clean_dir = get("--clean").expect("--clean");
     let ref_db: f64 = get("--ref-db").map_or(25.0, |w| w.parse().expect("--ref-db"));
     let window: usize = get("--window").map_or(30, |w| w.parse().expect("--window frames"));
@@ -53,7 +65,9 @@ fn main() {
         let tracing = get("--trace").is_some_and(|t| name.contains(&t));
         let (t0, t1): (usize, usize) = (get("--from").map_or(0, |v| v.parse().unwrap()), get("--to").map_or(0, |v| v.parse().unwrap()));
         let mut idx = 0usize;
-        let lit: Vec<bool> = x
+        let lit: Vec<bool> = if let Some((mode, post)) = &own {
+            own_lit(&x, mode, *post)
+        } else { x
             .chunks_exact(480)
             .map(|f| {
                 let r = vad.push(f);
@@ -63,7 +77,7 @@ fn main() {
                 idx += 1;
                 r
             })
-            .collect();
+            .collect() };
         // The ring trails the audio by the gate's look-ahead: the benchmark compares it as the app shows it, against
         // the audio of the same instant (the lookahead frames are the app's own delay of the picture).
         let runs = |l: &[bool]| l.windows(2).filter(|w| !w[0] && w[1]).count() + usize::from(l.first() == Some(&true));
@@ -142,4 +156,22 @@ fn main() {
 
 fn env(key: &str, default: f32) -> f32 {
     std::env::var(key).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+}
+
+/// The own ring of a clip: the capture pipeline as the app runs it (WebRTC chain, `mode`, the transmit gate),
+/// frame by frame; `post`: the ring lit by [`RingVad`] over what is sent, else by the raw-microphone gate's verdict.
+/// Both shifted back by the pipeline's delay so they line up with the clean reference.
+fn own_lit(x: &[i16], mode: &str, post: bool) -> Vec<bool> {
+    use morpheus_call::{BenchPipeline, NoiseSuppression, NoiseTuning};
+    let mode = NoiseSuppression::from_key(mode).expect("mode");
+    let mut pipe = BenchPipeline::new(mode, NoiseTuning::default().with_switch("auto_gain", false), 0);
+    let delay = pipe.delay_samples().div_ceil(480);
+    let mut out = Vec::new();
+    for chunk in x.chunks_exact(480) {
+        let mut frame = chunk.to_vec();
+        pipe.process(&mut frame);
+        out.push(if post { morpheus_call::own_ring_open() } else { morpheus_call::input_sensitivity().2 });
+    }
+    out.drain(..delay.min(out.len()));
+    out
 }
