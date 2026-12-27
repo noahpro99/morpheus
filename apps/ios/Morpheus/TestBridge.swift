@@ -78,6 +78,8 @@ final class MorpheusTestBridge {
     private let ticker = FrameTicker()
     private var frames: [[Any]] = []
     private var only: Set<String>?
+    /// Sample every view or accessibility element that has an identifier too (the motion guard, #1037), not just the marked ones.
+    private var everything = false
 
     /// A line the app leaves for the next sampled frame (a node tagged `note`): what a fix decided, for the person reading a failing run.
     nonisolated(unsafe) static var notes: [String] = []
@@ -128,7 +130,7 @@ final class MorpheusTestBridge {
         let id = request["id"]
         switch op {
         case "sample_start":
-            beginSampling(only: (request["only"] as? [String]).map(Set.init))
+            beginSampling(only: (request["only"] as? [String]).map(Set.init), everything: request["all"] as? Bool ?? false)
             reply(connection, id: id, result: [String: Any]())
         case "sample_stop":
             reply(connection, id: id, result: endSampling())
@@ -165,8 +167,9 @@ final class MorpheusTestBridge {
         Task { @MainActor in Notifier.shared.open(room: room) }
     }
 
-    private func beginSampling(only: Set<String>?) {
+    private func beginSampling(only: Set<String>?, everything: Bool = false) {
         self.only = only
+        self.everything = everything
         frames = []
         ticker.onTick = { MainActor.assumeIsolated { MorpheusTestBridge.shared.sample() } }
         let made = CADisplayLink(target: ticker, selector: #selector(FrameTicker.tick))
@@ -188,9 +191,41 @@ final class MorpheusTestBridge {
             .filter { only?.contains($0.tag) ?? true }
             .map { [$0.tag, $0.text, "", $0.rect.minX, $0.rect.minY, $0.rect.width, $0.rect.height] as [Any] }
         var withNotes = nodes
+        if everything { withNotes += identified() }
         for text in Self.notes { withNotes.append(["note", text, "", 0, 0, 0, 0] as [Any]) }
         Self.notes = []
         frames.append(withNotes)
+    }
+
+    /// Every view and accessibility element with an identifier, as one frame's nodes: [identifier, label, "", x, y, width, height] in screen points.
+    /// SwiftUI exposes its identifiers as accessibility elements of its hosting views, so the walk goes through both.
+    private func identified() -> [Any] {
+        var out: [Any] = []
+        var seen = Set<String>()
+        func add(_ object: NSObject, _ frame: CGRect) {
+            guard let id = object.accessibilityIdentifier, !id.isEmpty, frame.width > 0, frame.height > 0 else { return }
+            let key = "\(id)@\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width)),\(Int(frame.height))"
+            guard seen.insert(key).inserted else { return }
+            out.append([id, object.accessibilityLabel ?? "", "", frame.minX, frame.minY, frame.width, frame.height] as [Any])
+        }
+        func walk(_ object: NSObject, _ depth: Int) {
+            guard depth < 40 else { return }
+            if let view = object as? UIView, !view.isHidden, view.alpha > 0.01 {
+                add(view, view.convert(view.bounds, to: nil))
+                view.subviews.forEach { walk($0, depth + 1) }
+            } else if !(object is UIView) {
+                add(object, object.accessibilityFrame)
+            }
+            let count = object.accessibilityElementCount()
+            guard count != NSNotFound, count > 0 else { return }
+            for index in 0 ..< count {
+                if let element = object.accessibilityElement(at: index) as? NSObject { walk(element, depth + 1) }
+            }
+        }
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows where !window.isHidden { walk(window, 0) }
+        }
+        return out
     }
 }
 #endif
