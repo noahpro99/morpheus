@@ -122,169 +122,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             }
         }
         Some(room) => {
-            let mut header = div()
-                .h(px(48.0))
-                .flex_none()
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .pl(px(6.0))
-                .pr(px(16.0))
-                .border_b_1()
-                .border_color(gpui::rgba(0x0000004d));
-            let title = crate::streamer::room_title(&shell.nicknames, room);
-            // The icon (a DM's picture, a channel's #) and the name are one
-            // button, as tall as the bar and with a hover background, as in
-            // Discord: any of it opens the room's menu, under the name.
-            let head_colour = bar_colour(shell, "room-head", theme::text_muted());
-            // A DM keeps its picture in the name button; the lock (#518, #788) is its own button before it.
-            let icon_el = room
-                .is_dm
-                .then(|| avatar(shell.picture(&room.avatar, 24), &title, 24.0, None).into_any_element());
-            let lock_colour = bar_colour(shell, "e2e-badge", theme::text_muted());
-            header = header.child(
-                div()
-                    .id("e2e-badge")
-                    .px(px(8.0))
-                    .h(px(28.0))
-                    .flex()
-                    .items_center()
-                    .rounded(px(theme::RADIUS_SM))
-                    .cursor_pointer()
-                    .on_hover(bar_hover(cx, "e2e-badge"))
-                    .on_click({
-                        let id = room.id.clone();
-                        cx.listener(move |this, _, _, cx| {
-                            this.open_room_dialog(RoomDialogKind::Privacy(id.clone()), cx)
-                        })
-                    })
-                    .child(
-                        icon(
-                            if room.is_encrypted {
-                                "lock"
-                            } else {
-                                "lock-open"
-                            },
-                            14.0,
-                        )
-                        .text_color(rgb(lock_colour)),
-                    )
-                    .tip(if room.is_encrypted {
-                        ts("End-to-end encrypted")
-                    } else {
-                        ts("Not encrypted")
-                    })
-                    .e2e(
-                        "button",
-                        if room.is_encrypted {
-                            "ghost e2e-badge on"
-                        } else {
-                            "ghost e2e-badge off"
-                        },
-                    )
-                    .attr(
-                        "title",
-                        if room.is_encrypted {
-                            ts("End-to-end encrypted")
-                        } else {
-                            ts("Not encrypted")
-                        },
-                    )
-                    .attr("data-color", format!("{lock_colour:06x}"))
-                    .attr("data-bg", ""),
-            );
-            let anchor = shell.title_bounds.clone();
-            let menu_room = room.clone();
-            header = header.child(
-                div()
-                    .id("room-head")
-                    .h(px(32.0))
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(8.0))
-                    .px(px(10.0))
-                    .rounded(px(theme::RADIUS_SM))
-                    .cursor_pointer()
-                    .text_color(rgb(head_colour))
-                    .on_hover(bar_hover(cx, "room-head"))
-                    .children(icon_el)
-                    .child(
-                        div()
-                            .relative()
-                            .font_weight(FontWeight::BOLD)
-                            .child(title.clone())
-                            .child(
-                                gpui::canvas(
-                                    {
-                                        let anchor = anchor.clone();
-                                        move |bounds, _, _| anchor.set(bounds)
-                                    },
-                                    |_, _, _, _| {},
-                                )
-                                .absolute()
-                                .size_full(),
-                            )
-                            .e2e("h2", "room-title")
-                            .text(title.clone()),
-                    )
-                    .on_click(cx.listener(move |this, _: &gpui::ClickEvent, _, cx| {
-                        let b = anchor.get();
-                        let at = gpui::point(b.origin.x, b.origin.y + b.size.height + px(2.0));
-                        this.open_room_menu(menu_room.clone(), at, cx)
-                    }))
-                    .e2e("button", "ghost room-head")
-                    .attr("data-color", format!("{head_colour:06x}"))
-                    .attr("data-bg", ""),
-            );
-            let topic_el = room.topic.clone().map(|topic| {
-                // One line whatever the topic holds (#789): its lines joined by spaces, ellipsised to the
-                // room left beside the name and the buttons, the whole text in a tooltip.
-                let one_line = topic.split_whitespace().collect::<Vec<_>>().join(" ");
-                div()
-                    .id("room-topic")
-                    .ml(px(8.0))
-                    .pl(px(12.0))
-                    .min_w_0()
-                    .truncate()
-                    .border_l_1()
-                    .border_color(theme::fill_elevated())
-                    .text_color(rgb(theme::text_muted()))
-                    .text_size(px(0.85 * theme::REM))
-                    .child(one_line.clone())
-                    .tip(topic.clone())
-                    .e2e("span", "topic")
-                    .text(one_line)
-            });
-            // The topic shares the bar's free middle with the spacer. The middle's width is measured
-            // as it is laid out; with too little room the topic is not drawn at all (no clipped
-            // sliver), and the name and the buttons stay where they are with or without one (#789).
-            let room_left = shell.topic_room.clone();
-            let shows_topic = room_left.get() >= theme::TOPIC_MIN_W;
-            header = header.child(
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .items_center()
-                    .overflow_hidden()
-                    .child(
-                        gpui::canvas(
-                            move |bounds, window, _| {
-                                let width = f32::from(bounds.size.width);
-                                let was = room_left.replace(width) >= theme::TOPIC_MIN_W;
-                                if was != (width >= theme::TOPIC_MIN_W) {
-                                    window.refresh();
-                                }
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .size_full(),
-                    )
-                    .children(topic_el.filter(|_| shows_topic)),
-            );
+            let mut header = header_left(shell, cx, room);
             // The rest of the header sits at the right: the room's menu, the
             // member list's toggle, the pinned messages.
             header = header.child(members_toggle(shell, cx));
@@ -449,24 +287,22 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 }
                 content = content.child(composer.clone());
             }
-            // A room switch eases the new room in from a little dim over the old one fading out (nothing moves; input is not held up:
-            // the new content takes every pointer event).
+            // A room switch eases the new room in from a little dim over the old one fading out (the header, the messages, the
+            // message box and the member list: nothing moves; input is not held up, the new room takes every pointer event).
             let ghost = shell
                 .leaving_room
                 .as_ref()
-                .filter(|g| g.active() && g.room != room.id)
-                .map(|g| g.element());
-            let content = if ghost.is_some() { content.occlude() } else { content };
-            let content = crate::motion::appear(
-                content,
-                gpui::SharedString::from(format!("chat-in-{}", room.id)),
-                |el, t| el.opacity(0.2 + 0.8 * t),
-            );
-            let mut stack = div().relative().flex().flex_col().flex_1().min_w_0().min_h_0();
-            if let Some(ghost) = ghost {
-                stack = stack.child(ghost);
-            }
-            let mut body = div().flex().flex_1().min_h_0().child(stack.child(content));
+                .filter(|g| g.active() && g.summary.id != room.id)
+                .map(|g| g.element(shell, cx));
+            let dim = |el: gpui::Div, what: &str| {
+                crate::motion::appear(
+                    el,
+                    gpui::SharedString::from(format!("chat-{what}-in-{}", room.id)),
+                    |el, t| el.opacity(0.2 + 0.8 * t),
+                )
+            };
+            let content = dim(content, "content");
+            let mut body = div().flex().flex_1().min_h_0().child(content);
             // The side column: the search results, else the member list.
             let searching = shell.search.as_ref().is_some_and(|(id, _)| id == &room.id);
             let side = if let Some((id, search)) = &shell.search
@@ -482,15 +318,24 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 None
             };
             if let Some(side) = side {
-                body = body.child(side_pane(side, searching));
+                body = body.child(dim(side_pane(side, searching), "side"));
             }
-            let column = div()
+            let live = div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .min_h_0()
-                .child(header.e2e("header", "chat-header"))
+                .when(ghost.is_some(), |d| d.occlude())
+                .child(dim(div().flex_none().child(header.e2e("header", "chat-header")), "head"))
                 .child(body);
+            let column = div()
+                .relative()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .children(ghost)
+                .child(live);
             column.into_any_element()
         }
         None => div()
@@ -649,11 +494,12 @@ pub fn side_pane(side: gpui::AnyElement, searching: bool) -> gpui::Div {
 /// event; the test bridge sees none of its elements).
 pub struct LeavingRoom {
     pub number: u64,
-    pub room: morpheus_core::OwnedRoomId,
+    pub summary: morpheus_core::RoomSummary,
     pub since: std::time::Instant,
     pub timeline: gpui::Entity<crate::timeline::TimelineView>,
     pub composer: Option<gpui::Entity<crate::composer::Composer>>,
     pub typing: Option<gpui::Entity<crate::typing::TypingView>>,
+    pub members: Option<gpui::Entity<crate::members::MembersView>>,
 }
 
 impl LeavingRoom {
@@ -662,27 +508,207 @@ impl LeavingRoom {
         self.since.elapsed() < crate::motion::EXIT + std::time::Duration::from_millis(60)
     }
 
-    /// The old room's content, drawn over the whole area of the new one (see [`crate::motion::appear`]: it fades to nothing).
-    fn element(&self) -> gpui::AnyElement {
-        let mut column = div()
+    /// The old room's header (its name, lock and topic), messages, message box and member list, drawn over the whole area of the new
+    /// room; it fades to nothing (see [`crate::motion::fade_out`]).
+    fn element(&self, shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyElement {
+        let mut content = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .child(self.timeline.clone());
+        content = match &self.typing {
+            Some(typing) => content.child(typing.clone()),
+            None => content.child(div().h(px(20.0)).flex_none()),
+        };
+        if let Some(composer) = &self.composer {
+            content = content.child(composer.clone());
+        }
+        let mut body = div().flex().flex_1().min_h_0().child(content);
+        if let Some(members) = &self.members {
+            body = body.child(side_pane(members.clone().into_any_element(), false));
+        }
+        let column = div()
             .absolute()
             .inset_0()
             .flex()
             .flex_col()
-            .min_w_0()
-            .min_h_0()
-            .child(self.timeline.clone());
-        column = match &self.typing {
-            Some(typing) => column.child(typing.clone()),
-            None => column.child(div().h(px(20.0)).flex_none()),
-        };
-        if let Some(composer) = &self.composer {
-            column = column.child(composer.clone());
-        }
+            .child(header_left(shell, cx, &self.summary))
+            .child(body);
         crate::e2e::ghost(crate::motion::fade_out(
             column,
             gpui::SharedString::from(format!("chat-out-{}", self.number)),
         ))
         .into_any_element()
     }
+}
+
+/// The left of a room's header bar: its lock, its name and its topic (the rest is the live room's alone). The header of a room just left is
+/// drawn from this too, fading out.
+fn header_left(shell: &Shell, cx: &mut Context<Shell>, room: &morpheus_core::RoomSummary) -> gpui::Div {
+    let mut header = div()
+        .h(px(48.0))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(8.0))
+        .pl(px(6.0))
+        .pr(px(16.0))
+        .border_b_1()
+        .border_color(gpui::rgba(0x0000004d));
+    let title = crate::streamer::room_title(&shell.nicknames, room);
+    // The icon (a DM's picture, a channel's #) and the name are one
+    // button, as tall as the bar and with a hover background, as in
+    // Discord: any of it opens the room's menu, under the name.
+    let head_colour = bar_colour(shell, "room-head", theme::text_muted());
+    // A DM keeps its picture in the name button; the lock (#518, #788) is its own button before it.
+    let icon_el = room
+        .is_dm
+        .then(|| avatar(shell.picture(&room.avatar, 24), &title, 24.0, None).into_any_element());
+    let lock_colour = bar_colour(shell, "e2e-badge", theme::text_muted());
+    header = header.child(
+        div()
+            .id("e2e-badge")
+            .px(px(8.0))
+            .h(px(28.0))
+            .flex()
+            .items_center()
+            .rounded(px(theme::RADIUS_SM))
+            .cursor_pointer()
+            .on_hover(bar_hover(cx, "e2e-badge"))
+            .on_click({
+                let id = room.id.clone();
+                cx.listener(move |this, _, _, cx| {
+                    this.open_room_dialog(RoomDialogKind::Privacy(id.clone()), cx)
+                })
+            })
+            .child(
+                icon(
+                    if room.is_encrypted {
+                        "lock"
+                    } else {
+                        "lock-open"
+                    },
+                    14.0,
+                )
+                .text_color(rgb(lock_colour)),
+            )
+            .tip(if room.is_encrypted {
+                ts("End-to-end encrypted")
+            } else {
+                ts("Not encrypted")
+            })
+            .e2e(
+                "button",
+                if room.is_encrypted {
+                    "ghost e2e-badge on"
+                } else {
+                    "ghost e2e-badge off"
+                },
+            )
+            .attr(
+                "title",
+                if room.is_encrypted {
+                    ts("End-to-end encrypted")
+                } else {
+                    ts("Not encrypted")
+                },
+            )
+            .attr("data-color", format!("{lock_colour:06x}"))
+            .attr("data-bg", ""),
+    );
+    let anchor = shell.title_bounds.clone();
+    let menu_room = room.clone();
+    header = header.child(
+        div()
+            .id("room-head")
+            .h(px(32.0))
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(8.0))
+            .px(px(10.0))
+            .rounded(px(theme::RADIUS_SM))
+            .cursor_pointer()
+            .text_color(rgb(head_colour))
+            .on_hover(bar_hover(cx, "room-head"))
+            .children(icon_el)
+            .child(
+                div()
+                    .relative()
+                    .font_weight(FontWeight::BOLD)
+                    .child(title.clone())
+                    .child(
+                        gpui::canvas(
+                            {
+                                let anchor = anchor.clone();
+                                move |bounds, _, _| anchor.set(bounds)
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
+                    .e2e("h2", "room-title")
+                    .text(title.clone()),
+            )
+            .on_click(cx.listener(move |this, _: &gpui::ClickEvent, _, cx| {
+                let b = anchor.get();
+                let at = gpui::point(b.origin.x, b.origin.y + b.size.height + px(2.0));
+                this.open_room_menu(menu_room.clone(), at, cx)
+            }))
+            .e2e("button", "ghost room-head")
+            .attr("data-color", format!("{head_colour:06x}"))
+            .attr("data-bg", ""),
+    );
+    let topic_el = room.topic.clone().map(|topic| {
+        // One line whatever the topic holds (#789): its lines joined by spaces, ellipsised to the
+        // room left beside the name and the buttons, the whole text in a tooltip.
+        let one_line = topic.split_whitespace().collect::<Vec<_>>().join(" ");
+        div()
+            .id("room-topic")
+            .ml(px(8.0))
+            .pl(px(12.0))
+            .min_w_0()
+            .truncate()
+            .border_l_1()
+            .border_color(theme::fill_elevated())
+            .text_color(rgb(theme::text_muted()))
+            .text_size(px(0.85 * theme::REM))
+            .child(one_line.clone())
+            .tip(topic.clone())
+            .e2e("span", "topic")
+            .text(one_line)
+    });
+    // The topic shares the bar's free middle with the spacer. The middle's width is measured
+    // as it is laid out; with too little room the topic is not drawn at all (no clipped
+    // sliver), and the name and the buttons stay where they are with or without one (#789).
+    let room_left = shell.topic_room.clone();
+    let shows_topic = room_left.get() >= theme::TOPIC_MIN_W;
+    header = header.child(
+        div()
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .items_center()
+            .overflow_hidden()
+            .child(
+                gpui::canvas(
+                    move |bounds, window, _| {
+                        let width = f32::from(bounds.size.width);
+                        let was = room_left.replace(width) >= theme::TOPIC_MIN_W;
+                        if was != (width >= theme::TOPIC_MIN_W) {
+                            window.refresh();
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
+            .children(topic_el.filter(|_| shows_topic)),
+    );
+    header
 }

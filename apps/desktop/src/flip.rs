@@ -14,6 +14,8 @@ use gpui::{
 struct Slot {
     /// Where the row is (px from the top of the list's content) as of the last frame.
     y: f32,
+    /// Its height, for the picture of it left behind when it goes.
+    h: f32,
     /// How far from `y` it is drawn at `began`, and when it started to ease in.
     from: f32,
     began: Option<Instant>,
@@ -158,6 +160,7 @@ impl Flip {
             let warm = !table.rows.is_empty();
             let slot = table.rows.entry(self.key.clone()).or_insert_with(|| Slot {
                 y,
+                h: f32::from(bounds.size.height),
                 from: 0.0,
                 began: None,
                 arrived: warm.then_some(now),
@@ -169,6 +172,7 @@ impl Flip {
                 slot.began = Some(now);
                 slot.y = y;
             }
+            slot.h = f32::from(bounds.size.height);
             let dy = drawn(slot);
             let alpha = match slot.arrived {
                 Some(at) => {
@@ -191,12 +195,52 @@ impl Flip {
     }
 }
 
-/// A frame of the list is over: forget the rows that were not drawn in it (a row that was removed comes back as a new one).
-pub fn forget_except(list: &str, keys: &std::collections::HashSet<String>) {
+/// A row that has gone from the list: its key, where it was (px from the top of the content) and how tall, and when it went.
+pub type Gone = (String, f32, f32, Instant);
+
+thread_local! {
+    static GONE: RefCell<Vec<(String, Gone)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A frame of the list is over: forgets the rows that were not drawn in it (a row that was removed comes back as a new one), and
+/// keeps a note of each for a moment, for [`gone`].
+pub fn forget_except(list: &str, keys: &std::collections::HashSet<String>) -> bool {
     TABLE.with(|table| {
         let mut table = table.borrow_mut();
-        if table.list == list {
-            table.rows.retain(|key, _| keys.contains(key));
+        if table.list != list {
+            return false;
         }
-    });
+        let now = Instant::now();
+        let gone: Vec<(String, Gone)> = table
+            .rows
+            .iter()
+            .filter(|(key, _)| !keys.contains(*key))
+            .map(|(key, slot)| (list.to_owned(), (key.clone(), slot.y, slot.h, now)))
+            .collect();
+        table.rows.retain(|key, _| keys.contains(key));
+        GONE.with(|all| {
+            let mut all = all.borrow_mut();
+            all.retain(|(l, (_, _, _, at))| l == list && at.elapsed() < crate::motion::EXIT * 2);
+            let any = !gone.is_empty();
+            all.extend(gone);
+            any
+        })
+    })
+}
+
+/// A number for a departure, to tell it from an earlier one of the same key.
+pub fn stamp(at: Instant) -> u128 {
+    static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+    at.saturating_duration_since(*START.get_or_init(Instant::now)).as_micros()
+}
+
+/// The rows of `list` that went a moment ago (still fading out).
+pub fn gone(list: &str) -> Vec<Gone> {
+    GONE.with(|all| {
+        all.borrow()
+            .iter()
+            .filter(|(l, (_, _, _, at))| l == list && at.elapsed() < crate::motion::EXIT + std::time::Duration::from_millis(60))
+            .map(|(_, g)| g.clone())
+            .collect()
+    })
 }

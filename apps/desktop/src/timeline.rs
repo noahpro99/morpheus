@@ -3226,6 +3226,26 @@ struct InPlaceEdit {
 }
 
 impl TimelineView {
+    /// Before a change that makes the newest row taller or shorter (the edit box opening, closing, growing): its row and height, when
+    /// the view is a short one at the newest end that glides (see `glide`), so the rows above it ease to their new place.
+    fn edit_glide_begin(&self, unique_id: &str) -> Option<(usize, f32)> {
+        if crate::motion::reduced() {
+            return None;
+        }
+        let ix = self.row_of(unique_id)?;
+        let m = metrics(&self.list);
+        (ix + 1 == self.rows.len() && m.viewport > 0.0 && m.range <= 1.0 && m.from_bottom <= 1.0)
+            .then(|| self.list.item_height(ix).map(|h| (ix, f32::from(h))))
+            .flatten()
+    }
+
+    /// After the change: the glide measures the row as it is now.
+    fn edit_glide_end(&mut self, began: Option<(usize, f32)>) {
+        if let Some((ix, was)) = began {
+            self.glide.borrow_mut().pending = Some((vec![ix], was));
+        }
+    }
+
     /// "Edit" on a message (the bin's neighbour, the menu, Up in an empty message
     /// box): the message's text becomes a box in the list, holding its text.
     pub fn start_edit(&mut self, message: Message, cx: &mut Context<Self>) {
@@ -3253,6 +3273,7 @@ impl TimelineView {
         })
         .detach();
         let unique_id = message.unique_id.clone();
+        let began = self.edit_glide_begin(&unique_id);
         self.edit = Some(InPlaceEdit {
             message,
             original,
@@ -3260,6 +3281,7 @@ impl TimelineView {
             focus: true,
         });
         self.remeasure(&unique_id);
+        self.edit_glide_end(began);
         if let Some(ix) = self.row_of(&unique_id) {
             self.list.scroll_to_reveal_item(ix);
         }
@@ -3349,7 +3371,9 @@ impl TimelineView {
 
     fn remeasure_edit(&mut self, cx: &mut Context<Self>) {
         if let Some(unique_id) = self.edit.as_ref().map(|e| e.message.unique_id.clone()) {
+            let began = self.edit_glide_begin(&unique_id);
             self.remeasure(&unique_id);
+            self.edit_glide_end(began);
             cx.notify();
         }
     }
@@ -3357,7 +3381,9 @@ impl TimelineView {
     /// Esc: the message is as it was.
     pub fn cancel_edit(&mut self, cx: &mut Context<Self>) {
         if let Some(edit) = self.edit.take() {
+            let began = self.edit_glide_begin(&edit.message.unique_id);
             self.remeasure(&edit.message.unique_id);
+            self.edit_glide_end(began);
             cx.notify();
         }
     }
@@ -3368,7 +3394,9 @@ impl TimelineView {
         let Some(edit) = self.edit.take() else {
             return;
         };
+        let began = self.edit_glide_begin(&edit.message.unique_id);
         self.remeasure(&edit.message.unique_id);
+        self.edit_glide_end(began);
         cx.notify();
         let text = edit.input.read(cx).value().trim().to_owned();
         if text.is_empty() {

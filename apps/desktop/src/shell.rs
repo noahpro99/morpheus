@@ -156,6 +156,8 @@ pub struct Shell {
     pub typing: Option<(OwnedRoomId, Entity<crate::typing::TypingView>)>,
     /// The room just left, fading out under the new one (see `chat::LeavingRoom`).
     pub leaving_room: Option<crate::chat::LeavingRoom>,
+    /// The rooms last drawn as rows of the room list, so a row that goes can be drawn once more as it fades out.
+    pub row_cache: std::cell::RefCell<std::collections::HashMap<String, RoomSummary>>,
     /// The sidebar's room list scrolling.
     pub room_scroll: ScrollHandle,
     /// The shortcuts dialog's list.
@@ -649,6 +651,7 @@ impl Shell {
             composer: None,
             typing: None,
             leaving_room: None,
+            row_cache: Default::default(),
             room_scroll: ScrollHandle::new(),
             help_scroll: ScrollHandle::new(),
             settings: None,
@@ -1707,10 +1710,18 @@ impl Shell {
         if room == next {
             return;
         }
+        let Some(summary) = self.rooms.iter().find(|r| &r.id == room).cloned() else {
+            return;
+        };
+        let members = self
+            .members
+            .as_ref()
+            .filter(|(r, _)| r == room && self.members_shown())
+            .map(|(_, m)| m.clone());
         static NUMBER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         self.leaving_room = Some(crate::chat::LeavingRoom {
             number: NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            room: room.clone(),
+            summary,
             since: std::time::Instant::now(),
             timeline: timeline.clone(),
             composer: self
@@ -1723,6 +1734,7 @@ impl Shell {
                 .as_ref()
                 .filter(|(r, _)| r == room)
                 .map(|(_, t)| t.clone()),
+            members,
         });
         // A frame once it is over, so the picture is taken down.
         cx.spawn(async move |this, cx| {
