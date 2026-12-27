@@ -170,6 +170,7 @@ final class MorpheusTestBridge {
     private func beginSampling(only: Set<String>?, everything: Bool = false) {
         self.only = only
         self.everything = everything
+        if everything { Self.enableAccessibilityTree() }
         frames = []
         ticker.onTick = { MainActor.assumeIsolated { MorpheusTestBridge.shared.sample() } }
         let made = CADisplayLink(target: ticker, selector: #selector(FrameTicker.tick))
@@ -195,6 +196,14 @@ final class MorpheusTestBridge {
         for text in Self.notes { withNotes.append(["note", text, "", 0, 0, 0, 0] as [Any]) }
         Self.notes = []
         frames.append(withNotes)
+    }
+
+    /// SwiftUI builds its accessibility elements (and so the identifiers the walk below reads) only while an assistive client is attached, as XCUITest
+    /// is: the same switch the automation framework flips, found at run time (a private C function of libAccessibility, simulator and debug builds only).
+    private static func enableAccessibilityTree() {
+        typealias SetFlag = @convention(c) (Bool) -> Void
+        guard let lib = dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW), let symbol = dlsym(lib, "_AXSSetAutomationEnabled") else { return }
+        unsafeBitCast(symbol, to: SetFlag.self)(true)
     }
 
     /// Every view and accessibility element with an identifier, as one frame's nodes: [identifier, label, "", x, y, width, height] in screen points.
