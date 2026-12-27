@@ -1085,8 +1085,20 @@ impl TimelineView {
         // place by row number, which older rows (or a replaced run of rows)
         // arriving above or around it would otherwise move.
         self.anchor_fix = None;
+        // A glide to the newest end in progress keeps its own place; only a change at or above its top row ends it.
+        if self
+            .settle
+            .as_ref()
+            .is_some_and(|s| edits.iter().any(|&(start, _, _)| start <= s.expected.item_ix))
+        {
+            self.settle = None;
+            for key in std::mem::take(&mut self.settle_enter) {
+                crate::motion::enter(&key);
+            }
+        }
         let top = self.list.logical_scroll_top();
-        let anchor = (top.item_ix < self.rows.len())
+        let anchor = (top.item_ix < self.rows.len() && self.settle.is_none())
+
             .then(|| anchor_row(&self.rows, top.item_ix, &rows))
             .flatten();
         // How far below the top of the view the row stood, to put it back there.
