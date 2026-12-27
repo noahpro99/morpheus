@@ -1183,12 +1183,12 @@ impl TimelineView {
                     && !self.rows.iter().any(|r| matches!(r, Row::Message { row: old, .. } if old.message.unique_id == row.message.unique_id))
                 {
                     let key = format!("msg-{}", row.message.unique_id);
+                    crate::motion::enter(&key);
                     if scroll_hold {
-                        // Below the held view until it glides there: it comes in as it comes into view.
+                        // It may be below the held view: it comes in again as the view glides to it.
                         self.settle_enter.push(key);
-                    } else {
-                        crate::motion::enter(&key);
                     }
+
                 }
             }
         }
