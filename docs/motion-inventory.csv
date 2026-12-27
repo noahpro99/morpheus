@@ -1358,7 +1358,7 @@ desktop,apps/desktop/src/call_ui.rs:2575,header_call_button,style-state,".child(
 desktop,apps/desktop/src/call_ui.rs:2914,impl VideoFrame.render,switch,self.pictures.to_paint(),,not-ui,ev:media-arrival,"canvas painting the live video stream's pixels, not a view change; the card's skeleton-to-picture swap is the video_card waiting row"
 desktop,apps/desktop/src/call_ui.rs:3261,signal_icon,list,for i in 0..3usize,,instant-on-purpose,ev:call.state,always exactly three bars; which bars are lit is the style-state row below
 desktop,apps/desktop/src/call_ui.rs:3268,signal_icon,style-state,bg(if on { rgb(lit) } else { rgba(theme::bg_hover()) }),,todo,ev:call.state,"signal bar colour flips with quality, no id"
-desktop,apps/desktop/src/chat.rs:23,render,switch,shell.current().filter(|_| friends.is_none()),,todo,do:select-room;do:open-page;do:navigate-back,"welcome, friends, invite and lock pages swap in with no easing"
+desktop,apps/desktop/src/chat.rs:23,render,switch,shell.current().filter(|_| friends.is_none()),,animated,do:select-room;do:open-page;do:navigate-back,room to room crossfades (the old content fades out under the new); the friends page, welcome, invite and lock cards swap at once
 desktop,apps/desktop/src/chat.rs:31,render,cond-insert,"shell.members_shown() && let Some((id, members)) = &shell.welcome_members && id == &space.id",,todo,do:expand-collapse,welcome member pane pops in beside the page
 desktop,apps/desktop/src/chat.rs:67,render,switch,&shell.preview,,instant-on-purpose,do:select-room,inner match on shell.preview inside a guard that already proved it Some; the None arm is unreachable
 desktop,apps/desktop/src/chat.rs:80,render,cond-insert,"let Some((id, timeline)) = &shell.timeline && id == &room.id",,instant-on-purpose,do:open-page,"shell.timeline is set in the same select_room call as the selected room (shell.rs:1498), so it is present on the room's first frame"
@@ -1384,13 +1384,18 @@ desktop,apps/desktop/src/chat.rs:433,render,cond-insert,"let Some((id, timeline)
 desktop,apps/desktop/src/chat.rs:438,render,cond-insert,"let Some((id, composer)) = &shell.composer && id == &room.id",,animated,do:select-room,room content eased in by motion::appear
 desktop,apps/desktop/src/chat.rs:442,render,cond-insert,"let Some((typing_room, typing)) = &shell.typing && typing_room == &room.id",,animated,ev:typing,typing line uses motion::fade_in in a reserved slot
 desktop,apps/desktop/src/chat.rs:446,render,cond-insert,"else of let Some((typing_room, typing)) = &shell.typing && typing_room == &room.id",,instant-on-purpose,ev:typing,reserved empty typing line (fixed 8px): swapping it for the typing indicator is the typing row's change
-desktop,apps/desktop/src/chat.rs:453,render,animation-api,motion::appear,,animated,,uses the animation API
-desktop,apps/desktop/src/chat.rs:461,render,cond-insert,"let Some((id, search)) = &shell.search && id == &room.id",,todo,do:search,search results column pops in beside the timeline
-desktop,apps/desktop/src/chat.rs:465,render,cond-insert,"shell.members_shown() && let Some((id, members)) = &shell.members && id == &room.id",,todo,do:expand-collapse,member list pops in beside the timeline
-desktop,apps/desktop/src/chat.rs:473,render,cond-insert,let Some(side) = side,,todo,do:expand-collapse,side column pops in beside the timeline
-desktop,apps/desktop/src/chat.rs:581,members_toggle,style-state,disabled,,animated,do:hover,opacity change on a button with an id (vendored GPUI ease)
-desktop,apps/desktop/src/chat.rs:582,members_toggle,style-state,!disabled,,not-ui,,only sets the cursor
-desktop,apps/desktop/src/chat.rs:610,side_pane,style-state,w(px(if searching { theme::SEARCH_W } else { theme::MEMBERS_W })),,todo,do:search,side column width jumps between results and members
+desktop,apps/desktop/src/chat.rs:460,render,animation-api,motion::appear,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:466,render,cond-insert,let Some(ghost) = ghost,,animated,,the old room content fades out under the new (chat::LeavingRoom, a kept ghost the bridge cannot see)
+desktop,apps/desktop/src/chat.rs:472,render,cond-insert,"let Some((id, search)) = &shell.search && id == &room.id",,todo,do:search,search results column pops in beside the timeline
+desktop,apps/desktop/src/chat.rs:476,render,cond-insert,"shell.members_shown() && let Some((id, members)) = &shell.members && id == &room.id",,todo,do:expand-collapse,member list pops in beside the timeline
+desktop,apps/desktop/src/chat.rs:484,render,cond-insert,let Some(side) = side,,todo,do:expand-collapse,side column pops in beside the timeline
+desktop,apps/desktop/src/chat.rs:592,members_toggle,style-state,disabled,,animated,do:hover,opacity change on a button with an id (vendored GPUI ease)
+desktop,apps/desktop/src/chat.rs:593,members_toggle,style-state,!disabled,,not-ui,,only sets the cursor
+desktop,apps/desktop/src/chat.rs:621,side_pane,style-state,w(px(if searching { theme::SEARCH_W } else { theme::MEMBERS_W })),,todo,do:search,side column width jumps between results and members
+desktop,apps/desktop/src/chat.rs:662,impl LeavingRoom.active,animation-api,motion::ENTER,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:675,impl LeavingRoom.element,switch,&self.typing,,animated,,part of the kept picture of the room just left; it fades out with the rest
+desktop,apps/desktop/src/chat.rs:679,impl LeavingRoom.element,cond-insert,let Some(composer) = &self.composer,,animated,,part of the kept picture of the room just left; it fades out with the rest
+desktop,apps/desktop/src/chat.rs:682,impl LeavingRoom.element,animation-api,motion::appear,,animated,,uses the animation API
 desktop,apps/desktop/src/chrome.rs:267,window_controls,cond-insert,!layout.app_buttons,,instant-on-purpose,ev:resize,layout.app_buttons is a per-OS constant (macOS has system buttons)
 desktop,apps/desktop/src/chrome.rs:317,window_controls,style-state,!edge,,instant-on-purpose,ev:resize,"`edge` is always true here: window_controls returns early unless app_buttons, and caption_buttons() is app_buttons.then_some(...)"
 desktop,apps/desktop/src/chrome.rs:425,resize_edges,cond-insert,!Layout::current(window).app_resize_edges || window.is_maximized() || window.is_fullscreen(),,not-ui,,invisible resize strips; nothing visible changes
@@ -1505,6 +1510,11 @@ desktop,apps/desktop/src/emoji_picker.rs:469,impl EmojiPicker.render,list,.child
 desktop,apps/desktop/src/emoji_picker.rs:470,impl EmojiPicker.render,animation-api,motion::rise_in,,animated,,uses the animation API
 desktop,apps/desktop/src/emoji_picker.rs:489,impl EmojiPicker.render,overlay,anchored(,,animated,do:emoji-picker,panel wrapped in motion::rise_in emoji-picker-in
 desktop,apps/desktop/src/emoji_picker.rs:495,impl EmojiPicker.render,overlay,deferred(layer,,animated,do:emoji-picker,panel wrapped in motion::rise_in emoji-picker-in
+desktop,apps/desktop/src/flip.rs:40,drawn,animation-api,motion::SPATIAL.as_secs_f32,,animated,,uses the animation API
+desktop,apps/desktop/src/flip.rs:45,drawn,animation-api,motion::emphasized,,animated,,uses the animation API
+desktop,apps/desktop/src/flip.rs:112,impl Flip.prepaint,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/flip.rs:175,impl Flip.step,animation-api,motion::ENTER.as_secs_f32,,animated,,uses the animation API
+desktop,apps/desktop/src/flip.rs:180,impl Flip.step,animation-api,motion::ease_out,,animated,,uses the animation API
 desktop,apps/desktop/src/friend_picker.rs:239,impl FriendPicker.row_el,style-state,clickable,,animated,do:hover,hover bg on element with .id friend-pick-KEY
 desktop,apps/desktop/src/friend_picker.rs:272,impl FriendPicker.row_el,style-state,"text_color(if tag == ""sent"" { rgb(theme::ok()) } else if tag == ""failed"" { rgb(theme::danger()) } else { rgb(t...",,todo,ev:error,"state label colour (sent or failed) snaps, no .id on the label"
 desktop,apps/desktop/src/friend_picker.rs:272,impl FriendPicker.row_el,style-state,".text_color(if tag == ""sent"" {",,todo,ev:error,"state label colour (sent or failed) snaps, no .id on the label"
@@ -1521,8 +1531,8 @@ desktop,apps/desktop/src/input.rs:1045,impl TextInput.spell_menu_el,style-state,
 desktop,apps/desktop/src/input.rs:1045,impl TextInput.spell_menu_el,style-state,.text_color(rgb(if live {,,instant-on-purpose,do:context-menu,spell menu rows are built from the snapshot taken when it opens (word and suggestions never change while open)
 desktop,apps/desktop/src/input.rs:1079,impl TextInput.spell_menu_el,cond-insert,"let Some((_, suggestions)) = &menu.word",,instant-on-purpose,do:context-menu,suggestions come from the snapshot taken when the menu opens
 desktop,apps/desktop/src/input.rs:1151,impl TextInput.spell_menu_el,list,.children(rows),,instant-on-purpose,do:context-menu,rows come from the snapshot taken when the menu opens
-desktop,apps/desktop/src/input.rs:1169,impl TextInput.spell_menu_el,overlay,"deferred(gpui::anchored() .position(point(px(0.0), px(0.0))) .anchor(gpui::Corner::TopLeft) .child(backdrop.w(...",,todo,do:context-menu,spell menu pops in with no easing (no motion helper)
-desktop,apps/desktop/src/input.rs:1170,impl TextInput.spell_menu_el,overlay,anchored(,,todo,do:context-menu,spell menu pops in with no easing (no motion helper)
+desktop,apps/desktop/src/input.rs:1169,impl TextInput.spell_menu_el,overlay,"deferred(gpui::anchored() .position(point(px(0.0), px(0.0))) .anchor(gpui::Corner::TopLeft) .child(backdrop.w(...",,animated,do:context-menu,the spell menu rises and fades in (motion::rise_in); closing is at once
+desktop,apps/desktop/src/input.rs:1170,impl TextInput.spell_menu_el,overlay,anchored(,,animated,do:context-menu,the spell menu rises and fades in (motion::rise_in); closing is at once
 desktop,apps/desktop/src/input.rs:1500,impl TextInput.render,list,.children(placeholder.map(|text| { let ph = div() .absolute() .top_0() .left_0() .right_0() .overflow_hidden()...,,todo,do:type-in-composer,placeholder disappears when the first character is typed and returns when the input is cleared
 desktop,apps/desktop/src/input.rs:1509,impl TextInput.render,cond-insert,let Some(icon) = &self.placeholder_icon,,todo,do:type-in-composer,placeholder text/icon is rewritten when the room icon loads (set_placeholder_with_icon)
 desktop,apps/desktop/src/input.rs:1513,impl TextInput.render,cond-insert,!icon.prefix.is_empty(),,todo,do:type-in-composer,placeholder text/icon is rewritten when the room icon loads (set_placeholder_with_icon)
@@ -1563,7 +1573,7 @@ desktop,apps/desktop/src/lightbox.rs:256,impl Lightbox.nav_button,style-state,de
 desktop,apps/desktop/src/lightbox.rs:257,impl Lightbox.nav_button,style-state,delta > 0,,instant-on-purpose,do:open-media,delta is a literal per nav button (previous or next)
 desktop,apps/desktop/src/lightbox.rs:280,impl Lightbox.dismiss,animation-api,motion::leave_app,,animated,,uses the animation API
 desktop,apps/desktop/src/lightbox.rs:332,impl Lightbox.menu_el,cond-insert,Option<AnyElement>,,todo,do:context-menu,lightbox menu pops in with no easing
-desktop,apps/desktop/src/lightbox.rs:394,impl Lightbox.menu_el,overlay,anchored(,,todo,do:context-menu,lightbox menu pops in with no easing
+desktop,apps/desktop/src/lightbox.rs:394,impl Lightbox.menu_el,overlay,anchored(,,animated,do:context-menu,the lightbox menu rises and fades in (motion::rise_in); closing is at once
 desktop,apps/desktop/src/lightbox.rs:408,impl Lightbox.render,cond-insert,else of std::mem::take(&mut self.take_focus),,not-ui,,"focus handling branch, no visible change"
 desktop,apps/desktop/src/lightbox.rs:429,impl Lightbox.render,switch,self.full.get(image.media.key()),,todo,ev:media-arrival,skeleton is replaced by the full picture when it finishes loading
 desktop,apps/desktop/src/lightbox.rs:436,impl Lightbox.render,style-state,zoom > 1.001,,not-ui,do:resize,"cursor shape only, nothing drawn"
@@ -1604,10 +1614,10 @@ desktop,apps/desktop/src/login.rs:875,impl Login.render,cond-insert,shown.passwo
 desktop,apps/desktop/src/login.rs:894,impl Login.render,cond-insert,let Some(account) = self.stored.clone(),,todo,do:sign-in,"`stored` is loaded asynchronously (login.rs load_stored), so the Back-to-account button appears after the first draw"
 desktop,apps/desktop/src/login.rs:904,impl Login.render,cond-insert,probing,,todo,do:sign-in,probing indicator pops in while the server is checked
 desktop,apps/desktop/src/login.rs:913,impl Login.render,cond-insert,!probing && !flows.password && !flows.sso && !server.trim().is_empty(),,todo,do:sign-in,no-sign-in-method notice pops in after probing
-desktop,apps/desktop/src/main.rs:473,impl Root.render,switch,&self.screen,,todo,do:sign-in,"splash, login and rooms screens swap with no easing"
-desktop,apps/desktop/src/main.rs:482,impl Root.render,cond-insert,else of !rooms.read(cx).ready,,todo,ev:sync-state,splash swaps to rooms with no easing when ready
-desktop,apps/desktop/src/main.rs:860,run_window,animation-api,motion::bind,,animated,,uses the animation API
-desktop,apps/desktop/src/main.rs:955,main,animation-api,motion::init,,animated,,uses the animation API
+desktop,apps/desktop/src/main.rs:474,impl Root.render,switch,&self.screen,,todo,do:sign-in,"splash, login and rooms screens swap with no easing"
+desktop,apps/desktop/src/main.rs:483,impl Root.render,cond-insert,else of !rooms.read(cx).ready,,todo,ev:sync-state,splash swaps to rooms with no easing when ready
+desktop,apps/desktop/src/main.rs:861,run_window,animation-api,motion::bind,,animated,,uses the animation API
+desktop,apps/desktop/src/main.rs:956,main,animation-api,motion::init,,animated,,uses the animation API
 desktop,apps/desktop/src/media.rs:171,fetch_picture,switch,person,,not-ui,,"picks which core call fetches a picture, no UI"
 desktop,apps/desktop/src/media.rs:372,fetched,cond-insert,avatar,,not-ui,,"picture fetch helper, nothing drawn"
 desktop,apps/desktop/src/media.rs:528,avatar,switch,picture,,todo,ev:media-arrival,picture arrives after the avatar is drawn and replaces the initials
@@ -1792,8 +1802,9 @@ desktop,apps/desktop/src/mini_call.rs:254,render,list,.children(last.frame),,ani
 desktop,apps/desktop/src/mini_call.rs:264,render_live,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
 desktop,apps/desktop/src/mini_call.rs:391,render_live,style-state,inner_left,,todo,,resize grip moves to the other corner when the mini tile is dragged to the other side
 desktop,apps/desktop/src/mini_call.rs:392,render_live,style-state,!inner_left,,todo,,resize grip moves to the other corner when the mini tile is dragged to the other side
-desktop,apps/desktop/src/mini_call.rs:462,render_live,cond-insert,let Some(frame) = frame,,todo,,first video frame appears in the tile when it arrives
-desktop,apps/desktop/src/mini_call.rs:467,render_live,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/mini_call.rs:463,render_live,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/mini_call.rs:464,render_live,cond-insert,let Some(frame) = frame,,animated,,the first video frame fades in over the tile (motion::arrives_late)
+desktop,apps/desktop/src/mini_call.rs:477,render_live,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/mod_view.rs:134,impl ModView.small_button,style-state,busy,,animated,do:press,opacity change on an element with an id
 desktop,apps/desktop/src/mod_view.rs:135,impl ModView.small_button,style-state,danger,,not-ui,,button look fixed per button class
 desktop,apps/desktop/src/mod_view.rs:139,impl ModView.small_button,style-state,!danger,,not-ui,,button look fixed per button class
@@ -1830,8 +1841,8 @@ desktop,apps/desktop/src/noise.rs:346,controls,style-state,.text_color(rgb(theme
 desktop,apps/desktop/src/noise.rs:403,controls,list,.children(modes),,not-ui,,constant set of modes
 desktop,apps/desktop/src/noise.rs:421,render,cond-insert,Option<AnyElement>,noise-card,not-ui,,"return type, not a branch"
 desktop,apps/desktop/src/noise.rs:445,render,list,".children(controls( cx, |this: &mut Shell, mode, cx| this.choose_noise(mode, cx), |this: &mut Shell, on, cx| t...",,instant-on-purpose,do:open-menu,noise card control set is fixed (constant buttons); the card's own entrance is the overlay row
-desktop,apps/desktop/src/noise.rs:489,render,overlay,anchored(,,todo,do:open-menu,noise card pops open with no entrance motion
-desktop,apps/desktop/src/noise.rs:496,render,overlay,deferred(backdrop,,todo,do:open-menu,noise card backdrop and card pop open with no entrance motion
+desktop,apps/desktop/src/noise.rs:489,render,overlay,anchored(,,animated,do:open-menu,the card rises and fades in (motion::rise_in); closing is at once
+desktop,apps/desktop/src/noise.rs:496,render,overlay,deferred(backdrop,,animated,do:open-menu,the card rises and fades in (motion::rise_in); the backdrop is clear
 desktop,apps/desktop/src/noise.rs:763,advanced,list,.children(rows),,todo,do:expand-collapse,Advanced section's rows appear when the noise-advanced-toggle opens it (and the caret glyph swaps); scanner misses the early return `if !open`
 desktop,apps/desktop/src/noise.rs:823,sensitivity,style-state,!auto,,not-ui,,only sets the cursor
 desktop,apps/desktop/src/noise.rs:859,sensitivity,style-state,bg(if open { rgb(theme::green()) } else { rgb(theme::text_faint()) }),,todo,ev:call.speaking,meter dot colour flips between green and faint as the gate opens and closes with the live mic level
@@ -1892,7 +1903,7 @@ desktop,apps/desktop/src/profile.rs:1516,impl ProfileCard.render_full,cond-inser
 desktop,apps/desktop/src/profile.rs:1525,impl ProfileCard.render_full,list,for server in servers,,todo,ev:profile-change,mutual server rows pop in when the profile loads
 desktop,apps/desktop/src/profile.rs:1591,impl ProfileCard.render_full,style-state,some tint,,todo,ev:media-arrival,banner colour pops from the gradient to the picture tint
 desktop,apps/desktop/src/profile.rs:1592,impl ProfileCard.render_full,style-state,tint.is_none(),,todo,ev:media-arrival,banner colour pops from the gradient to the picture tint
-desktop,apps/desktop/src/profile.rs:1639,impl ProfileCard.render_full,overlay,deferred(layer,,todo,do:open-profile,full profile modal and dim layer pop in with no entrance motion
+desktop,apps/desktop/src/profile.rs:1639,impl ProfileCard.render_full,overlay,deferred(layer,,animated,do:open-profile,the dim and card fade in (motion::fade_in); closing is at once
 desktop,apps/desktop/src/rail.rs:170,impl Badge.build,style-state,folder,,animated,do:select-room;do:hover,badge bg set on element with .id (GPUI eases colour)
 desktop,apps/desktop/src/rail.rs:171,impl Badge.build,style-state,!folder,,animated,do:select-room;do:hover,badge bg set on element with .id (GPUI eases colour)
 desktop,apps/desktop/src/rail.rs:189,impl Badge.build,cond-insert,let Some(context) = self.context.clone(),,not-ui,,only wires a right-click handler and an invisible anchor probe
@@ -1975,65 +1986,65 @@ desktop,apps/desktop/src/room_list.rs:141,render,cond-insert,in_space,,todo,do:s
 desktop,apps/desktop/src/room_list.rs:155,render,style-state,*scope == Scope::Dms,,todo,do:select-room;do:switch-server,header padding changes instantly when the user switches scope
 desktop,apps/desktop/src/room_list.rs:156,render,cond-insert,*scope == Scope::Dms,,todo,do:select-room;do:switch-server,header swaps instantly (DMs title vs server name) when the user switches scope
 desktop,apps/desktop/src/room_list.rs:158,render,cond-insert,else of *scope == Scope::Dms,,todo,do:select-room;do:switch-server,header swaps instantly (server name vs DMs title) when the user switches scope
-desktop,apps/desktop/src/room_list.rs:176,render,cond-insert,found.dms.is_empty() && found.channels.is_empty() && found.categories.iter().all(|c| c.2.is_empty()),,todo,ev:roomlist.insert;ev:roomlist.remove,empty-list message pops in or out when rooms arrive
-desktop,apps/desktop/src/room_list.rs:201,render,cond-insert,!pending.is_empty(),,todo,ev:invites,Invites header pops in at top of the DM list
-desktop,apps/desktop/src/room_list.rs:203,render,list,for room in &pending,,todo,ev:invites;do:accept-invite,invite rows pop in and out
-desktop,apps/desktop/src/room_list.rs:208,render,cond-insert,*scope == Scope::Dms,,todo,do:select-room,Friends row appears or disappears instantly when the user switches scope
-desktop,apps/desktop/src/room_list.rs:211,render,cond-insert,!found.dms.is_empty(),,todo,ev:roomlist.insert;ev:roomlist.remove,DM section pops in or out
-desktop,apps/desktop/src/room_list.rs:212,render,cond-insert,grouped,,todo,ev:roomlist.insert;ev:roomlist.remove,section heading pops in with the DM rows
-desktop,apps/desktop/src/room_list.rs:215,render,list,for room in &found.dms,,todo,ev:roomlist.insert;ev:roomlist.remove;ev:roomlist.reorder;do:create-room;ev:roomlist.reset,"DM rows pop in, out and jump on reorder"
-desktop,apps/desktop/src/room_list.rs:221,render,cond-insert,*scope != Scope::Dms,,todo,do:select-room,Rooms heading appears or disappears instantly when the user switches scope
-desktop,apps/desktop/src/room_list.rs:224,render,cond-insert,!found.channels.is_empty(),,todo,ev:roomlist.insert;ev:roomlist.remove,channel rows pop in and out
-desktop,apps/desktop/src/room_list.rs:225,render,list,"for (i, room) in found.channels.iter().enumerate()",,todo,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder;do:create-room;ev:roomlist.reset,channel rows pop out and jump on reorder
-desktop,apps/desktop/src/room_list.rs:236,render,list,"for (id, name, members) in &found.categories",,todo,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder,category headers pop in and out or jump
-desktop,apps/desktop/src/room_list.rs:259,render,list,"for (i, room) in members.iter().enumerate()",,todo,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder,category member rows pop in and out or jump
-desktop,apps/desktop/src/room_list.rs:264,render,cond-insert,!found.unjoined.is_empty(),,todo,ev:sync-state,More channels section pops in when the hierarchy lands
-desktop,apps/desktop/src/room_list.rs:266,render,list,for room in &found.unjoined,,todo,ev:sync-state,unjoined rows pop in and out
-desktop,apps/desktop/src/room_list.rs:269,render,cond-insert,"shell.directory_loading && matches!(scope, Scope::Space(_))",,todo,ev:sync-state,skeleton rows are replaced by the real rows when the server's room directory loads
-desktop,apps/desktop/src/room_list.rs:274,render,cond-insert,placeholders > 0,,todo,ev:sync-state,skeleton rows are replaced by the real rows when the server's room directory loads
-desktop,apps/desktop/src/room_list.rs:296,render,style-state,theme::glass_percent().is_none(),,todo,ev:theme-change,sidebar fill switches between glass and opaque when the user changes the transparency setting
-desktop,apps/desktop/src/room_list.rs:299,render,cond-insert,theme::glass_percent().is_some(),,todo,ev:theme-change,sidebar glass layer appears or disappears when the user changes the transparency setting
-desktop,apps/desktop/src/room_list.rs:475,friends_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:475,friends_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:480,friends_row,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:481,friends_row,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
-desktop,apps/desktop/src/room_list.rs:495,friends_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,todo,do:select-room,icon colour flips on a child without an id
-desktop,apps/desktop/src/room_list.rs:495,friends_row,style-state,".child(icon(""users"", 22.0).text_color(rgb(if selected {",,todo,do:select-room,icon colour flips on a child without an id
-desktop,apps/desktop/src/room_list.rs:595,row,list,.children(call),,todo,ev:call.participants;ev:call.state,call participant strip pops in under the room row
-desktop,apps/desktop/src/room_list.rs:596,row,cond-insert,aside == Some(rail_drag::Zone::Before),,animated,do:drag-reorder,open_gap with_animation eases the gap the line sits in
-desktop,apps/desktop/src/room_list.rs:599,row,cond-insert,aside == Some(rail_drag::Zone::After),,animated,do:drag-reorder,open_gap with_animation eases the gap the line sits in
-desktop,apps/desktop/src/room_list.rs:649,row,animation-api,motion::arrived,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:651,row,style-state,fade < 1.0,,animated,ev:roomlist.insert,motion::arrived fades a joined room in
-desktop,apps/desktop/src/room_list.rs:660,open_gap,switch,at,,animated,do:drag-reorder,open_gap uses with_animation to ease the gap open
-desktop,apps/desktop/src/room_list.rs:662,open_gap,animation-api,with_animation,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:664,open_gap,animation-api,Animation::new,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:768,category_header,style-state,here(rail_drag::Zone::Onto),,animated,do:drag-reorder,drop bg on header element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:776,category_header,cond-insert,here(rail_drag::Zone::Before),,todo,do:drag-reorder,drop line pops in at the category header
-desktop,apps/desktop/src/room_list.rs:779,category_header,cond-insert,here(rail_drag::Zone::After),,todo,do:drag-reorder,drop line pops in at the category header
-desktop,apps/desktop/src/room_list.rs:890,room_button,style-state,gap(px(if room.is_dm { 12.0 } else { 8.0 })),,not-ui,,"spacing fixed by room kind (DM or not), not runtime state"
-desktop,apps/desktop/src/room_list.rs:892,room_button,style-state,py(px(if room.is_dm { 5.0 } else { 6.0 })),,not-ui,,"spacing fixed by room kind (DM or not), not runtime state"
-desktop,apps/desktop/src/room_list.rs:893,room_button,style-state,room.is_dm,,not-ui,,"min height fixed by room kind (DM or not), not runtime state"
-desktop,apps/desktop/src/room_list.rs:896,room_button,style-state,text_color(rgb(if lit { theme::text() } else { theme::text_muted() })),,animated,do:select-room;ev:roomlist.unread,room text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:896,room_button,style-state,.text_color(rgb(if lit {,,animated,do:select-room;ev:roomlist.unread,room text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:901,room_button,style-state,unread,,todo,ev:roomlist.unread,room name font weight flips bold/regular when the room gains or loses unread messages
-desktop,apps/desktop/src/room_list.rs:902,room_button,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:903,room_button,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
-desktop,apps/desktop/src/room_list.rs:959,room_button,cond-insert,room.is_dm,,not-ui,,avatar vs channel glyph fixed by room kind
-desktop,apps/desktop/src/room_list.rs:961,room_button,cond-insert,crate::view_model::scopes::room_has_icon(room),,todo,ev:profile-change,room icon vs glyph swaps when the room's avatar is set or removed (ev:profile-change)
-desktop,apps/desktop/src/room_list.rs:975,room_button,cond-insert,else of crate::view_model::scopes::room_has_icon(room),,todo,ev:profile-change,glyph is replaced by the avatar when the room's avatar is set
-desktop,apps/desktop/src/room_list.rs:1025,room_button,switch,"(timer, chat_button)",,todo,do:hover;ev:call.state,chat button replaces timer on hover and timer appears with call
-desktop,apps/desktop/src/room_list.rs:1067,room_button,cond-insert,pinned,,todo,do:pin,pin icon pops onto the row
-desktop,apps/desktop/src/room_list.rs:1070,room_button,cond-insert,locked,,todo,do:context-menu,lock icon pops onto the row
-desktop,apps/desktop/src/room_list.rs:1077,room_button,cond-insert,unread || room.highlight_count > 0,,todo,ev:roomlist.unread,lock unread dot pops in
-desktop,apps/desktop/src/room_list.rs:1087,room_button,cond-insert,room.highlight_count > 0,,todo,ev:roomlist.unread,highlight count badge pops onto the row
-desktop,apps/desktop/src/room_list.rs:1122,unjoined_skeletons,list,"for (i, width) in (0..count).map(|i| (i, 92.0 + ((i * 31) % 48) as f32))",,todo,ev:sync-state,skeleton rows are replaced by the real unjoined rows when the hierarchy loads
-desktop,apps/desktop/src/room_list.rs:1178,unjoined_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:1178,unjoined_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:1183,unjoined_row,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:1184,unjoined_row,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
-desktop,apps/desktop/src/room_list.rs:1261,impl DragGhost.render,list,.children(glyph),,not-ui,,drag ghost shows a fixed glyph built at drag start
-desktop,apps/desktop/src/room_list.rs:1599,channel_glyph_live,cond-insert,voice,,not-ui,,"glyph fixed by channel kind, not runtime state"
-desktop,apps/desktop/src/room_list.rs:1625,channel_glyph_live,cond-insert,else of voice,,not-ui,,"glyph fixed by channel kind, not runtime state"
+desktop,apps/desktop/src/room_list.rs:178,render,cond-insert,found.dms.is_empty() && found.channels.is_empty() && found.categories.iter().all(|c| c.2.is_empty()),,todo,ev:roomlist.insert;ev:roomlist.remove,empty-list message pops in or out when rooms arrive
+desktop,apps/desktop/src/room_list.rs:203,render,cond-insert,!pending.is_empty(),,todo,ev:invites,Invites header pops in at top of the DM list
+desktop,apps/desktop/src/room_list.rs:205,render,list,for room in &pending,,animated,ev:invites;do:accept-invite,invite rows glide and fade in (flip::Flip); one that goes is removed at once
+desktop,apps/desktop/src/room_list.rs:210,render,cond-insert,*scope == Scope::Dms,,todo,do:select-room,Friends row appears or disappears instantly when the user switches scope
+desktop,apps/desktop/src/room_list.rs:213,render,cond-insert,!found.dms.is_empty(),,todo,ev:roomlist.insert;ev:roomlist.remove,DM section pops in or out
+desktop,apps/desktop/src/room_list.rs:214,render,cond-insert,grouped,,todo,ev:roomlist.insert;ev:roomlist.remove,section heading pops in with the DM rows
+desktop,apps/desktop/src/room_list.rs:217,render,list,for room in &found.dms,,animated,ev:roomlist.insert;ev:roomlist.remove;ev:roomlist.reorder;do:create-room;ev:roomlist.reset,rows glide to their new place and a new row fades in (flip::Flip); a row that goes is removed at once
+desktop,apps/desktop/src/room_list.rs:223,render,cond-insert,*scope != Scope::Dms,,todo,do:select-room,Rooms heading appears or disappears instantly when the user switches scope
+desktop,apps/desktop/src/room_list.rs:226,render,cond-insert,!found.channels.is_empty(),,todo,ev:roomlist.insert;ev:roomlist.remove,channel rows pop in and out
+desktop,apps/desktop/src/room_list.rs:227,render,list,"for (i, room) in found.channels.iter().enumerate()",,animated,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder;do:create-room;ev:roomlist.reset,rows glide to their new place and a new row fades in (flip::Flip); a row that goes is removed at once
+desktop,apps/desktop/src/room_list.rs:238,render,list,"for (id, name, members) in &found.categories",,todo,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder,category headers pop in and out or jump
+desktop,apps/desktop/src/room_list.rs:261,render,list,"for (i, room) in members.iter().enumerate()",,animated,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder,rows glide to their new place and a new row fades in (flip::Flip); a row that goes is removed at once
+desktop,apps/desktop/src/room_list.rs:266,render,cond-insert,!found.unjoined.is_empty(),,todo,ev:sync-state,More channels section pops in when the hierarchy lands
+desktop,apps/desktop/src/room_list.rs:268,render,list,for room in &found.unjoined,,animated,ev:sync-state,rows of More channels glide and fade in (flip::Flip); one that goes is removed at once
+desktop,apps/desktop/src/room_list.rs:271,render,cond-insert,"shell.directory_loading && matches!(scope, Scope::Space(_))",,todo,ev:sync-state,skeleton rows are replaced by the real rows when the server's room directory loads
+desktop,apps/desktop/src/room_list.rs:276,render,cond-insert,placeholders > 0,,todo,ev:sync-state,skeleton rows are replaced by the real rows when the server's room directory loads
+desktop,apps/desktop/src/room_list.rs:299,render,style-state,theme::glass_percent().is_none(),,todo,ev:theme-change,sidebar fill switches between glass and opaque when the user changes the transparency setting
+desktop,apps/desktop/src/room_list.rs:302,render,cond-insert,theme::glass_percent().is_some(),,todo,ev:theme-change,sidebar glass layer appears or disappears when the user changes the transparency setting
+desktop,apps/desktop/src/room_list.rs:478,friends_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:478,friends_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:483,friends_row,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:484,friends_row,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
+desktop,apps/desktop/src/room_list.rs:498,friends_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,todo,do:select-room,icon colour flips on a child without an id
+desktop,apps/desktop/src/room_list.rs:498,friends_row,style-state,".child(icon(""users"", 22.0).text_color(rgb(if selected {",,todo,do:select-room,icon colour flips on a child without an id
+desktop,apps/desktop/src/room_list.rs:598,row,list,.children(call),,todo,ev:call.participants;ev:call.state,call participant strip pops in under the room row
+desktop,apps/desktop/src/room_list.rs:599,row,cond-insert,aside == Some(rail_drag::Zone::Before),,animated,do:drag-reorder,open_gap with_animation eases the gap the line sits in
+desktop,apps/desktop/src/room_list.rs:602,row,cond-insert,aside == Some(rail_drag::Zone::After),,animated,do:drag-reorder,open_gap with_animation eases the gap the line sits in
+desktop,apps/desktop/src/room_list.rs:652,row,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:654,row,style-state,fade < 1.0,,animated,ev:roomlist.insert,motion::arrived fades a joined room in
+desktop,apps/desktop/src/room_list.rs:663,open_gap,switch,at,,animated,do:drag-reorder,open_gap uses with_animation to ease the gap open
+desktop,apps/desktop/src/room_list.rs:665,open_gap,animation-api,with_animation,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:667,open_gap,animation-api,Animation::new,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:771,category_header,style-state,here(rail_drag::Zone::Onto),,animated,do:drag-reorder,drop bg on header element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:779,category_header,cond-insert,here(rail_drag::Zone::Before),,todo,do:drag-reorder,drop line pops in at the category header
+desktop,apps/desktop/src/room_list.rs:782,category_header,cond-insert,here(rail_drag::Zone::After),,todo,do:drag-reorder,drop line pops in at the category header
+desktop,apps/desktop/src/room_list.rs:893,room_button,style-state,gap(px(if room.is_dm { 12.0 } else { 8.0 })),,not-ui,,"spacing fixed by room kind (DM or not), not runtime state"
+desktop,apps/desktop/src/room_list.rs:895,room_button,style-state,py(px(if room.is_dm { 5.0 } else { 6.0 })),,not-ui,,"spacing fixed by room kind (DM or not), not runtime state"
+desktop,apps/desktop/src/room_list.rs:896,room_button,style-state,room.is_dm,,not-ui,,"min height fixed by room kind (DM or not), not runtime state"
+desktop,apps/desktop/src/room_list.rs:899,room_button,style-state,text_color(rgb(if lit { theme::text() } else { theme::text_muted() })),,animated,do:select-room;ev:roomlist.unread,room text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:899,room_button,style-state,.text_color(rgb(if lit {,,animated,do:select-room;ev:roomlist.unread,room text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:904,room_button,style-state,unread,,todo,ev:roomlist.unread,room name font weight flips bold/regular when the room gains or loses unread messages
+desktop,apps/desktop/src/room_list.rs:905,room_button,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:906,room_button,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
+desktop,apps/desktop/src/room_list.rs:962,room_button,cond-insert,room.is_dm,,not-ui,,avatar vs channel glyph fixed by room kind
+desktop,apps/desktop/src/room_list.rs:964,room_button,cond-insert,crate::view_model::scopes::room_has_icon(room),,todo,ev:profile-change,room icon vs glyph swaps when the room's avatar is set or removed (ev:profile-change)
+desktop,apps/desktop/src/room_list.rs:978,room_button,cond-insert,else of crate::view_model::scopes::room_has_icon(room),,todo,ev:profile-change,glyph is replaced by the avatar when the room's avatar is set
+desktop,apps/desktop/src/room_list.rs:1028,room_button,switch,"(timer, chat_button)",,todo,do:hover;ev:call.state,chat button replaces timer on hover and timer appears with call
+desktop,apps/desktop/src/room_list.rs:1070,room_button,cond-insert,pinned,,todo,do:pin,pin icon pops onto the row
+desktop,apps/desktop/src/room_list.rs:1073,room_button,cond-insert,locked,,todo,do:context-menu,lock icon pops onto the row
+desktop,apps/desktop/src/room_list.rs:1080,room_button,cond-insert,unread || room.highlight_count > 0,,todo,ev:roomlist.unread,lock unread dot pops in
+desktop,apps/desktop/src/room_list.rs:1090,room_button,cond-insert,room.highlight_count > 0,,todo,ev:roomlist.unread,highlight count badge pops onto the row
+desktop,apps/desktop/src/room_list.rs:1125,unjoined_skeletons,list,"for (i, width) in (0..count).map(|i| (i, 92.0 + ((i * 31) % 48) as f32))",,todo,ev:sync-state,skeleton rows are replaced by the real unjoined rows when the hierarchy loads
+desktop,apps/desktop/src/room_list.rs:1181,unjoined_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:1181,unjoined_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:1186,unjoined_row,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:1187,unjoined_row,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
+desktop,apps/desktop/src/room_list.rs:1264,impl DragGhost.render,list,.children(glyph),,not-ui,,drag ghost shows a fixed glyph built at drag start
+desktop,apps/desktop/src/room_list.rs:1602,channel_glyph_live,cond-insert,voice,,not-ui,,"glyph fixed by channel kind, not runtime state"
+desktop,apps/desktop/src/room_list.rs:1628,channel_glyph_live,cond-insert,else of voice,,not-ui,,"glyph fixed by channel kind, not runtime state"
 desktop,apps/desktop/src/room_preview.rs:145,impl RoomPreview.render,cond-insert,let Some(topic) = crate::view_model::links::preview_topic(&self.room),,instant-on-purpose,do:open-page,topic comes from the preview data fetched before the preview page opens (RoomPreview::new takes the resolved room)
 desktop,apps/desktop/src/room_preview.rs:153,impl RoomPreview.render,cond-insert,self.asked,,todo,do:press,Request sent note pops in above the buttons
 desktop,apps/desktop/src/room_preview.rs:162,impl RoomPreview.render,cond-insert,let Some(error) = &self.error,,todo,ev:error,error line pops in above the buttons
@@ -2060,10 +2071,10 @@ desktop,apps/desktop/src/screen_quality.rs:147,sound_switch,style-state,!on,,tod
 desktop,apps/desktop/src/screen_quality.rs:150,sound_switch,style-state,bg(rgb(theme::on(if on { theme::green() } else { theme::text_faint() }))),,todo,do:toggle-setting,knob colour flips on a div without an id
 desktop,apps/desktop/src/screen_quality.rs:161,sound_switch,style-state,bg(if on { rgb(theme::green()) } else { rgb(theme::text_faint()) }),,todo,do:toggle-setting,switch track colour flips on a div without an id
 desktop,apps/desktop/src/screen_quality.rs:196,sound_switch,cond-insert,let Some(why) = unavailable,,instant-on-purpose,do:open-menu,`unavailable` is a per-OS platform capability constant
-desktop,apps/desktop/src/screen_quality.rs:210,render,cond-insert,Option<AnyElement>,,todo,do:open-menu,quality popover pops open
+desktop,apps/desktop/src/screen_quality.rs:210,render,cond-insert,Option<AnyElement>,,animated,do:open-menu,the quality popover rises and fades in (motion::rise_in); closing is at once
 desktop,apps/desktop/src/screen_quality.rs:271,render,cond-insert,crate::screen_picker::provider().is_none(),,instant-on-purpose,do:open-menu,"screen_picker::provider() is a per-OS platform capability, constant for the process"
-desktop,apps/desktop/src/screen_quality.rs:320,render,overlay,anchored(,,todo,do:open-menu,anchored popover with no motion helper
-desktop,apps/desktop/src/screen_quality.rs:327,render,overlay,deferred(backdrop,,todo,do:open-menu,deferred backdrop and popover with no motion helper
+desktop,apps/desktop/src/screen_quality.rs:320,render,overlay,anchored(,,animated,do:open-menu,the popover rises and fades in (motion::rise_in)
+desktop,apps/desktop/src/screen_quality.rs:327,render,overlay,deferred(backdrop,,animated,do:open-menu,the popover rises and fades in; the backdrop is clear
 desktop,apps/desktop/src/search.rs:188,impl SearchPanel.render,cond-insert,!parsed.senders.is_empty(),,todo,do:search,from: chips row pops in
 desktop,apps/desktop/src/search.rs:190,impl SearchPanel.render,list,"for (ix, filter) in parsed.senders.iter().enumerate()",,todo,do:search,from: chips pop in and out as typed
 desktop,apps/desktop/src/search.rs:219,impl SearchPanel.render,cond-insert,search::from_prefix(&self.draft).is_some() && self.settled != self.draft && !self.suggestions.is_empty(),search-suggestions,todo,do:search,suggestion list pops in under the search box
@@ -2155,97 +2166,106 @@ desktop,apps/desktop/src/settings/toggle_row.rs:198,toggle_row_ext,style-state,h
 desktop,apps/desktop/src/settings/toggle_row.rs:199,toggle_row_ext,style-state,disabled,,not-ui,do:hover,cursor style only
 desktop,apps/desktop/src/settings/video.rs:58,impl SettingsView.video_section,cond-insert,"let Some((_, frame)) = &self.preview",,todo,do:press,camera preview frame pops in under the button
 desktop,apps/desktop/src/settings/video.rs:75,impl SettingsView.video_section,cond-insert,let Some(message) = &self.preview_message,,todo,do:press,camera error message pops in under the preview
-desktop,apps/desktop/src/settings.rs:722,impl SettingsView.open,animation-api,motion::cancel,,animated,,uses the animation API
-desktop,apps/desktop/src/settings.rs:770,impl SettingsView.close,animation-api,motion::reduced,,animated,,uses the animation API
-desktop,apps/desktop/src/settings.rs:774,impl SettingsView.close,animation-api,motion::leave_app,,animated,,uses the animation API
-desktop,apps/desktop/src/settings.rs:863,impl SettingsView.onboarding_panel,switch,step,,todo,do:press,onboarding step body swaps with no easing
-desktop,apps/desktop/src/settings.rs:877,impl SettingsView.onboarding_panel,list,for dot in Step::ALL,,not-ui,do:press,"fixed set of step dots, always all present"
-desktop,apps/desktop/src/settings.rs:886,impl SettingsView.onboarding_panel,style-state,size(px(if here { 10.0 } else { 8.0 })),,todo,do:press,dot size jumps 8 to 10 when the step changes
-desktop,apps/desktop/src/settings.rs:886,impl SettingsView.onboarding_panel,style-state,.size(px(if here { 10.0 } else { 8.0 })),,todo,do:press,dot size jumps 8 to 10 when the step changes
-desktop,apps/desktop/src/settings.rs:888,impl SettingsView.onboarding_panel,style-state,bg(rgb(if here { theme::accent_solid() } else { theme::bg_elevated() })),,todo,do:press,dot colour has no id and is not eased
-desktop,apps/desktop/src/settings.rs:933,impl SettingsView.onboarding_panel,cond-insert,at > 0,,todo,do:press,Back button pops in from step 2 and resizes Next
-desktop,apps/desktop/src/settings.rs:979,impl SettingsView.onboarding_panel,list,.children(dots),,not-ui,do:press,container for the fixed dots list
-desktop,apps/desktop/src/settings.rs:1497,section_classed_with_tip,cond-insert,let Some(tip_text) = tip,,instant-on-purpose,do:open-page,tip is a literal per section call site
-desktop,apps/desktop/src/settings.rs:1522,section_classed_with_tip,style-state,highlighted,,todo,do:search,search-hit highlight bg on a section with no id jumps
-desktop,apps/desktop/src/settings.rs:1524,section_classed_with_tip,list,.children(children),,not-ui,do:open-page,passes through section content; changes counted at their own sites
-desktop,apps/desktop/src/settings.rs:1525,section_classed_with_tip,style-state,measured,,not-ui,do:open-page,"prepaint measuring callback, nothing drawn"
-desktop,apps/desktop/src/settings.rs:1610,impl SettingsView.flow_panel,cond-insert,let Some(code) = &panel.qr,,todo,ev:verification,QR code pops in
-desktop,apps/desktop/src/settings.rs:1613,impl SettingsView.flow_panel,cond-insert,!panel.emojis.is_empty(),,todo,ev:verification,emoji grid pops in
-desktop,apps/desktop/src/settings.rs:1619,impl SettingsView.flow_panel,list,".children(panel .emojis .iter() .enumerate() .map(|(index, (symbol, name))| { div() .w(relative(0.25)) .flex()...",,todo,ev:verification,emoji cells appear with the grid
-desktop,apps/desktop/src/settings.rs:1654,impl SettingsView.flow_panel,cond-insert,!panel.buttons.is_empty(),,todo,ev:verification,flow buttons pop in
-desktop,apps/desktop/src/settings.rs:1655,impl SettingsView.flow_panel,list,".children(panel.buttons.iter().map( |b| { let action = b.action; button(format!(""flow-{}"", b.label), b.label, ...",,todo,ev:verification,flow buttons appear with the row
-desktop,apps/desktop/src/settings.rs:1672,impl SettingsView.security_page,switch,&self.status,,todo,ev:verification,Checking placeholder swaps for the status list with no easing
-desktop,apps/desktop/src/settings.rs:1682,impl SettingsView.security_page,list,".children(status_lines(status).into_iter().map(|line| { let color = match line.class { ""ok"" => theme::ok(), ""w...",,todo,ev:verification,status lines pop in
-desktop,apps/desktop/src/settings.rs:1709,impl SettingsView.security_page,cond-insert,self.form.new_key.is_some(),,todo,do:press,new recovery key card pops in
-desktop,apps/desktop/src/settings.rs:1763,impl SettingsView.security_page,cond-insert,self.confirming,,todo,do:press,confirm-new-key card pops in
-desktop,apps/desktop/src/settings.rs:1781,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1798,impl SettingsView.security_page,cond-insert,self.resetting_identity,,todo,do:press,identity reset confirm card pops in
-desktop,apps/desktop/src/settings.rs:1828,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1849,impl SettingsView.security_page,cond-insert,!actions.is_empty(),,todo,ev:verification,action buttons block pops in when status loads
-desktop,apps/desktop/src/settings.rs:1853,impl SettingsView.security_page,cond-insert,actions.contains(&SecurityAction::Verify),,todo,ev:verification,unverified explanation line pops in
-desktop,apps/desktop/src/settings.rs:1863,impl SettingsView.security_page,list,for action in actions,,todo,ev:verification,action buttons appear with no easing
-desktop,apps/desktop/src/settings.rs:1864,impl SettingsView.security_page,switch,action,,todo,ev:verification,picks which action button is drawn
-desktop,apps/desktop/src/settings.rs:1867,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1883,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1897,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1906,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1935,impl SettingsView.security_page,cond-insert,actions.contains(&SecurityAction::EnterKey),,todo,ev:verification,enter-key form pops in
-desktop,apps/desktop/src/settings.rs:1964,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1978,impl SettingsView.security_page,switch,&self.form.message,,todo,ev:error;do:press,ok or error note pops in
-desktop,apps/desktop/src/settings.rs:1989,impl SettingsView.security_page,cond-insert,let Some(state) = self.private_state,,todo,ev:sync-state,private-data block pops in
-desktop,apps/desktop/src/settings.rs:2029,impl SettingsView.security_page,switch,&self.devices,expand-devices,todo,ev:sync-state,devices loading skeleton is replaced by the device list when it loads
-desktop,apps/desktop/src/settings.rs:2080,impl SettingsView.security_page,list,.children(visible_devices.into_iter().map(device_row)),,todo,do:expand-collapse,device rows pop in and out on expand
-desktop,apps/desktop/src/settings.rs:2085,impl SettingsView.security_page,cond-insert,has_more,expand-devices,todo,ev:sync-state,Show more / less button appears or disappears when the device list length changes (sessions refresh or sign-out)
-desktop,apps/desktop/src/settings.rs:2086,impl SettingsView.security_page,cond-insert,self.devices_collapsed,expand-devices,todo,do:expand-collapse,Show more button is replaced by Show less when the user expands the device list
-desktop,apps/desktop/src/settings.rs:2130,impl SettingsView.security_page,cond-insert,else of self.devices_collapsed,collapse-devices,todo,do:expand-collapse,Show less button is replaced by Show more when the user collapses the device list
-desktop,apps/desktop/src/settings.rs:2253,impl SettingsView.account_page,list,.children(device_el),,todo,ev:sync-state,device id line pops in when the status loads
-desktop,apps/desktop/src/settings.rs:2290,impl SettingsView.account_page,list,.children(manage),,todo,do:open-page,"manage_url is fetched asynchronously (settings/pages.rs:1774), so the Manage account button appears after the page opens"
-desktop,apps/desktop/src/settings.rs:2337,device_row,list,".children(device.is_current.then(|| { div().ml_auto().child(tag( ""this device"", ""tag"", theme::alpha(theme::bg_...",,instant-on-purpose,ev:sync-state,"device.is_current is a property of each device entry, fixed per row"
-desktop,apps/desktop/src/settings.rs:2337,device_row,cond-insert,.children(device.is_current.then(||,,instant-on-purpose,ev:sync-state,"device.is_current is a property of each device entry, fixed per row"
-desktop,apps/desktop/src/settings.rs:2367,impl SettingsView.render,cond-insert,!self.open,,animated,do:open-page,settings overlay fades in and out (settings-in / settings-out)
-desktop,apps/desktop/src/settings.rs:2453,impl SettingsView.render,style-state,selected,,animated,do:hover;do:search,result row has id; bg colour eased
-desktop,apps/desktop/src/settings.rs:2454,impl SettingsView.render,style-state,!selected,,animated,do:hover;do:search,result row has id; hover bg eased
-desktop,apps/desktop/src/settings.rs:2507,impl SettingsView.render,cond-insert,searching && results.is_empty(),,todo,do:search,no-match message pops in
-desktop,apps/desktop/src/settings.rs:2584,impl SettingsView.render,cond-insert,searching,settings-results,todo,do:search,results list replaces the page nav with no easing
-desktop,apps/desktop/src/settings.rs:2595,impl SettingsView.render,list,.children(results),,todo,do:search,result rows pop in and out as the query changes
-desktop,apps/desktop/src/settings.rs:2612,impl SettingsView.render,list,.children(SettingsPage::listed(true) .into_iter() .filter(|item| !searching && *item != SettingsPage::Account)...,,todo,do:search,page nav rows pop out when searching starts
-desktop,apps/desktop/src/settings.rs:2631,impl SettingsView.render,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room;do:hover,nav row has id; text colour eased
-desktop,apps/desktop/src/settings.rs:2631,impl SettingsView.render,style-state,.text_color(rgb(if selected {,,animated,do:select-room;do:hover,nav row has id; text colour eased
-desktop,apps/desktop/src/settings.rs:2636,impl SettingsView.render,style-state,selected,,animated,do:select-room;do:hover,nav row has id; bg colour eased
-desktop,apps/desktop/src/settings.rs:2640,impl SettingsView.render,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,todo,do:open-page,"icon colour has no id, jumps while the label eases"
-desktop,apps/desktop/src/settings.rs:2640,impl SettingsView.render,style-state,".child(icon(item.glyph(), 18.0).text_color(rgb(if selected {",,todo,do:open-page,"icon colour has no id, jumps while the label eases"
-desktop,apps/desktop/src/settings.rs:2757,impl SettingsView.render,list,.children(body),,animated,do:open-page,page body wrapped in motion::fade_in on page switch
-desktop,apps/desktop/src/settings.rs:2798,impl SettingsView.render,cond-insert,self.fading_page == Some(page),,animated,do:open-page,motion::fade_in on the new page
-desktop,apps/desktop/src/settings.rs:2799,impl SettingsView.render,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/settings.rs:2804,impl SettingsView.render,cond-insert,else of self.fading_page == Some(page),,instant-on-purpose,do:open-page,"else branch: the page is already shown (fading_page != page), nothing is fading in"
-desktop,apps/desktop/src/settings.rs:2810,impl SettingsView.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/shell.rs:888,impl Shell.open_thread,animation-api,motion::cancel,,animated,,uses the animation API
-desktop,apps/desktop/src/shell.rs:920,impl Shell.open_thread,animation-api,motion::leave_app,,animated,do:navigate-back,uses the animation API
-desktop,apps/desktop/src/shell.rs:1912,backup_prompt,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,do:press,primary flag constant per button
-desktop,apps/desktop/src/shell.rs:1917,backup_prompt,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,do:press,primary flag constant per button
-desktop,apps/desktop/src/shell.rs:1917,backup_prompt,style-state,.text_color(if primary {,,not-ui,do:press,primary flag constant per button
-desktop,apps/desktop/src/shell.rs:2119,impl Shell.render,style-state,theme::glass_percent().is_none(),,todo,ev:theme-change,window fill switches between glass and opaque when the user changes the transparency setting
-desktop,apps/desktop/src/shell.rs:2266,impl Shell.render,list,.children(OPENED .lock() .map(|opened| opened.clone()) .unwrap_or_default() .into_iter() .map(|url| div().size...,,not-ui,do:open-page,"zero-size e2e log list, invisible"
-desktop,apps/desktop/src/shell.rs:2279,impl Shell.render,list,".children(self.calls .sounds .iter() .map(|sound| div().size_0().e2e(""li"", """").text(*sound)))",,not-ui,ev:call.state,"zero-size e2e sound log, invisible"
-desktop,apps/desktop/src/shell.rs:2290,impl Shell.render,list,.children(self.notices.iter().map(|notice| { let line = if crate::locks::is_locked(&notice.room_id) { crate::v...,,not-ui,ev:toast,"zero-size e2e notification log, invisible"
-desktop,apps/desktop/src/shell.rs:2311,impl Shell.render,cond-insert,self.offline,,todo,ev:connection-state,offline bar pops in and pushes the layout
-desktop,apps/desktop/src/shell.rs:2319,impl Shell.render,cond-insert,some self.discover.clone(),,todo,do:open-page,Discover layout swaps in with no easing
-desktop,apps/desktop/src/shell.rs:2378,impl Shell.render,cond-insert,self.discover.is_none(),,todo,do:open-page;do:navigate-back,room list and chat swap back with no easing
-desktop,apps/desktop/src/shell.rs:2388,impl Shell.render,cond-insert,"show_backup_prompt(self.keys, self.backup_later)",,todo,do:sign-in,backup prompt card pops in
-desktop,apps/desktop/src/shell.rs:2393,impl Shell.render,list,.children(mini_call),,animated,ev:call.state,mini call tile uses motion::fade_in
-desktop,apps/desktop/src/shell.rs:2394,impl Shell.render,list,.children(self.settings.clone().inspect(|settings| { let own = match &self.profile { Some(p) => ( p.name.clone...,,todo,do:open-page,settings overlay pops in with no easing
-desktop,apps/desktop/src/shell.rs:2404,impl Shell.render,list,.children(inbox),,todo,ev:invites,inbox popover appears with no motion
-desktop,apps/desktop/src/shell.rs:2405,impl Shell.render,list,.children(incoming),,todo,ev:call.state,incoming call card appears with no motion
-desktop,apps/desktop/src/shell.rs:2406,impl Shell.render,list,.children(self.switcher.clone()),,animated,do:open-palette;do:dismiss,switcher uses motion::fade_in_leaving
-desktop,apps/desktop/src/shell.rs:2407,impl Shell.render,list,.children(dialog),,animated,do:open-dialog;do:dismiss,dialogs::overlay uses motion::appear and leave
-desktop,apps/desktop/src/shell.rs:2408,impl Shell.render,list,.children(whats_new),,animated,do:open-dialog,patch notes drawn through dialogs::overlay
-desktop,apps/desktop/src/shell.rs:2409,impl Shell.render,list,.children(self.card.clone()),,animated,do:open-profile;do:dismiss,profile card uses motion::rise_in
-desktop,apps/desktop/src/shell.rs:2410,impl Shell.render,list,".children(self.picker.as_ref().map(|(picker, _)| picker.clone()))",,animated,do:emoji-picker;do:dismiss,emoji picker uses motion::rise_in
-desktop,apps/desktop/src/shell.rs:2411,impl Shell.render,list,.children(menu),,animated,do:context-menu;do:dismiss,menu uses motion::rise_in_leaving
-desktop,apps/desktop/src/shell.rs:2412,impl Shell.render,list,.children(screen_quality),,todo,do:open-menu,screen quality popover appears with no motion
-desktop,apps/desktop/src/shell.rs:2413,impl Shell.render,list,.children(noise_card),,todo,do:open-menu,noise card popover appears with no motion
-desktop,apps/desktop/src/shell.rs:2414,impl Shell.render,list,.children(toasts),,animated,ev:toast;do:copy,toasts use motion::slide_in
-desktop,apps/desktop/src/shell.rs:2415,impl Shell.render,list,.children(diagnostics),,todo,do:keyboard-shortcut,developer diagnostics overlay appears and disappears with its shortcut; low priority (developer-only)
+desktop,apps/desktop/src/settings.rs:725,impl SettingsView.open,animation-api,motion::cancel,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:773,impl SettingsView.close,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:777,impl SettingsView.close,animation-api,motion::leave_app,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:866,impl SettingsView.onboarding_panel,switch,step,,todo,do:press,onboarding step body swaps with no easing
+desktop,apps/desktop/src/settings.rs:880,impl SettingsView.onboarding_panel,list,for dot in Step::ALL,,not-ui,do:press,"fixed set of step dots, always all present"
+desktop,apps/desktop/src/settings.rs:889,impl SettingsView.onboarding_panel,style-state,size(px(if here { 10.0 } else { 8.0 })),,todo,do:press,dot size jumps 8 to 10 when the step changes
+desktop,apps/desktop/src/settings.rs:889,impl SettingsView.onboarding_panel,style-state,.size(px(if here { 10.0 } else { 8.0 })),,todo,do:press,dot size jumps 8 to 10 when the step changes
+desktop,apps/desktop/src/settings.rs:891,impl SettingsView.onboarding_panel,style-state,bg(rgb(if here { theme::accent_solid() } else { theme::bg_elevated() })),,todo,do:press,dot colour has no id and is not eased
+desktop,apps/desktop/src/settings.rs:936,impl SettingsView.onboarding_panel,cond-insert,at > 0,,todo,do:press,Back button pops in from step 2 and resizes Next
+desktop,apps/desktop/src/settings.rs:982,impl SettingsView.onboarding_panel,list,.children(dots),,not-ui,do:press,container for the fixed dots list
+desktop,apps/desktop/src/settings.rs:1500,section_classed_with_tip,cond-insert,let Some(tip_text) = tip,,instant-on-purpose,do:open-page,tip is a literal per section call site
+desktop,apps/desktop/src/settings.rs:1525,section_classed_with_tip,style-state,highlighted,,todo,do:search,search-hit highlight bg on a section with no id jumps
+desktop,apps/desktop/src/settings.rs:1527,section_classed_with_tip,list,.children(children),,not-ui,do:open-page,passes through section content; changes counted at their own sites
+desktop,apps/desktop/src/settings.rs:1528,section_classed_with_tip,style-state,measured,,not-ui,do:open-page,"prepaint measuring callback, nothing drawn"
+desktop,apps/desktop/src/settings.rs:1613,impl SettingsView.flow_panel,cond-insert,let Some(code) = &panel.qr,,todo,ev:verification,QR code pops in
+desktop,apps/desktop/src/settings.rs:1616,impl SettingsView.flow_panel,cond-insert,!panel.emojis.is_empty(),,todo,ev:verification,emoji grid pops in
+desktop,apps/desktop/src/settings.rs:1622,impl SettingsView.flow_panel,list,".children(panel .emojis .iter() .enumerate() .map(|(index, (symbol, name))| { div() .w(relative(0.25)) .flex()...",,todo,ev:verification,emoji cells appear with the grid
+desktop,apps/desktop/src/settings.rs:1657,impl SettingsView.flow_panel,cond-insert,!panel.buttons.is_empty(),,todo,ev:verification,flow buttons pop in
+desktop,apps/desktop/src/settings.rs:1658,impl SettingsView.flow_panel,list,".children(panel.buttons.iter().map( |b| { let action = b.action; button(format!(""flow-{}"", b.label), b.label, ...",,todo,ev:verification,flow buttons appear with the row
+desktop,apps/desktop/src/settings.rs:1675,impl SettingsView.security_page,switch,&self.status,,todo,ev:verification,Checking placeholder swaps for the status list with no easing
+desktop,apps/desktop/src/settings.rs:1685,impl SettingsView.security_page,list,".children(status_lines(status).into_iter().map(|line| { let color = match line.class { ""ok"" => theme::ok(), ""w...",,todo,ev:verification,status lines pop in
+desktop,apps/desktop/src/settings.rs:1712,impl SettingsView.security_page,cond-insert,self.form.new_key.is_some(),,todo,do:press,new recovery key card pops in
+desktop,apps/desktop/src/settings.rs:1766,impl SettingsView.security_page,cond-insert,self.confirming,,todo,do:press,confirm-new-key card pops in
+desktop,apps/desktop/src/settings.rs:1784,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1801,impl SettingsView.security_page,cond-insert,self.resetting_identity,,todo,do:press,identity reset confirm card pops in
+desktop,apps/desktop/src/settings.rs:1831,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1852,impl SettingsView.security_page,cond-insert,!actions.is_empty(),,todo,ev:verification,action buttons block pops in when status loads
+desktop,apps/desktop/src/settings.rs:1856,impl SettingsView.security_page,cond-insert,actions.contains(&SecurityAction::Verify),,todo,ev:verification,unverified explanation line pops in
+desktop,apps/desktop/src/settings.rs:1866,impl SettingsView.security_page,list,for action in actions,,todo,ev:verification,action buttons appear with no easing
+desktop,apps/desktop/src/settings.rs:1867,impl SettingsView.security_page,switch,action,,todo,ev:verification,picks which action button is drawn
+desktop,apps/desktop/src/settings.rs:1870,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1886,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1900,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1909,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1938,impl SettingsView.security_page,cond-insert,actions.contains(&SecurityAction::EnterKey),,todo,ev:verification,enter-key form pops in
+desktop,apps/desktop/src/settings.rs:1967,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1981,impl SettingsView.security_page,switch,&self.form.message,,todo,ev:error;do:press,ok or error note pops in
+desktop,apps/desktop/src/settings.rs:1992,impl SettingsView.security_page,cond-insert,let Some(state) = self.private_state,,todo,ev:sync-state,private-data block pops in
+desktop,apps/desktop/src/settings.rs:2032,impl SettingsView.security_page,switch,&self.devices,expand-devices,todo,ev:sync-state,devices loading skeleton is replaced by the device list when it loads
+desktop,apps/desktop/src/settings.rs:2083,impl SettingsView.security_page,list,.children(visible_devices.into_iter().map(device_row)),,todo,do:expand-collapse,device rows pop in and out on expand
+desktop,apps/desktop/src/settings.rs:2088,impl SettingsView.security_page,cond-insert,has_more,expand-devices,todo,ev:sync-state,Show more / less button appears or disappears when the device list length changes (sessions refresh or sign-out)
+desktop,apps/desktop/src/settings.rs:2089,impl SettingsView.security_page,cond-insert,self.devices_collapsed,expand-devices,todo,do:expand-collapse,Show more button is replaced by Show less when the user expands the device list
+desktop,apps/desktop/src/settings.rs:2133,impl SettingsView.security_page,cond-insert,else of self.devices_collapsed,collapse-devices,todo,do:expand-collapse,Show less button is replaced by Show more when the user collapses the device list
+desktop,apps/desktop/src/settings.rs:2256,impl SettingsView.account_page,list,.children(device_el),,todo,ev:sync-state,device id line pops in when the status loads
+desktop,apps/desktop/src/settings.rs:2293,impl SettingsView.account_page,list,.children(manage),,todo,do:open-page,"manage_url is fetched asynchronously (settings/pages.rs:1774), so the Manage account button appears after the page opens"
+desktop,apps/desktop/src/settings.rs:2340,device_row,list,".children(device.is_current.then(|| { div().ml_auto().child(tag( ""this device"", ""tag"", theme::alpha(theme::bg_...",,instant-on-purpose,ev:sync-state,"device.is_current is a property of each device entry, fixed per row"
+desktop,apps/desktop/src/settings.rs:2340,device_row,cond-insert,.children(device.is_current.then(||,,instant-on-purpose,ev:sync-state,"device.is_current is a property of each device entry, fixed per row"
+desktop,apps/desktop/src/settings.rs:2398,impl SettingsView.leaving_page_element,list,.children(body),,animated,,the page just left, a kept picture fading out under the new page
+desktop,apps/desktop/src/settings.rs:2401,impl SettingsView.leaving_page_element,animation-api,motion::appear,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2445,impl SettingsView.render,cond-insert,!self.open,,animated,do:open-page,settings overlay fades in and out (settings-in / settings-out)
+desktop,apps/desktop/src/settings.rs:2494,impl SettingsView.render,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2500,impl SettingsView.render,animation-api,motion::ENTER,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2507,impl SettingsView.render,animation-api,motion::ENTER,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2547,impl SettingsView.render,style-state,selected,,animated,do:hover;do:search,result row has id; bg colour eased
+desktop,apps/desktop/src/settings.rs:2548,impl SettingsView.render,style-state,!selected,,animated,do:hover;do:search,result row has id; hover bg eased
+desktop,apps/desktop/src/settings.rs:2601,impl SettingsView.render,cond-insert,searching && results.is_empty(),,todo,do:search,no-match message pops in
+desktop,apps/desktop/src/settings.rs:2678,impl SettingsView.render,cond-insert,searching,settings-results,todo,do:search,results list replaces the page nav with no easing
+desktop,apps/desktop/src/settings.rs:2689,impl SettingsView.render,list,.children(results),,todo,do:search,result rows pop in and out as the query changes
+desktop,apps/desktop/src/settings.rs:2706,impl SettingsView.render,list,.children(SettingsPage::listed(true) .into_iter() .filter(|item| !searching && *item != SettingsPage::Account)...,,todo,do:search,page nav rows pop out when searching starts
+desktop,apps/desktop/src/settings.rs:2725,impl SettingsView.render,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room;do:hover,nav row has id; text colour eased
+desktop,apps/desktop/src/settings.rs:2725,impl SettingsView.render,style-state,.text_color(rgb(if selected {,,animated,do:select-room;do:hover,nav row has id; text colour eased
+desktop,apps/desktop/src/settings.rs:2730,impl SettingsView.render,style-state,selected,,animated,do:select-room;do:hover,nav row has id; bg colour eased
+desktop,apps/desktop/src/settings.rs:2734,impl SettingsView.render,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,todo,do:open-page,"icon colour has no id, jumps while the label eases"
+desktop,apps/desktop/src/settings.rs:2734,impl SettingsView.render,style-state,".child(icon(item.glyph(), 18.0).text_color(rgb(if selected {",,todo,do:open-page,"icon colour has no id, jumps while the label eases"
+desktop,apps/desktop/src/settings.rs:2818,impl SettingsView.render,list,.children(body),,animated,do:open-page,page body wrapped in motion::fade_in on page switch
+desktop,apps/desktop/src/settings.rs:2819,impl SettingsView.render,style-state,ghost.is_some(),,animated,,the new page takes every pointer event while the old fades out under it
+desktop,apps/desktop/src/settings.rs:2830,impl SettingsView.render,list,.children(ghost),,animated,,the page just left fades out under the new page (settings leaving_page)
+desktop,apps/desktop/src/settings.rs:2862,impl SettingsView.render,cond-insert,self.fading_page == Some(page),,animated,do:open-page,motion::fade_in on the new page
+desktop,apps/desktop/src/settings.rs:2863,impl SettingsView.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2868,impl SettingsView.render,cond-insert,else of self.fading_page == Some(page),,instant-on-purpose,do:open-page,"else branch: the page is already shown (fading_page != page), nothing is fading in"
+desktop,apps/desktop/src/settings.rs:2874,impl SettingsView.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/shell.rs:891,impl Shell.open_thread,animation-api,motion::cancel,,animated,,uses the animation API
+desktop,apps/desktop/src/shell.rs:923,impl Shell.open_thread,animation-api,motion::leave_app,,animated,do:navigate-back,uses the animation API
+desktop,apps/desktop/src/shell.rs:1700,impl Shell.keep_leaving_room,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/shell.rs:1730,impl Shell.keep_leaving_room,animation-api,motion::ENTER,,animated,,uses the animation API
+desktop,apps/desktop/src/shell.rs:1955,backup_prompt,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,do:press,primary flag constant per button
+desktop,apps/desktop/src/shell.rs:1960,backup_prompt,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,do:press,primary flag constant per button
+desktop,apps/desktop/src/shell.rs:1960,backup_prompt,style-state,.text_color(if primary {,,not-ui,do:press,primary flag constant per button
+desktop,apps/desktop/src/shell.rs:2165,impl Shell.render,style-state,theme::glass_percent().is_none(),,todo,ev:theme-change,window fill switches between glass and opaque when the user changes the transparency setting
+desktop,apps/desktop/src/shell.rs:2312,impl Shell.render,list,.children(OPENED .lock() .map(|opened| opened.clone()) .unwrap_or_default() .into_iter() .map(|url| div().size...,,not-ui,do:open-page,"zero-size e2e log list, invisible"
+desktop,apps/desktop/src/shell.rs:2325,impl Shell.render,list,".children(self.calls .sounds .iter() .map(|sound| div().size_0().e2e(""li"", """").text(*sound)))",,not-ui,ev:call.state,"zero-size e2e sound log, invisible"
+desktop,apps/desktop/src/shell.rs:2336,impl Shell.render,list,.children(self.notices.iter().map(|notice| { let line = if crate::locks::is_locked(&notice.room_id) { crate::v...,,not-ui,ev:toast,"zero-size e2e notification log, invisible"
+desktop,apps/desktop/src/shell.rs:2357,impl Shell.render,cond-insert,self.offline,,todo,ev:connection-state,offline bar pops in and pushes the layout
+desktop,apps/desktop/src/shell.rs:2365,impl Shell.render,cond-insert,some self.discover.clone(),,todo,do:open-page,Discover layout swaps in with no easing
+desktop,apps/desktop/src/shell.rs:2424,impl Shell.render,cond-insert,self.discover.is_none(),,todo,do:open-page;do:navigate-back,room list and chat swap back with no easing
+desktop,apps/desktop/src/shell.rs:2434,impl Shell.render,cond-insert,"show_backup_prompt(self.keys, self.backup_later)",,animated,do:sign-in,the backup prompt card fades in (motion::fade_in); dismissing it is at once
+desktop,apps/desktop/src/shell.rs:2439,impl Shell.render,list,.children(mini_call),,animated,ev:call.state,mini call tile uses motion::fade_in
+desktop,apps/desktop/src/shell.rs:2440,impl Shell.render,list,.children(self.settings.clone().inspect(|settings| { let own = match &self.profile { Some(p) => ( p.name.clone...,,todo,do:open-page,settings overlay pops in with no easing
+desktop,apps/desktop/src/shell.rs:2450,impl Shell.render,list,.children(inbox),,todo,ev:invites,inbox popover appears with no motion
+desktop,apps/desktop/src/shell.rs:2451,impl Shell.render,list,.children(incoming),,todo,ev:call.state,incoming call card appears with no motion
+desktop,apps/desktop/src/shell.rs:2452,impl Shell.render,list,.children(self.switcher.clone()),,animated,do:open-palette;do:dismiss,switcher uses motion::fade_in_leaving
+desktop,apps/desktop/src/shell.rs:2453,impl Shell.render,list,.children(dialog),,animated,do:open-dialog;do:dismiss,dialogs::overlay uses motion::appear and leave
+desktop,apps/desktop/src/shell.rs:2454,impl Shell.render,list,.children(whats_new),,animated,do:open-dialog,patch notes drawn through dialogs::overlay
+desktop,apps/desktop/src/shell.rs:2455,impl Shell.render,list,.children(self.card.clone()),,animated,do:open-profile;do:dismiss,profile card uses motion::rise_in
+desktop,apps/desktop/src/shell.rs:2456,impl Shell.render,list,".children(self.picker.as_ref().map(|(picker, _)| picker.clone()))",,animated,do:emoji-picker;do:dismiss,emoji picker uses motion::rise_in
+desktop,apps/desktop/src/shell.rs:2457,impl Shell.render,list,.children(menu),,animated,do:context-menu;do:dismiss,menu uses motion::rise_in_leaving
+desktop,apps/desktop/src/shell.rs:2458,impl Shell.render,list,.children(screen_quality),,todo,do:open-menu,screen quality popover appears with no motion
+desktop,apps/desktop/src/shell.rs:2459,impl Shell.render,list,.children(noise_card),,todo,do:open-menu,noise card popover appears with no motion
+desktop,apps/desktop/src/shell.rs:2460,impl Shell.render,list,.children(toasts),,animated,ev:toast;do:copy,toasts use motion::slide_in
+desktop,apps/desktop/src/shell.rs:2461,impl Shell.render,list,.children(diagnostics),,todo,do:keyboard-shortcut,developer diagnostics overlay appears and disappears with its shortcut; low priority (developer-only)
 desktop,apps/desktop/src/switcher.rs:243,impl Switcher.dismiss,animation-api,motion::leave_app,,animated,,uses the animation API
 desktop,apps/desktop/src/switcher.rs:328,impl Switcher.render,list,"for (index, entry) in entries.iter().enumerate()",,todo,do:search,switcher rows pop in and out as the query changes
 desktop,apps/desktop/src/switcher.rs:353,impl Switcher.render,style-state,active,,animated,do:hover;do:keyboard-shortcut,row has id; bg colour eased
@@ -2344,7 +2364,7 @@ desktop,apps/desktop/src/video.rs:1068,impl VideoPlayer.render,cond-insert,self.
 desktop,apps/desktop/src/video.rs:1084,impl VideoPlayer.render,cond-insert,self.hovered || !self.status.playing || self.dragging.is_some(),,todo,do:hover,video controls bar pops in on hover or pause
 desktop,apps/desktop/src/video.rs:1087,impl VideoPlayer.render,cond-insert,else of playing_here,,todo,do:press,video is replaced by the thumbnail when playback stops
 desktop,apps/desktop/src/video.rs:1088,impl VideoPlayer.render,switch,self.thumbnail.clone(),,todo,ev:media-arrival,placeholder is replaced by the thumbnail when it loads
-desktop,apps/desktop/src/video.rs:1203,impl VideoViewer.render,overlay,deferred(layer,,todo,do:open-media,full-window video layer pops in with no motion
+desktop,apps/desktop/src/video.rs:1203,impl VideoViewer.render,overlay,deferred(layer,,animated,do:open-media,the dim and player fade in (motion::fade_in); closing is at once
 desktop,apps/desktop/src/welcome.rs:130,row,cond-insert,let Some(topic) = topic.filter(|t| !t.is_empty()),,instant-on-purpose,do:open-page,"topic is part of the space's data, fixed for the page"
 desktop,apps/desktop/src/welcome.rs:136,row,style-state,!open,,todo,do:expand-collapse,topic expands with no easing and the row height jumps
 desktop,apps/desktop/src/welcome.rs:143,row,cond-insert,let Some(error) = error,,todo,ev:error,join error text pops in under the topic

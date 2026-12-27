@@ -1164,7 +1164,7 @@ impl TextInput {
             .occlude()
             .on_mouse_down(MouseButton::Left, cx.listener(close))
             .on_mouse_down(MouseButton::Right, cx.listener(close))
-            .child(panel);
+            .child(crate::motion::rise_in(div().child(panel), "spell-menu-in"));
         Some(
             gpui::deferred(
                 gpui::anchored()

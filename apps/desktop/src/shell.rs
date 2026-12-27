@@ -154,6 +154,8 @@ pub struct Shell {
     /// The open room's message box.
     pub composer: Option<(OwnedRoomId, Entity<Composer>)>,
     pub typing: Option<(OwnedRoomId, Entity<crate::typing::TypingView>)>,
+    /// The room just left, fading out under the new one (see `chat::LeavingRoom`).
+    pub leaving_room: Option<crate::chat::LeavingRoom>,
     /// The sidebar's room list scrolling.
     pub room_scroll: ScrollHandle,
     /// The shortcuts dialog's list.
@@ -646,6 +648,7 @@ impl Shell {
             composer_link: None,
             composer: None,
             typing: None,
+            leaving_room: None,
             room_scroll: ScrollHandle::new(),
             help_scroll: ScrollHandle::new(),
             settings: None,
@@ -1436,6 +1439,7 @@ impl Shell {
         }
         self.lock_input = None;
         if self.session.is_some() && self.timeline.as_ref().is_none_or(|(room, _)| room != &id) {
+            self.keep_leaving_room(&id, cx);
             self.stash_timeline(cx);
             // A room left, or one this account is not in any more, is not reused.
             let rooms: Vec<OwnedRoomId> = self.rooms.iter().map(|r| r.id.clone()).collect();
@@ -1689,6 +1693,45 @@ impl Shell {
         timeline.update(cx, |t, cx| t.prefill(PREFILL, cx));
         let weight = timeline.update(cx, |t, _| t.weight());
         drop(self.timeline_cache.insert(id, timeline, weight));
+    }
+
+    /// The open room is about to give way to `next`: its content is kept to fade out (see `chat::LeavingRoom`).
+    fn keep_leaving_room(&mut self, next: &OwnedRoomId, cx: &mut Context<Self>) {
+        if crate::motion::reduced() {
+            self.leaving_room = None;
+            return;
+        }
+        let Some((room, timeline)) = &self.timeline else {
+            return;
+        };
+        if room == next {
+            return;
+        }
+        static NUMBER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        self.leaving_room = Some(crate::chat::LeavingRoom {
+            number: NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            room: room.clone(),
+            since: std::time::Instant::now(),
+            timeline: timeline.clone(),
+            composer: self
+                .composer
+                .as_ref()
+                .filter(|(r, _)| r == room)
+                .map(|(_, c)| c.clone()),
+            typing: self
+                .typing
+                .as_ref()
+                .filter(|(r, _)| r == room)
+                .map(|(_, t)| t.clone()),
+        });
+        // A frame once it is over, so the picture is taken down.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(crate::motion::EXIT + std::time::Duration::from_millis(90))
+                .await;
+            this.update(cx, |_, cx| cx.notify()).ok();
+        })
+        .detach();
     }
 
     /// Puts the open room's timeline away in the cache of rooms just left
@@ -2000,6 +2043,9 @@ pub use morpheus_view_model::diffs::apply;
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::switch_timing::frame();
+        if self.leaving_room.as_ref().is_some_and(|g| !g.active()) {
+            self.leaving_room = None;
+        }
         // Going anywhere else (a server, a notification, a hotkey) ends Discover.
         if self.discover.is_some() && self.discover_place.as_ref() != Some(&self.place()) {
             self.discover = None;
@@ -2386,7 +2432,10 @@ impl Render for Shell {
                     .attr("data-held-pictures", crate::media::held().to_string()),
             )
             .when(show_backup_prompt(self.keys, self.backup_later), |d| {
-                d.child(backup_prompt(cx))
+                d.child(crate::motion::fade_in(
+                    div().absolute().size_full().child(backup_prompt(cx)),
+                    "backup-prompt-in",
+                ))
             })
             // Over the app (the key backup prompt too), under its dialogs,
             // menus and Settings.

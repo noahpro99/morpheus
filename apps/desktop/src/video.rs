@@ -1197,7 +1197,9 @@ impl Render for VideoViewer {
                 div()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(big),
-            )
+            );
+        // The viewer and its dim fade in (closing is at once).
+        let layer = crate::motion::fade_in(layer, "video-viewer-in")
             .e2e("div", "overlay video-viewer")
             .focusable(&focus);
         deferred(layer).with_priority(30)

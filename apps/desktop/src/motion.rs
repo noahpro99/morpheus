@@ -73,8 +73,30 @@ pub fn appear<E: IntoElement + 'static>(
         key,
         Animation::new(span(ENTER)).with_easing(emphasized),
         move |el, t| {
+            // Reduced motion: the final look from the first frame.
+            let t = if reduced() { 1.0 } else { t };
             note(&name, t);
             shape(el, t)
+        },
+    )
+}
+
+/// `el` fades out over [`EXIT`], in a straight line (an eased tail that is nearly nothing for the last frames would leave a kept
+/// picture of something that has left drawn at no opacity until it is taken down), from the first time it is drawn under `key`.
+pub fn fade_out<E: Styled + IntoElement + 'static>(
+    el: E,
+    key: impl Into<ElementId>,
+) -> AnimationElement<E> {
+    let key: ElementId = key.into();
+    let name = format!("{key}-out");
+    el.with_animation(
+        key,
+        Animation::new(span(EXIT)).with_easing(|t| t),
+        move |el, t| {
+            // Reduced motion: gone from the first frame.
+            let t = if reduced() { 1.0 } else { t };
+            note(&name, t);
+            el.opacity(1.0 - t)
         },
     )
 }

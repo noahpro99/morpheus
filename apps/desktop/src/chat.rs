@@ -449,13 +449,24 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                 }
                 content = content.child(composer.clone());
             }
-            // A room switch eases the new room in from a little dim (nothing moves; input is not held up).
+            // A room switch eases the new room in from a little dim over the old one fading out (nothing moves; input is not held up:
+            // the new content takes every pointer event).
+            let ghost = shell
+                .leaving_room
+                .as_ref()
+                .filter(|g| g.active() && g.room != room.id)
+                .map(|g| g.element());
+            let content = if ghost.is_some() { content.occlude() } else { content };
             let content = crate::motion::appear(
                 content,
                 gpui::SharedString::from(format!("chat-in-{}", room.id)),
                 |el, t| el.opacity(0.2 + 0.8 * t),
             );
-            let mut body = div().flex().flex_1().min_h_0().child(content);
+            let mut stack = div().relative().flex().flex_col().flex_1().min_w_0().min_h_0();
+            if let Some(ghost) = ghost {
+                stack = stack.child(ghost);
+            }
+            let mut body = div().flex().flex_1().min_h_0().child(stack.child(content));
             // The side column: the search results, else the member list.
             let searching = shell.search.as_ref().is_some_and(|(id, _)| id == &room.id);
             let side = if let Some((id, search)) = &shell.search
@@ -631,4 +642,47 @@ pub fn side_pane(side: gpui::AnyElement, searching: bool) -> gpui::Div {
                 .e2e("div", "side-pane")
                 .attr("data-radius", theme::RADIUS_LG.to_string()),
         )
+}
+
+/// A room just left, kept for a moment: its content (messages, typing line, message box) fades out under the new room's
+/// fade-in (#1029), a kept picture the reader can do nothing with (the new content is drawn over it and takes every pointer
+/// event; the test bridge sees none of its elements).
+pub struct LeavingRoom {
+    pub number: u64,
+    pub room: morpheus_core::OwnedRoomId,
+    pub since: std::time::Instant,
+    pub timeline: gpui::Entity<crate::timeline::TimelineView>,
+    pub composer: Option<gpui::Entity<crate::composer::Composer>>,
+    pub typing: Option<gpui::Entity<crate::typing::TypingView>>,
+}
+
+impl LeavingRoom {
+    /// Whether it is still fading out.
+    pub fn active(&self) -> bool {
+        self.since.elapsed() < crate::motion::EXIT + std::time::Duration::from_millis(60)
+    }
+
+    /// The old room's content, drawn over the whole area of the new one (see [`crate::motion::appear`]: it fades to nothing).
+    fn element(&self) -> gpui::AnyElement {
+        let mut column = div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .min_h_0()
+            .child(self.timeline.clone());
+        column = match &self.typing {
+            Some(typing) => column.child(typing.clone()),
+            None => column.child(div().h(px(20.0)).flex_none()),
+        };
+        if let Some(composer) = &self.composer {
+            column = column.child(composer.clone());
+        }
+        crate::e2e::ghost(crate::motion::fade_out(
+            column,
+            gpui::SharedString::from(format!("chat-out-{}", self.number)),
+        ))
+        .into_any_element()
+    }
 }

@@ -459,8 +459,18 @@ fn render_live(
     LAST.with(|l| {
         *l.borrow_mut() = Some(Last { left, top: top + TITLEBAR_H, w, h, frame: frame.clone() });
     });
+    // The first picture of the video fades in over the tile (it comes late, after the tile is drawn); one there from the start does not.
+    let frame_alpha = crate::motion::arrives_late(&format!("mini-frame-{key}"), frame.is_some());
     if let Some(frame) = frame {
-        tile = tile.child(frame);
+        tile = tile.child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .opacity(frame_alpha)
+                .child(frame),
+        );
     }
     tile = tile.child(name_label).child(back).child(grip);
     Some(

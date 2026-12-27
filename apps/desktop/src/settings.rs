@@ -228,6 +228,8 @@ pub struct SettingsView {
     /// The page last drawn, and the page whose content is easing in (#1029): not the first page drawn when Settings opens.
     shown_page: Option<SettingsPage>,
     fading_page: Option<SettingsPage>,
+    /// The page just left, drawn once more under the new one while it fades out (#1029): which, when it was left, a number for its animation.
+    leaving_page: Option<(SettingsPage, std::time::Instant, u64)>,
     /// The defaults for direct messages (0) and group rooms (1), as the
     /// server has them, and what saving them said.
     notify_defaults: [Option<NotifyMode>; 2],
@@ -657,6 +659,7 @@ impl SettingsView {
             scroll_attempts: 0,
             shown_page: None,
             fading_page: None,
+            leaving_page: None,
             notify_defaults: [None, None],
             notify_notes: [None, None],
             on_here: true,
@@ -2359,6 +2362,81 @@ fn onboarding_due(dir: &std::path::Path) -> bool {
     morpheus_view_model::onboarding::due(dir)
 }
 
+impl SettingsView {
+    /// The body of `page`.
+    fn page_body(&mut self, page: SettingsPage, window: &mut Window, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+        match page {
+            SettingsPage::Account => self.account_page(cx),
+            SettingsPage::Security => self.security_page(cx),
+            SettingsPage::Notifications => self.notifications_page(cx),
+            SettingsPage::Appearance => self.appearance_page(cx),
+            SettingsPage::VoiceVideo => self.voice_page(cx),
+            SettingsPage::StreamerMode => self.streamer_page(cx),
+            SettingsPage::Bridges => self.bridges_page(cx),
+            SettingsPage::Startup => self.startup_page(cx),
+            SettingsPage::Help => self.help_page(window, cx),
+        }
+    }
+
+    /// The page just left, a kept picture over the whole page area that fades out under the new page (#1029). Not for the pages
+    /// whose builders change state (Security, Bridges): they go at once.
+    fn leaving_page_element(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
+        let (was, _, number) = self.leaving_page?;
+        if self.scroll_to_highlight || matches!(was, SettingsPage::Security | SettingsPage::Bridges) {
+            return None;
+        }
+        let body = self.page_body(was, window, cx);
+        let column = div()
+            .flex_1()
+            .min_w_0()
+            .max_w(px(1120.0))
+            .h_full()
+            .flex()
+            .flex_col()
+            .id("settings-page-ghost")
+            .overflow_y_scroll()
+            .child(page_header(was))
+            .children(body);
+        let picture = div().absolute().inset_0().flex().justify_center().child(column);
+        Some(
+            crate::e2e::ghost(crate::motion::fade_out(
+                picture,
+                gpui::SharedString::from(format!("settings-page-out-{number}")),
+            ))
+            .into_any_element(),
+        )
+    }
+}
+
+/// The header of a page: its icon and name.
+fn page_header(page: SettingsPage) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_none()
+            .items_center()
+            .gap(px(8.0))
+            .px(px(20.0))
+            .py(px(16.0))
+            .border_b_1()
+            .border_color(theme::fill_elevated())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .child(icon(page.glyph(), 20.0).text_color(rgb(theme::text())))
+                    .child(
+                        div()
+                            .text_size(px(1.1 * theme::REM))
+                            .font_weight(FontWeight::BOLD)
+                            .child(t(page.label()))
+                            .e2e("h2", "")
+                            .text(t(page.label())),
+                    ),
+            )
+            .e2e("header", "settings-header")
+}
+
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(step) = self.onboarding_step {
@@ -2367,6 +2445,7 @@ impl Render for SettingsView {
         if !self.open {
             self.shown_page = None;
             self.fading_page = None;
+            self.leaving_page = None;
             return div().into_any_element();
         }
         // Whatever holds the focus has gone from the window (a page switched away from a
@@ -2410,8 +2489,23 @@ impl Render for SettingsView {
             self.key_input.read(cx).focus(window);
         }
         let page = self.page;
-        if self.shown_page.is_some_and(|p| p != page) {
+        if let Some(was) = self.shown_page.filter(|p| *p != page) {
             self.fading_page = Some(page);
+            if !crate::motion::reduced() {
+                static NUMBER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+                self.leaving_page = Some((was, std::time::Instant::now(), NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+                // A frame once it is over, so the old page is taken down.
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor()
+                        .timer(crate::motion::EXIT + std::time::Duration::from_millis(90))
+                        .await;
+                    this.update(cx, |_, cx| cx.notify()).ok();
+                })
+                .detach();
+            }
+        }
+        if self.leaving_page.is_some_and(|(_, since, _)| since.elapsed() > crate::motion::EXIT + std::time::Duration::from_millis(60)) {
+            self.leaving_page = None;
         }
         self.shown_page = Some(page);
         let query = self.search.read(cx).value().to_owned();
@@ -2698,42 +2792,9 @@ impl Render for SettingsView {
                 None
             })
         });
-        let body = match page {
-            SettingsPage::Account => self.account_page(cx),
-            SettingsPage::Security => self.security_page(cx),
-            SettingsPage::Notifications => self.notifications_page(cx),
-            SettingsPage::Appearance => self.appearance_page(cx),
-            SettingsPage::VoiceVideo => self.voice_page(cx),
-            SettingsPage::StreamerMode => self.streamer_page(cx),
-            SettingsPage::Bridges => self.bridges_page(cx),
-            SettingsPage::Startup => self.startup_page(cx),
-            SettingsPage::Help => self.help_page(window, cx),
-        };
-        let header = div()
-            .flex()
-            .flex_none()
-            .items_center()
-            .gap(px(8.0))
-            .px(px(20.0))
-            .py(px(16.0))
-            .border_b_1()
-            .border_color(theme::fill_elevated())
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(10.0))
-                    .child(icon(page.glyph(), 20.0).text_color(rgb(theme::text())))
-                    .child(
-                        div()
-                            .text_size(px(1.1 * theme::REM))
-                            .font_weight(FontWeight::BOLD)
-                            .child(t(page.label()))
-                            .e2e("h2", "")
-                            .text(t(page.label())),
-                    ),
-            )
-            .e2e("header", "settings-header");
+        let body = self.page_body(page, window, cx);
+        let header = page_header(page);
+        let ghost = self.leaving_page_element(window, cx);
         let content = div()
             .id("settings-page")
             .flex_1()
@@ -2755,15 +2816,18 @@ impl Render for SettingsView {
             )
             .child(header)
             .children(body)
+            .when(ghost.is_some(), |d| d.occlude())
             .e2e("section", "settings-page")
             .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
                 self.scroll.clone(),
             )));
         let content_area = div()
+            .relative()
             .flex_1()
             .min_w_0()
             .flex()
             .justify_center()
+            .children(ghost)
             .child(content);
         let this = cx.entity();
         let close_button = crate::dialogs::modal_close(move |_, _, cx| {

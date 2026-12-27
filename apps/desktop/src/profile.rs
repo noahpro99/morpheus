@@ -1634,8 +1634,9 @@ impl ProfileCard {
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.close(cx)),
             )
-            .child(modal)
-            .e2e("div", "overlay");
+            .child(modal);
+        // The card and its dim fade in (closing is at once).
+        let layer = crate::motion::fade_in(layer, "profile-modal-in").e2e("div", "overlay");
         deferred(layer).with_priority(25).into_any_element()
     }
 

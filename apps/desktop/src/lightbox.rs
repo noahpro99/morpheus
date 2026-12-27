@@ -394,7 +394,7 @@ impl Lightbox {
             gpui::anchored()
                 .position(at)
                 .snap_to_window_with_margin(px(8.0))
-                .child(panel)
+                .child(crate::motion::rise_in(div().child(panel), "lightbox-menu-in"))
                 .into_any_element(),
         )
     }
