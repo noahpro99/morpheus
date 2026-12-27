@@ -234,6 +234,8 @@ pub struct TimelineView {
     glide: crate::glide::Shared,
     /// When the first messages of the room were drawn: they fade in together then (#1029); rows arriving later rise on their own.
     shown_at: Option<std::time::Instant>,
+    /// Rows that arrived below a held view: their entrance (see `motion::enter`) starts when the view glides to them.
+    settle_enter: Vec<String>,
 }
 
 /// How a following view keeps still while a change at its newest end is drawn (#1029).
@@ -403,6 +405,7 @@ impl TimelineView {
             settle: None,
             glide: Default::default(),
             shown_at: None,
+            settle_enter: Vec::new(),
         };
         // "5 min ago" and "Today" keep up with the clock: draw again now and then.
         cx.spawn(async move |this, cx| {
@@ -867,6 +870,8 @@ impl TimelineView {
         if by_reader || crate::motion::reduced() {
             // Scrolled by the reader (or reduced motion): where it is now is where it stays.
             self.settle = None;
+            self.settle_enter.clear();
+
             return;
         }
         let m = metrics(&self.list);
@@ -878,7 +883,11 @@ impl TimelineView {
             return;
         }
         if measured {
-            let dt = settle.last.elapsed().as_secs_f32().min(0.05);
+            for key in std::mem::take(&mut self.settle_enter) {
+                crate::motion::enter(&key);
+            }
+            let dt
+ = settle.last.elapsed().as_secs_f32().min(0.05);
             let step = (m.from_bottom * (1.0 - (-dt / 0.06).exp())).max(0.5).min(m.from_bottom);
             self.list.scroll_by(px(step));
             settle.expected = self.list.logical_scroll_top();
@@ -1126,6 +1135,7 @@ impl TimelineView {
                 });
             }
         }
+        let scroll_hold = matches!(hold, Some(Hold::Scroll(_)));
         match hold {
             Some(Hold::Scroll(top)) => {
                 ListProbe(self.list.clone()).scroll_to_top(top);
@@ -1145,7 +1155,13 @@ impl TimelineView {
                 if let Row::Message { row, .. } = row
                     && !self.rows.iter().any(|r| matches!(r, Row::Message { row: old, .. } if old.message.unique_id == row.message.unique_id))
                 {
-                    crate::motion::enter(&format!("msg-{}", row.message.unique_id));
+                    let key = format!("msg-{}", row.message.unique_id);
+                    if scroll_hold {
+                        // Below the held view until it glides there: it comes in as it comes into view.
+                        self.settle_enter.push(key);
+                    } else {
+                        crate::motion::enter(&key);
+                    }
                 }
             }
         }
