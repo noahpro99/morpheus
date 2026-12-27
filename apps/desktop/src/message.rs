@@ -2643,8 +2643,13 @@ pub fn message_el(
     if !m.reactions.is_empty() {
         main = main.child(reactions_el(&m.reactions, &m.unique_id, actions));
     }
+    let thread_fade = crate::motion::arrives_late(&format!("thread-{}", m.unique_id), m.thread.is_some());
     if let Some(thread) = &m.thread {
-        main = main.child(thread_chip(thread, &m.unique_id, actions));
+        main = main.child(
+            div()
+                .opacity(thread_fade)
+                .child(thread_chip(thread, &m.unique_id, actions)),
+        );
     }
 
     let group = SharedString::from("message");
@@ -2998,13 +3003,19 @@ fn bubble_el(
                 .child(reactions_el(&m.reactions, &m.unique_id, actions)),
         );
     }
+    let thread_fade = crate::motion::arrives_late(&format!("thread-{}", m.unique_id), m.thread.is_some());
     if let Some(thread) = &m.thread {
         let row = if own {
             div().flex().justify_end()
         } else {
             div().flex().justify_start()
         };
-        main = main.child(row.w_full().child(thread_chip(thread, &m.unique_id, actions)));
+        main = main.child(
+            row.w_full()
+                .opacity(thread_fade)
+                .child(thread_chip(thread, &m.unique_id, actions)),
+        );
+
     }
     let main = main;
 
