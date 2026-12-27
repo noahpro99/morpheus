@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest]
+        os: [macos-14, macos-15, macos-latest]
     steps:
       - uses: actions/checkout@v5
       - name: Rust
@@ -46,7 +46,7 @@ jobs:
           zip=$(scripts/package-macos.sh aarch64-apple-darwin arm64 | tail -1)
           rm -rf smoke && mkdir smoke && ditto -x -k "$zip" smoke
       - name: Glass blurs
-        run: scripts/glass-check.sh smoke/Morpheus.app glass-out "" plain cgs
+        run: scripts/glass-check.sh smoke/Morpheus.app glass-out nsvev ""
       - uses: actions/upload-artifact@v4
         if: always()
         with:

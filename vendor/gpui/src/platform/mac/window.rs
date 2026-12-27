@@ -1291,10 +1291,11 @@ impl PlatformWindow for MacWindow {
             };
             this.native_window.setBackgroundColor_(background_color);
 
-            if NSAppKitVersionNumber < NSAppKitVersionNumber12_0 || blur_variant() == "cgs" {
-                // Whether `-[NSVisualEffectView respondsToSelector:@selector(_updateProxyLayer)]`.
-                // On macOS Catalina/Big Sur `NSVisualEffectView` doesn’t own concrete sublayers
-                // but uses a `CAProxyLayer`. Use the legacy WindowServer API.
+            // The WindowServer blur on every macOS (#1054): the NSVisualEffectView path below
+            // drew no blur on macOS 26 (scripts/glass-check.sh: the stripes behind the window
+            // stayed sharp), while this one blurs and lets the colour through.
+            // MORPHEUS_BLUR_VARIANT=nsvev takes the old path, for that check to compare.
+            if blur_variant() != "nsvev" {
                 let blur_radius = if background_appearance == WindowBackgroundAppearance::Blurred {
                     80
                 } else {
@@ -2640,9 +2641,6 @@ fn blur_variant() -> String {
 extern "C" fn blurred_view_update_layer(this: &Object, _: Sel) {
     unsafe {
         let _: () = msg_send![super(this, class!(NSVisualEffectView)), updateLayer];
-        if blur_variant() == "plain" {
-            return;
-        }
         let layer: id = msg_send![this, layer];
         if !layer.is_null() {
             remove_layer_background(layer);
