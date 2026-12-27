@@ -110,7 +110,7 @@ jobs:
           root=$(xcrun simctl getenv "$SIM" SIMULATOR_ROOT || true)
           echo "simulator root: $root"
           [ -n "$root" ] && find "$root/System/Library" \( -name '*.car' -o -path '*AccessibilityBundles*' -o -name '*.strings' -o -name 'Info.plist' -o -path '*CoreGlyphs*' \) -type f -print0 2>/dev/null \
-            | timeout 300 xargs -0 -n 200 cat > /dev/null || true
+            | perl -e 'alarm 300; exec @ARGV' xargs -0 -n 200 cat > /dev/null || true
 
       - name: XCUITests
         timeout-minutes: 30
