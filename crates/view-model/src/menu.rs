@@ -324,7 +324,7 @@ pub fn with_copy_image(mut items: Vec<MenuItem>, message: &Message) -> Vec<MenuI
 
 /// Whether a menu on `message` has the quick-reaction row on top.
 pub fn offers_quick_reactions(message: &Message) -> bool {
-    !message.is_local_echo
+    !message.is_sending()
 }
 
 /// The items of the menu on `message` in `room`: the hover bar's actions,
@@ -338,7 +338,7 @@ pub fn message_menu(
     targets: &[ForwardTarget],
     touch: bool,
 ) -> Vec<MenuItem> {
-    let can_reply = matches!(message.id, MessageId::Event(_)) && !message.is_local_echo;
+    let can_reply = matches!(message.id, MessageId::Event(_)) && !message.is_sending();
     let mut items = Vec::new();
     if can_reply {
         items.push(MenuItem::new("Reply", MenuAction::Reply));
@@ -349,7 +349,7 @@ pub fn message_menu(
     }
     // Everything below needs a sent event in a known room.
     let sent = match (&message.id, room) {
-        (MessageId::Event(event_id), Some(room)) if !message.is_local_echo => {
+        (MessageId::Event(event_id), Some(room)) if !message.is_sending() => {
             Some((event_id.to_string(), room))
         }
         _ => None,
