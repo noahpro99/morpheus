@@ -2258,41 +2258,41 @@ desktop,apps/desktop/src/switcher.rs:634,impl crate.toggle_switcher,animation-ap
 desktop,apps/desktop/src/switcher.rs:639,impl crate.toggle_switcher,animation-api,motion::cancel,,animated,,uses the animation API
 desktop,apps/desktop/src/switcher.rs:653,impl crate.toggle_switcher,animation-api,motion::hand_off,,animated,,uses the animation API
 desktop,apps/desktop/src/thread.rs:240,impl ThreadPanel.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:849,impl TimelineView.first_fade,animation-api,motion::reduced,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:853,impl TimelineView.first_fade,animation-api,motion::ENTER.as_secs_f32,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:857,impl TimelineView.first_fade,animation-api,motion::ease_out,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:867,impl TimelineView.settle_step,animation-api,motion::reduced,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:893,impl TimelineView.hold_plan,animation-api,motion::reduced,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:1148,impl TimelineView.rebuild,animation-api,motion::enter,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:1443,impl TimelineView.render_row,cond-insert,"else of let (true, Some(preview)) = (shown, card)",,instant-on-purpose,ev:link-preview,else branch of the no-jump reserve: the preview is simply not drawn until it fits (the arrival is the ev:link-preview row)
-desktop,apps/desktop/src/timeline.rs:1446,impl TimelineView.render_row,cond-insert,"let (0, Some(height), Row::Skeleton { older: true }) = (ix, self.top_gap, &row)",,instant-on-purpose,,the placeholder keeps its measured height so the rows below never move (#1038)
-desktop,apps/desktop/src/timeline.rs:1473,impl TimelineView.render_row,cond-insert,self.ignored.contains(row.message.sender.as_str()) && !self.revealed.contains(&row.message.unique_id),,todo,do:expand-collapse,ignored message unfolds with no easing
-desktop,apps/desktop/src/timeline.rs:1638,impl TimelineView.render_row,cond-insert,let Some(readers) = seen_readers,,todo,ev:receipts,read-by faces pop in
-desktop,apps/desktop/src/timeline.rs:1672,impl TimelineView.render_row,list,"for (i, user) in visible_readers.into_iter().enumerate()",,todo,ev:receipts,read-by faces pop in
-desktop,apps/desktop/src/timeline.rs:1698,impl TimelineView.render_row,cond-insert,let Some(label) = overflow_label,,todo,ev:receipts,plus N label pops in
-desktop,apps/desktop/src/timeline.rs:1737,impl TimelineView.render_row,cond-insert,let Some(centre) = single_column,,todo,ev:receipts,receipts placement flips between single column and gutter as the window is resized
-desktop,apps/desktop/src/timeline.rs:1747,impl TimelineView.render_row,cond-insert,fits,,todo,ev:receipts,receipt faces move into or out of the text line as the window is resized or text changes
-desktop,apps/desktop/src/timeline.rs:1757,impl TimelineView.render_row,cond-insert,else of fits,,todo,ev:receipts,receipt faces move to a separate line as the window is resized or text changes
-desktop,apps/desktop/src/timeline.rs:1761,impl TimelineView.render_row,cond-insert,"self.reserve.show( &row.message.unique_id, crate::view_model::no_jump::Late::ReceiptsBelow, true, newest, )",,instant-on-purpose,ev:receipts,"AGENTS.md section 4 no-jump rule: the receipts slot is reserved before the faces arrive, so it never moves a drawn row"
-desktop,apps/desktop/src/timeline.rs:1799,impl TimelineView.render_row,switch,receipts_overlay,,todo,ev:receipts,overlay faces pop in at the bottom edge
-desktop,apps/desktop/src/timeline.rs:2290,impl TimelineView.scrollbar_el,cond-insert,Option<AnyElement>,,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2324,impl TimelineView.scrollbar_el,cond-insert,let thumb = (frame.opacity > 0.0).then(||,,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2332,impl TimelineView.scrollbar_el,style-state,bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() })),,todo,do:hover,thumb colour switches when it widens
-desktop,apps/desktop/src/timeline.rs:2378,impl TimelineView.scrollbar_el,list,.children(thumb),,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2423,impl TimelineView.render,list,list(self.list.clone(),,animated,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions;do:send-message;do:delete-message,a message arriving at the newest end rises 6 px and fades in over 200 ms (motion::enter in TimelineView::rebuild); prepend and first load stay instant (motion_1029)
-desktop,apps/desktop/src/timeline.rs:2450,impl TimelineView.render,list,.children(scrollbar),,animated,do:scroll,scrollbar thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2454,impl TimelineView.render,cond-insert,dragging,,not-ui,do:scroll,invisible mouse listener canvas while dragging
-desktop,apps/desktop/src/timeline.rs:2493,impl TimelineView.render,cond-insert,let Some(error) = &self.load_error,,todo,ev:error,load error text pops in
-desktop,apps/desktop/src/timeline.rs:2512,impl TimelineView.render,cond-insert,away,jump-to-bottom,animated,do:scroll;do:jump-to-latest,jump pill uses motion::rise_in
-desktop,apps/desktop/src/timeline.rs:2542,impl TimelineView.render,list,".children(show_key.then(|| { crate::dialogs::key_cap_hover( ""Esc"", rest_fill, hover_fill, ""jump-pill"", ) }))",,instant-on-purpose,do:open-thread,show_key is fixed by the panel mode (thread vs side panel) when the view is built
-desktop,apps/desktop/src/timeline.rs:2551,impl TimelineView.render,animation-api,motion::rise_in,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:2598,impl TimelineView.render,cond-insert,banner,,todo,ev:verification;do:verify,key banner pops in above the timeline
-desktop,apps/desktop/src/timeline.rs:2620,key_banner,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2625,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2625,key_banner,style-state,.text_color(if primary {,,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2630,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2630,key_banner,style-state,".child(icon(glyph, 16.0).text_color(if primary {",,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:3359,impl TimelineView.edit_el,cond-insert,Option<AnyElement>,,todo,do:edit-message,"the message text is replaced by the edit input when the user starts editing, and back when done"
+desktop,apps/desktop/src/timeline.rs:842,impl TimelineView.settle_step,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:855,impl TimelineView.settle_step,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:863,impl TimelineView.settle_step,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:881,impl TimelineView.hold_plan,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:1088,impl TimelineView.rebuild,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:1176,impl TimelineView.rebuild,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:1478,impl TimelineView.render_row,cond-insert,"else of let (true, Some(preview)) = (shown, card)",,instant-on-purpose,ev:link-preview,else branch of the no-jump reserve: the preview is simply not drawn until it fits (the arrival is the ev:link-preview row)
+desktop,apps/desktop/src/timeline.rs:1481,impl TimelineView.render_row,cond-insert,"let (0, Some(height), Row::Skeleton { older: true }) = (ix, self.top_gap, &row)",,instant-on-purpose,,the placeholder keeps its measured height so the rows below never move (#1038)
+desktop,apps/desktop/src/timeline.rs:1508,impl TimelineView.render_row,cond-insert,self.ignored.contains(row.message.sender.as_str()) && !self.revealed.contains(&row.message.unique_id),,todo,do:expand-collapse,ignored message unfolds with no easing
+desktop,apps/desktop/src/timeline.rs:1673,impl TimelineView.render_row,cond-insert,let Some(readers) = seen_readers,,todo,ev:receipts,read-by faces pop in
+desktop,apps/desktop/src/timeline.rs:1707,impl TimelineView.render_row,list,"for (i, user) in visible_readers.into_iter().enumerate()",,todo,ev:receipts,read-by faces pop in
+desktop,apps/desktop/src/timeline.rs:1733,impl TimelineView.render_row,cond-insert,let Some(label) = overflow_label,,todo,ev:receipts,plus N label pops in
+desktop,apps/desktop/src/timeline.rs:1772,impl TimelineView.render_row,cond-insert,let Some(centre) = single_column,,todo,ev:receipts,receipts placement flips between single column and gutter as the window is resized
+desktop,apps/desktop/src/timeline.rs:1782,impl TimelineView.render_row,cond-insert,fits,,todo,ev:receipts,receipt faces move into or out of the text line as the window is resized or text changes
+desktop,apps/desktop/src/timeline.rs:1792,impl TimelineView.render_row,cond-insert,else of fits,,todo,ev:receipts,receipt faces move to a separate line as the window is resized or text changes
+desktop,apps/desktop/src/timeline.rs:1796,impl TimelineView.render_row,cond-insert,"self.reserve.show( &row.message.unique_id, crate::view_model::no_jump::Late::ReceiptsBelow, true, newest, )",,instant-on-purpose,ev:receipts,"AGENTS.md section 4 no-jump rule: the receipts slot is reserved before the faces arrive, so it never moves a drawn row"
+desktop,apps/desktop/src/timeline.rs:1834,impl TimelineView.render_row,switch,receipts_overlay,,todo,ev:receipts,overlay faces pop in at the bottom edge
+desktop,apps/desktop/src/timeline.rs:2328,impl TimelineView.scrollbar_el,cond-insert,Option<AnyElement>,,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2362,impl TimelineView.scrollbar_el,cond-insert,let thumb = (frame.opacity > 0.0).then(||,,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2370,impl TimelineView.scrollbar_el,style-state,bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() })),,todo,do:hover,thumb colour switches when it widens
+desktop,apps/desktop/src/timeline.rs:2416,impl TimelineView.scrollbar_el,list,.children(thumb),,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2460,impl TimelineView.render,list,list(self.list.clone(),,animated,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions;do:send-message;do:delete-message,a message arriving at the newest end rises 6 px and fades in over 200 ms (motion::enter in TimelineView::rebuild); prepend and first load stay instant (motion_1029)
+desktop,apps/desktop/src/timeline.rs:2488,impl TimelineView.render,list,.children(scrollbar),,animated,do:scroll,scrollbar thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2492,impl TimelineView.render,cond-insert,dragging,,not-ui,do:scroll,invisible mouse listener canvas while dragging
+desktop,apps/desktop/src/timeline.rs:2531,impl TimelineView.render,cond-insert,let Some(error) = &self.load_error,,todo,ev:error,load error text pops in
+desktop,apps/desktop/src/timeline.rs:2550,impl TimelineView.render,cond-insert,away,jump-to-bottom,animated,do:scroll;do:jump-to-latest,jump pill uses motion::rise_in
+desktop,apps/desktop/src/timeline.rs:2580,impl TimelineView.render,list,".children(show_key.then(|| { crate::dialogs::key_cap_hover( ""Esc"", rest_fill, hover_fill, ""jump-pill"", ) }))",,instant-on-purpose,do:open-thread,show_key is fixed by the panel mode (thread vs side panel) when the view is built
+desktop,apps/desktop/src/timeline.rs:2589,impl TimelineView.render,animation-api,motion::rise_in,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:2636,impl TimelineView.render,cond-insert,banner,,todo,ev:verification;do:verify,key banner pops in above the timeline
+desktop,apps/desktop/src/timeline.rs:2658,key_banner,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2663,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2663,key_banner,style-state,.text_color(if primary {,,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2668,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2668,key_banner,style-state,".child(icon(glyph, 16.0).text_color(if primary {",,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:3397,impl TimelineView.edit_el,cond-insert,Option<AnyElement>,,todo,do:edit-message,"the message text is replaced by the edit input when the user starts editing, and back when done"
 desktop,apps/desktop/src/titlebar.rs:45,title_mark,switch,server,,todo,do:select-room,title mark swaps between logo and server icon
 desktop,apps/desktop/src/titlebar.rs:191,streamer_button,cond-insert,!on,,todo,do:toggle-setting,streamer button pops in and out
 desktop,apps/desktop/src/titlebar.rs:264,render,cond-insert,unread > 0,,todo,ev:unread-counts,inbox badge pops in
