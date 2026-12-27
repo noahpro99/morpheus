@@ -102,6 +102,16 @@ jobs:
       - name: Simulator booted
         run: xcrun simctl bootstatus "$SIM" -b
 
+      # The runner's disk is cold: the first symbol lookup, the accessibility bundles and the string tables the app and XCUITest load after sign-in each read
+      # their files at the pace of a page fault, and the app's main thread stood still for 30 s or more (#1053). Reading the simulator's catalogs and
+      # accessibility bundles once puts them in the page cache before the first test.
+      - name: Warm the simulator's catalogs
+        run: |
+          root=$(xcrun simctl getenv "$SIM" SIMULATOR_ROOT || true)
+          echo "simulator root: $root"
+          [ -n "$root" ] && find "$root/System/Library" \( -name '*.car' -o -path '*AccessibilityBundles*' -o -name '*.strings' -o -name 'Info.plist' -o -path '*CoreGlyphs*' \) -type f -print0 2>/dev/null \
+            | timeout 300 xargs -0 -n 200 cat > /dev/null || true
+
       - name: XCUITests
         timeout-minutes: 30
         shell: bash
