@@ -103,7 +103,7 @@ impl Shell {
         };
         let preview = cx.new(|cx| RoomPreview::new(session, room, via, cx));
         cx.subscribe(&preview, |this: &mut Self, _, _: &Closed, cx| {
-            this.dialog_close(cx)
+            this.dialog_leave(cx)
         })
         .detach();
         cx.subscribe(&preview, |this: &mut Self, _, joined: &Joined, cx| {

@@ -1277,46 +1277,54 @@ desktop,apps/desktop/src/composer.rs:1577,impl Composer.render,cond-insert,let S
 desktop,apps/desktop/src/composer.rs:1580,impl Composer.render,cond-insert,let Some(panel) = self.emoji_panel_el(cx),,animated,do:emoji-picker,panel carries motion::rise_in
 desktop,apps/desktop/src/diagnostics.rs:583,impl Shell.diagnostics_overlay,cond-insert,Option<AnyElement>,,instant-on-purpose,do:keyboard-shortcut,"developer diagnostics overlay toggled by shortcut, not product UI"
 desktop,apps/desktop/src/diagnostics.rs:630,impl Shell.diagnostics_overlay,list,.children(lines),,instant-on-purpose,do:keyboard-shortcut,"diagnostics text lines refreshed each second, text content"
-desktop,apps/desktop/src/dialogs.rs:556,overlay,animation-api,motion::leave,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:615,overlay,animation-api,motion::leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:615,overlay,style-state,"crate::motion::leaving(""overlay"").is_none()",,animated,do:open-dialog,overlay layer fades out via motion::leaving
-desktop,apps/desktop/src/dialogs.rs:634,overlay,animation-api,motion::handed_off,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:635,overlay,animation-api,motion::appear,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:636,overlay,animation-api,motion::leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:645,overlay,overlay,deferred(layer,,animated,do:open-dialog,motion::appear fade and rise plus leave fade
-desktop,apps/desktop/src/dialogs.rs:753,dialog_button,style-state,danger,,instant-on-purpose,do:open-dialog,danger style fixed per button when the dialog is built
-desktop,apps/desktop/src/dialogs.rs:759,dialog_button,style-state,!danger,,instant-on-purpose,do:open-dialog,danger style fixed per button when the dialog is built
-desktop,apps/desktop/src/dialogs.rs:769,actions,list,.children(buttons),,instant-on-purpose,do:open-dialog,button set fixed when the dialog is built
-desktop,apps/desktop/src/dialogs.rs:778,render_dialog,cond-insert,Option<AnyElement>,,animated,do:open-dialog,dialog wrapped by overlay motion::appear
-desktop,apps/desktop/src/dialogs.rs:799,render_dialog,switch,dialog,confirm-dialog,animated,do:open-dialog,dialog wrapped by overlay motion::appear
-desktop,apps/desktop/src/dialogs.rs:839,render_dialog,style-state,opens_room,,instant-on-purpose,do:open-dialog,confirm button fill decided when the dialog is built
-desktop,apps/desktop/src/dialogs.rs:922,render_dialog,cond-insert,message.reactions.is_empty(),,instant-on-purpose,ev:reactions,reactions dialog is a snapshot built with the dialog
-desktop,apps/desktop/src/dialogs.rs:925,render_dialog,list,.children(message.reactions.iter().map(|reaction| { div() .flex() .items_baseline() .gap(px(12.0)) .child( div...,,instant-on-purpose,ev:reactions,reaction rows built with the dialog snapshot
-desktop,apps/desktop/src/dialogs.rs:942,render_dialog,list,".children(reaction.senders.iter().enumerate().map(|(i, sender)| { let name = crate::streamer::name(sender.loca...",,instant-on-purpose,ev:reactions,sender names built with the dialog snapshot
-desktop,apps/desktop/src/dialogs.rs:1033,render_dialog,list,".children(crate::view_model::hotkeys::GROUPS .iter() .map(|(group, rows)| help_group(group, rows)))",,instant-on-purpose,do:open-dialog,static shortcut list built with the dialog
-desktop,apps/desktop/src/dialogs.rs:1043,render_dialog,style-state,!on,,instant-on-purpose,do:toggle-setting,vim setting read once when the help dialog opens
-desktop,apps/desktop/src/dialogs.rs:1044,render_dialog,list,".children(crate::view_model::hotkeys::VIM_GROUPS .iter() .map(|(group, rows)| help_group(group, rows)))",,instant-on-purpose,do:open-dialog,static vim shortcut list built with the dialog
-desktop,apps/desktop/src/dialogs.rs:1113,render_toasts,cond-insert,Option<AnyElement>,,todo,ev:toast,toast stack pops out when the last toast is dismissed
-desktop,apps/desktop/src/dialogs.rs:1125,render_toasts,list,.children(shell.toasts.items.iter().map(|toast| { let id = toast.id; let el = div() .id(ElementId::from(Shared...,,todo,ev:toast,slide_in on arrival but dismissed toast pops out and siblings jump
-desktop,apps/desktop/src/dialogs.rs:1155,render_toasts,cond-insert,toast.undo,,instant-on-purpose,ev:toast,undo button decided when the toast is created
-desktop,apps/desktop/src/dialogs.rs:1177,render_toasts,animation-api,motion::slide_in,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:1183,render_toasts,overlay,deferred(stack,,animated,ev:toast,each toast wrapped in motion::slide_in
-desktop,apps/desktop/src/dialogs.rs:1257,impl ReportDialog.render,cond-insert,!reported,,todo,do:press,Report button vanishes and Close shifts after success
-desktop,apps/desktop/src/dialogs.rs:1260,impl ReportDialog.render,style-state,self.busy,,animated,do:press,opacity change on element with .id report-send
-desktop,apps/desktop/src/dialogs.rs:1302,impl ReportDialog.render,switch,&self.result,,todo,do:press,result line pops in under the reason box
-desktop,apps/desktop/src/dialogs.rs:1302,impl ReportDialog.render,list,.children(match &self.result { Some(Ok(text)) => Some( div() .text_color(rgb(theme::ok())) .child(*text) .e2e(...,,todo,do:press,result line pops in under the reason box
-desktop,apps/desktop/src/dialogs.rs:1437,impl PinnedDialog.render,switch,&self.list,,todo,do:open-dialog,pinned list pops in after loading
-desktop,apps/desktop/src/dialogs.rs:1455,impl PinnedDialog.render,list,for item in list.iter().rev(),,todo,do:open-dialog,pinned rows pop in after loading
-desktop,apps/desktop/src/dialogs.rs:1470,impl PinnedDialog.render,list,.children(item.sender.as_ref().map(|sender| { div() .font_weight(FontWeight::SEMIBOLD) .child(sender.localpart...,,instant-on-purpose,do:open-dialog,sender line inside a row built with the row
-desktop,apps/desktop/src/dialogs.rs:1533,help_group,list,".children(rows.iter().map(|(keys, what)| { div() .flex() .gap(px(12.0)) .child( div() .w(px(200.0)) .flex_none...",,instant-on-purpose,do:open-dialog,static shortcut rows built with the dialog
-desktop,apps/desktop/src/dialogs.rs:1564,keys_el,list,".children(variants.into_iter().enumerate().map(|(i, v)| { let mut el = div().flex().items_center().gap(px(2.0)...",,instant-on-purpose,do:open-dialog,static key caps built with the dialog
-desktop,apps/desktop/src/dialogs.rs:1566,keys_el,cond-insert,i > 0,,instant-on-purpose,do:open-dialog,static separator between key variants
-desktop,apps/desktop/src/dialogs.rs:1570,keys_el,list,".children(alternatives.into_iter().enumerate().map(move |(j, alt)| { let mut ael = div().flex().items_center()...",,instant-on-purpose,do:open-dialog,static key caps built with the dialog
-desktop,apps/desktop/src/dialogs.rs:1572,keys_el,cond-insert,j > 0,,instant-on-purpose,do:open-dialog,static separator between key alternatives
-desktop,apps/desktop/src/dialogs.rs:1586,keys_el,list,".children(keys.into_iter().map(|k| key_cap(SharedString::from(k), None)))",,instant-on-purpose,do:open-dialog,static key caps built with the dialog
-desktop,apps/desktop/src/dialogs.rs:1656,open_prompt,cond-insert,Option<AnyElement>,,animated,do:open-dialog,prompt returned through overlay motion::appear
-desktop,apps/desktop/src/dialogs.rs:1657,open_prompt,switch,action,,instant-on-purpose,do:open-dialog,which prompt body is chosen before the first frame
-desktop,apps/desktop/src/dialogs.rs:1660,open_prompt,cond-insert,room.is_dm,,instant-on-purpose,do:open-dialog,"label choice for DM or room, same slot"
+desktop,apps/desktop/src/dialogs.rs:110,impl Shell.dismiss_toast,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:123,impl Shell.dismiss_toast,animation-api,motion::EXIT,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:130,impl Shell.dismiss_toast,animation-api,motion::note,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:406,impl Shell.dialog_leave,animation-api,motion::leave_app,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:590,overlay,animation-api,motion::leave,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:649,overlay,animation-api,motion::leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:649,overlay,style-state,"crate::motion::leaving(""overlay"").is_none()",,animated,do:open-dialog,overlay layer fades out via motion::leaving
+desktop,apps/desktop/src/dialogs.rs:668,overlay,animation-api,motion::handed_off,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:669,overlay,animation-api,motion::appear,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:670,overlay,animation-api,motion::leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:679,overlay,overlay,deferred(layer,,animated,do:open-dialog,motion::appear fade and rise plus leave fade
+desktop,apps/desktop/src/dialogs.rs:787,dialog_button,style-state,danger,,instant-on-purpose,do:open-dialog,danger style fixed per button when the dialog is built
+desktop,apps/desktop/src/dialogs.rs:793,dialog_button,style-state,!danger,,instant-on-purpose,do:open-dialog,danger style fixed per button when the dialog is built
+desktop,apps/desktop/src/dialogs.rs:803,actions,list,.children(buttons),,instant-on-purpose,do:open-dialog,button set fixed when the dialog is built
+desktop,apps/desktop/src/dialogs.rs:812,render_dialog,cond-insert,Option<AnyElement>,,animated,do:open-dialog,dialog wrapped by overlay motion::appear
+desktop,apps/desktop/src/dialogs.rs:833,render_dialog,switch,dialog,confirm-dialog,animated,do:open-dialog,dialog wrapped by overlay motion::appear
+desktop,apps/desktop/src/dialogs.rs:873,render_dialog,style-state,opens_room,,instant-on-purpose,do:open-dialog,confirm button fill decided when the dialog is built
+desktop,apps/desktop/src/dialogs.rs:956,render_dialog,cond-insert,message.reactions.is_empty(),,instant-on-purpose,ev:reactions,reactions dialog is a snapshot built with the dialog
+desktop,apps/desktop/src/dialogs.rs:959,render_dialog,list,.children(message.reactions.iter().map(|reaction| { div() .flex() .items_baseline() .gap(px(12.0)) .child( div...,,instant-on-purpose,ev:reactions,reaction rows built with the dialog snapshot
+desktop,apps/desktop/src/dialogs.rs:976,render_dialog,list,".children(reaction.senders.iter().enumerate().map(|(i, sender)| { let name = crate::streamer::name(sender.loca...",,instant-on-purpose,ev:reactions,sender names built with the dialog snapshot
+desktop,apps/desktop/src/dialogs.rs:1067,render_dialog,list,".children(crate::view_model::hotkeys::GROUPS .iter() .map(|(group, rows)| help_group(group, rows)))",,instant-on-purpose,do:open-dialog,static shortcut list built with the dialog
+desktop,apps/desktop/src/dialogs.rs:1077,render_dialog,style-state,!on,,instant-on-purpose,do:toggle-setting,vim setting read once when the help dialog opens
+desktop,apps/desktop/src/dialogs.rs:1078,render_dialog,list,".children(crate::view_model::hotkeys::VIM_GROUPS .iter() .map(|(group, rows)| help_group(group, rows)))",,instant-on-purpose,do:open-dialog,static vim shortcut list built with the dialog
+desktop,apps/desktop/src/dialogs.rs:1147,render_toasts,cond-insert,Option<AnyElement>,,todo,ev:toast,toast stack pops out when the last toast is dismissed
+desktop,apps/desktop/src/dialogs.rs:1159,render_toasts,list,.children(shell.toasts.items.iter().map(|toast| { let id = toast.id; let el = div() .id(ElementId::from(Shared...,,todo,ev:toast,slide_in on arrival but dismissed toast pops out and siblings jump
+desktop,apps/desktop/src/dialogs.rs:1185,render_toasts,cond-insert,toast.undo,,instant-on-purpose,ev:toast,undo button decided when the toast is created
+desktop,apps/desktop/src/dialogs.rs:1208,render_toasts,cond-insert,let Some(since) = shell.leaving_toasts.get(&id),,animated,,toast exit: fades and slides away over 120 ms (motion_1029)
+desktop,apps/desktop/src/dialogs.rs:1209,render_toasts,animation-api,motion::ease_out,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:1210,render_toasts,animation-api,motion::EXIT.as_secs_f32,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:1212,render_toasts,animation-api,motion::note,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:1221,render_toasts,animation-api,motion::slide_in,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:1228,render_toasts,overlay,deferred(stack,,animated,ev:toast,each toast wrapped in motion::slide_in
+desktop,apps/desktop/src/dialogs.rs:1302,impl ReportDialog.render,cond-insert,!reported,,todo,do:press,Report button vanishes and Close shifts after success
+desktop,apps/desktop/src/dialogs.rs:1305,impl ReportDialog.render,style-state,self.busy,,animated,do:press,opacity change on element with .id report-send
+desktop,apps/desktop/src/dialogs.rs:1347,impl ReportDialog.render,switch,&self.result,,todo,do:press,result line pops in under the reason box
+desktop,apps/desktop/src/dialogs.rs:1347,impl ReportDialog.render,list,.children(match &self.result { Some(Ok(text)) => Some( div() .text_color(rgb(theme::ok())) .child(*text) .e2e(...,,todo,do:press,result line pops in under the reason box
+desktop,apps/desktop/src/dialogs.rs:1482,impl PinnedDialog.render,switch,&self.list,,todo,do:open-dialog,pinned list pops in after loading
+desktop,apps/desktop/src/dialogs.rs:1500,impl PinnedDialog.render,list,for item in list.iter().rev(),,todo,do:open-dialog,pinned rows pop in after loading
+desktop,apps/desktop/src/dialogs.rs:1515,impl PinnedDialog.render,list,.children(item.sender.as_ref().map(|sender| { div() .font_weight(FontWeight::SEMIBOLD) .child(sender.localpart...,,instant-on-purpose,do:open-dialog,sender line inside a row built with the row
+desktop,apps/desktop/src/dialogs.rs:1578,help_group,list,".children(rows.iter().map(|(keys, what)| { div() .flex() .gap(px(12.0)) .child( div() .w(px(200.0)) .flex_none...",,instant-on-purpose,do:open-dialog,static shortcut rows built with the dialog
+desktop,apps/desktop/src/dialogs.rs:1609,keys_el,list,".children(variants.into_iter().enumerate().map(|(i, v)| { let mut el = div().flex().items_center().gap(px(2.0)...",,instant-on-purpose,do:open-dialog,static key caps built with the dialog
+desktop,apps/desktop/src/dialogs.rs:1611,keys_el,cond-insert,i > 0,,instant-on-purpose,do:open-dialog,static separator between key variants
+desktop,apps/desktop/src/dialogs.rs:1615,keys_el,list,".children(alternatives.into_iter().enumerate().map(move |(j, alt)| { let mut ael = div().flex().items_center()...",,instant-on-purpose,do:open-dialog,static key caps built with the dialog
+desktop,apps/desktop/src/dialogs.rs:1617,keys_el,cond-insert,j > 0,,instant-on-purpose,do:open-dialog,static separator between key alternatives
+desktop,apps/desktop/src/dialogs.rs:1631,keys_el,list,".children(keys.into_iter().map(|k| key_cap(SharedString::from(k), None)))",,instant-on-purpose,do:open-dialog,static key caps built with the dialog
+desktop,apps/desktop/src/dialogs.rs:1701,open_prompt,cond-insert,Option<AnyElement>,,animated,do:open-dialog,prompt returned through overlay motion::appear
+desktop,apps/desktop/src/dialogs.rs:1702,open_prompt,switch,action,,instant-on-purpose,do:open-dialog,which prompt body is chosen before the first frame
+desktop,apps/desktop/src/dialogs.rs:1705,open_prompt,cond-insert,room.is_dm,,instant-on-purpose,do:open-dialog,"label choice for DM or room, same slot"
 desktop,apps/desktop/src/discover.rs:339,impl Discover.row,cond-insert,let Some(topic) = vm::topic(room),,instant-on-purpose,do:search,topic line is part of the listing row built with it
 desktop,apps/desktop/src/discover.rs:372,impl Discover.row,style-state,joining,,animated,do:press,opacity change on element with .id discover-join
 desktop,apps/desktop/src/discover.rs:408,impl Discover.chip,style-state,failed,,todo,ev:error,chip padding jumps when its server fails
@@ -1561,56 +1569,60 @@ desktop,apps/desktop/src/message.rs:2634,message_el,cond-insert,let Some(card) =
 desktop,apps/desktop/src/message.rs:2637,message_el,cond-insert,!m.reactions.is_empty(),,todo,ev:reactions,reaction row pops in under the message
 desktop,apps/desktop/src/message.rs:2640,message_el,cond-insert,let Some(thread) = &m.thread,,todo,ev:threads,thread chip pops in under the message
 desktop,apps/desktop/src/message.rs:2664,message_el,animation-api,motion::echo_opacity,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:2668,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
-desktop,apps/desktop/src/message.rs:2676,message_el,cond-insert,pics.avatar_waiting && pics.avatar.is_none(),,instant-on-purpose,ev:media-arrival,skeleton circle swapped in the same avatar slot
-desktop,apps/desktop/src/message.rs:2678,message_el,cond-insert,else of pics.avatar_waiting && pics.avatar.is_none(),,instant-on-purpose,ev:media-arrival,avatar picture in the same slot as its skeleton
-desktop,apps/desktop/src/message.rs:2698,message_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
-desktop,apps/desktop/src/message.rs:2709,message_el,list,.children(m.shield.as_ref().map(|shield| { div() .absolute() .left_0() .top(px((theme::REM * theme::LINE_HEIGH...,,todo,ev:verification,shield icon pops into the gutter
-desktop,apps/desktop/src/message.rs:2716,message_el,cond-insert,m.shield.is_none(),,todo,do:hover,hover time uses group_hover opacity on an element with no id
-desktop,apps/desktop/src/message.rs:2743,message_el,cond-insert,lit,,instant-on-purpose,ev:timeline.set,mention tint fixed by the event
-desktop,apps/desktop/src/message.rs:2757,message_el,cond-insert,let Some(actions) = actions,,todo,do:hover,hover action bar fades via group_hover opacity on an element with no id
-desktop,apps/desktop/src/message.rs:2763,message_el,cond-insert,!m.is_local_echo,,instant-on-purpose,ev:timeline.send-state,"bar invisible at rest, absent only for a local echo"
-desktop,apps/desktop/src/message.rs:2771,message_el,cond-insert,pics.selected,,todo,do:keyboard-shortcut,vim selection bar pops in
-desktop,apps/desktop/src/message.rs:2796,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
-desktop,apps/desktop/src/message.rs:2802,message_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
-desktop,apps/desktop/src/message.rs:2818,bubble_el,cond-insert,Option<AnyElement>,,not-ui,,"parameter type, not a branch"
-desktop,apps/desktop/src/message.rs:2837,bubble_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
-desktop,apps/desktop/src/message.rs:2838,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,side fixed by sender
-desktop,apps/desktop/src/message.rs:2856,bubble_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the bubble header
-desktop,apps/desktop/src/message.rs:2858,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,side fixed by sender
-desktop,apps/desktop/src/message.rs:2905,bubble_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the bubble
-desktop,apps/desktop/src/message.rs:2911,bubble_el,cond-insert,let Some(reply) = &m.in_reply_to,,instant-on-purpose,ev:timeline.set,"quote fixed by the event, drawn from the first frame"
-desktop,apps/desktop/src/message.rs:2914,bubble_el,switch,pics.editor.borrow_mut().take(),,todo,do:edit-message,body swaps for the edit box
-desktop,apps/desktop/src/message.rs:2927,bubble_el,cond-insert,let Some(receipts) = receipts_below,,todo,ev:receipts,seen-by row pops in under the bubble
-desktop,apps/desktop/src/message.rs:2930,bubble_el,cond-insert,"let Some(card) = invite_embed(row, links)",,instant-on-purpose,ev:timeline.set,card decided by the message text
-desktop,apps/desktop/src/message.rs:2933,bubble_el,cond-insert,let Some(card) = &pics.preview,,todo,ev:link-preview,link preview card pops in under the bubble
-desktop,apps/desktop/src/message.rs:2977,bubble_el,cond-insert,!m.reactions.is_empty(),,todo,ev:reactions,reaction row pops in under the bubble
-desktop,apps/desktop/src/message.rs:2978,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,side fixed by sender
-desktop,apps/desktop/src/message.rs:2980,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,side fixed by sender
-desktop,apps/desktop/src/message.rs:2988,bubble_el,cond-insert,let Some(thread) = &m.thread,,todo,ev:threads,thread chip pops in under the bubble
-desktop,apps/desktop/src/message.rs:2989,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,side fixed by sender
-desktop,apps/desktop/src/message.rs:2991,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,side fixed by sender
-desktop,apps/desktop/src/message.rs:3020,bubble_el,animation-api,motion::echo_opacity,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:3024,bubble_el,cond-insert,show_header && !own,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
-desktop,apps/desktop/src/message.rs:3030,bubble_el,cond-insert,pics.avatar_waiting && pics.avatar.is_none(),,instant-on-purpose,ev:media-arrival,skeleton circle swapped in the same avatar slot
-desktop,apps/desktop/src/message.rs:3032,bubble_el,cond-insert,else of pics.avatar_waiting && pics.avatar.is_none(),,instant-on-purpose,ev:media-arrival,avatar picture in the same slot as its skeleton
-desktop,apps/desktop/src/message.rs:3052,bubble_el,cond-insert,!own,,instant-on-purpose,ev:timeline.set,side fixed by sender
-desktop,apps/desktop/src/message.rs:3063,bubble_el,list,.children(m.shield.as_ref().map(|shield| { div() .absolute() .left_0() .top(px((theme::REM * theme::LINE_HEIGH...,,todo,ev:verification,shield icon pops into the bubble gutter
-desktop,apps/desktop/src/message.rs:3070,bubble_el,cond-insert,m.shield.is_none(),,todo,do:hover,hover time uses group_hover opacity on an element with no id
-desktop,apps/desktop/src/message.rs:3100,bubble_el,cond-insert,lit,,instant-on-purpose,ev:timeline.set,mention tint fixed by the event
-desktop,apps/desktop/src/message.rs:3114,bubble_el,cond-insert,let Some(actions) = actions,,todo,do:hover,hover action bar fades via group_hover opacity on an element with no id
-desktop,apps/desktop/src/message.rs:3119,bubble_el,cond-insert,!m.is_local_echo,,instant-on-purpose,ev:timeline.send-state,"bar invisible at rest, absent only for a local echo"
-desktop,apps/desktop/src/message.rs:3126,bubble_el,cond-insert,pics.selected,,todo,do:keyboard-shortcut,vim selection bar pops in
-desktop,apps/desktop/src/message.rs:3151,bubble_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
-desktop,apps/desktop/src/message.rs:3157,bubble_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
-desktop,apps/desktop/src/message.rs:3196,other_row,switch,row,,instant-on-purpose,ev:timeline.insert,row kind fixed by the timeline item
-desktop,apps/desktop/src/message.rs:3343,invite_embed,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
-desktop,apps/desktop/src/message.rs:3414,preview_el,cond-insert,let Some(site) = &preview.site,,instant-on-purpose,ev:link-preview,card arrives whole with its fields
-desktop,apps/desktop/src/message.rs:3425,preview_el,cond-insert,let Some(title) = &preview.title,,instant-on-purpose,ev:link-preview,card arrives whole with its fields
-desktop,apps/desktop/src/message.rs:3435,preview_el,cond-insert,let Some(description) = &preview.description,,instant-on-purpose,ev:link-preview,card arrives whole with its fields
-desktop,apps/desktop/src/message.rs:3451,preview_el,cond-insert,preview.image.is_some(),,instant-on-purpose,ev:link-preview,image slot reserved at its final size
-desktop,apps/desktop/src/message.rs:3459,preview_el,switch,&card.image,,animated,ev:media-arrival,preview image opacity from motion::arrived
-desktop,apps/desktop/src/message.rs:3469,preview_el,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2665,message_el,animation-api,motion::entering,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2670,message_el,animation-api,motion::RISE,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2672,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
+desktop,apps/desktop/src/message.rs:2680,message_el,cond-insert,pics.avatar_waiting && pics.avatar.is_none(),,instant-on-purpose,ev:media-arrival,skeleton circle swapped in the same avatar slot
+desktop,apps/desktop/src/message.rs:2682,message_el,cond-insert,else of pics.avatar_waiting && pics.avatar.is_none(),,instant-on-purpose,ev:media-arrival,avatar picture in the same slot as its skeleton
+desktop,apps/desktop/src/message.rs:2702,message_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
+desktop,apps/desktop/src/message.rs:2713,message_el,list,.children(m.shield.as_ref().map(|shield| { div() .absolute() .left_0() .top(px((theme::REM * theme::LINE_HEIGH...,,todo,ev:verification,shield icon pops into the gutter
+desktop,apps/desktop/src/message.rs:2720,message_el,cond-insert,m.shield.is_none(),,todo,do:hover,hover time uses group_hover opacity on an element with no id
+desktop,apps/desktop/src/message.rs:2747,message_el,cond-insert,lit,,instant-on-purpose,ev:timeline.set,mention tint fixed by the event
+desktop,apps/desktop/src/message.rs:2761,message_el,cond-insert,let Some(actions) = actions,,todo,do:hover,hover action bar fades via group_hover opacity on an element with no id
+desktop,apps/desktop/src/message.rs:2767,message_el,cond-insert,!m.is_local_echo,,instant-on-purpose,ev:timeline.send-state,"bar invisible at rest, absent only for a local echo"
+desktop,apps/desktop/src/message.rs:2775,message_el,cond-insert,pics.selected,,todo,do:keyboard-shortcut,vim selection bar pops in
+desktop,apps/desktop/src/message.rs:2800,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
+desktop,apps/desktop/src/message.rs:2806,message_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
+desktop,apps/desktop/src/message.rs:2822,bubble_el,cond-insert,Option<AnyElement>,,not-ui,,"parameter type, not a branch"
+desktop,apps/desktop/src/message.rs:2841,bubble_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
+desktop,apps/desktop/src/message.rs:2842,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,side fixed by sender
+desktop,apps/desktop/src/message.rs:2860,bubble_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the bubble header
+desktop,apps/desktop/src/message.rs:2862,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,side fixed by sender
+desktop,apps/desktop/src/message.rs:2909,bubble_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the bubble
+desktop,apps/desktop/src/message.rs:2915,bubble_el,cond-insert,let Some(reply) = &m.in_reply_to,,instant-on-purpose,ev:timeline.set,"quote fixed by the event, drawn from the first frame"
+desktop,apps/desktop/src/message.rs:2918,bubble_el,switch,pics.editor.borrow_mut().take(),,todo,do:edit-message,body swaps for the edit box
+desktop,apps/desktop/src/message.rs:2931,bubble_el,cond-insert,let Some(receipts) = receipts_below,,todo,ev:receipts,seen-by row pops in under the bubble
+desktop,apps/desktop/src/message.rs:2934,bubble_el,cond-insert,"let Some(card) = invite_embed(row, links)",,instant-on-purpose,ev:timeline.set,card decided by the message text
+desktop,apps/desktop/src/message.rs:2937,bubble_el,cond-insert,let Some(card) = &pics.preview,,todo,ev:link-preview,link preview card pops in under the bubble
+desktop,apps/desktop/src/message.rs:2981,bubble_el,cond-insert,!m.reactions.is_empty(),,todo,ev:reactions,reaction row pops in under the bubble
+desktop,apps/desktop/src/message.rs:2982,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,side fixed by sender
+desktop,apps/desktop/src/message.rs:2984,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,side fixed by sender
+desktop,apps/desktop/src/message.rs:2992,bubble_el,cond-insert,let Some(thread) = &m.thread,,todo,ev:threads,thread chip pops in under the bubble
+desktop,apps/desktop/src/message.rs:2993,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,side fixed by sender
+desktop,apps/desktop/src/message.rs:2995,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,side fixed by sender
+desktop,apps/desktop/src/message.rs:3024,bubble_el,animation-api,motion::echo_opacity,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:3025,bubble_el,animation-api,motion::entering,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:3030,bubble_el,animation-api,motion::RISE,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:3032,bubble_el,cond-insert,show_header && !own,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
+desktop,apps/desktop/src/message.rs:3038,bubble_el,cond-insert,pics.avatar_waiting && pics.avatar.is_none(),,instant-on-purpose,ev:media-arrival,skeleton circle swapped in the same avatar slot
+desktop,apps/desktop/src/message.rs:3040,bubble_el,cond-insert,else of pics.avatar_waiting && pics.avatar.is_none(),,instant-on-purpose,ev:media-arrival,avatar picture in the same slot as its skeleton
+desktop,apps/desktop/src/message.rs:3060,bubble_el,cond-insert,!own,,instant-on-purpose,ev:timeline.set,side fixed by sender
+desktop,apps/desktop/src/message.rs:3071,bubble_el,list,.children(m.shield.as_ref().map(|shield| { div() .absolute() .left_0() .top(px((theme::REM * theme::LINE_HEIGH...,,todo,ev:verification,shield icon pops into the bubble gutter
+desktop,apps/desktop/src/message.rs:3078,bubble_el,cond-insert,m.shield.is_none(),,todo,do:hover,hover time uses group_hover opacity on an element with no id
+desktop,apps/desktop/src/message.rs:3108,bubble_el,cond-insert,lit,,instant-on-purpose,ev:timeline.set,mention tint fixed by the event
+desktop,apps/desktop/src/message.rs:3122,bubble_el,cond-insert,let Some(actions) = actions,,todo,do:hover,hover action bar fades via group_hover opacity on an element with no id
+desktop,apps/desktop/src/message.rs:3127,bubble_el,cond-insert,!m.is_local_echo,,instant-on-purpose,ev:timeline.send-state,"bar invisible at rest, absent only for a local echo"
+desktop,apps/desktop/src/message.rs:3134,bubble_el,cond-insert,pics.selected,,todo,do:keyboard-shortcut,vim selection bar pops in
+desktop,apps/desktop/src/message.rs:3159,bubble_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
+desktop,apps/desktop/src/message.rs:3165,bubble_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,"grouping decided by neighbours, must never animate (no-jump)"
+desktop,apps/desktop/src/message.rs:3204,other_row,switch,row,,instant-on-purpose,ev:timeline.insert,row kind fixed by the timeline item
+desktop,apps/desktop/src/message.rs:3351,invite_embed,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
+desktop,apps/desktop/src/message.rs:3422,preview_el,cond-insert,let Some(site) = &preview.site,,instant-on-purpose,ev:link-preview,card arrives whole with its fields
+desktop,apps/desktop/src/message.rs:3433,preview_el,cond-insert,let Some(title) = &preview.title,,instant-on-purpose,ev:link-preview,card arrives whole with its fields
+desktop,apps/desktop/src/message.rs:3443,preview_el,cond-insert,let Some(description) = &preview.description,,instant-on-purpose,ev:link-preview,card arrives whole with its fields
+desktop,apps/desktop/src/message.rs:3459,preview_el,cond-insert,preview.image.is_some(),,instant-on-purpose,ev:link-preview,image slot reserved at its final size
+desktop,apps/desktop/src/message.rs:3467,preview_el,switch,&card.image,,animated,ev:media-arrival,preview image opacity from motion::arrived
+desktop,apps/desktop/src/message.rs:3477,preview_el,animation-api,motion::arrived,,animated,,uses the animation API
 desktop,apps/desktop/src/mini_call.rs:211,render,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
 desktop,apps/desktop/src/mini_call.rs:338,render,style-state,inner_left,,instant-on-purpose,do:drag-reorder,resize grip corner decided by the side the tile sits on
 desktop,apps/desktop/src/mini_call.rs:339,render,style-state,!inner_left,,instant-on-purpose,do:drag-reorder,resize grip corner decided by the side the tile sits on
@@ -2037,33 +2049,33 @@ desktop,apps/desktop/src/settings.rs:2742,impl SettingsView.render,list,.childre
 desktop,apps/desktop/src/settings.rs:2783,impl SettingsView.render,cond-insert,self.fading_page == Some(page),,animated,do:open-page,motion::fade_in on the new page
 desktop,apps/desktop/src/settings.rs:2784,impl SettingsView.render,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/settings.rs:2789,impl SettingsView.render,cond-insert,else of self.fading_page == Some(page),,instant-on-purpose,do:open-page,"page already shown, nothing to fade"
-desktop,apps/desktop/src/shell.rs:885,impl Shell.open_thread,animation-api,motion::cancel,,animated,,uses the animation API
-desktop,apps/desktop/src/shell.rs:917,impl Shell.open_thread,animation-api,motion::leave_app,,animated,,uses the animation API
-desktop,apps/desktop/src/shell.rs:1909,backup_prompt,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,do:press,primary flag constant per button
-desktop,apps/desktop/src/shell.rs:1914,backup_prompt,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,do:press,primary flag constant per button
-desktop,apps/desktop/src/shell.rs:1914,backup_prompt,style-state,.text_color(if primary {,,not-ui,do:press,primary flag constant per button
-desktop,apps/desktop/src/shell.rs:2116,impl Shell.render,style-state,theme::glass_percent().is_none(),,instant-on-purpose,ev:theme-change,"glass setting chosen by config, not a runtime flip"
-desktop,apps/desktop/src/shell.rs:2263,impl Shell.render,list,.children(OPENED .lock() .map(|opened| opened.clone()) .unwrap_or_default() .into_iter() .map(|url| div().size...,,not-ui,do:open-page,"zero-size e2e log list, invisible"
-desktop,apps/desktop/src/shell.rs:2276,impl Shell.render,list,".children(self.calls .sounds .iter() .map(|sound| div().size_0().e2e(""li"", """").text(*sound)))",,not-ui,ev:call.state,"zero-size e2e sound log, invisible"
-desktop,apps/desktop/src/shell.rs:2287,impl Shell.render,list,.children(self.notices.iter().map(|notice| { let line = if crate::locks::is_locked(&notice.room_id) { crate::v...,,not-ui,ev:toast,"zero-size e2e notification log, invisible"
-desktop,apps/desktop/src/shell.rs:2308,impl Shell.render,cond-insert,self.offline,,todo,ev:connection-state,offline bar pops in and pushes the layout
-desktop,apps/desktop/src/shell.rs:2316,impl Shell.render,cond-insert,some self.discover.clone(),,todo,do:open-page,Discover layout swaps in with no easing
-desktop,apps/desktop/src/shell.rs:2375,impl Shell.render,cond-insert,self.discover.is_none(),,todo,do:open-page,room list and chat swap back with no easing
-desktop,apps/desktop/src/shell.rs:2385,impl Shell.render,cond-insert,"show_backup_prompt(self.keys, self.backup_later)",,todo,do:sign-in,backup prompt card pops in
-desktop,apps/desktop/src/shell.rs:2390,impl Shell.render,list,.children(mini_call),,animated,ev:call.state,mini call tile uses motion::fade_in
-desktop,apps/desktop/src/shell.rs:2391,impl Shell.render,list,.children(self.settings.clone().inspect(|settings| { let own = match &self.profile { Some(p) => ( p.name.clone...,,todo,do:open-page,settings overlay pops in with no easing
-desktop,apps/desktop/src/shell.rs:2401,impl Shell.render,list,.children(inbox),,todo,ev:invites,inbox popover appears with no motion
-desktop,apps/desktop/src/shell.rs:2402,impl Shell.render,list,.children(incoming),,todo,ev:call.state,incoming call card appears with no motion
-desktop,apps/desktop/src/shell.rs:2403,impl Shell.render,list,.children(self.switcher.clone()),,animated,do:open-palette,switcher uses motion::fade_in_leaving
-desktop,apps/desktop/src/shell.rs:2404,impl Shell.render,list,.children(dialog),,animated,do:open-dialog,dialogs::overlay uses motion::appear and leave
-desktop,apps/desktop/src/shell.rs:2405,impl Shell.render,list,.children(whats_new),,animated,do:open-dialog,patch notes drawn through dialogs::overlay
-desktop,apps/desktop/src/shell.rs:2406,impl Shell.render,list,.children(self.card.clone()),,animated,do:open-profile,profile card uses motion::rise_in
-desktop,apps/desktop/src/shell.rs:2407,impl Shell.render,list,".children(self.picker.as_ref().map(|(picker, _)| picker.clone()))",,animated,do:emoji-picker,emoji picker uses motion::rise_in
-desktop,apps/desktop/src/shell.rs:2408,impl Shell.render,list,.children(menu),,animated,do:context-menu,menu uses motion::rise_in_leaving
-desktop,apps/desktop/src/shell.rs:2409,impl Shell.render,list,.children(screen_quality),,todo,do:open-menu,screen quality popover appears with no motion
-desktop,apps/desktop/src/shell.rs:2410,impl Shell.render,list,.children(noise_card),,todo,do:open-menu,noise card popover appears with no motion
-desktop,apps/desktop/src/shell.rs:2411,impl Shell.render,list,.children(toasts),,animated,ev:toast,toasts use motion::slide_in
-desktop,apps/desktop/src/shell.rs:2412,impl Shell.render,list,.children(diagnostics),,instant-on-purpose,do:keyboard-shortcut,developer diagnostics overlay toggled by a shortcut
+desktop,apps/desktop/src/shell.rs:888,impl Shell.open_thread,animation-api,motion::cancel,,animated,,uses the animation API
+desktop,apps/desktop/src/shell.rs:920,impl Shell.open_thread,animation-api,motion::leave_app,,animated,,uses the animation API
+desktop,apps/desktop/src/shell.rs:1912,backup_prompt,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,do:press,primary flag constant per button
+desktop,apps/desktop/src/shell.rs:1917,backup_prompt,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,do:press,primary flag constant per button
+desktop,apps/desktop/src/shell.rs:1917,backup_prompt,style-state,.text_color(if primary {,,not-ui,do:press,primary flag constant per button
+desktop,apps/desktop/src/shell.rs:2119,impl Shell.render,style-state,theme::glass_percent().is_none(),,instant-on-purpose,ev:theme-change,"glass setting chosen by config, not a runtime flip"
+desktop,apps/desktop/src/shell.rs:2266,impl Shell.render,list,.children(OPENED .lock() .map(|opened| opened.clone()) .unwrap_or_default() .into_iter() .map(|url| div().size...,,not-ui,do:open-page,"zero-size e2e log list, invisible"
+desktop,apps/desktop/src/shell.rs:2279,impl Shell.render,list,".children(self.calls .sounds .iter() .map(|sound| div().size_0().e2e(""li"", """").text(*sound)))",,not-ui,ev:call.state,"zero-size e2e sound log, invisible"
+desktop,apps/desktop/src/shell.rs:2290,impl Shell.render,list,.children(self.notices.iter().map(|notice| { let line = if crate::locks::is_locked(&notice.room_id) { crate::v...,,not-ui,ev:toast,"zero-size e2e notification log, invisible"
+desktop,apps/desktop/src/shell.rs:2311,impl Shell.render,cond-insert,self.offline,,todo,ev:connection-state,offline bar pops in and pushes the layout
+desktop,apps/desktop/src/shell.rs:2319,impl Shell.render,cond-insert,some self.discover.clone(),,todo,do:open-page,Discover layout swaps in with no easing
+desktop,apps/desktop/src/shell.rs:2378,impl Shell.render,cond-insert,self.discover.is_none(),,todo,do:open-page,room list and chat swap back with no easing
+desktop,apps/desktop/src/shell.rs:2388,impl Shell.render,cond-insert,"show_backup_prompt(self.keys, self.backup_later)",,todo,do:sign-in,backup prompt card pops in
+desktop,apps/desktop/src/shell.rs:2393,impl Shell.render,list,.children(mini_call),,animated,ev:call.state,mini call tile uses motion::fade_in
+desktop,apps/desktop/src/shell.rs:2394,impl Shell.render,list,.children(self.settings.clone().inspect(|settings| { let own = match &self.profile { Some(p) => ( p.name.clone...,,todo,do:open-page,settings overlay pops in with no easing
+desktop,apps/desktop/src/shell.rs:2404,impl Shell.render,list,.children(inbox),,todo,ev:invites,inbox popover appears with no motion
+desktop,apps/desktop/src/shell.rs:2405,impl Shell.render,list,.children(incoming),,todo,ev:call.state,incoming call card appears with no motion
+desktop,apps/desktop/src/shell.rs:2406,impl Shell.render,list,.children(self.switcher.clone()),,animated,do:open-palette,switcher uses motion::fade_in_leaving
+desktop,apps/desktop/src/shell.rs:2407,impl Shell.render,list,.children(dialog),,animated,do:open-dialog,dialogs::overlay uses motion::appear and leave
+desktop,apps/desktop/src/shell.rs:2408,impl Shell.render,list,.children(whats_new),,animated,do:open-dialog,patch notes drawn through dialogs::overlay
+desktop,apps/desktop/src/shell.rs:2409,impl Shell.render,list,.children(self.card.clone()),,animated,do:open-profile,profile card uses motion::rise_in
+desktop,apps/desktop/src/shell.rs:2410,impl Shell.render,list,".children(self.picker.as_ref().map(|(picker, _)| picker.clone()))",,animated,do:emoji-picker,emoji picker uses motion::rise_in
+desktop,apps/desktop/src/shell.rs:2411,impl Shell.render,list,.children(menu),,animated,do:context-menu,menu uses motion::rise_in_leaving
+desktop,apps/desktop/src/shell.rs:2412,impl Shell.render,list,.children(screen_quality),,todo,do:open-menu,screen quality popover appears with no motion
+desktop,apps/desktop/src/shell.rs:2413,impl Shell.render,list,.children(noise_card),,todo,do:open-menu,noise card popover appears with no motion
+desktop,apps/desktop/src/shell.rs:2414,impl Shell.render,list,.children(toasts),,animated,ev:toast,toasts use motion::slide_in
+desktop,apps/desktop/src/shell.rs:2415,impl Shell.render,list,.children(diagnostics),,instant-on-purpose,do:keyboard-shortcut,developer diagnostics overlay toggled by a shortcut
 desktop,apps/desktop/src/switcher.rs:243,impl Switcher.dismiss,animation-api,motion::leave_app,,animated,,uses the animation API
 desktop,apps/desktop/src/switcher.rs:328,impl Switcher.render,list,"for (index, entry) in entries.iter().enumerate()",,todo,do:search,switcher rows pop in and out as the query changes
 desktop,apps/desktop/src/switcher.rs:353,impl Switcher.render,style-state,active,,animated,do:hover;do:keyboard-shortcut,row has id; bg colour eased
@@ -2076,34 +2088,35 @@ desktop,apps/desktop/src/switcher.rs:634,impl crate.toggle_switcher,animation-ap
 desktop,apps/desktop/src/switcher.rs:639,impl crate.toggle_switcher,animation-api,motion::cancel,,animated,,uses the animation API
 desktop,apps/desktop/src/switcher.rs:653,impl crate.toggle_switcher,animation-api,motion::hand_off,,animated,,uses the animation API
 desktop,apps/desktop/src/thread.rs:240,impl ThreadPanel.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:1221,impl TimelineView.render_row,cond-insert,"else of let (true, Some(preview)) = (shown, card)",,instant-on-purpose,ev:link-preview,"preview waits for no-jump reserve, never added late"
-desktop,apps/desktop/src/timeline.rs:1248,impl TimelineView.render_row,cond-insert,self.ignored.contains(row.message.sender.as_str()) && !self.revealed.contains(&row.message.unique_id),,todo,do:expand-collapse,ignored message unfolds with no easing
-desktop,apps/desktop/src/timeline.rs:1411,impl TimelineView.render_row,cond-insert,let Some(readers) = seen_readers,,todo,ev:receipts,read-by faces pop in
-desktop,apps/desktop/src/timeline.rs:1445,impl TimelineView.render_row,list,"for (i, user) in visible_readers.into_iter().enumerate()",,todo,ev:receipts,read-by faces pop in
-desktop,apps/desktop/src/timeline.rs:1471,impl TimelineView.render_row,cond-insert,let Some(label) = overflow_label,,todo,ev:receipts,plus N label pops in
-desktop,apps/desktop/src/timeline.rs:1510,impl TimelineView.render_row,cond-insert,let Some(centre) = single_column,,instant-on-purpose,ev:receipts,"placement fixed by layout, decided at draw"
-desktop,apps/desktop/src/timeline.rs:1520,impl TimelineView.render_row,cond-insert,fits,,instant-on-purpose,ev:receipts,"placement fixed by layout, inside the row bounds"
-desktop,apps/desktop/src/timeline.rs:1530,impl TimelineView.render_row,cond-insert,else of fits,,instant-on-purpose,ev:receipts,"placement fixed by layout, line only if reserved"
-desktop,apps/desktop/src/timeline.rs:1534,impl TimelineView.render_row,cond-insert,"self.reserve.show( &row.message.unique_id, crate::view_model::no_jump::Late::ReceiptsBelow, true, newest, )",,instant-on-purpose,ev:receipts,reserves exact space first (no-jump rule)
-desktop,apps/desktop/src/timeline.rs:1572,impl TimelineView.render_row,switch,receipts_overlay,,todo,ev:receipts,overlay faces pop in at the bottom edge
-desktop,apps/desktop/src/timeline.rs:2060,impl TimelineView.scrollbar_el,cond-insert,Option<AnyElement>,,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2094,impl TimelineView.scrollbar_el,cond-insert,let thumb = (frame.opacity > 0.0).then(||,,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2102,impl TimelineView.scrollbar_el,style-state,bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() })),,todo,do:hover,thumb colour switches when it widens
-desktop,apps/desktop/src/timeline.rs:2148,impl TimelineView.scrollbar_el,list,.children(thumb),,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2189,impl TimelineView.render,list,list(self.list.clone(),,todo,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions,new rows pop in; prepend must stay instant
-desktop,apps/desktop/src/timeline.rs:2217,impl TimelineView.render,list,.children(scrollbar),,animated,do:scroll,scrollbar thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2221,impl TimelineView.render,cond-insert,dragging,,not-ui,do:scroll,invisible mouse listener canvas while dragging
-desktop,apps/desktop/src/timeline.rs:2260,impl TimelineView.render,cond-insert,let Some(error) = &self.load_error,,todo,ev:error,load error text pops in
-desktop,apps/desktop/src/timeline.rs:2279,impl TimelineView.render,cond-insert,away,jump-to-bottom,animated,do:scroll,jump pill uses motion::rise_in
-desktop,apps/desktop/src/timeline.rs:2309,impl TimelineView.render,list,".children(show_key.then(|| { crate::dialogs::key_cap_hover( ""Esc"", rest_fill, hover_fill, ""jump-pill"", ) }))",,instant-on-purpose,do:open-thread,"key hint set by panel mode, decided per view"
-desktop,apps/desktop/src/timeline.rs:2318,impl TimelineView.render,animation-api,motion::rise_in,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:2365,impl TimelineView.render,cond-insert,banner,,todo,ev:verification,key banner pops in above the timeline
-desktop,apps/desktop/src/timeline.rs:2387,key_banner,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2392,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2392,key_banner,style-state,.text_color(if primary {,,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2397,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2397,key_banner,style-state,".child(icon(glyph, 16.0).text_color(if primary {",,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:3118,impl TimelineView.edit_el,cond-insert,Option<AnyElement>,,instant-on-purpose,do:edit-message,edit input replaces text (input focus)
+desktop,apps/desktop/src/timeline.rs:940,impl TimelineView.rebuild,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:1235,impl TimelineView.render_row,cond-insert,"else of let (true, Some(preview)) = (shown, card)",,instant-on-purpose,ev:link-preview,"preview waits for no-jump reserve, never added late"
+desktop,apps/desktop/src/timeline.rs:1262,impl TimelineView.render_row,cond-insert,self.ignored.contains(row.message.sender.as_str()) && !self.revealed.contains(&row.message.unique_id),,todo,do:expand-collapse,ignored message unfolds with no easing
+desktop,apps/desktop/src/timeline.rs:1425,impl TimelineView.render_row,cond-insert,let Some(readers) = seen_readers,,todo,ev:receipts,read-by faces pop in
+desktop,apps/desktop/src/timeline.rs:1459,impl TimelineView.render_row,list,"for (i, user) in visible_readers.into_iter().enumerate()",,todo,ev:receipts,read-by faces pop in
+desktop,apps/desktop/src/timeline.rs:1485,impl TimelineView.render_row,cond-insert,let Some(label) = overflow_label,,todo,ev:receipts,plus N label pops in
+desktop,apps/desktop/src/timeline.rs:1524,impl TimelineView.render_row,cond-insert,let Some(centre) = single_column,,instant-on-purpose,ev:receipts,"placement fixed by layout, decided at draw"
+desktop,apps/desktop/src/timeline.rs:1534,impl TimelineView.render_row,cond-insert,fits,,instant-on-purpose,ev:receipts,"placement fixed by layout, inside the row bounds"
+desktop,apps/desktop/src/timeline.rs:1544,impl TimelineView.render_row,cond-insert,else of fits,,instant-on-purpose,ev:receipts,"placement fixed by layout, line only if reserved"
+desktop,apps/desktop/src/timeline.rs:1548,impl TimelineView.render_row,cond-insert,"self.reserve.show( &row.message.unique_id, crate::view_model::no_jump::Late::ReceiptsBelow, true, newest, )",,instant-on-purpose,ev:receipts,reserves exact space first (no-jump rule)
+desktop,apps/desktop/src/timeline.rs:1586,impl TimelineView.render_row,switch,receipts_overlay,,todo,ev:receipts,overlay faces pop in at the bottom edge
+desktop,apps/desktop/src/timeline.rs:2074,impl TimelineView.scrollbar_el,cond-insert,Option<AnyElement>,,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2108,impl TimelineView.scrollbar_el,cond-insert,let thumb = (frame.opacity > 0.0).then(||,,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2116,impl TimelineView.scrollbar_el,style-state,bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() })),,todo,do:hover,thumb colour switches when it widens
+desktop,apps/desktop/src/timeline.rs:2162,impl TimelineView.scrollbar_el,list,.children(thumb),,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2203,impl TimelineView.render,list,list(self.list.clone(),,animated,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions,a message arriving at the newest end rises 6 px and fades in over 200 ms (motion::enter in TimelineView::rebuild); prepend and first load stay instant (motion_1029)
+desktop,apps/desktop/src/timeline.rs:2231,impl TimelineView.render,list,.children(scrollbar),,animated,do:scroll,scrollbar thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2235,impl TimelineView.render,cond-insert,dragging,,not-ui,do:scroll,invisible mouse listener canvas while dragging
+desktop,apps/desktop/src/timeline.rs:2274,impl TimelineView.render,cond-insert,let Some(error) = &self.load_error,,todo,ev:error,load error text pops in
+desktop,apps/desktop/src/timeline.rs:2293,impl TimelineView.render,cond-insert,away,jump-to-bottom,animated,do:scroll,jump pill uses motion::rise_in
+desktop,apps/desktop/src/timeline.rs:2323,impl TimelineView.render,list,".children(show_key.then(|| { crate::dialogs::key_cap_hover( ""Esc"", rest_fill, hover_fill, ""jump-pill"", ) }))",,instant-on-purpose,do:open-thread,"key hint set by panel mode, decided per view"
+desktop,apps/desktop/src/timeline.rs:2332,impl TimelineView.render,animation-api,motion::rise_in,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:2379,impl TimelineView.render,cond-insert,banner,,todo,ev:verification,key banner pops in above the timeline
+desktop,apps/desktop/src/timeline.rs:2401,key_banner,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2406,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2406,key_banner,style-state,.text_color(if primary {,,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2411,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2411,key_banner,style-state,".child(icon(glyph, 16.0).text_color(if primary {",,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:3132,impl TimelineView.edit_el,cond-insert,Option<AnyElement>,,instant-on-purpose,do:edit-message,edit input replaces text (input focus)
 desktop,apps/desktop/src/titlebar.rs:45,title_mark,switch,server,,todo,do:select-room,title mark swaps between logo and server icon
 desktop,apps/desktop/src/titlebar.rs:191,streamer_button,cond-insert,!on,,todo,do:toggle-setting,streamer button pops in and out
 desktop,apps/desktop/src/titlebar.rs:264,render,cond-insert,unread > 0,,todo,ev:unread-counts,inbox badge pops in
