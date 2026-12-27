@@ -891,7 +891,11 @@ impl TimelineView {
     /// Where a following view's top is to be held (px from the top of the content) while a change at the newest end is drawn, or
     /// None: the view is not at the newest end, the change is older history or lies above what is on screen, or heights are unknown.
     fn hold_plan(&self, rows: &[Row], edits: &[(usize, usize, usize)]) -> Option<Hold> {
+        if std::env::var("MORPHEUS_NO_HOLD").is_ok() {
+            return None;
+        }
         // Only a room that already shows messages (the first load is not a change at the newest end).
+
         if edits.is_empty()
             || crate::motion::reduced()
             || !self.rows.iter().any(|r| matches!(r, Row::Message { .. }))
