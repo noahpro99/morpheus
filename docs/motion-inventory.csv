@@ -1086,7 +1086,7 @@ ios,apps/ios/Morpheus/ThemeSettings.swift:87,AppearancePage.body,cond-insert,par
 ios,apps/ios/Morpheus/ThemeSettings.swift:107,AppearancePage.body,overlay,sheet isPresented: $custom,,animated,do:open-sheet,SwiftUI .sheet
 ios,apps/ios/Morpheus/ThemeSettings.swift:146,AppearancePage.tile,cond-insert,entry.sidebar != 0 || entry.chat != 0,,instant-on-purpose,do:change-setting,tile fill fixed by the entry's kind
 ios,apps/ios/Morpheus/ThemeSettings.swift:151,AppearancePage.tile,cond-insert,else of entry.sidebar != 0 || entry.chat != 0,,instant-on-purpose,do:change-setting,tile fill fixed by the entry's kind
-ios,apps/ios/Morpheus/ThemeSettings.swift:158,AppearancePage.tile,overlay,"overlay RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(model.theme.accent, lineWidth: ent...",theme-\(entry.kind == .buil,todo,do:change-setting,selected outline pops on the tile with no easing
+ios,apps/ios/Morpheus/ThemeSettings.swift:158,AppearancePage.tile,overlay,"overlay RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(model.theme.accent, lineWidth: ent...",theme-\(entry.kind == .builtin ? entry.theme,todo,do:change-setting,selected outline pops on the tile with no easing
 ios,apps/ios/Morpheus/ThemeSettings.swift:159,AppearancePage.tile,overlay,overlay alignment: .topTrailing,theme-\(entry.kind == .builtin ? entry.theme : entry.kind == .custom ? ,not-ui,,overlay container; the checkmark condition is row 1091
 ios,apps/ios/Morpheus/ThemeSettings.swift:160,AppearancePage.tile,cond-insert,entry.selected,,todo,do:change-setting,selected checkmark pops in/out with no easing
 ios,apps/ios/Morpheus/ThemeSettings.swift:216,CustomThemeSheet.body,cond-insert,!recent.isEmpty,,todo,do:change-setting,Recent colours heading and chips pop in once a colour is recent
@@ -1112,15 +1112,9 @@ ios,apps/ios/Morpheus/VoicePage.swift:97,VoicePage.body,cond-insert,else of inCa
 ios,apps/ios/Morpheus/VoicePage.swift:165,VoicePage.meter,style-state,tint(quiet ? model.theme.muted : model.theme.accent),,todo,do:change-setting,"meter tint flips with level vs threshold, no easing"
 ios,apps/ios/Morpheus/VoicePage.swift:166,VoicePage.meter,overlay,overlay alignment: .leading,,not-ui,,overlay container; the marker condition is row 1114
 ios,apps/ios/Morpheus/VoicePage.swift:167,VoicePage.meter,cond-insert,let marker,,todo,do:toggle-setting,threshold marker pops in/out when Auto is toggled
-<<<<<<< HEAD
 ios,apps/ios/Morpheus/VoicePage.swift:170,VoicePage.meter,style-state,"offset(x: proxy.size.width * CGFloat(min(1, max(0, marker))) - 1)",,instant-on-purpose,do:change-setting,the marker tracks the sensitivity slider under the finger 1:1 (direct manipulation: easing would lag the finger); its appearing and disappearing with Auto is row 441
 desktop,apps/desktop/src/about.rs:58,render,list,".children(HEADLINERS.iter().map(|(name, what)| { div() .flex() .flex_col() .child(div().font_weight(FontWeight...",,instant-on-purpose,do:open-page,static headliner list drawn with the About page
 desktop,apps/desktop/src/about.rs:81,render,list,".children(list.into_iter().map(|(name, version)| { div() .flex() .gap(px(8.0)) .child(div().child(name)) .chil...",,instant-on-purpose,do:open-page,static crate list drawn with the About page
-=======
-ios,apps/ios/Morpheus/VoicePage.swift:170,VoicePage.meter,style-state,"offset(x: proxy.size.width * CGFloat(min(1, max(0, marker))) - 1)",,instant-on-purpose,do:change-setting,marker follows the sensitivity slider the finger drags
-desktop,apps/desktop/src/about.rs:58,render,list,".children(HEADLINERS.iter().map(|(name, what)| { div() .flex() .flex_col() .child(div().font_weight(FontWeight...",,instant-on-purpose,do:open-page,HEADLINERS is a compile-time constant array; the About page never changes while open
-desktop,apps/desktop/src/about.rs:81,render,list,".children(list.into_iter().map(|(name, version)| { div() .flex() .gap(px(8.0)) .child(div().child(name)) .chil...",,instant-on-purpose,do:open-page,crate list is a compile-time constant; the About page never changes while open
->>>>>>> wip/1037b-desktop
 desktop,apps/desktop/src/call_ui.rs:120,room_call,cond-insert,Option<AnyElement>,,todo,ev:call.participants,call participants list pops in under the room row when a call starts
 desktop,apps/desktop/src/call_ui.rs:168,room_call,style-state,text_color(rgb(if speaks { theme::text() } else { theme::text_muted() })),,animated,ev:call.speaking,text colour change on a row with an id (vendored GPUI colour ease)
 desktop,apps/desktop/src/call_ui.rs:168,room_call,style-state,.text_color(rgb(if speaks {,,animated,ev:call.speaking,text colour change on a row with an id (vendored GPUI colour ease)
