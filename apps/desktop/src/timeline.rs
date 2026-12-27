@@ -232,8 +232,6 @@ pub struct TimelineView {
     settle: Option<Settle>,
     /// A short view at the newest end whose content grew at it: drawn at the old place and eased up (see `glide`).
     glide: crate::glide::Shared,
-    /// When the first messages of the room were drawn: they fade in together then (#1029); rows arriving later rise on their own.
-    shown_at: Option<std::time::Instant>,
     /// Rows that arrived below a held view: their entrance (see `motion::enter`) starts when the view glides to them.
     settle_enter: Vec<String>,
 }
@@ -387,7 +385,6 @@ impl TimelineView {
             following: true,
             settle: None,
             glide: Default::default(),
-            shown_at: None,
             settle_enter: Vec::new(),
         };
         // "5 min ago" and "Today" keep up with the clock: draw again now and then.
@@ -831,19 +828,6 @@ impl TimelineView {
                 .any(|e| matches!(e, TimelineEntry::TimelineStart))
     }
 
-    /// The opacity of the list while the first messages of the room come in (0 to 1 over the entrance time, once they are drawn).
-    fn first_fade(&mut self, window: &mut Window) -> f32 {
-        if crate::motion::reduced() || !self.rows.iter().any(|r| matches!(r, Row::Message { .. })) {
-            return 1.0;
-        }
-        let at = *self.shown_at.get_or_insert_with(std::time::Instant::now);
-        let t = (at.elapsed().as_secs_f32() / crate::motion::ENTER.as_secs_f32()).min(1.0);
-        if t < 1.0 {
-            window.request_animation_frame();
-        }
-        crate::motion::ease_out(t)
-    }
-
     /// The reader scrolled (or asked to jump): the glide to the newest end stops where it is.
     fn cancel_settle(&mut self) {
         self.settle = None;
@@ -891,9 +875,6 @@ impl TimelineView {
     /// Where a following view's top is to be held (px from the top of the content) while a change at the newest end is drawn, or
     /// None: the view is not at the newest end, the change is older history or lies above what is on screen, or heights are unknown.
     fn hold_plan(&self, rows: &[Row], edits: &[(usize, usize, usize)]) -> Option<Hold> {
-        if std::env::var("MORPHEUS_NO_HOLD").is_ok() {
-            return None;
-        }
         // Only a room that already shows messages (the first load is not a change at the newest end).
 
         if edits.is_empty()
@@ -2474,7 +2455,6 @@ impl Render for TimelineView {
         // borrows its state: read receipts compare it with their last line (#821).
         let body_width = f32::from(self.list.viewport_bounds().size.width)
             - (2.0 * theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP);
-        let first_fade = self.first_fade(window);
         let render_item = std::rc::Rc::new(cx.processor(move |this, ix, window, cx| this.render_row(ix, window, body_width, cx)));
         let (for_list, for_glide) = (render_item.clone(), render_item);
         let rows = list(self.list.clone(), move |ix, window, cx| for_list(ix, window, cx))
@@ -2485,8 +2465,7 @@ impl Render for TimelineView {
         .absolute()
         .inset_0()
         .pt(px(16.0))
-        .pb(px(8.0))
-        .opacity(first_fade);
+        .pb(px(8.0));
         let rows = crate::glide::Glide::new(rows, self.glide.clone(), move |ix, window, cx| for_glide(ix, window, cx));
         let scrollbar = self.scrollbar_el(window, cx);
         let dragging = self.bar.grab.is_some();
