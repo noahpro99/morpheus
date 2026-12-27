@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,7 +36,7 @@ sealed interface RailEntry {
     }
 
     /** A folder; `selected` when the scope shown is inside it while it is closed, `unread` when a closed folder has something new. */
-    data class Folder(val id: String, val name: String, val open: Boolean, val selected: Boolean, val unread: Boolean, val highlight: Boolean, val servers: List<ScopeItem>) : RailEntry {
+    data class Folder(val id: String, val name: String, val open: Boolean, val selected: Boolean, val unread: Boolean, val highlight: Boolean, val servers: List<ScopeItem>, val callBadge: uniffi.morpheus_ffi.RailCallBadge = uniffi.morpheus_ffi.RailCallBadge.NONE, val inCall: Boolean = false) : RailEntry {
         override val key get() = "folder:$id"
     }
 }
@@ -52,10 +55,17 @@ fun railEntries(scopes: List<ScopeItem>, rows: List<RailRowItem>, open: Set<Stri
         val members = scopes.filter { folderOf[it.key]?.folderId == id }
         val isOpen = id in open
         val highlight = members.any { it.highlights > 0UL }
-        out += RailEntry.Folder(id, folder.name, isOpen, !isOpen && members.any { it.key == selected }, !isOpen && members.any { it.hasUnread }, highlight, members)
+        out += RailEntry.Folder(id, folder.name, isOpen, !isOpen && members.any { it.key == selected }, !isOpen && members.any { it.hasUnread }, highlight, members, folderCallBadge(members), members.any { it.inCall })
         if (isOpen) members.forEach { out += RailEntry.Scope(it, true) }
     }
     return out
+}
+
+/** What a folder shows of its servers' calls (the desktop's rail): a screen when any server has a share, else a speaker when any has a call. */
+internal fun folderCallBadge(members: List<ScopeItem>): uniffi.morpheus_ffi.RailCallBadge = when {
+    members.any { it.callBadge == uniffi.morpheus_ffi.RailCallBadge.SCREEN } -> uniffi.morpheus_ffi.RailCallBadge.SCREEN
+    members.any { it.callBadge == uniffi.morpheus_ffi.RailCallBadge.VOICE } -> uniffi.morpheus_ffi.RailCallBadge.VOICE
+    else -> uniffi.morpheus_ffi.RailCallBadge.NONE
 }
 
 /** A folder on the rail (a long press opens its menu: rename, ungroup): a rounded square with a folder glyph, the accent when the scope shown is in it, a dot when it holds news; a tap opens or closes it. */
@@ -76,6 +86,7 @@ internal fun RailFolderBadge(folder: RailEntry.Folder, manage: () -> Unit, onLef
                 )
             }
         }
+        RailCallBadge(folder.callBadge, folder.inCall, "folder-${folder.name}", 48.dp, Modifier.align(Alignment.Center))
         if (folder.unread) {
             Surface(
                 Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(4.dp).height(8.dp)
@@ -84,6 +95,40 @@ internal fun RailFolderBadge(folder: RailEntry.Folder, manage: () -> Unit, onLef
                     .testTag("dot-folder-${folder.name}"),
                 color = if (folder.highlight) MaterialTheme.colorScheme.error else Identity.MediaLight,
             ) {}
+        }
+    }
+}
+
+/**
+ * The call badge on a rail icon, as the desktop draws it (rail.rs, #1067): a 22 dp ring in the rail's colour over the icon's top right
+ * corner (5 dp out), a 16 dp disc in it, a 10 dp glyph: a speaker while someone is in a voice channel there, a screen when someone
+ * shares theirs, green when you are in the call yourself and black otherwise. It fades in and out (#1029). The tag `rail-call-<server>`
+ * carries the state: `voice`, `screen`, with `-in-call` after it when green.
+ */
+@androidx.compose.runtime.Composable
+internal fun RailCallBadge(badge: uniffi.morpheus_ffi.RailCallBadge, inCall: Boolean, name: String, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val last = remember { androidx.compose.runtime.mutableStateOf(badge) }
+    if (badge != uniffi.morpheus_ffi.RailCallBadge.NONE) last.value = badge
+    val screen = last.value == uniffi.morpheus_ffi.RailCallBadge.SCREEN
+    val disc = if (inCall) Identity.Green else androidx.compose.ui.graphics.Color.Black
+    androidx.compose.animation.AnimatedVisibility(
+        visible = badge != uniffi.morpheus_ffi.RailCallBadge.NONE,
+        modifier = modifier.size(size).wrapContentSize(Alignment.TopEnd, unbounded = true),
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.StandardDecelerate)),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.Short3)),
+    ) {
+        Box(
+            Modifier.offset(5.dp, (-5).dp).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.background)
+                .semantics { stateDescription = (if (screen) "screen" else "voice") + (if (inCall) "-in-call" else ""); contentDescription = if (inCall) "In this call" else "In a call" }
+                .testTag("rail-call-$name"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(disc), contentAlignment = Alignment.Center) {
+                GlyphIcon(
+                    if (screen) dev.morpheus.app.R.drawable.ic_ms_screen_share else dev.morpheus.app.R.drawable.ic_ms_volume_up,
+                    size = 10.dp, tint = onColour(disc),
+                )
+            }
         }
     }
 }

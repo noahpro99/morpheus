@@ -93,6 +93,11 @@ private struct FolderIcon: View {
     let open: Bool
     let action: () -> Void
 
+    /// A screen when any server has a share, else a speaker when any has a call (Android's `folderCallBadge`).
+    private var folderBadge: RailCallBadge {
+        scopes.contains { $0.callBadge == .screen } ? .screen : scopes.contains { $0.callBadge == .voice } ? .voice : .none
+    }
+
     var body: some View {
         Button(action: action) {
             LazyVGrid(columns: [GridItem(.fixed(18), spacing: 3), GridItem(.fixed(18), spacing: 3)], spacing: 3) {
@@ -115,6 +120,7 @@ private struct FolderIcon: View {
         .accessibilityLabel(name.isEmpty ? "Folder" : name)
         .accessibilityValue(open ? "open" : "closed")
         .testID("folder-\(name)")
+        .overlay { CallBadgeDot(badge: folderBadge, inCall: scopes.contains(where: \.inCall), name: "folder-\(name)").frame(width: Rail.icon, height: Rail.icon, alignment: .topTrailing).allowsHitTesting(false) }
     }
 }
 
@@ -151,6 +157,7 @@ private struct RailIcon: View {
         .accessibilityValue(markLabel)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .testID("server-\(scope.title)")
+        .overlay { CallBadgeDot(badge: scope.callBadge, inCall: scope.inCall, name: scope.title).frame(width: Rail.icon, height: Rail.icon, alignment: .topTrailing).allowsHitTesting(false) }
     }
 
     @ViewBuilder private var tile: some View {
@@ -193,5 +200,38 @@ private struct RailIcon: View {
     private var markLabel: String {
         if scope.highlights > 0 { return "\(scope.highlights) mentions" }
         return scope.hasUnread ? "Unread" : ""
+    }
+}
+
+/// The call badge on a server's icon, as the desktop and Android draw it (#1067): a 22 pt ring in the rail's colour over the icon's top right
+/// corner (5 pt out), a 16 pt disc in it, a 10 pt glyph: a speaker while someone is in a voice channel there, a screen when someone shares
+/// theirs, green when you are in the call yourself and black otherwise. It fades in and out (#1029). Its identifier `rail-call-<server>` has
+/// the state as its value: `voice` or `screen`, `-in-call` after it when green. The core decides all of it (`scope_call_for`).
+private struct CallBadgeDot: View {
+    @Environment(AppModel.self) private var model
+    let badge: RailCallBadge
+    let inCall: Bool
+    let name: String
+
+    var body: some View {
+        ZStack {
+            if badge != .none {
+                let screen = badge == .screen
+                let disc = inCall ? Color(rgb: 0x23A559) : Color.black
+                ZStack {
+                    Circle().fill(model.theme.background).frame(width: 22, height: 22)
+                    Circle().fill(disc).frame(width: 16, height: 16)
+                    Image(systemName: screen ? "rectangle.on.rectangle" : "speaker.wave.2.fill").font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(Color(rgb: onColour(rgb: inCall ? 0x23A559 : 0x000000)))
+                }
+                .offset(x: 5, y: -5)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(inCall ? "In this call" : "In a call")
+                .accessibilityValue((screen ? "screen" : "voice") + (inCall ? "-in-call" : ""))
+                .testID("rail-call-\(name)")
+                .transition(.opacity)
+            }
+        }
+        .animation(Motion.rows, value: badge != .none)
     }
 }
