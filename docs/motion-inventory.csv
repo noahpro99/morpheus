@@ -1232,7 +1232,7 @@ ios,apps/ios/Morpheus/ThemeSettings.swift:39,AppearancePage.body,switch,section.
 ios,apps/ios/Morpheus/ThemeSettings.swift:42,AppearancePage.body,list,ForEach(model.morpheus.languages(),,instant-on-purpose,do:change-setting,fixed language list
 ios,apps/ios/Morpheus/ThemeSettings.swift:83,AppearancePage.body,list,ForEach(Array(entries.enumerated()),setting-theme,todo,do:change-setting,theme tiles pop in/out when a custom or recent theme is added
 ios,apps/ios/Morpheus/ThemeSettings.swift:87,AppearancePage.body,cond-insert,part == .all,setting-theme,instant-on-purpose,do:screen-item,decided once by the page's part parameter
-ios,apps/ios/Morpheus/ThemeSettings.swift:107,AppearancePage.body,overlay,sheet isPresented: $custom,,animated,do:open-sheet,SwiftUI .sheet
+ios,apps/ios/Morpheus/ThemeSettings.swift:107,AppearancePage.body,overlay,sheet isPresented: $custom,,animated,do:open-sheet;ui:custom-theme,SwiftUI .sheet (the Custom sheet; its scroll panel carries custom-theme as on Android)
 ios,apps/ios/Morpheus/ThemeSettings.swift:146,AppearancePage.tile,cond-insert,entry.sidebar != 0 || entry.chat != 0,,instant-on-purpose,do:change-setting,tile fill fixed by the entry's kind
 ios,apps/ios/Morpheus/ThemeSettings.swift:151,AppearancePage.tile,cond-insert,else of entry.sidebar != 0 || entry.chat != 0,,instant-on-purpose,do:change-setting,tile fill fixed by the entry's kind
 ios,apps/ios/Morpheus/ThemeSettings.swift:158,AppearancePage.tile,overlay,"overlay RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(model.theme.accent, lineWidth: ent...",theme-\(entry.kind == .builtin ? entry.theme,todo,do:change-setting,selected outline pops on the tile with no easing
