@@ -427,6 +427,12 @@ fn value_at(tween: Tween, span: Duration, now: Instant) -> f32 {
 /// `key`. The first time a key is seen it is at `target` at once; when `target` changes it moves
 /// there over [`STATE`] from where it is now, and windows redraw until it arrives.
 pub fn eased(key: &str, target: f32) -> f32 {
+    eased_from(key, target, target)
+}
+
+/// [`eased`], but the first time a key is seen the number starts at `initial` and eases to `target` (a row that dims when it starts
+/// to send, from the full opacity it had).
+pub fn eased_from(key: &str, initial: f32, target: f32) -> f32 {
     let now = Instant::now();
     let span = if reduced() { Duration::ZERO } else { STATE };
     let (value, moving) = {
@@ -436,8 +442,8 @@ pub fn eased(key: &str, target: f32) -> f32 {
         let all = all.get_or_insert_with(HashMap::new);
         match all.get_mut(key) {
             None => {
-                all.insert(key.to_owned(), Tween { from: target, to: target, since: now });
-                (target, false)
+                all.insert(key.to_owned(), Tween { from: initial, to: target, since: now });
+                (initial, initial != target)
             }
             Some(tween) => {
                 if tween.to != target {
@@ -469,7 +475,7 @@ pub fn eased_if_seen(key: &str, target: f32) -> f32 {
 pub fn echo_opacity(unique_id: &str, sending: bool) -> f32 {
     let key = format!("echo-{unique_id}");
     if sending {
-        eased(&key, 0.55)
+        eased_from(&key, 1.0, 0.55)
     } else {
         eased_if_seen(&key, 1.0)
     }
