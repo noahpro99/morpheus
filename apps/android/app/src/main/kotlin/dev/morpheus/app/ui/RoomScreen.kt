@@ -997,7 +997,7 @@ private fun MessageRow(
     val rowId = message.eventId ?: message.key
     // #1029: a message that has just arrived fades in over 200 ms, once (alpha only, so no row moves).
     val arrival = remember(message.key) { androidx.compose.animation.core.Animatable(if (arrives && message.key !in ArrivedRows.done) 0f else 1f) }
-    LaunchedEffect(message.key) { if (arrival.value < 1f) { ArrivedRows.done.add(message.key); arrival.animateTo(1f, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing)) } }
+    LaunchedEffect(message.key) { if (arrival.value < 1f) { ArrivedRows.done.add(message.key); arrival.animateTo(1f, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { dev.morpheus.app.AppState.arrivalLog.add(value) } } }
     // #922: the measure a row was last drawn with is remembered for the run, so a row drawn again draws its faces where they
     // rest from its first frame instead of measuring them null for a frame (the receipts' own line came and went, 23 dp).
     var bodyLayout by remember(rowId) { mutableStateOf(BodyLayouts.of(rowId, body)) }
