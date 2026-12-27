@@ -360,6 +360,11 @@ ns-bench *args:
 ns-gate *args:
     scripts/ns-bench/gate.sh {{args}}
 
+# The speaking ring against the benchmark corpus (#1062): run `just ns-bench` first (it writes systems/<label>/*.wav), then
+# `just ring-bench --sys ~/morpheus-agent-scratch/ns-bench/systems/strong`: lit time on the noise-only clips, missed onsets and false-lit time on the mixes.
+ring-bench *args:
+    cargo run --release -p morpheus-call --example ring_bench -- --clean ~/morpheus-agent-scratch/ns-bench/corpus/clean {{args}}
+
 # The motion inventory (#1037): every site in the Android, iOS and desktop UI code where a view can appear, disappear, move or
 # restyle, scanned from the code into docs/motion-inventory.csv (statuses you classified are kept; new sites start as `new`),
 # and the trigger cross-check docs/motion-triggers.csv. Builds the one file with rustc (std only).

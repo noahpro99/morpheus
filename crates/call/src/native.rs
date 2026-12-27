@@ -2824,8 +2824,7 @@ async fn watch_voice(
     let mut gate = Gate::new(2);
     // The voice detector shared with the transmit gate (#332): a run of
     // frames over the room's floor with a pitch, held a moment after.
-    let mut vad = crate::gate::Gate::new();
-    let mut vad_frames = 0usize;
+    let mut vad = crate::gate::RingVad::new();
     let mut vad_open = false;
     let mut reported: Option<bool> = None;
     let mut last_frame = std::time::Instant::now();
@@ -2840,9 +2839,7 @@ async fn watch_voice(
                 if echo {
                     mic::far_end(&who, &frame.data);
                 }
-                vad_frames += 1;
-                let verdict = vad.push_frame(&frame.data);
-                vad_open = vad_frames > crate::gate::LOOKAHEAD && verdict.open;
+                vad_open = vad.push(&frame.data);
                 rms(&frame.data) / 32_768.0
             }
             Ok(None) => break,
@@ -2852,7 +2849,6 @@ async fn watch_voice(
                     got = false;
                     gate.reset();
                     vad.reset();
-                    vad_frames = 0;
                     vad_open = false;
                     if reported.take().is_some()
                         && speech.send(Speech::Unmeasured(who.clone())).is_err()

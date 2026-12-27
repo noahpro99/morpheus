@@ -79,6 +79,10 @@ pub struct Gate {
     lows: VecDeque<f32>,
     /// In a run of loud frames that made a voice.
     in_run: bool,
+    /// The automatic threshold's margin over the floor, its lowest value, and the run that makes a voice (see the consts).
+    margin_db: f32,
+    min_db: f32,
+    min_run: usize,
     hold: usize,
     /// What the last frame was let through at (linear), for the ramps.
     gain: f32,
@@ -101,6 +105,9 @@ impl Gate {
             recent: VecDeque::new(),
             lows: VecDeque::new(),
             in_run: false,
+            margin_db: AUTO_MARGIN_DB,
+            min_db: AUTO_MIN_DB,
+            min_run: MIN_RUN,
             hold: 0,
             gain: 1.0,
         }
@@ -120,7 +127,7 @@ impl Gate {
     /// The threshold in use, dBFS.
     pub fn threshold_db(&self) -> f32 {
         if self.auto {
-            (self.floor_db + AUTO_MARGIN_DB).max(AUTO_MIN_DB)
+            (self.floor_db + self.margin_db).max(self.min_db)
         } else {
             self.manual_db
         }
@@ -172,8 +179,8 @@ impl Gate {
         let strong = |i: usize| self.ahead.get(i).is_some_and(|l| l.0 > threshold + UNVOICED_OVER_DB);
         let voiced_at = |i: usize| self.ahead.get(i).is_some_and(|l| l.2);
         let starts = |s: usize| {
-            (s..s + MIN_RUN).all(&loud)
-                && ((s..s + MIN_RUN).any(voiced_at) || (s..s + MIN_RUN).all(strong))
+            (s..s + self.min_run).all(&loud)
+                && ((s..s + self.min_run).any(voiced_at) || (s..s + self.min_run).all(strong))
         };
         let now = loud(0);
         self.in_run = starts(0) || (self.in_run && now);
@@ -217,6 +224,46 @@ impl Gate {
         self.in_run = false;
         self.hold = 0;
         self.gain = 1.0;
+    }
+}
+
+/// The speaking ring of a remote voice (#1062): the received audio through a [`Gate`] used as a voice
+/// detector. The one place the decision is made, so the benchmark (`ring_bench`) measures what the app does.
+#[derive(Default)]
+pub struct RingVad {
+    gate: Gate,
+    frames: usize,
+}
+
+impl RingVad {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// With other numbers than the defaults (for the benchmark's sweeps).
+    pub fn tuned(min_db: f32, margin_db: f32, min_run: usize) -> Self {
+        let mut vad = Self::default();
+        vad.gate.min_db = min_db;
+        vad.gate.margin_db = margin_db;
+        vad.gate.min_run = min_run;
+        vad
+    }
+
+    /// One received 10 ms frame; whether the ring is lit (it trails the audio by [`LOOKAHEAD`] frames).
+    pub fn push(&mut self, frame: &[i16]) -> bool {
+        self.frames += 1;
+        let verdict = self.gate.push_frame(frame);
+        self.frames > LOOKAHEAD && verdict.open
+    }
+
+    pub fn reset(&mut self) {
+        self.gate.reset();
+        self.frames = 0;
+    }
+
+    /// The threshold in use now, dBFS (for the benchmark's trace).
+    pub fn threshold_db(&self) -> f32 {
+        self.gate.threshold_db()
     }
 }
 
