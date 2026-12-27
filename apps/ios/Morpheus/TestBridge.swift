@@ -87,6 +87,26 @@ final class IdentifierProbeView: UIView {
         }
     }
 
+    /// A layer's box in window points as drawn this frame: each layer up the tree contributes its presentation position, anchor and transform, so a
+    /// system transition (a navigation push, a sheet) that animates in Core Animation, off the model values `convert` reads, is seen moving.
+    private static func screenRect(of start: CALayer, _ box: CGRect) -> CGRect {
+        var points = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.minX, y: box.maxY), CGPoint(x: box.maxX, y: box.maxY)]
+        var layer: CALayer? = start
+        while let current = layer {
+            let shown = current.presentation() ?? current
+            let size = shown.bounds
+            let anchor = CGPoint(x: size.minX + shown.anchorPoint.x * size.width, y: size.minY + shown.anchorPoint.y * size.height)
+            let transform = CATransform3DGetAffineTransform(shown.transform)
+            points = points.map { point in
+                let moved = CGPoint(x: point.x - anchor.x, y: point.y - anchor.y).applying(transform)
+                return CGPoint(x: shown.position.x + moved.x, y: shown.position.y + moved.y)
+            }
+            layer = current.superlayer
+        }
+        let xs = points.map(\.x), ys = points.map(\.y)
+        return CGRect(x: xs.min() ?? 0, y: ys.min() ?? 0, width: (xs.max() ?? 0) - (xs.min() ?? 0), height: (ys.max() ?? 0) - (ys.min() ?? 0))
+    }
+
     /// Where the view is drawn now, in window points, and how opaque: its own opacity and every ancestor's, as animated this frame (the presentation layers).
     func look() -> (rect: CGRect, opacity: Float)? {
         guard window != nil, !isHidden else { return nil }
@@ -97,7 +117,7 @@ final class IdentifierProbeView: UIView {
             opacity *= (current.presentation() ?? current).opacity
             layer = current.superlayer
         }
-        let rect = convert(bounds, to: nil)
+        let rect = Self.screenRect(of: layer, bounds)
         guard rect.width > 0, rect.height > 0 else { return nil }
         return (rect, opacity)
     }
