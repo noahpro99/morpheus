@@ -3,7 +3,7 @@
 # (1-point red/blue lines, scripts/glass-backdrop.swift) is drawn behind the app's window; a screenshot
 # with the backdrop alone is the baseline, and one with the glass window over it must have lost most
 # of the stripes' contrast (smoothed) while keeping the colour (a purple mean, not a flat grey/black).
-# Variants of the blur path are tried through MORPHEUS_BLUR_VARIANT; shots go to the out dir.
+# MORPHEUS_BLUR_VARIANT=nsvev is the old NSVisualEffectView path, reported but never failed.
 #
 #   scripts/glass-check.sh path/to/Morpheus.app out-dir [variant ...]   (default variant: "")
 set -uo pipefail
@@ -36,6 +36,7 @@ for v in "${variants[@]}"; do
     ratio=$(awk -v a="$change" -v b="$base_change" 'BEGIN { printf "%.3f", (b > 0 ? a / b : 1) }')
     echo "variant $name: $m ratio $ratio"
     echo "$name ratio=$ratio $m" >> "$out/results.txt"
+    if [ "$v" = nsvev ]; then echo "(the old NSVisualEffectView path, for comparison only)"; continue; fi
     awk -v r="$ratio" 'BEGIN { exit !(r < 0.35) }' || { echo "FAIL: variant $name does not blur (ratio $ratio, want < 0.35)"; failed=1; }
 done
 kill "$bd" 2>/dev/null
