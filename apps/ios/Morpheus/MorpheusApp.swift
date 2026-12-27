@@ -8,6 +8,7 @@ struct MorpheusApp: App {
         callSetCameraDriver(driver: CameraFeed.shared)
         Notifier.shared.install()
         Marks.startHeartbeat()
+        SymbolWarmup.start()
         #if DEBUG
         MorpheusTestBridge.shared.start()
         #endif
