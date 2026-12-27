@@ -166,6 +166,14 @@ pub const EXIT: Duration = Duration::from_millis(120);
 
 static LEAVING: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
 
+/// When each key last finished fading out. A close that fades first and then tells its owner (which closes through another fade of
+/// the same key, like a dialog's Closed event) must not fade twice: a second leave right after the first runs at once.
+static LEFT: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+
+fn just_left(key: &str) -> bool {
+    LEFT.lock().ok().and_then(|all| all.as_ref().and_then(|all| all.get(key).copied())).is_some_and(|at| at.elapsed() < Duration::from_millis(250))
+}
+
 /// Lets `key` fade out for [`EXIT`], then runs `then` (which unmounts it). The thing stays drawn
 /// and in place meanwhile (so the state it was drawn from is still there) and reads
 /// [`leaving`] to dim. A second call while it leaves does nothing; with reduced motion `then`
@@ -178,7 +186,7 @@ pub fn leave(
 ) {
     let started = Instant::now();
     let owned = key.to_owned();
-    if reduced() {
+    if reduced() || just_left(key) {
         then(window, cx);
         return;
     }
@@ -215,7 +223,7 @@ pub fn leave(
 pub fn leave_app(cx: &mut gpui::App, key: &str, then: impl FnOnce(&mut gpui::App) + 'static) {
     let started = Instant::now();
     let owned = key.to_owned();
-    if reduced() {
+    if reduced() || just_left(key) {
         then(cx);
         return;
     }
@@ -255,6 +263,9 @@ fn finish(key: &str, started: Instant) -> bool {
         .ok()
         .and_then(|mut all| all.as_mut().and_then(|all| all.remove(key)))
         == Some(started);
+    if let Ok(mut all) = LEFT.lock() {
+        all.get_or_insert_with(HashMap::new).insert(key.to_owned(), Instant::now());
+    }
     note(&format!("{key}-out"), 1.0);
     wanted
 }
