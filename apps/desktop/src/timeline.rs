@@ -661,6 +661,7 @@ impl TimelineView {
     }
 
     fn scroll_by_fraction(&mut self, down: bool, fraction: f32, cx: &mut Context<Self>) {
+        self.cancel_settle();
         let now = metrics(&self.list);
         let page = now.viewport * fraction;
         // A page asked for while one goes adds to it.
@@ -843,21 +844,24 @@ impl TimelineView {
         crate::motion::ease_out(t)
     }
 
+    /// The reader scrolled (or asked to jump): the glide to the newest end stops where it is.
+    fn cancel_settle(&mut self) {
+        self.settle = None;
+        self.settle_enter.clear();
+    }
+
     /// One frame of the glide to the newest end: a fraction of what is left, until it is a pixel. A reader's own scroll ends it.
     fn settle_step(&mut self, window: &mut Window) {
         let Some(settle) = self.settle.as_mut() else {
             return;
         };
-        let at = self.list.logical_scroll_top();
-
-        let by_reader = at.item_ix != settle.expected.item_ix || (f32::from(at.offset_in_item) - f32::from(settle.expected.offset_in_item)).abs() > 2.0;
-        if by_reader || crate::motion::reduced() {
-            // Scrolled by the reader (or reduced motion): where it is now is where it stays.
-            self.settle = None;
-            self.settle_enter.clear();
-
+        if crate::motion::reduced() || self.bar.grab.is_some() {
+            self.cancel_settle();
             return;
         }
+        // The reader's own scroll (wheel, keys, the bar) ends the glide where it is (see `cancel_settle`); anything else that moved
+        // the place (a row replaced, a re-anchor) is taken as the new place and the glide goes on from there.
+        settle.expected = self.list.logical_scroll_top();
         let m = metrics(&self.list);
         // The new row is measured in the frame that draws it: until then the end is not known.
         let measured = self.rows.len().checked_sub(1).is_none_or(|last| self.list.item_height(last).is_some());
@@ -1278,6 +1282,8 @@ impl TimelineView {
         let Some((event_id, pages)) = self.jump.clone() else {
             return;
         };
+        self.cancel_settle();
+
         if let Some((ix, unique_id)) = self.row_of_event(&event_id) {
             self.jump = None;
             // A little context above it.
@@ -2212,6 +2218,7 @@ impl TimelineView {
 
     /// The thread closed: the view goes back to the row it stood on (a view at the newest end stays there).
     pub fn restore_scroll(&mut self, cx: &mut Context<Self>) {
+        self.cancel_settle();
         let Some((key, offset_in_item)) = self.parked.take() else {
             return;
         };
@@ -2233,6 +2240,7 @@ impl TimelineView {
 
     /// Home: to the oldest loaded message, and more history loads.
     pub fn jump_to_oldest(&mut self, cx: &mut Context<Self>) {
+        self.cancel_settle();
         self.list.scroll_to(ListOffset {
             item_ix: 0,
             offset_in_item: px(0.0),
@@ -2243,6 +2251,7 @@ impl TimelineView {
 
     /// Scrolls to the newest message.
     pub fn jump_to_present(&mut self, cx: &mut Context<Self>) {
+        self.cancel_settle();
         self.list.scroll_to(ListOffset {
             item_ix: self.rows.len(),
             offset_in_item: px(0.0),
@@ -2488,8 +2497,10 @@ impl Render for TimelineView {
             .min_h_0()
             .w_full()
             .overflow_hidden()
+            .on_scroll_wheel(cx.listener(|this, _: &gpui::ScrollWheelEvent, _, _| this.cancel_settle()))
             .line_height(relative(theme::LINE_HEIGHT))
             .child(rows)
+
             .children(scrollbar);
         // While the thumb is held, the window's own mouse listeners (not the
         // panel's) follow the pointer wherever it goes and let go wherever the
