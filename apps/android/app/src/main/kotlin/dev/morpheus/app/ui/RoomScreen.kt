@@ -841,7 +841,7 @@ private fun Timeline(
                     var drawnHeader by remember { mutableStateOf(row.message.showHeader || DrawnHeaders.has(row.message.eventId ?: row.message.key)) }
                     if (row.message.showHeader) { drawnHeader = true; DrawnHeaders.add(row.message.eventId ?: row.message.key) }
                     val shown = if (drawnHeader && !row.message.showHeader) row.message.copy(showHeader = true) else row.message
-                    MessageRow(shown, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, isDm, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey, arrives = atNewest && baselineKey != null && row.message.key == newestKey && newestKey != baselineKey)
+                    MessageRow(shown, model, onActions, onThread, onImage, onGallery, onFile, onFull, onLearnMore, isDm, bubbles = bubbles, highlighted = lit != null && lit == row.message.eventId, newest = atNewest && row.message.key == newestKey, arrives = baselineKey != null && row.message.key == newestKey && newestKey != baselineKey)
                 }
                 is TimelineRow.Date -> Row(
                     Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.md),
