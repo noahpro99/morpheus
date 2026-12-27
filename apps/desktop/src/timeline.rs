@@ -903,7 +903,14 @@ impl TimelineView {
         if now.viewport <= 0.0 || now.from_bottom > 1.0 {
             return None;
         }
+        // A page of history or the first load replaces a placeholder (or adds many rows at once): that is not a message arriving.
+        if edits.iter().any(|&(start, removed, added)| {
+            added > 6 || self.rows.get(start..start + removed).is_some_and(|old| old.iter().any(|r| matches!(r, Row::Skeleton { .. })))
+        }) {
+            return None;
+        }
         // The oldest row is the same (older history arriving never glides: it must not move anything).
+
         let oldest = |rows: &[Row]| rows.iter().find_map(Row::key);
         if oldest(&self.rows).is_none() || oldest(&self.rows) != oldest(rows) {
             return None;
@@ -3443,8 +3450,6 @@ impl TimelineView {
 
 /// Debug trace of the glide (MORPHEUS_GLIDE_LOG), appended to a file in the temp dir.
 fn glide_log(line: &str) {
-    use std::io::Write as _;
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/morpheus-glide.log") {
-        let _ = writeln!(file, "{line}");
-    }
+    eprintln!("{line}");
+
 }
