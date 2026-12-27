@@ -37,6 +37,7 @@ struct RootView: View {
                     }
             }
         }
+        .eases(model.phase)
         .background(model.theme.background)
         .tint(model.theme.accent)
         .task { await model.start() }

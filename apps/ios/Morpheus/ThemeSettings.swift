@@ -97,6 +97,8 @@ struct AppearancePage: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        // A theme tile that is added, or picked (its ring and tick), eases (#1029).
+        .eases(entries.map { "\($0.theme)\($0.selected)" })
         .onAppear {
             clock24 = model.morpheus.clock24Hour()
             language = model.morpheus.languageChoice()
@@ -252,6 +254,9 @@ struct CustomThemeSheet: View {
             .padding(.horizontal, 16).padding(.vertical, 12)
             .testID("colour-apply")
         }
+        .eases(pending == nil)
+        .eases(model.morpheus.recentColours().isEmpty)
+        .eases(seed)
         .background(model.theme.surface)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

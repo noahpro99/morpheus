@@ -116,6 +116,12 @@ struct SignInView: View {
             }
             .padding(24)
             .frame(maxWidth: 480)
+            // The options the server offers, the fields, the error and the spinner come and go by fading, the rest ease (#1029).
+            .eases(layout.ssoButton)
+            .eases(layout.passwordToggle)
+            .eases(layout.passwordFields)
+            .eases(model.error)
+            .eases(model.signingIn)
         }
         .defaultScrollAnchor(.bottom)
         .scrollBounceBehavior(.basedOnSize)
@@ -178,6 +184,7 @@ struct SignInView: View {
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(model.theme.muted.opacity(0.55), lineWidth: picked == index ? 0 : 1))
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
+                    .eases(picked)
                 }
                 .accessibilityLabel("Server \(server)")
                 .accessibilityAddTraits(picked == index ? .isSelected : [])
@@ -241,6 +248,7 @@ struct ServerFavicon: View {
         Group {
             if let image { Image(uiImage: image).resizable().scaledToFit() } else { Image(systemName: "globe").foregroundStyle(model.theme.muted) }
         }
+        .eases(image != nil)
         .frame(width: 18, height: 18)
         .accessibilityHidden(true)
         .task {
@@ -265,5 +273,7 @@ struct FormButtonStyle: ButtonStyle {
                 if let stroke { RoundedRectangle(cornerRadius: corner).stroke(stroke, lineWidth: 1) }
             }
             .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+            .eases(configuration.isPressed)
+            .eases(enabled)
     }
 }

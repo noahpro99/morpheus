@@ -61,6 +61,8 @@ struct Rail: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
             .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
+            // Servers joined or left, a folder opened: the icons fade in or out and the rest ease to their place (#1029).
+            .eases(entries.map(\.id))
         }
         .defaultScrollAnchor(.bottom)
         .scrollBounceBehavior(.basedOnSize)
@@ -108,6 +110,8 @@ private struct FolderIcon: View {
                         .overlay(Circle().strokeBorder(model.theme.background, lineWidth: 2)).offset(x: 6, y: -6)
                 }
             }
+            .eases(scopes.map(\.key))
+            .eases(!open && scopes.contains(where: \.hasUnread))
             .frame(width: Rail.width, height: Rail.icon + 8)
             .contentShape(Rectangle())
         }
@@ -181,6 +185,8 @@ private struct RailIcon: View {
                     .foregroundStyle(model.theme.onDanger).background(model.theme.danger, in: Capsule())
             }
         }
+        .eases(scope.kind == .dms && scope.unreadCount > 0)
+        .eases(selected)
     }
 
     /// Android's glyphs are plain shapes (a tag, a star, a link), the selected one filled or bolder: the same symbol in both states, heavier when selected.

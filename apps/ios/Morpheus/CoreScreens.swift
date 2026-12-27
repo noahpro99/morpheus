@@ -88,6 +88,7 @@ struct CoreRow: View {
                     Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(model.theme.muted).accessibilityHidden(true)
                 }
             }
+            .eases(supporting ?? item.supporting)
             .contentShape(Rectangle())
         }
         .testID(item.id)

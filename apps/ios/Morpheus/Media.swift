@@ -73,6 +73,7 @@ struct PictureViewer: View {
             }
         }
         .preferredColorScheme(.dark)
+        .eases(image != nil)
         .task {
             if let data = await media.file() { image = UIImage(data: data) }
         }
@@ -114,6 +115,8 @@ struct VideoTile: View {
                 .frame(width: 56, height: 56)
                 .glass(in: Circle())
             }
+            .eases(thumb != nil)
+            .eases(loading)
             .aspectRatio(ratio, contentMode: .fit)
             .frame(maxWidth: 320)
             .clipShape(RoundedRectangle(cornerRadius: 12))
@@ -162,6 +165,7 @@ struct FileRow: View {
                 .frame(width: 40, height: 40)
                 .foregroundStyle(model.theme.onAccentSolid)
                 .background(model.theme.accentSolid, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .eases(loading)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(file.name).font(.subheadline.bold()).foregroundStyle(model.theme.text).lineLimit(1)
                     if let size = file.size {

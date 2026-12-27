@@ -97,6 +97,9 @@ enum Motion {
     /// A page or the lists going on to where a swipe was heading, or back.
     static let settle = Animation.spring(response: 0.32, dampingFraction: 0.92)
 
+    /// A short ease for a change of what a screen shows: something that appears or goes fades, a colour blends, a row that moves slides (#1029).
+    static let fade = Animation.easeOut(duration: 0.2)
+
     static func release(remaining: CGFloat, velocity: CGFloat) -> Animation {
         guard velocity > 0, remaining > 0 else { return slide }
         return .timingCurve(0.2, 0, 0, 1, duration: min(0.3, max(0.2, Double(remaining / velocity))))
@@ -219,7 +222,9 @@ struct SwipePage<Content: View>: View {
                     uncount()
                     onLeave()
                     let target: CGFloat = totals.total >= 0 ? width : -width
-                    withAnimation(Motion.settle) { offset = target } completion: { back() }
+                    // A timed slide (200 to 300 ms as Android's, the rest of the distance at the finger's speed): the page is gone the frame it has slid off. A spring's
+                    // long tail kept it in the tree, off screen, well after its last visible move.
+                    withAnimation(Motion.release(remaining: abs(target - offset), velocity: abs(value.velocity.width))) { offset = target } completion: { back() }
                 } else {
                     withAnimation(Motion.settle) { offset = 0 }
                 }
@@ -344,6 +349,7 @@ struct PageSection<Content: View>: View {
                             .contentShape(Rectangle())
                         if index < rows.count - 1 { Divider().padding(.leading, 16) }
                     }
+                    .eases(rows.count)
                 }
             }
             .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -472,5 +478,31 @@ private struct SoftTopEdge: ViewModifier {
         } else {
             content.safeAreaInset(edge: flipped ? .bottom : .top, spacing: 0) { Color.clear.frame(height: 0).background(.bar) }
         }
+    }
+}
+
+extension View {
+    /// A change of `value` eases (`Motion.fade`): a branch that appears or goes cross-fades, a colour blends, a row that moves slides. Reduce Motion: it
+    /// changes at once, as every motion of the app does (#1029, AGENTS.md section 4).
+    func eases<Value: Equatable>(_ value: Value) -> some View { modifier(Eases(value: value)) }
+}
+
+private struct Eases<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.animation(reduceMotion ? nil : Motion.fade, value: value)
+    }
+}
+
+/// A plain button that dims to 78 % while it is held, eased (the press feedback of a control that has no fill of its own, #1029).
+struct PressDim: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.78 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

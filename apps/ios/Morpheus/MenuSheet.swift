@@ -56,6 +56,10 @@ struct MenuSheet: View {
                 .scrollBounceBehavior(.always)
             }
         }
+        // The skeleton, the error and the rows swap by fading; a submenu and its Back button fade, going back as well as going in (#1029).
+        .eases(failure)
+        .eases(rows == nil)
+        .eases(trail.count)
         .background(model.theme.surface)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)

@@ -35,6 +35,9 @@ struct BridgesPage: View {
                 if let note { Text(note).font(.footnote).foregroundStyle(model.theme.danger).testID("bridges-note") }
             }
         }
+        // The bridges found, the note and every card's steps fade in when the bot search finishes or a connection moves on (#1029).
+        .eases(bots?.map(\.bot))
+        .eases(note)
         .accessibilityElement(children: .contain)
         .task { await find() }
         .onDisappear { store.stopAll() }
@@ -168,6 +171,8 @@ private struct BridgeCard: View {
             }
             .buttonStyle(.bordered)
         }
+        .eases(snapshot.phase)
+        .eases(snapshot.detail)
     }
 }
 

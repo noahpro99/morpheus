@@ -24,6 +24,7 @@ struct OlderSkeleton: View {
         }
         .padding(.vertical, 8)
         .opacity(loading ? 1 : 0)
+        .eases(loading)
         .accessibilityHidden(!loading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading earlier messages")

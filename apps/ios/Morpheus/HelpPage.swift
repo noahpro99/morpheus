@@ -68,6 +68,7 @@ struct HelpPage: View {
                 }
             }
         }
+        .eases(offer?.headline)
         .task {
             diagnostics = await model.morpheus.diagnosticsText(os: osName, device: UIDevice.current.model)
             offer = try? await model.morpheus.checkForUpdate()

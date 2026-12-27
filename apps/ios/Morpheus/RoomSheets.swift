@@ -102,6 +102,11 @@ struct InfoList: View {
                 }
             }
         }
+        // The page fills in as its facts arrive (the people, the lock, the topic, the notification choice): sections and rows fade in, never switch (#1029).
+        .eases(members.map { memberSections($0).flatMap { [$0.title] + $0.members.map(\.userId) } })
+        .eases(encrypted)
+        .eases(details?.topic)
+        .eases(mode)
         .listStyle(.insetGrouped)
         .task {
             details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
@@ -199,6 +204,9 @@ struct InvitePeopleSheet: View {
                         }
                     }
                 }
+                .eases(result)
+                .eases(people.map(\.userId))
+                .eases(invited)
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
                 HStack(spacing: 8) {
@@ -251,7 +259,7 @@ private struct SearchList: View {
                     .testID(none.id)
             } else {
                 BottomFirstList {
-                    ForEach(Array(hits.enumerated().reversed()), id: \.offset) { _, hit in
+                    ForEach(Array(hits.enumerated().reversed()), id: \.element.eventId) { _, hit in
                         HStack(spacing: 12) {
                             Avatar(name: hit.sender, media: nil, size: 40)
                             VStack(alignment: .leading, spacing: 2) {
@@ -282,6 +290,10 @@ private struct SearchList: View {
             .glassBackground(in: Capsule())
             .padding(.horizontal, 16).padding(.vertical, 8)
         }
+        // The empty state, the hint and the results fade in and out as the search settles (#1029).
+        .eases(searched && hits.isEmpty && !query.isEmpty)
+        .eases(hits.map(\.eventId))
+        .eases(query.isEmpty)
         // Searches as it is typed, a moment after the last key, as Android's does.
         .task(id: query) {
             guard !query.isEmpty else { hits = []; searched = false; return }
@@ -304,6 +316,8 @@ private struct PinsList: View {
         let def = coreScreen("pins")
         let empty = def.part("pinned-empty").row("pinned-empty")
         let unpin = def.part("pinned-group").row("unpin")
+        // The loading rows, the empty state and the pins swap by fading; a pin that is taken back goes by fading (#1029).
+        Group {
         if let pins, pins.isEmpty {
             EmptyState(symbol: CoreIcons.symbol(empty.icon), title: empty.label, message: empty.supporting ?? "")
                 .testID(empty.id)
@@ -312,7 +326,7 @@ private struct PinsList: View {
             BottomFirstList {
                 if let pins {
                     PageSection(def.part("pinned-group").title) {
-                        ForEach(Array(pins.enumerated().reversed()), id: \.offset) { _, pin in
+                        ForEach(Array(pins.enumerated().reversed()), id: \.element.eventId) { _, pin in
                             HStack(spacing: 12) {
                                 Avatar(name: pin.sender ?? "", media: nil, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -340,6 +354,8 @@ private struct PinsList: View {
             .listStyle(.insetGrouped)
             .task { await reload() }
         }
+        }
+        .eases(pins?.map(\.eventId))
     }
 
     private func reload() async { pins = (try? await model.morpheus.pinnedMessages(roomIdOf: roomId)) ?? [] }
@@ -375,6 +391,8 @@ struct RoomEditPage: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(model.theme.surface)
+        .eases(failure)
+        .eases(saved)
         .task {
             details = try? await model.morpheus.roomDetails(roomIdOf: roomId)
             name = details?.name ?? ""
@@ -461,6 +479,13 @@ struct ProfileCardSheet: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(model.theme.surface)
+        // The card fills in as it arrives: the role, the status, the note and Save fade in, a problem fades in under the card (#1029).
+        .eases(card != nil)
+        .eases(card?.role)
+        .eases(card?.status)
+        .eases(problem)
+        .eases(noteLoaded)
+        .eases(!ownName.isEmpty && ownName != card?.name)
         // Your own card has the most rows (the name, the picture, the account): it opens tall enough to show its first group whole.
         .presentationDetents(mine ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)

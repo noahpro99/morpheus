@@ -18,6 +18,8 @@ struct RichText: View {
             }
         }
         .opacity(sending ? 0.5 : 1)
+        .eases(sending)
+        .eases(faint)
     }
 
     @ViewBuilder

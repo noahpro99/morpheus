@@ -107,6 +107,11 @@ struct VoicePage: View {
             }
             }
         }
+        // Rows that come and go with a setting (the kept people, the sensitivity slider, the mic test) fade and the rest ease (#1029).
+        .eases(people.map(\.userId))
+        .eases(sensitivity.auto)
+        .eases(inCall)
+        .eases(test.running)
         .onAppear {
             people = model.morpheus.keptPeople()
             sizes = model.morpheus.shareResolutions()
@@ -173,6 +178,9 @@ struct VoicePage: View {
                 }
             if let supporting { Text(supporting).font(.footnote).foregroundStyle(model.theme.muted) }
         }
+        .eases(quiet)
+        .eases(marker != nil)
+        .eases(supporting)
         .padding(.vertical, 4)
         .testID(identifier)
     }

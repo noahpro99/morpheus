@@ -283,6 +283,11 @@ struct NotificationsPage: View {
                 }
             }
         }
+        // The choices fill in as the defaults load, Allow notifications goes once answered, a chosen mark moves (#1029).
+        .eases(defaults?.rooms)
+        .eases(defaults?.dms)
+        .eases(asking)
+        .eases(content)
         .onAppear {
             let device = model.morpheus.notifyDevice()
             enabled = device.enabled
@@ -331,6 +336,7 @@ private struct AccountPage: View {
                 }
             }
         }
+        .eases(manage)
         .task { manage = (try? await model.morpheus.ownManageUrl()) ?? nil }
     }
 }
@@ -361,6 +367,8 @@ private struct ProfileRowContent: View {
             }
         }
         .frame(minHeight: 56)
+        .eases(status)
+        .eases(own?.name)
         .task {
             own = try? await model.morpheus.ownProfile()
             status = (try? await model.morpheus.ownStatus()) ?? ""

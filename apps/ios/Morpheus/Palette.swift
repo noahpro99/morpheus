@@ -20,7 +20,7 @@ struct Palette: View {
                         .testID("switcher-empty")
                 }
                 // The best match is the lowest (the first hit); the core orders them best first.
-                ForEach(Array(hits.enumerated().reversed()), id: \.offset) { index, hit in
+                ForEach(Array(hits.enumerated().reversed()), id: \.element.rowKey) { index, hit in
                     Button { Haptics.tap(); choose(hit) } label: {
                         HStack(spacing: 12) {
                             leading(hit)
@@ -40,6 +40,8 @@ struct Palette: View {
                     .testID("hit-\(hit.label)")
                 }
             } empty: { "" }
+            // Results come and go as the query changes: a row fades in or out, the others ease to their place, the best match's mark follows (#1029).
+            .eases(hits.map(\.rowKey))
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).padding(.leading, 16).accessibilityHidden(true)
                 TextField(settings ? "Search settings" : "Search everything", text: $query)
@@ -116,7 +118,10 @@ struct AccountSwitcherSheet: View {
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .signOutAlert($asking)
-        .task { accounts = (try? await model.morpheus.savedAccounts()) ?? [] }
+        .task {
+            let loaded = (try? await model.morpheus.savedAccounts()) ?? []
+            withAnimation(Motion.fade) { accounts = loaded }
+        }
         .testID("account-sheet")
     }
 
@@ -152,4 +157,9 @@ struct AccountSwitcherSheet: View {
         default: break
         }
     }
+}
+
+extension SwitcherHit {
+    /// A result's identity as the list keeps it: the same place stays the same row as the query changes, so rows ease instead of swapping their words.
+    var rowKey: String { "\(kind)|\(id)" }
 }

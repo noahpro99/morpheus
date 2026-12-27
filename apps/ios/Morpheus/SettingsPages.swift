@@ -47,6 +47,10 @@ struct ProfileEditor: View {
             }
             if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger) }
         }
+        // Remove picture and a failure fade in and out as the picture is set or the save fails (#1029).
+        .eases(profile?.avatar != nil)
+        .eases(failure)
+        .eases(profile?.name)
         .task { await load() }
         .onChange(of: photos) { _, items in
             guard let item = items.first else { return }
@@ -129,6 +133,13 @@ struct VerifyPage: View {
                 .containerRelativeFrame(.vertical, alignment: .bottom) { length, _ in length }
             }
             .background(model.theme.surface)
+            // Each step of the flow fades in over the one before it: the words, the emoji, the code, the buttons (#1029).
+            .eases(panel?.text)
+            .eases(panel?.tone)
+            .eases(panel?.emojis.count)
+            .eases(panel?.qr != nil)
+            .eases(panel?.buttons.map(\.label))
+            .eases(failure)
         }
         .task {
             do {
