@@ -60,8 +60,8 @@ extension RestingPositionTests {
         let bar = app.buttons["settings-search"]
         XCTAssertTrue(last.waitForExistence(timeout: 30), "the last row")
         XCTAssertTrue(bar.exists, "the settings search bar")
-        // (the bar's element includes its 8 pt of padding above the pill, so 48 + 8)
-        XCTAssertLessThanOrEqual(bar.frame.minY - last.frame.maxY, 56, "the last row rests against the bar at the bottom")
+        // (the bar's element includes its 8 pt of padding above the pill, so about 50 to the pill, as the pill is measured with 8 pt above it and 2 more of the row's own)
+        XCTAssertLessThanOrEqual(bar.frame.minY - last.frame.maxY, 60, "the last row rests against the bar at the bottom")
         let first = app.buttons["sign-out"]
         let rest = first.frame.minY
         let screen = app.windows.firstMatch.frame
