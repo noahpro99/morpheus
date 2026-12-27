@@ -225,6 +225,7 @@ final class MorpheusTestBridge {
             } else if !(object is UIView) {
                 add(object, object.accessibilityFrame)
             }
+            for case let element as NSObject in object.accessibilityElements ?? [] { walk(element, depth + 1) }
             let count = object.accessibilityElementCount()
             guard count != NSNotFound, count > 0 else { return }
             for index in 0 ..< count {
