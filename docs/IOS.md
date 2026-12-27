@@ -175,7 +175,7 @@ The e2e driver (`NativeIos` in morpheus-e2e) reads `simbox native snapshot --jso
 this PC: `~/morpheus-agent-scratch/ios-e2e-local.sh <file> [test]` builds and installs the app from the tree you stand in (`NO_INSTALL=1` skips that when
 it is installed already), starts x86sim's automation server and runs `cargo test --test <file>` with `MORPHEUS_E2E_PLATFORM=ios` (the e2e sibling is
 `$MORPHEUS_E2E_DIR`, default `../morpheus-e2e-work` for `morpheus-work`). It holds `~/morpheus-agent-scratch/ios-sim.lock` for the whole run, so another
-agent's install can never replace the app under a test. The driver (`morpheus-e2e` `src/native_ios.rs`) reads the resting tree (two reads 200 ms apart
+agent's install can never replace the app under a test. A failed build stops the run with its exit code (and prints the Swift errors), and `scripts/ios-sim.sh fresh [built|installed]` (also run by `ios-sim.sh check` and `scripts/ios-call-audio.sh`) refuses an app whose stamp (`scripts/ios-stamp.sh`: a hash of the tracked files of apps/ios and crates, dirty edits included) differs from the tree you stand in (#1040; `IOS_SIM_STALE_OK=1` skips). The driver (`morpheus-e2e` `src/native_ios.rs`) reads the resting tree (two reads 200 ms apart
 the same, because a page sliding in has moving elements) and lets the screen settle before a back swipe.
 
 ### Parity check (#972): `just parity`
