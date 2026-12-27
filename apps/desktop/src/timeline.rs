@@ -1670,6 +1670,7 @@ impl TimelineView {
             .cloned();
         let mut receipts_below = None;
         let mut receipts_overlay = None;
+        let readby_fade = crate::motion::arrives_late(&format!("read-by-faces-{}", row.message.unique_id), seen_readers.is_some());
         if let Some(readers) = seen_readers {
             let group = crate::view_model::read_receipts::group(&readers);
             let visible_readers = group.visible.to_vec();
@@ -1761,11 +1762,13 @@ impl TimelineView {
                     "read-by-{}",
                     row.message.unique_id
                 )))
+                .opacity(readby_fade)
                 .flex()
                 .items_center()
                 .child(avatars_el)
                 .tip(line.clone())
                 .e2e("div", "read-by")
+                .attr("data-key", format!("read-by-{}", row.message.unique_id))
                 .text(line.clone())
                 .attr("data-seen-by", line.clone());
 
@@ -2332,7 +2335,15 @@ impl TimelineView {
             self.bar.seen_rows = self.rows.len();
             self.bar.retries = 0;
         }
-        let Some(frame) = self.bar.frame(&self.list) else {
+        let frame = match self.bar.frame(&self.list) {
+            Some(frame) => {
+                self.bar.last = Some((frame.top, frame.len, frame.wide, frame.opacity));
+                self.bar.lost_at = None;
+                Some(frame)
+            }
+            None => self.bar.fading_out(),
+        };
+        let Some(frame) = frame else {
             if self.bar.retries < 90 {
                 self.bar.retries += 1;
                 crate::scrollbar::want_frame(window);

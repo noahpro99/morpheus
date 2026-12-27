@@ -33,6 +33,10 @@ pub struct Bar {
     pub seen_rows: usize,
     /// Where the thumb was drawn last frame (for grabbing it).
     pub top: f32,
+    /// The last thumb drawn (top, length, wide, opacity), and when the list stopped scrolling: the thumb fades out from it instead of
+    /// vanishing (#1029).
+    pub last: Option<(f32, f32, bool, f32)>,
+    pub lost_at: Option<Instant>,
 }
 
 impl Default for Bar {
@@ -49,6 +53,8 @@ impl Default for Bar {
             retries: 0,
             seen_rows: 0,
             top: 0.0,
+            last: None,
+            lost_at: None,
         }
     }
 }
@@ -119,6 +125,21 @@ impl Bar {
             animating,
             fade_in_ms,
         })
+    }
+
+    /// The list stopped scrolling (a room with fewer rows, a page that emptied): the last thumb fades out in place over
+    /// [`crate::motion::EXIT`] instead of vanishing. `None` once it has gone (or there was none).
+    pub fn fading_out(&mut self) -> Option<Frame> {
+        let (top, len, wide, from) = self.last?;
+        let since = *self.lost_at.get_or_insert_with(Instant::now);
+        let t = if crate::motion::reduced() { 1.0 } else { (since.elapsed().as_secs_f32() / crate::motion::EXIT.as_secs_f32()).min(1.0) };
+        let opacity = from * (1.0 - t);
+        if opacity <= 0.0 {
+            self.last = None;
+            self.lost_at = None;
+            return None;
+        }
+        Some(Frame { len, top, opacity, wide, engaged: false, animating: true, fade_in_ms: None })
     }
 
     /// The thumb is grabbed at window height `y`.

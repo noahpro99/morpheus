@@ -2428,6 +2428,7 @@ pub fn message_el(
                                 ))
                                 .child(icon(look.glyph, 18.0).text_color(rgb(icon_tone)))
                                 .e2e("span", &format!("state-icon {class}"))
+                                .attr("data-key", format!("state-icon-{}", m.unique_id))
                                 .attr("data-color", format!("{icon_tone:06x}"))
                                 .attr("data-bg", format!("{icon_fill:06x}"))
                                 .attr("data-icon", look.glyph)
@@ -2454,6 +2455,7 @@ pub fn message_el(
                                         .text_color(rgb(theme::text()))
                                         .child(display_text.clone())
                                         .e2e("span", "system-text")
+                            .attr("data-key", format!("system-text-{}", m.unique_id))
                                         .text(display_text),
                                 )
                                 .child(
@@ -2463,11 +2465,13 @@ pub fn message_el(
                                         .gap(px(8.0))
                                         .text_size(rem(0.75))
                                         .text_color(rgb(meta_tone))
-                                        .child(div().child(sender_name).e2e("span", "sender"))
+                                        .child(div().child(sender_name).e2e("span", "sender")
+                            .attr("data-key", format!("sender-{}", m.unique_id)))
                                         .child(
                                             div()
                                                 .child(time_str.clone())
                                                 .e2e("span", "time")
+                                .attr("data-key", format!("time-{}", m.unique_id))
                                                 .attr("title", full_time(row.message.timestamp_ms))
                                                 .text(time_str),
                                         ),
@@ -2503,6 +2507,7 @@ pub fn message_el(
                     .justify_center()
                     .child(icon(look.glyph, 18.0).text_color(rgb(tone)))
                     .e2e("span", &format!("state-icon {class}"))
+                                .attr("data-key", format!("state-icon-{}", m.unique_id))
                     .attr("data-icon", look.glyph)
                     .attr(
                         "data-tone",
@@ -2525,6 +2530,7 @@ pub fn message_el(
                             .min_w_0()
                             .child(text.clone())
                             .e2e("span", "system-text")
+                            .attr("data-key", format!("system-text-{}", m.unique_id))
                             .text(text.clone()),
                     )
                     .child(
@@ -2536,6 +2542,7 @@ pub fn message_el(
                             .text_color(rgb(theme::text_faint()))
                             .child(when(&row))
                             .e2e("span", "time")
+                                .attr("data-key", format!("time-{}", m.unique_id))
                             .attr("title", full_time(row.message.timestamp_ms))
                             .text(when(&row)),
                     ),
@@ -2601,6 +2608,7 @@ pub fn message_el(
                         actions,
                     )
                     .e2e("button", "sender")
+                    .attr("data-key", format!("sender-button-{}", m.unique_id))
                     .attr("title", crate::streamer::id(m.sender.as_str()))
                     .text(name),
                 )
@@ -2619,6 +2627,7 @@ pub fn message_el(
                                 .text_color(rgb(theme::text_faint()))
                                 .child(when(&row))
                                 .e2e("span", "time")
+                                .attr("data-key", format!("time-{}", m.unique_id))
                                 .attr("title", full_time(row.message.timestamp_ms))
                                 .text(when(&row)),
                         )
@@ -2653,6 +2662,8 @@ pub fn message_el(
     }
     if let Some(card) = &pics.preview {
         main = main.child(preview_el(card, &m.unique_id, links, actions));
+    } else {
+        crate::motion::arrives_late(&format!("preview-{}", m.unique_id), false);
     }
     if m.reactions.is_empty() {
         crate::motion::arrives_late(&format!("reactions-{}", m.unique_id), false);
@@ -2724,6 +2735,7 @@ pub fn message_el(
                 actions,
             )
             .e2e("button", "avatar-button")
+            .attr("data-key", format!("avatar-button-{}", m.unique_id))
             .attr("data-shadow", "none")
             .attr(
                 "data-hover-shadow",
@@ -2757,6 +2769,7 @@ pub fn message_el(
                         .group_hover(group.clone(), |s| s.opacity(1.0))
                         .child(clock_time(row.message.timestamp_ms))
                         .e2e("span", "time gutter")
+                            .attr("data-key", format!("time-gutter-{}", m.unique_id))
                         .attr("title", full_time(row.message.timestamp_ms))
                         .text(clock_time(row.message.timestamp_ms)),
                 )),
@@ -2804,10 +2817,12 @@ pub fn message_el(
     if pics.menu_open {
         line = line.bg(rgba(theme::bg_hover()));
     }
+    let vim_bar = crate::motion::arrives_late(&format!("vim-bar-{}", m.unique_id), pics.selected);
     if pics.selected {
         classes.push_str(" vim-selected");
         line = line.bg(rgba(theme::bg_hover())).child(
             div()
+                .opacity(vim_bar)
                 .absolute()
                 .left_0()
                 .top_0()
@@ -2886,6 +2901,7 @@ fn bubble_el(
                             .text_color(rgb(time_colour))
                             .child(when(&row))
                             .e2e("span", "time")
+                                .attr("data-key", format!("time-{}", m.unique_id))
                             .attr("title", full_time(m.timestamp_ms))
                             .text(when(&row)),
                     )
@@ -2919,6 +2935,7 @@ fn bubble_el(
                             actions,
                         )
                         .e2e("button", "sender")
+                    .attr("data-key", format!("sender-button-{}", m.unique_id))
                         .attr("title", crate::streamer::id(m.sender.as_str()))
                         .text(name),
                     )
@@ -2935,6 +2952,7 @@ fn bubble_el(
                                     .text_color(rgb(time_colour))
                                     .child(when(&row))
                                     .e2e("span", "time")
+                                .attr("data-key", format!("time-{}", m.unique_id))
                                     .attr("title", full_time(m.timestamp_ms))
                                     .text(when(&row)),
                             )
@@ -2970,6 +2988,8 @@ fn bubble_el(
     }
     if let Some(card) = &pics.preview {
         content = content.child(preview_el(card, &m.unique_id, links, actions));
+    } else {
+        crate::motion::arrives_late(&format!("preview-{}", m.unique_id), false);
     }
 
     // Rounded like a bubble, with the corner where it meets the sender's next
@@ -3097,6 +3117,7 @@ fn bubble_el(
                 actions,
             )
             .e2e("button", "avatar-button")
+            .attr("data-key", format!("avatar-button-{}", m.unique_id))
             .attr("data-shadow", "none")
             .attr(
                 "data-hover-shadow",
@@ -3131,6 +3152,7 @@ fn bubble_el(
                             .group_hover(group.clone(), |s| s.opacity(1.0))
                             .child(clock_time(m.timestamp_ms))
                             .e2e("span", "time gutter")
+                            .attr("data-key", format!("time-gutter-{}", m.unique_id))
                             .attr("title", full_time(m.timestamp_ms))
                             .text(clock_time(m.timestamp_ms)),
                     )
@@ -3178,10 +3200,12 @@ fn bubble_el(
     if pics.menu_open {
         line = line.bg(rgba(theme::bg_hover()));
     }
+    let vim_bar = crate::motion::arrives_late(&format!("vim-bar-{}", m.unique_id), pics.selected);
     if pics.selected {
         classes.push_str(" vim-selected");
         line = line.bg(rgba(theme::bg_hover())).child(
             div()
+                .opacity(vim_bar)
                 .absolute()
                 .left_0()
                 .top_0()
@@ -3564,6 +3588,7 @@ fn preview_el(
     let (open, target) = (links.clone(), url.clone());
     div()
         .id(SharedString::from(format!("preview-card-{unique_id}")))
+        .opacity(crate::motion::arrives_late(&format!("preview-{unique_id}"), true))
         .relative()
         .cursor_pointer()
         .on_click(move |_, _, cx| open(&target, cx))

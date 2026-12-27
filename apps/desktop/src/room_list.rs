@@ -1100,14 +1100,21 @@ fn room_button(
         (None, Some(chat)) => button = button.child(chat),
         (None, None) => {}
     }
+    let (pin_in, lock_in, dot_in, badge_in) = (
+        crate::motion::arrives_late(&format!("rl-pin-{}", room.id), pinned),
+        crate::motion::arrives_late(&format!("rl-lock-{}", room.id), locked),
+        crate::motion::arrives_late(&format!("rl-dot-{}", room.id), locked && (unread || room.highlight_count > 0)),
+        crate::motion::arrives_late(&format!("rl-badge-{}", room.id), !locked && room.highlight_count > 0),
+    );
     if pinned {
-        button = button.child(icon("pin", 12.0).text_color(rgb(theme::text_faint())));
+        button = button.child(icon("pin", 12.0).text_color(rgb(theme::text_faint())).opacity(pin_in));
     }
     if locked {
         // A lock hides how many: a dot says there is something.
         button = button.child(
             icon("lock", 12.0)
                 .text_color(rgb(theme::text_faint()))
+                .opacity(lock_in)
                 .e2e("svg", "lock-icon"),
         );
         if unread || room.highlight_count > 0 {
@@ -1117,6 +1124,7 @@ fn room_button(
                     .flex_none()
                     .rounded_full()
                     .bg(rgb(theme::danger()))
+                    .opacity(dot_in)
                     .e2e("span", "lock-dot"),
             );
         }
@@ -1132,6 +1140,7 @@ fn room_button(
                 .justify_center()
                 .rounded(px(9.0))
                 .bg(rgb(theme::danger()))
+                .opacity(badge_in)
                 .text_color(rgb(theme::on_danger()))
                 .text_size(px(0.75 * theme::REM))
                 .line_height(px(18.0))
