@@ -220,6 +220,8 @@ impl Badge {
                     ),
             )
             .child(content);
+        let count_in = crate::motion::arrives_late(&format!("rail-count-{}", self.id), self.unread_count > 0);
+        let call_in = crate::motion::arrives_late(&format!("rail-call-{}", self.id), self.call || self.in_call);
         if self.unread_count > 0 {
             let bg = if self.highlight {
                 theme::danger()
@@ -238,6 +240,7 @@ impl Badge {
             };
             button = button.child(
                 badge
+                    .opacity(count_in)
                     .absolute()
                     .right(px(4.0))
                     .bottom(px(4.0))
@@ -265,6 +268,7 @@ impl Badge {
             };
             button = button.child(
                 div()
+                    .opacity(call_in)
                     .absolute()
                     .top(px(-5.0))
                     .right(px(-5.0))
@@ -473,14 +477,15 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             fav_badge.unread_count = view.unread_count;
             fav_badge.highlight = view.highlights > 0;
         }
-        rail = rail.child(
+        rail = rail.child(crate::shift::Shifted::in_window(
+            "rail-favorites",
             fav_badge
                 .track(shell, cx)
                 .build(crate::icons::icon_inherit("star", 20.0), false, {
                     let view = cx.entity();
                     move |_, cx| view.update(cx, |s, cx| s.pick_scope(Scope::Favorites, cx))
                 }),
-        );
+        ));
     }
 
     // A badge for each network the rooms are bridged to (Discord, WhatsApp, ...).
@@ -502,12 +507,13 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             badge.highlight = view.highlights > 0;
         }
         badge.extra.push(("data-network", id.clone()));
-        rail = rail.child(
+        rail = rail.child(crate::shift::Shifted::in_window(
+            format!("rail-network-{id}"),
             badge.build(crate::icons::icon_inherit("link", 20.0), false, {
                 let view = cx.entity();
                 move |_, cx| view.update(cx, |s, cx| s.pick_scope(scope.clone(), cx))
             }),
-        );
+        ));
     }
 
     rail = rail.child(
@@ -538,7 +544,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                         view,
                         Some(index),
                     );
-                    rail = rail.child(entry_slot(shell, cx, index, count, vec![id], badge));
+                    rail = rail.child(crate::shift::Shifted::in_window(format!("rail-entry-{id}"), entry_slot(shell, cx, index, count, vec![id], badge)));
                 }
             }
             RailEntry::Folder {
@@ -669,11 +675,12 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                     });
                 }
                 let member_ids: Vec<OwnedRoomId> = members.iter().map(|s| s.id.clone()).collect();
+                let slot_key = format!("rail-entry-folder-{id}");
                 let folder = folder
                     .e2e("div", &classes)
                     .attr("data-folder", id)
                     .attr("data-index", index.to_string());
-                rail = rail.child(entry_slot(shell, cx, index, count, member_ids, folder));
+                rail = rail.child(crate::shift::Shifted::in_window(slot_key, entry_slot(shell, cx, index, count, member_ids, folder)));
             }
         }
     }

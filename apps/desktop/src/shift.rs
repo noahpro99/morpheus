@@ -66,11 +66,17 @@ pub struct Shifted {
     key: String,
     child: AnyElement,
     alpha: f32,
+    anchored: bool,
 }
 
 impl Shifted {
     pub fn new(key: impl Into<String>, child: impl IntoElement) -> Self {
-        Self { key: key.into(), child: child.into_any_element(), alpha: 1.0 }
+        Self { key: key.into(), child: child.into_any_element(), alpha: 1.0, anchored: true }
+    }
+
+    /// [`Shifted::new`] for something that lives in the window itself (the rail), not in the call stage: its places are the window's.
+    pub fn in_window(key: impl Into<String>, child: impl IntoElement) -> Self {
+        Self { anchored: false, ..Self::new(key, child) }
     }
 }
 
@@ -142,7 +148,7 @@ impl Element for Shifted {
 
 impl Shifted {
     fn step(&self, bounds: Bounds<Pixels>, window: &mut Window) -> ((f32, f32), f32) {
-        let anchor = ANCHOR.with(|a| a.get());
+        let anchor = if self.anchored { ANCHOR.with(|a| a.get()) } else { (0.0, 0.0) };
         let (x, y) = (f32::from(bounds.origin.x) - anchor.0, f32::from(bounds.origin.y) - anchor.1);
         let still = STILL.with(|s| s.get());
         let win = window.viewport_size();

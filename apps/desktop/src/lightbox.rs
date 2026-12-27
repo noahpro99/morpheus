@@ -429,6 +429,7 @@ impl Render for Lightbox {
         let picture = match self.full.get(image.media.key()) {
             Some(full) => div()
                 .absolute()
+                .opacity(crate::motion::arrived(&format!("lightbox-full-{}", image.media.key())))
                 .left(px((w - w * zoom) / 2.0 + offset.0))
                 .top(px((h - h * zoom) / 2.0 + offset.1))
                 .w(px(w * zoom))
@@ -539,7 +540,7 @@ impl Render for Lightbox {
                         .w_full()
                         .flex()
                         .justify_center()
-                        .child(caption.e2e("div", "lightbox-caption")),
+                        .child(crate::motion::fade_in(caption, "lightbox-caption-in").e2e("div", "lightbox-caption")),
                 )
             })
             .relative()

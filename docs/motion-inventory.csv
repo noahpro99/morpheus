@@ -1436,37 +1436,40 @@ desktop,apps/desktop/src/chat.rs:107,render,cond-insert,"shell .thread .as_ref()
 desktop,apps/desktop/src/chat.rs:112,render,switch,&shell.thread,,instant-on-purpose,do:open-thread,inner match on shell.thread inside a guard that already proved it Some; the None arm is unreachable
 desktop,apps/desktop/src/chat.rs:130,render,cond-insert,room.is_dm,,instant-on-purpose,do:select-room,"call button exists exactly when room.is_dm, a property of the room that never changes"
 desktop,apps/desktop/src/chat.rs:158,render,cond-insert,let Some(input) = &shell.search_input,search-clear,instant-on-purpose,do:select-room,search_input is created once with the shell (shell.rs:792) and stays for the session
-desktop,apps/desktop/src/chat.rs:188,render,style-state,text.is_empty(),,todo,do:search,right padding of the search box changes as text is typed or cleared
-desktop,apps/desktop/src/chat.rs:202,render,cond-insert,text.is_empty(),,todo,do:search,search glyph pops to the clear button when text is typed
-desktop,apps/desktop/src/chat.rs:209,render,cond-insert,else of text.is_empty(),search-clear,todo,do:search,clear button pops back to the search glyph when text is cleared
-desktop,apps/desktop/src/chat.rs:243,render,cond-insert,was_wide == wide && !wide,,not-ui,,unchanged branch: width stays at rest width
-desktop,apps/desktop/src/chat.rs:248,render,cond-insert,was_wide == wide,,not-ui,,unchanged branch: width stays at wide width
-desktop,apps/desktop/src/chat.rs:253,render,cond-insert,else of was_wide == wide,,animated,do:search,with_animation widens/narrows the search bar over 150 ms
-desktop,apps/desktop/src/chat.rs:254,render,animation-api,AnimationExt,,animated,,uses the animation API
-desktop,apps/desktop/src/chat.rs:256,render,animation-api,with_animation,,animated,,uses the animation API
-desktop,apps/desktop/src/chat.rs:258,render,animation-api,Animation::new,,animated,,uses the animation API
-desktop,apps/desktop/src/chat.rs:270,render,list,".children(crate::call_ui::call_stage(shell, cx, &room.id, window))",,animated,ev:call.state;do:start-call;do:leave-call,the stage grows from nothing (eased height)
-desktop,apps/desktop/src/chat.rs:271,render,cond-insert,"let Some((id, timeline)) = &shell.timeline && id == &room.id",,animated,do:select-room,room content eased in by motion::appear
-desktop,apps/desktop/src/chat.rs:276,render,cond-insert,"let Some((id, composer)) = &shell.composer && id == &room.id",,animated,do:select-room,room content eased in by motion::appear
-desktop,apps/desktop/src/chat.rs:280,render,cond-insert,"let Some((typing_room, typing)) = &shell.typing && typing_room == &room.id",,animated,ev:typing,typing line uses motion::fade_in in a reserved slot
-desktop,apps/desktop/src/chat.rs:284,render,cond-insert,"else of let Some((typing_room, typing)) = &shell.typing && typing_room == &room.id",,instant-on-purpose,ev:typing,reserved empty typing line (fixed 8px): swapping it for the typing indicator is the typing row's change
-desktop,apps/desktop/src/chat.rs:298,render,animation-api,motion::appear,,animated,,uses the animation API
-desktop,apps/desktop/src/chat.rs:308,render,cond-insert,"let Some((id, search)) = &shell.search && id == &room.id",,todo,do:search,search results column pops in beside the timeline
-desktop,apps/desktop/src/chat.rs:312,render,cond-insert,"shell.members_shown() && let Some((id, members)) = &shell.members && id == &room.id",,todo,do:expand-collapse,member list pops in beside the timeline
-desktop,apps/desktop/src/chat.rs:320,render,cond-insert,let Some(side) = side,,todo,do:expand-collapse,side column pops in beside the timeline
-desktop,apps/desktop/src/chat.rs:328,render,style-state,ghost.is_some(),,animated,,the old header
-desktop,apps/desktop/src/chat.rs:337,render,list,.children(ghost),,animated,,the old header
-desktop,apps/desktop/src/chat.rs:437,members_toggle,style-state,disabled,,animated,do:hover,opacity change on a button with an id (vendored GPUI ease)
-desktop,apps/desktop/src/chat.rs:438,members_toggle,style-state,!disabled,,not-ui,,only sets the cursor
-desktop,apps/desktop/src/chat.rs:466,side_pane,style-state,w(px(if searching { theme::SEARCH_W } else { theme::MEMBERS_W })),,todo,do:search,side column width jumps between results and members
-desktop,apps/desktop/src/chat.rs:508,impl LeavingRoom.active,animation-api,motion::EXIT,,animated,,uses the animation API
-desktop,apps/desktop/src/chat.rs:521,impl LeavingRoom.element,switch,&self.typing,,animated,,part of the kept picture of the room just left; it fades out with the rest
-desktop,apps/desktop/src/chat.rs:525,impl LeavingRoom.element,cond-insert,let Some(composer) = &self.composer,,animated,,part of the kept picture of the room just left; it fades out with the rest
-desktop,apps/desktop/src/chat.rs:529,impl LeavingRoom.element,cond-insert,let Some(members) = &self.members,,animated,,the old header
-desktop,apps/desktop/src/chat.rs:539,impl LeavingRoom.element,animation-api,motion::fade_out,,animated,,uses the animation API
-desktop,apps/desktop/src/chat.rs:568,header_left,cond-insert,.then(||,,animated,,the header name
-desktop,apps/desktop/src/chat.rs:636,header_left,list,.children(icon_el),,animated,,the header name
-desktop,apps/desktop/src/chat.rs:711,header_left,list,.children(topic_el.filter(|_| shows_topic)),,animated,,the header name
+desktop,apps/desktop/src/chat.rs:188,render,style-state,text.is_empty(),,new,,
+desktop,apps/desktop/src/chat.rs:202,render,cond-insert,text.is_empty(),,animated,do:search,the box's right padding eases and the search glyph and the clear button fade in as they swap
+desktop,apps/desktop/src/chat.rs:203,render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:212,render,cond-insert,else of text.is_empty(),search-clear,animated,do:search,the box's right padding eases and the search glyph and the clear button fade in as they swap
+desktop,apps/desktop/src/chat.rs:213,render,animation-api,motion::fade_in,____________,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:249,render,cond-insert,was_wide == wide && !wide,,not-ui,,unchanged branch: width stays at rest width
+desktop,apps/desktop/src/chat.rs:254,render,cond-insert,was_wide == wide,,not-ui,,unchanged branch: width stays at wide width
+desktop,apps/desktop/src/chat.rs:259,render,cond-insert,else of was_wide == wide,,animated,do:search,with_animation widens/narrows the search bar over 150 ms
+desktop,apps/desktop/src/chat.rs:260,render,animation-api,AnimationExt,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:262,render,animation-api,with_animation,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:264,render,animation-api,Animation::new,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:276,render,list,".children(crate::call_ui::call_stage(shell, cx, &room.id, window))",,animated,ev:call.state;do:start-call;do:leave-call,the stage grows from nothing (eased height)
+desktop,apps/desktop/src/chat.rs:277,render,cond-insert,"let Some((id, timeline)) = &shell.timeline && id == &room.id",,animated,do:select-room,room content eased in by motion::appear
+desktop,apps/desktop/src/chat.rs:282,render,cond-insert,"let Some((id, composer)) = &shell.composer && id == &room.id",,animated,do:select-room,room content eased in by motion::appear
+desktop,apps/desktop/src/chat.rs:286,render,cond-insert,"let Some((typing_room, typing)) = &shell.typing && typing_room == &room.id",,animated,ev:typing,typing line uses motion::fade_in in a reserved slot
+desktop,apps/desktop/src/chat.rs:290,render,cond-insert,"else of let Some((typing_room, typing)) = &shell.typing && typing_room == &room.id",,instant-on-purpose,ev:typing,reserved empty typing line (fixed 8px): swapping it for the typing indicator is the typing row's change
+desktop,apps/desktop/src/chat.rs:304,render,animation-api,motion::appear,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:314,render,cond-insert,"let Some((id, search)) = &shell.search && id == &room.id",,todo,do:search,search results column pops in beside the timeline
+desktop,apps/desktop/src/chat.rs:318,render,cond-insert,"shell.members_shown() && let Some((id, members)) = &shell.members && id == &room.id",,todo,do:expand-collapse,member list pops in beside the timeline
+desktop,apps/desktop/src/chat.rs:326,render,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:327,render,cond-insert,let Some(side) = side,,animated,do:expand-collapse,the side column fades in (arrives_late) and its width eases between members and results
+desktop,apps/desktop/src/chat.rs:335,render,style-state,ghost.is_some(),,animated,,the old header
+desktop,apps/desktop/src/chat.rs:344,render,list,.children(ghost),,animated,,the old header
+desktop,apps/desktop/src/chat.rs:444,members_toggle,style-state,disabled,,animated,do:hover,opacity change on a button with an id (vendored GPUI ease)
+desktop,apps/desktop/src/chat.rs:445,members_toggle,style-state,!disabled,,not-ui,,only sets the cursor
+desktop,apps/desktop/src/chat.rs:473,side_pane,style-state,w(px(if searching { theme::SEARCH_W } else { theme::MEMBERS_W })),,new,,
+desktop,apps/desktop/src/chat.rs:515,impl LeavingRoom.active,animation-api,motion::EXIT,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:528,impl LeavingRoom.element,switch,&self.typing,,animated,,part of the kept picture of the room just left; it fades out with the rest
+desktop,apps/desktop/src/chat.rs:532,impl LeavingRoom.element,cond-insert,let Some(composer) = &self.composer,,animated,,part of the kept picture of the room just left; it fades out with the rest
+desktop,apps/desktop/src/chat.rs:536,impl LeavingRoom.element,cond-insert,let Some(members) = &self.members,,animated,,the old header
+desktop,apps/desktop/src/chat.rs:546,impl LeavingRoom.element,animation-api,motion::fade_out,,animated,,uses the animation API
+desktop,apps/desktop/src/chat.rs:575,header_left,cond-insert,.then(||,,animated,,the header name
+desktop,apps/desktop/src/chat.rs:643,header_left,list,.children(icon_el),,animated,,the header name
+desktop,apps/desktop/src/chat.rs:718,header_left,list,.children(topic_el.filter(|_| shows_topic)),,animated,,the header name
 desktop,apps/desktop/src/chrome.rs:267,window_controls,cond-insert,!layout.app_buttons,,instant-on-purpose,ev:resize,layout.app_buttons is a per-OS constant (macOS has system buttons)
 desktop,apps/desktop/src/chrome.rs:317,window_controls,style-state,!edge,,instant-on-purpose,ev:resize,"`edge` is always true here: window_controls returns early unless app_buttons, and caption_buttons() is app_buttons.then_some(...)"
 desktop,apps/desktop/src/chrome.rs:425,resize_edges,cond-insert,!Layout::current(window).app_resize_edges || window.is_maximized() || window.is_fullscreen(),,not-ui,,invisible resize strips; nothing visible changes
@@ -1577,22 +1580,25 @@ desktop,apps/desktop/src/discover.rs:489,impl Discover.render,list,".children(pr
 desktop,apps/desktop/src/discover.rs:499,impl Discover.render,cond-insert,some info,,todo,do:search,"status line pops in or swaps (Loading, No rooms)"
 desktop,apps/desktop/src/discover.rs:510,impl Discover.render,cond-insert,self.results.has_more() && !self.results.loading(),,todo,do:search,Load more button pops in when results finish
 desktop,apps/desktop/src/discover.rs:567,impl Discover.render,list,.children(chips),,todo,do:toggle-setting,server chips pop in when a server is added
-desktop,apps/desktop/src/emoji_picker.rs:144,impl EmojiPicker.render,cond-insert,self.tones_open,,todo,do:open-menu,skin-tone menu pops in over the picker
-desktop,apps/desktop/src/emoji_picker.rs:157,impl EmojiPicker.render,list,".children(TONES.into_iter().map(|(stored, name, option)| { let active = option == tone; div() .id(ElementId::f...",,instant-on-purpose,do:open-menu,TONES is a compile-time constant
-desktop,apps/desktop/src/emoji_picker.rs:168,impl EmojiPicker.render,style-state,active,,animated,do:open-menu,bg on element with .id tone-NAME
-desktop,apps/desktop/src/emoji_picker.rs:232,impl EmojiPicker.render,cond-insert,!searching,,todo,do:search,category tabs pop out while searching
-desktop,apps/desktop/src/emoji_picker.rs:260,impl EmojiPicker.render,list,"for (index, (name, glyph, picture)) in entries.into_iter().enumerate()",,instant-on-purpose,do:emoji-picker,"category tabs are computed when the picker opens (custom packs in reach, recents); the picker closes on a pick"
-desktop,apps/desktop/src/emoji_picker.rs:303,impl EmojiPicker.render,cond-insert,listed.is_empty() && custom.is_empty(),,todo,do:search,No emoji found text pops in when filtering
-desktop,apps/desktop/src/emoji_picker.rs:316,impl EmojiPicker.render,list,for section in custom,,todo,do:search,grid sections re-filter on every keystroke
-desktop,apps/desktop/src/emoji_picker.rs:318,impl EmojiPicker.render,list,for emote in &section.emotes,,todo,do:search,grid cells re-filter on every keystroke
-desktop,apps/desktop/src/emoji_picker.rs:337,impl EmojiPicker.render,switch,picture,,todo,ev:media-arrival,"custom emoji picture arrives after the cell is drawn, replacing the placeholder"
-desktop,apps/desktop/src/emoji_picker.rs:383,impl EmojiPicker.render,list,for section in listed,,todo,do:search,grid sections re-filter on every keystroke
-desktop,apps/desktop/src/emoji_picker.rs:385,impl EmojiPicker.render,list,for cell in &section.cells,,todo,do:search,grid cells re-filter on every keystroke
-desktop,apps/desktop/src/emoji_picker.rs:409,impl EmojiPicker.render,cond-insert,!section.heading.is_empty(),,todo,do:search,section headings appear and disappear as the filter changes the grid
-desktop,apps/desktop/src/emoji_picker.rs:469,impl EmojiPicker.render,list,.children(tone_menu),,todo,do:open-menu,skin-tone menu pops in over the picker
-desktop,apps/desktop/src/emoji_picker.rs:470,impl EmojiPicker.render,animation-api,motion::rise_in,,animated,,uses the animation API
-desktop,apps/desktop/src/emoji_picker.rs:489,impl EmojiPicker.render,overlay,anchored(,,animated,do:emoji-picker,panel wrapped in motion::rise_in emoji-picker-in
-desktop,apps/desktop/src/emoji_picker.rs:495,impl EmojiPicker.render,overlay,deferred(layer,,animated,do:emoji-picker,panel wrapped in motion::rise_in emoji-picker-in
+desktop,apps/desktop/src/emoji_picker.rs:143,impl EmojiPicker.render,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/emoji_picker.rs:145,impl EmojiPicker.render,cond-insert,self.tones_open,,animated,do:open-menu,the skin-tone menu fades in (arrives_late)
+desktop,apps/desktop/src/emoji_picker.rs:159,impl EmojiPicker.render,list,".children(TONES.into_iter().map(|(stored, name, option)| { let active = option == tone; div() .id(ElementId::f...",,instant-on-purpose,do:open-menu,TONES is a compile-time constant
+desktop,apps/desktop/src/emoji_picker.rs:170,impl EmojiPicker.render,style-state,active,,animated,do:open-menu,bg on element with .id tone-NAME
+desktop,apps/desktop/src/emoji_picker.rs:234,impl EmojiPicker.render,cond-insert,!searching,,todo,do:search,category tabs pop out while searching
+desktop,apps/desktop/src/emoji_picker.rs:262,impl EmojiPicker.render,list,"for (index, (name, glyph, picture)) in entries.into_iter().enumerate()",,instant-on-purpose,do:emoji-picker,"category tabs are computed when the picker opens (custom packs in reach, recents); the picker closes on a pick"
+desktop,apps/desktop/src/emoji_picker.rs:305,impl EmojiPicker.render,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/emoji_picker.rs:306,impl EmojiPicker.render,cond-insert,listed.is_empty() && custom.is_empty(),,animated,do:search,the text fades in (arrives_late)
+desktop,apps/desktop/src/emoji_picker.rs:320,impl EmojiPicker.render,list,for section in custom,,instant-on-purpose,do:search,"the grid is the filter of the query being typed, replaced on every keystroke; an eased swap would trail the typing"
+desktop,apps/desktop/src/emoji_picker.rs:322,impl EmojiPicker.render,list,for emote in &section.emotes,,instant-on-purpose,do:search,"the grid is the filter of the query being typed, replaced on every keystroke"
+desktop,apps/desktop/src/emoji_picker.rs:341,impl EmojiPicker.render,switch,picture,,animated,ev:media-arrival,the picture fades in when it has loaded (arrived)
+desktop,apps/desktop/src/emoji_picker.rs:343,impl EmojiPicker.render,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/emoji_picker.rs:387,impl EmojiPicker.render,list,for section in listed,,instant-on-purpose,do:search,"the grid is the filter of the query being typed, replaced on every keystroke"
+desktop,apps/desktop/src/emoji_picker.rs:389,impl EmojiPicker.render,list,for cell in &section.cells,,instant-on-purpose,do:search,"the grid is the filter of the query being typed, replaced on every keystroke"
+desktop,apps/desktop/src/emoji_picker.rs:413,impl EmojiPicker.render,cond-insert,!section.heading.is_empty(),,instant-on-purpose,do:search,headings come and go with the typed filter
+desktop,apps/desktop/src/emoji_picker.rs:473,impl EmojiPicker.render,list,.children(tone_menu),,animated,do:open-menu,the skin-tone menu fades in (arrives_late)
+desktop,apps/desktop/src/emoji_picker.rs:474,impl EmojiPicker.render,animation-api,motion::rise_in,,animated,,uses the animation API
+desktop,apps/desktop/src/emoji_picker.rs:493,impl EmojiPicker.render,overlay,anchored(,,animated,do:emoji-picker,panel wrapped in motion::rise_in emoji-picker-in
+desktop,apps/desktop/src/emoji_picker.rs:499,impl EmojiPicker.render,overlay,deferred(layer,,animated,do:emoji-picker,panel wrapped in motion::rise_in emoji-picker-in
 desktop,apps/desktop/src/flip.rs:42,drawn,animation-api,motion::SPATIAL.as_secs_f32,,animated,,uses the animation API
 desktop,apps/desktop/src/flip.rs:47,drawn,animation-api,motion::emphasized,,animated,,uses the animation API
 desktop,apps/desktop/src/flip.rs:114,impl Flip.prepaint,animation-api,motion::reduced,,animated,,uses the animation API
@@ -1662,17 +1668,19 @@ desktop,apps/desktop/src/lightbox.rs:332,impl Lightbox.menu_el,cond-insert,Optio
 desktop,apps/desktop/src/lightbox.rs:374,impl Lightbox.menu_el,animation-api,motion::rise_in,_____________,animated,,uses the animation API
 desktop,apps/desktop/src/lightbox.rs:394,impl Lightbox.menu_el,overlay,anchored(,,animated,do:context-menu,the lightbox menu rises and fades in (motion::rise_in); closing is at once
 desktop,apps/desktop/src/lightbox.rs:408,impl Lightbox.render,cond-insert,else of std::mem::take(&mut self.take_focus),,not-ui,,"focus handling branch, no visible change"
-desktop,apps/desktop/src/lightbox.rs:429,impl Lightbox.render,switch,self.full.get(image.media.key()),,todo,ev:media-arrival,skeleton is replaced by the full picture when it finishes loading
-desktop,apps/desktop/src/lightbox.rs:436,impl Lightbox.render,style-state,zoom > 1.001,,not-ui,do:resize,"cursor shape only, nothing drawn"
-desktop,apps/desktop/src/lightbox.rs:479,impl Lightbox.render,cond-insert,arrows && self.index > 0,,todo,do:open-media,prev arrow pops in or out when zooming or paging
-desktop,apps/desktop/src/lightbox.rs:491,impl Lightbox.render,cond-insert,arrows && self.index + 1 < count,,todo,do:open-media,next arrow pops in or out when zooming or paging
-desktop,apps/desktop/src/lightbox.rs:507,impl Lightbox.render,cond-insert,"let (Some(w), Some(h)) = (image.width, image.height)",,todo,do:open-media,dimensions caption changes when the user steps to another image
-desktop,apps/desktop/src/lightbox.rs:516,impl Lightbox.render,cond-insert,count > 1,,todo,do:open-media,count caption appears or changes when the user steps to another image
-desktop,apps/desktop/src/lightbox.rs:533,impl Lightbox.render,cond-insert,zoom <= 1.001,,todo,do:open-media,caption pops out when zooming in
-desktop,apps/desktop/src/lightbox.rs:655,impl Lightbox.render,list,.children(self.menu_el(cx)),,todo,do:context-menu,lightbox menu pops in with no easing
-desktop,apps/desktop/src/lightbox.rs:656,impl Lightbox.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/lightbox.rs:659,impl Lightbox.render,overlay,deferred(layer,,animated,do:open-media,layer wrapped in motion::fade_in_leaving
-desktop,apps/desktop/src/lightbox.rs:671,impl crate.open_lightbox,animation-api,motion::cancel,,animated,,uses the animation API
+desktop,apps/desktop/src/lightbox.rs:429,impl Lightbox.render,switch,self.full.get(image.media.key()),,animated,ev:media-arrival,the full picture fades in over its skeleton (arrived)
+desktop,apps/desktop/src/lightbox.rs:432,impl Lightbox.render,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/lightbox.rs:437,impl Lightbox.render,style-state,zoom > 1.001,,not-ui,do:resize,"cursor shape only, nothing drawn"
+desktop,apps/desktop/src/lightbox.rs:480,impl Lightbox.render,cond-insert,arrows && self.index > 0,,todo,do:open-media,prev arrow pops in or out when zooming or paging
+desktop,apps/desktop/src/lightbox.rs:492,impl Lightbox.render,cond-insert,arrows && self.index + 1 < count,,todo,do:open-media,next arrow pops in or out when zooming or paging
+desktop,apps/desktop/src/lightbox.rs:508,impl Lightbox.render,cond-insert,"let (Some(w), Some(h)) = (image.width, image.height)",,todo,do:open-media,dimensions caption changes when the user steps to another image
+desktop,apps/desktop/src/lightbox.rs:517,impl Lightbox.render,cond-insert,count > 1,,animated,do:open-media,the caption fades in (fade_in)
+desktop,apps/desktop/src/lightbox.rs:534,impl Lightbox.render,cond-insert,zoom <= 1.001,,animated,do:open-media,the caption fades in when zoom returns to fit (fade_in)
+desktop,apps/desktop/src/lightbox.rs:543,impl Lightbox.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/lightbox.rs:656,impl Lightbox.render,list,.children(self.menu_el(cx)),,todo,do:context-menu,lightbox menu pops in with no easing
+desktop,apps/desktop/src/lightbox.rs:657,impl Lightbox.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/lightbox.rs:660,impl Lightbox.render,overlay,deferred(layer,,animated,do:open-media,layer wrapped in motion::fade_in_leaving
+desktop,apps/desktop/src/lightbox.rs:672,impl crate.open_lightbox,animation-api,motion::cancel,,animated,,uses the animation API
 desktop,apps/desktop/src/locks.rs:283,lock_screen,cond-insert,room.is_dm,,instant-on-purpose,do:select-room,room.is_dm is a property of the room that never changes
 desktop,apps/desktop/src/locks.rs:285,lock_screen,cond-insert,else of room.is_dm,,instant-on-purpose,do:select-room,room.is_dm is a property of the room that never changes
 desktop,apps/desktop/src/locks.rs:355,lock_screen,cond-insert,"let Some((id, input)) = &shell.lock_input && id == &room.id",,instant-on-purpose,do:select-room,lock_input is created with the lock page for this room
@@ -2035,27 +2043,29 @@ desktop,apps/desktop/src/rail.rs:170,impl Badge.build,style-state,folder,,animat
 desktop,apps/desktop/src/rail.rs:171,impl Badge.build,style-state,!folder,,animated,do:select-room;do:hover,badge bg set on element with .id (GPUI eases colour)
 desktop,apps/desktop/src/rail.rs:189,impl Badge.build,cond-insert,let Some(context) = self.context.clone(),,not-ui,,only wires a right-click handler and an invisible anchor probe
 desktop,apps/desktop/src/rail.rs:212,impl Badge.build,animation-api,motion::eased,,animated,,uses the animation API
-desktop,apps/desktop/src/rail.rs:223,impl Badge.build,cond-insert,self.unread_count > 0,,todo,ev:roomlist.unread,unread count bubble pops onto the badge
-desktop,apps/desktop/src/rail.rs:234,impl Badge.build,cond-insert,self.unread_count < 10,,todo,ev:roomlist.unread,badge bubble shape changes as the unread count crosses 10
-desktop,apps/desktop/src/rail.rs:236,impl Badge.build,cond-insert,else of self.unread_count < 10,,todo,ev:roomlist.unread,badge bubble shape changes as the unread count crosses 10
-desktop,apps/desktop/src/rail.rs:260,impl Badge.build,cond-insert,self.call || self.in_call,,todo,ev:call.state,call badge pops onto rail badge
-desktop,apps/desktop/src/rail.rs:462,render,cond-insert,has_favorites,,todo,ev:roomlist.insert,Favorites badge pops into the rail
-desktop,apps/desktop/src/rail.rs:487,render,list,for id in crate::view_model::bridges::networks_in(rooms),,todo,ev:roomlist.insert,network badges pop in and out of the rail
-desktop,apps/desktop/src/rail.rs:524,render,list,"for (index, entry) in entries.into_iter().enumerate()",,todo,do:drag-reorder;ev:roomlist.reorder,rail entries jump when reordered or added
-desktop,apps/desktop/src/rail.rs:525,render,switch,entry,,not-ui,,"match picks space vs folder, both laid out in same entry slot"
-desktop,apps/desktop/src/rail.rs:527,render,cond-insert,let Some(space) = by_id(&id),,not-ui,,lookup guard for a space id; the entry is always present
-desktop,apps/desktop/src/rail.rs:574,render,cond-insert,open,,todo,do:expand-collapse,folder tile swaps folder icon and avatar grid instantly
-desktop,apps/desktop/src/rail.rs:578,render,cond-insert,else of open,,todo,do:expand-collapse,folder tile swaps folder icon and avatar grid instantly
-desktop,apps/desktop/src/rail.rs:580,render,list,for space in members.iter().take(4),,todo,ev:profile-change;ev:roomlist.insert,folder avatar grid tiles pop in and out
-desktop,apps/desktop/src/rail.rs:631,render,animation-api,motion::eased,,animated,,uses the animation API
-desktop,apps/desktop/src/rail.rs:639,render,style-state,shown,,animated,do:expand-collapse,motion::eased grow drives folder bg and shown state
-desktop,apps/desktop/src/rail.rs:641,render,cond-insert,shown,,animated,do:expand-collapse,members column shown while motion::eased grow > 0
-desktop,apps/desktop/src/rail.rs:643,render,list,for space in &members,,animated,do:expand-collapse,member badges sit in the eased-height column
-desktop,apps/desktop/src/rail.rs:660,render,cond-insert,grow < 1.0,,animated,do:expand-collapse,height and opacity follow motion::eased grow
-desktop,apps/desktop/src/rail.rs:667,render,cond-insert,else of grow < 1.0,,animated,do:expand-collapse,settled state of the eased grow column
-desktop,apps/desktop/src/rail.rs:782,entry_slot,style-state,"drop == Some(rail_drag::Drop { index, onto: true })",,todo,do:drag-reorder,drop-onto highlight appears on an unnamed div
-desktop,apps/desktop/src/rail.rs:786,entry_slot,cond-insert,"drop == Some(rail_drag::Drop { index, onto: false })",,todo,do:drag-reorder,drop insertion line pops in between rail entries
-desktop,apps/desktop/src/rail.rs:789,entry_slot,cond-insert,"index + 1 == count && drop == Some(rail_drag::Drop { index: count, onto: false, })",,todo,do:drag-reorder,drop line pops in after last rail entry
+desktop,apps/desktop/src/rail.rs:223,impl Badge.build,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/rail.rs:224,impl Badge.build,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/rail.rs:225,impl Badge.build,cond-insert,self.unread_count > 0,,animated,ev:roomlist.unread,the count bubble fades in (arrives_late)
+desktop,apps/desktop/src/rail.rs:236,impl Badge.build,cond-insert,self.unread_count < 10,,todo,ev:roomlist.unread,badge bubble shape changes as the unread count crosses 10
+desktop,apps/desktop/src/rail.rs:238,impl Badge.build,cond-insert,else of self.unread_count < 10,,todo,ev:roomlist.unread,badge bubble shape changes as the unread count crosses 10
+desktop,apps/desktop/src/rail.rs:263,impl Badge.build,cond-insert,self.call || self.in_call,,animated,ev:call.state,the call badge fades in (arrives_late)
+desktop,apps/desktop/src/rail.rs:466,render,cond-insert,has_favorites,,animated,ev:roomlist.insert,the Favorites badge fades in and the badges glide (shift in_window)
+desktop,apps/desktop/src/rail.rs:492,render,list,for id in crate::view_model::bridges::networks_in(rooms),,animated,ev:roomlist.insert,the network badges fade in and the badges glide (shift in_window)
+desktop,apps/desktop/src/rail.rs:530,render,list,"for (index, entry) in entries.into_iter().enumerate()",,animated,do:drag-reorder;ev:roomlist.reorder,rail entries glide to their new place and fade in when new (shift in_window)
+desktop,apps/desktop/src/rail.rs:531,render,switch,entry,,not-ui,,"match picks space vs folder, both laid out in same entry slot"
+desktop,apps/desktop/src/rail.rs:533,render,cond-insert,let Some(space) = by_id(&id),,not-ui,,lookup guard for a space id; the entry is always present
+desktop,apps/desktop/src/rail.rs:580,render,cond-insert,open,,todo,do:expand-collapse,folder tile swaps folder icon and avatar grid instantly
+desktop,apps/desktop/src/rail.rs:584,render,cond-insert,else of open,,todo,do:expand-collapse,folder tile swaps folder icon and avatar grid instantly
+desktop,apps/desktop/src/rail.rs:586,render,list,for space in members.iter().take(4),,todo,ev:profile-change;ev:roomlist.insert,folder avatar grid tiles pop in and out
+desktop,apps/desktop/src/rail.rs:637,render,animation-api,motion::eased,,animated,,uses the animation API
+desktop,apps/desktop/src/rail.rs:645,render,style-state,shown,,animated,do:expand-collapse,motion::eased grow drives folder bg and shown state
+desktop,apps/desktop/src/rail.rs:647,render,cond-insert,shown,,animated,do:expand-collapse,members column shown while motion::eased grow > 0
+desktop,apps/desktop/src/rail.rs:649,render,list,for space in &members,,animated,do:expand-collapse,member badges sit in the eased-height column
+desktop,apps/desktop/src/rail.rs:666,render,cond-insert,grow < 1.0,,animated,do:expand-collapse,height and opacity follow motion::eased grow
+desktop,apps/desktop/src/rail.rs:673,render,cond-insert,else of grow < 1.0,,animated,do:expand-collapse,settled state of the eased grow column
+desktop,apps/desktop/src/rail.rs:789,entry_slot,style-state,"drop == Some(rail_drag::Drop { index, onto: true })",,todo,do:drag-reorder,drop-onto highlight appears on an unnamed div
+desktop,apps/desktop/src/rail.rs:793,entry_slot,cond-insert,"drop == Some(rail_drag::Drop { index, onto: false })",,todo,do:drag-reorder,drop insertion line pops in between rail entries
+desktop,apps/desktop/src/rail.rs:796,entry_slot,cond-insert,"index + 1 == count && drop == Some(rail_drag::Drop { index: count, onto: false, })",,todo,do:drag-reorder,drop line pops in after last rail entry
 desktop,apps/desktop/src/room_dialogs.rs:345,impl RoomDialog.permissions_section,cond-insert,Option<AnyElement>,,todo,do:open-dialog,Permissions section appears after async load
 desktop,apps/desktop/src/room_dialogs.rs:359,impl RoomDialog.permissions_section,cond-insert,!known.can_change,,instant-on-purpose,do:open-dialog,section only exists after powers load (row 'Option<AnyElement>' above is its appearance)
 desktop,apps/desktop/src/room_dialogs.rs:367,impl RoomDialog.permissions_section,list,for action in vm_perm::Action::ALL,,instant-on-purpose,do:open-dialog,Action::ALL is a compile-time constant
@@ -2210,12 +2220,17 @@ desktop,apps/desktop/src/screen_quality.rs:271,render,cond-insert,crate::screen_
 desktop,apps/desktop/src/screen_quality.rs:320,render,overlay,anchored(,,animated,do:open-menu,the popover rises and fades in (motion::rise_in)
 desktop,apps/desktop/src/screen_quality.rs:324,render,animation-api,motion::rise_in,,animated,,uses the animation API
 desktop,apps/desktop/src/screen_quality.rs:327,render,overlay,deferred(backdrop,,animated,do:open-menu,the popover rises and fades in; the backdrop is clear
-desktop,apps/desktop/src/search.rs:188,impl SearchPanel.render,cond-insert,!parsed.senders.is_empty(),,todo,do:search,from: chips row pops in
+desktop,apps/desktop/src/search.rs:188,impl SearchPanel.render,cond-insert,!parsed.senders.is_empty(),,animated,do:search,the chips row fades in
 desktop,apps/desktop/src/search.rs:190,impl SearchPanel.render,list,"for (ix, filter) in parsed.senders.iter().enumerate()",,todo,do:search,from: chips pop in and out as typed
-desktop,apps/desktop/src/search.rs:219,impl SearchPanel.render,cond-insert,search::from_prefix(&self.draft).is_some() && self.settled != self.draft && !self.suggestions.is_empty(),search-suggestions,todo,do:search,suggestion list pops in under the search box
+desktop,apps/desktop/src/search.rs:215,impl SearchPanel.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/search.rs:219,impl SearchPanel.render,cond-insert,search::from_prefix(&self.draft).is_some() && self.settled != self.draft && !self.suggestions.is_empty(),search-suggestions,animated,do:search,the suggestion list fades in
 desktop,apps/desktop/src/search.rs:230,impl SearchPanel.render,list,"for (ix, member) in self.suggestions.iter().enumerate()",,todo,do:search,suggestion rows pop in and out as typed
-desktop,apps/desktop/src/search.rs:276,impl SearchPanel.render,switch,"search::results(&self.settled, self.outcome.as_ref())",search-results,todo,do:search,"result list, empty note and error swap instantly"
-desktop,apps/desktop/src/search.rs:305,impl SearchPanel.render,list,"for (ix, row) in rows.into_iter().enumerate()",,todo,do:search,hit rows pop in as results arrive
+desktop,apps/desktop/src/search.rs:273,impl SearchPanel.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/search.rs:276,impl SearchPanel.render,switch,"search::results(&self.settled, self.outcome.as_ref())",search-results,animated,do:search,"the error, the none-found line and the hit list fade in"
+desktop,apps/desktop/src/search.rs:280,impl SearchPanel.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/search.rs:292,impl SearchPanel.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/search.rs:311,impl SearchPanel.render,list,"for (ix, row) in rows.into_iter().enumerate()",,todo,do:search,hit rows pop in as results arrive
+desktop,apps/desktop/src/search.rs:360,impl SearchPanel.render,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/settings/activity.rs:39,impl SettingsView.activity_sections,cond-insert,not_kept,,todo,ev:sync-state,not-kept notice pops in on the Activity page
 desktop,apps/desktop/src/settings/activity.rs:92,impl SettingsView.activity_sections,cond-insert,!crate::rich_presence::available(),,instant-on-purpose,do:open-page,"rich_presence::available() is a per-OS build-time capability, constant for the process"
 desktop,apps/desktop/src/settings/activity.rs:125,impl SettingsView.activity_sections,list,.children(links),,not-ui,,fixed set of link choices built by caller
@@ -2424,20 +2439,21 @@ desktop,apps/desktop/src/shell.rs:2477,impl Shell.render,list,.children(toasts),
 desktop,apps/desktop/src/shell.rs:2478,impl Shell.render,list,.children(diagnostics),,todo,do:keyboard-shortcut,developer diagnostics overlay appears and disappears with its shortcut; low priority (developer-only)
 desktop,apps/desktop/src/shift.rs:55,drawn,animation-api,motion::SPATIAL.as_secs_f32,,animated,,uses the animation API
 desktop,apps/desktop/src/shift.rs:60,drawn,animation-api,motion::emphasized,,animated,,uses the animation API
-desktop,apps/desktop/src/shift.rs:115,impl Shifted.prepaint,animation-api,motion::reduced,,animated,,uses the animation API
-desktop,apps/desktop/src/shift.rs:184,impl Shifted.step,animation-api,motion::ENTER.as_secs_f32,,animated,,uses the animation API
-desktop,apps/desktop/src/shift.rs:189,impl Shifted.step,animation-api,motion::ease_out,,animated,,uses the animation API
+desktop,apps/desktop/src/shift.rs:121,impl Shifted.prepaint,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/shift.rs:190,impl Shifted.step,animation-api,motion::ENTER.as_secs_f32,,animated,,uses the animation API
+desktop,apps/desktop/src/shift.rs:195,impl Shifted.step,animation-api,motion::ease_out,,animated,,uses the animation API
 desktop,apps/desktop/src/switcher.rs:243,impl Switcher.dismiss,animation-api,motion::leave_app,,animated,,uses the animation API
 desktop,apps/desktop/src/switcher.rs:328,impl Switcher.render,list,"for (index, entry) in entries.iter().enumerate()",,todo,do:search,switcher rows pop in and out as the query changes
 desktop,apps/desktop/src/switcher.rs:353,impl Switcher.render,style-state,active,,animated,do:hover;do:keyboard-shortcut,row has id; bg colour eased
 desktop,apps/desktop/src/switcher.rs:356,impl Switcher.render,switch,entry,,instant-on-purpose,do:search,entry kind is a property of each switcher entry; rows are replaced as the search filter changes
 desktop,apps/desktop/src/switcher.rs:425,impl Switcher.render,list,".children(action .keys .iter() .map(|key| crate::dialogs::key_cap(*key, None)))",,not-ui,do:open-palette,static key caps per action
 desktop,apps/desktop/src/switcher.rs:461,impl Switcher.render,cond-insert,account.active,,instant-on-purpose,do:switch-account,account.active is a property of each flyout row; switching account closes the switcher
-desktop,apps/desktop/src/switcher.rs:480,impl Switcher.render,cond-insert,entries.is_empty(),,todo,do:search,empty message pops in
-desktop,apps/desktop/src/switcher.rs:523,impl Switcher.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/switcher.rs:634,impl crate.toggle_switcher,animation-api,motion::leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/switcher.rs:639,impl crate.toggle_switcher,animation-api,motion::cancel,,animated,,uses the animation API
-desktop,apps/desktop/src/switcher.rs:653,impl crate.toggle_switcher,animation-api,motion::hand_off,,animated,,uses the animation API
+desktop,apps/desktop/src/switcher.rs:480,impl Switcher.render,cond-insert,entries.is_empty(),,animated,do:search,the message fades in
+desktop,apps/desktop/src/switcher.rs:482,impl Switcher.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/switcher.rs:526,impl Switcher.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/switcher.rs:637,impl crate.toggle_switcher,animation-api,motion::leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/switcher.rs:642,impl crate.toggle_switcher,animation-api,motion::cancel,,animated,,uses the animation API
+desktop,apps/desktop/src/switcher.rs:656,impl crate.toggle_switcher,animation-api,motion::hand_off,,animated,,uses the animation API
 desktop,apps/desktop/src/thread.rs:240,impl ThreadPanel.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
 desktop,apps/desktop/src/timeline.rs:842,impl TimelineView.settle_step,animation-api,motion::reduced,,animated,,uses the animation API
 desktop,apps/desktop/src/timeline.rs:855,impl TimelineView.settle_step,animation-api,motion::enter,,animated,,uses the animation API
@@ -2479,11 +2495,14 @@ desktop,apps/desktop/src/timeline.rs:3451,impl TimelineView.edit_el,cond-insert,
 desktop,apps/desktop/src/titlebar.rs:45,title_mark,switch,server,,todo,do:select-room,title mark swaps between logo and server icon
 desktop,apps/desktop/src/titlebar.rs:191,streamer_button,cond-insert,!on,,todo,do:toggle-setting,streamer button pops in and out
 desktop,apps/desktop/src/titlebar.rs:244,render,animation-api,motion::eased,,animated,,uses the animation API
-desktop,apps/desktop/src/titlebar.rs:266,render,cond-insert,unread > 0,,todo,ev:unread-counts,inbox badge pops in
-desktop,apps/desktop/src/titlebar.rs:267,render,cond-insert,unread < 10,,todo,ev:unread-counts,badge shape jumps between circle and pill
-desktop,apps/desktop/src/titlebar.rs:269,render,cond-insert,else of unread < 10,,todo,ev:unread-counts,badge shape jumps between circle and pill
-desktop,apps/desktop/src/titlebar.rs:366,render,list,".children(streamer_button(shell, cx))",,todo,do:toggle-setting,streamer button pops in and out of the bar
-desktop,apps/desktop/src/titlebar.rs:367,render,list,".children(crate::update::topbar_button(shell, cx))",,todo,ev:sync-state,update button pops into the top bar
+desktop,apps/desktop/src/titlebar.rs:266,render,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/titlebar.rs:267,render,cond-insert,unread > 0,,animated,ev:unread-counts,the inbox badge fades in (arrives_late)
+desktop,apps/desktop/src/titlebar.rs:268,render,cond-insert,unread < 10,,todo,ev:unread-counts,badge shape jumps between circle and pill
+desktop,apps/desktop/src/titlebar.rs:270,render,cond-insert,else of unread < 10,,todo,ev:unread-counts,badge shape jumps between circle and pill
+desktop,apps/desktop/src/titlebar.rs:368,render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/titlebar.rs:368,render,list,".children(streamer_button(shell, cx).map(|b| crate::motion::fade_in(div().child(b), ""streamer-button-in"")))",,animated,,the button fades in
+desktop,apps/desktop/src/titlebar.rs:369,render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/titlebar.rs:369,render,list,".children(crate::update::topbar_button(shell, cx).map(|b| crate::motion::fade_in(div().child(b), ""update-butto...",,animated,,the update button fades in
 desktop,apps/desktop/src/tooltip.rs:186,impl Tip.render,list,for key in &self.keys,,not-ui,do:hover,static key caps in the tooltip
 desktop,apps/desktop/src/tooltip.rs:191,impl Tip.render,cond-insert,right,,instant-on-purpose,do:hover,tooltip arrow side is chosen from the anchor before the first frame; the tooltip does not move while shown
 desktop,apps/desktop/src/tooltip.rs:193,impl Tip.render,cond-insert,below,,instant-on-purpose,do:hover,tooltip arrow side is chosen from the anchor before the first frame; the tooltip does not move while shown
@@ -2501,18 +2520,18 @@ desktop,apps/desktop/src/user_bar.rs:183,render,style-state,active,,animated,do:
 desktop,apps/desktop/src/user_bar.rs:281,render,list,.children(join_error),,todo,ev:error,join error banner pops in above the pill
 desktop,apps/desktop/src/user_bar.rs:282,render,list,.children(voice_panel),,todo,ev:call.state,voice panel pops in above the pill
 desktop,apps/desktop/src/user_bar.rs:324,render,list,.children(expanded),,animated,do:open-profile,motion::appear user-panel-in
-desktop,apps/desktop/src/user_bar.rs:369,render_expanded_panel,style-state,some tint,,todo,ev:profile-change,"banner colour has no id, jumps when the avatar loads"
-desktop,apps/desktop/src/user_bar.rs:370,render_expanded_panel,style-state,tint.is_none(),,todo,ev:profile-change,gradient banner swaps for tint with no easing
-desktop,apps/desktop/src/user_bar.rs:438,render_expanded_panel,style-state,is_placeholder,,todo,ev:profile-change,status text colour flips between placeholder and real as the status text is set or cleared
-desktop,apps/desktop/src/user_bar.rs:495,render_expanded_panel,list,.children(status_row),,instant-on-purpose,ev:profile-change,status row is part of the panel built when it opens
-desktop,apps/desktop/src/user_bar.rs:589,render_expanded_panel,cond-insert,shell.account_flyout_open,,todo,do:hover,account flyout pops in on hover
-desktop,apps/desktop/src/user_bar.rs:654,render_expanded_panel,animation-api,motion::appear,,animated,,uses the animation API
-desktop,apps/desktop/src/user_bar.rs:656,render_expanded_panel,animation-api,motion::RISE,,animated,,uses the animation API
-desktop,apps/desktop/src/user_bar.rs:660,render_expanded_panel,overlay,deferred(card,,animated,do:open-profile,motion::appear user-panel-in
-desktop,apps/desktop/src/user_bar.rs:745,render_account_flyout,list,for account in &shell.accounts,,instant-on-purpose,do:switch-account,account list is read when the flyout opens and not changed while open
-desktop,apps/desktop/src/user_bar.rs:771,render_account_flyout,style-state,active,,instant-on-purpose,do:switch-account,active account is fixed while the flyout is open (choosing one closes it)
-desktop,apps/desktop/src/user_bar.rs:804,render_account_flyout,cond-insert,active,,instant-on-purpose,do:switch-account,active account is fixed while the flyout is open (choosing one closes it)
-desktop,apps/desktop/src/user_bar.rs:857,render_account_flyout,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/user_bar.rs:375,render_expanded_panel,cond-insert,some tint,,animated,,the picture's tint fades in over the gradient (arrived)
+desktop,apps/desktop/src/user_bar.rs:382,render_expanded_panel,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/user_bar.rs:446,render_expanded_panel,animation-api,motion::eased_colour,,animated,,uses the animation API
+desktop,apps/desktop/src/user_bar.rs:508,render_expanded_panel,list,.children(status_row),,instant-on-purpose,ev:profile-change,status row is part of the panel built when it opens
+desktop,apps/desktop/src/user_bar.rs:602,render_expanded_panel,cond-insert,shell.account_flyout_open,,todo,do:hover,account flyout pops in on hover
+desktop,apps/desktop/src/user_bar.rs:667,render_expanded_panel,animation-api,motion::appear,,animated,,uses the animation API
+desktop,apps/desktop/src/user_bar.rs:669,render_expanded_panel,animation-api,motion::RISE,,animated,,uses the animation API
+desktop,apps/desktop/src/user_bar.rs:673,render_expanded_panel,overlay,deferred(card,,animated,do:open-profile,motion::appear user-panel-in
+desktop,apps/desktop/src/user_bar.rs:758,render_account_flyout,list,for account in &shell.accounts,,instant-on-purpose,do:switch-account,account list is read when the flyout opens and not changed while open
+desktop,apps/desktop/src/user_bar.rs:784,render_account_flyout,style-state,active,,instant-on-purpose,do:switch-account,active account is fixed while the flyout is open (choosing one closes it)
+desktop,apps/desktop/src/user_bar.rs:817,render_account_flyout,cond-insert,active,,instant-on-purpose,do:switch-account,active account is fixed while the flyout is open (choosing one closes it)
+desktop,apps/desktop/src/user_bar.rs:870,render_account_flyout,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/video.rs:589,impl VideoPlayer.surface,cond-insert,"let Some((image, painted)) = image",,todo,do:press,first video frame replaces the thumbnail when playback starts
 desktop,apps/desktop/src/video.rs:704,impl VideoPlayer.slider,list,.children(layers),,todo,do:press,scrubber fill grows as playback advances or the user drags it
 desktop,apps/desktop/src/video.rs:801,impl VideoPlayer.controls,cond-insert,self.status.has_audio,,todo,ev:media-arrival,audio controls appear when the file's probe finishes loading

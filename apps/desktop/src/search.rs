@@ -212,7 +212,7 @@ impl Render for SearchPanel {
                         .e2e("div", "search-from-chip"),
                 );
             }
-            panel = panel.child(chips.e2e("div", "search-from-chips"));
+            panel = panel.child(crate::motion::fade_in(chips, "search-chips-in").e2e("div", "search-from-chips"));
         }
 
         // People to suggest after `from:`, as they are typed.
@@ -270,25 +270,31 @@ impl Render for SearchPanel {
                         .e2e("div", "search-suggestion"),
                 );
             }
-            panel = panel.child(list.e2e("div", "search-suggestions"));
+            panel = panel.child(crate::motion::fade_in(list, "search-suggestions-in").e2e("div", "search-suggestions"));
         }
 
         match search::results(&self.settled, self.outcome.as_ref()) {
             Results::Idle => {}
             Results::Error(err) => {
                 panel = panel.child(
+                    crate::motion::fade_in(
                     div()
                         .text_color(rgb(theme::danger()))
-                        .child(err.clone())
+                        .child(err.clone()),
+                    "search-error-in",
+                    )
                         .e2e("p", "error")
                         .text(err),
                 );
             }
             Results::Empty => {
                 panel = panel.child(
+                    crate::motion::fade_in(
                     div()
                         .text_color(rgb(theme::text_muted()))
-                        .child(search::NONE_FOUND)
+                        .child(search::NONE_FOUND),
+                    "search-none-in",
+                    )
                         .e2e("p", "muted")
                         .text(search::NONE_FOUND),
                 );
@@ -351,7 +357,7 @@ impl Render for SearchPanel {
                             .e2e("li", "search-hit"),
                     );
                 }
-                panel = panel.child(list.e2e("ul", "search-results"));
+                panel = panel.child(crate::motion::fade_in(list, "search-results-in").e2e("ul", "search-results"));
             }
         }
         panel.e2e("div", "search-panel")

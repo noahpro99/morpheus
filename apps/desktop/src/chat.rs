@@ -200,13 +200,17 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                     })
                     .child(div().flex_1().min_w_0().child(input.clone()))
                     .child(if text.is_empty() {
+                        crate::motion::fade_in(
                         div()
                             .size(px(SEARCH_ICON))
                             .flex_none()
-                            .child(icon("search", SEARCH_ICON).text_color(rgb(theme::text_muted())))
+                            .child(icon("search", SEARCH_ICON).text_color(rgb(theme::text_muted()))),
+                            "search-glyph-in",
+                        )
                             .e2e("span", "search-glyph")
                             .into_any_element()
                     } else {
+                        crate::motion::fade_in(
                         div()
                             .id("search-clear")
                             .flex()
@@ -226,7 +230,9 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.clear_search(cx);
                                 this.focus_search(window, cx);
-                            }))
+                            })),
+                            "search-clear-in",
+                        )
                             .e2e("button", "ghost search-clear")
                             .attr("title", "Clear search")
                             .attr(
@@ -317,8 +323,9 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             } else {
                 None
             };
+            let side_in = crate::motion::arrives_late("side-pane", side.is_some());
             if let Some(side) = side {
-                body = body.child(dim(side_pane(side, searching), "side"));
+                body = body.child(dim(side_pane(side, searching).opacity(side_in), "side"));
             }
             let live = div()
                 .flex()

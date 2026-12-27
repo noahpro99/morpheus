@@ -366,13 +366,21 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
         .h(px(64.0))
         .w_full()
         .rounded_t(px(theme::inner_radius(theme::RADIUS_XL, 1.0)))
-        .when_some(tint, |d, color| d.bg(rgb(color)))
-        .when(tint.is_none(), |d| {
-            d.bg(gpui::linear_gradient(
-                135.0,
-                gpui::linear_color_stop(rgb(theme::accent_strong()), 0.0),
-                gpui::linear_color_stop(rgb(theme::banner_end()), 1.0),
-            ))
+        // The gradient is always drawn; the picture's tint fades in over it (#1029).
+        .bg(gpui::linear_gradient(
+            135.0,
+            gpui::linear_color_stop(rgb(theme::accent_strong()), 0.0),
+            gpui::linear_color_stop(rgb(theme::banner_end()), 1.0),
+        ))
+        .when_some(tint, |d, color| {
+            d.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded_t(px(theme::inner_radius(theme::RADIUS_XL, 1.0)))
+                    .bg(rgb(color))
+                    .opacity(crate::motion::arrived("user-panel-banner-tint")),
+            )
         })
         .e2e("div", "user-panel-banner");
 
@@ -435,7 +443,12 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
                 div()
                     .flex_1()
                     .truncate()
-                    .when(is_placeholder, |d| d.text_color(rgb(theme::text_muted())))
+                    .text_color(crate::motion::eased_colour(
+                        "user-panel-status-tint",
+                        is_placeholder,
+                        rgb(theme::text()),
+                        rgb(theme::text_muted()),
+                    ))
                     .child(status_val.clone())
                     .e2e("span", "user-panel-status-text")
                     .text(status_val),

@@ -263,6 +263,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
     let mut inbox = bar_button(shell, cx, "inbox-button")
         .child(icon("inbox", 16.0))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_inbox(cx)));
+    let badge_in = crate::motion::arrives_late("inbox-badge", unread > 0);
     if unread > 0 {
         let badge = if unread < 10 {
             div().size(px(16.0))
@@ -271,6 +272,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
         };
         inbox = inbox.child(
             badge
+                .opacity(badge_in)
                 .absolute()
                 .right(px(2.0))
                 .bottom(px(2.0))
@@ -363,8 +365,8 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                     .justify_end()
                     .items_center()
                     .gap(px(2.0))
-                    .children(streamer_button(shell, cx))
-                    .children(crate::update::topbar_button(shell, cx))
+                    .children(streamer_button(shell, cx).map(|b| crate::motion::fade_in(div().child(b), "streamer-button-in")))
+                    .children(crate::update::topbar_button(shell, cx).map(|b| crate::motion::fade_in(div().child(b), "update-button-in")))
                     .child(
                         inbox
                             .tip(t("Inbox (Ctrl+I)"))

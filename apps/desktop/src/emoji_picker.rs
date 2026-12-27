@@ -140,11 +140,13 @@ impl Render for EmojiPicker {
                 .attr("title", "Skin tone")
                 .text(hand(tone)),
         );
+        let tone_in = crate::motion::arrives_late("tone-menu", self.tones_open);
         let mut tone_menu = None;
         if self.tones_open {
             tone_menu = Some(
                 div()
                     .absolute()
+                    .opacity(tone_in)
                     .top(px(48.0))
                     .right(px(10.0))
                     .flex()
@@ -300,9 +302,11 @@ impl Render for EmojiPicker {
             .flex_col()
             .px(px(8.0))
             .pb(px(8.0));
+        let none_in = crate::motion::arrives_late("emoji-none", listed.is_empty() && custom.is_empty());
         if listed.is_empty() && custom.is_empty() {
             grid = grid.child(
                 div()
+                    .opacity(none_in)
                     .px(px(8.0))
                     .py(px(24.0))
                     .flex()
@@ -336,7 +340,7 @@ impl Render for EmojiPicker {
                         .hover(|s| s.bg(rgba(theme::bg_hover())))
                         .child(match picture {
                             Some(image) => div()
-                                .child(img(crate::media::drawn(image)).size(px(28.0)))
+                                .child(img(crate::media::drawn(image)).size(px(28.0)).opacity(crate::motion::arrived(&format!("emote-pic-{url}"))))
                                 .e2e("img", "emote")
                                 .attr("alt", name.clone())
                                 .attr("data-loaded", "true")

@@ -479,11 +479,14 @@ impl Render for Switcher {
         }
         if entries.is_empty() {
             list = list.child(
+                crate::motion::fade_in(
                 div()
                     .px(px(10.0))
                     .py(px(8.0))
                     .text_color(rgb(theme::text_muted()))
-                    .child(t("Nothing matches"))
+                    .child(t("Nothing matches")),
+                "switcher-none-in",
+                )
                     .e2e("li", "switcher-item muted")
                     .text(t("Nothing matches")),
             );
