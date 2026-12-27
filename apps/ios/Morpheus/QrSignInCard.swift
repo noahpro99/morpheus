@@ -41,6 +41,7 @@ extension AppModel {
 struct QrSignInCard: View {
     @Environment(AppModel.self) private var model
     @State private var checkCode = ""
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(spacing: 8) {
@@ -48,7 +49,9 @@ struct QrSignInCard: View {
                 RoundedRectangle(cornerRadius: 12, style: .continuous).fill(model.theme.raised)
                 content.padding(12)
             }
-            .frame(width: 220, height: 220)
+            // One size whatever it holds, so nothing moves when the server answers; at the accessibility text sizes it grows with its words (a fixed card let them run over the fields above).
+            .frame(width: 220, height: textSize.isAccessibilitySize ? nil : 220)
+            .frame(minHeight: 220)
             .accessibilityElement(children: .contain)
             .testID("qr-card")
             if case .unavailable? = model.qrState {} else {
@@ -63,12 +66,12 @@ struct QrSignInCard: View {
     private var content: some View {
         switch model.qrState {
         case nil:
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(model.theme.muted.opacity(0.15)).testID("qr-loading")
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(model.theme.muted.opacity(0.15)).aspectRatio(1, contentMode: .fit).testID("qr-loading")
         case let .ready(width, dark, _):
-            QrCode(width: Int(width), dark: dark).testID("qr-code")
+            QrCode(width: Int(width), dark: dark).aspectRatio(1, contentMode: .fit).testID("qr-code")
         case let .unavailable(reason):
             Label("QR sign-in is not available on this server", systemImage: "qrcode").font(.subheadline).foregroundStyle(model.theme.muted)
-                .multilineTextAlignment(.leading).accessibilityValue(reason).testID("qr-unavailable")
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).accessibilityValue(reason).testID("qr-unavailable")
         case .checkCodeNeeded:
             VStack(spacing: 8) {
                 Text("Type the code the other device shows").font(.subheadline).multilineTextAlignment(.center)

@@ -51,8 +51,8 @@ extension ListsTests {
         XCTAssertTrue(signOut.waitForExistence(timeout: 10), "the Sign out row on the Settings page")
         settle(signOut)
         signOut.tap()
-        // The core's question first: the first alert button is the confirm.
-        let confirm = app.alerts.buttons.element(boundBy: 0)
+        // The core's question first: its confirm is the button that is not Cancel (an alert lists Cancel first, so the first button was Cancel).
+        let confirm = app.alerts.buttons.matching(NSPredicate(format: "label != %@", "Cancel")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 20), "the sign-out question")
         confirm.tap()
         XCTAssertTrue(app.textFields["sign-in-username"].waitForExistence(timeout: 30), "back at sign-in")

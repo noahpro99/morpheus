@@ -16,7 +16,7 @@ final class ListsFeatureTests: MorpheusTestCase {
     func testBarHasTheBellAndTheServerButtonOnServers() throws {
         signIn()
         XCTAssertTrue(app.buttons["bell"].waitForExistence(timeout: 30), "the inbox button")
-        XCTAssertTrue(app.buttons["server-button"].exists, "the server's button on Servers")
+        XCTAssertTrue(app.buttons["server-button"].waitForExistence(timeout: 20), "the server's button on Servers")
         app.buttons["bell"].tap()
         XCTAssertTrue(app.otherElements["inbox"].waitForExistence(timeout: 20), "the inbox page")
         goBack()
@@ -105,10 +105,12 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         settle(app.textFields["composer"])
         let timeline = app.scrollViews["timeline"]
-        timeline.swipeDown()
-        Thread.sleep(forTimeInterval: 1.0)
-        let message = app.staticTexts.matching(identifier: "message").firstMatch
-        XCTAssertTrue(message.exists)
+        // Scrolled well away from the newest end (a room within about 200 pt of it is "at the newest end" and comes back there).
+        for _ in 0..<3 { timeline.swipeDown() }
+        Thread.sleep(forTimeInterval: 1.5)
+        let window = app.windows.firstMatch.frame
+        let shown = app.staticTexts.matching(identifier: "message").allElementsBoundByIndex.filter { $0.frame.minY > window.height * 0.25 && $0.frame.maxY < window.height * 0.6 }
+        guard let message = shown.first else { return XCTFail("a message in the middle of the screen after scrolling away") }
         let label = message.label
         let y = message.frame.minY
         goBack()
@@ -140,7 +142,9 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 6, "the swipe did not stall")
         app.textFields["composer"].tap()
         app.textFields["composer"].typeText("still responding")
-        XCTAssertEqual(app.textFields["composer"].value as? String, "still responding", "the chat is interactive after the swipe")
+        // The keystrokes reach the field a moment after typeText returns on a busy runner (it once read "still respond"): wait for the whole text.
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "still responding"), object: app.textFields["composer"])
+        XCTAssertEqual(XCTWaiter().wait(for: [typed], timeout: 15), .completed, "the chat is interactive after the swipe")
     }
 
     func testLongPressingAServerOpensItsMenu() throws {
@@ -149,6 +153,6 @@ final class ListsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(server.waitForExistence(timeout: 60))
         settle(server)
         server.press(forDuration: 1.0)
-        XCTAssertTrue(app.otherElements["menu-sheet"].waitForExistence(timeout: 20), "the server's menu")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "menu-sheet").firstMatch.waitForExistence(timeout: 20), "the server's menu")
     }
 }

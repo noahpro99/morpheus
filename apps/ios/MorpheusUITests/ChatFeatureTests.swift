@@ -39,7 +39,8 @@ final class ChatFeatureTests: MorpheusTestCase {
             XCTAssertTrue(app.buttons[chip].waitForExistence(timeout: 10), chip)
             settle(app.buttons[chip])
             app.buttons[chip].tap()
-            XCTAssertTrue(app.otherElements[page].waitForExistence(timeout: 20), page)
+            // (The pages are bottom-first scroll views since #961, not plain containers: any element type with the id.)
+            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: page).firstMatch.waitForExistence(timeout: 20), page)
             goBack()
             XCTAssertTrue(app.buttons[chip].waitForExistence(timeout: 10), "back on the chat")
         }
@@ -91,10 +92,15 @@ final class ChatFeatureTests: MorpheusTestCase {
         XCTAssertEqual(chips[3].frame.maxX, app.buttons["emoji-button"].frame.maxX + 4, accuracy: 1.0, "the last chip ends at the pill's right edge")
         // The + button is on the avatar column's centre, and the typed text starts on the message text's line.
         let plus = app.buttons["attach"]
-        let avatar = app.staticTexts.matching(identifier: "avatar").firstMatch
-        if avatar.exists { XCTAssertEqual(plus.frame.midX, avatar.frame.midX, accuracy: 0.5, "the + is on the avatar column") }
+        // The messages must be drawn first (the room opens on its skeleton), and the lists stay composed behind the chat with their own pictures: only a
+        // message's picture (msg-avatar, beside the first message of a group) counts.
         let message = app.staticTexts.matching(identifier: "message").firstMatch
-        if message.exists { XCTAssertEqual(app.textFields["composer"].frame.minX, message.frame.minX, accuracy: 0.5, "the text starts on the message text line") }
+        XCTAssertTrue(message.waitForExistence(timeout: 60), "the room's messages")
+        // Android's columns: a 16 pt gutter and a 40 pt picture, so the column's centre is at 36 pt; the + is centred on it.
+        XCTAssertEqual(plus.frame.midX, 36, accuracy: 0.5, "the + is on the avatar column")
+        let avatar = app.buttons.matching(identifier: "msg-avatar").firstMatch
+        if avatar.exists { XCTAssertEqual(plus.frame.midX, avatar.frame.midX, accuracy: 0.5, "the + is on the message pictures' column") }
+        XCTAssertEqual(app.textFields["composer"].frame.minX, message.frame.minX, accuracy: 0.5, "the text starts on the message text line")
     }
 
     func testAttachMenuAndEmojiPanel() throws {

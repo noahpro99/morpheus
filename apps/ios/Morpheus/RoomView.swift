@@ -41,8 +41,8 @@ final class RoomModel {
         return (try? await timeline?.linkPreview(url: url)) ?? nil
     }
 
-    /// Where the timeline rested when it was left scrolled away from the newest end (the last row on screen), so a chat that comes back is put there.
-    var restKey: String?
+    /// How far from the newest end the timeline rested when it was left scrolled away from it (nil at the newest end), so a chat that comes back is put exactly there.
+    var restOffset: CGFloat?
     var visibleKeys: Set<String> = []
     /// The messages drawn with their name header: a row keeps it for the run, even when a page landing above makes it a continuation (#924, #922, as Android's DrawnHeaders), so no row shrinks under the reader.
     @ObservationIgnored var drawnHeaders: Set<String> = []
@@ -322,11 +322,14 @@ struct RoomView: View {
             }
             // A chat that comes back (a kept room) is put where it rested, when it was left scrolled away from the newest end.
             .onAppear {
-                guard let key = room.restKey else { return }
-                DispatchQueue.main.async { proxy.scrollTo(key, anchor: .top) }
+                guard let rest = room.restOffset else { return }
+                // The person had scrolled: the list does not rest at its start again as the composer is measured (that put a chat back at the newest end).
+                scrolled = true
+                DispatchQueue.main.async { position.scrollTo(y: rest) }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { if abs(distanceFromNewest - rest) > 2 { position.scrollTo(y: rest) } }
             }
             .onDisappear {
-                room.restKey = nearBottom ? nil : room.rows.last { room.visibleKeys.contains($0.key) }?.key
+                room.restOffset = nearBottom ? nil : distanceFromNewest
             }
             // A new message shows when the person is near the newest end, and always after they sent one.
             .onChange(of: nearBottom) { _, near in awayFrom = near ? nil : room.rows.last?.key }
@@ -760,6 +763,8 @@ struct MessageView: View {
     @State private var drawnReactions: [ReactionItem]?
     @State private var who: ReactionItem?
     @State private var seen = false
+    /// The reaction pill is 28 pt at the default size (#920) and grows with the text (the largest sizes, where a fixed 28 cut the emoji and the count off).
+    @ScaledMetric(relativeTo: .title3) private var chipHeight: CGFloat = 28
 
     /// The quick reactions of the long-press menu.
 
@@ -880,7 +885,8 @@ struct MessageView: View {
             let isEmote = if case .emote = message.body { true } else { false }
             let faint = isNotice || message.isEvent
             if !message.lines.isEmpty {
-                RichText(lines: message.lines, suffix: message.edited ? " (edited)" : "", sending: message.sending, faint: faint, italic: isEmote)
+                // (The core's lines already end with the faint " (edited)" mark, as Android's do: a suffix here said it twice.)
+                RichText(lines: message.lines, suffix: "", sending: message.sending, faint: faint, italic: isEmote)
                     .testProbe("msg-body", message.plainText)
             } else {
                 Text(shown)
@@ -923,8 +929,8 @@ struct MessageView: View {
             Text(reaction.key).font(.title3)
             Text(String(reaction.count)).font(.subheadline)
         }
-        .padding(.horizontal, 12).padding(.vertical, 4)
-        .frame(height: 28)
+        .padding(.horizontal, 12)
+        .frame(height: chipHeight)
         .foregroundStyle(model.theme.text)
         .background(reaction.mine ? model.theme.accent.opacity(0.2) : Color.clear, in: shape)
         .overlay(shape.strokeBorder(reaction.mine ? model.theme.accent : model.theme.raised, lineWidth: 1))
@@ -1307,7 +1313,7 @@ extension RoomView {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: Self.symbol(item.icon)).font(.body).accessibilityHidden(true)
-                Text(item.label).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(item.label).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity, minHeight: 48)

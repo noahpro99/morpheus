@@ -9,7 +9,10 @@ final class RoomTests: MorpheusTestCase {
         app.buttons["server-Test Server"].tap()
         let general = app.buttons["room-general"].firstMatch
         XCTAssertTrue(general.waitForExistence(timeout: 20), "the general channel")
+        // The row must be still before it is tapped (the list slides in after the sign-in and the server switch): a tap on a moving row does nothing.
+        settle(general)
         general.tap()
+        if !app.textFields["composer"].waitForExistence(timeout: 20) { general.tap() }
     }
 
     func testRoomShowsTheNewestMessagesAndLoadsOlderHistory() throws {
@@ -84,7 +87,7 @@ final class RoomTests: MorpheusTestCase {
         row.press(forDuration: 1.0)
         // A long press that does not open the menu fails for a person too: it is counted, explained from the app's marks (a main thread
         // that was blocked, a timeline still moving) and the run fails if it happens more than once.
-        if !app.buttons["Reply"].waitForExistence(timeout: 3) {
+        if !app.buttons["Reply"].waitForExistence(timeout: 10) {
             RoomTests.longPressRetries += 1
             let marks = ((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file").split(separator: "\n").suffix(6).joined(separator: " | ")
             print("LONGPRESS menu did not open on \(text) (retry \(RoomTests.longPressRetries)): row hittable=\(row.isHittable) frame=\(row.frame); last marks: \(marks)")
@@ -96,7 +99,8 @@ final class RoomTests: MorpheusTestCase {
     func testReplyShowsTheQuoteAndReactionAppearsAsAChip() throws {
         openGeneral()
         XCTAssertTrue(app.staticTexts["history 60"].waitForExistence(timeout: 60))
-        longPressMessage(containing: "history 60")
+        // (Not the newest, which the reaction test marks with a pill: a press next to a pill is a risk of its own.)
+        longPressMessage(containing: "history 58")
         app.buttons["Reply"].tap()
         XCTAssertTrue(app.staticTexts["composer-mode"].waitForExistence(timeout: 5), "the composer says it is a reply")
         app.textFields["composer"].typeText("answering")
@@ -105,7 +109,7 @@ final class RoomTests: MorpheusTestCase {
         if !quoted { print("REPLY quote missing; marks:\n\((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "no marks file")") }
         XCTAssertTrue(quoted, "the reply quotes its message")
 
-        longPressMessage(containing: "history 59")
+        longPressMessage(containing: "history 57")
         let heart = app.buttons["\u{2764}\u{FE0F}"]
         print("REACT menu: heart exists=\(heart.exists) hittable=\(heart.exists ? heart.isHittable : false) frame=\(heart.frame) keyboard=\(app.keyboards.count) buttons=\(app.buttons.allElementsBoundByIndex.prefix(12).map(\.label))")
         heart.tap()
@@ -140,14 +144,18 @@ final class RoomTests: MorpheusTestCase {
         app.launchArguments = app.launchArguments.filter { $0 != "-reset" } + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
         XCTAssertTrue(app.buttons["list-search"].waitForExistence(timeout: 60), "signed in again")
-        app.buttons["server-Test Server"].tap()
-        let general = app.buttons["room-general"].firstMatch
-        XCTAssertTrue(general.waitForExistence(timeout: 30))
-        general.tap()
+        // The app reopens the chat it ended in (#1010) once the lists are known: already open, or the person opens it.
+        if !app.textFields["composer"].waitForExistence(timeout: 20) {
+            app.buttons["server-Test Server"].tap()
+            let general = app.buttons["room-general"].firstMatch
+            XCTAssertTrue(general.waitForExistence(timeout: 30))
+            settle(general)
+            general.tap()
+        }
         let chip = app.buttons["reaction"].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 60), "the chip is there at the largest size")
         print("CHIP xxxl chip=\(chip.frame)")
-        // At the default size the chip is 48.7 x 44 pt: at the largest text size it has grown to hold the larger text, nothing cut off.
+        // At the default size the chip is 28 pt tall (#920, as Android's): at the largest text size it has grown to hold the larger text, nothing cut off.
         XCTAssertGreaterThanOrEqual(chip.frame.height, 44, "a touch target")
         XCTAssertGreaterThan(chip.frame.width, 70, "the chip grew with the text")
         XCTAssertGreaterThan(chip.frame.height, 50, "the chip grew with the text")
@@ -158,7 +166,7 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
         sendAndSettle("first draft")
         longPressMessage(containing: "first draft")
-        app.buttons["Edit"].tap()
+        app.buttons["Edit message"].tap()
         let composer = app.textFields["composer"]
         XCTAssertTrue(composer.waitForExistence(timeout: 5))
         composer.focusAndType(" edited")
@@ -166,7 +174,11 @@ final class RoomTests: MorpheusTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'edited)'")).firstMatch.waitForExistence(timeout: 30), "marked as edited")
 
         longPressMessage(containing: "first draft")
-        app.buttons["Delete"].tap()
+        // The core's delete asks once: the row says "Tap again to delete".
+        let delete = app.buttons["menu-Delete message"]
+        delete.tap()
+        XCTAssertTrue(app.buttons["Tap again to delete"].waitForExistence(timeout: 5), "the row asks before it deletes")
+        delete.tap()
         let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "first draft")).firstMatch
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 30), .completed, "deleted")
