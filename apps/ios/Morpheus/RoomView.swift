@@ -765,9 +765,9 @@ struct MessageView: View {
     var newest = false
     /// This row has just arrived at the newest end: it rises and fades in over 220 ms (#1029), drawn only, so nothing moves.
     var arrives = false
-    @State private var entered: Bool?
+    @State private var entered: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var shown: Bool { entered ?? (!arrives || reduceMotion) }
+    private var shown: CGFloat { entered ?? ((!arrives || reduceMotion) ? 1 : 0) }
     /// The reactions this row was drawn with: another person's first reaction waits while the row is on screen (#1016, as Android's `reactionsWhileVisible`).
     @State private var drawnReactions: [ReactionItem]?
     @State private var who: ReactionItem?
@@ -811,9 +811,8 @@ struct MessageView: View {
         .padding(.vertical, 2)
         .accessibilityElement(children: .contain)
         .testID("message-row") // (Android's row tag: the whole row, its parts stay their own elements)
-        .opacity(shown ? 1 : 0)
-        .offset(y: shown ? 0 : 8)
-        .onAppear { if entered == nil { if reduceMotion { entered = true } else { withAnimation(.easeOut(duration: 0.22)) { entered = true } } } }
+        .modifier(ArrivalEffect(progress: shown))
+        .onAppear { if entered == nil { if reduceMotion { entered = 1 } else { withAnimation(.easeOut(duration: 0.22)) { entered = 1 } } } }
         .onAppear { if drawnReactions == nil { drawnReactions = message.reactions } }
         .onChange(of: message.reactions.map { "\($0.key) \($0.count) \($0.mine)" }) { _, _ in
             let now = message.reactions
@@ -1486,4 +1485,22 @@ struct ComposerGeometry {
     let inset: CGFloat
     let side: CGFloat
     let textGap: CGFloat
+}
+
+/// A message arriving at the newest end rises 8 pt and fades in, both driven by one animated number (#1029); drawn only, so no row moves. In a debug
+/// build each frame's progress is noted for the e2e suite's sampler (the row's frame does not change while a layer transform animates).
+struct ArrivalEffect: ViewModifier, Animatable {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        #if DEBUG
+        if progress < 1 { MorpheusTestBridge.note("arrival \(progress)") }
+        #endif
+        return content.opacity(progress).offset(y: 8 * (1 - progress))
+    }
 }
