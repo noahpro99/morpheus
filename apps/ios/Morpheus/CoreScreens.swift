@@ -58,7 +58,7 @@ struct CoreToggle: View {
                 if let supporting = item.supporting { Text(supporting).font(.footnote).foregroundStyle(model.theme.muted) }
             }
         }
-        .accessibilityIdentifier(item.id)
+        .testID(item.id)
     }
 }
 
@@ -90,7 +90,7 @@ struct CoreRow: View {
             }
             .contentShape(Rectangle())
         }
-        .accessibilityIdentifier(item.id)
+        .testID(item.id)
     }
 }
 

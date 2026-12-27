@@ -27,7 +27,7 @@ struct ChoiceRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
-        .accessibilityIdentifier(identifier)
+        .testID(identifier)
     }
 }
 
@@ -61,10 +61,10 @@ struct PrivacyPage: View {
                 if info.hasEncryption {
                     PageSection("Encryption") {
                         Label(info.encrypted == nil ? "…" : info.encryptionNote, systemImage: info.encrypted == false ? "lock.open" : "lock")
-                            .accessibilityIdentifier("privacy-encryption")
+                            .testID("privacy-encryption")
                         if info.encrypted == false {
                             Button { confirming = true } label: { Label("Turn on encryption", systemImage: "lock") }
-                                .accessibilityIdentifier("privacy-encrypt")
+                                .testID("privacy-encrypt")
                         }
                     }
                 }
@@ -72,12 +72,12 @@ struct PrivacyPage: View {
                 if info.hasJoinAndHistory {
                     PageSection {
                         Button { Task { await save() } } label: { Label("Save", systemImage: "checkmark") }
-                            .accessibilityIdentifier("privacy-save")
+                            .testID("privacy-save")
                     }
                 }
             }
         }
-        .accessibilityIdentifier("page-privacy")
+        .testID("page-privacy")
         .alert("Turn on encryption", isPresented: $confirming) {
             Button("Turn on encryption", role: .destructive) {
                 Task {

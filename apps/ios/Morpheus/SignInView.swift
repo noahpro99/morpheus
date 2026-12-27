@@ -30,7 +30,7 @@ struct SignInView: View {
                     .frame(width: 72, height: 72)
                     .foregroundStyle(model.theme.accent)
                     .accessibilityHidden(true)
-                    .accessibilityIdentifier("sign-in-logo")
+                    .testID("sign-in-logo")
                 Text("Morpheus").font(.title).foregroundStyle(model.theme.text)
                 Text("Sign in with your Matrix account")
                     .font(.subheadline).foregroundStyle(model.theme.muted)
@@ -44,7 +44,7 @@ struct SignInView: View {
                         .onSubmit { focus = .username }
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .accessibilityIdentifier("sign-in-homeserver")
+                        .testID("sign-in-homeserver")
                 }
                 pills
                 let shown = layout
@@ -55,7 +55,7 @@ struct SignInView: View {
                     }
                     .buttonStyle(FormButtonStyle(fill: model.theme.accentSolid, text: model.theme.onAccentSolid, corner: corner))
                     .disabled(model.signingIn || shown.ssoLoading)
-                    .accessibilityIdentifier("sign-in-sso")
+                    .testID("sign-in-sso")
                 }
                 if shown.passwordToggle {
                     Button { passwordOpen.toggle() } label: {
@@ -65,7 +65,7 @@ struct SignInView: View {
                     .foregroundStyle(model.theme.muted)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityValue(passwordOpen ? "expanded" : "collapsed")
-                    .accessibilityIdentifier("sign-in-password-toggle")
+                    .testID("sign-in-password-toggle")
                 }
                 if shown.passwordFields {
                     outlined("person", "Username") {
@@ -76,7 +76,7 @@ struct SignInView: View {
                             .onSubmit { focus = .password }
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .accessibilityIdentifier("sign-in-username")
+                            .testID("sign-in-username")
                     }
                     outlined("lock", "Password") {
                         SecureField("Password", text: $password)
@@ -84,13 +84,13 @@ struct SignInView: View {
                             .focused($focus, equals: .password)
                             .submitLabel(.go)
                             .onSubmit(submit)
-                            .accessibilityIdentifier("sign-in-password")
+                            .testID("sign-in-password")
                     }
                 }
                 QrSignInCard()
                 if let error = model.error {
                     Text(error).font(.body).foregroundStyle(model.theme.danger)
-                        .accessibilityIdentifier("sign-in-error")
+                        .testID("sign-in-error")
                 }
                 if shown.passwordFields {
                     // Primary only when single sign-on is not offered: it is the one primary button where it is.
@@ -104,14 +104,14 @@ struct SignInView: View {
                         ? FormButtonStyle(fill: nil, text: model.theme.text, stroke: model.theme.muted.opacity(0.55), corner: corner)
                         : FormButtonStyle(fill: model.theme.accentSolid, text: model.theme.onAccentSolid, corner: corner))
                     .disabled(!ready)
-                    .accessibilityIdentifier("sign-in-submit")
+                    .testID("sign-in-submit")
                     Button { register() } label: {
                         Label("Create account", systemImage: "person.badge.plus")
                             .frame(maxWidth: .infinity, minHeight: 52)
                     }
                     .buttonStyle(FormButtonStyle(fill: nil, text: model.theme.text, stroke: model.theme.muted.opacity(0.55), corner: corner))
                     .disabled(!ready)
-                    .accessibilityIdentifier("sign-in-toggle")
+                    .testID("sign-in-toggle")
                 }
             }
             .padding(24)
@@ -120,7 +120,7 @@ struct SignInView: View {
         .defaultScrollAnchor(.bottom)
         .scrollBounceBehavior(.basedOnSize)
         .overlay(alignment: .topTrailing) {
-            if let onCancel { Button("Cancel", action: onCancel).padding().accessibilityIdentifier("sign-in-cancel") }
+            if let onCancel { Button("Cancel", action: onCancel).padding().testID("sign-in-cancel") }
         }
         .onAppear { if homeserver.isEmpty { homeserver = model.defaultHomeserver } }
         .onChange(of: model.error) { _, error in
@@ -181,7 +181,7 @@ struct SignInView: View {
                 }
                 .accessibilityLabel("Server \(server)")
                 .accessibilityAddTraits(picked == index ? .isSelected : [])
-                .accessibilityIdentifier("server-pill-\(server)")
+                .testID("server-pill-\(server)")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

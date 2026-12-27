@@ -91,7 +91,7 @@ struct ListsView: View {
             .frame(width: width, height: proxy.size.height)
             .clipped()
             .contentShape(Rectangle())
-            .accessibilityIdentifier("lists")
+            .testID("lists")
             .simultaneousGesture(drag(width: width), isEnabled: model.nav.stack.isEmpty && !palette)
             .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in touches += 1 })
         }
@@ -183,7 +183,7 @@ struct ListsView: View {
             .buttonStyle(.plain)
             .animation(.easeInOut(duration: 0.2), value: searchHint)
             .accessibilityLabel(searchHint)
-            .accessibilityIdentifier("list-search")
+            .testID("list-search")
             Bell()
             ZStack {
                 serverButton.opacity(place).allowsHitTesting(place > 0.5)
@@ -208,7 +208,7 @@ struct ListsView: View {
                     .frame(width: 48, height: 48).contentShape(Rectangle())
             }
             .accessibilityLabel(server.title)
-            .accessibilityIdentifier("server-button")
+            .testID("server-button")
         }
     }
 
@@ -304,7 +304,7 @@ struct Bell: View {
         }
         .accessibilityLabel(coreScreen("lists-bar").part("list-bar").row("bell").label)
         .accessibilityValue(news > 0 ? "\(news)" : "")
-        .accessibilityIdentifier("bell")
+        .testID("bell")
     }
 }
 
@@ -324,7 +324,7 @@ struct MeButton: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Account")
             .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("me-button")
+            .testID("me-button")
             .task { profile = try? await model.morpheus.ownProfile() }
     }
 }
@@ -352,7 +352,7 @@ struct ChannelsPane: View {
         } empty: {
             "No channels"
         }
-        .accessibilityIdentifier("channels")
+        .testID("channels")
     }
 }
 
@@ -476,7 +476,7 @@ struct RoomRow: View {
                         Color.clear.frame(width: 40, height: 40).contentShape(Circle()).accessibilityHidden(true)
                     }
                     .accessibilityLabel(room.name)
-                    .accessibilityIdentifier("dm-avatar-\(room.name)")
+                    .testID("dm-avatar-\(room.name)")
                     .padding(.leading, 4)
                 }
             }
@@ -500,7 +500,7 @@ struct RoomRow: View {
                 showRoomMenu(CallTarget(id: room.id, name: room.name))
             })
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityIdentifier("room-\(room.name)")
+            .testID("room-\(room.name)")
     }
 }
 
@@ -596,7 +596,7 @@ struct InviteRows: View {
             .padding(.horizontal, 4)
             .frame(minHeight: 64)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("invite-\(invite.name)")
+            .testID("invite-\(invite.name)")
         }
     }
 }
@@ -659,7 +659,7 @@ struct VerifyBanner: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("verify-banner")
+                .testID("verify-banner")
                 .transition(.opacity)
             }
         }

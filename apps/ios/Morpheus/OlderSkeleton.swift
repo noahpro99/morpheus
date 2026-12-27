@@ -27,7 +27,7 @@ struct OlderSkeleton: View {
         .accessibilityHidden(!loading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading earlier messages")
-        .accessibilityIdentifier(loading ? "older-skeleton" : "older-room")
+        .testID(loading ? "older-skeleton" : "older-room")
         .testProbe(loading ? "older-skeleton" : "older-room", "")
     }
 }
@@ -53,6 +53,6 @@ struct TimelineSkeleton: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Loading messages")
-        .accessibilityIdentifier("skeleton")
+        .testID("skeleton")
     }
 }

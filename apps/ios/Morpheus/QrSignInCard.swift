@@ -50,10 +50,10 @@ struct QrSignInCard: View {
             }
             .frame(width: 220, height: 220)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("qr-card")
+            .testID("qr-card")
             if case .unavailable? = model.qrState {} else {
                 Label("Scan with a device that is signed in", systemImage: "qrcode").font(.footnote).foregroundStyle(model.theme.muted)
-                    .accessibilityIdentifier("qr-caption")
+                    .testID("qr-caption")
             }
         }
         .frame(maxWidth: .infinity)
@@ -63,29 +63,29 @@ struct QrSignInCard: View {
     private var content: some View {
         switch model.qrState {
         case nil:
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(model.theme.muted.opacity(0.15)).accessibilityIdentifier("qr-loading")
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(model.theme.muted.opacity(0.15)).testID("qr-loading")
         case let .ready(width, dark, _):
-            QrCode(width: Int(width), dark: dark).accessibilityIdentifier("qr-code")
+            QrCode(width: Int(width), dark: dark).testID("qr-code")
         case let .unavailable(reason):
             Label("QR sign-in is not available on this server", systemImage: "qrcode").font(.subheadline).foregroundStyle(model.theme.muted)
-                .multilineTextAlignment(.leading).accessibilityValue(reason).accessibilityIdentifier("qr-unavailable")
+                .multilineTextAlignment(.leading).accessibilityValue(reason).testID("qr-unavailable")
         case .checkCodeNeeded:
             VStack(spacing: 8) {
                 Text("Type the code the other device shows").font(.subheadline).multilineTextAlignment(.center)
-                    .accessibilityIdentifier("qr-check-code-prompt")
+                    .testID("qr-check-code-prompt")
                 TextField("", text: $checkCode).keyboardType(.numberPad).multilineTextAlignment(.center).textFieldStyle(.roundedBorder).frame(maxWidth: 120)
                     .onChange(of: checkCode) { _, typed in
                         let digits = String(typed.filter(\.isNumber).prefix(2))
                         if digits != typed { checkCode = digits }
                         if digits.count == 2 { _ = model.morpheus.qrSignInCheckCode(code: digits) }
                     }
-                    .accessibilityIdentifier("qr-check-code-entry")
+                    .testID("qr-check-code-entry")
             }
         case let .connecting(code):
             Text(code.isEmpty ? "Signing in…" : "Confirm code on your other device: \(code)").font(.subheadline).multilineTextAlignment(.center)
-                .accessibilityIdentifier("qr-connecting")
+                .testID("qr-connecting")
         case .done:
-            Text("Signing in…").font(.subheadline).accessibilityIdentifier("qr-connecting")
+            Text("Signing in…").font(.subheadline).testID("qr-connecting")
         }
     }
 }

@@ -24,7 +24,7 @@ struct InboxPage: View {
         let nothing = rooms.isEmpty && model.invites.isEmpty && mentions.isEmpty
         VStack(spacing: 0) {
             // The page's own mark for VoiceOver and the e2e suite (Android's `inbox-screen`): there whatever the page holds, even while it loads.
-            Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel("Inbox").accessibilityAddTraits(.isHeader).accessibilityIdentifier("inbox")
+            Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel("Inbox").accessibilityAddTraits(.isHeader).testID("inbox")
             if nothing && model.sidebar?.loaded != true {
                 BottomList {
                     ForEach(0..<5, id: \.self) { _ in
@@ -48,11 +48,11 @@ struct InboxPage: View {
                         .overlay(Capsule().strokeBorder(model.theme.muted.opacity(0.5), lineWidth: 1))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
-                .accessibilityIdentifier("mark-read")
+                .testID("mark-read")
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("inbox")
+        .testID("inbox")
     }
 
     @ViewBuilder
@@ -78,7 +78,7 @@ struct InboxPage: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("inbox-mention-\(index)")
+        .testID("inbox-mention-\(index)")
     }
 }
 
@@ -104,6 +104,6 @@ private struct InboxRoomRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("inbox-room-\(room.name)")
+        .testID("inbox-room-\(room.name)")
     }
 }

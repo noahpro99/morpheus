@@ -46,7 +46,7 @@ struct SecurityPage: View {
                         Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(model.theme.muted).accessibilityHidden(true)
                     }
                 }
-                .accessibilityIdentifier(section.row("lock-timeout-selector").id)
+                .testID(section.row("lock-timeout-selector").id)
                 Text("A chat locked with Face ID or your passcode opens again with them only. Unlocked, it locks itself when you have not been looking at it for:")
                     .font(.footnote).foregroundStyle(model.theme.muted)
             }
@@ -61,15 +61,15 @@ struct SecurityPage: View {
                                 Text(device.id + " \u{00B7} " + (device.verified ? "verified" : "unverified")).font(.footnote).foregroundStyle(model.theme.muted)
                             }
                             Spacer()
-                            if device.isCurrent { Text("this device").font(.caption).foregroundStyle(model.theme.muted).accessibilityIdentifier("device-this") }
+                            if device.isCurrent { Text("this device").font(.caption).foregroundStyle(model.theme.muted).testID("device-this") }
                         }
-                        .accessibilityIdentifier("device-row-\(device.id)")
+                        .testID("device-row-\(device.id)")
                     }
                     if devices.count > collapsed(devices).count {
                         Button { expanded.toggle() } label: {
                             Label(expanded ? "Show fewer" : "Show all devices", systemImage: expanded ? "chevron.up" : "chevron.down")
                         }
-                        .accessibilityIdentifier(expanded ? "devices-collapse" : "devices-expand")
+                        .testID(expanded ? "devices-collapse" : "devices-expand")
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
@@ -82,9 +82,9 @@ struct SecurityPage: View {
                         Image(systemName: "shield").frame(width: 24).foregroundStyle(model.theme.accent).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(status.deviceVerified ? "This device is verified" : "This device is not verified")
-                                .accessibilityIdentifier("settings-security-state")
+                                .testID("settings-security-state")
                             Text(backup(status.recovery)).font(.footnote).foregroundStyle(model.theme.muted)
-                                .accessibilityIdentifier("settings-security-backup")
+                                .testID("settings-security-backup")
                         }
                     }
                 } else {
@@ -141,16 +141,16 @@ struct SecurityPage: View {
         if let shown = newKey {
             NativeSection("Your recovery key") {
                 Label { Text(shown).font(.body.monospaced()).textSelection(.enabled) } icon: { Image(systemName: "key").accessibilityHidden(true) }
-                    .accessibilityIdentifier("new-recovery-key")
+                    .testID("new-recovery-key")
                 Text("Save it somewhere safe, like a password manager. With it, any new device can read your encrypted history; without it, history is lost if you lose all your signed-in devices.")
                     .font(.footnote).foregroundStyle(model.theme.muted)
-                Button("I have saved it") { newKey = nil }.accessibilityIdentifier("key-saved")
+                Button("I have saved it") { newKey = nil }.testID("key-saved")
             }
         } else {
             let list = securityActions(deviceVerified: status.deviceVerified, recovery: status.recovery)
             if list.contains(where: { $0.kind == .verify }) {
                 Text(securityCopy().unverifiedExplanation).font(.footnote).foregroundStyle(model.theme.muted).padding(.horizontal, 16).flipped.listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    .accessibilityIdentifier("settings-security-explanation")
+                    .testID("settings-security-explanation")
             }
             ForEach(Array(list.enumerated()), id: \.offset) { _, item in
                 NativeSection {
@@ -166,7 +166,7 @@ struct SecurityPage: View {
                         }
                     }
                     .disabled(busy)
-                    .accessibilityIdentifier(Self.identifier(item.kind))
+                    .testID(Self.identifier(item.kind))
                 }
             }
         }
@@ -256,17 +256,17 @@ private struct RecoveryKeySheet: View {
             Form {
                 Section {
                     TextField("Recovery key", text: $key).textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .accessibilityIdentifier("recovery-key")
+                        .testID("recovery-key")
                 } footer: {
-                    if let problem { Text(problem).foregroundStyle(model.theme.danger).accessibilityIdentifier("settings-error") }
+                    if let problem { Text(problem).foregroundStyle(model.theme.danger).testID("settings-error") }
                 }
             }
             .navigationTitle("Recovery key")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("dialog-cancel") }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.testID("dialog-cancel") }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Unlock") { unlock() }.disabled(busy || key.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("recover")
+                    Button("Unlock") { unlock() }.disabled(busy || key.trimmingCharacters(in: .whitespaces).isEmpty).testID("recover")
                 }
             }
         }

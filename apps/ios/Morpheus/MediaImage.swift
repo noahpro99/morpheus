@@ -39,7 +39,7 @@ struct MediaImage: View {
         .onTapGesture { viewing = true }
         .onLongPressGesture(minimumDuration: 0.45) { Haptics.longPress(); messageSheet() }
         .fullScreenCover(isPresented: $viewing) { PictureViewer(media: media, caption: caption) }
-        .accessibilityIdentifier("image-message")
+        .testID("image-message")
         .task(id: media.key()) { await load() }
     }
 

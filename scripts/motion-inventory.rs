@@ -354,7 +354,7 @@ fn strip_quote_pairs(s: &str) -> String {
 fn element_id(platform: &str, text: &str) -> String {
     let pats: &[&str] = match platform {
         "android" => &["testTag(\""],
-        "ios" => &["accessibilityIdentifier(\"", "accessibilityIdentifier(identifier", "id: \""],
+        "ios" => &["testID(\"", "testID(identifier", "accessibilityIdentifier(\"", "accessibilityIdentifier(identifier", "id: \""],
         _ => &[".id(\"", ".id(format!(\"", "ElementId::from(\"", "ElementId::Name(\""],
     };
     let mut best: Option<(usize, String)> = None;

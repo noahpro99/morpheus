@@ -24,6 +24,6 @@ struct EmptyState: View {
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("empty-state")
+        .testID("empty-state")
     }
 }

@@ -277,7 +277,7 @@ struct RoomView: View {
                             // The room's start, as Android's 1 dp marker above the first row (no layout of its own: it moves nothing).
                             .background(alignment: .top) {
                                 if room.atStart, row.key == room.rows.first?.key {
-                                    Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel("Start of the conversation").accessibilityIdentifier("timeline-start")
+                                    Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel("Start of the conversation").testID("timeline-start")
                                 }
                             }
                     }
@@ -300,7 +300,7 @@ struct RoomView: View {
             .coordinateSpace(name: "timeline")
             .modifier(HardScrollEdges())
             .scrollDismissesKeyboard(.immediately)
-            .accessibilityIdentifier("timeline")
+            .testID("timeline")
             .testProbe("timeline", "<timeline>")
             .ignoresSafeArea()
             .scaleEffect(y: -1)
@@ -366,12 +366,12 @@ struct RoomView: View {
                             .padding(.horizontal, 6).frame(minWidth: 18, minHeight: 18)
                             .background(model.theme.accent, in: Capsule())
                             .offset(x: 4, y: -4)
-                            .accessibilityIdentifier("new-while-away")
+                            .testID("new-while-away")
                     }
                 }
                 .padding(.trailing, geometry.side).padding(.bottom, composerHeight + geometry.side)
                 .accessibilityLabel("Scroll to latest")
-                .accessibilityIdentifier("scroll-to-latest")
+                .testID("scroll-to-latest")
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
             }
@@ -441,19 +441,19 @@ struct RoomView: View {
                 Rectangle().fill(model.theme.muted.opacity(0.3)).frame(height: 1)
                 Text(model.morpheus.dayLabel(timestampMs: timestampMs, nowMs: UInt64(Date().timeIntervalSince1970 * 1000)))
                     .font(.caption.weight(.semibold)).foregroundStyle(model.theme.muted).fixedSize()
-                    .accessibilityIdentifier("date")
+                    .testID("date")
                 Rectangle().fill(model.theme.muted.opacity(0.3)).frame(height: 1)
             }
             .padding(.vertical, 10)
         case .start:
             Text("This is the beginning of the room.").font(.footnote).foregroundStyle(model.theme.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 8)
-                .accessibilityIdentifier("room-start")
+                .testID("room-start")
         case .new:
             HStack(spacing: 8) {
                 Rectangle().fill(model.theme.danger).frame(height: 1)
                 Text("New").font(.caption.bold()).foregroundStyle(model.theme.danger)
-                    .accessibilityIdentifier("new-messages")
+                    .testID("new-messages")
             }
             .onAppear { newVisible = true }
             .onDisappear { newVisible = false }
@@ -492,7 +492,7 @@ struct RoomView: View {
                 .opacity(room.typing == nil ? 0 : 1)
                 .animation(.easeOut(duration: 0.2), value: room.typing == nil)
                 .accessibilityHidden(room.typing == nil)
-                .accessibilityIdentifier("typing")
+                .testID("typing")
             if !suggestions.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
@@ -510,7 +510,7 @@ struct RoomView: View {
                                 .padding(.horizontal, 12).frame(minHeight: 44)
                             }
                             .glass(in: Capsule(), interactive: true)
-                            .accessibilityIdentifier("suggestion")
+                            .testID("suggestion")
                         }
                     }
                 }
@@ -519,7 +519,7 @@ struct RoomView: View {
                 HStack(spacing: 6) {
                     Image(systemName: modeSymbol).font(.footnote).foregroundStyle(model.theme.accent).accessibilityHidden(true)
                     Text(banner).font(.footnote).foregroundStyle(model.theme.text).lineLimit(1)
-                        .accessibilityIdentifier("composer-mode")
+                        .testID("composer-mode")
                     Button { cancelMode() } label: {
                         Image(systemName: "xmark.circle.fill").foregroundStyle(model.theme.muted).accessibilityHidden(true)
                             .frame(minWidth: 44, minHeight: 44)
@@ -527,7 +527,7 @@ struct RoomView: View {
                     }
                     .padding(.vertical, -12)
                     .accessibilityLabel("Cancel")
-                    .accessibilityIdentifier("composer-cancel")
+                    .testID("composer-cancel")
                 }
                 .padding(.leading, 12).padding(.trailing, 2)
                 .glass(in: Capsule())
@@ -548,7 +548,7 @@ struct RoomView: View {
                             .accessibilityHidden(true)
                     }
                     .accessibilityLabel(coreScreen("composer-bar").part("composer-bar").row("attach").label)
-                    .accessibilityIdentifier("attach")
+                    .testID("attach")
                     TextField("", text: $draft, prompt: placeholder, axis: .vertical)
                         .lineLimit(1...5)
                         .focused($composing)
@@ -559,13 +559,13 @@ struct RoomView: View {
                         }
                         .padding(.horizontal, geometry.textGap)
                         .frame(minHeight: geometry.target)
-                        .accessibilityIdentifier("composer")
+                        .testID("composer")
                     Button { composing = false; withAnimation(Motion.slide) { showEmoji.toggle() } } label: {
                         Image(systemName: "face.smiling").font(.body).frame(width: geometry.target, height: geometry.target).contentShape(Rectangle())
                             .accessibilityHidden(true)
                     }
                     .accessibilityLabel(coreScreen("composer-bar").part("composer-bar").row("emoji-button").label)
-                    .accessibilityIdentifier("emoji-button")
+                    .testID("emoji-button")
                 }
                 .padding(geometry.inset)
                 .filledGlassBackground(in: RoundedRectangle(cornerRadius: CGFloat(screenTokens().pillRadius), style: .continuous))
@@ -581,7 +581,7 @@ struct RoomView: View {
                     }
                     .padding(.bottom, geometry.inset)
                     .accessibilityLabel(coreScreen("composer-bar").part("composer-bar").row("send").label)
-                    .accessibilityIdentifier("send")
+                    .testID("send")
                     .transition(.scale.combined(with: .opacity))
                 }
             }
@@ -775,7 +775,7 @@ struct MessageView: View {
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(message.senderName)
                         .accessibilityAddTraits(.isButton)
-                        .accessibilityIdentifier("msg-avatar")
+                        .testID("msg-avatar")
                 } else {
                     Color.clear.frame(width: CGFloat(screenTokens().avatar), height: 1)
                 }
@@ -796,7 +796,7 @@ struct MessageView: View {
         .padding(.top, message.showHeader ? 10 : 0)
         .padding(.vertical, 2)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("message-row") // (Android's row tag: the whole row, its parts stay their own elements)
+        .testID("message-row") // (Android's row tag: the whole row, its parts stay their own elements)
         .onAppear { if drawnReactions == nil { drawnReactions = message.reactions } }
         .onChange(of: message.reactions.map { "\($0.key) \($0.count) \($0.mine)" }) { _, _ in
             let now = message.reactions
@@ -818,7 +818,7 @@ struct MessageView: View {
                             .accessibilityLabel("Read by \(member?.name ?? String(user.dropFirst()))")
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAction { seen = true }
-                            .accessibilityIdentifier("read-face-\(user)")
+                            .testID("read-face-\(user)")
                     }
                 }
                 // (2 pt up: the row is padded 2 pt below its last line, and Android's faces end at the message's bottom edge, the reactions' too.)
@@ -840,10 +840,10 @@ struct MessageView: View {
         if message.showHeader {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(message.senderName).font(.subheadline.bold()).foregroundStyle(model.theme.accent)
-                    .accessibilityIdentifier("sender")
+                    .testID("sender")
                     .testProbe("msg-sender", message.senderName)
                 Text(model.morpheus.messageTime(timestampMs: message.timestampMs, nowMs: UInt64(Date().timeIntervalSince1970 * 1000))).font(.caption).foregroundStyle(model.theme.muted)
-                    .accessibilityIdentifier("time")
+                    .testID("time")
             }
         }
     }
@@ -858,7 +858,7 @@ struct MessageView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("reply-quote")
+            .testID("reply-quote")
         }
     }
 
@@ -890,7 +890,7 @@ struct MessageView: View {
                 .opacity(message.sending ? 0.5 : 1)
                 .animation(.easeOut(duration: 0.25), value: message.sending)
                 .accessibilityValue(message.sending ? "sending" : "sent")
-                .accessibilityIdentifier("message")
+                .testID("message")
                 .testProbe("msg-body", message.plainText)
             }
         }
@@ -936,7 +936,7 @@ struct MessageView: View {
         .accessibilityLabel(reaction.key + " " + String(reaction.count))
         .accessibilityValue(reaction.mine ? "You reacted" : "")
         .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("reaction")
+        .testID("reaction")
         .sheet(isPresented: $seen) { PeopleSheet(screenId: "read-by-sheet", groups: [PeopleGroupItem(key: "seen", label: "", people: message.readBy)], people: actions.reader, open: actions.person) }
         .sheet(item: Binding(get: { who.flatMap { $0.key == reaction.key ? ReactionWho(reaction: $0) : nil } }, set: { if $0 == nil { who = nil } })) { item in
             let reactions = message.reactions
@@ -1096,7 +1096,7 @@ struct EmojiPanel: View {
             HStack(spacing: 8) {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(model.theme.muted).accessibilityHidden(true)
-                    TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("emoji-search")
+                    TextField("Search emoji", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled().testID("emoji-search")
                 }
                 .padding(.horizontal, 14).frame(minHeight: 44)
                 .glassBackground(in: Capsule())
@@ -1122,7 +1122,7 @@ struct EmojiPanel: View {
         }
         .frame(height: 300)
         .overlay(alignment: .topLeading) {
-            Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("Emoji panel").accessibilityIdentifier("emoji-panel")
+            Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityLabel("Emoji panel").testID("emoji-panel")
         }
     }
 }
@@ -1142,7 +1142,7 @@ struct BackspaceKey: View {
         .buttonStyle(RepeatingKeyStyle(press: backspace))
         .accessibilityLabel("Backspace")
         .accessibilityAction(.default) { backspace() }
-        .accessibilityIdentifier("emoji-backspace")
+        .testID("emoji-backspace")
     }
 }
 
@@ -1200,7 +1200,7 @@ extension MessageView {
                 .padding(.horizontal, 10).frame(minHeight: 44)
                 .foregroundStyle(model.theme.accent)
             }
-            .accessibilityIdentifier("thread-chip")
+            .testID("thread-chip")
         }
     }
 
@@ -1235,9 +1235,9 @@ struct LinkCard: View {
             .background(model.theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(card?.site ?? URL(string: url)?.host ?? url).font(.caption).foregroundStyle(model.theme.muted).lineLimit(1).accessibilityIdentifier("preview-site")
-                Text(card?.title ?? (done ? url : " ")).font(.subheadline.bold()).foregroundStyle(model.theme.text).lineLimit(1).accessibilityIdentifier("preview-title")
-                Text(card?.description ?? " ").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1).accessibilityIdentifier("preview-description")
+                Text(card?.site ?? URL(string: url)?.host ?? url).font(.caption).foregroundStyle(model.theme.muted).lineLimit(1).testID("preview-site")
+                Text(card?.title ?? (done ? url : " ")).font(.subheadline.bold()).foregroundStyle(model.theme.text).lineLimit(1).testID("preview-title")
+                Text(card?.description ?? " ").font(.caption).foregroundStyle(model.theme.muted).lineLimit(1).testID("preview-description")
             }
             Spacer(minLength: 0)
         }
@@ -1251,7 +1251,7 @@ struct LinkCard: View {
             Button { if let link = URL(string: url) { openURL(link) } } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Link \(card?.title ?? url)")
-                .accessibilityIdentifier("preview-card")
+                .testID("preview-card")
         }
         .task(id: url) {
             card = await load(url)
@@ -1291,7 +1291,7 @@ extension RoomView {
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsWidth = $0 }
         .swipeExempt()
-        .accessibilityIdentifier("chat-actions")
+        .testID("chat-actions")
     }
 
     private func chip(_ item: ScreenItem) -> some View {
@@ -1314,7 +1314,7 @@ extension RoomView {
             .contentShape(Capsule())
         }
         .filledGlass(in: Capsule(), interactive: true)
-        .accessibilityIdentifier(item.id)
+        .testID(item.id)
     }
 
     /// The core's semantic icon as an SF Symbol.
@@ -1409,14 +1409,14 @@ struct PeopleSheet: View {
         let rows = def.part("people-list").items
         VStack(alignment: .leading, spacing: 0) {
             Text(title.label).font(.headline).foregroundStyle(model.theme.text).padding(.horizontal, 16).padding(.vertical, 12)
-                .accessibilityIdentifier(title.id)
+                .testID(title.id)
             if groups.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
                             Button { Haptics.selection(); selected = index } label: { Text(group.label).font(.subheadline) }
                                 .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(index == selected ? model.theme.accentSolid : model.theme.muted)
-                            .accessibilityIdentifier("\(tab.id)-\(group.key)")
+                            .testID("\(tab.id)-\(group.key)")
                             .accessibilityAddTraits(index == selected ? .isSelected : [])
                         }
                     }
@@ -1439,19 +1439,19 @@ struct PeopleSheet: View {
                         .contentShape(Rectangle())
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("\(rows[rows.count - 1].id)-\(user)")
+                    .testID("\(rows[rows.count - 1].id)-\(user)")
                 }
                 .listRowBackground(model.theme.raised)
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
-            .accessibilityIdentifier(rows[0].id)
+            .testID(rows[0].id)
         }
         .background(model.theme.surface)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(def.id)
+        .testID(def.id)
     }
 }
 

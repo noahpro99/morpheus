@@ -29,9 +29,9 @@ struct MenuSheet: View {
             if let failure {
                 VStack(spacing: 12) {
                     Text(failure).font(.body).foregroundStyle(model.theme.muted).multilineTextAlignment(.center)
-                        .accessibilityIdentifier("menu-error")
+                        .testID("menu-error")
                     Button("Retry") { Haptics.tap(); Task { await reload() } }
-                        .buttonStyle(.borderedProminent).accessibilityIdentifier("menu-retry")
+                        .buttonStyle(.borderedProminent).testID("menu-retry")
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 24).padding(.top, 24)
@@ -44,7 +44,7 @@ struct MenuSheet: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .accessibilityElement(children: .ignore).accessibilityLabel("Loading").accessibilityIdentifier("menu-loading")
+                .accessibilityElement(children: .ignore).accessibilityLabel("Loading").testID("menu-loading")
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -61,7 +61,7 @@ struct MenuSheet: View {
         .presentationDragIndicator(.visible)
         .task(id: refresh) { await reload() }
         .alert(note ?? "", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) { Button("OK") {} }
-        .accessibilityIdentifier("menu-sheet")
+        .testID("menu-sheet")
     }
 
     /// Reads the rows: placeholders show until they come (a re-read keeps the rows up), a failure or an empty menu says so in words with Retry.
@@ -100,7 +100,7 @@ struct MenuSheet: View {
                     Text(key).font(.title3).frame(width: 48, height: 48).background(model.theme.raised, in: Circle())
                 }
                 .accessibilityLabel(key)
-                .accessibilityIdentifier("react-\(key)")
+                .testID("react-\(key)")
             }
             Spacer(minLength: 0)
         }
@@ -151,7 +151,7 @@ struct MenuSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("menu-\(row.id)")
+        .testID("menu-\(row.id)")
     }
 
     private func run(_ row: MenuRow) {

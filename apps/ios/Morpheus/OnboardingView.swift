@@ -40,20 +40,20 @@ struct OnboardingView: View {
         HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Set up Morpheus").font(.subheadline.weight(.medium)).foregroundStyle(model.theme.muted)
-                    .accessibilityIdentifier("onboarding-title")
+                    .testID("onboarding-title")
                 HStack(spacing: 8) {
                     ForEach(0..<steps.count, id: \.self) { dot in
                         let here = dot == index
                         Circle().fill(here ? model.theme.accent : model.theme.muted.opacity(0.4))
                             .frame(width: here ? 12 : 8, height: here ? 12 : 8)
-                            .accessibilityIdentifier("onboarding-dot-\(dot)")
+                            .testID("onboarding-dot-\(dot)")
                             .accessibilityAddTraits(here ? .isSelected : [])
                     }
                 }
             }
             Spacer()
             Button("Set up later") { finish() }.frame(minHeight: 44)
-                .accessibilityIdentifier("onboarding-skip")
+                .testID("onboarding-skip")
         }
         .padding(.horizontal, 20).padding(.top, 8)
     }
@@ -69,7 +69,7 @@ struct OnboardingView: View {
                         .foregroundStyle(model.theme.text)
                         .overlay(Capsule().stroke(model.theme.muted.opacity(0.5), lineWidth: 1))
                 }
-                .accessibilityIdentifier("onboarding-back")
+                .testID("onboarding-back")
             }
             Button {
                 Haptics.tap()
@@ -79,7 +79,7 @@ struct OnboardingView: View {
                     .foregroundStyle(model.theme.onAccentSolid)
                     .background(model.theme.accentSolid, in: Capsule())
             }
-            .accessibilityIdentifier("onboarding-next")
+            .testID("onboarding-next")
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
     }
@@ -111,7 +111,7 @@ struct OnboardingHeading: View {
     var body: some View {
         Text(text).font(.title2.bold()).foregroundStyle(model.theme.text)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("onboarding-step-name")
+            .accessibilityAddTraits(.isHeader).testID("onboarding-step-name")
             .flipped.listRowBackground(Color.clear).listRowSeparator(.hidden)
     }
 }

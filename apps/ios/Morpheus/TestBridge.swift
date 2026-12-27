@@ -2,6 +2,16 @@ import SwiftUI
 
 /// Marks a view as something the e2e suite samples frame by frame (`msg-body`, `msg-sender`, Android's names). In a release build it is `self`.
 extension View {
+    /// Sets the view's `accessibilityIdentifier` (the e2e suite's handle for it), and in DEBUG builds also reports its frame and opacity on every
+    /// display frame to the test bridge (the motion guard, #1037): every identified view is sampled with no per-site work. In a release it is just the identifier.
+    func testID(_ identifier: String) -> some View {
+        #if DEBUG
+        accessibilityIdentifier(identifier).background(IdentifierProbe(identifier: identifier))
+        #else
+        accessibilityIdentifier(identifier)
+        #endif
+    }
+
     func testProbe(_ tag: String, _ text: String) -> some View {
         #if DEBUG
         modifier(TestProbe(tag: tag, text: text))
@@ -49,6 +59,50 @@ struct TestProbe: ViewModifier {
     }
 }
 
+/// The probe behind `testID`: an invisible, untouchable UIKit view laid behind the identified view, so it has its frame and sits under its opacity.
+struct IdentifierProbe: UIViewRepresentable {
+    let identifier: String
+
+    func makeUIView(context: Context) -> IdentifierProbeView { IdentifierProbeView(identifier) }
+    func updateUIView(_ view: IdentifierProbeView, context: Context) { view.identifier = identifier }
+}
+
+final class IdentifierProbeView: UIView {
+    var identifier: String
+
+    init(_ identifier: String) {
+        self.identifier = identifier
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        isAccessibilityElement = false
+        backgroundColor = .clear
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        MainActor.assumeIsolated {
+            if window != nil { MorpheusTestBridge.shared.register(self) } else { MorpheusTestBridge.shared.unregister(self) }
+        }
+    }
+
+    /// Where the view is drawn now, in window points, and how opaque: its own opacity and every ancestor's, as animated this frame (the presentation layers).
+    func look() -> (rect: CGRect, opacity: Float)? {
+        guard window != nil, !isHidden else { return nil }
+        var opacity: Float = 1
+        var layer: CALayer? = self.layer
+        while let current = layer {
+            if current.isHidden { opacity = 0 }
+            opacity *= (current.presentation() ?? current).opacity
+            layer = current.superlayer
+        }
+        let rect = convert(bounds, to: nil)
+        guard rect.width > 0, rect.height > 0 else { return nil }
+        return (rect, opacity)
+    }
+}
+
 /// A menu load the e2e suite made fail (`servermenu_fail`).
 enum MenuLoadError: Error { case held }
 
@@ -84,6 +138,11 @@ final class MorpheusTestBridge {
     /// A line the app leaves for the next sampled frame (a node tagged `note`): what a fix decided, for the person reading a failing run.
     nonisolated(unsafe) static var notes: [String] = []
     static func note(_ text: String) { MainActor.assumeIsolated { notes.append(text) } }
+
+    private let identified = NSHashTable<IdentifierProbeView>.weakObjects()
+
+    func register(_ view: IdentifierProbeView) { identified.add(view) }
+    func unregister(_ view: IdentifierProbeView) { identified.remove(view) }
 
     func place(_ id: UUID, _ frame: ProbeFrame) { probes[id] = frame }
     func remove(_ id: UUID) { probes[id] = nil }
@@ -192,7 +251,7 @@ final class MorpheusTestBridge {
             .filter { only?.contains($0.tag) ?? true }
             .map { [$0.tag, $0.text, "", $0.rect.minX, $0.rect.minY, $0.rect.width, $0.rect.height] as [Any] }
         var withNotes = nodes
-        if everything { withNotes += identified() }
+        if everything { withNotes += identifiedViews() + identifiedElements() }
         for text in Self.notes { withNotes.append(["note", text, "", 0, 0, 0, 0] as [Any]) }
         Self.notes = []
         frames.append(withNotes)
@@ -206,16 +265,29 @@ final class MorpheusTestBridge {
         unsafeBitCast(symbol, to: SetFlag.self)(true)
     }
 
-    /// Every view and accessibility element with an identifier, as one frame's nodes: [identifier, label, "", x, y, width, height] in screen points.
+    /// Every view marked by `testID` (every identifier the app sets): [identifier, "#n", "", x, y, width, height, opacity], n numbering the views that share an
+    /// identifier by when they appeared, so each keeps its own key while it lives. The opacity is the view's own times its ancestors' as drawn this frame.
+    private func identifiedViews() -> [Any] {
+        var out: [Any] = []
+        for view in identified.allObjects {
+            guard let look = view.look() else { continue }
+            let order = ObjectIdentifier(view).hashValue & 0xffff
+            out.append([view.identifier, "#\(order)", "", look.rect.minX, look.rect.minY, look.rect.width, look.rect.height, Double(look.opacity)] as [Any])
+        }
+        return out
+    }
+
+    /// Every other view and accessibility element with an identifier (the system's own, a UIKit control), as one frame's nodes: [identifier, label, "", x, y, width, height, opacity].
     /// SwiftUI exposes its identifiers as accessibility elements of its hosting views, so the walk goes through both.
-    private func identified() -> [Any] {
+    private func identifiedElements() -> [Any] {
         var out: [Any] = []
         var seen = Set<String>()
+        let marked = Set(identified.allObjects.map(\.identifier))
         func add(_ object: NSObject, _ frame: CGRect) {
-            guard let id = (object as? UIAccessibilityIdentification)?.accessibilityIdentifier, !id.isEmpty, frame.width > 0, frame.height > 0 else { return }
+            guard let id = (object as? UIAccessibilityIdentification)?.accessibilityIdentifier, !id.isEmpty, !marked.contains(id), frame.width > 0, frame.height > 0 else { return }
             let key = "\(id)@\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width)),\(Int(frame.height))"
             guard seen.insert(key).inserted else { return }
-            out.append([id, object.accessibilityLabel ?? "", "", frame.minX, frame.minY, frame.width, frame.height] as [Any])
+            out.append([id, object.accessibilityLabel ?? "", "", frame.minX, frame.minY, frame.width, frame.height, 1.0] as [Any])
         }
         func walk(_ object: NSObject, _ depth: Int) {
             guard depth < 40 else { return }

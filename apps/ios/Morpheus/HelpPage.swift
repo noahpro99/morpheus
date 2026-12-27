@@ -22,7 +22,7 @@ struct HelpPage: View {
                 case "diagnostics":
                     NativeSection(section.title) {
                         Text(diagnostics).font(.caption.monospaced()).foregroundStyle(model.theme.muted).textSelection(.enabled)
-                            .accessibilityIdentifier("help-diagnostics")
+                            .testID("help-diagnostics")
                         let copy = section.row("help-diag-copy")
                         CoreRow(item: copy, label: copied ? "Copied" : nil) {
                             UIPasteboard.general.string = diagnostics
@@ -40,7 +40,7 @@ struct HelpPage: View {
                         ForEach(section.topDown, id: \.id) { item in
                             switch item.id {
                             case "help-version-row":
-                                Label(info.versionLine, systemImage: CoreIcons.symbol(item.icon)).accessibilityIdentifier("help-version")
+                                Label(info.versionLine, systemImage: CoreIcons.symbol(item.icon)).testID("help-version")
                             case "update-notice":
                                 if let offer, let url = URL(string: offer.link) ?? URL(string: info.releasePage) {
                                     CoreRow(item: item, label: offer.headline, supporting: offer.detail) { openURL(url) }
@@ -92,10 +92,10 @@ struct WhatsNewSheet: View {
             : notes.bullets
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(notes.title).font(.title2.bold()).accessibilityIdentifier("whats-new-title")
+                Text(notes.title).font(.title2.bold()).testID("whats-new-title")
                 Spacer()
                 Button { dismiss() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
-                    .accessibilityLabel("Close").accessibilityIdentifier("whats-new-dismiss")
+                    .accessibilityLabel("Close").testID("whats-new-dismiss")
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -111,6 +111,6 @@ struct WhatsNewSheet: View {
         }
         .padding(.horizontal, 16).padding(.top, 16)
         .presentationDetents([.medium, .large])
-        .accessibilityIdentifier("whats-new-sheet")
+        .testID("whats-new-sheet")
     }
 }

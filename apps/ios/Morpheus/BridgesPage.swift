@@ -20,10 +20,10 @@ struct BridgesPage: View {
                 if let bots {
                     if bots.isEmpty {
                         Text("No bridge bots were found on your server. If your bridge's bot has another name, add it below.")
-                            .font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridges-none")
+                            .font(.footnote).foregroundStyle(model.theme.muted).testID("bridges-none")
                     }
                 } else {
-                    Text("Looking for bridges…").font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridges-looking")
+                    Text("Looking for bridges…").font(.footnote).foregroundStyle(model.theme.muted).testID("bridges-looking")
                 }
             }
             ForEach(bots ?? [], id: \.bot) { bot in BridgeCard(bot: bot, store: store) { answering = bot } }
@@ -31,8 +31,8 @@ struct BridgesPage: View {
                 Text("Bridges are run by your server's administrator. If the bot of yours has another name, type it here.")
                     .font(.footnote).foregroundStyle(model.theme.muted)
                 Button { botOpen = true } label: { Label("Another bridge bot", systemImage: "plus") }
-                    .accessibilityIdentifier("bridge-bot-row")
-                if let note { Text(note).font(.footnote).foregroundStyle(model.theme.danger).accessibilityIdentifier("bridges-note") }
+                    .testID("bridge-bot-row")
+                if let note { Text(note).font(.footnote).foregroundStyle(model.theme.danger).testID("bridges-note") }
             }
         }
         .accessibilityElement(children: .contain)
@@ -94,18 +94,18 @@ struct TextEntrySheet: View {
 
     var body: some View {
         NavigationStack {
-            Form { TextField(prompt, text: $text).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier(fieldId) }
+            Form { TextField(prompt, text: $text).textInputAutocapitalization(.never).autocorrectionDisabled().testID(fieldId) }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("dialog-cancel") }
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.testID("dialog-cancel") }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(confirm) {
                             let typed = text
                             dismiss()
                             Task { await done(typed) }
                         }
-                        .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier(confirmId)
+                        .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty).testID(confirmId)
                     }
                 }
         }
@@ -137,34 +137,34 @@ private struct BridgeCard: View {
             HStack(spacing: 12) {
                 Image(systemName: "link").frame(width: 24).foregroundStyle(model.theme.accent).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(bot.name).accessibilityIdentifier("bridge-row-\(id)")
-                    Text(status).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridge-status-\(id)")
+                    Text(bot.name).testID("bridge-row-\(id)")
+                    Text(status).font(.footnote).foregroundStyle(model.theme.muted).testID("bridge-status-\(id)")
                 }
             }
-            Text(bot.bot).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridge-bot-\(id)")
-            if connecting { Text(bot.steps).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("bridge-steps-\(id)") }
+            Text(bot.bot).font(.footnote).foregroundStyle(model.theme.muted).testID("bridge-bot-\(id)")
+            if connecting { Text(bot.steps).font(.footnote).foregroundStyle(model.theme.muted).testID("bridge-steps-\(id)") }
             if snapshot.phase == .qr, let data = snapshot.qr, let picture = UIImage(data: data) {
                 Image(uiImage: picture).resizable().interpolation(.none).scaledToFit().frame(width: 220, height: 220)
-                    .accessibilityLabel("QR code").accessibilityIdentifier("bridge-qr-\(id)")
+                    .accessibilityLabel("QR code").testID("bridge-qr-\(id)")
             }
             if snapshot.phase == .prompt {
-                Text(snapshot.detail ?? "").accessibilityIdentifier("bridge-question-\(id)")
+                Text(snapshot.detail ?? "").testID("bridge-question-\(id)")
                 Button { answer() } label: { Label("Type your answer", systemImage: "paperplane") }
-                    .accessibilityIdentifier("bridge-answer-row-\(id)")
+                    .testID("bridge-answer-row-\(id)")
             }
             if [.error, .needsLogin].contains(snapshot.phase), let detail = snapshot.detail {
-                Text(detail).font(.footnote).foregroundStyle(model.theme.danger).accessibilityIdentifier("bridge-error-\(id)")
+                Text(detail).font(.footnote).foregroundStyle(model.theme.danger).testID("bridge-error-\(id)")
             }
             HStack(spacing: 8) {
                 if snapshot.phase == .loggedIn {
-                    Button("Log out") { handle?.logOut() }.accessibilityIdentifier("bridge-logout-\(id)")
+                    Button("Log out") { handle?.logOut() }.testID("bridge-logout-\(id)")
                 } else if connecting {
-                    Button("Cancel") { handle?.cancel() }.accessibilityIdentifier("bridge-cancel-\(id)")
+                    Button("Cancel") { handle?.cancel() }.testID("bridge-cancel-\(id)")
                 } else {
                     Button(snapshot.phase == .needsLogin ? "Log in again" : "Connect") { handle?.connect() }
-                        .buttonStyle(.borderedProminent).accessibilityIdentifier("bridge-connect-\(id)")
+                        .buttonStyle(.borderedProminent).testID("bridge-connect-\(id)")
                 }
-                if !connecting { Button("Check status") { handle?.check() }.accessibilityIdentifier("bridge-check-\(id)") }
+                if !connecting { Button("Check status") { handle?.check() }.testID("bridge-check-\(id)") }
             }
             .buttonStyle(.bordered)
         }

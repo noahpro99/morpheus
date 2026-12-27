@@ -38,7 +38,7 @@ struct RichText: View {
                 }
                 if line.indent > 0 { Color.clear.frame(width: CGFloat(line.indent) * 12, height: 1) }
                 if let marker = line.marker {
-                    Text(marker).foregroundStyle(model.theme.muted).accessibilityIdentifier("list-marker")
+                    Text(marker).foregroundStyle(model.theme.muted).testID("list-marker")
                 }
                 text(line, last: last)
             }
@@ -52,7 +52,7 @@ struct RichText: View {
             .foregroundStyle(faint ? model.theme.muted : model.theme.text)
             .italic(italic)
             .accessibilityValue(sending ? "sending" : "sent")
-            .accessibilityIdentifier("message")
+            .testID("message")
         if line.runs.contains(where: \.spoiler) {
             // A spoiler shows when it is tapped.
             shown.onTapGesture { revealed.toggle() }.accessibilityAddTraits(.isButton)

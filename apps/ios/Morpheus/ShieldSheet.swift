@@ -16,7 +16,7 @@ struct MessageShield: View {
         .padding(.top, 2)
         .accessibilityLabel(shield.reason)
         .accessibilityValue(shield.red ? "red" : "grey")
-        .accessibilityIdentifier("msg-shield")
+        .testID("msg-shield")
     }
 }
 
@@ -34,13 +34,13 @@ struct ShieldSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "shield").foregroundStyle(shield.red ? model.theme.danger : model.theme.muted).accessibilityHidden(true)
-                Text("Why the shield?").font(.headline).accessibilityIdentifier("shield-sheet-title")
+                Text("Why the shield?").font(.headline).testID("shield-sheet-title")
             }
             Button { dismiss(); profile() } label: {
                 HStack(spacing: 16) {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(message.senderName).foregroundStyle(model.theme.text).accessibilityIdentifier("shield-sheet-sender")
+                        Text(message.senderName).foregroundStyle(model.theme.text).testID("shield-sheet-sender")
                         Text(message.senderId).font(.subheadline).foregroundStyle(model.theme.muted)
                     }
                     Spacer(minLength: 0)
@@ -49,17 +49,17 @@ struct ShieldSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityIdentifier("shield-sheet-who")
+            .testID("shield-sheet-who")
             if let device = shield.device {
                 HStack(spacing: 8) {
                     Text("Device").font(.subheadline).foregroundStyle(model.theme.muted)
-                    Text(device).font(.subheadline).accessibilityIdentifier("shield-sheet-device")
+                    Text(device).font(.subheadline).testID("shield-sheet-device")
                 }
             }
-            Text(shield.reason).accessibilityIdentifier("shield-sheet-reason")
+            Text(shield.reason).testID("shield-sheet-reason")
             HStack(spacing: 8) {
-                Button("Learn more") { dismiss(); learnMore() }.accessibilityIdentifier("shield-sheet-learn")
-                Button("Close") { dismiss() }.accessibilityIdentifier("shield-sheet-close")
+                Button("Learn more") { dismiss(); learnMore() }.testID("shield-sheet-learn")
+                Button("Close") { dismiss() }.testID("shield-sheet-close")
             }
             .buttonStyle(.bordered)
         }
