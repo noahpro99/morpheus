@@ -377,7 +377,7 @@ struct BottomList<Content: View>: View {
         ScrollView {
             VStack(spacing: 0) {
                 Color.clear.containerRelativeFrame(.vertical) { length, _ in length / 2 }.accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) { content }
+                LazyVStack(alignment: .leading, spacing: 0) { content }
                     .padding(.horizontal, 12)
                     .padding(.bottom, 4)
             }
