@@ -201,9 +201,62 @@ pub fn load_place() -> MiniPlace {
     MiniPlace::load(&crate::data_dir())
 }
 
+/// What the window looked like when it was last drawn: it is drawn once more, fading out, when it goes (#1029).
+#[derive(Clone)]
+struct Last {
+    left: f32,
+    top: f32,
+    w: f32,
+    h: f32,
+    frame: Option<gpui::Entity<crate::call_ui::VideoFrame>>,
+}
+
+thread_local! {
+    static LAST: std::cell::RefCell<Option<Last>> = const { std::cell::RefCell::new(None) };
+}
+
 /// The mini call window showing feed `key`, over everything but dialogs and
 /// menus.
 pub fn render(
+    shell: &Shell,
+    key: Option<String>,
+    window: &Window,
+    cx: &mut Context<Shell>,
+) -> Option<AnyElement> {
+    if let Some(tile) = render_live(shell, key, window, cx) {
+        crate::motion::cancel("mini-call");
+        return Some(tile);
+    }
+    // It has gone (the call ended, its camera went off, the call view came back): the last picture fades out, and lets clicks through.
+    let last = LAST.with(|l| l.borrow().clone())?;
+    if crate::motion::reduced() {
+        LAST.with(|l| *l.borrow_mut() = None);
+        return None;
+    }
+    if crate::motion::leaving("mini-call").is_none() {
+        crate::motion::leave_app(cx, "mini-call", |_| LAST.with(|l| *l.borrow_mut() = None));
+    }
+    let gone = crate::motion::leaving("mini-call").unwrap_or(0.0);
+    Some(
+        div()
+            .absolute()
+            .left(px(last.left))
+            .top(px(last.top))
+            .w(px(last.w))
+            .h(px(last.h))
+            .rounded(px(theme::RADIUS_LG))
+            .overflow_hidden()
+            .bg(rgb(0x000000))
+            .border_1()
+            .border_color(rgba(theme::edge()))
+            .shadow_lg()
+            .opacity(1.0 - gone)
+            .children(last.frame)
+            .into_any_element(),
+    )
+}
+
+fn render_live(
     shell: &Shell,
     key: Option<String>,
     window: &Window,
@@ -403,6 +456,9 @@ pub fn render(
             })
         })
         .child(follow);
+    LAST.with(|l| {
+        *l.borrow_mut() = Some(Last { left, top: top + TITLEBAR_H, w, h, frame: frame.clone() });
+    });
     if let Some(frame) = frame {
         tile = tile.child(frame);
     }

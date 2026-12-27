@@ -445,7 +445,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                     content = content.child(typing.clone());
                 } else {
                     content =
-                        content.child(div().h(px(8.0)).flex_none().e2e("div", "typing empty"));
+                        content.child(div().h(px(20.0)).flex_none().e2e("div", "typing empty"));
                 }
                 content = content.child(composer.clone());
             }

@@ -52,7 +52,7 @@ impl Render for TypingView {
             .collect();
         match typing::line(&shown) {
             None => div()
-                .h(px(8.0))
+                .h(px(20.0))
                 .flex_none()
                 .e2e("div", "typing empty")
                 .into_any_element(),

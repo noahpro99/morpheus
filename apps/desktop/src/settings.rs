@@ -719,6 +719,7 @@ impl SettingsView {
 
     /// Show the window, on the page `focus` asks for.
     pub fn open(&mut self, focus: SettingsFocus, cx: &mut Context<Self>) {
+        crate::motion::cancel("settings");
         self.open = true;
         self.confirming = false;
         self.resetting_identity = false;
@@ -761,7 +762,18 @@ impl SettingsView {
         cx.notify();
     }
 
+    /// Closes the window: it fades out first (#1029), then goes.
     pub fn close(&mut self, cx: &mut Context<Self>) {
+        if !self.open {
+            return;
+        }
+        let me = cx.entity();
+        crate::motion::leave_app(cx, "settings", move |cx| {
+            me.update(cx, |this, cx| this.close_now(cx));
+        });
+    }
+
+    fn close_now(&mut self, cx: &mut Context<Self>) {
         if self.open {
             self.open = false;
             self.diag_open = false;
@@ -2792,7 +2804,8 @@ impl Render for SettingsView {
             .child(close_button)
             .e2e("div", "settings")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
-        div()
+        crate::motion::fade_in_leaving(
+            div()
             .absolute()
             .top_0()
             .left_0()
@@ -2808,7 +2821,11 @@ impl Render for SettingsView {
                 cx.listener(|this, _, _, cx| this.close(cx)),
             )
             .child(panel)
-            .e2e("div", "overlay settings-overlay")
-            .into_any_element()
+            ,
+            "settings-in",
+            "settings",
+        )
+        .e2e("div", "overlay settings-overlay")
+        .into_any_element()
     }
 }

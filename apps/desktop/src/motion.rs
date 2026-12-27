@@ -307,6 +307,34 @@ pub fn seen_already(key: &str) {
     }
 }
 
+static ABSENT: Mutex<Option<std::collections::HashSet<String>>> = Mutex::new(None);
+
+/// The opacity of a part of a row that can come late (reactions under a message, a link preview): 1 when it was there from the
+/// row's first draw, and 0 to 1 over [`ENTER`] when it shows up after the row was drawn without it (#1029). Call it every draw with
+/// whether the part `present` is.
+pub fn arrives_late(key: &str, present: bool) -> f32 {
+    if reduced() {
+        return 1.0;
+    }
+    let Ok(mut absent) = ABSENT.lock() else {
+        return 1.0;
+    };
+    let absent = absent.get_or_insert_with(std::collections::HashSet::new);
+    if !present {
+        if absent.len() < 20_000 {
+            absent.insert(key.to_owned());
+        }
+        if let Ok(mut all) = ARRIVED.lock()
+            && let Some(all) = all.as_mut()
+        {
+            all.remove(key);
+        }
+        return 1.0;
+    }
+    let late = absent.contains(key);
+    if late { arrived(key) } else { 1.0 }
+}
+
 /// Redraws the windows for a while (until nothing is moving).
 fn keep_drawing() {
     if TICKING.swap(true, std::sync::atomic::Ordering::SeqCst) {

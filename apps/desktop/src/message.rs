@@ -746,6 +746,8 @@ fn reactions_el(
     unique_id: &str,
     actions: Option<&ActionHandler>,
 ) -> impl IntoElement {
+    // A first reaction under a row that was drawn without any fades in (#1029); the row itself only gets taller.
+    let fade = crate::motion::arrives_late(&format!("reactions-{unique_id}"), true);
     let unique_id = unique_id.to_owned();
     let actions = actions.cloned();
     div()
@@ -824,6 +826,7 @@ fn reactions_el(
                     },
                 )
         }))
+        .opacity(fade)
         .e2e("div", "reactions")
 }
 
@@ -2634,6 +2637,9 @@ pub fn message_el(
     if let Some(card) = &pics.preview {
         main = main.child(preview_el(card, &m.unique_id, links, actions));
     }
+    if m.reactions.is_empty() {
+        crate::motion::arrives_late(&format!("reactions-{}", m.unique_id), false);
+    }
     if !m.reactions.is_empty() {
         main = main.child(reactions_el(&m.reactions, &m.unique_id, actions));
     }
@@ -2978,6 +2984,9 @@ fn bubble_el(
         .min_w_0()
         .max_w(relative(0.75))
         .child(bubble);
+    if m.reactions.is_empty() {
+        crate::motion::arrives_late(&format!("reactions-{}", m.unique_id), false);
+    }
     if !m.reactions.is_empty() {
         let row = if own {
             div().flex().justify_end()

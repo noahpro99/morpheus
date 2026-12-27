@@ -227,6 +227,26 @@ pub struct TimelineView {
     top_gap: Option<f32>,
     /// Whether the view sat at the newest end when last drawn (read outside the list's layout, where its state is borrowed).
     following: bool,
+    /// A view that follows the newest end, when a change at the end grew or shrank what is under it: the view held its place
+    /// and eases down to the end (#1029), so rows already drawn glide instead of snapping.
+    settle: Option<Settle>,
+    /// A short view at the newest end whose content grew at it: drawn at the old place and eased up (see `glide`).
+    glide: crate::glide::Shared,
+}
+
+/// How a following view keeps still while a change at its newest end is drawn (#1029).
+enum Hold {
+    /// A long view: its top stays where it was (px from the top of the content) and it scrolls down to the end afterwards.
+    Scroll(f32),
+    /// A short view: the rows that changed (list indexes) and the height of the rows they replace; see `glide`.
+    Glide(Vec<usize>, f32),
+}
+
+/// The glide of a following view to the newest end after the content below the reader changed (#1029).
+struct Settle {
+    /// Where the view's top was last put, in px from the top of the content: a different one means the reader scrolled.
+    expected_top: f32,
+    last: std::time::Instant,
 }
 
 /// Where vim mode's selection goes.
@@ -265,6 +285,23 @@ impl Scrollable for ListProbe {
 
     fn scroll_by(&self, down: f32) {
         self.0.scroll_by(px(down));
+    }
+}
+
+impl ListProbe {
+    /// Puts the view's top `top` px below the top of the content.
+    /// (Not the scrollbar's setter: that one reads "as far as the list goes" as the newest end, which is where the new row is not
+    /// yet counted.)
+    fn scroll_to_top(&self, top: f32) {
+        let mut above = 0.0;
+        for ix in 0..self.0.item_count() {
+            let h = self.0.item_height(ix).map_or(0.0, f32::from);
+            if above + h > top {
+                self.0.scroll_to(ListOffset { item_ix: ix, offset_in_item: px(top - above) });
+                return;
+            }
+            above += h;
+        }
     }
 }
 
@@ -360,6 +397,8 @@ impl TimelineView {
             held_divider: HashMap::new(),
             top_gap: None,
             following: true,
+            settle: None,
+            glide: Default::default(),
         };
         // "5 min ago" and "Today" keep up with the clock: draw again now and then.
         cx.spawn(async move |this, cx| {
@@ -801,6 +840,76 @@ impl TimelineView {
                 .any(|e| matches!(e, TimelineEntry::TimelineStart))
     }
 
+    /// One frame of the glide to the newest end: a fraction of what is left, until it is a pixel. A reader's own scroll ends it.
+    fn settle_step(&mut self, window: &mut Window) {
+        let Some(settle) = self.settle.as_mut() else {
+            return;
+        };
+        let m = metrics(&self.list);
+        let top = m.range - m.from_bottom;
+        // The measured end may not be known yet (the new row is laid out in this frame): wait one.
+        if (top - settle.expected_top).abs() > 2.0 || crate::motion::reduced() {
+            // Scrolled by the reader (or reduced motion): where it is now is where it stays.
+            self.settle = None;
+            return;
+        }
+        if m.from_bottom <= 1.0 {
+            self.settle = None;
+            self.list.scroll_to(ListOffset { item_ix: self.rows.len(), offset_in_item: px(0.0) });
+            return;
+        }
+        let dt = settle.last.elapsed().as_secs_f32().min(0.05);
+        settle.last = std::time::Instant::now();
+        let step = (m.from_bottom * (1.0 - (-dt / 0.06).exp())).max(0.5).min(m.from_bottom);
+        self.list.scroll_by(px(step));
+        settle.expected_top = top + step;
+        window.request_animation_frame();
+    }
+
+    /// Where a following view's top is to be held (px from the top of the content) while a change at the newest end is drawn, or
+    /// None: the view is not at the newest end, the change is older history or lies above what is on screen, or heights are unknown.
+    fn hold_plan(&self, rows: &[Row], edits: &[(usize, usize, usize)]) -> Option<Hold> {
+        if edits.is_empty() || crate::motion::reduced() || self.rows.len() < 2 {
+            return None;
+        }
+        let now = metrics(&self.list);
+        if now.viewport <= 0.0 || now.from_bottom > 1.0 {
+            return None;
+        }
+        // The oldest row is the same (older history arriving never glides: it must not move anything).
+        if self.rows.first().map(Row::key) != rows.first().map(Row::key) || self.rows.first().and_then(Row::key).is_none() {
+            return None;
+        }
+        // The first row on screen: every change is at or below it.
+        let mut shown = 0.0;
+        let mut first = 0;
+        for ix in (0..self.rows.len()).rev() {
+            shown += f32::from(self.list.item_height(ix)?);
+            first = ix;
+            if shown >= now.viewport {
+                break;
+            }
+        }
+        if edits.iter().any(|&(start, _, _)| start < first) {
+            return None;
+        }
+        if now.range > 1.0 {
+            return Some(Hold::Scroll(now.range));
+        }
+        // Content that fits: the rows are pinned to the bottom, so they all move up by the change. The rows that replace others (and
+        // the new ones) are measured by the glide, and the height of what they replace is read here.
+        let (mut new_rows, mut was, mut shift) = (Vec::new(), 0.0, 0isize);
+        for &(start, removed, added) in edits {
+            for ix in start..start + removed {
+                was += f32::from(self.list.item_height(ix)?);
+            }
+            let new_start = (start as isize + shift) as usize;
+            new_rows.extend(new_start..new_start + added);
+            shift += added as isize - removed as isize;
+        }
+        Some(Hold::Glide(new_rows, was))
+    }
+
     /// Rows from the entries, and the list told what changed.
     fn rebuild(&mut self) {
         let known: HashMap<String, Arc<MessageRow>> = self
@@ -943,6 +1052,10 @@ impl TimelineView {
             let y = f32::from(rect.top() - self.list.viewport_bounds().top());
             (y > 0.5).then_some(y)
         });
+        // A view at the newest end whose change is at the newest end (a new message, a reaction, an edit under the reader's eyes):
+        // the view holds its place and glides down afterwards, so the rows already drawn do not snap (#1029). Not for older history
+        // arriving (the first row changes), and not for a change above what is on screen.
+        let hold = self.hold_plan(&rows, &edits);
         if !edits.is_empty() {
             // Rows that were already there and only moved (or were rebuilt unchanged) keep
             // their measured height: the list's total leaves out what it has not laid out,
@@ -990,6 +1103,14 @@ impl TimelineView {
                     offset_in_item,
                 });
             }
+        }
+        match hold {
+            Some(Hold::Scroll(top)) => {
+                ListProbe(self.list.clone()).scroll_to_top(top);
+                self.settle = Some(Settle { expected_top: top, last: std::time::Instant::now() });
+            }
+            Some(Hold::Glide(new_rows, was)) => self.glide.borrow_mut().pending = Some((new_rows, was)),
+            None => {}
         }
         // Messages that arrive at the newest end rise and fade in (#1029); older pages, the first load and rebuilt rows do not.
         if let Some(last_old) = self.rows.iter().rev().find_map(|r| match r {
@@ -2038,6 +2159,9 @@ impl TimelineView {
     }
 
     pub fn away_from_present(&self) -> bool {
+        if self.settle.is_some() {
+            return false;
+        }
         metrics(&self.list).from_bottom > JUMP_THRESHOLD_PX
     }
 
@@ -2238,6 +2362,7 @@ impl TimelineView {
 
 impl Render for TimelineView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.settle_step(window);
         self.following = !self.away_from_present();
         self.let_in_held();
         self.check_history(cx);
@@ -2269,9 +2394,9 @@ impl Render for TimelineView {
         // borrows its state: read receipts compare it with their last line (#821).
         let body_width = f32::from(self.list.viewport_bounds().size.width)
             - (2.0 * theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP);
-        let rows = list(
-            self.list.clone(),
-            cx.processor(move |this, ix, window, cx| this.render_row(ix, window, body_width, cx)),
+        let render_item = std::rc::Rc::new(cx.processor(move |this, ix, window, cx| this.render_row(ix, window, body_width, cx)));
+        let (for_list, for_glide) = (render_item.clone(), render_item);
+        let rows = list(self.list.clone(), move |ix, window, cx| for_list(ix, window, cx))|this, ix, window, cx| this.render_row(ix, window, body_width, cx)),
         )
         // Pinned to the timeline by its edges, not a percentage size: under a
         // flex-sized parent (the voice channel's chat panel in a big window)
@@ -2281,6 +2406,7 @@ impl Render for TimelineView {
         .inset_0()
         .pt(px(16.0))
         .pb(px(8.0));
+        let rows = crate::glide::Glide::new(rows, self.glide.clone(), move |ix, window, cx| for_glide(ix, window, cx));
         let scrollbar = self.scrollbar_el(window, cx);
         let dragging = self.bar.grab.is_some();
         let mut timeline = div()
