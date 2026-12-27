@@ -849,10 +849,6 @@ impl TimelineView {
             return;
         };
         let at = self.list.logical_scroll_top();
-        if std::env::var("MORPHEUS_GLIDE_LOG").is_ok() {
-            let m = metrics(&self.list);
-            glide_log(&format!("glide: step at {:?}/{} expected {:?}/{} from_bottom {} range {}", at.item_ix, f32::from(at.offset_in_item), settle.expected.item_ix, f32::from(settle.expected.offset_in_item), m.from_bottom, m.range));
-        }
 
         let by_reader = at.item_ix != settle.expected.item_ix || (f32::from(at.offset_in_item) - f32::from(settle.expected.offset_in_item)).abs() > 2.0;
         if by_reader || crate::motion::reduced() {
@@ -1167,15 +1163,6 @@ impl TimelineView {
             }
         }
         let scroll_hold = matches!(hold, Some(Hold::Scroll(_)));
-        if std::env::var("MORPHEUS_GLIDE_LOG").is_ok() {
-            let plan = match &hold {
-                Some(Hold::Scroll(top)) => format!("scroll {}/{}", top.item_ix, f32::from(top.offset_in_item)),
-
-                Some(Hold::Glide(rows, was)) => format!("glide {rows:?} was {was}"),
-                None => "none".into(),
-            };
-            glide_log(&format!("glide: rebuild edits {edits:?} plan {plan} following {}", !self.away_from_present()));
-        }
         match hold {
             Some(Hold::Scroll(top)) => {
                 self.list.scroll_to(top);
@@ -3446,10 +3433,4 @@ impl TimelineView {
             .as_ref()
             .is_some_and(|e| e.input.read(cx).is_focused(window))
     }
-}
-
-/// Debug trace of the glide (MORPHEUS_GLIDE_LOG), appended to a file in the temp dir.
-fn glide_log(line: &str) {
-    eprintln!("{line}");
-
 }
