@@ -244,9 +244,10 @@ enum Hold {
 
 /// The glide of a following view to the newest end after the content below the reader changed (#1029).
 struct Settle {
-    /// Where the view's top was last put, in px from the top of the content: a different one means the reader scrolled.
-    expected_top: f32,
+    /// Where the view's top was last put (the list's own place, by row): a different one means the reader scrolled.
+    expected: ListOffset,
     last: std::time::Instant,
+    began: std::time::Instant,
 }
 
 /// Where vim mode's selection goes.
@@ -845,24 +846,28 @@ impl TimelineView {
         let Some(settle) = self.settle.as_mut() else {
             return;
         };
-        let m = metrics(&self.list);
-        let top = m.range - m.from_bottom;
-        // The measured end may not be known yet (the new row is laid out in this frame): wait one.
-        if (top - settle.expected_top).abs() > 2.0 || crate::motion::reduced() {
+        let at = self.list.logical_scroll_top();
+        let by_reader = at.item_ix != settle.expected.item_ix || (f32::from(at.offset_in_item) - f32::from(settle.expected.offset_in_item)).abs() > 2.0;
+        if by_reader || crate::motion::reduced() {
             // Scrolled by the reader (or reduced motion): where it is now is where it stays.
             self.settle = None;
             return;
         }
-        if m.from_bottom <= 1.0 {
+        let m = metrics(&self.list);
+        // The new row is measured in the frame that draws it: until then the end is not known.
+        let measured = self.rows.len().checked_sub(1).is_none_or(|last| self.list.item_height(last).is_some());
+        if (measured && m.from_bottom <= 1.0) || settle.began.elapsed() > std::time::Duration::from_millis(1500) {
             self.settle = None;
             self.list.scroll_to(ListOffset { item_ix: self.rows.len(), offset_in_item: px(0.0) });
             return;
         }
-        let dt = settle.last.elapsed().as_secs_f32().min(0.05);
+        if measured {
+            let dt = settle.last.elapsed().as_secs_f32().min(0.05);
+            let step = (m.from_bottom * (1.0 - (-dt / 0.06).exp())).max(0.5).min(m.from_bottom);
+            self.list.scroll_by(px(step));
+            settle.expected = self.list.logical_scroll_top();
+        }
         settle.last = std::time::Instant::now();
-        let step = (m.from_bottom * (1.0 - (-dt / 0.06).exp())).max(0.5).min(m.from_bottom);
-        self.list.scroll_by(px(step));
-        settle.expected_top = top + step;
         window.request_animation_frame();
     }
 
@@ -1108,7 +1113,8 @@ impl TimelineView {
         match hold {
             Some(Hold::Scroll(top)) => {
                 ListProbe(self.list.clone()).scroll_to_top(top);
-                self.settle = Some(Settle { expected_top: top, last: std::time::Instant::now() });
+                let now = std::time::Instant::now();
+                self.settle = Some(Settle { expected: self.list.logical_scroll_top(), last: now, began: now });
             }
             Some(Hold::Glide(new_rows, was)) => self.glide.borrow_mut().pending = Some((new_rows, was)),
             None => {}

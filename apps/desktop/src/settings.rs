@@ -767,6 +767,9 @@ impl SettingsView {
         if !self.open {
             return;
         }
+        if crate::motion::reduced() {
+            return self.close_now(cx);
+        }
         let me = cx.entity();
         crate::motion::leave_app(cx, "settings", move |cx| {
             me.update(cx, |this, cx| this.close_now(cx));
