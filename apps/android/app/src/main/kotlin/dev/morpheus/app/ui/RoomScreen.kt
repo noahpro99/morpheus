@@ -323,7 +323,12 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // line never covers a message (#941); scrolled up, the room it takes comes off the bottom without moving a row (#766).
             var typingHeight by remember { mutableFloatStateOf(0f) }
             val typingNow = typingLine != null
-            val typingRoomPx = if (!typingNow) 0f else if (typingHeight > 0f) typingHeight else with(roomDensity) { 28.dp.toPx() }
+            // #1029: the line comes and goes over short-4 (the slot grows or shrinks and the line fades), so the timeline above it glides by the line's height instead of jumping.
+            val typingAmount = remember { androidx.compose.animation.core.Animatable(if (typingNow) 1f else 0f) }
+            androidx.compose.runtime.LaunchedEffect(typingNow) { typingAmount.animateTo(if (typingNow) 1f else 0f, androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.Standard)) }
+            var lastTyping by remember { mutableStateOf("") }
+            typingLine?.let { lastTyping = it }
+            val typingRoomPx = (if (typingHeight > 0f) typingHeight else with(roomDensity) { 28.dp.toPx() }) * typingAmount.value
             val topAbove = (if (barsOpen && pillTop > 0f) pillTop - barRoomPx else pillTop).let { if (it > 0f) it - typingRoomPx else it }
             val gapPx = if (roomBottom > 0f && topAbove > 0f) roomBottom - topAbove else 0f
             val restPx = if (roomBottom > 0f && gapPx > 0f) gapPx else ComposerRest.of(room.id)
@@ -421,12 +426,13 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // size has no place on screen for the tests to read) and the padding above the field stays the 8 dp of #913.
             Box(Modifier.fillMaxWidth().testTag("typing-slot").layout { measurable, constraints ->
                 val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
-                layout(placeable.width, maxOf(placeable.height, 1)) { placeable.place(0, 0) }
-            }.onSizeChanged { if (typingNow) typingHeight = it.height.toFloat() }) {
-                val typing = typingLine
-                if (typing != null) {
+                val slotHeight = maxOf((placeable.height * typingAmount.value).let { kotlin.math.round(it).toInt() }, 1)
+                layout(placeable.width, slotHeight) { placeable.place(0, slotHeight - placeable.height) }
+            }) {
+                val typing = typingLine ?: lastTyping
+                if (typingNow || typingAmount.value > 0f) {
                     Surface(
-                        Modifier.fadeInOnce().padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                        Modifier.onSizeChanged { if (it.height > 0) typingHeight = it.height.toFloat() }.graphicsLayer { alpha = typingAmount.value }.padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
                         shape = androidx.compose.foundation.shape.CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
@@ -457,7 +463,7 @@ fun RoomScreen(app: AppModel, room: RoomItem, threadRoot: String? = null, onClos
             // Messages that did not go stay here, to send again or drop (the text is not lost with the composer).
             val unsent by model.failed.collectAsState()
             for (item in unsent) {
-                SurfaceRow(Modifier.fillMaxWidth().padding(start = Space.lg).testTag("send-failed"), color = MaterialTheme.colorScheme.surfaceContainerHigh, verticalAlignment = Alignment.CenterVertically, fill = false) {
+                SurfaceRow(Modifier.fadeInOnce().fillMaxWidth().padding(start = Space.lg).testTag("send-failed"), color = MaterialTheme.colorScheme.surfaceContainerHigh, verticalAlignment = Alignment.CenterVertically, fill = false) {
                     Column(Modifier.weight(1f)) {
                         Text(t("Not sent: %{text}", "text" to (item.text ?: t("a change"))), Modifier.testTag("send-failed-text"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(item.reason, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -683,7 +689,14 @@ private fun Timeline(
         }
     }
     // Newest first: the list is laid out from the bottom.
-    val items = remember(rows) { rows.asReversed() }
+    val newKeeper = remember { NewKeeper() }
+    val keeperTick = newKeeper.tick.intValue
+    val items = remember(rows, keeperTick) { newKeeper.merge(rows).asReversed() }
+    LaunchedEffect(items) { if (newKeeper.leaving) { kotlinx.coroutines.delay(260); newKeeper.drop() } }
+    // #1029: rows glide to their new places when the rows change at the newest end or in place; never for prepended history and never for the keyboard or a scroll.
+    val moveGate = remember { MoveGate() }
+    androidx.compose.runtime.SideEffect { moveGate.observe(items.lastOrNull()?.let { rowKey(it) }, items, state.firstVisibleItemIndex <= 1 && !state.isScrollInProgress) }
+    LaunchedEffect(items) { kotlinx.coroutines.delay(400); moveGate.disarm() }
     // The newest message of a list resting at the bottom may grow and push the timeline up; every other row stays as drawn (#904).
     val newestKey = (items.firstOrNull() as? TimelineRow.Message)?.message?.key
     // #1029: a message that arrives after the room was first drawn fades in (alpha only: no wrapper, nothing moves); what was there at the start or comes with older pages does not.
@@ -729,10 +742,16 @@ private fun Timeline(
         androidx.compose.runtime.snapshotFlow { state.isScrollInProgress }.collect { going -> if (going) sawGoing = true else if (sawGoing) userScrolling = false }
     }
     LaunchedEffect(state) {
+        var lastTotal = state.layoutInfo.totalItemsCount
         androidx.compose.runtime.snapshotFlow { listOf(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset, state.layoutInfo.viewportSize.height, state.layoutInfo.totalItemsCount, if (userScrolling) 1 else 0) }.collect { v ->
             val atBottom = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
             // While the keyboard's space is kept the list is away from the newest on purpose: it is not pulled back (#849).
-            if (atBottom) pinned = true else if (userScrolling || imeSpace.keeping) pinned = false else if (pinned) state.scrollToItem(0)
+            if (atBottom) pinned = true else if (userScrolling || imeSpace.keeping) pinned = false else if (pinned) {
+                // #1029: rows that came in at the newest end pull the list back to it by gliding, not in one frame; any other pull back snaps.
+                if (v[3] > lastTotal && state.firstVisibleItemIndex in 1..3) state.animateScrollToItem(0) else state.scrollToItem(0)
+            }
+            lastTotal = v[3]
+
         }
     }
     // What the last run kept (#313) is drawn first and the live rows replace it: the list anchors on the message that
@@ -824,6 +843,9 @@ private fun Timeline(
         contentPadding = listPadding,
     ) {
         items(items, key = { rowKey(it) }) { row ->
+            // #1029: a row moves to its new place (a message arrived, a pill or an edit changed a height) over short-4 instead of jumping, and a row that leaves
+            // (a deleted message, the NEW divider after a send) fades out; the NEW divider fades in. Prepended history never animates (the gate is shut for it).
+            Box(Modifier.animateItem(fadeInSpec = if (row is TimelineRow.New) androidx.compose.animation.core.tween(Motion.Short4) else null, placementSpec = moveGate, fadeOutSpec = androidx.compose.animation.core.tween(Motion.Short3))) {
             when (row) {
                 is TimelineRow.Message -> if (row.message.senderId in ignored && row.message.key !in revealed) {
                     Surface(onClick = { revealed = revealed + row.message.key }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("ignored-fold"), color = Color.Transparent) {
@@ -871,8 +893,12 @@ private fun Timeline(
                     }
                 }
                 // #918: the red line runs across the timeline with the NEW badge centred on it, as the date dividers' label is.
-                TimelineRow.New -> Row(
-                    Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm).testTag("new-divider"),
+                TimelineRow.New -> {
+                // #1029: the divider that leaves (a send, a read) stays 200 ms more, fading out, instead of dropping out of the list in one frame.
+                val gone = remember { androidx.compose.animation.core.Animatable(1f) }
+                LaunchedEffect(newKeeper.leaving) { if (newKeeper.leaving) gone.animateTo(0f, androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.StandardAccelerate)) }
+                Row(
+                    Modifier.graphicsLayer { alpha = gone.value }.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm).testTag("new-divider"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
                 ) {
@@ -888,6 +914,8 @@ private fun Timeline(
                     }
                     HorizontalDivider(Modifier.weight(1f).testTag("new-line"), color = MaterialTheme.colorScheme.error)
                 }
+                }
+            }
             }
         }
         // Older messages on their way (#501): skeleton rows above the oldest, so scrolling up never meets a blank edge. They are the last item of
@@ -1292,10 +1320,12 @@ private fun MessageRow(
         }
     }
     val threadChip: @Composable () -> Unit = {
+        // #1029: a thread chip that comes while the row is on screen fades in; one that was there when the row was drawn rests.
+        val threadResting = remember(message.key) { message.thread != null }
         message.thread?.let { chip ->
             Text(
                 chip.count + (chip.latest?.let { " $it" } ?: ""),
-                Modifier
+                Modifier.fadeInUnless(threadResting)
                     .padding(top = 8.dp)
                     .pointerInput(message.key) { detectTapGestures { message.eventId?.let(onThread) } }
                     .semantics { onClick("Open thread") { message.eventId?.let(onThread); true } }
@@ -1311,6 +1341,8 @@ private fun MessageRow(
         // again (#904).
         val tapped = message.eventId?.let { taps[it] }.orEmpty()
         val pills = reactionsWhileVisible(message.reactions, newest, tapped)
+        // #1029: a pill that was there when the row was drawn rests; one that comes while it is on screen fades in (its words and place are final from the first frame).
+        val restingPills = remember { pills.map { it.key }.toSet() }
         if (pills.isNotEmpty()) {
             reactionSheet?.let { first ->
                 PeopleSheet(
@@ -1329,6 +1361,7 @@ private fun MessageRow(
                         Surface(
                             onClick = { message.eventId?.let { model.react(it, reaction.key) } },
                             modifier = Modifier
+                                .fadeInUnless(reaction.key in restingPills)
                                 .longPress { reactionSheet = reaction.key }
                                 // One stop for TalkBack ("👍 1, you reacted", a button that adds or takes back the reaction, a long press for who reacted).
                                 .semantics(mergeDescendants = true) {
@@ -1557,13 +1590,21 @@ private fun GalleryTileView(item: GalleryItemBody, tile: GalleryTile, onOpen: (I
 
 @Composable
 private fun GalleryTilePicture(item: GalleryItemBody) {
-    val bitmap by produceState<ImageBitmap?>(null, item.media.key()) {
+    // #1029: a tile whose picture is in memory is drawn with it; one that arrives later crossfades from the placeholder (its BlurHash) over 200 ms.
+    val cached = remember(item.media.key()) { Images.memory(item.media.key(), 720, 720) != null }
+    val bitmap by produceState<ImageBitmap?>(Images.memory(item.media.key(), 720, 720), item.media.key()) {
+        if (value != null) return@produceState
         if (dev.morpheus.app.AppState.imageDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.imageDelayMs)
         value = Images.load(item.media, 720, 720)
     }
     val loaded = bitmap
     if (loaded != null) {
-        Image(loaded, item.name, Modifier.fillMaxSize().testTag("gallery-image"), contentScale = ContentScale.Crop)
+        val blur = remember(item.blurhash) { item.blurhash?.let { uniffi.morpheus_ffi.blurPlaceholderPng(it) }?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
+        val arrived = rememberArrival(cached)
+        Box(Modifier.fillMaxSize()) {
+            if (arrived.value < 1f && blur != null) Image(blur, null, Modifier.fillMaxSize().testTag("gallery-loading"), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+            Image(loaded, item.name, Modifier.fillMaxSize().graphicsLayer { alpha = arrived.value }.testTag("gallery-image"), contentScale = ContentScale.Crop)
+        }
     } else {
         // The tile's own reserved size is the placeholder (its BlurHash, stretched, when it has one): the picture fills it
         // and nothing on the screen moves.
@@ -1597,7 +1638,10 @@ private fun GalleryTileVideo(item: GalleryItemBody) {
 @Composable
 // A long press on the picture opens the message sheet like anywhere on the message (the picture takes its own taps).
 private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongPress: () -> Unit) {
-    val bitmap by produceState<ImageBitmap?>(null, body.media.key()) {
+    // #1029: a picture in memory is drawn with its row; one that arrives later crossfades from the placeholder (its BlurHash) over 200 ms.
+    val cached = remember(body.media.key()) { Images.memory(body.media.key(), 720, 720) != null }
+    val bitmap by produceState<ImageBitmap?>(Images.memory(body.media.key(), 720, 720), body.media.key()) {
+        if (value != null) return@produceState
         if (dev.morpheus.app.AppState.imageDelayMs > 0) kotlinx.coroutines.delay(dev.morpheus.app.AppState.imageDelayMs)
         value = Images.load(body.media, 720, 720)
     }
@@ -1617,8 +1661,12 @@ private fun PictureBody(body: ImageBody, onImage: (MediaHandle) -> Unit, onLongP
             .pointerInput(body.media.key()) { detectTapGestures(onLongPress = { onLongPress() }) { onImage(body.media) } }
             .semantics { onClick("Open picture") { onImage(body.media); true } }
             .testTag("msg-image")
+        val arrived = rememberArrival(cached)
         Box {
-            if (body.animated) AnimatedPicture(body.media, body.caption, frame) else Image(loaded, body.caption, frame, contentScale = ContentScale.Fit)
+            // The placeholder stays under the picture while it fades in, in the same box, so the swap is a crossfade and nothing moves.
+            if (arrived.value < 1f && blur != null) Image(blur, null, Modifier.padding(top = 4.dp).widthIn(max = 280.dp).aspectRatio(ratio.coerceIn(0.4f, 3f)).clip(shape).testTag("msg-image-loading"), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium)
+            val fade = Modifier.graphicsLayer { alpha = arrived.value }
+            if (body.animated) AnimatedPicture(body.media, body.caption, frame.then(fade)) else Image(loaded, body.caption, frame.then(fade), contentScale = ContentScale.Fit)
             if (isSpoiler) {
                 Surface(
                     onClick = { revealed = false },
@@ -2053,6 +2101,50 @@ private fun RoomPages(app: AppModel, room: RoomItem, panes: Boolean, isDm: Boole
 }
 
 /**
+ * The NEW divider that leaves the rows (a send, a read) is kept for a moment, marked `leaving`, so it fades out where it was (#1029); the rows it is merged into are
+ * the timeline's, in chronological order. It is a plain holder read while composing (the `tick` is the one state: it makes the list again when the divider is dropped).
+ */
+private class NewKeeper {
+    val tick = androidx.compose.runtime.mutableIntStateOf(0)
+    var leaving = false
+        private set
+    private var hadNew = false
+    private var at = -1
+    private var oldest: String? = null
+    fun merge(rows: List<TimelineRow>): List<TimelineRow> {
+        val real = rows.indexOfFirst { it is TimelineRow.New }
+        val oldestNow = rows.firstOrNull()?.let { rowKey(it) }
+        if (real >= 0) { leaving = false; hadNew = true; at = real; oldest = oldestNow; return rows }
+        if (!leaving && hadNew && oldestNow == oldest) leaving = true
+        hadNew = false
+        oldest = oldestNow
+        return if (leaving) rows.toMutableList().apply { add(at.coerceIn(0, size), TimelineRow.New) } else rows
+    }
+    fun drop() { if (leaving) { leaving = false; tick.intValue += 1 } }
+}
+
+/**
+ * The animation spec of the timeline rows' moves (#1029): a tween while armed, a snap otherwise. It is armed for a change of the rows that is not older history
+ * landing (the oldest row is the same) while the list rests at the newest end (never while it is scrolled away or moving), for the next 400 ms; the spec is chosen when a move starts, so the keyboard's room and a scroll (no change of rows) never glide.
+ */
+private class MoveGate : androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntOffset> {
+    @Volatile var armed = false
+    private var oldest: String? = null
+    private var seen: List<TimelineRow>? = null
+    private val glide = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(Motion.Short4, easing = Motion.Standard)
+    private val jump = androidx.compose.animation.core.snap<androidx.compose.ui.unit.IntOffset>()
+    fun observe(oldestNow: String?, rows: List<TimelineRow>, atNewestEnd: Boolean) {
+        if (seen === rows) return
+        armed = seen != null && oldestNow == oldest && atNewestEnd
+        oldest = oldestNow
+        seen = rows
+    }
+    fun disarm() { armed = false }
+    override fun <V : androidx.compose.animation.core.AnimationVector> vectorize(converter: androidx.compose.animation.core.TwoWayConverter<androidx.compose.ui.unit.IntOffset, V>) =
+        (if (armed) glide else jump).vectorize(converter)
+}
+
+/**
  * Where each room's floating composer last rested, in px: the room's bottom edge less the top of the composer's pill (#908). A
  * room composed again (a peek after a tap, a swipe back in) is drawn from its first frame with the timeline already resting
  * where it will: the rest is measured in that room's first layout, which is one frame after the frame it has to be right in.
@@ -2170,6 +2262,8 @@ private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier, i
     val faceScale = face.value / Size.avatarSm.value
     val countStyle = MaterialTheme.typography.labelSmall
     val shown = readers.take(MAX_FACES)
+    // #1029: a face that was there when the row was drawn rests; one that comes while it is on screen fades in.
+    val restingFaces = remember { readers.toSet() }
     // #869: one reader's face sits in the shield's column. The shield starts a row gap past the content and is 16 dp
     // wide, so the face (as wide as a state row) moves right by that gap, half the shield and half of itself.
     // With two or more faces (#893) the stack shifts the same way, so its rightmost face is where a single face is and the rest stack to its left.
@@ -2183,7 +2277,7 @@ private fun ReadReceipts(readers: List<String>, modifier: Modifier = Modifier, i
         ) {
             // The overlap and ring scale with the faces.
             shown.forEach { id ->
-                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp * faceScale, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
+                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.fadeInUnless(id in restingFaces).border(1.dp * faceScale, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
             }
             if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = MaterialTheme.colorScheme.onSurfaceVariant, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
         }
@@ -2204,6 +2298,8 @@ private fun ReadReceiptsBelow(readers: List<String>, modifier: Modifier = Modifi
     val faceScale = face.value / Size.avatarSm.value
     val countStyle = MaterialTheme.typography.labelSmall
     val shown = readers.take(MAX_FACES)
+    // #1029: a face that was there when the row was drawn rests; one that comes while it is on screen fades in.
+    val restingFaces = remember { readers.toSet() }
     Box(modifier) {
         Row(
             Modifier.clip(CircleShape).pointerInput(readers) { detectTapGestures { open = !open } }.semantics { contentDescription = seen; onClick("Show who has seen it") { open = !open; true } }.testTag("read-by"),
@@ -2211,7 +2307,7 @@ private fun ReadReceiptsBelow(readers: List<String>, modifier: Modifier = Modifi
             horizontalArrangement = Arrangement.spacedBy(-(Space.xs * faceScale)),
         ) {
             shown.forEach { id ->
-                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.border(1.dp * faceScale, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
+                Avatar(avatars[id], People.nameOf(id, names), face, Modifier.fadeInUnless(id in restingFaces).border(1.dp * faceScale, MaterialTheme.colorScheme.background, CircleShape).testTag("read-face-$id"), key = null)
             }
             if (readers.size > shown.size) Text("+${readers.size - shown.size}", Modifier.padding(start = Space.xs * faceScale), color = MaterialTheme.colorScheme.onSurfaceVariant, style = countStyle.copy(fontSize = countStyle.fontSize * faceScale))
         }

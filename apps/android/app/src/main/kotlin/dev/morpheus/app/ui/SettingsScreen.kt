@@ -94,7 +94,7 @@ private fun SettingsContent(app: AppModel, groupList: androidx.compose.foundatio
                 onNext = { remembered?.let { app.openSettingsPage(it, animate = false) } },
             ) { SettingsLayer(app, null, remembered, "settings-screen", groupList) }
             // The Settings search is the quick switcher limited to settings (#631): over the list, swiped away like it, Back closes it.
-            if (searching) SwipeBack(Modifier.fillMaxSize()) { QuickFind(app, settings = true) }
+            if (searching) SwipeBack(Modifier.fillMaxSize()) { PushedIn { QuickFind(app, settings = true) } }
         }
     } else {
         // Opened by a tap, the page slides in from the right on the swipes' own spec (#1018); brought by a swipe left, it is already in place under the finger.

@@ -1280,3 +1280,29 @@ fun Modifier.fadeInOnce(): Modifier {
     androidx.compose.runtime.LaunchedEffect(Unit) { alpha.animateTo(1f, androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.StandardDecelerate)) }
     return this.graphicsLayer { this.alpha = alpha.value }
 }
+
+/**
+ * How far something that arrives after its place was drawn has come in (#1029): 0 to 1 over the short-4 token, or 1 at once when it was
+ * already there (`immediate`: kept in memory, or on screen since the first frame). Read it in a graphics layer, so only the draw changes.
+ */
+@Composable
+fun rememberArrival(immediate: Boolean): Animatable<Float, androidx.compose.animation.core.AnimationVector1D> {
+    val at = remember { Animatable(if (immediate) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (at.value < 1f) at.animateTo(1f, androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.StandardDecelerate)) }
+    return at
+}
+
+/** Fades in once over short-4 when first composed unless `immediate` (alpha only: the layout is final from the first frame). */
+@Composable
+fun Modifier.fadeInUnless(immediate: Boolean): Modifier {
+    val arrived = rememberArrival(immediate)
+    return this.graphicsLayer { alpha = arrived.value }
+}
+
+/**
+ * How many pushed pages are being swiped or are sliding away right now (#1029): while any is, the lists under the pushed screen are brought back
+ * (faded in) before the page is gone, so it never reveals a screen that is not yet drawn, and a covered screen leaves the tree after a fade, not in one frame.
+ */
+object CoverGate {
+    val moving = androidx.compose.runtime.mutableIntStateOf(0)
+}

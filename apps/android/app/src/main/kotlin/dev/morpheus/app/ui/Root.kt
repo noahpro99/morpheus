@@ -193,6 +193,15 @@ private fun RootContent(model: AppModel) {
                             // A pushed screen (Settings and its pages, the inbox, new, reorder, security) is drawn over the lists; while it is,
                             // it owns Back — a room left open under it (the session restored one, say) must not take the press (#843).
                             val pushed = settingsOpen || reorderOpen || newOpen || inboxOpen || (securityOpen && shown != null)
+                            // #1029: the lists under a pushed page do not drop out of the tree in one frame: they stay while the page comes in, then fade under it (it covers them) and only then leave
+                            // the tree; a page being swiped or sliding away brings them back first (a short fade), so what is revealed is already drawn.
+                            val coverAlpha = remember { androidx.compose.animation.core.Animatable(1f) }
+                            val pageMoving = CoverGate.moving.intValue > 0
+                            androidx.compose.runtime.LaunchedEffect(pushed, pageMoving) {
+                                if (pushed && !pageMoving) { kotlinx.coroutines.delay(360); coverAlpha.animateTo(0f, androidx.compose.animation.core.tween(Motion.Short3)) }
+                                else coverAlpha.animateTo(1f, androidx.compose.animation.core.tween(Motion.Short2))
+                            }
+                            val listsLeft = pushed && coverAlpha.value <= 0.01f
                             if (listsDrawn) {
                                 // #863: the lists' own surface is the whole signed-in screen's backdrop, up to and under the transparent
                                 // status bar: a bar's row over the lists is the lists' colour, never the darker rail colour.
@@ -208,9 +217,8 @@ private fun RootContent(model: AppModel) {
                                                 // Enter left the sign-out row (or the account row) focused as the field closed, and the
                                                 // key opened that row's dialog over Settings, so Back met the dialog and the page stayed.
                                                 .onPreviewKeyEvent { event -> event.key.pressesARow }
-                                                .clearAndSetSemantics { }
                                             else Modifier,
-                                        ),
+                                        ).graphicsLayer { alpha = coverAlpha.value }.then(if (listsLeft) Modifier.clearAndSetSemantics { } else Modifier),
                                     ) {
                                         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides listsBringIntoView) {
                                             SignedInScreen(model, signedIn, restoring = restoring) { model.open(it) }
@@ -261,7 +269,7 @@ private fun RootContent(model: AppModel) {
                                 }
                             }
                             RoomPageHost(model)
-                            if (switcherOpen) SwipeBack(Modifier.fillMaxSize()) { QuickFind(model) }
+                            if (switcherOpen) SwipeBack(Modifier.fillMaxSize()) { PushedIn { QuickFind(model) } }
                         }
                     }
                     if (callShown && going != null) Box(Modifier.fillMaxSize()) {
@@ -310,7 +318,7 @@ private val Key.pressesARow: Boolean
 
 /** A pushed page (reorder, new, inbox, security) comes in: it fades and slides a little from the side over 220 ms instead of being there at once (#1029). Only drawn, never laid out: nothing under it moves. */
 @androidx.compose.runtime.Composable
-private fun PushedIn(content: @androidx.compose.runtime.Composable () -> Unit) {
+internal fun PushedIn(content: @androidx.compose.runtime.Composable () -> Unit) {
     val at = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) { at.animateTo(1f, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
     androidx.compose.foundation.layout.Box(
