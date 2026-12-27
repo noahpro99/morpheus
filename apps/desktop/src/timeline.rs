@@ -232,6 +232,8 @@ pub struct TimelineView {
     settle: Option<Settle>,
     /// A short view at the newest end whose content grew at it: drawn at the old place and eased up (see `glide`).
     glide: crate::glide::Shared,
+    /// When the first messages of the room were drawn: they fade in together then (#1029); rows arriving later rise on their own.
+    shown_at: Option<std::time::Instant>,
 }
 
 /// How a following view keeps still while a change at its newest end is drawn (#1029).
@@ -400,6 +402,7 @@ impl TimelineView {
             following: true,
             settle: None,
             glide: Default::default(),
+            shown_at: None,
         };
         // "5 min ago" and "Today" keep up with the clock: draw again now and then.
         cx.spawn(async move |this, cx| {
@@ -839,6 +842,19 @@ impl TimelineView {
                 .entries
                 .iter()
                 .any(|e| matches!(e, TimelineEntry::TimelineStart))
+    }
+
+    /// The opacity of the list while the first messages of the room come in (0 to 1 over the entrance time, once they are drawn).
+    fn first_fade(&mut self, window: &mut Window) -> f32 {
+        if crate::motion::reduced() || !self.rows.iter().any(|r| matches!(r, Row::Message { .. })) {
+            return 1.0;
+        }
+        let at = *self.shown_at.get_or_insert_with(std::time::Instant::now);
+        let t = (at.elapsed().as_secs_f32() / crate::motion::ENTER.as_secs_f32()).min(1.0);
+        if t < 1.0 {
+            window.request_animation_frame();
+        }
+        crate::motion::ease_out(t)
     }
 
     /// One frame of the glide to the newest end: a fraction of what is left, until it is a pixel. A reader's own scroll ends it.
@@ -2401,6 +2417,7 @@ impl Render for TimelineView {
         // borrows its state: read receipts compare it with their last line (#821).
         let body_width = f32::from(self.list.viewport_bounds().size.width)
             - (2.0 * theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP);
+        let first_fade = self.first_fade(window);
         let render_item = std::rc::Rc::new(cx.processor(move |this, ix, window, cx| this.render_row(ix, window, body_width, cx)));
         let (for_list, for_glide) = (render_item.clone(), render_item);
         let rows = list(self.list.clone(), move |ix, window, cx| for_list(ix, window, cx))
@@ -2411,7 +2428,8 @@ impl Render for TimelineView {
         .absolute()
         .inset_0()
         .pt(px(16.0))
-        .pb(px(8.0));
+        .pb(px(8.0))
+        .opacity(first_fade);
         let rows = crate::glide::Glide::new(rows, self.glide.clone(), move |ix, window, cx| for_glide(ix, window, cx));
         let scrollbar = self.scrollbar_el(window, cx);
         let dragging = self.bar.grab.is_some();
