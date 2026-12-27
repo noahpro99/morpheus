@@ -104,7 +104,7 @@ fun QuickFind(
             contentPadding = PaddingValues(top = with(androidx.compose.ui.platform.LocalDensity.current) { half.toDp() }),
         ) {
             if (hits.isEmpty() && query.isNotBlank()) item(key = "nothing") {
-                Text(t("Nothing matches"), Modifier.fillMaxWidth().padding(Space.lg).testTag("switcher-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                Text(t("Nothing matches"), Modifier.animateItem().fillMaxWidth().padding(Space.lg).testTag("switcher-empty"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
             itemsIndexed(hits, key = { _, it -> it.kind.name + it.id + it.label }) { index, hit ->
                 // Picking several (#858): each row is a Material 3 checkbox row, a tap adds it or takes it away.
@@ -119,7 +119,7 @@ fun QuickFind(
                         hit.label, "switcher-hit-${hit.label}",
                         // The best match, at the bottom, is the one the keyboard's action opens (#514).
                         selected = index == 0,
-                        modifier = Modifier.semantics { if (index == 0) stateDescription = t("Best match") },
+                        modifier = Modifier.animateItem().semantics { if (index == 0) stateDescription = t("Best match") },
                         supporting = hit.detail.takeIf { it.isNotEmpty() },
                         leading = { Leading(hit) },
                         trailing = if (hit.kind == SwitcherKind.DM || hit.kind == SwitcherKind.CHANNEL) ({ LockMark(hit.id, "locked-hit-${hit.label}") }) else null,

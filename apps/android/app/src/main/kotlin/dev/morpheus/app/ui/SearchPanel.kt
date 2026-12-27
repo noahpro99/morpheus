@@ -81,7 +81,7 @@ fun SearchPanel(model: RoomModel, onPick: (String) -> Unit) {
                     )
                     else -> BottomFirstList("search-results", resultsList, spacing = 0.dp) {
                         items(found, key = { it.eventId }) { hit ->
-                            SearchHit(hit, query, onPick)
+                            Box(Modifier.animateItem()) { SearchHit(hit, query, onPick) }
                         }
                     }
                 }

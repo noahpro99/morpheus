@@ -383,7 +383,7 @@ fn emote_para_el(para: &Para, key: &str, base: Base, links: &LinkHandler) -> Any
                 Some(image) => div()
                     .flex_none()
                     .mx(px(1.0))
-                    .child(img(crate::media::drawn(image)).size(px(size)))
+                    .child(img(crate::media::drawn(image)).size(px(size)).opacity(crate::motion::arrived(&format!("emote-pic-{url}"))))
                     .e2e("img", "emote")
                     .attr("alt", name.clone())
                     .attr("title", name)
@@ -790,7 +790,7 @@ fn reactions_el(
             let key_el = if reaction.key.starts_with("mxc://") {
                 match crate::custom_emoji::image(&reaction.key) {
                     Some(image) => div()
-                        .child(img(crate::media::drawn(image)).size(rem(1.3)))
+                        .child(img(crate::media::drawn(image)).size(rem(1.3)).opacity(crate::motion::arrived(&format!("reaction-pic-{}", reaction.key))))
                         .e2e("span", "reaction-key emote")
                         .attr("data-loaded", "true")
                         .into_any_element(),
@@ -994,17 +994,22 @@ fn attachment_card(
         );
     }
     let status = |text: String, error: bool, title: Option<String>| {
-        let mut tagged = div()
-            .flex_none()
-            .max_w(px(160.0))
-            .truncate()
-            .text_size(rem(0.8))
-            .text_color(rgb(if error {
-                theme::danger()
-            } else {
-                theme::text_muted()
-            }))
-            .child(text.clone())
+        // The status takes the Download button's place with a fade; an error's red eases in (#1029).
+        let mut tagged = crate::motion::fade_in(
+            div()
+                .flex_none()
+                .max_w(px(160.0))
+                .truncate()
+                .text_size(rem(0.8))
+                .text_color(crate::motion::eased_colour(
+                    &format!("download-status-{name}"),
+                    error,
+                    rgb(theme::text_muted()),
+                    rgb(theme::danger()),
+                ))
+                .child(text.clone()),
+            SharedString::from(format!("download-status-in-{name}")),
+        )
             .e2e(
                 "span",
                 if error {
@@ -1575,6 +1580,7 @@ fn video_el(
                 .size_full()
                 .rounded(px(theme::RADIUS))
                 .object_fit(ObjectFit::Fill)
+                .opacity(crate::motion::arrived(&format!("video-thumb-{body}")))
                 .e2e("img", "video-thumb")
                 .attr("alt", body)
                 .attr("title", body),
@@ -1643,14 +1649,19 @@ fn video_el(
 
 /// The body of a message, by what it is.
 fn msg_shield(shield: &Shield) -> impl IntoElement {
-    div()
-        .flex_none()
-        .text_color(rgb(if shield.red {
-            theme::danger()
-        } else {
-            theme::text_faint()
-        }))
-        .child(icon("shield", theme::SHIELD_SIZE))
+    // It fades in when it shows up and its colour eases from grey to red (#1029).
+    crate::motion::fade_in(
+        div()
+            .flex_none()
+            .text_color(crate::motion::eased_colour(
+                &format!("shield-{}", shield.reason),
+                shield.red,
+                rgb(theme::text_faint()),
+                rgb(theme::danger()),
+            ))
+            .child(icon("shield", theme::SHIELD_SIZE)),
+        gpui::SharedString::from(format!("shield-in-{}", shield.reason)),
+    )
         .e2e(
             "span",
             if shield.red {
@@ -2384,7 +2395,7 @@ pub fn message_el(
                 text.clone()
             };
             return div()
-                .id(ElementId::from(key))
+                .id(ElementId::from(key.clone()))
                 .w_full()
                 .py(px(4.0))
                 .px(px(16.0))
@@ -2409,11 +2420,12 @@ pub fn message_el(
                                 .items_center()
                                 .justify_center()
                                 .rounded_full()
-                                .bg(if is_ended {
-                                    rgba(theme::bg_hover())
-                                } else {
-                                    rgba(theme::alpha(theme::ok(), 0x26))
-                                })
+                                .bg(crate::motion::eased_colour(
+                                    &format!("call-icon-{key}"),
+                                    is_ended,
+                                    rgba(theme::alpha(theme::ok(), 0x26)),
+                                    rgba(theme::bg_hover()),
+                                ))
                                 .child(icon(look.glyph, 18.0).text_color(rgb(icon_tone)))
                                 .e2e("span", &format!("state-icon {class}"))
                                 .attr("data-color", format!("{icon_tone:06x}"))
@@ -2693,11 +2705,15 @@ pub fn message_el(
                         // A one-line message is 42 px of text (name line and text line): the
                         // picture is 40, so 1 px above it makes the gaps equal.
                         .mt(px(1.0))
-                        .child(if pics.avatar_waiting && pics.avatar.is_none() {
-                            crate::media::avatar_waiting(40.0, None).into_any_element()
-                        } else {
-                            avatar(pics.avatar.clone(), &m.sender_name, 40.0, None)
-                                .into_any_element()
+                        .child({
+                            // The picture fades in over the skeleton when it arrives (#1029).
+                            let loaded = !(pics.avatar_waiting && pics.avatar.is_none());
+                            let late = crate::motion::arrives_late(&format!("avatar-pic-{}", m.unique_id), loaded);
+                            if !loaded {
+                                crate::media::avatar_waiting(40.0, None).into_any_element()
+                            } else {
+                                div().opacity(late).child(avatar(pics.avatar.clone(), &m.sender_name, 40.0, None)).into_any_element()
+                            }
                         }),
                     format!("avatar-{}", m.unique_id),
                     &m.unique_id,
@@ -3062,11 +3078,15 @@ fn bubble_el(
                 sender_target(
                     div()
                         .mt(px(1.0))
-                        .child(if pics.avatar_waiting && pics.avatar.is_none() {
-                            crate::media::avatar_waiting(40.0, None).into_any_element()
-                        } else {
-                            avatar(pics.avatar.clone(), &m.sender_name, 40.0, None)
-                                .into_any_element()
+                        .child({
+                            // The picture fades in over the skeleton when it arrives (#1029).
+                            let loaded = !(pics.avatar_waiting && pics.avatar.is_none());
+                            let late = crate::motion::arrives_late(&format!("avatar-pic-{}", m.unique_id), loaded);
+                            if !loaded {
+                                crate::media::avatar_waiting(40.0, None).into_any_element()
+                            } else {
+                                div().opacity(late).child(avatar(pics.avatar.clone(), &m.sender_name, 40.0, None)).into_any_element()
+                            }
                         }),
                     format!("avatar-{}", m.unique_id),
                     &m.unique_id,

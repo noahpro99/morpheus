@@ -80,6 +80,7 @@ fn mark_colour(mark: Mark) -> u32 {
 /// Marks for someone in a call (muted, deafened, camera, LIVE), as elements
 /// tagged the way the Dioxus app's are.
 fn mark_elements(
+    scope: &str,
     media: morpheus_core::CallMedia,
     muted_by_me: bool,
     video: bool,
@@ -88,16 +89,25 @@ fn mark_elements(
     marks_for_viewer(media, video, muted_by_me)
         .into_iter()
         .map(|mark| match mark.glyph {
-            Some(glyph) => div()
+            Some(glyph) => crate::motion::fade_in(
+                div()
                 .flex_none()
                 .flex()
                 .items_center()
-                .child(icon(glyph, size).text_color(rgb(mark_colour(mark))))
+                    .child(icon(glyph, size).text_color(crate::motion::eased_colour(
+                        &format!("mark-tint-{scope}-{}", mark.class),
+                        mark.alert,
+                        rgb(theme::text_muted()),
+                        rgb(theme::danger()),
+                    ))),
+                gpui::SharedString::from(format!("mark-in-{scope}-{}", mark.class)),
+            )
                 .e2e("span", mark.class)
                 .attr("data-color", format!("#{:06x}", mark_colour(mark)))
                 .attr("title", mark.title)
                 .into_any_element(),
-            None => div()
+            None => crate::motion::fade_in(
+                div()
                 .flex_none()
                 .px(px(5.0))
                 .py(px(1.0))
@@ -106,7 +116,9 @@ fn mark_elements(
                 .text_color(rgb(theme::on_danger()))
                 .text_size(px(0.65 * theme::REM))
                 .font_weight(FontWeight::EXTRA_BOLD)
-                .child(t("LIVE"))
+                .child(t("LIVE")),
+                gpui::SharedString::from(format!("mark-in-{scope}-{}", mark.class)),
+            )
                 .e2e("span", mark.class)
                 .attr("title", mark.title)
                 .text(t("LIVE"))
@@ -165,22 +177,24 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
                 .py(px(3.0))
                 .rounded(px(theme::RADIUS_SM))
                 .text_size(px(0.85 * theme::REM))
-                .text_color(rgb(if speaks {
-                    theme::text()
-                } else {
-                    theme::text_muted()
-                }))
+                .text_color(crate::motion::eased_colour(
+                    &format!("speak-text-{}-{user}", room.id),
+                    speaks,
+                    rgb(theme::text_muted()),
+                    rgb(theme::text()),
+                ))
                 .when(connecting, |d| d.opacity(0.45))
                 .child(
                     div()
                         .flex_none()
                         .rounded_full()
                         .border_2()
-                        .border_color(if speaks {
-                            gpui::Hsla::from(rgb(theme::green()))
-                        } else {
-                            gpui::Hsla::from(gpui::transparent_black())
-                        })
+                        .border_color(gpui::Hsla::from(crate::motion::eased_colour(
+                            &format!("ring-{}-{user}", room.id),
+                            speaks,
+                            gpui::Rgba { r: 0.0, g: 0.0, b: 0.0, a: 0.0 },
+                            rgb(theme::green()),
+                        )))
                         .child(avatar(picture_of(shell, &user, 20), &name, 20.0, None))
                         .e2e("div", "call-avatar-ring"),
                 )
@@ -193,7 +207,7 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
                         .e2e("span", "call-participant-name")
                         .text(name.clone()),
                 );
-            for mark in mark_elements(flags, shell.calls.muted_for_me.contains(&user), true, 14.0) {
+            for mark in mark_elements(&format!("{}-{user}", room.id), flags, shell.calls.muted_for_me.contains(&user), true, 14.0) {
                 row = row.child(mark);
             }
             // Beside the row: the card opens to the right of the sidebar.
@@ -204,6 +218,8 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
             let (opened, menu_user, menu_room) = (user.clone(), user.clone(), room.id.clone());
             let (dbl_user, dbl_room) = (user.clone(), room.id.clone());
             let (seen_name, menu_name) = (name.clone(), name.clone());
+            let row_key = format!("call-row-in-{}-{user}", room.id);
+            crate::motion::fade_in(
             row.id(gpui::SharedString::from(format!(
                 "call-participant-{}-{user}",
                 room.id
@@ -255,6 +271,7 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
                     )
                 }),
             )
+            , gpui::SharedString::from(row_key))
             .e2e("div", &classes)
             .attr("data-user", user.to_string())
         })
@@ -425,7 +442,8 @@ fn stage_controls(shell: &Shell, cx: &mut Context<Shell>, call: &CallState) -> A
             None,
         );
         row = row.child(
-            div()
+            crate::motion::fade_in(
+                div()
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, _, _, cx| this.ptt_action(Action::Press, cx)),
@@ -439,6 +457,8 @@ fn stage_controls(shell: &Shell, cx: &mut Context<Shell>, call: &CallState) -> A
                     cx.listener(|this, _, _, cx| this.ptt_action(Action::Release, cx)),
                 )
                 .child(button),
+                "stage-ptt-in",
+            ),
         );
     }
     if morpheus_call::can_send_video() {
@@ -581,10 +601,13 @@ fn ghost_button(
         .when(pending, |d| d.opacity(0.7))
         .child(icon(glyph, 18.0).text_color(if hang {
             rgb(theme::on_danger())
-        } else if active {
-            rgb(theme::green())
         } else {
-            rgb(theme::text_muted())
+            crate::motion::eased_colour(
+                &format!("ghost-tint-{id}"),
+                active,
+                rgb(theme::text_muted()),
+                rgb(theme::green()),
+            )
         }))
         .on_click(on_click);
     if let Some(on_right) = on_right {
@@ -672,7 +695,7 @@ pub fn join_error(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement> 
             None,
         ));
     Some(
-        panel
+        crate::motion::fade_in(panel, "call-join-error-in")
             .e2e("div", "call-join-error")
             .attr("data-room", failed.room_id.to_string())
             .into_any_element(),
@@ -688,8 +711,9 @@ pub fn voice_panel(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement>
     // it underlines both lines together (#373) and a click goes back to the call's page. The
     // panel's buttons are beside it, not in it.
     let over = shell.bar_hover == Some("voice-link");
-    let line = |colour: u32| {
-        over.then(|| {
+    let line = |colour: u32, which: &str| {
+        // Always there, faded in and out with the pointer (#1029), so the bar does not pop.
+        Some(
             div()
                 .absolute()
                 .left_0()
@@ -697,7 +721,8 @@ pub fn voice_panel(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement>
                 .bottom(px(0.0))
                 .h(px(1.0))
                 .bg(rgb(colour))
-        })
+                .opacity(crate::motion::eased(&format!("voice-underline-{which}"), if over { 1.0 } else { 0.0 })),
+        )
     };
     let state_colour = if call.connected {
         theme::green()
@@ -742,7 +767,7 @@ pub fn voice_panel(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement>
                         } else {
                             ts("Connecting…")
                         })
-                        .children(line(state_colour))
+                        .children(line(state_colour, "state"))
                         .e2e(
                             "span",
                             if call.connected {
@@ -767,7 +792,7 @@ pub fn voice_panel(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement>
                 .text_color(rgb(name_colour))
                 .truncate()
                 .child(call.room_name.clone())
-                .children(line(name_colour))
+                .children(line(name_colour, "room"))
                 .e2e("span", "voice-room")
                 .attr("data-underlined", over.to_string())
                 .text(call.room_name.clone()),
@@ -838,7 +863,7 @@ pub fn voice_panel(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElement>
         None,
     ));
     Some(
-        panel
+        crate::motion::fade_in(panel, "voice-panel-in")
             .e2e("div", "voice-panel")
             .attr("data-heard", heard)
             // This device's own screen's sound, as it goes out.
@@ -949,7 +974,7 @@ fn zoom_control(shell: &Shell, key: &str, zoom: f32) -> AnyElement {
     } else {
         ts("Zoom").to_owned()
     };
-    div()
+    let button = div()
         .id("screen-zoom-button")
         .absolute()
         .right(px(8.0))
@@ -966,7 +991,10 @@ fn zoom_control(shell: &Shell, key: &str, zoom: f32) -> AnyElement {
         .text_color(rgb(theme::OVERLAY_TEXT))
         .cursor_pointer()
         .when(!zoomed, |d| {
-            d.child(icon("search", 13.0).text_color(rgb(theme::OVERLAY_TEXT)))
+            d.child(crate::motion::fade_in(
+                icon("search", 13.0).text_color(rgb(theme::OVERLAY_TEXT)),
+                "zoom-icon-in",
+            ))
         })
         .child(label.clone())
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -982,6 +1010,8 @@ fn zoom_control(shell: &Shell, key: &str, zoom: f32) -> AnyElement {
                 });
             }
         })
+;
+    crate::motion::fade_in(button, gpui::SharedString::from(format!("zoom-control-in-{key}")))
         .e2e(
             "button",
             if zoomed {
@@ -1004,7 +1034,7 @@ fn zoom_control(shell: &Shell, key: &str, zoom: f32) -> AnyElement {
 
 /// The name label at a card's bottom left: the person's one mic-state icon (when
 /// muted or deafened) before the name, then the name, which is what truncates (#387).
-fn name_label(text: String, screen: bool, mic: Option<Mark>, corner: bool) -> AnyElement {
+fn name_label(key: &str, text: String, screen: bool, mic: Option<Mark>, corner: bool) -> AnyElement {
     // The bubble is dark whatever is behind it: the icon takes the colour that
     // reads on its fill.
     // Grey for a mute of their own, red for deafened or muted by you (#763): each in the tone that
@@ -1031,12 +1061,15 @@ fn name_label(text: String, screen: bool, mic: Option<Mark>, corner: bool) -> An
         // The mic state first, the size of the text beside it; it never shrinks.
         .when_some(mic, |d, mark| {
             d.child(
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .child(icon(mark.glyph.unwrap_or("mic-off"), 13.0).text_color(rgb(mic_tone(mark))))
-                    .e2e("span", mark.class)
+                crate::motion::fade_in(
+                    div()
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .child(icon(mark.glyph.unwrap_or("mic-off"), 13.0).text_color(rgb(mic_tone(mark)))),
+                    "name-mic-in",
+                )
+                .e2e("span", mark.class)
                     .attr("data-color", format!("#{:06x}", mic_tone(mark)))
                     .attr("title", mark.title),
             )
@@ -1052,7 +1085,7 @@ fn name_label(text: String, screen: bool, mic: Option<Mark>, corner: bool) -> An
         .absolute()
         .left(px(8.0))
         // Room kept at the right for the camera mark, which stays there.
-        .right(px(if corner { 8.0 + 26.0 + 4.0 } else { 8.0 }))
+        .right(px(8.0 + 30.0 * crate::motion::eased(&format!("label-corner-{key}"), if corner { 1.0 } else { 0.0 })))
         .bottom(px(8.0))
         .flex()
         .child(bubble)
@@ -1066,7 +1099,7 @@ fn mic_mark(media: morpheus_core::CallMedia, muted_by_me: bool) -> Option<Mark> 
         .find(|m| m.class.starts_with("voice-state"))
 }
 
-fn card_marks(media: morpheus_core::CallMedia, with_video: bool) -> Option<AnyElement> {
+fn card_marks(scope: &str, media: morpheus_core::CallMedia, with_video: bool) -> Option<AnyElement> {
     // No LIVE badge on a card (the channel list keeps its own): only icons.
     let items: Vec<_> = marks(media, with_video)
         .into_iter()
@@ -1077,14 +1110,17 @@ fn card_marks(media: morpheus_core::CallMedia, with_video: bool) -> Option<AnyEl
     }
     let discs = items.into_iter().map(|mark| {
         let glyph = mark.glyph.unwrap_or("video");
-        div()
+        crate::motion::fade_in(
+            div()
             .size(px(26.0))
             .flex()
             .items_center()
             .justify_center()
             .rounded_full()
             .bg(black(0.6))
-            .child(icon(glyph, 14.0).text_color(rgb(theme::on(theme::OVER_VIDEO))))
+            .child(icon(glyph, 14.0).text_color(rgb(theme::on(theme::OVER_VIDEO)))),
+            gpui::SharedString::from(format!("card-mark-in-{scope}-{}", mark.class)),
+        )
             .e2e("span", mark.class)
             .attr("title", mark.title)
     });
@@ -1151,11 +1187,12 @@ fn person_card(
     .rounded(px(theme::RADIUS_LG))
     .bg(rgb(card_bg))
     .border_2()
-    .border_color(if speaking {
-        gpui::Hsla::from(rgb(theme::green()))
-    } else {
-        gpui::Hsla::from(gpui::transparent_black())
-    })
+    .border_color(gpui::Hsla::from(crate::motion::eased_colour(
+        &format!("card-ring-{key}"),
+        speaking,
+        gpui::Rgba { r: 0.0, g: 0.0, b: 0.0, a: 0.0 },
+        rgb(theme::green()),
+    )))
     .cursor_pointer()
     .on_click(cx.listener(move |this, _, _, cx| this.toggle_focus(&click_key, cx)))
     .child(slot.probe())
@@ -1182,8 +1219,8 @@ fn person_card(
         size,
         None,
     ))
-    .child(name_label(name, false, mic_mark(flags, shell.calls.muted_for_me.contains(user)), flags.camera));
-    if let Some(marks) = card_marks(flags, true) {
+    .child(name_label(&key, name, false, mic_mark(flags, shell.calls.muted_for_me.contains(user)), flags.camera));
+    if let Some(marks) = card_marks(&key, flags, true) {
         tile = tile.child(marks);
     }
     tile.e2e("div", &classes)
@@ -1344,15 +1381,17 @@ fn video_card(
         // video itself is not sent until it is watched).
         if let Some((image, bytes, mean)) = shell.calls.share_thumbs.get(&feed.user) {
             tile = tile.child(
-                card_cover()
-                    .child(
+                crate::motion::fade_in(
+                    card_cover().child(
                         gpui::img(image.clone())
                             .size_full()
                             .object_fit(gpui::ObjectFit::Cover)
                             .rounded(px(theme::RADIUS_LG))
                             .opacity(0.45),
-                    )
-                    .e2e("div", "share-thumb")
+                    ),
+                    gpui::SharedString::from(format!("share-thumb-in-{key}")),
+                )
+                .e2e("div", "share-thumb")
                     .attr("data-bytes", bytes.to_string())
                     .attr("data-mean", format!("{},{},{}", mean.0, mean.1, mean.2)),
             );
@@ -1361,6 +1400,7 @@ fn video_card(
     }
     if own && feed.screen && in_background() {
         tile = tile.child(
+            crate::motion::fade_in(
             card_cover()
                 .bg(black(0.55))
                 .flex()
@@ -1369,7 +1409,9 @@ fn video_card(
                 .px(px(16.0))
                 .text_color(rgb(theme::OVERLAY_TEXT))
                 .text_align(gpui::TextAlign::Center)
-                .child(t("Preview paused while Morpheus is in the background"))
+                .child(t("Preview paused while Morpheus is in the background")),
+                gpui::SharedString::from(format!("preview-paused-in-{key}")),
+            )
                 .e2e("div", "preview-paused")
                 .text(t("Preview paused while Morpheus is in the background")),
         );
@@ -1384,6 +1426,7 @@ fn video_card(
             crate::view_model::i18n::tf("%{n} watching", &[("n", &n.to_string())])
         };
         tile = tile.child(
+            crate::motion::fade_in(
             div()
                 .absolute()
                 .top(px(8.0))
@@ -1394,13 +1437,16 @@ fn video_card(
                 .bg(black(0.55))
                 .text_color(rgb(theme::OVERLAY_TEXT))
                 .text_size(px(0.8 * theme::REM))
-                .child(text.clone())
+                .child(text.clone()),
+                gpui::SharedString::from(format!("watchers-in-{key}")),
+            )
                 .e2e("span", "watchers")
                 .attr("data-count", n.to_string())
                 .text(text),
         );
     }
     tile = tile.child(name_label(
+        &feed.user.to_string(),
         label,
         feed.screen,
         if feed.screen { None } else { mic_mark(flags, shell.calls.muted_for_me.contains(&feed.user)) },
@@ -1415,6 +1461,7 @@ fn video_card(
     if stream_muted {
         // A small muted speaker while the stream is muted for you.
         tile = tile.child(
+            crate::motion::fade_in(
             div()
                 .absolute()
                 .top(px(8.0))
@@ -1422,14 +1469,17 @@ fn video_card(
                 .p(px(5.0))
                 .rounded_full()
                 .bg(black(0.6))
-                .child(icon("volume-x", 14.0).text_color(rgb(theme::OVERLAY_TEXT)))
+                .child(icon("volume-x", 14.0).text_color(rgb(theme::OVERLAY_TEXT))),
+                gpui::SharedString::from(format!("stream-muted-in-{key}")),
+            )
                 .e2e("div", "stream-muted")
                 .attr("title", "Stream muted"),
         );
     }
     let sound = heard.clone().flatten();
-    if speaking {
-        // Over the picture, following the card's corners.
+    // Over the picture, following the card's corners; it fades with the voice.
+    let ring = crate::motion::eased(&format!("video-ring-{key}"), if speaking { 1.0 } else { 0.0 });
+    if ring > 0.001 {
         tile = tile.child(
             div()
                 .absolute()
@@ -1438,11 +1488,11 @@ fn video_card(
                 .size_full()
                 .rounded(px(theme::RADIUS_LG))
                 .border_2()
-                .border_color(gpui::Hsla::from(rgb(theme::green()))),
+                .border_color(gpui::Hsla::from(rgb(theme::green())).opacity(ring)),
         );
     }
     if !feed.screen
-        && let Some(marks) = card_marks(flags, false)
+        && let Some(marks) = card_marks(&format!("{}", feed.user), flags, false)
     {
         tile = tile.child(marks);
     }
@@ -1556,15 +1606,20 @@ fn watch_overlay(shell: &Shell, cx: &mut Context<Shell>, user: &OwnedUserId) -> 
         .as_ref()
         .is_some_and(|c| c.watching.contains(user));
     let inner = if asked {
-        div()
+        crate::motion::fade_in(
+            div()
             .text_color(rgb(theme::OVERLAY_TEXT))
-            .child(t("Starting the stream..."))
+            .child(t("Starting the stream...")),
+            gpui::SharedString::from(format!("watch-starting-in-{user}")),
+        )
             .e2e("span", "watch-starting")
             .text(t("Starting the stream..."))
             .into_any_element()
     } else {
         let user = user.clone();
-        div()
+        let in_key = gpui::SharedString::from(format!("watch-button-in-{user}"));
+        crate::motion::fade_in(
+            div()
             .id(gpui::SharedString::from(format!("watch-{user}")))
             .px(px(16.0))
             .py(px(8.0))
@@ -1577,19 +1632,24 @@ fn watch_overlay(shell: &Shell, cx: &mut Context<Shell>, user: &OwnedUserId) -> 
             .on_click(cx.listener(move |this, _, _, cx| {
                 cx.stop_propagation();
                 this.watch_share(&user, true, cx);
-            }))
+            })),
+            in_key,
+        )
             .e2e("button", "watch-button")
             .text(t("Watch"))
             .into_any_element()
     };
-    card_cover()
+    crate::motion::fade_in(
+        card_cover()
         .flex()
         .flex_col()
         .gap(px(8.0))
         .items_center()
         .justify_center()
         .child(icon("screen-share", 40.0).text_color(rgb(theme::OVERLAY_TEXT)))
-        .child(inner)
+        .child(inner),
+        gpui::SharedString::from(format!("watch-overlay-in-{user}")),
+    )
         .e2e("div", "watch-overlay")
         .into_any_element()
 }
@@ -1681,7 +1741,8 @@ fn cards(
     invite: Option<(&OwnedRoomId, bool)>,
 ) -> (Vec<AnyElement>, bool) {
     let focused = focused_card(&shell.calls.focus, &all);
-    let mut draw = |card: &Card, fit: Fit, cx: &mut Context<Shell>| match card {
+    let mut draw = |card: &Card, fit: Fit, cx: &mut Context<Shell>| {
+        let drawn = match card {
         Card::Video(feed) => {
             // A camera is the account's, drawn on its first session's card (#737, #764).
             let speaks = card_speaks(call, &feed.user, &session_key(&feed.user, 0));
@@ -1690,11 +1751,14 @@ fn cards(
         Card::Person { user, key } => {
             person_card(shell, cx, room, user, key, card_speaks(call, user, key), fit)
         }
+        };
+        // A card that is new fades in; the others glide when the layout reflows (#1029).
+        crate::shift::Shifted::new(format!("call-card-{}", card.key()), drawn).into_any_element()
     };
     let Some(focused) = focused else {
         let mut out: Vec<AnyElement> = all.iter().map(|c| draw(c, Fit::Grid(card_w), cx)).collect();
         if let Some((room, direct)) = invite {
-            out.push(invite_card(cx, room, direct, Fit::Grid(card_w)));
+            out.push(crate::shift::Shifted::new("call-card-invite", invite_card(cx, room, direct, Fit::Grid(card_w))).into_any_element());
         }
         return (out, false);
     };
@@ -1797,7 +1861,7 @@ fn cards(
                                 .items_center()
                                 .justify_center()
                                 .child(icon("screen-share", 28.0).text_color(rgb(theme::on(bg))))
-                                .child(name_label(name, true, None, false))
+                                .child(name_label(&feed.user.to_string(), name, true, None, false))
                                 .e2e("div", "call-tile share-placeholder")
                                 .attr("data-bg", format!("{bg:06x}"))
                                 .attr("data-user", feed.user.to_string())
@@ -1809,7 +1873,7 @@ fn cards(
                         let is_share = matches!(c, Card::Video(feed) if feed.screen);
                         // Greyed, with a focus icon; a click on it goes through to the card
                         // (which unfocuses).
-                        div()
+                        let greyed = div()
                             .relative()
                             .flex_none()
                             .child(card)
@@ -1837,14 +1901,15 @@ fn cards(
                                     .e2e("div", "strip-focused-mark"),
                             )
                             .e2e("div", "strip-focused")
-                            .into_any_element()
+;
+                        crate::shift::Shifted::new(format!("call-strip-{focused}"), greyed).into_any_element()
                     } else {
                         draw(c, Fit::Strip(strip_h), cx)
                     }
                 }))
-                .children(
-                    invite.map(|(room, direct)| invite_card(cx, room, direct, Fit::Strip(strip_h))),
-                )
+                .children(invite.map(|(room, direct)| {
+                    crate::shift::Shifted::new("call-card-invite", invite_card(cx, room, direct, Fit::Strip(strip_h)))
+                }))
                 .e2e("div", "call-strip")
                 .into_any_element(),
         );
@@ -1857,6 +1922,7 @@ fn cards(
             ("chevron-down", ts("Hide members"))
         };
         col.push(
+            crate::shift::Shifted::new("call-strip-toggle", 
             div()
                 .id("call-strip-toggle")
                 .occlude()
@@ -1888,6 +1954,7 @@ fn cards(
                     },
                 )
                 .attr("title", title)
+                )
                 .into_any_element(),
         );
     }
@@ -1975,10 +2042,12 @@ fn stage_body(
         measured,
         invite,
     );
+    crate::shift::still(shell.calls.stage_drag.is_some());
     let view = cx.entity();
     let measure = shell.calls.stage_measure.clone();
     let probe = canvas(
         move |bounds, _, cx| {
+            crate::shift::set_anchor(f32::from(bounds.origin.x), f32::from(bounds.origin.y));
             let now = (f32::from(bounds.size.width), f32::from(bounds.size.height));
             let before = measure.get();
             if (now.0 - before.0).abs() > 0.5 || (now.1 - before.1).abs() > 0.5 {
@@ -2121,15 +2190,35 @@ pub fn call_stage(
         })
         .e2e("div", "call-stage-resize")
         .attr("title", "Drag to resize");
+    // A call that starts opens its stage by growing from nothing, pushing the chat down by easing rather than at once; the
+    // epoch is new whenever the stage was not drawn a moment ago.
+    let open_t = crate::motion::eased_from(&format!("call-stage-open-{}", stage_epoch()), 0.0, 1.0);
+    let full = start + 3.0;
     Some(
         div()
             .flex_none()
             .flex()
             .flex_col()
+            .when(open_t < 1.0, |d| d.h(px(full * open_t)).overflow_hidden())
             .child(stage)
             .child(handle)
             .into_any_element(),
     )
+}
+
+thread_local! {
+    static STAGE_SEEN: std::cell::Cell<(u32, Option<std::time::Instant>)> = const { std::cell::Cell::new((0, None)) };
+}
+
+/// Which showing of the call stage this is: a new number when it was not drawn for a moment (a call began).
+fn stage_epoch() -> u32 {
+    STAGE_SEEN.with(|s| {
+        let (n, last) = s.get();
+        let now = std::time::Instant::now();
+        let n = if last.is_none_or(|l| now.duration_since(l) > Duration::from_millis(400)) { n + 1 } else { n };
+        s.set((n, Some(now)));
+        n
+    })
 }
 
 /// A server's voice channel opened: all call, as Discord has it (the cards
@@ -2223,7 +2312,7 @@ pub fn voice_channel(
 ) -> AnyElement {
     let open = shell.calls.voice_chat;
     let unread = room.unread_messages > 0 || room.highlight_count > 0 || room.marked_unread;
-    let toggle = div()
+    let toggle_box = div()
         .id("voice-chat-toggle")
         .relative()
         .size(px(32.0))
@@ -2236,6 +2325,7 @@ pub fn voice_channel(
         .child(icon("message-circle", 18.0).text_color(rgb(theme::text())))
         .when(unread && !open, |d| {
             d.child(
+                crate::motion::fade_in(
                 div()
                     .absolute()
                     .top(px(-3.0))
@@ -2244,7 +2334,9 @@ pub fn voice_channel(
                     .rounded_full()
                     .bg(rgb(theme::danger()))
                     .border_2()
-                    .border_color(rgb(theme::bg_rail()))
+                    .border_color(rgb(theme::bg_rail())),
+                    "unread-dot-in",
+                )
                     .e2e("span", "unread-dot"),
             )
         })
@@ -2257,6 +2349,8 @@ pub fn voice_channel(
             }
             cx.notify();
         }))
+;
+    let toggle = crate::motion::fade_in(toggle_box, "voice-chat-toggle-in")
         .e2e(
             "button",
             if open {
@@ -2275,6 +2369,8 @@ pub fn voice_channel(
         )
         .attr("data-icon", "message-circle");
     let in_call = shell.calls.state.as_ref().is_some_and(|c| c.room_id == room.id);
+    // The chat beside the call opens by widening, and closes by narrowing (it is kept drawn for the way out below).
+    let open_t = crate::motion::eased(&format!("voice-chat-open-{}", room.id), if open { 1.0 } else { 0.0 });
     // No fill of its own anywhere in the call view: the chat container it sits in
     // draws the room's (fill_room); another here would stack into a denser one
     // when see-through.
@@ -2295,7 +2391,7 @@ pub fn voice_channel(
                 .items_center()
                 .justify_end()
                 .gap(px(12.0))
-                .when(!in_call, |d| d.bg(theme::fill_rail()))
+                .bg(crate::motion::eased_fill(&format!("voice-bg-{}-strip", room.id), !in_call, theme::fill_rail()))
                 // Open, the chat's own X closes it: no button here.
                 .children((!open).then_some(toggle)),
         )
@@ -2306,6 +2402,12 @@ pub fn voice_channel(
                 .min_h_0()
                 .flex()
                 .flex_col()
+                // The join page and the stage swap with a fade, as the call starts or ends.
+                .opacity({
+                    let call = crate::motion::arrives_late(&format!("voice-page-call-{}", room.id), in_call);
+                    let join = crate::motion::arrives_late(&format!("voice-page-join-{}", room.id), !in_call);
+                    if in_call { call } else { join }
+                })
                 .child(voice_page(shell, cx, room, window)),
         );
     let mut row = div()
@@ -2314,7 +2416,7 @@ pub fn voice_channel(
         .min_h_0()
         .flex()
         .relative()
-        .when(!in_call, |d| d.bg(theme::fill_rail()))
+        .bg(crate::motion::eased_fill(&format!("voice-bg-{}-row", room.id), !in_call, theme::fill_rail()))
         .child(call);
     if open && let Some(chat) = chat {
         // A card floating beside the call: 40% of the page unless dragged wider or narrower
@@ -2359,7 +2461,8 @@ pub fn voice_channel(
             div()
                 .flex_none()
                 .relative()
-                .w(px(width))
+                .w(px(width * open_t))
+                .when(open_t < 1.0, |d| d.overflow_hidden())
                 .flex()
                 .py(px(8.0))
                 .pr(px(8.0))
@@ -2441,7 +2544,9 @@ pub fn incoming_calls(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyEleme
             None => (call.caller.localpart().to_owned(), None),
         };
         let (accept, decline) = (call.clone(), call.clone());
-        div()
+        let ring_key = format!("incoming-in-{}", call.notification);
+        crate::motion::rise_in(
+            div()
             .flex()
             .items_center()
             .gap(px(12.0))
@@ -2452,7 +2557,8 @@ pub fn incoming_calls(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyEleme
             .text_color(rgb(theme::text()))
             .shadow_lg()
             .child(if locked {
-                div()
+                crate::motion::fade_in(
+                    div()
                     .size(px(48.0))
                     .flex()
                     .items_center()
@@ -2460,9 +2566,16 @@ pub fn incoming_calls(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyEleme
                     .rounded_full()
                     .bg(rgba(theme::bg_selected()))
                     .child(icon("lock", 24.0).text_color(rgb(theme::text_muted())))
-                    .into_any_element()
+                    ,
+                    gpui::SharedString::from(format!("incoming-lock-{}", call.notification)),
+                )
+                .into_any_element()
             } else {
-                avatar(picture, &name, 48.0, None).into_any_element()
+                crate::motion::fade_in(
+                    div().child(avatar(picture, &name, 48.0, None)),
+                    gpui::SharedString::from(format!("incoming-avatar-{}", call.notification)),
+                )
+                .into_any_element()
             })
             .child(
                 div()
@@ -2523,6 +2636,7 @@ pub fn incoming_calls(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyEleme
                     .e2e("button", "accept-call")
                     .attr("title", "Accept"),
             )
+            , gpui::SharedString::from(ring_key))
             .e2e("div", "incoming-call")
             .attr("data-room", call.room_id.to_string())
     });
@@ -2562,6 +2676,13 @@ pub fn header_call_button(
     } else {
         crate::chat::bar_colour(shell, "call-button", theme::text_muted())
     };
+    // The glyph is the target's; its colour and the highlight behind it ease as the call starts or ends (#1029).
+    let tint = crate::motion::eased_colour(
+        "call-button-tint",
+        in_this,
+        rgb(crate::chat::bar_colour(shell, "call-button", theme::text_muted())),
+        rgb(theme::green()),
+    );
     div()
         .id("call-button")
         .px(px(8.0))
@@ -2570,9 +2691,9 @@ pub fn header_call_button(
         .items_center()
         .rounded(px(theme::RADIUS_SM))
         .cursor_pointer()
-        .when(in_this, |d| d.bg(rgba(theme::bg_selected())))
+        .bg(crate::motion::eased_fill("call-button-bg", in_this, rgba(theme::bg_selected())))
         .on_hover(crate::chat::bar_hover(cx, "call-button"))
-        .child(icon(if in_this { "phone-off" } else { "phone" }, 16.0).text_color(rgb(colour)))
+        .child(icon(if in_this { "phone-off" } else { "phone" }, 16.0).text_color(tint))
         .on_click(cx.listener(move |this, _, _, cx| {
             if this.calls.in_call(&id) {
                 this.hang_up(cx);
@@ -2913,7 +3034,9 @@ impl gpui::Render for VideoFrame {
         let base = div().absolute().inset_0();
         match self.pictures.to_paint() {
             Some((image, painted)) => {
-                base.child(
+                // The first picture fades in over the skeleton (#1029).
+                base.opacity(crate::motion::arrived(&format!("video-frame-{}", self.key)))
+                    .child(
                     gpui::canvas(
                         |_, _, _| (),
                         move |bounds, (), window, _| {
@@ -3265,14 +3388,15 @@ fn signal_icon() -> AnyElement {
                 .w(px(3.0))
                 .h(px(4.0 + 3.5 * i as f32))
                 .rounded(px(1.0))
-                .bg(if on {
-                    rgb(lit)
-                } else {
-                    rgba(theme::bg_hover())
-                }),
+                .bg(crate::motion::eased_colour(
+                    &format!("signal-bar-{i}"),
+                    on,
+                    rgba(theme::bg_hover()),
+                    rgb(lit),
+                )),
         );
     }
-    bars.e2e(
+    crate::motion::fade_in(bars, "voice-signal-in").e2e(
         "div",
         match q {
             Quality::Unknown => "connection-quality unknown",

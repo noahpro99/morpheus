@@ -733,7 +733,8 @@ impl ProfileCard {
 }
 
 fn tag(text: &str, warn: bool) -> AnyElement {
-    div()
+    crate::motion::fade_in(
+        div()
         .px(px(8.0))
         .py(px(1.0))
         .rounded(px(10.0))
@@ -744,7 +745,9 @@ fn tag(text: &str, warn: bool) -> AnyElement {
         })
         .text_size(px(0.7 * theme::REM))
         .font_weight(FontWeight::BOLD)
-        .child(text.to_uppercase())
+        .child(text.to_uppercase()),
+        gpui::SharedString::from(format!("tag-in-{text}")),
+    )
         .e2e("span", if warn { "tag warn" } else { "tag" })
         .text(text)
         .into_any_element()
@@ -783,13 +786,22 @@ impl Render for ProfileCard {
             .rounded_tr(px(theme::inner_radius(theme::RADIUS_XL, 1.0)))
             .w_full()
             .flex_none()
-            .when_some(tint, |d, color| d.bg(rgb(color)))
-            .when(tint.is_none(), |d| {
-                d.bg(linear_gradient(
-                    135.0,
-                    linear_color_stop(rgb(theme::accent_strong()), 0.0),
-                    linear_color_stop(rgb(theme::banner_end()), 1.0),
-                ))
+            // The gradient is always there; the picture's tint fades in over it when the picture arrives (#1029).
+            .bg(linear_gradient(
+                135.0,
+                linear_color_stop(rgb(theme::accent_strong()), 0.0),
+                linear_color_stop(rgb(theme::banner_end()), 1.0),
+            ))
+            .when_some(tint, |d, color| {
+                d.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded_tl(px(theme::inner_radius(theme::RADIUS_XL, 1.0)))
+                        .rounded_tr(px(theme::inner_radius(theme::RADIUS_XL, 1.0)))
+                        .bg(rgb(color))
+                        .opacity(crate::motion::arrived(&format!("banner-tint-{}", self.user))),
+                )
             })
             .child(
                 div()
@@ -909,9 +921,11 @@ impl Render for ProfileCard {
             );
         if let Some(status) = self.profile.as_ref().and_then(|p| p.status.clone()) {
             body = body.child(
-                div()
-                    .child(status.clone())
-                    .e2e("p", "profile-status")
+                crate::motion::fade_in(
+                    div().child(status.clone()),
+                    gpui::SharedString::from(format!("profile-status-in-{}", self.user)),
+                )
+                                        .e2e("p", "profile-status")
                     .text(status),
             );
         } else if self.session.is_some() && !self.loaded {
@@ -959,7 +973,7 @@ impl Render for ProfileCard {
             let count = shared_servers(&self.servers, &self.mutual).len();
             let label = mutual_servers_label(count);
             body = body.child(
-                underline_on_hover(
+                crate::motion::fade_in(underline_on_hover(
                     div()
                         .id("card-mutual")
                         .mt(px(8.0))
@@ -971,6 +985,8 @@ impl Render for ProfileCard {
                     "card-mutual-servers",
                     theme::accent(),
                     2.0,
+                ),
+                    gpui::SharedString::from(format!("card-mutual-in-{}", self.user)),
                 )
                 .e2e("button", "mutual-servers")
                 .attr("title", "View full profile")
@@ -1009,10 +1025,13 @@ impl Render for ProfileCard {
             );
         if self.note_saved {
             note = note.child(
-                div()
+                crate::motion::fade_in(
+                    div()
                     .text_size(px(0.75 * theme::REM))
                     .text_color(rgb(theme::text_muted()))
-                    .child(t("Saved"))
+                    .child(t("Saved")),
+                    "note-saved-in",
+                )
                     .e2e("span", "muted note-saved")
                     .text(t("Saved")),
             );
@@ -1119,7 +1138,7 @@ impl ProfileCard {
             }))
             .e2e("button", "secondary cancel-picture")
             .text(t("Cancel"));
-            col = col.child(
+            col = col.child(crate::motion::fade_in(
                 div()
                     .flex()
                     .flex_col()
@@ -1127,7 +1146,8 @@ impl ProfileCard {
                     .gap(px(12.0))
                     .child(crop)
                     .child(div().flex().items_center().gap(px(8.0)).child(set).child(cancel)),
-            );
+                "picked-controls-in",
+            ));
         } else {
             let change = button(
                 "change-picture",
@@ -1144,6 +1164,7 @@ impl ProfileCard {
             let mut row = div().flex().items_center().gap(px(10.0)).child(change);
             if self.picture_media().is_some() {
                 row = row.child(
+                    crate::motion::fade_in(
                     div()
                         .id("remove-picture")
                         .cursor_pointer()
@@ -1151,12 +1172,14 @@ impl ProfileCard {
                         .text_color(rgb(theme::text_muted()))
                         .hover(|s| s.text_color(rgb(theme::danger())).underline())
                         .child(t("Remove picture"))
-                        .on_click(cx.listener(|this, _, _, cx| this.remove_picture(cx)))
+                        .on_click(cx.listener(|this, _, _, cx| this.remove_picture(cx))),
+                    "remove-picture-in",
+                    )
                         .e2e("button", "remove-picture")
                         .text(t("Remove picture")),
                 );
             }
-            col = col.child(row);
+            col = col.child(crate::motion::fade_in(row, "picture-row-in"));
         }
         let manage_tip = t(
             "Opens your account settings to change your password, email, and authentication.",
@@ -1198,10 +1221,13 @@ impl ProfileCard {
                 Note::Error(text) => (text.clone(), theme::danger(), "error"),
             };
             col = col.child(
-                div()
+                crate::motion::fade_in(
+                    div()
                     .text_size(px(0.85 * theme::REM))
                     .text_color(rgb(colour))
-                    .child(text.clone())
+                    .child(text.clone()),
+                    "profile-note-in",
+                )
                     .e2e("p", class)
                     .text(text),
             );
@@ -1212,15 +1238,21 @@ impl ProfileCard {
     /// The inline form under the card: why you report them.
     fn report_form(&self, cx: &mut Context<Self>) -> AnyElement {
         let note = self.report_note.as_ref().map(|note| match note {
-            Note::Ok(text) => div()
+            Note::Ok(text) => crate::motion::fade_in(
+                div()
                 .text_color(rgb(theme::ok()))
-                .child(text.clone())
+                .child(text.clone()),
+                "report-note-ok-in",
+            )
                 .e2e("p", "ok")
                 .text(text.clone())
                 .into_any_element(),
-            Note::Error(text) => div()
+            Note::Error(text) => crate::motion::fade_in(
+                div()
                 .text_color(rgb(theme::danger()))
-                .child(text.clone())
+                .child(text.clone()),
+                "report-note-error-in",
+            )
                 .e2e("p", "error")
                 .text(text.clone())
                 .into_any_element(),
@@ -1255,6 +1287,7 @@ impl ProfileCard {
                 .text(label)
                 .into_any_element()
         };
+        crate::motion::fade_in(
         div()
             .flex()
             .flex_col()
@@ -1303,6 +1336,7 @@ impl ProfileCard {
                         }),
                     )),
             )
+            , "report-form-in")
             .e2e("form", "report-user")
             .into_any_element()
     }
@@ -1396,9 +1430,11 @@ impl ProfileCard {
                     .e2e("button", "secondary cancel-name")
                     .text(ts("Cancel"));
                     row = row
-                        .child(div().w(px(200.0)).child(self.name_input.clone()))
-                        .child(save)
-                        .child(cancel);
+                        .child(crate::motion::fade_in(
+                            div().w(px(200.0)).child(self.name_input.clone()),
+                            "name-edit-in",
+                        ))
+                        .child(crate::motion::fade_in(div().flex().gap(px(8.0)).child(save).child(cancel), "name-edit-buttons-in"));
                 } else {
                     row = row.child(
                         underline_on_hover(
@@ -1470,9 +1506,11 @@ impl ProfileCard {
             );
         if let Some(status) = self.profile.as_ref().and_then(|p| p.status.clone()) {
             body = body.child(
-                div()
-                    .child(status.clone())
-                    .e2e("p", "profile-status")
+                crate::motion::fade_in(
+                    div().child(status.clone()),
+                    gpui::SharedString::from(format!("profile-status-in-{}", self.user)),
+                )
+                                        .e2e("p", "profile-status")
                     .text(status),
             );
         }
@@ -1515,9 +1553,12 @@ impl ProfileCard {
                 );
             } else if servers.is_empty() {
                 section = section.child(
-                    div()
+                    crate::motion::fade_in(
+                        div()
                         .text_color(rgb(theme::text_muted()))
-                        .child(t("None yet."))
+                        .child(t("None yet.")),
+                        "mutual-none-in",
+                    )
                         .e2e("p", "muted")
                         .text(t("None yet.")),
                 );
@@ -1526,6 +1567,7 @@ impl ProfileCard {
                 let id = server.id.clone();
                 let picture = self.server_picture(&server, cx);
                 section = section.child(
+                    crate::motion::fade_in(
                     div()
                         .id(gpui::SharedString::from(format!("mutual-{}", server.id)))
                         .flex()
@@ -1541,7 +1583,9 @@ impl ProfileCard {
                         .child(server.name.clone())
                         .on_click(cx.listener(move |_, _, _, cx| {
                             cx.emit(ProfileEvent::OpenServer(id.clone()))
-                        }))
+                        })),
+                    gpui::SharedString::from(format!("mutual-in-{}", server.id)),
+                    )
                         .e2e("button", "mutual-server")
                         .attr("title", format!("Open {}", server.name))
                         .text(server.name.clone()),
@@ -1588,13 +1632,22 @@ impl ProfileCard {
                             .flex_none()
                             .rounded_tl(px(theme::RADIUS_XL))
                             .rounded_tr(px(theme::RADIUS_XL))
-                            .when_some(tint, |d, color| d.bg(rgb(color)))
-                            .when(tint.is_none(), |d| {
-                                d.bg(linear_gradient(
-                                    135.0,
-                                    linear_color_stop(rgb(theme::accent_strong()), 0.0),
-                                    linear_color_stop(rgb(theme::banner_end()), 1.0),
-                                ))
+                            .relative()
+                            .bg(linear_gradient(
+                                135.0,
+                                linear_color_stop(rgb(theme::accent_strong()), 0.0),
+                                linear_color_stop(rgb(theme::banner_end()), 1.0),
+                            ))
+                            .when_some(tint, |d, color| {
+                                d.child(
+                                    div()
+                                        .absolute()
+                                        .inset_0()
+                                        .rounded_tl(px(theme::RADIUS_XL))
+                                        .rounded_tr(px(theme::RADIUS_XL))
+                                        .bg(rgb(color))
+                                        .opacity(crate::motion::arrived(&format!("banner-tint-{}", self.user))),
+                                )
                             })
                             .e2e("div", "profile-banner")
                             .attr(

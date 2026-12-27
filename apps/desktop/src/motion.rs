@@ -507,6 +507,23 @@ thread_local! {
     static APP: std::cell::RefCell<Option<gpui::AsyncApp>> = const { std::cell::RefCell::new(None) };
 }
 
+/// The colour between `a` and `b`, `t` from 0 to 1.
+pub fn mix(a: gpui::Rgba, b: gpui::Rgba, t: f32) -> gpui::Rgba {
+    let l = |x: f32, y: f32| x + (y - x) * t;
+    gpui::Rgba { r: l(a.r, b.r), g: l(a.g, b.g), b: l(a.b, b.b), a: l(a.a, b.a) }
+}
+
+/// A colour that eases between `off` and `lit` when `on` flips (a speaking ring, an icon's tint), by `key`: for an element that
+/// has no id of its own, so GPUI's own hover easing does not cover it (#1029). The first time a key is seen it is at its target.
+/// `fill` when `on`, nothing when not, eased between (a background that comes and goes with a state).
+pub fn eased_fill(key: &str, on: bool, fill: gpui::Rgba) -> gpui::Rgba {
+    eased_colour(key, on, gpui::Rgba { a: 0.0, ..fill }, fill)
+}
+
+pub fn eased_colour(key: &str, on: bool, off: gpui::Rgba, lit: gpui::Rgba) -> gpui::Rgba {
+    mix(off, lit, eased(key, if on { 1.0 } else { 0.0 }))
+}
+
 /// Hands the app to [`eased`], which redraws the windows while a number moves.
 pub fn bind(cx: &gpui::App) {
     APP.with(|a| *a.borrow_mut() = Some(cx.to_async()));

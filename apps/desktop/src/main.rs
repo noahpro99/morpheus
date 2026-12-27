@@ -29,6 +29,7 @@ mod fd_limit;
 mod friend_picker;
 mod friends;
 mod flip;
+mod shift;
 mod glide;
 mod global_shortcut;
 mod graphics;

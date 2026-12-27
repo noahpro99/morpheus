@@ -228,6 +228,16 @@ fun SwipeBack(
         pending = 1
         finish(if (side < 0f) -width else width, native)
     }
+    // #1029: tell the lists under this page that it is moving (a swipe, a slide away), so they are drawn before the page leaves them.
+    run {
+        var reported by remember { androidx.compose.runtime.mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            androidx.compose.runtime.snapshotFlow { offset.value != 0f || exiting }.collect { now ->
+                if (now != reported) { CoverGate.moving.intValue += if (now) 1 else -1; reported = now }
+            }
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (reported) { CoverGate.moving.intValue -= 1; reported = false } } }
+    }
     val scrollWatch = remember { VerticalScrollWatch() }
 
     Box(
