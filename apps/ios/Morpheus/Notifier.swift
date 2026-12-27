@@ -176,13 +176,18 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         []
     }
 
-    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    /// The completion-handler form, with the handler called on the main thread: the `async` form's thunk called it from a background thread, and UIKit
+    /// (iOS 26) then raised "Call must be made on main thread" in its snapshot update and ended the app, so a tap on a notification crashed it (#1033).
+    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
         let info = response.notification.request.content.userInfo
-        guard let room = info["room"] as? String else { return }
+        let room = info["room"] as? String
         let event = info["event"] as? String ?? ""
         let action = response.actionIdentifier
         let words = (response as? UNTextInputNotificationResponse)?.userText.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        await MainActor.run {
+        let done = Unchecked(completionHandler)
+        Task { @MainActor in
+            defer { done.value() }
+            guard let room else { return }
             switch action {
             case Self.replyAction:
                 if !words.isEmpty { Task { try? await replyFromPush(dataDir: AppModel.dataDir, roomId: room, text: words) } }
