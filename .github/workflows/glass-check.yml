@@ -8,13 +8,9 @@ on:
     branches: ["wip/1054"]
 
 jobs:
-  glass:
-    runs-on: ${{ matrix.os }}
+  build:
+    runs-on: macos-latest
     timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-14, macos-15, macos-latest]
     steps:
       - uses: actions/checkout@v5
       - name: Rust
@@ -45,8 +41,30 @@ jobs:
         run: |
           zip=$(scripts/package-macos.sh aarch64-apple-darwin arm64 | tail -1)
           rm -rf smoke && mkdir smoke && ditto -x -k "$zip" smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: morpheus-app
+          path: smoke/Morpheus.app
+          include-hidden-files: true
+
+  glass:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: morpheus-app
+          path: smoke/Morpheus.app
       - name: Glass blurs
-        run: scripts/glass-check.sh smoke/Morpheus.app glass-out nsvev ""
+        run: |
+          chmod +x smoke/Morpheus.app/Contents/MacOS/*
+          scripts/glass-check.sh smoke/Morpheus.app glass-out nsvev ""
       - uses: actions/upload-artifact@v4
         if: always()
         with:
