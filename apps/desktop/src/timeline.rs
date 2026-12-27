@@ -2396,8 +2396,7 @@ impl Render for TimelineView {
             - (2.0 * theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP);
         let render_item = std::rc::Rc::new(cx.processor(move |this, ix, window, cx| this.render_row(ix, window, body_width, cx)));
         let (for_list, for_glide) = (render_item.clone(), render_item);
-        let rows = list(self.list.clone(), move |ix, window, cx| for_list(ix, window, cx))|this, ix, window, cx| this.render_row(ix, window, body_width, cx)),
-        )
+        let rows = list(self.list.clone(), move |ix, window, cx| for_list(ix, window, cx))
         // Pinned to the timeline by its edges, not a percentage size: under a
         // flex-sized parent (the voice channel's chat panel in a big window)
         // 100% is indefinite, and the list then took its rows' measured

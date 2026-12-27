@@ -453,7 +453,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             let content = crate::motion::appear(
                 content,
                 gpui::SharedString::from(format!("chat-in-{}", room.id)),
-                |el, t| el.opacity(0.6 + 0.4 * t),
+                |el, t| el.opacity(0.2 + 0.8 * t),
             );
             let mut body = div().flex().flex_1().min_h_0().child(content);
             // The side column: the search results, else the member list.

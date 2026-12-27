@@ -1367,7 +1367,7 @@ desktop,apps/desktop/src/chat.rs:107,render,cond-insert,"shell .thread .as_ref()
 desktop,apps/desktop/src/chat.rs:112,render,switch,&shell.thread,,instant-on-purpose,do:open-thread,inner match on shell.thread inside a guard that already proved it Some; the None arm is unreachable
 desktop,apps/desktop/src/chat.rs:143,render,cond-insert,.then(||,,instant-on-purpose,do:select-room,"DM avatar exists exactly when room.is_dm, a property of the room that never changes"
 desktop,apps/desktop/src/chat.rs:211,render,list,.children(icon_el),,instant-on-purpose,do:select-room,"icon_el is Some exactly when room.is_dm, a property of the room that never changes"
-desktop,apps/desktop/src/chat.rs:286,render,list,.children(topic_el.filter(|_| shows_topic)),,todo,ev:resize,topic shows or hides as the window is resized
+desktop,apps/desktop/src/chat.rs:286,render,list,.children(topic_el.filter(|_| shows_topic)),,instant-on-purpose,ev:resize,"a window resize is the pointer's (or the compositor's) own movement: the layout follows it frame for frame, since lagging a live resize would fight the user"
 desktop,apps/desktop/src/chat.rs:292,render,cond-insert,room.is_dm,,instant-on-purpose,do:select-room,"call button exists exactly when room.is_dm, a property of the room that never changes"
 desktop,apps/desktop/src/chat.rs:320,render,cond-insert,let Some(input) = &shell.search_input,search-clear,instant-on-purpose,do:select-room,search_input is created once with the shell (shell.rs:792) and stays for the session
 desktop,apps/desktop/src/chat.rs:350,render,style-state,text.is_empty(),,todo,do:search,right padding of the search box changes as text is typed or cleared
