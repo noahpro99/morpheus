@@ -77,7 +77,7 @@ enum Marks {
             addresses.append(UInt(state.__pc))
             var frame = UInt(state.__fp)
             while addresses.count < 40, frame % 8 == 0, frame >= mainStack.low, frame < mainStack.high - 16 {
-                let pointer = UnsafePointer<UInt>(bitPattern: frame)!
+                guard let pointer = UnsafePointer<UInt>(bitPattern: frame) else { break }
                 let next = pointer[0], returns = pointer[1]
                 addresses.append(returns)
                 if next <= frame { break }

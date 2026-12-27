@@ -14,7 +14,8 @@ enum SymbolWarmup {
     static func start() {
         DispatchQueue.global(qos: .userInitiated).async {
             let start = Date()
-            for name in names { _ = UIImage(systemName: name) }
+            let loaded = names.compactMap { UIImage.init(systemName: $0) }.count // (the images themselves are not kept)
+            _ = loaded
             Marks.mark("symbols warmed in \(Int(Date().timeIntervalSince(start) * 1000)) ms (off main)")
         }
     }
