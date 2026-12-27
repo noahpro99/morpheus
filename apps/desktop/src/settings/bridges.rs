@@ -402,7 +402,7 @@ impl SettingsView {
                     "muted bridge-none",
                 )
             };
-            rows.push(muted(text, class).into_any_element());
+            rows.push(fading(format!("bridges-empty-{class}"), muted(text, class)));
         }
         let mut add: Vec<AnyElement> = vec![
             muted(
@@ -480,16 +480,19 @@ impl SettingsView {
                     ),
             )
             .child(
-                div()
+                crate::motion::fade_in(
+                    div()
                     .text_color(rgb(colour))
-                    .child(label.clone())
+                    .child(label.clone()),
+                    gpui::SharedString::from(format!("bridge-status-in-{index}-{label}")),
+                )
                     .e2e("span", "bridge-status")
                     .text(label),
             );
         let mut body: Vec<AnyElement> = Vec::new();
         if status.is_connecting() {
             let steps = network.map_or(vm::GENERIC_STEPS, |n| n.steps);
-            body.push(muted(steps, "muted bridge-steps").into_any_element());
+            body.push(fading(format!("bridge-steps-in-{index}"), muted(steps, "muted bridge-steps")));
         }
         if let (Status::Qr, Some(qr)) = (&status, &row.qr) {
             body.push(
@@ -513,13 +516,12 @@ impl SettingsView {
         }
         if let Status::Prompt(question) = &status {
             body.push(
-                div()
-                    .child(question.clone())
+                crate::motion::fade_in(div().child(question.clone()), gpui::SharedString::from(format!("bridge-question-in-{index}")))
                     .e2e("p", "bridge-question")
                     .text(question.clone())
                     .into_any_element(),
             );
-            body.push(row.answer.clone().into_any_element());
+            body.push(fading(format!("bridge-answer-in-{index}"), row.answer.clone()));
         }
         if let Status::Error(what) | Status::NeedsLogin(what) = &status {
             let text = what.clone();
@@ -537,10 +539,16 @@ impl SettingsView {
         let mut buttons = div().flex().gap(px(8.0));
         let bot_id = bot.to_owned();
         let connecting = status.is_connecting() || status == Status::Checking;
+        // A button that appears as the bridge's state changes fades in (the one it replaces just goes).
+        let logout_in = crate::motion::arrives_late(&id("logout-in"), status.is_logged_in());
+        let cancel_in = crate::motion::arrives_late(&id("cancel-in"), !status.is_logged_in() && connecting);
+        let connect_in = crate::motion::arrives_late(&id("connect-in"), !status.is_logged_in() && !connecting);
+        let check_in = crate::motion::arrives_late(&id("check-in"), !connecting);
         if status.is_logged_in() {
             let bot = bot_id.clone();
             buttons = buttons.child(
                 button(id("logout"), "Log out", Kind::Danger, "bridge-logout")
+                    .opacity(logout_in)
                     .child(icon("log-out", 16.0).text_color(rgb(theme::danger())))
                     .child(t("Log out"))
                     .on_click(
@@ -553,6 +561,7 @@ impl SettingsView {
             let bot = bot_id.clone();
             buttons = buttons.child(
                 button(id("cancel"), "Cancel", Kind::Secondary, "bridge-cancel")
+                    .opacity(cancel_in)
                     .child(icon("x", 16.0).text_color(rgb(theme::text())))
                     .child(t("Cancel"))
                     .on_click(
@@ -570,6 +579,7 @@ impl SettingsView {
             };
             buttons = buttons.child(
                 button(id("connect"), text, Kind::Primary, "bridge-connect")
+                    .opacity(connect_in)
                     .child(icon("link", 16.0).text_color(rgb(theme::on_accent_solid())))
                     .child(t(text))
                     .on_click(
@@ -583,6 +593,7 @@ impl SettingsView {
             let bot = bot_id.clone();
             buttons = buttons.child(
                 button(id("check"), "Check status", Kind::Secondary, "bridge-check")
+                    .opacity(check_in)
                     .child(icon("refresh-cw", 16.0).text_color(rgb(theme::text())))
                     .child(t("Check status"))
                     .on_click(
@@ -609,4 +620,9 @@ impl SettingsView {
             .attr("data-bot", bot.to_owned())
             .into_any_element()
     }
+}
+
+/// `el` in a box that fades in when it first appears under `key` (#1029).
+fn fading(key: String, el: impl IntoElement) -> AnyElement {
+    crate::motion::fade_in(div().child(el), gpui::SharedString::from(key)).into_any_element()
 }

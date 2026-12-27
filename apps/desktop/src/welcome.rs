@@ -142,14 +142,18 @@ fn row(
     }
     if let Some(error) = error {
         label = label.child(
+            crate::motion::fade_in(
             div()
                 .text_size(px(0.85 * theme::REM))
                 .text_color(rgb(theme::danger()))
-                .child(error.clone())
+                .child(error.clone()),
+            gpui::SharedString::from(format!("welcome-error-in-{key}")),
+            )
                 .e2e("div", "welcome-error")
                 .text(error),
         );
     }
+    crate::motion::fade_in(
     div()
         .id(gpui::SharedString::from(format!("welcome-channel-{key}")))
         .flex()
@@ -198,6 +202,7 @@ fn row(
                 .attr("title", tip)
         }))
         .child(status)
+        , gpui::SharedString::from(format!("welcome-row-in-{key}")))
         .e2e(
             "div",
             if voice {
@@ -233,7 +238,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>, space: &RoomSummary) -> An
             }))
             .e2e("button", "welcome-join-all")
             .text(t("Join all"));
-        channels = channels.child(div().flex().justify_end().child(all));
+        channels = channels.child(crate::motion::fade_in(div().flex().justify_end().child(all), "welcome-join-all-in"));
     }
     for room in joined {
         let (id, scope) = (room.id.clone(), Scope::Space(space.id.clone()));
@@ -253,8 +258,8 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>, space: &RoomSummary) -> An
         let target: SpaceRoom = room.clone();
         let state = shell.welcome_join.get(&room.id).cloned();
         let (status, error) = match state {
-            Some(JoinState::Joined) => (joined_mark(), None),
-            Some(JoinState::Joining) => (joining_mark(), None),
+            Some(JoinState::Joined) => (fade_status(&room.id, "joined", joined_mark()), None),
+            Some(JoinState::Joining) => (fade_status(&room.id, "joining", joining_mark()), None),
             other => {
                 let error = match other {
                     Some(JoinState::Failed(why)) => Some(why),
@@ -273,7 +278,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>, space: &RoomSummary) -> An
                 }))
                 .e2e("button", "welcome-join")
                 .text(t("Join"));
-                (button.into_any_element(), error)
+                (fade_status(&room.id, "join", button.into_any_element()), error)
             }
         };
         channels = channels.child(row(
@@ -410,4 +415,10 @@ fn joining_mark() -> AnyElement {
         .e2e("div", "welcome-joining")
         .text(t("Joining…"))
         .into_any_element()
+}
+
+/// A channel row's status (the Join button, then the joining mark, then the joined one): each fades in as it takes the place of
+/// the one before (#1029).
+fn fade_status(room: &impl std::fmt::Display, state: &str, mark: AnyElement) -> AnyElement {
+    crate::motion::fade_in(div().child(mark), gpui::SharedString::from(format!("welcome-status-{room}-{state}"))).into_any_element()
 }

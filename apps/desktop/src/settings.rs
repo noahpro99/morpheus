@@ -229,7 +229,7 @@ pub struct SettingsView {
     shown_page: Option<SettingsPage>,
     fading_page: Option<SettingsPage>,
     /// The page just left, drawn once more under the new one while it fades out (#1029): which, when it was left, a number for its animation.
-    leaving_page: Option<(SettingsPage, std::time::Instant, u64)>,
+    leaving_page: Option<(SettingsPage, Option<std::time::Instant>, u64)>,
     /// The defaults for direct messages (0) and group rooms (1), as the
     /// server has them, and what saving them said.
     notify_defaults: [Option<NotifyMode>; 2],
@@ -863,6 +863,7 @@ impl SettingsView {
                 window.focus(&self.focus);
             }
         }
+        let step_key = step.index();
         let body: gpui::AnyElement = match step {
             Step::Theme => self.theme_section(cx),
             Step::Layout => div()
@@ -874,6 +875,8 @@ impl SettingsView {
             Step::Profile => self.profile_section(cx),
             Step::Notifications => self.notifications_device_section(cx),
         };
+        // Each step's body fades in as the step changes (#1029).
+        let body = crate::motion::fade_in(div().child(body), SharedString::from(format!("onboarding-step-{step_key}"))).into_any_element();
         let at = step.index();
         let last = step.next().is_none();
         let mut dots: Vec<gpui::AnyElement> = Vec::new();
@@ -886,13 +889,14 @@ impl SettingsView {
             };
             dots.push(
                 div()
-                    .size(px(if here { 10.0 } else { 8.0 }))
+                    .size(px(8.0 + 2.0 * crate::motion::eased(&format!("onboarding-dot-size-{}", dot.index()), if here { 1.0 } else { 0.0 })))
                     .rounded_full()
-                    .bg(rgb(if here {
-                        theme::accent_solid()
-                    } else {
-                        theme::bg_elevated()
-                    }))
+                    .bg(crate::motion::eased_colour(
+                        &format!("onboarding-dot-colour-{}", dot.index()),
+                        here,
+                        rgb(theme::bg_elevated()),
+                        rgb(theme::accent_solid()),
+                    ))
                     .e2e("div", &classes)
                     .attr("data-step", dot.key())
                     .into_any_element(),
@@ -933,7 +937,7 @@ impl SettingsView {
             .flex()
             .w_full()
             .gap(px(8.0))
-            .when(at > 0, |d| d.child(div().flex_1().child(back)))
+            .when(at > 0, |d| d.child(crate::motion::fade_in(div().flex_1().child(back), "onboarding-back-in")))
             .child(div().flex_1().child(next));
         let panel = div()
             .id("onboarding")
@@ -1413,12 +1417,14 @@ fn muted(text: &str, class: &str) -> impl IntoElement {
         .attr("data-bg", format!("{:06x}", theme::bg_chat()))
 }
 
+/// A result or error line under a control: it fades in when it shows up (#1029).
 fn note(text: &str, class: &'static str, color: u32) -> impl IntoElement {
     let text = t(text);
     let text = text.as_str();
-    div()
-        .text_color(rgb(color))
-        .child(text.to_owned())
+    crate::motion::fade_in(
+        div().text_color(rgb(color)).child(text.to_owned()),
+        SharedString::from(format!("settings-note-in-{class}-{text}")),
+    )
         .e2e("p", class)
         .text(text)
 }
@@ -1611,10 +1617,11 @@ impl SettingsView {
             },
         ));
         if let Some(code) = &panel.qr {
-            column = column.child(qr_el(code));
+            column = column.child(crate::motion::fade_in(div().child(qr_el(code)), "flow-qr-in"));
         }
         if !panel.emojis.is_empty() {
             column = column.child(
+                crate::motion::fade_in(
                 div()
                     .flex()
                     .flex_wrap()
@@ -1651,11 +1658,12 @@ impl SettingsView {
                                     .attr("data-index", index.to_string())
                             }),
                     )
+                    , "flow-emoji-in")
                     .e2e("ul", "emoji-grid"),
             );
         }
         if !panel.buttons.is_empty() {
-            column = column.child(div().flex().gap(px(8.0)).children(panel.buttons.iter().map(
+            column = column.child(crate::motion::fade_in(div().flex().gap(px(8.0)).children(panel.buttons.iter().map(
                 |b| {
                     let action = b.action;
                     button(format!("flow-{}", b.label), b.label, b.kind, b.class)
@@ -1664,7 +1672,7 @@ impl SettingsView {
                         .e2e("button", &format!("{} {}", kind_class(b.kind), b.class))
                         .text(t(b.label))
                 },
-            )));
+            )), "flow-buttons-in"));
         }
         column.e2e("div", "verification").into_any_element()
     }
@@ -1677,7 +1685,8 @@ impl SettingsView {
             Some(Err(err)) => {
                 encryption.push(note(err, "error", theme::danger()).into_any_element())
             }
-            Some(Ok(status)) => encryption.push(
+            Some(Ok(status)) => encryption.push(fade_any(
+                "security-status",
                 div()
                     .flex()
                     .flex_col()
@@ -1696,7 +1705,7 @@ impl SettingsView {
                             .text(text)
                     }))
                     .e2e("ul", "status-list")
-                    .into_any_element(),
+                    .into_any_element()),
             ),
         }
 
@@ -1712,7 +1721,8 @@ impl SettingsView {
         if self.form.new_key.is_some() {
                 let key = self.form.new_key.clone().unwrap_or_default();
                 let copied = key.clone();
-                encryption.push(
+                encryption.push(fade_any(
+                    "security-new-key",
                     div()
                         .flex()
                         .flex_col()
@@ -1761,10 +1771,11 @@ impl SettingsView {
                                 .text(t("I have saved it")),
                         )
                         .e2e("div", "recovery-key-new")
-                        .into_any_element(),
+                        .into_any_element()),
                 );
         } else if self.confirming {
-            encryption.push(
+            encryption.push(fade_any(
+                "security-confirming",
                 div()
                     .flex()
                     .flex_col()
@@ -1796,10 +1807,11 @@ impl SettingsView {
                             ),
                     )
                     .e2e("div", "confirm-key-reset")
-                    .into_any_element(),
+                    .into_any_element()),
             );
         } else if self.resetting_identity {
-            encryption.push(
+            encryption.push(fade_any(
+                "security-resetting",
                 div()
                     .flex()
                     .flex_col()
@@ -1845,7 +1857,7 @@ impl SettingsView {
                             ),
                     )
                     .e2e("div", "confirm-identity-reset")
-                    .into_any_element(),
+                    .into_any_element()),
             );
         } else if let Some(flow) = self.flow.clone() {
             encryption.push(self.flow_panel(&flow, cx));
@@ -1934,7 +1946,7 @@ impl SettingsView {
                         .child(muted(note, "muted")),
                 );
             }
-            encryption.push(offered.e2e("div", "settings-actions").into_any_element());
+            encryption.push(fade_any("security-actions", offered.e2e("div", "settings-actions").into_any_element()));
             if actions.contains(&SecurityAction::EnterKey) {
                 let typed = self.key_input.read(cx).value().to_owned();
                 let _ = recovery_key_ready(&typed);
@@ -2024,7 +2036,7 @@ impl SettingsView {
                         .text(headline),
                 )
                 .child(muted(about, "muted"));
-            encryption.push(block.e2e("div", "private-data").into_any_element());
+            encryption.push(fade_any("security-private-data", block.e2e("div", "private-data").into_any_element()));
         }
 
         // Devices section: "Devices signed into Matrix", shows current device + first 2 other devices (up to 3)
@@ -2075,14 +2087,15 @@ impl SettingsView {
                     list.iter().collect()
                 };
 
-                section_children.push(
+                section_children.push(fade_any(
+                    "device-list-in",
                     div()
                         .flex()
                         .flex_col()
                         .gap(px(6.0))
                         .children(visible_devices.into_iter().map(device_row))
                         .e2e("ul", "device-list")
-                        .into_any_element(),
+                        .into_any_element()),
                 );
 
                 if has_more {
@@ -2129,7 +2142,7 @@ impl SettingsView {
                             .e2e("button", "expand-devices")
                             .attr("id", "expand-devices")
                             .text(t("Show all devices"));
-                        section_children.push(expand_btn.into_any_element());
+                        section_children.push(fade_any("devices-expand-in", expand_btn.into_any_element()));
                     } else {
                         let collapse_btn = div()
                             .id("collapse-devices")
@@ -2173,7 +2186,7 @@ impl SettingsView {
                             .e2e("button", "collapse-devices")
                             .attr("id", "collapse-devices")
                             .text(t("Show fewer"));
-                        section_children.push(collapse_btn.into_any_element());
+                        section_children.push(fade_any("devices-collapse-in", collapse_btn.into_any_element()));
                     }
                 }
 
@@ -2381,9 +2394,22 @@ impl SettingsView {
     /// The page just left, a kept picture over the whole page area that fades out under the new page (#1029). Not for the pages
     /// whose builders change state (Security, Bridges): they go at once.
     fn leaving_page_element(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        let (was, _, number) = self.leaving_page?;
+        let (was, drawn, number) = self.leaving_page?;
         if self.scroll_to_highlight || matches!(was, SettingsPage::Security | SettingsPage::Bridges) {
+            self.leaving_page = None;
             return None;
+        }
+        // The fade runs from the first frame the picture is drawn, not from the click: a slow first frame (it builds both pages) must not
+        // use the fade up before anything is seen. The picture is taken down once its own fade is over.
+        if drawn.is_none() {
+            self.leaving_page = Some((was, Some(std::time::Instant::now()), number));
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(crate::motion::EXIT + std::time::Duration::from_millis(90))
+                    .await;
+                this.update(cx, |_, cx| cx.notify()).ok();
+            })
+            .detach();
         }
         let body = self.page_body(was, window, cx);
         let column = div()
@@ -2493,18 +2519,10 @@ impl Render for SettingsView {
             self.fading_page = Some(page);
             if !crate::motion::reduced() {
                 static NUMBER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-                self.leaving_page = Some((was, std::time::Instant::now(), NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
-                // A frame once it is over, so the old page is taken down.
-                cx.spawn(async move |this, cx| {
-                    cx.background_executor()
-                        .timer(crate::motion::EXIT + std::time::Duration::from_millis(90))
-                        .await;
-                    this.update(cx, |_, cx| cx.notify()).ok();
-                })
-                .detach();
+                self.leaving_page = Some((was, None, NUMBER.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
             }
         }
-        if self.leaving_page.is_some_and(|(_, since, _)| since.elapsed() > crate::motion::EXIT + std::time::Duration::from_millis(60)) {
+        if self.leaving_page.is_some_and(|(_, since, _)| since.is_some_and(|since| since.elapsed() > crate::motion::EXIT + std::time::Duration::from_millis(60))) {
             self.leaving_page = None;
         }
         self.shown_page = Some(page);
@@ -2677,6 +2695,7 @@ impl Render for SettingsView {
             // Rows keep their height; a long list scrolls in the room the sidebar has.
             .when(searching, |nav| {
                 nav.child(
+                    crate::motion::fade_in(
                     div()
                         .id("settings-results")
                         .flex_1()
@@ -2686,7 +2705,9 @@ impl Render for SettingsView {
                         .gap(px(2.0))
                         .overflow_y_scroll()
                         .track_scroll(&self.results_scroll)
-                        .children(results)
+                        .children(results),
+                        "settings-results-in",
+                    )
                         .e2e("div", "settings-results")
                         .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
                             self.results_scroll.clone(),
@@ -2722,20 +2743,22 @@ impl Render for SettingsView {
                                     .py(px(6.5))
                                     .rounded(px(theme::RADIUS_SM))
                                     .cursor_pointer()
-                                    .text_color(rgb(if selected {
-                                        theme::text()
-                                    } else {
-                                        theme::text_muted()
-                                    }))
+                                    .text_color(crate::motion::eased_colour(
+                                        &format!("nav-text-{}", item.label()),
+                                        selected,
+                                        rgb(theme::text_muted()),
+                                        rgb(theme::text()),
+                                    ))
                                     .when(selected, |d| d.bg(rgba(theme::bg_selected())))
                                     .hover(|s| {
                                         s.bg(rgba(theme::bg_hover())).text_color(rgb(theme::text()))
                                     })
-                                    .child(icon(item.glyph(), 18.0).text_color(rgb(if selected {
-                                        theme::text()
-                                    } else {
-                                        theme::text_muted()
-                                    })))
+                                    .child(icon(item.glyph(), 18.0).text_color(crate::motion::eased_colour(
+                                        &format!("nav-text-{}", item.label()),
+                                        selected,
+                                        rgb(theme::text_muted()),
+                                        rgb(theme::text()),
+                                    )))
                                     .child(t(item.label()))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if item != SettingsPage::VoiceVideo {
@@ -2816,11 +2839,18 @@ impl Render for SettingsView {
             )
             .child(header)
             .children(body)
-            .when(ghost.is_some(), |d| d.occlude())
-            .e2e("section", "settings-page")
-            .scrollable(std::rc::Rc::new(crate::e2e::HandleProbe(
-                self.scroll.clone(),
-            )));
+            .when(ghost.is_some(), |d| d.occlude());
+        // Only the new page fades in: the old page's picture beside it fades out on its own, and must start at the opacity the live
+        // page had (a fade over both would start it at nothing and bring it up as it goes, #1029).
+        let probe = std::rc::Rc::new(crate::e2e::HandleProbe(self.scroll.clone()));
+        let content = if self.fading_page == Some(page) {
+            crate::motion::fade_in(content, gpui::SharedString::from(format!("settings-page-in-{page:?}")))
+                .e2e("section", "settings-page")
+                .scrollable(probe)
+                .into_any_element()
+        } else {
+            content.e2e("section", "settings-page").scrollable(probe).into_any_element()
+        };
         let content_area = div()
             .relative()
             .flex_1()
@@ -2859,15 +2889,7 @@ impl Render for SettingsView {
             .relative()
             .shadow_lg()
             .child(nav)
-            .child(if self.fading_page == Some(page) {
-                crate::motion::fade_in(
-                    content_area,
-                    gpui::SharedString::from(format!("settings-page-in-{page:?}")),
-                )
-                .into_any_element()
-            } else {
-                content_area.into_any_element()
-            })
+            .child(content_area)
             .child(close_button)
             .e2e("div", "settings")
             .attr("radius", theme::radius_attr(theme::RADIUS_XL));
@@ -2895,4 +2917,9 @@ impl Render for SettingsView {
         .e2e("div", "overlay settings-overlay")
         .into_any_element()
     }
+}
+
+/// `el` in a box that fades in when it first appears under `key` (a card or a block that shows up after the page was drawn, #1029).
+fn fade_any(key: &str, el: gpui::AnyElement) -> gpui::AnyElement {
+    crate::motion::fade_in(div().child(el), SharedString::from(key.to_owned())).into_any_element()
 }

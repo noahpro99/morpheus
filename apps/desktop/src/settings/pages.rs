@@ -870,13 +870,16 @@ impl SettingsView {
                     .text(row.name.clone())
             });
             choice = choice.child(
+                crate::motion::rise_in(
                 div()
                     .flex()
                     .flex_col()
                     .p(px(4.0))
                     .rounded(px(theme::RADIUS_SM))
                     .bg(theme::fill_elevated())
-                    .children(options)
+                    .children(options),
+                    SharedString::from(format!("device-options-in-{name}")),
+                )
                     .e2e("div", "device-options")
                     .attr("role", "listbox")
                     .attr("data-bg", "#222736"),
@@ -1690,7 +1693,8 @@ impl SettingsView {
                     .text(label)
             });
 
-            let options_div = div()
+            let options_div = crate::motion::fade_in(
+                div()
                 .id("locked-chats-options")
                 .flex()
                 .flex_col()
@@ -1704,7 +1708,9 @@ impl SettingsView {
                 .right_0()
                 .shadow_lg()
                 .border_1()
-                .border_color(rgba(theme::edge()))
+                .border_color(rgba(theme::edge())),
+                "locked-chats-options-in",
+            )
                 .e2e("div", "locked-chats-options")
                 .attr("id", "locked-chats-options")
                 .attr("role", "listbox");
@@ -1739,14 +1745,17 @@ impl SettingsView {
             let mut block = div().flex().flex_col().gap(px(6.0)).child(row);
             if let Some(message) = &self.lock_custom_error {
                 block = block.child(
+                    crate::motion::fade_in(
                     div()
                         .text_color(rgb(theme::danger()))
-                        .child(message.clone())
+                        .child(message.clone()),
+                        "lock-custom-error-in",
+                    )
                         .e2e("div", "lock-custom-error")
                         .text(message.clone()),
                 );
             }
-            children.push(block.e2e("div", "lock-custom").into_any_element());
+            children.push(fade_in_any("lock-custom-in", block.e2e("div", "lock-custom").into_any_element()));
         }
         section_with_tip(
             "Auto-lock timeout for locked chats",
@@ -1970,7 +1979,7 @@ impl SettingsView {
                         .child(set)
                         .child(cancel),
                 );
-            profile_children.push(crop_box.into_any_element());
+            profile_children.push(fade_in_any("settings-crop-in", crop_box.into_any_element()));
         } else {
             let avatar_badge = div()
                 .absolute()
@@ -2004,6 +2013,7 @@ impl SettingsView {
                 .e2e("div", "profile-preview profile-avatar");
 
             let remove_opt = self.own.1.is_some().then(|| {
+                crate::motion::fade_in(
                 div()
                     .id("remove-picture")
                     .cursor_pointer()
@@ -2011,7 +2021,9 @@ impl SettingsView {
                     .text_color(rgb(theme::text_muted()))
                     .hover(|s| s.text_color(rgb(theme::danger())).underline())
                     .child(t("Remove picture"))
-                    .on_click(cx.listener(|this, _, _, cx| this.remove_picture(cx)))
+                    .on_click(cx.listener(|this, _, _, cx| this.remove_picture(cx))),
+                    "settings-remove-picture-in",
+                )
                     .e2e("button", "remove-picture")
                     .text(t("Remove picture"))
             });
@@ -2102,10 +2114,13 @@ impl SettingsView {
                 .child(save)
                 .child(cancel);
 
+            // The edit row and the name each fade in as they take the place of the other (#1029).
+            let edit_in = crate::motion::arrives_late("settings-name-edit", self.editing_name);
+            let display_in = crate::motion::arrives_late("settings-name-display", !self.editing_name);
             let name_node = if self.editing_name {
-                name_edit.into_any_element()
+                div().opacity(edit_in).child(name_edit).into_any_element()
             } else {
-                name_display.into_any_element()
+                div().opacity(display_in).child(name_display).into_any_element()
             };
 
             let profile_row = div()
@@ -3531,4 +3546,9 @@ fn dirs_home() -> std::path::PathBuf {
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from("."))
+}
+
+/// `el` in a box that fades in when it first appears under `key` (a row or block that shows up after the page was drawn, #1029).
+fn fade_in_any(key: &'static str, el: AnyElement) -> AnyElement {
+    crate::motion::fade_in(div().child(el), key).into_any_element()
 }

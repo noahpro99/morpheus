@@ -852,15 +852,18 @@ impl Composer {
             } => {
                 let sender_name = &crate::streamer::name(sender_name);
                 (
-                    div()
-                        .flex()
-                        .gap(px(4.0))
-                        .child(t("Replying to"))
-                        .child(
-                            div()
-                                .font_weight(FontWeight::BOLD)
-                                .child(sender_name.clone()),
-                        )
+                    crate::motion::fade_in(
+                        div()
+                            .flex()
+                            .gap(px(4.0))
+                            .child(t("Replying to"))
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(sender_name.clone()),
+                            ),
+                        "banner-label-reply",
+                    )
                         .e2e("span", "banner-label")
                         .text(crate::view_model::i18n::tf(
                             "Replying to %{name}",
@@ -871,8 +874,7 @@ impl Composer {
                 )
             }
             ComposerMode::Edit { .. } => (
-                div()
-                    .child(t("Editing message"))
+                crate::motion::fade_in(div().child(t("Editing message")), "banner-label-edit")
                     .e2e("span", "banner-label")
                     .text(t("Editing message"))
                     .into_any_element(),
@@ -891,12 +893,15 @@ impl Composer {
             .text_color(rgb(theme::text_muted()))
             .child(label);
         banner = banner.child(match preview {
-            Some(preview) => div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .text_color(rgb(theme::text_faint()))
-                .child(preview.clone())
+            Some(preview) => crate::motion::fade_in(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(rgb(theme::text_faint()))
+                    .child(preview.clone()),
+                "banner-preview-in",
+            )
                 .e2e("span", "banner-preview")
                 .text(preview)
                 .into_any_element(),
@@ -961,6 +966,7 @@ impl Composer {
                     .into_any_element(),
             };
             let spoiler_badge = tile.spoiler.then(|| {
+                crate::motion::fade_in(
                 div()
                     .absolute()
                     .inset_0()
@@ -979,9 +985,11 @@ impl Composer {
                             .text_size(rem(0.7))
                             .font_weight(FontWeight::BOLD)
                             .child(t("SPOILER")),
-                    )
+                    ),
+                    gpui::SharedString::from(format!("spoiler-in-{id}")),
+                )
             });
-            row = row.child(
+            row = row.child(crate::motion::fade_in(
                 div()
                     .relative()
                     .flex_none()
@@ -1087,9 +1095,10 @@ impl Composer {
                                 ),
                             ),
                     )
-                    .e2e("div", "composer-attachment")
-                    .attr("title", tile.name.clone()),
-            );
+                    ,
+                gpui::SharedString::from(format!("attach-tile-in-{id}")),
+            ).e2e("div", "composer-attachment")
+                .attr("title", tile.name.clone()));
         }
         Some(crate::motion::fade_in(row, "composer-attachments-in").e2e("div", "composer-attachments").into_any_element())
     }
@@ -1136,6 +1145,7 @@ impl Composer {
                 Suggestion::Custom { url, .. } => crate::custom_emoji::image(url),
                 _ => None,
             };
+            let pic_key = format!("suggestion-pic-{label}");
             let mut item = div()
                 .id(ElementId::Name(format!("suggestion-{index}").into()))
                 .flex()
@@ -1153,7 +1163,7 @@ impl Composer {
                         .justify_center()
                         .text_size(rem(1.1))
                         .when_some(picture, |d, image| {
-                            d.child(img(crate::media::drawn(image)).size(px(22.0)))
+                            d.child(img(crate::media::drawn(image)).size(px(22.0)).opacity(crate::motion::arrived(&pic_key)))
                         })
                         .child(glyph.clone())
                         .e2e("span", "emoji")
@@ -1256,6 +1266,7 @@ impl Composer {
             let loaded = picture.is_some();
             let code = emote.shortcode.clone();
             grid = grid.child(
+                crate::motion::fade_in(
                 div()
                     .id(ElementId::Name(format!("emoji-custom-{code}").into()))
                     .w(px((PANEL_W - 12.0 - 18.0) / 10.0))
@@ -1268,7 +1279,7 @@ impl Composer {
                     .hover(|s| s.bg(rgba(theme::bg_hover())))
                     .child(match picture {
                         Some(image) => div()
-                            .child(img(crate::media::drawn(image)).size(px(22.0)))
+                            .child(img(crate::media::drawn(image)).size(px(22.0)).opacity(crate::motion::arrived(&format!("emote-pic-{}", emote.url))))
                             .e2e("img", "emote")
                             .attr("alt", name.clone())
                             .attr("data-loaded", loaded.to_string())
@@ -1285,7 +1296,9 @@ impl Composer {
                         this.emoji_open = false;
                         this.pending_focus = true;
                         cx.notify();
-                    }))
+                    })),
+                gpui::SharedString::from(format!("emoji-custom-in-{}", emote.shortcode)),
+                )
                     .e2e("button", "emoji-custom")
                     .attr("title", name),
             );
@@ -1432,13 +1445,16 @@ impl Render for Composer {
                 .px(px(8.0))
                 .pb(px(theme::BOTTOM_GAP))
                 .child(
+                    crate::motion::fade_in(
                     div()
                         .px(px(16.0))
                         .py(px(12.0))
                         .rounded(px(theme::RADIUS_LG))
                         .bg(theme::fill_elevated())
                         .text_color(rgb(theme::text_muted()))
-                        .child(why)
+                        .child(why),
+                    "composer-readonly-in",
+                    )
                         .e2e("div", "composer-readonly")
                         .text(why),
                 )
@@ -1512,6 +1528,8 @@ impl Render for Composer {
             }
             _ => None,
         };
+        // The label's width eases as its text changes (insert, normal, visual), and so does the box beside it.
+        let label_w = label_w.map(|w| crate::motion::eased("composer-vim-w", w));
         let mut row = div()
             .w_full()
             .flex()
@@ -1531,6 +1549,7 @@ impl Render for Composer {
             .child(self.input_box(label_w.map_or(0.0, |w| w + theme::attach_text_gap())))
             .children(vim_label.as_ref().map(|label| {
                 slot(
+                    crate::motion::fade_in(
                     div()
                         .flex_none()
                         .when_some(label_w.filter(|_| self.row_width.is_some()), |d, w| {
@@ -1539,13 +1558,18 @@ impl Render for Composer {
                         .text_size(rem(0.7))
                         .font_weight(gpui::FontWeight::SEMIBOLD)
                         .text_color(rgb(theme::text_faint()))
-                        .child(label.clone())
+                        .child(label.clone()),
+                    "vim-label-in",
+                    )
                         .e2e("span", "vim-mode")
                         .text(label.clone()),
                 )
                 .mr(px(theme::attach_text_gap()))
             }))
-            .child(slot(emoji).ml(px(if vim_label.is_some() { 0.0 } else { theme::attach_text_gap() })));
+            .child(slot(emoji).ml(px(crate::motion::eased(
+                "composer-emoji-ml",
+                if vim_label.is_some() { 0.0 } else { theme::attach_text_gap() },
+            ))));
         // The buttons sit at the bottom edge whatever the text does, each in a slot of
         // the one-line box's height: centred in a box of one line, and in a wrapped
         // placeholder or long text still beside its last line (#201: centred in the

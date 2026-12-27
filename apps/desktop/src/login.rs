@@ -436,7 +436,7 @@ fn button_with_picture(
             theme::bg_input()
         }))
         .children(match picture {
-            Some(picture) => Some(gpui::img(picture).size(px(16.0)).flex_none().into_any_element()),
+            Some(picture) => Some(gpui::img(picture).size(px(16.0)).flex_none().opacity(crate::motion::arrived(&format!("login-button-picture-{shown}"))).into_any_element()),
             None => glyph.map(|glyph| icons::icon_inherit(glyph, 16.0).into_any_element()),
         })
         .child(shown)
@@ -467,7 +467,7 @@ fn server_pills(
             .bg(rgb(if chosen { theme::accent_solid() } else { theme::bg_input() }))
             .text_color(rgb(if chosen { theme::on_accent_solid() } else { theme::text_muted() }))
             .child(match favicons.get(*server) {
-                Some(picture) => gpui::img(picture.clone()).size(px(14.0)).flex_none().into_any_element(),
+                Some(picture) => gpui::img(picture.clone()).size(px(14.0)).flex_none().opacity(crate::motion::arrived(&format!("login-favicon-{server}"))).into_any_element(),
                 None => icons::icon_inherit("globe", 14.0).into_any_element(),
             })
             .child(*server)
@@ -500,6 +500,11 @@ fn qr_caption() -> impl IntoElement {
 
 /// A labelled field with its glyph (#812) before the box; `class` tags the row for tests.
 fn label(text: &str, glyph: &str, class: &str, field: Entity<TextInput>) -> impl IntoElement {
+    label_at(text, glyph, class, field, 1.0)
+}
+
+/// [`label`] drawn at `alpha` (fields that arrive late fade in, #1029).
+fn label_at(text: &str, glyph: &str, class: &str, field: Entity<TextInput>, alpha: f32) -> impl IntoElement {
     let text = t(text);
     let text = text.as_str();
     div()
@@ -510,6 +515,7 @@ fn label(text: &str, glyph: &str, class: &str, field: Entity<TextInput>) -> impl
         .text_size(px(0.75 * theme::REM))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme::text_muted()))
+        .opacity(alpha)
         .child(text.to_uppercase())
         .child(
             div()
@@ -590,10 +596,15 @@ impl Render for Login {
         });
         let server = self.homeserver.read(cx).value().to_owned();
         let shown = crate::view_model::sign_in::flows_layout(&server, known, self.password_open);
+        // What the server's flows add arrives with a fade once they are known (#1029).
+        let flows_in = crate::motion::arrives_late("login-password-fields", shown.password_fields);
+        let sso_in = crate::motion::arrives_late("login-sso-button", shown.sso_button);
+        let toggle_in = crate::motion::arrives_late("login-password-toggle", shown.password_toggle);
+        let back_in = crate::motion::arrives_late("login-back-to-account", self.stored.is_some());
         if shown.password_fields {
             form = form
-                .child(label("Username or email", "user", "field-username", self.username.clone()))
-                .child(label("Password", "lock", "field-password", self.password.clone()));
+                .child(label_at("Username or email", "user", "field-username", self.username.clone(), flows_in))
+                .child(label_at("Password", "lock", "field-password", self.password.clone(), flows_in));
         }
         // The QR code (#745), always beside the form (below it when the window is narrow); a server without QR sign-in says so.
         let mut qr_card = div()
@@ -679,6 +690,7 @@ impl Render for Login {
                         );
                     if !check_code.is_empty() {
                         section = section.child(
+                            crate::motion::fade_in(
                             div()
                                 .text_color(rgb(theme::text()))
                                 .font_weight(FontWeight::SEMIBOLD)
@@ -686,7 +698,9 @@ impl Render for Login {
                                 .child(crate::view_model::i18n::tf(
                                     "Confirm code on your phone: %{code}",
                                     &[("code", check_code)],
-                                ))
+                                )),
+                            "login-qr-check-code-in",
+                            )
                                 .e2e("p", "qr-check-code")
                                 .text(crate::view_model::i18n::tf(
                                     "Confirm code on your phone: %{code}",
@@ -805,7 +819,19 @@ impl Render for Login {
                     )
                     .into_any_element(),
             };
-            qr_card = qr_card.child(qr_section);
+            // Each state of the QR section fades in as the state changes (#1029).
+            let state_name = match &self.qr_state {
+                Some(DesktopQrState::QrReady { .. }) => "ready",
+                Some(DesktopQrState::EstablishingSecureChannel { .. }) => "establishing",
+                Some(DesktopQrState::CheckCodeNeeded) => "check-code",
+                Some(DesktopQrState::Done) => "done",
+                Some(DesktopQrState::Error(_)) => "error",
+                None => "none",
+            };
+            qr_card = qr_card.child(crate::motion::fade_in(
+                div().w_full().flex().flex_col().items_center().child(qr_section),
+                gpui::SharedString::from(format!("login-qr-{state_name}")),
+            ));
         }
         let message = self.error.clone().or(probe_error).map(|m| t(&m));
         if let Some(message) = message {
@@ -844,6 +870,7 @@ impl Render for Login {
                     true,
                     busy || shown.sso_loading,
                 )
+                    .opacity(sso_in)
                     .on_click(cx.listener(|this, _, _, cx| this.sso(cx)))
                     .e2e("button", "primary sso")
                     .attr("type", "button")
@@ -857,6 +884,7 @@ impl Render for Login {
             form = form.child(
                 div()
                     .id("password-toggle")
+                    .opacity(toggle_in)
                     .flex()
                     .flex_row()
                     .items_center()
@@ -881,6 +909,7 @@ impl Render for Login {
         if shown.password_fields {
             form = form.child(
                 button("Sign in", !shown.sso_button, busy)
+                    .opacity(flows_in)
                     .mt(px(8.0))
                     .on_click(cx.listener(|this, _, _, cx| this.submit(cx)))
                     .e2e("button", if shown.sso_button { "secondary" } else { "" })
@@ -891,6 +920,7 @@ impl Render for Login {
             // Registration on this server (#768); a server with it off says so when this is pressed.
             form = form.child(
                 button_with_icon("Create account", Some("user-plus"), false, busy)
+                    .opacity(flows_in)
                     .on_click(cx.listener(|this, _, _, cx| this.create_account(cx)))
                     .e2e("button", "secondary create-account")
                     .attr("type", "button")
@@ -901,6 +931,7 @@ impl Render for Login {
             let text = crate::view_model::i18n::tf("Back to %{account}", &[("account", &account)]);
             form = form.child(
                 button(text.clone(), false, busy)
+                    .opacity(back_in)
                     .on_click(cx.listener(|this, _, _, cx| this.back(cx)))
                     .e2e("button", "secondary back-to-account")
                     .attr("type", "button")
