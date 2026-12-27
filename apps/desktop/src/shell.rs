@@ -158,6 +158,7 @@ pub struct Shell {
     pub leaving_room: Option<crate::chat::LeavingRoom>,
     /// The rooms last drawn as rows of the room list, so a row that goes can be drawn once more as it fades out.
     pub row_cache: std::cell::RefCell<std::collections::HashMap<String, RoomSummary>>,
+    pub more_cache: std::cell::RefCell<std::collections::HashMap<String, morpheus_core::SpaceRoom>>,
     /// The sidebar's room list scrolling.
     pub room_scroll: ScrollHandle,
     /// The shortcuts dialog's list.
@@ -652,6 +653,7 @@ impl Shell {
             typing: None,
             leaving_room: None,
             row_cache: Default::default(),
+            more_cache: Default::default(),
             room_scroll: ScrollHandle::new(),
             help_scroll: ScrollHandle::new(),
             settings: None,

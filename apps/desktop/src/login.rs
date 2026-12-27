@@ -810,10 +810,13 @@ impl Render for Login {
         let message = self.error.clone().or(probe_error).map(|m| t(&m));
         if let Some(message) = message {
             form = form.child(
-                div()
-                    .text_color(rgb(theme::danger()))
-                    .text_size(px(0.9 * theme::REM))
-                    .child(message.clone())
+                crate::motion::fade_in(
+                    div()
+                        .text_color(rgb(theme::danger()))
+                        .text_size(px(0.9 * theme::REM))
+                        .child(message.clone()),
+                    "login-error-in",
+                )
                     .e2e("p", "error")
                     .text(message),
             );
@@ -821,9 +824,12 @@ impl Render for Login {
         if let Some(status) = self.busy {
             let status = t(status);
             form = form.child(
-                div()
-                    .text_color(rgb(theme::text_muted()))
-                    .child(status.clone())
+                crate::motion::fade_in(
+                    div()
+                        .text_color(rgb(theme::text_muted()))
+                        .child(status.clone()),
+                    "login-busy-in",
+                )
                     .e2e("p", "muted status")
                     .text(status),
             );
@@ -903,9 +909,12 @@ impl Render for Login {
         }
         if probing {
             form = form.child(
-                div()
-                    .text_color(rgb(theme::text_muted()))
-                    .child(t("Checking sign-in options…"))
+                crate::motion::fade_in(
+                    div()
+                        .text_color(rgb(theme::text_muted()))
+                        .child(t("Checking sign-in options…")),
+                    "login-probing-in",
+                )
                     .e2e("p", "muted status")
                     .text(t("Checking sign-in options…")),
             );
@@ -913,9 +922,12 @@ impl Render for Login {
         if !probing && !flows.password && !flows.sso && !server.trim().is_empty() {
             let text = t("This server offers no sign-in method Morpheus supports yet.");
             form = form.child(
-                div()
-                    .text_color(rgb(theme::danger()))
-                    .child(text.clone())
+                crate::motion::fade_in(
+                    div()
+                        .text_color(rgb(theme::danger()))
+                        .child(text.clone()),
+                    "login-no-method-in",
+                )
                     .e2e("p", "error")
                     .text(text),
             );

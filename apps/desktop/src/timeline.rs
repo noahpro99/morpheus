@@ -3239,6 +3239,28 @@ impl TimelineView {
             .flatten()
     }
 
+    /// Like [`Self::edit_glide_begin`] for a long view following the newest end: where its top is now, to be held while the row grows.
+    fn edit_settle_begin(&self, unique_id: &str) -> Option<ListOffset> {
+        if crate::motion::reduced() || self.settle.is_some() {
+            return None;
+        }
+        let ix = self.row_of(unique_id)?;
+        let m = metrics(&self.list);
+        (ix + 1 == self.rows.len() && m.viewport > 0.0 && m.range > 1.0 && m.from_bottom <= 1.0)
+            .then(|| self.list.logical_scroll_top())
+    }
+
+    /// After the row grew: the view stays where its top was and glides down to the newest end (see `settle_step`). Whether it did.
+    fn edit_settle_end(&mut self, top: Option<ListOffset>) -> bool {
+        let Some(top) = top else {
+            return false;
+        };
+        self.list.scroll_to(top);
+        let now = std::time::Instant::now();
+        self.settle = Some(Settle { expected: self.list.logical_scroll_top(), last: now, began: now });
+        true
+    }
+
     /// After the change: the glide measures the row as it is now.
     fn edit_glide_end(&mut self, began: Option<(usize, f32)>) {
         if let Some((ix, was)) = began {
@@ -3273,6 +3295,7 @@ impl TimelineView {
         })
         .detach();
         let unique_id = message.unique_id.clone();
+        let settle = self.edit_settle_begin(&unique_id);
         let began = self.edit_glide_begin(&unique_id);
         self.edit = Some(InPlaceEdit {
             message,
@@ -3282,7 +3305,8 @@ impl TimelineView {
         });
         self.remeasure(&unique_id);
         self.edit_glide_end(began);
-        if let Some(ix) = self.row_of(&unique_id) {
+        let settling = self.edit_settle_end(settle);
+        if !settling && let Some(ix) = self.row_of(&unique_id) {
             self.list.scroll_to_reveal_item(ix);
         }
         cx.notify();
@@ -3371,9 +3395,11 @@ impl TimelineView {
 
     fn remeasure_edit(&mut self, cx: &mut Context<Self>) {
         if let Some(unique_id) = self.edit.as_ref().map(|e| e.message.unique_id.clone()) {
+            let settle = self.edit_settle_begin(&unique_id);
             let began = self.edit_glide_begin(&unique_id);
             self.remeasure(&unique_id);
             self.edit_glide_end(began);
+            self.edit_settle_end(settle);
             cx.notify();
         }
     }

@@ -2780,7 +2780,7 @@ pub fn message_el(
         line = line.on_mouse_down(MouseButton::Right, move |event, window, cx| {
             menu(RowAction::Context(event.position), &unique_id, window, cx)
         });
-        if !m.is_local_echo {
+        if !m.is_sending() {
             line = line.child(actions_bar(m, group, actions));
         }
     }
@@ -3151,7 +3151,7 @@ fn bubble_el(
         line = line.on_mouse_down(MouseButton::Right, move |event, window, cx| {
             menu(RowAction::Context(event.position), &unique_id, window, cx)
         });
-        if !m.is_local_echo {
+        if !m.is_sending() {
             line = line.child(actions_bar(m, group, actions));
         }
     }

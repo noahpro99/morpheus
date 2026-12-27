@@ -204,7 +204,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     if !pending.is_empty() {
         list = list.child(section("Invites", "invites"));
         for room in &pending {
-            list = list.child(flipped_as(shell, &mut keys, &format!("invite-{}", room.id), None, crate::invites::invite_row(shell, cx, room)));
+            list = list.child(flipped_as(shell, &mut keys, &format!("invite-{}", room.id), Some(room), crate::invites::invite_row(shell, cx, room)));
         }
     }
     // The Friends page, at the top of the DMs (as in Discord).
@@ -267,7 +267,9 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     if !found.unjoined.is_empty() {
         list = list.child(section("More channels", "more-channels"));
         for room in &found.unjoined {
-            list = list.child(flipped_as(shell, &mut keys, &format!("more-{}", room.id), None, unjoined_row(shell, cx, room)));
+            let key = format!("more-{}", room.id);
+            shell.more_cache.borrow_mut().insert(key.clone(), room.clone());
+            list = list.child(flipped_as(shell, &mut keys, &key, None, unjoined_row(shell, cx, room)));
         }
     } else if shell.directory_loading && matches!(scope, Scope::Space(_)) {
         // One grey row per child the server lists that we are not in yet: the real rows'
@@ -296,10 +298,21 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     }
     // The rows that went a moment ago fade out where they were (a kept picture, see `flip`); the rows below them glide up.
     for (key, y, h, at) in crate::flip::gone(&scope_key) {
-        let cached = shell.row_cache.borrow().get(&key).cloned();
-        let Some(room) = cached else { continue };
+        let picture: gpui::AnyElement = if key.starts_with("more-") {
+            let cached = shell.more_cache.borrow().get(&key).cloned();
+            let Some(room) = cached else { continue };
+            unjoined_row(shell, cx, &room).into_any_element()
+        } else {
+            let cached = shell.row_cache.borrow().get(&key).cloned();
+            let Some(room) = cached else { continue };
+            if key.starts_with("invite-") {
+                crate::invites::invite_row(shell, cx, &room).into_any_element()
+            } else {
+                row(shell, cx, &room, None, None).into_any_element()
+            }
+        };
         list = list.child(crate::e2e::ghost(crate::motion::fade_out(
-            div().absolute().top(px(y)).left(px(8.0)).right(px(8.0)).h(px(h)).child(row(shell, cx, &room, None, None)),
+            div().absolute().top(px(y)).left(px(8.0)).right(px(8.0)).h(px(h)).child(picture),
             gpui::SharedString::from(format!("room-out-{key}-{}", crate::flip::stamp(at))),
         )));
     }
