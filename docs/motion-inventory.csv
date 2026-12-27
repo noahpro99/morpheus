@@ -1368,7 +1368,7 @@ desktop,apps/desktop/src/chat.rs:107,render,cond-insert,"shell .thread .as_ref()
 desktop,apps/desktop/src/chat.rs:112,render,switch,&shell.thread,,instant-on-purpose,do:open-thread,inner match on shell.thread inside a guard that already proved it Some; the None arm is unreachable
 desktop,apps/desktop/src/chat.rs:143,render,cond-insert,.then(||,,instant-on-purpose,do:select-room,"DM avatar exists exactly when room.is_dm, a property of the room that never changes"
 desktop,apps/desktop/src/chat.rs:211,render,list,.children(icon_el),,instant-on-purpose,do:select-room,"icon_el is Some exactly when room.is_dm, a property of the room that never changes"
-desktop,apps/desktop/src/chat.rs:286,render,list,.children(topic_el.filter(|_| shows_topic)),,todo,ev:resize,topic shows or hides as the window is resized
+desktop,apps/desktop/src/chat.rs:286,render,list,.children(topic_el.filter(|_| shows_topic)),,instant-on-purpose,ev:resize,"a window resize is the pointer's (or the compositor's) own movement: the layout follows it frame for frame, since lagging a live resize would fight the user"
 desktop,apps/desktop/src/chat.rs:292,render,cond-insert,room.is_dm,,instant-on-purpose,do:select-room,"call button exists exactly when room.is_dm, a property of the room that never changes"
 desktop,apps/desktop/src/chat.rs:320,render,cond-insert,let Some(input) = &shell.search_input,search-clear,instant-on-purpose,do:select-room,search_input is created once with the shell (shell.rs:792) and stays for the session
 desktop,apps/desktop/src/chat.rs:350,render,style-state,text.is_empty(),,todo,do:search,right padding of the search box changes as text is typed or cleared
@@ -1515,6 +1515,9 @@ desktop,apps/desktop/src/friends.rs:398,impl FriendsPage.new_message_el,cond-ins
 desktop,apps/desktop/src/friends.rs:414,impl FriendsPage.list_el,cond-insert,rows.is_empty(),,todo,do:press,friends list swaps to the empty state with no easing
 desktop,apps/desktop/src/friends.rs:449,impl FriendsPage.list_el,list,"for (ix, (user_id, removed)) in rows.iter().enumerate()",,todo,do:press,friend rows pop in or out when added or removed
 desktop,apps/desktop/src/friends.rs:467,impl FriendsPage.list_el,cond-insert,removed,,todo,do:press,removed row swaps to its undo variant with no easing
+desktop,apps/desktop/src/glide.rs:35,impl GlideState.offset,animation-api,motion::SPATIAL.as_secs_f32,,animated,,uses the animation API
+desktop,apps/desktop/src/glide.rs:40,impl GlideState.offset,animation-api,motion::emphasized,,animated,,uses the animation API
+desktop,apps/desktop/src/glide.rs:71,impl Glide.start,animation-api,motion::reduced,,animated,,uses the animation API
 desktop,apps/desktop/src/input.rs:1045,impl TextInput.spell_menu_el,style-state,text_color(rgb(if live { theme::text_muted() } else { theme::text_faint() })),,instant-on-purpose,do:context-menu,spell menu rows are built from the snapshot taken when it opens (word and suggestions never change while open)
 desktop,apps/desktop/src/input.rs:1045,impl TextInput.spell_menu_el,style-state,.text_color(rgb(if live {,,instant-on-purpose,do:context-menu,spell menu rows are built from the snapshot taken when it opens (word and suggestions never change while open)
 desktop,apps/desktop/src/input.rs:1079,impl TextInput.spell_menu_el,cond-insert,"let Some((_, suggestions)) = &menu.word",,instant-on-purpose,do:context-menu,suggestions come from the snapshot taken when the menu opens
@@ -1602,10 +1605,10 @@ desktop,apps/desktop/src/login.rs:875,impl Login.render,cond-insert,shown.passwo
 desktop,apps/desktop/src/login.rs:894,impl Login.render,cond-insert,let Some(account) = self.stored.clone(),,todo,do:sign-in,"`stored` is loaded asynchronously (login.rs load_stored), so the Back-to-account button appears after the first draw"
 desktop,apps/desktop/src/login.rs:904,impl Login.render,cond-insert,probing,,todo,do:sign-in,probing indicator pops in while the server is checked
 desktop,apps/desktop/src/login.rs:913,impl Login.render,cond-insert,!probing && !flows.password && !flows.sso && !server.trim().is_empty(),,todo,do:sign-in,no-sign-in-method notice pops in after probing
-desktop,apps/desktop/src/main.rs:472,impl Root.render,switch,&self.screen,,todo,do:sign-in,"splash, login and rooms screens swap with no easing"
-desktop,apps/desktop/src/main.rs:481,impl Root.render,cond-insert,else of !rooms.read(cx).ready,,todo,ev:sync-state,splash swaps to rooms with no easing when ready
-desktop,apps/desktop/src/main.rs:859,run_window,animation-api,motion::bind,,animated,,uses the animation API
-desktop,apps/desktop/src/main.rs:954,main,animation-api,motion::init,,animated,,uses the animation API
+desktop,apps/desktop/src/main.rs:473,impl Root.render,switch,&self.screen,,todo,do:sign-in,"splash, login and rooms screens swap with no easing"
+desktop,apps/desktop/src/main.rs:482,impl Root.render,cond-insert,else of !rooms.read(cx).ready,,todo,ev:sync-state,splash swaps to rooms with no easing when ready
+desktop,apps/desktop/src/main.rs:860,run_window,animation-api,motion::bind,,animated,,uses the animation API
+desktop,apps/desktop/src/main.rs:955,main,animation-api,motion::init,,animated,,uses the animation API
 desktop,apps/desktop/src/media.rs:171,fetch_picture,switch,person,,not-ui,,"picks which core call fetches a picture, no UI"
 desktop,apps/desktop/src/media.rs:372,fetched,cond-insert,avatar,,not-ui,,"picture fetch helper, nothing drawn"
 desktop,apps/desktop/src/media.rs:528,avatar,switch,picture,,todo,ev:media-arrival,picture arrives after the avatar is drawn and replaces the initials
@@ -1665,121 +1668,133 @@ desktop,apps/desktop/src/message.rs:709,skeleton,cond-insert,*second > 0.0,,not-
 desktop,apps/desktop/src/message.rs:736,skeleton,list,.children(rows),,not-ui,,constant skeleton rows
 desktop,apps/desktop/src/message.rs:737,skeleton,cond-insert,older,,not-ui,,only tags the skeleton for tests
 desktop,apps/desktop/src/message.rs:739,skeleton,cond-insert,else of older,,not-ui,,only tags the skeleton for tests
-desktop,apps/desktop/src/message.rs:756,reactions_el,list,".children(reactions.iter().map(|reaction| { let key = reaction.key.clone(); let (actions, unique_id) = (action...",,todo,ev:reactions;do:react,reaction chip pops in or out under the message
-desktop,apps/desktop/src/message.rs:772,reactions_el,style-state,some actions,,not-ui,,attaches the click handler only
-desktop,apps/desktop/src/message.rs:788,reactions_el,cond-insert,"reaction.key.starts_with(""______"")",,instant-on-purpose,ev:reactions,"reaction.key kind (custom-emoji mxc vs unicode) is a property of the key, fixed per reaction chip"
-desktop,apps/desktop/src/message.rs:789,reactions_el,switch,crate::custom_emoji::image(&reaction.key),,todo,ev:media-arrival,placeholder box is replaced by the custom emoji picture when it loads
-desktop,apps/desktop/src/message.rs:803,reactions_el,cond-insert,"else of reaction.key.starts_with(""______"")",,instant-on-purpose,ev:reactions,"reaction.key kind (custom-emoji mxc vs unicode) is a property of the key, fixed per reaction chip"
-desktop,apps/desktop/src/message.rs:869,thread_chip,cond-insert,let Some(text) = crate::view_model::threads::chip_latest(&named),,todo,ev:threads,thread chip's latest-reply text swaps when a new reply arrives in the thread
-desktop,apps/desktop/src/message.rs:921,reply_quote,switch,&reply.summary,,todo,ev:timeline.set,reply quote skeleton is replaced by the quoted summary when it resolves
-desktop,apps/desktop/src/message.rs:980,attachment_card,cond-insert,!meta.is_empty(),,instant-on-purpose,ev:media-arrival,"size line comes from the event's info.size, fixed for a given event"
-desktop,apps/desktop/src/message.rs:996,attachment_card,style-state,text_color(rgb(if error { theme::danger() } else { theme::text_muted() })),,todo,ev:error,download error text colour flips with no ease
-desktop,apps/desktop/src/message.rs:996,attachment_card,style-state,.text_color(rgb(if error {,,todo,ev:error,download error text colour flips with no ease
-desktop,apps/desktop/src/message.rs:1016,attachment_card,switch,download,,todo,do:press;ev:media-arrival,Download button swaps for a status line
-desktop,apps/desktop/src/message.rs:1028,attachment_card,style-state,some start,,not-ui,,attaches the click handler only
-desktop,apps/desktop/src/message.rs:1228,image_el,list,.children(blur.map(|blur| { img(crate::media::drawn(blur)) .absolute() .size_full() .rounded(px(theme::RADIUS)...,,instant-on-purpose,ev:media-arrival,blurhash is built from the event's blurhash and shown from the first frame; its replacement by the picture is the media-arrival row
-desktop,apps/desktop/src/message.rs:1241,image_el,switch,picture,,animated,ev:media-arrival,picture opacity from motion::arrived
-desktop,apps/desktop/src/message.rs:1243,image_el,animation-api,motion::arrived,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:1246,image_el,style-state,some open,,not-ui,,attaches the click handler only
-desktop,apps/desktop/src/message.rs:1266,image_el,cond-insert,covered,,todo,do:press,spoiler cover pops off when clicked
-desktop,apps/desktop/src/message.rs:1350,gallery_el,list,for tile in &grid.tiles,,instant-on-purpose,ev:timeline.set,grid is computed from the event's own w/h sizes; tiles reserve their exact space (no-jump)
-desktop,apps/desktop/src/message.rs:1374,gallery_el,cond-insert,let Some(picture) = picture,,animated,ev:media-arrival,tile picture opacity from motion::arrived
-desktop,apps/desktop/src/message.rs:1382,gallery_el,animation-api,motion::arrived,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:1387,gallery_el,cond-insert,let Some(blur) = item.blurhash.as_deref().and_then(blur_image),,instant-on-purpose,ev:media-arrival,blurhash comes from the event's content and fills the tile from the first frame
-desktop,apps/desktop/src/message.rs:1397,gallery_el,switch,item.kind,,instant-on-purpose,ev:timeline.set,tile kind (image or video) is fixed by the event
-desktop,apps/desktop/src/message.rs:1456,gallery_el,cond-insert,let Some(more) = more,,instant-on-purpose,ev:timeline.set,"+N cover is computed from the event's media count, fixed by the event"
-desktop,apps/desktop/src/message.rs:1473,gallery_el,cond-insert,covered,,todo,do:press,spoiler cover pops off when clicked
-desktop,apps/desktop/src/message.rs:1539,gallery_el,list,.children(tiles),,instant-on-purpose,ev:timeline.set,grid is computed from the event's own w/h sizes; tiles reserve their exact space (no-jump)
-desktop,apps/desktop/src/message.rs:1563,video_el,switch,thumbnail,,todo,ev:media-arrival,video thumbnail pops in over the placeholder text
-desktop,apps/desktop/src/message.rs:1612,video_el,cond-insert,let Some(duration) = duration,,instant-on-purpose,ev:timeline.set,"duration comes from the event's video info, fixed for a given event"
-desktop,apps/desktop/src/message.rs:1642,msg_shield,style-state,text_color(rgb(if shield.red { theme::danger() } else { theme::text_faint() })),,todo,ev:verification,shield colour flips grey to red with no ease
-desktop,apps/desktop/src/message.rs:1642,msg_shield,style-state,.text_color(rgb(if shield.red {,,todo,ev:verification,shield colour flips grey to red with no ease
-desktop,apps/desktop/src/message.rs:1723,body_el,switch,&row.message.kind,,todo,ev:redactions;ev:edits,"body swaps kind in place (deleted, decrypted) with no ease"
-desktop,apps/desktop/src/message.rs:1784,body_el,cond-insert,!caption.is_empty(),,todo,ev:timeline.set,an edit of a media caption swaps it in instantly
-desktop,apps/desktop/src/message.rs:1838,body_el,cond-insert,let Some(player) = &pics.video,,todo,do:press,video thumbnail swaps for the player
-desktop,apps/desktop/src/message.rs:1872,body_el,style-state,"bg(if bubble.is_some() { rgba(theme::alpha(muted, 0x33)) } else { theme::fill_elevated() })",,todo,do:change-setting,bubble fill flips when the bubble layout setting is changed in Settings
-desktop,apps/desktop/src/message.rs:1908,body_el,switch,"(actions, crate::view_model::long_message::collapse(&blocks))",,instant-on-purpose,ev:timeline.set,collapse is computed from the message's own length; an edit re-evaluates it (edit rows)
-desktop,apps/desktop/src/message.rs:2166,actions_bar,list,for key in reactions.iter().copied(),,not-ui,,constant quick reaction set
-desktop,apps/desktop/src/message.rs:2178,actions_bar,cond-insert,crate::composer::may_react(),,todo,do:hover,"may_react() reads the open room's permissions, which a power-level change updates while the bar can be shown"
-desktop,apps/desktop/src/message.rs:2190,actions_bar,cond-insert,can_reply,,instant-on-purpose,do:hover,can_reply is fixed by the message's id kind (remote vs local)
-desktop,apps/desktop/src/message.rs:2210,actions_bar,cond-insert,m.can_edit,,instant-on-purpose,do:hover,m.can_edit is fixed by authorship of the event
-desktop,apps/desktop/src/message.rs:2235,sender_target,cond-insert,let Some(actions) = actions,,not-ui,,attaches click handlers only
-desktop,apps/desktop/src/message.rs:2278,avatar_button,style-state,top(if pressed { px(1.0) } else { px(0.0) }),,todo,do:press,1 px press nudge appears instantly on mouse down and clears on release
-desktop,apps/desktop/src/message.rs:2312,message_el,cond-insert,Option<AnyElement>,,not-ui,,"parameter type, not a branch"
-desktop,apps/desktop/src/message.rs:2323,message_el,cond-insert,let MessageKind::State(text) = &m.kind,,instant-on-purpose,ev:timeline.set,row kind (state line vs message) is fixed by the event
-desktop,apps/desktop/src/message.rs:2339,message_el,cond-insert,is_call,,instant-on-purpose,ev:timeline.set,is_call is fixed by the event's type
-desktop,apps/desktop/src/message.rs:2406,message_el,style-state,"bg(if is_ended { rgba(theme::bg_hover()) } else { rgba(theme::alpha(theme::ok(), 0x26)) })",,todo,ev:call.state,call icon background flips when the call ends
-desktop,apps/desktop/src/message.rs:2547,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule: a drawn row's grouping never changes (prepends go off-screen, nothing above moves)"
-desktop,apps/desktop/src/message.rs:2567,message_el,style-state,text_color(rgb(if m.is_own { theme::own() } else { theme::text() })),,instant-on-purpose,ev:timeline.set,"colour is picked by m.is_own, fixed by the event's sender"
-desktop,apps/desktop/src/message.rs:2567,message_el,style-state,.text_color(rgb(if m.is_own {,,instant-on-purpose,ev:timeline.set,"colour is picked by m.is_own, fixed by the event's sender"
-desktop,apps/desktop/src/message.rs:2607,message_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the header
-desktop,apps/desktop/src/message.rs:2612,message_el,cond-insert,let Some(reply) = &m.in_reply_to,,instant-on-purpose,ev:timeline.set,"in_reply_to is part of the event, fixed for a given event"
-desktop,apps/desktop/src/message.rs:2615,message_el,switch,pics.editor.borrow_mut().take(),,todo,do:edit-message,body swaps for the edit box
-desktop,apps/desktop/src/message.rs:2628,message_el,cond-insert,let Some(receipts) = receipts_below,,todo,ev:receipts,seen-by row pops in under the message
-desktop,apps/desktop/src/message.rs:2631,message_el,cond-insert,"let Some(card) = invite_embed(row, links)",,instant-on-purpose,ev:timeline.set,invite card derives from the message text drawn
-desktop,apps/desktop/src/message.rs:2634,message_el,cond-insert,let Some(card) = &pics.preview,,todo,ev:link-preview,link preview card pops in under the message
-desktop,apps/desktop/src/message.rs:2637,message_el,cond-insert,!m.reactions.is_empty(),,todo,ev:reactions,reaction row pops in under the message
-desktop,apps/desktop/src/message.rs:2640,message_el,cond-insert,let Some(thread) = &m.thread,,todo,ev:threads,thread chip pops in under the message
-desktop,apps/desktop/src/message.rs:2664,message_el,animation-api,motion::echo_opacity,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:2665,message_el,animation-api,motion::entering,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:2670,message_el,animation-api,motion::RISE,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:2672,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule: a drawn row's grouping never changes
-desktop,apps/desktop/src/message.rs:2680,message_el,cond-insert,pics.avatar_waiting && pics.avatar.is_none(),,todo,ev:media-arrival,avatar skeleton is replaced by the picture when it arrives
-desktop,apps/desktop/src/message.rs:2682,message_el,cond-insert,else of pics.avatar_waiting && pics.avatar.is_none(),,todo,ev:media-arrival,avatar picture replaces its skeleton when it arrives
-desktop,apps/desktop/src/message.rs:2702,message_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule: a drawn row's grouping never changes
-desktop,apps/desktop/src/message.rs:2713,message_el,list,.children(m.shield.as_ref().map(|shield| { div() .absolute() .left_0() .top(px((theme::REM * theme::LINE_HEIGH...,,todo,ev:verification,shield icon pops into the gutter
-desktop,apps/desktop/src/message.rs:2720,message_el,cond-insert,m.shield.is_none(),,todo,do:hover,hover time uses group_hover opacity on an element with no id
-desktop,apps/desktop/src/message.rs:2747,message_el,cond-insert,lit,,instant-on-purpose,ev:timeline.set,"`lit` is a property of the event (mentions the user), fixed per event"
-desktop,apps/desktop/src/message.rs:2761,message_el,cond-insert,let Some(actions) = actions,,todo,do:hover,hover action bar fades via group_hover opacity on an element with no id
-desktop,apps/desktop/src/message.rs:2767,message_el,cond-insert,!m.is_local_echo,,todo,ev:timeline.send-state,hover actions bar is added when a local echo becomes the sent event
-desktop,apps/desktop/src/message.rs:2775,message_el,cond-insert,pics.selected,,todo,do:keyboard-shortcut,vim selection bar pops in
-desktop,apps/desktop/src/message.rs:2800,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
-desktop,apps/desktop/src/message.rs:2806,message_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
-desktop,apps/desktop/src/message.rs:2822,bubble_el,cond-insert,Option<AnyElement>,,not-ui,,"parameter type, not a branch"
-desktop,apps/desktop/src/message.rs:2841,bubble_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
-desktop,apps/desktop/src/message.rs:2842,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
-desktop,apps/desktop/src/message.rs:2860,bubble_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the bubble header
-desktop,apps/desktop/src/message.rs:2862,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
-desktop,apps/desktop/src/message.rs:2909,bubble_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the bubble
-desktop,apps/desktop/src/message.rs:2915,bubble_el,cond-insert,let Some(reply) = &m.in_reply_to,,instant-on-purpose,ev:timeline.set,"in_reply_to is part of the event, fixed for a given event"
-desktop,apps/desktop/src/message.rs:2918,bubble_el,switch,pics.editor.borrow_mut().take(),,todo,do:edit-message,body swaps for the edit box
-desktop,apps/desktop/src/message.rs:2931,bubble_el,cond-insert,let Some(receipts) = receipts_below,,todo,ev:receipts,seen-by row pops in under the bubble
-desktop,apps/desktop/src/message.rs:2934,bubble_el,cond-insert,"let Some(card) = invite_embed(row, links)",,instant-on-purpose,ev:timeline.set,invite card derives from the message text drawn
-desktop,apps/desktop/src/message.rs:2937,bubble_el,cond-insert,let Some(card) = &pics.preview,,todo,ev:link-preview,link preview card pops in under the bubble
-desktop,apps/desktop/src/message.rs:2981,bubble_el,cond-insert,!m.reactions.is_empty(),,todo,ev:reactions,reaction row pops in under the bubble
-desktop,apps/desktop/src/message.rs:2982,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
-desktop,apps/desktop/src/message.rs:2984,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
-desktop,apps/desktop/src/message.rs:2992,bubble_el,cond-insert,let Some(thread) = &m.thread,,todo,ev:threads,thread chip pops in under the bubble
-desktop,apps/desktop/src/message.rs:2993,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
-desktop,apps/desktop/src/message.rs:2995,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
-desktop,apps/desktop/src/message.rs:3024,bubble_el,animation-api,motion::echo_opacity,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:3025,bubble_el,animation-api,motion::entering,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:3030,bubble_el,animation-api,motion::RISE,,animated,,uses the animation API
-desktop,apps/desktop/src/message.rs:3032,bubble_el,cond-insert,show_header && !own,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
-desktop,apps/desktop/src/message.rs:3038,bubble_el,cond-insert,pics.avatar_waiting && pics.avatar.is_none(),,todo,ev:media-arrival,avatar skeleton is replaced by the picture when it arrives
-desktop,apps/desktop/src/message.rs:3040,bubble_el,cond-insert,else of pics.avatar_waiting && pics.avatar.is_none(),,todo,ev:media-arrival,avatar picture replaces its skeleton when it arrives
-desktop,apps/desktop/src/message.rs:3060,bubble_el,cond-insert,!own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
-desktop,apps/desktop/src/message.rs:3071,bubble_el,list,.children(m.shield.as_ref().map(|shield| { div() .absolute() .left_0() .top(px((theme::REM * theme::LINE_HEIGH...,,todo,ev:verification,shield icon pops into the bubble gutter
-desktop,apps/desktop/src/message.rs:3078,bubble_el,cond-insert,m.shield.is_none(),,todo,do:hover,hover time uses group_hover opacity on an element with no id
-desktop,apps/desktop/src/message.rs:3108,bubble_el,cond-insert,lit,,instant-on-purpose,ev:timeline.set,"`lit` is a property of the event (mentions the user), fixed per event"
-desktop,apps/desktop/src/message.rs:3122,bubble_el,cond-insert,let Some(actions) = actions,,todo,do:hover,hover action bar fades via group_hover opacity on an element with no id
-desktop,apps/desktop/src/message.rs:3127,bubble_el,cond-insert,!m.is_local_echo,,todo,ev:timeline.send-state,hover actions bar is added when a local echo becomes the sent event
-desktop,apps/desktop/src/message.rs:3134,bubble_el,cond-insert,pics.selected,,todo,do:keyboard-shortcut,vim selection bar pops in
-desktop,apps/desktop/src/message.rs:3159,bubble_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
-desktop,apps/desktop/src/message.rs:3165,bubble_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
-desktop,apps/desktop/src/message.rs:3204,other_row,switch,row,,instant-on-purpose,ev:timeline.insert,"row kind is the timeline item's own variant, fixed per item"
-desktop,apps/desktop/src/message.rs:3351,invite_embed,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
-desktop,apps/desktop/src/message.rs:3422,preview_el,cond-insert,let Some(site) = &preview.site,,instant-on-purpose,ev:link-preview,a link-preview card arrives whole (all fields at once) behind the no-jump reserve (the arrival is the ev:link-preview row)
-desktop,apps/desktop/src/message.rs:3433,preview_el,cond-insert,let Some(title) = &preview.title,,instant-on-purpose,ev:link-preview,a link-preview card arrives whole (all fields at once) behind the no-jump reserve
-desktop,apps/desktop/src/message.rs:3443,preview_el,cond-insert,let Some(description) = &preview.description,,instant-on-purpose,ev:link-preview,a link-preview card arrives whole (all fields at once) behind the no-jump reserve
-desktop,apps/desktop/src/message.rs:3459,preview_el,cond-insert,preview.image.is_some(),,instant-on-purpose,ev:link-preview,image slot is reserved at the preview's final size by the no-jump reserve
-desktop,apps/desktop/src/message.rs:3467,preview_el,switch,&card.image,,animated,ev:media-arrival,preview image opacity from motion::arrived
-desktop,apps/desktop/src/message.rs:3477,preview_el,animation-api,motion::arrived,,animated,,uses the animation API
-desktop,apps/desktop/src/mini_call.rs:211,render,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
-desktop,apps/desktop/src/mini_call.rs:338,render,style-state,inner_left,,todo,do:drag-reorder,resize grip moves to the other corner when the mini tile is dragged to the other side
-desktop,apps/desktop/src/mini_call.rs:339,render,style-state,!inner_left,,todo,do:drag-reorder,resize grip moves to the other corner when the mini tile is dragged to the other side
-desktop,apps/desktop/src/mini_call.rs:406,render,cond-insert,let Some(frame) = frame,,todo,ev:media-arrival,first video frame appears in the tile when it arrives
-desktop,apps/desktop/src/mini_call.rs:411,render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:750,reactions_el,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:758,reactions_el,list,".children(reactions.iter().map(|reaction| { let key = reaction.key.clone(); let (actions, unique_id) = (action...",,animated,ev:reactions;do:react,a first reaction under a drawn row fades in (motion::arrives_late)
+desktop,apps/desktop/src/message.rs:774,reactions_el,style-state,some actions,,not-ui,,attaches the click handler only
+desktop,apps/desktop/src/message.rs:790,reactions_el,cond-insert,"reaction.key.starts_with(""______"")",,instant-on-purpose,ev:reactions,"reaction.key kind (custom-emoji mxc vs unicode) is a property of the key, fixed per reaction chip"
+desktop,apps/desktop/src/message.rs:791,reactions_el,switch,crate::custom_emoji::image(&reaction.key),,todo,ev:media-arrival,placeholder box is replaced by the custom emoji picture when it loads
+desktop,apps/desktop/src/message.rs:805,reactions_el,cond-insert,"else of reaction.key.starts_with(""______"")",,instant-on-purpose,ev:reactions,"reaction.key kind (custom-emoji mxc vs unicode) is a property of the key, fixed per reaction chip"
+desktop,apps/desktop/src/message.rs:872,thread_chip,cond-insert,let Some(text) = crate::view_model::threads::chip_latest(&named),,todo,ev:threads,thread chip's latest-reply text swaps when a new reply arrives in the thread
+desktop,apps/desktop/src/message.rs:924,reply_quote,switch,&reply.summary,,todo,ev:timeline.set,reply quote skeleton is replaced by the quoted summary when it resolves
+desktop,apps/desktop/src/message.rs:983,attachment_card,cond-insert,!meta.is_empty(),,instant-on-purpose,ev:media-arrival,"size line comes from the event's info.size, fixed for a given event"
+desktop,apps/desktop/src/message.rs:999,attachment_card,style-state,text_color(rgb(if error { theme::danger() } else { theme::text_muted() })),,todo,ev:error,download error text colour flips with no ease
+desktop,apps/desktop/src/message.rs:999,attachment_card,style-state,.text_color(rgb(if error {,,todo,ev:error,download error text colour flips with no ease
+desktop,apps/desktop/src/message.rs:1019,attachment_card,switch,download,,todo,do:press;ev:media-arrival,Download button swaps for a status line
+desktop,apps/desktop/src/message.rs:1031,attachment_card,style-state,some start,,not-ui,,attaches the click handler only
+desktop,apps/desktop/src/message.rs:1231,image_el,list,.children(blur.map(|blur| { img(crate::media::drawn(blur)) .absolute() .size_full() .rounded(px(theme::RADIUS)...,,instant-on-purpose,ev:media-arrival,blurhash is built from the event's blurhash and shown from the first frame; its replacement by the picture is the media-arrival row
+desktop,apps/desktop/src/message.rs:1244,image_el,switch,picture,,animated,ev:media-arrival,picture opacity from motion::arrived
+desktop,apps/desktop/src/message.rs:1246,image_el,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:1249,image_el,style-state,some open,,not-ui,,attaches the click handler only
+desktop,apps/desktop/src/message.rs:1269,image_el,cond-insert,covered,,todo,do:press,spoiler cover pops off when clicked
+desktop,apps/desktop/src/message.rs:1353,gallery_el,list,for tile in &grid.tiles,,instant-on-purpose,ev:timeline.set,grid is computed from the event's own w/h sizes; tiles reserve their exact space (no-jump)
+desktop,apps/desktop/src/message.rs:1377,gallery_el,cond-insert,let Some(picture) = picture,,animated,ev:media-arrival,tile picture opacity from motion::arrived
+desktop,apps/desktop/src/message.rs:1385,gallery_el,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:1390,gallery_el,cond-insert,let Some(blur) = item.blurhash.as_deref().and_then(blur_image),,instant-on-purpose,ev:media-arrival,blurhash comes from the event's content and fills the tile from the first frame
+desktop,apps/desktop/src/message.rs:1400,gallery_el,switch,item.kind,,instant-on-purpose,ev:timeline.set,tile kind (image or video) is fixed by the event
+desktop,apps/desktop/src/message.rs:1459,gallery_el,cond-insert,let Some(more) = more,,instant-on-purpose,ev:timeline.set,"+N cover is computed from the event's media count, fixed by the event"
+desktop,apps/desktop/src/message.rs:1476,gallery_el,cond-insert,covered,,todo,do:press,spoiler cover pops off when clicked
+desktop,apps/desktop/src/message.rs:1542,gallery_el,list,.children(tiles),,instant-on-purpose,ev:timeline.set,grid is computed from the event's own w/h sizes; tiles reserve their exact space (no-jump)
+desktop,apps/desktop/src/message.rs:1566,video_el,switch,thumbnail,,todo,ev:media-arrival,video thumbnail pops in over the placeholder text
+desktop,apps/desktop/src/message.rs:1615,video_el,cond-insert,let Some(duration) = duration,,instant-on-purpose,ev:timeline.set,"duration comes from the event's video info, fixed for a given event"
+desktop,apps/desktop/src/message.rs:1645,msg_shield,style-state,text_color(rgb(if shield.red { theme::danger() } else { theme::text_faint() })),,todo,ev:verification,shield colour flips grey to red with no ease
+desktop,apps/desktop/src/message.rs:1645,msg_shield,style-state,.text_color(rgb(if shield.red {,,todo,ev:verification,shield colour flips grey to red with no ease
+desktop,apps/desktop/src/message.rs:1726,body_el,switch,&row.message.kind,,todo,ev:redactions;ev:edits,"body swaps kind in place (deleted, decrypted) with no ease"
+desktop,apps/desktop/src/message.rs:1787,body_el,cond-insert,!caption.is_empty(),,todo,ev:timeline.set,an edit of a media caption swaps it in instantly
+desktop,apps/desktop/src/message.rs:1841,body_el,cond-insert,let Some(player) = &pics.video,,todo,do:press,video thumbnail swaps for the player
+desktop,apps/desktop/src/message.rs:1875,body_el,style-state,"bg(if bubble.is_some() { rgba(theme::alpha(muted, 0x33)) } else { theme::fill_elevated() })",,todo,do:change-setting,bubble fill flips when the bubble layout setting is changed in Settings
+desktop,apps/desktop/src/message.rs:1911,body_el,switch,"(actions, crate::view_model::long_message::collapse(&blocks))",,instant-on-purpose,ev:timeline.set,collapse is computed from the message's own length; an edit re-evaluates it (edit rows)
+desktop,apps/desktop/src/message.rs:2169,actions_bar,list,for key in reactions.iter().copied(),,not-ui,,constant quick reaction set
+desktop,apps/desktop/src/message.rs:2181,actions_bar,cond-insert,crate::composer::may_react(),,todo,do:hover,"may_react() reads the open room's permissions, which a power-level change updates while the bar can be shown"
+desktop,apps/desktop/src/message.rs:2193,actions_bar,cond-insert,can_reply,,instant-on-purpose,do:hover,can_reply is fixed by the message's id kind (remote vs local)
+desktop,apps/desktop/src/message.rs:2213,actions_bar,cond-insert,m.can_edit,,instant-on-purpose,do:hover,m.can_edit is fixed by authorship of the event
+desktop,apps/desktop/src/message.rs:2238,sender_target,cond-insert,let Some(actions) = actions,,not-ui,,attaches click handlers only
+desktop,apps/desktop/src/message.rs:2281,avatar_button,style-state,top(if pressed { px(1.0) } else { px(0.0) }),,todo,do:press,1 px press nudge appears instantly on mouse down and clears on release
+desktop,apps/desktop/src/message.rs:2315,message_el,cond-insert,Option<AnyElement>,,not-ui,,"parameter type, not a branch"
+desktop,apps/desktop/src/message.rs:2326,message_el,cond-insert,let MessageKind::State(text) = &m.kind,,instant-on-purpose,ev:timeline.set,row kind (state line vs message) is fixed by the event
+desktop,apps/desktop/src/message.rs:2342,message_el,cond-insert,is_call,,instant-on-purpose,ev:timeline.set,is_call is fixed by the event's type
+desktop,apps/desktop/src/message.rs:2409,message_el,style-state,"bg(if is_ended { rgba(theme::bg_hover()) } else { rgba(theme::alpha(theme::ok(), 0x26)) })",,todo,ev:call.state,call icon background flips when the call ends
+desktop,apps/desktop/src/message.rs:2550,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,"show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule: a drawn row's grouping never changes (prepends go off-screen, nothing above moves)"
+desktop,apps/desktop/src/message.rs:2570,message_el,style-state,text_color(rgb(if m.is_own { theme::own() } else { theme::text() })),,instant-on-purpose,ev:timeline.set,"colour is picked by m.is_own, fixed by the event's sender"
+desktop,apps/desktop/src/message.rs:2570,message_el,style-state,.text_color(rgb(if m.is_own {,,instant-on-purpose,ev:timeline.set,"colour is picked by m.is_own, fixed by the event's sender"
+desktop,apps/desktop/src/message.rs:2610,message_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the header
+desktop,apps/desktop/src/message.rs:2615,message_el,cond-insert,let Some(reply) = &m.in_reply_to,,instant-on-purpose,ev:timeline.set,"in_reply_to is part of the event, fixed for a given event"
+desktop,apps/desktop/src/message.rs:2618,message_el,switch,pics.editor.borrow_mut().take(),,todo,do:edit-message,body swaps for the edit box
+desktop,apps/desktop/src/message.rs:2631,message_el,cond-insert,let Some(receipts) = receipts_below,,todo,ev:receipts,seen-by row pops in under the message
+desktop,apps/desktop/src/message.rs:2634,message_el,cond-insert,"let Some(card) = invite_embed(row, links)",,instant-on-purpose,ev:timeline.set,invite card derives from the message text drawn
+desktop,apps/desktop/src/message.rs:2637,message_el,cond-insert,let Some(card) = &pics.preview,,todo,ev:link-preview,link preview card pops in under the message
+desktop,apps/desktop/src/message.rs:2641,message_el,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2643,message_el,cond-insert,!m.reactions.is_empty(),,animated,ev:reactions,a first reaction under a drawn row fades in (motion::arrives_late)
+desktop,apps/desktop/src/message.rs:2646,message_el,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2647,message_el,cond-insert,let Some(thread) = &m.thread,,animated,ev:threads,a thread chip that shows up under a drawn row fades in (motion::arrives_late)
+desktop,apps/desktop/src/message.rs:2675,message_el,animation-api,motion::echo_opacity,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2676,message_el,animation-api,motion::entering,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2681,message_el,animation-api,motion::RISE,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2683,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule: a drawn row's grouping never changes
+desktop,apps/desktop/src/message.rs:2691,message_el,cond-insert,pics.avatar_waiting && pics.avatar.is_none(),,todo,ev:media-arrival,avatar skeleton is replaced by the picture when it arrives
+desktop,apps/desktop/src/message.rs:2693,message_el,cond-insert,else of pics.avatar_waiting && pics.avatar.is_none(),,todo,ev:media-arrival,avatar picture replaces its skeleton when it arrives
+desktop,apps/desktop/src/message.rs:2713,message_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule: a drawn row's grouping never changes
+desktop,apps/desktop/src/message.rs:2724,message_el,list,.children(m.shield.as_ref().map(|shield| { div() .absolute() .left_0() .top(px((theme::REM * theme::LINE_HEIGH...,,todo,ev:verification,shield icon pops into the gutter
+desktop,apps/desktop/src/message.rs:2731,message_el,cond-insert,m.shield.is_none(),,todo,do:hover,hover time uses group_hover opacity on an element with no id
+desktop,apps/desktop/src/message.rs:2758,message_el,cond-insert,lit,,instant-on-purpose,ev:timeline.set,"`lit` is a property of the event (mentions the user), fixed per event"
+desktop,apps/desktop/src/message.rs:2772,message_el,cond-insert,let Some(actions) = actions,,todo,do:hover,hover action bar fades via group_hover opacity on an element with no id
+desktop,apps/desktop/src/message.rs:2778,message_el,cond-insert,!m.is_local_echo,,todo,ev:timeline.send-state,hover actions bar is added when a local echo becomes the sent event
+desktop,apps/desktop/src/message.rs:2786,message_el,cond-insert,pics.selected,,todo,do:keyboard-shortcut,vim selection bar pops in
+desktop,apps/desktop/src/message.rs:2811,message_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
+desktop,apps/desktop/src/message.rs:2817,message_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
+desktop,apps/desktop/src/message.rs:2833,bubble_el,cond-insert,Option<AnyElement>,,not-ui,,"parameter type, not a branch"
+desktop,apps/desktop/src/message.rs:2852,bubble_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
+desktop,apps/desktop/src/message.rs:2853,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
+desktop,apps/desktop/src/message.rs:2871,bubble_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the bubble header
+desktop,apps/desktop/src/message.rs:2873,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
+desktop,apps/desktop/src/message.rs:2920,bubble_el,list,.children(m.shield.as_ref().map(msg_shield)),,todo,ev:verification,shield icon pops into the bubble
+desktop,apps/desktop/src/message.rs:2926,bubble_el,cond-insert,let Some(reply) = &m.in_reply_to,,instant-on-purpose,ev:timeline.set,"in_reply_to is part of the event, fixed for a given event"
+desktop,apps/desktop/src/message.rs:2929,bubble_el,switch,pics.editor.borrow_mut().take(),,todo,do:edit-message,body swaps for the edit box
+desktop,apps/desktop/src/message.rs:2942,bubble_el,cond-insert,let Some(receipts) = receipts_below,,todo,ev:receipts,seen-by row pops in under the bubble
+desktop,apps/desktop/src/message.rs:2945,bubble_el,cond-insert,"let Some(card) = invite_embed(row, links)",,instant-on-purpose,ev:timeline.set,invite card derives from the message text drawn
+desktop,apps/desktop/src/message.rs:2948,bubble_el,cond-insert,let Some(card) = &pics.preview,,todo,ev:link-preview,link preview card pops in under the bubble
+desktop,apps/desktop/src/message.rs:2993,bubble_el,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:2995,bubble_el,cond-insert,!m.reactions.is_empty(),,animated,ev:reactions,a first reaction under a drawn row fades in (motion::arrives_late)
+desktop,apps/desktop/src/message.rs:2996,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
+desktop,apps/desktop/src/message.rs:2998,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
+desktop,apps/desktop/src/message.rs:3006,bubble_el,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:3007,bubble_el,cond-insert,let Some(thread) = &m.thread,,animated,ev:threads,a thread chip that shows up under a drawn row fades in (motion::arrives_late)
+desktop,apps/desktop/src/message.rs:3008,bubble_el,cond-insert,own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
+desktop,apps/desktop/src/message.rs:3010,bubble_el,cond-insert,else of own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
+desktop,apps/desktop/src/message.rs:3044,bubble_el,animation-api,motion::echo_opacity,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:3045,bubble_el,animation-api,motion::entering,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:3050,bubble_el,animation-api,motion::RISE,,animated,,uses the animation API
+desktop,apps/desktop/src/message.rs:3052,bubble_el,cond-insert,show_header && !own,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
+desktop,apps/desktop/src/message.rs:3058,bubble_el,cond-insert,pics.avatar_waiting && pics.avatar.is_none(),,todo,ev:media-arrival,avatar skeleton is replaced by the picture when it arrives
+desktop,apps/desktop/src/message.rs:3060,bubble_el,cond-insert,else of pics.avatar_waiting && pics.avatar.is_none(),,todo,ev:media-arrival,avatar picture replaces its skeleton when it arrives
+desktop,apps/desktop/src/message.rs:3080,bubble_el,cond-insert,!own,,instant-on-purpose,ev:timeline.set,"`own` is the event's sender, fixed per event"
+desktop,apps/desktop/src/message.rs:3091,bubble_el,list,.children(m.shield.as_ref().map(|shield| { div() .absolute() .left_0() .top(px((theme::REM * theme::LINE_HEIGH...,,todo,ev:verification,shield icon pops into the bubble gutter
+desktop,apps/desktop/src/message.rs:3098,bubble_el,cond-insert,m.shield.is_none(),,todo,do:hover,hover time uses group_hover opacity on an element with no id
+desktop,apps/desktop/src/message.rs:3128,bubble_el,cond-insert,lit,,instant-on-purpose,ev:timeline.set,"`lit` is a property of the event (mentions the user), fixed per event"
+desktop,apps/desktop/src/message.rs:3142,bubble_el,cond-insert,let Some(actions) = actions,,todo,do:hover,hover action bar fades via group_hover opacity on an element with no id
+desktop,apps/desktop/src/message.rs:3147,bubble_el,cond-insert,!m.is_local_echo,,todo,ev:timeline.send-state,hover actions bar is added when a local echo becomes the sent event
+desktop,apps/desktop/src/message.rs:3154,bubble_el,cond-insert,pics.selected,,todo,do:keyboard-shortcut,vim selection bar pops in
+desktop,apps/desktop/src/message.rs:3179,bubble_el,cond-insert,show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
+desktop,apps/desktop/src/message.rs:3185,bubble_el,cond-insert,else of show_header,,instant-on-purpose,ev:timeline.insert,show_header is a grouping decided by neighbours; AGENTS.md section 4 no-jump rule
+desktop,apps/desktop/src/message.rs:3224,other_row,switch,row,,instant-on-purpose,ev:timeline.insert,"row kind is the timeline item's own variant, fixed per item"
+desktop,apps/desktop/src/message.rs:3371,invite_embed,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
+desktop,apps/desktop/src/message.rs:3442,preview_el,cond-insert,let Some(site) = &preview.site,,instant-on-purpose,ev:link-preview,a link-preview card arrives whole (all fields at once) behind the no-jump reserve (the arrival is the ev:link-preview row)
+desktop,apps/desktop/src/message.rs:3453,preview_el,cond-insert,let Some(title) = &preview.title,,instant-on-purpose,ev:link-preview,a link-preview card arrives whole (all fields at once) behind the no-jump reserve
+desktop,apps/desktop/src/message.rs:3463,preview_el,cond-insert,let Some(description) = &preview.description,,instant-on-purpose,ev:link-preview,a link-preview card arrives whole (all fields at once) behind the no-jump reserve
+desktop,apps/desktop/src/message.rs:3479,preview_el,cond-insert,preview.image.is_some(),,instant-on-purpose,ev:link-preview,image slot is reserved at the preview's final size by the no-jump reserve
+desktop,apps/desktop/src/message.rs:3487,preview_el,switch,&card.image,,animated,ev:media-arrival,preview image opacity from motion::arrived
+desktop,apps/desktop/src/message.rs:3497,preview_el,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/mini_call.rs:225,render,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
+desktop,apps/desktop/src/mini_call.rs:227,render,animation-api,motion::cancel,,animated,,uses the animation API
+desktop,apps/desktop/src/mini_call.rs:232,render,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/mini_call.rs:236,render,animation-api,motion::leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/mini_call.rs:237,render,animation-api,motion::leave_app,,animated,,uses the animation API
+desktop,apps/desktop/src/mini_call.rs:239,render,animation-api,motion::leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/mini_call.rs:254,render,list,.children(last.frame),,animated,,"the mini tile is drawn once more, fading out, when it goes (mini-call-out)"
+desktop,apps/desktop/src/mini_call.rs:264,render_live,cond-insert,Option<AnyElement>,,not-ui,,"return type, not a branch"
+desktop,apps/desktop/src/mini_call.rs:391,render_live,style-state,inner_left,,todo,,resize grip moves to the other corner when the mini tile is dragged to the other side
+desktop,apps/desktop/src/mini_call.rs:392,render_live,style-state,!inner_left,,todo,,resize grip moves to the other corner when the mini tile is dragged to the other side
+desktop,apps/desktop/src/mini_call.rs:462,render_live,cond-insert,let Some(frame) = frame,,todo,,first video frame appears in the tile when it arrives
+desktop,apps/desktop/src/mini_call.rs:467,render_live,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/mod_view.rs:134,impl ModView.small_button,style-state,busy,,animated,do:press,opacity change on an element with an id
 desktop,apps/desktop/src/mod_view.rs:135,impl ModView.small_button,style-state,danger,,not-ui,,button look fixed per button class
 desktop,apps/desktop/src/mod_view.rs:139,impl ModView.small_button,style-state,!danger,,not-ui,,button look fixed per button class
@@ -2141,66 +2156,70 @@ desktop,apps/desktop/src/settings/toggle_row.rs:198,toggle_row_ext,style-state,h
 desktop,apps/desktop/src/settings/toggle_row.rs:199,toggle_row_ext,style-state,disabled,,not-ui,do:hover,cursor style only
 desktop,apps/desktop/src/settings/video.rs:58,impl SettingsView.video_section,cond-insert,"let Some((_, frame)) = &self.preview",,todo,do:press,camera preview frame pops in under the button
 desktop,apps/desktop/src/settings/video.rs:75,impl SettingsView.video_section,cond-insert,let Some(message) = &self.preview_message,,todo,do:press,camera error message pops in under the preview
-desktop,apps/desktop/src/settings.rs:848,impl SettingsView.onboarding_panel,switch,step,,todo,do:press,onboarding step body swaps with no easing
-desktop,apps/desktop/src/settings.rs:862,impl SettingsView.onboarding_panel,list,for dot in Step::ALL,,not-ui,do:press,"fixed set of step dots, always all present"
-desktop,apps/desktop/src/settings.rs:871,impl SettingsView.onboarding_panel,style-state,size(px(if here { 10.0 } else { 8.0 })),,todo,do:press,dot size jumps 8 to 10 when the step changes
-desktop,apps/desktop/src/settings.rs:871,impl SettingsView.onboarding_panel,style-state,.size(px(if here { 10.0 } else { 8.0 })),,todo,do:press,dot size jumps 8 to 10 when the step changes
-desktop,apps/desktop/src/settings.rs:873,impl SettingsView.onboarding_panel,style-state,bg(rgb(if here { theme::accent_solid() } else { theme::bg_elevated() })),,todo,do:press,dot colour has no id and is not eased
-desktop,apps/desktop/src/settings.rs:918,impl SettingsView.onboarding_panel,cond-insert,at > 0,,todo,do:press,Back button pops in from step 2 and resizes Next
-desktop,apps/desktop/src/settings.rs:964,impl SettingsView.onboarding_panel,list,.children(dots),,not-ui,do:press,container for the fixed dots list
-desktop,apps/desktop/src/settings.rs:1482,section_classed_with_tip,cond-insert,let Some(tip_text) = tip,,instant-on-purpose,do:open-page,tip is a literal per section call site
-desktop,apps/desktop/src/settings.rs:1507,section_classed_with_tip,style-state,highlighted,,todo,do:search,search-hit highlight bg on a section with no id jumps
-desktop,apps/desktop/src/settings.rs:1509,section_classed_with_tip,list,.children(children),,not-ui,do:open-page,passes through section content; changes counted at their own sites
-desktop,apps/desktop/src/settings.rs:1510,section_classed_with_tip,style-state,measured,,not-ui,do:open-page,"prepaint measuring callback, nothing drawn"
-desktop,apps/desktop/src/settings.rs:1595,impl SettingsView.flow_panel,cond-insert,let Some(code) = &panel.qr,,todo,ev:verification,QR code pops in
-desktop,apps/desktop/src/settings.rs:1598,impl SettingsView.flow_panel,cond-insert,!panel.emojis.is_empty(),,todo,ev:verification,emoji grid pops in
-desktop,apps/desktop/src/settings.rs:1604,impl SettingsView.flow_panel,list,".children(panel .emojis .iter() .enumerate() .map(|(index, (symbol, name))| { div() .w(relative(0.25)) .flex()...",,todo,ev:verification,emoji cells appear with the grid
-desktop,apps/desktop/src/settings.rs:1639,impl SettingsView.flow_panel,cond-insert,!panel.buttons.is_empty(),,todo,ev:verification,flow buttons pop in
-desktop,apps/desktop/src/settings.rs:1640,impl SettingsView.flow_panel,list,".children(panel.buttons.iter().map( |b| { let action = b.action; button(format!(""flow-{}"", b.label), b.label, ...",,todo,ev:verification,flow buttons appear with the row
-desktop,apps/desktop/src/settings.rs:1657,impl SettingsView.security_page,switch,&self.status,,todo,ev:verification,Checking placeholder swaps for the status list with no easing
-desktop,apps/desktop/src/settings.rs:1667,impl SettingsView.security_page,list,".children(status_lines(status).into_iter().map(|line| { let color = match line.class { ""ok"" => theme::ok(), ""w...",,todo,ev:verification,status lines pop in
-desktop,apps/desktop/src/settings.rs:1694,impl SettingsView.security_page,cond-insert,self.form.new_key.is_some(),,todo,do:press,new recovery key card pops in
-desktop,apps/desktop/src/settings.rs:1748,impl SettingsView.security_page,cond-insert,self.confirming,,todo,do:press,confirm-new-key card pops in
-desktop,apps/desktop/src/settings.rs:1766,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1783,impl SettingsView.security_page,cond-insert,self.resetting_identity,,todo,do:press,identity reset confirm card pops in
-desktop,apps/desktop/src/settings.rs:1813,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1834,impl SettingsView.security_page,cond-insert,!actions.is_empty(),,todo,ev:verification,action buttons block pops in when status loads
-desktop,apps/desktop/src/settings.rs:1838,impl SettingsView.security_page,cond-insert,actions.contains(&SecurityAction::Verify),,todo,ev:verification,unverified explanation line pops in
-desktop,apps/desktop/src/settings.rs:1848,impl SettingsView.security_page,list,for action in actions,,todo,ev:verification,action buttons appear with no easing
-desktop,apps/desktop/src/settings.rs:1849,impl SettingsView.security_page,switch,action,,todo,ev:verification,picks which action button is drawn
-desktop,apps/desktop/src/settings.rs:1852,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1868,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1882,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1891,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1920,impl SettingsView.security_page,cond-insert,actions.contains(&SecurityAction::EnterKey),,todo,ev:verification,enter-key form pops in
-desktop,apps/desktop/src/settings.rs:1949,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
-desktop,apps/desktop/src/settings.rs:1963,impl SettingsView.security_page,switch,&self.form.message,,todo,ev:error;do:press,ok or error note pops in
-desktop,apps/desktop/src/settings.rs:1974,impl SettingsView.security_page,cond-insert,let Some(state) = self.private_state,,todo,ev:sync-state,private-data block pops in
-desktop,apps/desktop/src/settings.rs:2014,impl SettingsView.security_page,switch,&self.devices,expand-devices,todo,ev:sync-state,devices loading skeleton is replaced by the device list when it loads
-desktop,apps/desktop/src/settings.rs:2065,impl SettingsView.security_page,list,.children(visible_devices.into_iter().map(device_row)),,todo,do:expand-collapse,device rows pop in and out on expand
-desktop,apps/desktop/src/settings.rs:2070,impl SettingsView.security_page,cond-insert,has_more,expand-devices,todo,ev:sync-state,Show more / less button appears or disappears when the device list length changes (sessions refresh or sign-out)
-desktop,apps/desktop/src/settings.rs:2071,impl SettingsView.security_page,cond-insert,self.devices_collapsed,expand-devices,todo,do:expand-collapse,Show more button is replaced by Show less when the user expands the device list
-desktop,apps/desktop/src/settings.rs:2115,impl SettingsView.security_page,cond-insert,else of self.devices_collapsed,collapse-devices,todo,do:expand-collapse,Show less button is replaced by Show more when the user collapses the device list
-desktop,apps/desktop/src/settings.rs:2238,impl SettingsView.account_page,list,.children(device_el),,todo,ev:sync-state,device id line pops in when the status loads
-desktop,apps/desktop/src/settings.rs:2275,impl SettingsView.account_page,list,.children(manage),,todo,do:open-page,"manage_url is fetched asynchronously (settings/pages.rs:1774), so the Manage account button appears after the page opens"
-desktop,apps/desktop/src/settings.rs:2322,device_row,list,".children(device.is_current.then(|| { div().ml_auto().child(tag( ""this device"", ""tag"", theme::alpha(theme::bg_...",,instant-on-purpose,ev:sync-state,"device.is_current is a property of each device entry, fixed per row"
-desktop,apps/desktop/src/settings.rs:2322,device_row,cond-insert,.children(device.is_current.then(||,,instant-on-purpose,ev:sync-state,"device.is_current is a property of each device entry, fixed per row"
-desktop,apps/desktop/src/settings.rs:2352,impl SettingsView.render,cond-insert,!self.open,,todo,do:open-page,settings modal and its dim pop in; own overlay without motion
-desktop,apps/desktop/src/settings.rs:2438,impl SettingsView.render,style-state,selected,,animated,do:hover;do:search,result row has id; bg colour eased
-desktop,apps/desktop/src/settings.rs:2439,impl SettingsView.render,style-state,!selected,,animated,do:hover;do:search,result row has id; hover bg eased
-desktop,apps/desktop/src/settings.rs:2492,impl SettingsView.render,cond-insert,searching && results.is_empty(),,todo,do:search,no-match message pops in
-desktop,apps/desktop/src/settings.rs:2569,impl SettingsView.render,cond-insert,searching,settings-results,todo,do:search,results list replaces the page nav with no easing
-desktop,apps/desktop/src/settings.rs:2580,impl SettingsView.render,list,.children(results),,todo,do:search,result rows pop in and out as the query changes
-desktop,apps/desktop/src/settings.rs:2597,impl SettingsView.render,list,.children(SettingsPage::listed(true) .into_iter() .filter(|item| !searching && *item != SettingsPage::Account)...,,todo,do:search,page nav rows pop out when searching starts
-desktop,apps/desktop/src/settings.rs:2616,impl SettingsView.render,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room;do:hover,nav row has id; text colour eased
-desktop,apps/desktop/src/settings.rs:2616,impl SettingsView.render,style-state,.text_color(rgb(if selected {,,animated,do:select-room;do:hover,nav row has id; text colour eased
-desktop,apps/desktop/src/settings.rs:2621,impl SettingsView.render,style-state,selected,,animated,do:select-room;do:hover,nav row has id; bg colour eased
-desktop,apps/desktop/src/settings.rs:2625,impl SettingsView.render,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,todo,do:open-page,"icon colour has no id, jumps while the label eases"
-desktop,apps/desktop/src/settings.rs:2625,impl SettingsView.render,style-state,".child(icon(item.glyph(), 18.0).text_color(rgb(if selected {",,todo,do:open-page,"icon colour has no id, jumps while the label eases"
-desktop,apps/desktop/src/settings.rs:2742,impl SettingsView.render,list,.children(body),,animated,do:open-page,page body wrapped in motion::fade_in on page switch
-desktop,apps/desktop/src/settings.rs:2783,impl SettingsView.render,cond-insert,self.fading_page == Some(page),,animated,do:open-page,motion::fade_in on the new page
-desktop,apps/desktop/src/settings.rs:2784,impl SettingsView.render,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/settings.rs:2789,impl SettingsView.render,cond-insert,else of self.fading_page == Some(page),,instant-on-purpose,do:open-page,"else branch: the page is already shown (fading_page != page), nothing is fading in"
+desktop,apps/desktop/src/settings.rs:722,impl SettingsView.open,animation-api,motion::cancel,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:770,impl SettingsView.close,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:774,impl SettingsView.close,animation-api,motion::leave_app,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:863,impl SettingsView.onboarding_panel,switch,step,,todo,do:press,onboarding step body swaps with no easing
+desktop,apps/desktop/src/settings.rs:877,impl SettingsView.onboarding_panel,list,for dot in Step::ALL,,not-ui,do:press,"fixed set of step dots, always all present"
+desktop,apps/desktop/src/settings.rs:886,impl SettingsView.onboarding_panel,style-state,size(px(if here { 10.0 } else { 8.0 })),,todo,do:press,dot size jumps 8 to 10 when the step changes
+desktop,apps/desktop/src/settings.rs:886,impl SettingsView.onboarding_panel,style-state,.size(px(if here { 10.0 } else { 8.0 })),,todo,do:press,dot size jumps 8 to 10 when the step changes
+desktop,apps/desktop/src/settings.rs:888,impl SettingsView.onboarding_panel,style-state,bg(rgb(if here { theme::accent_solid() } else { theme::bg_elevated() })),,todo,do:press,dot colour has no id and is not eased
+desktop,apps/desktop/src/settings.rs:933,impl SettingsView.onboarding_panel,cond-insert,at > 0,,todo,do:press,Back button pops in from step 2 and resizes Next
+desktop,apps/desktop/src/settings.rs:979,impl SettingsView.onboarding_panel,list,.children(dots),,not-ui,do:press,container for the fixed dots list
+desktop,apps/desktop/src/settings.rs:1497,section_classed_with_tip,cond-insert,let Some(tip_text) = tip,,instant-on-purpose,do:open-page,tip is a literal per section call site
+desktop,apps/desktop/src/settings.rs:1522,section_classed_with_tip,style-state,highlighted,,todo,do:search,search-hit highlight bg on a section with no id jumps
+desktop,apps/desktop/src/settings.rs:1524,section_classed_with_tip,list,.children(children),,not-ui,do:open-page,passes through section content; changes counted at their own sites
+desktop,apps/desktop/src/settings.rs:1525,section_classed_with_tip,style-state,measured,,not-ui,do:open-page,"prepaint measuring callback, nothing drawn"
+desktop,apps/desktop/src/settings.rs:1610,impl SettingsView.flow_panel,cond-insert,let Some(code) = &panel.qr,,todo,ev:verification,QR code pops in
+desktop,apps/desktop/src/settings.rs:1613,impl SettingsView.flow_panel,cond-insert,!panel.emojis.is_empty(),,todo,ev:verification,emoji grid pops in
+desktop,apps/desktop/src/settings.rs:1619,impl SettingsView.flow_panel,list,".children(panel .emojis .iter() .enumerate() .map(|(index, (symbol, name))| { div() .w(relative(0.25)) .flex()...",,todo,ev:verification,emoji cells appear with the grid
+desktop,apps/desktop/src/settings.rs:1654,impl SettingsView.flow_panel,cond-insert,!panel.buttons.is_empty(),,todo,ev:verification,flow buttons pop in
+desktop,apps/desktop/src/settings.rs:1655,impl SettingsView.flow_panel,list,".children(panel.buttons.iter().map( |b| { let action = b.action; button(format!(""flow-{}"", b.label), b.label, ...",,todo,ev:verification,flow buttons appear with the row
+desktop,apps/desktop/src/settings.rs:1672,impl SettingsView.security_page,switch,&self.status,,todo,ev:verification,Checking placeholder swaps for the status list with no easing
+desktop,apps/desktop/src/settings.rs:1682,impl SettingsView.security_page,list,".children(status_lines(status).into_iter().map(|line| { let color = match line.class { ""ok"" => theme::ok(), ""w...",,todo,ev:verification,status lines pop in
+desktop,apps/desktop/src/settings.rs:1709,impl SettingsView.security_page,cond-insert,self.form.new_key.is_some(),,todo,do:press,new recovery key card pops in
+desktop,apps/desktop/src/settings.rs:1763,impl SettingsView.security_page,cond-insert,self.confirming,,todo,do:press,confirm-new-key card pops in
+desktop,apps/desktop/src/settings.rs:1781,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1798,impl SettingsView.security_page,cond-insert,self.resetting_identity,,todo,do:press,identity reset confirm card pops in
+desktop,apps/desktop/src/settings.rs:1828,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1849,impl SettingsView.security_page,cond-insert,!actions.is_empty(),,todo,ev:verification,action buttons block pops in when status loads
+desktop,apps/desktop/src/settings.rs:1853,impl SettingsView.security_page,cond-insert,actions.contains(&SecurityAction::Verify),,todo,ev:verification,unverified explanation line pops in
+desktop,apps/desktop/src/settings.rs:1863,impl SettingsView.security_page,list,for action in actions,,todo,ev:verification,action buttons appear with no easing
+desktop,apps/desktop/src/settings.rs:1864,impl SettingsView.security_page,switch,action,,todo,ev:verification,picks which action button is drawn
+desktop,apps/desktop/src/settings.rs:1867,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1883,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1897,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1906,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1935,impl SettingsView.security_page,cond-insert,actions.contains(&SecurityAction::EnterKey),,todo,ev:verification,enter-key form pops in
+desktop,apps/desktop/src/settings.rs:1964,impl SettingsView.security_page,style-state,busy,,animated,do:press,button has id; busy opacity is eased
+desktop,apps/desktop/src/settings.rs:1978,impl SettingsView.security_page,switch,&self.form.message,,todo,ev:error;do:press,ok or error note pops in
+desktop,apps/desktop/src/settings.rs:1989,impl SettingsView.security_page,cond-insert,let Some(state) = self.private_state,,todo,ev:sync-state,private-data block pops in
+desktop,apps/desktop/src/settings.rs:2029,impl SettingsView.security_page,switch,&self.devices,expand-devices,todo,ev:sync-state,devices loading skeleton is replaced by the device list when it loads
+desktop,apps/desktop/src/settings.rs:2080,impl SettingsView.security_page,list,.children(visible_devices.into_iter().map(device_row)),,todo,do:expand-collapse,device rows pop in and out on expand
+desktop,apps/desktop/src/settings.rs:2085,impl SettingsView.security_page,cond-insert,has_more,expand-devices,todo,ev:sync-state,Show more / less button appears or disappears when the device list length changes (sessions refresh or sign-out)
+desktop,apps/desktop/src/settings.rs:2086,impl SettingsView.security_page,cond-insert,self.devices_collapsed,expand-devices,todo,do:expand-collapse,Show more button is replaced by Show less when the user expands the device list
+desktop,apps/desktop/src/settings.rs:2130,impl SettingsView.security_page,cond-insert,else of self.devices_collapsed,collapse-devices,todo,do:expand-collapse,Show less button is replaced by Show more when the user collapses the device list
+desktop,apps/desktop/src/settings.rs:2253,impl SettingsView.account_page,list,.children(device_el),,todo,ev:sync-state,device id line pops in when the status loads
+desktop,apps/desktop/src/settings.rs:2290,impl SettingsView.account_page,list,.children(manage),,todo,do:open-page,"manage_url is fetched asynchronously (settings/pages.rs:1774), so the Manage account button appears after the page opens"
+desktop,apps/desktop/src/settings.rs:2337,device_row,list,".children(device.is_current.then(|| { div().ml_auto().child(tag( ""this device"", ""tag"", theme::alpha(theme::bg_...",,instant-on-purpose,ev:sync-state,"device.is_current is a property of each device entry, fixed per row"
+desktop,apps/desktop/src/settings.rs:2337,device_row,cond-insert,.children(device.is_current.then(||,,instant-on-purpose,ev:sync-state,"device.is_current is a property of each device entry, fixed per row"
+desktop,apps/desktop/src/settings.rs:2367,impl SettingsView.render,cond-insert,!self.open,,animated,do:open-page,settings overlay fades in and out (settings-in / settings-out)
+desktop,apps/desktop/src/settings.rs:2453,impl SettingsView.render,style-state,selected,,animated,do:hover;do:search,result row has id; bg colour eased
+desktop,apps/desktop/src/settings.rs:2454,impl SettingsView.render,style-state,!selected,,animated,do:hover;do:search,result row has id; hover bg eased
+desktop,apps/desktop/src/settings.rs:2507,impl SettingsView.render,cond-insert,searching && results.is_empty(),,todo,do:search,no-match message pops in
+desktop,apps/desktop/src/settings.rs:2584,impl SettingsView.render,cond-insert,searching,settings-results,todo,do:search,results list replaces the page nav with no easing
+desktop,apps/desktop/src/settings.rs:2595,impl SettingsView.render,list,.children(results),,todo,do:search,result rows pop in and out as the query changes
+desktop,apps/desktop/src/settings.rs:2612,impl SettingsView.render,list,.children(SettingsPage::listed(true) .into_iter() .filter(|item| !searching && *item != SettingsPage::Account)...,,todo,do:search,page nav rows pop out when searching starts
+desktop,apps/desktop/src/settings.rs:2631,impl SettingsView.render,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room;do:hover,nav row has id; text colour eased
+desktop,apps/desktop/src/settings.rs:2631,impl SettingsView.render,style-state,.text_color(rgb(if selected {,,animated,do:select-room;do:hover,nav row has id; text colour eased
+desktop,apps/desktop/src/settings.rs:2636,impl SettingsView.render,style-state,selected,,animated,do:select-room;do:hover,nav row has id; bg colour eased
+desktop,apps/desktop/src/settings.rs:2640,impl SettingsView.render,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,todo,do:open-page,"icon colour has no id, jumps while the label eases"
+desktop,apps/desktop/src/settings.rs:2640,impl SettingsView.render,style-state,".child(icon(item.glyph(), 18.0).text_color(rgb(if selected {",,todo,do:open-page,"icon colour has no id, jumps while the label eases"
+desktop,apps/desktop/src/settings.rs:2757,impl SettingsView.render,list,.children(body),,animated,do:open-page,page body wrapped in motion::fade_in on page switch
+desktop,apps/desktop/src/settings.rs:2798,impl SettingsView.render,cond-insert,self.fading_page == Some(page),,animated,do:open-page,motion::fade_in on the new page
+desktop,apps/desktop/src/settings.rs:2799,impl SettingsView.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2804,impl SettingsView.render,cond-insert,else of self.fading_page == Some(page),,instant-on-purpose,do:open-page,"else branch: the page is already shown (fading_page != page), nothing is fading in"
+desktop,apps/desktop/src/settings.rs:2810,impl SettingsView.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
 desktop,apps/desktop/src/shell.rs:888,impl Shell.open_thread,animation-api,motion::cancel,,animated,,uses the animation API
 desktop,apps/desktop/src/shell.rs:920,impl Shell.open_thread,animation-api,motion::leave_app,,animated,do:navigate-back,uses the animation API
 desktop,apps/desktop/src/shell.rs:1912,backup_prompt,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,do:press,primary flag constant per button
@@ -2240,36 +2259,41 @@ desktop,apps/desktop/src/switcher.rs:634,impl crate.toggle_switcher,animation-ap
 desktop,apps/desktop/src/switcher.rs:639,impl crate.toggle_switcher,animation-api,motion::cancel,,animated,,uses the animation API
 desktop,apps/desktop/src/switcher.rs:653,impl crate.toggle_switcher,animation-api,motion::hand_off,,animated,,uses the animation API
 desktop,apps/desktop/src/thread.rs:240,impl ThreadPanel.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:1004,impl TimelineView.rebuild,animation-api,motion::enter,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:1299,impl TimelineView.render_row,cond-insert,"else of let (true, Some(preview)) = (shown, card)",,instant-on-purpose,ev:link-preview,else branch of the no-jump reserve: the preview is simply not drawn until it fits (the arrival is the ev:link-preview row)
-desktop,apps/desktop/src/timeline.rs:1302,impl TimelineView.render_row,cond-insert,"let (0, Some(height), Row::Skeleton { older: true }) = (ix, self.top_gap, &row)",,new,,
-desktop,apps/desktop/src/timeline.rs:1329,impl TimelineView.render_row,cond-insert,self.ignored.contains(row.message.sender.as_str()) && !self.revealed.contains(&row.message.unique_id),,todo,do:expand-collapse,ignored message unfolds with no easing
-desktop,apps/desktop/src/timeline.rs:1494,impl TimelineView.render_row,cond-insert,let Some(readers) = seen_readers,,todo,ev:receipts,read-by faces pop in
-desktop,apps/desktop/src/timeline.rs:1528,impl TimelineView.render_row,list,"for (i, user) in visible_readers.into_iter().enumerate()",,todo,ev:receipts,read-by faces pop in
-desktop,apps/desktop/src/timeline.rs:1554,impl TimelineView.render_row,cond-insert,let Some(label) = overflow_label,,todo,ev:receipts,plus N label pops in
-desktop,apps/desktop/src/timeline.rs:1593,impl TimelineView.render_row,cond-insert,let Some(centre) = single_column,,todo,ev:receipts,receipts placement flips between single column and gutter as the window is resized
-desktop,apps/desktop/src/timeline.rs:1603,impl TimelineView.render_row,cond-insert,fits,,todo,ev:receipts,receipt faces move into or out of the text line as the window is resized or text changes
-desktop,apps/desktop/src/timeline.rs:1613,impl TimelineView.render_row,cond-insert,else of fits,,todo,ev:receipts,receipt faces move to a separate line as the window is resized or text changes
-desktop,apps/desktop/src/timeline.rs:1617,impl TimelineView.render_row,cond-insert,"self.reserve.show( &row.message.unique_id, crate::view_model::no_jump::Late::ReceiptsBelow, true, newest, )",,instant-on-purpose,ev:receipts,"AGENTS.md section 4 no-jump rule: the receipts slot is reserved before the faces arrive, so it never moves a drawn row"
-desktop,apps/desktop/src/timeline.rs:1655,impl TimelineView.render_row,switch,receipts_overlay,,todo,ev:receipts,overlay faces pop in at the bottom edge
-desktop,apps/desktop/src/timeline.rs:2143,impl TimelineView.scrollbar_el,cond-insert,Option<AnyElement>,,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2177,impl TimelineView.scrollbar_el,cond-insert,let thumb = (frame.opacity > 0.0).then(||,,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2185,impl TimelineView.scrollbar_el,style-state,bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() })),,todo,do:hover,thumb colour switches when it widens
-desktop,apps/desktop/src/timeline.rs:2231,impl TimelineView.scrollbar_el,list,.children(thumb),,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2272,impl TimelineView.render,list,list(self.list.clone(),,animated,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions;do:send-message;do:delete-message,a message arriving at the newest end rises 6 px and fades in over 200 ms (motion::enter in TimelineView::rebuild); prepend and first load stay instant (motion_1029)
-desktop,apps/desktop/src/timeline.rs:2300,impl TimelineView.render,list,.children(scrollbar),,animated,do:scroll,scrollbar thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2304,impl TimelineView.render,cond-insert,dragging,,not-ui,do:scroll,invisible mouse listener canvas while dragging
-desktop,apps/desktop/src/timeline.rs:2343,impl TimelineView.render,cond-insert,let Some(error) = &self.load_error,,todo,ev:error,load error text pops in
-desktop,apps/desktop/src/timeline.rs:2362,impl TimelineView.render,cond-insert,away,jump-to-bottom,animated,do:scroll;do:jump-to-latest,jump pill uses motion::rise_in
-desktop,apps/desktop/src/timeline.rs:2392,impl TimelineView.render,list,".children(show_key.then(|| { crate::dialogs::key_cap_hover( ""Esc"", rest_fill, hover_fill, ""jump-pill"", ) }))",,instant-on-purpose,do:open-thread,show_key is fixed by the panel mode (thread vs side panel) when the view is built
-desktop,apps/desktop/src/timeline.rs:2401,impl TimelineView.render,animation-api,motion::rise_in,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:2448,impl TimelineView.render,cond-insert,banner,,todo,ev:verification;do:verify,key banner pops in above the timeline
-desktop,apps/desktop/src/timeline.rs:2470,key_banner,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2475,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2475,key_banner,style-state,.text_color(if primary {,,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2480,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2480,key_banner,style-state,".child(icon(glyph, 16.0).text_color(if primary {",,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:3209,impl TimelineView.edit_el,cond-insert,Option<AnyElement>,,todo,do:edit-message,"the message text is replaced by the edit input when the user starts editing, and back when done"
+desktop,apps/desktop/src/timeline.rs:842,impl TimelineView.settle_step,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:855,impl TimelineView.settle_step,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:863,impl TimelineView.settle_step,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:881,impl TimelineView.hold_plan,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:1088,impl TimelineView.rebuild,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:1176,impl TimelineView.rebuild,animation-api,motion::enter,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:1478,impl TimelineView.render_row,cond-insert,"else of let (true, Some(preview)) = (shown, card)",,instant-on-purpose,ev:link-preview,else branch of the no-jump reserve: the preview is simply not drawn until it fits (the arrival is the ev:link-preview row)
+desktop,apps/desktop/src/timeline.rs:1481,impl TimelineView.render_row,cond-insert,"let (0, Some(height), Row::Skeleton { older: true }) = (ix, self.top_gap, &row)",,instant-on-purpose,,the placeholder keeps its measured height so the rows below never move (#1038)
+desktop,apps/desktop/src/timeline.rs:1508,impl TimelineView.render_row,cond-insert,self.ignored.contains(row.message.sender.as_str()) && !self.revealed.contains(&row.message.unique_id),,todo,do:expand-collapse,ignored message unfolds with no easing
+desktop,apps/desktop/src/timeline.rs:1673,impl TimelineView.render_row,cond-insert,let Some(readers) = seen_readers,,todo,ev:receipts,read-by faces pop in
+desktop,apps/desktop/src/timeline.rs:1707,impl TimelineView.render_row,list,"for (i, user) in visible_readers.into_iter().enumerate()",,todo,ev:receipts,read-by faces pop in
+desktop,apps/desktop/src/timeline.rs:1733,impl TimelineView.render_row,cond-insert,let Some(label) = overflow_label,,todo,ev:receipts,plus N label pops in
+desktop,apps/desktop/src/timeline.rs:1772,impl TimelineView.render_row,cond-insert,let Some(centre) = single_column,,todo,ev:receipts,receipts placement flips between single column and gutter as the window is resized
+desktop,apps/desktop/src/timeline.rs:1782,impl TimelineView.render_row,cond-insert,fits,,todo,ev:receipts,receipt faces move into or out of the text line as the window is resized or text changes
+desktop,apps/desktop/src/timeline.rs:1792,impl TimelineView.render_row,cond-insert,else of fits,,todo,ev:receipts,receipt faces move to a separate line as the window is resized or text changes
+desktop,apps/desktop/src/timeline.rs:1796,impl TimelineView.render_row,cond-insert,"self.reserve.show( &row.message.unique_id, crate::view_model::no_jump::Late::ReceiptsBelow, true, newest, )",,instant-on-purpose,ev:receipts,"AGENTS.md section 4 no-jump rule: the receipts slot is reserved before the faces arrive, so it never moves a drawn row"
+desktop,apps/desktop/src/timeline.rs:1834,impl TimelineView.render_row,switch,receipts_overlay,,todo,ev:receipts,overlay faces pop in at the bottom edge
+desktop,apps/desktop/src/timeline.rs:2328,impl TimelineView.scrollbar_el,cond-insert,Option<AnyElement>,,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2362,impl TimelineView.scrollbar_el,cond-insert,let thumb = (frame.opacity > 0.0).then(||,,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2370,impl TimelineView.scrollbar_el,style-state,bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() })),,todo,do:hover,thumb colour switches when it widens
+desktop,apps/desktop/src/timeline.rs:2416,impl TimelineView.scrollbar_el,list,.children(thumb),,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2460,impl TimelineView.render,list,list(self.list.clone(),,animated,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions;do:send-message;do:delete-message,a message arriving at the newest end rises 6 px and fades in over 200 ms (motion::enter in TimelineView::rebuild); prepend and first load stay instant (motion_1029)
+desktop,apps/desktop/src/timeline.rs:2488,impl TimelineView.render,list,.children(scrollbar),,animated,do:scroll,scrollbar thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2492,impl TimelineView.render,cond-insert,dragging,,not-ui,do:scroll,invisible mouse listener canvas while dragging
+desktop,apps/desktop/src/timeline.rs:2531,impl TimelineView.render,cond-insert,let Some(error) = &self.load_error,,todo,ev:error,load error text pops in
+desktop,apps/desktop/src/timeline.rs:2550,impl TimelineView.render,cond-insert,away,jump-to-bottom,animated,do:scroll;do:jump-to-latest,jump pill uses motion::rise_in
+desktop,apps/desktop/src/timeline.rs:2580,impl TimelineView.render,list,".children(show_key.then(|| { crate::dialogs::key_cap_hover( ""Esc"", rest_fill, hover_fill, ""jump-pill"", ) }))",,instant-on-purpose,do:open-thread,show_key is fixed by the panel mode (thread vs side panel) when the view is built
+desktop,apps/desktop/src/timeline.rs:2589,impl TimelineView.render,animation-api,motion::rise_in,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:2636,impl TimelineView.render,cond-insert,banner,,todo,ev:verification;do:verify,key banner pops in above the timeline
+desktop,apps/desktop/src/timeline.rs:2658,key_banner,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2663,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2663,key_banner,style-state,.text_color(if primary {,,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2668,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2668,key_banner,style-state,".child(icon(glyph, 16.0).text_color(if primary {",,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:3397,impl TimelineView.edit_el,cond-insert,Option<AnyElement>,,todo,do:edit-message,"the message text is replaced by the edit input when the user starts editing, and back when done"
 desktop,apps/desktop/src/titlebar.rs:45,title_mark,switch,server,,todo,do:select-room,title mark swaps between logo and server icon
 desktop,apps/desktop/src/titlebar.rs:191,streamer_button,cond-insert,!on,,todo,do:toggle-setting,streamer button pops in and out
 desktop,apps/desktop/src/titlebar.rs:264,render,cond-insert,unread > 0,,todo,ev:unread-counts,inbox badge pops in
@@ -2283,7 +2307,8 @@ desktop,apps/desktop/src/tooltip.rs:193,impl Tip.render,cond-insert,below,,insta
 desktop,apps/desktop/src/tooltip.rs:195,impl Tip.render,cond-insert,else of below,,instant-on-purpose,do:hover,tooltip arrow side is chosen from the anchor before the first frame; the tooltip does not move while shown
 desktop,apps/desktop/src/tray.rs:1020,install_native.tinted_tray_icon_keeps_the_badge_vivid_red,list,"for tint in [ [255, 0, 0], [0, 200, 0], [255, 255, 255], [0x1c, 0x1c, 0x1c], ]",,not-ui,do:press,inside a unit test
 desktop,apps/desktop/src/typing.rs:53,impl TypingView.render,switch,typing::line(&shown),,animated,ev:typing,typing line uses motion::fade_in
-desktop,apps/desktop/src/typing.rs:59,impl TypingView.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/typing.rs:55,impl TypingView.render,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/typing.rs:69,impl TypingView.render,animation-api,motion::arrives_late,,animated,,uses the animation API
 desktop,apps/desktop/src/update.rs:180,topbar_button,cond-insert,Option<AnyElement>,update-now,todo,ev:sync-state,update button pops into the bar
 desktop,apps/desktop/src/update.rs:187,topbar_button,switch,action,update-now,todo,ev:sync-state,"top-bar update button changes kind (available, downloading, restart) as the update progresses"
 desktop,apps/desktop/src/user_bar.rs:45,ghost,style-state,some on_click,,not-ui,do:hover,"optional click handler, nothing visual"

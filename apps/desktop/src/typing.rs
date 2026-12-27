@@ -51,24 +51,27 @@ impl Render for TypingView {
             .map(|name| crate::streamer::name(name))
             .collect();
         match typing::line(&shown) {
-            None => div()
-                .h(px(8.0))
-                .flex_none()
-                .e2e("div", "typing empty")
-                .into_any_element(),
-            Some(text) => crate::motion::fade_in(
+            None => {
+                crate::motion::arrives_late("typing-line", false);
                 div()
                     .h(px(20.0))
                     .flex_none()
-                    .px(px(20.0))
-                    .text_size(px(0.8 * theme::REM))
-                    .text_color(rgb(theme::text_muted()))
-                    .child(text.clone()),
-                "typing-in",
-            )
-            .e2e("div", "typing")
-            .text(text)
-            .into_any_element(),
+                    .e2e("div", "typing empty")
+                    .into_any_element()
+            }
+            // The line fades in when it shows up under an empty one (and not again as the names in it change).
+            Some(text) => div()
+                .h(px(20.0))
+                .flex_none()
+                .px(px(20.0))
+                .text_size(px(0.8 * theme::REM))
+                .text_color(rgb(theme::text_muted()))
+                .opacity(crate::motion::arrives_late("typing-line", true))
+                .child(text.clone())
+                .e2e("div", "typing")
+                .text(text)
+                .into_any_element(),
+
         }
     }
 }

@@ -445,7 +445,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                     content = content.child(typing.clone());
                 } else {
                     content =
-                        content.child(div().h(px(8.0)).flex_none().e2e("div", "typing empty"));
+                        content.child(div().h(px(20.0)).flex_none().e2e("div", "typing empty"));
                 }
                 content = content.child(composer.clone());
             }
@@ -453,7 +453,7 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
             let content = crate::motion::appear(
                 content,
                 gpui::SharedString::from(format!("chat-in-{}", room.id)),
-                |el, t| el.opacity(0.6 + 0.4 * t),
+                |el, t| el.opacity(0.2 + 0.8 * t),
             );
             let mut body = div().flex().flex_1().min_h_0().child(content);
             // The side column: the search results, else the member list.
