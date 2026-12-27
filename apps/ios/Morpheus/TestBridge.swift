@@ -111,11 +111,11 @@ final class IdentifierProbeView: UIView {
     func look() -> (rect: CGRect, opacity: Float)? {
         guard window != nil, !isHidden else { return nil }
         var opacity: Float = 1
-        var layer: CALayer? = self.layer
-        while let current = layer {
+        var up: CALayer? = layer
+        while let current = up {
             if current.isHidden { opacity = 0 }
             opacity *= (current.presentation() ?? current).opacity
-            layer = current.superlayer
+            up = current.superlayer
         }
         let rect = Self.screenRect(of: layer, bounds)
         guard rect.width > 0, rect.height > 0 else { return nil }
