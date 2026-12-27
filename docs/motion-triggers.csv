@@ -778,7 +778,6 @@ ui-id,ui:server-out-*,android,covered,,
 ui-id,ui:server-up-*,android,covered,,
 ui-id,ui:set-up-recovery,android,covered,,
 ui-id,ui:settings,desktop,covered,do:open-page,settings overlay
-ui-id,ui:settings-error,ios,covered,ev:error,
 ui-id,ui:settings-search,ios,covered,do:search,
 ui-id,ui:settings-security-explanation,ios,covered,,
 ui-id,ui:share-done,android,covered,,
