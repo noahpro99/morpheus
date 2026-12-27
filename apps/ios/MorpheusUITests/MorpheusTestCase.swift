@@ -41,7 +41,7 @@ extension MorpheusTestCase {
     /// What the screen had when a test failed: the accessibility tree, for the CI log.
     override func tearDown() {
         // The main-thread stalls the app marked (over 300 ms, with where the thread was), for the CI log (#1053).
-        for line in ((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "").split(separator: "\n") where line.contains("main thread") { print(line) }
+        for line in ((try? String(contentsOfFile: MorpheusTestCase.marksFile, encoding: .utf8)) ?? "").split(separator: "\n") where line.contains("main thread") || line.contains("symbols warmed") { print(line) }
         if (testRun?.failureCount ?? 0) > 0 {
             app.printTree()
         }
