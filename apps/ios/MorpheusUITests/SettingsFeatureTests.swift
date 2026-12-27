@@ -75,9 +75,10 @@ final class SettingsFeatureTests: MorpheusTestCase {
     func testSecurityPageShowsTheDeviceStatus() throws {
         openYou()
         app.buttons["settings-group-security"].tap()
-        let device = app.staticTexts["settings-account-row"]
+        // The Encryption section's state line (Android's settings-security-row; iOS tags it settings-security-state, listed in the core's drift test).
+        let device = app.staticTexts["settings-security-state"]
         XCTAssertTrue(device.waitForExistence(timeout: 30), "the device status")
-        XCTAssertTrue(device.label.hasPrefix("This device"), "it names this device: \(device.label)")
+        XCTAssertTrue(device.label.hasPrefix("This device is"), "it says how this device stands: \(device.label)")
     }
 
     func testVoiceAndHelpPagesOpen() throws {

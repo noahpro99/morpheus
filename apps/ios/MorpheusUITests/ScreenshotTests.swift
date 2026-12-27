@@ -22,7 +22,8 @@ final class ScreenshotTests: MorpheusTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [away], timeout: 20), .completed, "the palette closed")
         XCTAssertTrue(app.buttons["room-general"].waitForExistence(timeout: 20))
         settle(app.buttons["list-search"])
-        app.swipeRight()
+        // A drag as a finger makes it, from the left of the middle to its right (the same hold-and-drag the back swipe uses).
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
         XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 20), "the direct messages after the swipe")
         keep("dms")
         app.buttons["room-bob"].tap()
