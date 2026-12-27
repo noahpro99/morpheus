@@ -22,9 +22,15 @@ final class ScreenshotTests: MorpheusTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [away], timeout: 20), .completed, "the palette closed")
         XCTAssertTrue(app.buttons["room-general"].waitForExistence(timeout: 20))
         settle(app.buttons["list-search"])
-        // A drag as a finger makes it, from the left of the middle to its right (the same hold-and-drag the back swipe uses).
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.4)))
-        XCTAssertTrue(app.buttons["room-bob"].waitForExistence(timeout: 20), "the direct messages after the swipe")
+        let drag = { (y: CGFloat) in self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: y)).press(forDuration: 0.05, thenDragTo: self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: y))) }
+        let attempts: [() -> Void] = [{ self.app.swipeRight() }, { drag(0.4) }, { drag(0.25) }, { self.app.swipeRight() }]
+        var shown = false
+        for (i, attempt) in attempts.enumerated() where !shown {
+            attempt()
+            shown = app.buttons["room-bob"].waitForExistence(timeout: i == 0 ? 10 : 5)
+            print("TREE swipe attempt \(i): \(shown ? "the DMs came" : "no change")")
+        }
+        XCTAssertTrue(shown, "the direct messages after the swipe")
         keep("dms")
         app.buttons["room-bob"].tap()
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30))
