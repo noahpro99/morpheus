@@ -1,6 +1,7 @@
 platform,file:line,scope,kind,condition,element,status,trigger,note
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/AppModel.kt:1904,ChatSlide,animation-api,Animatable,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/CallModel.kt:185,CallModel.changed,cond-insert,snapshot.phase == CallPhase.JOINING && own != null,,not-ui,,"data enrichment of call snapshot, no view"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/Share.kt:124,ShareSend,list,targets.map {,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/push/PushPayload.kt:16,PushPayload.parse,cond-insert,else of notification == null,,not-ui,,"push payload parsing, no view"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/push/PushPayload.kt:20,PushPayload.parse,cond-insert,else of room.isEmpty(),,not-ui,,"push payload parsing, no view"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/AccountSettings.kt:50,AccountPage,cond-insert,showQrScanner,,animated,do:open-sheet,QrLoginSheet is a ModalBottomSheet (self-animating)
@@ -61,6 +62,7 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/BridgesScreen.kt:18
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallRows.kt:38,CallMemberMarks,cond-insert,speakers.first == roomId && userId in speakers.second,,todo,ev:call.speaking,speaking dot pops in beside the member name
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallRows.kt:41,CallMemberMarks,cond-insert,member.camera,in-call-camera-$room-$name,todo,ev:call.participants,camera icon pops in beside the member name
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallRows.kt:42,CallMemberMarks,cond-insert,member.screen,in-call-live-$room-$name,todo,ev:call.participants,LIVE label pops in beside the member name
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallRows.kt:56,CallRowTimer,cond-insert,startedMs)?.let,call-row-timer-$room,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:108,CallScreen,style-state,"Surface(Modifier.fillMaxSize().testTag(""call-scrim"").then(if (dismissed) Modifier else Modifier.pointerInput(U...",call-scrim,not-ui,,dismissed only toggles pointer interception; alpha is drag-driven
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:140,CallPanel,animation-api,Animatable,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:166,CallPanel,animation-api,animateTo,,animated,,uses the animation API
@@ -68,6 +70,7 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:188,C
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:193,CallPanel,animation-api,animateTo,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:206,CallPanel,animation-api,animateTo,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:284,CallPanel,animation-api,animateTo,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:314,CallPanel,cond-insert,snapshot.error?.let,call-error,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:315,CallPanel,overlay,BottomSheetScaffold,call-error,animated,do:call-controls,BottomSheetScaffold animates its sheet itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:357,CallPanel,cond-insert,panel == SETTINGS_PANEL,,todo,do:open-page;ui:call-settings-close;ui:call-settings-panel,call settings panel replaces the cards instantly
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:359,CallPanel,cond-insert,panel == INVITE_PANEL,,todo,do:open-page;ui:call-invite-close,invite panel replaces the cards instantly
@@ -77,6 +80,7 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:365,C
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:367,CallPanel,list,LazyVerticalGrid(,,animated,ev:call.participants,grid cards use animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:374,CallPanel,list,items(snapshot.cards,,animated,ev:call.participants,items(cards) use animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:375,CallPanel,animation-api,animateItem,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:391,CallPanel,cond-insert,menuCard?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:400,Card,animation-api,animateDpAsState,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:400,Card,style-state,"val ringWidth by androidx.compose.animation.core.animateDpAsState(if (card.speaking) 4.dp else 0.dp, androidx....",,animated,ev:call.speaking,speaking ring width eased by animateDpAsState
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:401,Card,animation-api,animateColorAsState,,animated,,uses the animation API
@@ -146,12 +150,16 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Components.kt:257,G
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:61,SuggestionStrip,list,LazyRow(,suggestion-${item.label},todo,do:type-in-composer;ui:suggestions,suggestion chips pop in and out while typing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:64,SuggestionStrip,list,items(items,suggestion-${item.label},todo,do:type-in-composer,items(suggestions) has no animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:71,SuggestionStrip,switch,item.kind,,instant-on-purpose,do:type-in-composer,item.kind is a property of each keyed suggestion; a strip with different items is its own list change
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:77,SuggestionStrip,cond-insert,item.media?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:93,CustomEmojiImage,cond-insert,bitmap?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:114,EmojiPanel,cond-insert,panel?.let,emoji-tone-${tone.number},new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:115,EmojiPanel,list,LazyRow(,emoji-tone-${tone.number},instant-on-purpose,do:emoji-picker,the skin tones are a six-item constant from the core; the selected tone is a toggle button with its own state animation
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:116,EmojiPanel,list,items(shown.tones,emoji-tone-${tone.number},instant-on-purpose,do:emoji-picker,the skin tones are a six-item constant from the core
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:120,EmojiPanel,style-state,"Modifier.size(44.dp).semantics { stateDescription = if (chosen) ""selected"" else """" }.testTag(""emoji-tone-${ton...",emoji-tone-${tone.number},todo,do:emoji-picker,chosen skin tone highlight flips with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:127,EmojiPanel,list,LazyVerticalGrid(,custom-${emote.shortcode},todo,do:search;ui:emoji-grid,emoji grid cells pop as the search filters them
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:128,EmojiPanel,list,for (pack in custom),custom-${emote.shortcode},todo,do:search,custom emoji packs pop as the search filters them
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ComposerExtras.kt:138,EmojiPanel,list,for (section in sections),emoji-section-${section.heading},todo,do:search,emoji sections pop as the search filters them
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CoreScreens.kt:93,leadingOf,cond-insert,item.icon)?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/FastScroll.kt:68,FastScroll,animation-api,AnimatedVisibility,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/FastScroll.kt:79,FastScroll,cond-insert,label != null && (dragging || used),fast-scroll-label,todo,do:scroll,fast-scroll label pops in beside the handle while dragging
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/FloatingCall.kt:86,spotOf,style-state,"fun spotOf(x: Float, y: Float, width: Float, height: Float, size: Float) = FloatSpot(x + size / 2f > width / 2...",,not-ui,,pure function computing a drop spot
@@ -176,11 +184,14 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/InboxScreen.kt:130,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/InboxScreen.kt:131,InboxList,list,"for (index in mentions.indices.reversed()) InboxMention(mentions[index], index, known, onMention) } } } if (ro...",,todo,ev:unread-counts,mention rows pop in and out inside the group
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/InboxScreen.kt:134,InboxList,cond-insert,rooms.isNotEmpty(),,animated,ev:roomlist.unread,Unread group item uses animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/InboxScreen.kt:135,InboxList,animation-api,animateItem,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/LinkPreviewPage.kt:43,LinkPreviewPage,cond-insert,target.topic?.let,link-topic,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/LinkPreviewPage.kt:45,LinkPreviewPage,cond-insert,target.knockable,link-knock,instant-on-purpose,do:open-page;ui:link-members;ui:link-topic,"target is the app model's linkPreview, set before the page is pushed; the page draws nothing until then, and knockable is a property of that room"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/LinkPreviewPage.kt:52,LinkPreviewPage,style-state,"}, Modifier.fillMaxWidth().testTag(""link-knock""), enabled = !busy && !asked) { Text(t(if (asked) ""Asked"" else ...",link-knock,todo,do:press,button greys to disabled after the tap with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/LinkPreviewPage.kt:53,LinkPreviewPage,cond-insert,else of target.knockable,link-join,instant-on-purpose,do:open-page,"target is the app model's linkPreview, set before the page is pushed; knockable is a property of that room"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Links.kt:112,LinkedText,style-state,color = when {,,not-ui,,"text colour from caller parameters, fixed per message"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Links.kt:123,LinkedText,cond-insert,!linked,msg-body,todo,ev:timeline.append,"an edited message can gain or lose a link, so the plain text turns into linked text in place"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Links.kt:199,PreviewCardView,cond-insert,shown.title?.let,preview-title,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Links.kt:200,PreviewCardView,cond-insert,shown.description?.let,preview-description,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ListBar.kt:67,ListSearchBar,animation-api,Crossfade,search-icon,animated,ui:list-search,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ListBar.kt:70,ListSearchBar,cond-insert,bell || extra != null,,instant-on-purpose,,"bell and extra are parameters chosen by each screen that builds the bar, constant while it is shown"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ListBar.kt:71,ListSearchBar,cond-insert,bell,,instant-on-purpose,,bell is a parameter chosen by each screen that builds the bar
@@ -198,11 +209,15 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:203,settingsR
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:206,settingsRow,cond-insert,first || last,,todo,,"a row's corners follow its place (first/last) in the group, so they change when a conditional row is added to or removed from the group"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:272,ListRow,cond-insert,marked != null,,todo,do:search,the highlighted match swaps text as the user types in the search field
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:273,ListRow,style-state,"else Text(headline, headlineModifier, maxLines = headlineLines, overflow = TextOverflow.Ellipsis, fontWeight =...",,todo,do:search,plain headline replaces the highlighted one when the query clears
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:285,ListRow,cond-insert,overline?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:286,ListRow,cond-insert,supporting == null && below == null,,instant-on-purpose,,supporting and below are parameters per ListRow call site; a caller whose supporting text arrives later is its own row
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:288,ListRow,cond-insert,supporting != null,,instant-on-purpose,,supporting is a parameter per ListRow call site
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:304,ChoiceRow,cond-insert,supporting?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:316,ToggleRow,cond-insert,supporting?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:384,SettingsMeter,style-state,"color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,",,todo,do:mute-toggle,meter colour flips with mute with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:389,SettingsMeter,cond-insert,marker != null,,instant-on-purpose,,marker is a parameter per SettingsMeter call site
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:395,SettingsMeter,cond-insert,supporting != null,,instant-on-purpose,,supporting is a parameter per SettingsMeter call site
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:406,CheckRow,cond-insert,supporting?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:452,ToastHost,overlay,SnackbarHost,toast-action,animated,ev:toast,SnackbarHost fades and slides toasts itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:454,ToastHost,cond-insert,action == null,,instant-on-purpose,ev:toast,action is a property of each SnackbarData as it is shown; SnackbarHost animates each snackbar in and out itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:455,ToastHost,overlay,Snackbar,toast-action,animated,ev:toast;ui:toast-text,"Snackbar inside SnackbarHost, animated by the host"
@@ -229,6 +244,8 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:1204,SurfaceR
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:1217,SurfaceBox,style-state,") = Surface(modifier, shape = shape, color = color, border = border) { Box(contentModifier.then(if (fill) Modi...",,not-ui,,fill parameter fixed by the caller
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:1279,fadeInOnce,animation-api,Animatable,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/M3.kt:1280,fadeInOnce,animation-api,animateTo,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/MediaBodies.kt:99,VideoCard,cond-insert,poster?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/MediaBodies.kt:103,VideoCard,cond-insert,length?.let,video-length,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/MediaBodies.kt:109,VideoCard,cond-insert,open,,animated,do:open-media,VideoPlayer is a Compose Dialog window (system dialog fade)
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/MediaBodies.kt:123,VideoPlayer,overlay,Dialog,video-player,animated,do:open-media;ui:msg-video,Compose Dialog window (system dialog fade)
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/MediaBodies.kt:126,VideoPlayer,cond-insert,ready != null,video-player,todo,do:open-media,"the video view replaces the loading state when the file finishes caching, with no animation"
@@ -241,8 +258,12 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ModViewPage.kt:71,M
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ModViewPage.kt:72,ModViewPage.act,cond-insert,row.ban,,todo,do:press,Ban row flips to Unban after the action with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ModViewPage.kt:73,ModViewPage.act,cond-insert,row.unban,,todo,do:press,Unban row flips to Ban after the action with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ModViewPage.kt:79,ModViewPage.act,cond-insert,typing,,animated,do:open-dialog,SettingsTextDialog is an AlertDialog
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:85,NewScreen.go,list,for (t in Tab.entries),tab-${t.label},new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:114,NewScreen.go,cond-insert,tab == Tab.Create,create-server-button,todo,do:press;ui:tab-*,Create-server button pops in when the Create tab is picked; switching tab (tab-*) swaps the page content
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:154,Browse,list,FlowRow(,directory-server-${choice.server},todo,do:change-setting;ui:discover-server;ui:discover-server-add;ui:discover-server-error,"directory server chips appear or leave when a server is added; no animateItem; Add puts a new server pill in the row and clears the field; a failure shows discover-server-error (NewScreen.kt:165 ?.let, no scanner row)"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:155,Browse,list,for (choice in directories),directory-server-${choice.server},new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:165,Browse,cond-insert,serverError?.let,discover-server-error,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:167,Browse,list,shown?.errors?.forEach {,discover-error,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:168,Browse,cond-insert,shown != null && shown.entries.isEmpty() && !shown.loading,discover-error,todo,do:search,discover error lines pop in under the server field
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:171,Browse,list,items(shown?.entries.orEmpty(),directory-name,todo,do:search,"directory results appear, leave and reorder as the search answers; no animateItem"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/NewScreen.kt:182,Browse,cond-insert,shown?.hasMore == true && !shown.loading,discover-more,todo,do:search,Load more button pops in/out as results load
@@ -262,6 +283,8 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PeopleSheet.kt:72,P
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PeopleSheet.kt:73,PeopleSheet,list,items(people,,animated,ev:reactions,rows use Modifier.animateItem()
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PeopleSheet.kt:77,PeopleSheet,animation-api,animateItem,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureCrop.kt:72,CropPicture,style-state,offset(framePx),,todo,do:drag-reorder;ui:crop-zoom;ui:crop-cancel;ui:crop-use,"the image offset follows the finger and the zoom slider (instant by design), but the whole crop view (PictureCrop.kt:116 frame?.let, no scanner row) appears when a picture is chosen and goes on Cancel or Use with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureCrop.kt:115,PicturePicker.Show,cond-insert,error?.let,page-error,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureCrop.kt:116,PicturePicker.Show,cond-insert,frame?.let,page-error,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureViewer.kt:80,PictureViewer,overlay,Dialog,,todo,do:open-media;ui:gallery-tile-*,picture viewer Dialog opens with no own transition
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureViewer.kt:115,PictureViewerContent,animation-api,Animatable,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureViewer.kt:116,PictureViewerContent,animation-api,Animatable,,animated,,uses the animation API
@@ -270,8 +293,14 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureViewer.kt:15
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureViewer.kt:237,PictureViewerContent,list,HorizontalPager(,viewer-count,instant-on-purpose,do:scroll,HorizontalPager follows the finger's swipe and settles with its own animation
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureViewer.kt:248,PictureViewerContent,cond-insert,pictures.size > 1,viewer-count,instant-on-purpose,do:open-media,pictures is the list handed to the viewer when it opens
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureViewer.kt:315,ZoomablePicture.within,style-state,"offset = if (scale <= 1f) Offset.Zero else within(offset + pan, scale, size.width.toFloat(), size.height.toFlo...",,instant-on-purpose,do:press,the offset follows the pinch and drag gesture every frame
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PictureViewer.kt:333,ZoomablePicture.within,cond-insert,bitmap?.let,viewer-picture,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PushSetup.kt:160,PushSetupSheet,overlay,ModalBottomSheet,push-setup-sheet,animated,do:open-sheet;ui:push-setup-dismiss;ui:push-setup-explanation,ModalBottomSheet animates itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PushSetup.kt:200,PushSetupSheet,cond-insert,showOthers,push-other-providers,todo,do:expand-collapse,other provider cards pop in when the button is tapped
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PushSetup.kt:237,SunupCard,cond-insert,RECOMMENDED.obtainiumUri?.let,push-add-sunup-obtainium,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PushSetup.kt:245,SunupCard,cond-insert,RECOMMENDED.fdroidUrl?.let,push-add-sunup-fdroid,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PushSetup.kt:251,SunupCard,cond-insert,RECOMMENDED.apkUrl?.let,push-add-sunup-apk,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PushSetup.kt:274,ProviderCard,cond-insert,provider.obtainiumUri?.let,push-add-${provider.id}-obtainium,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/PushSetup.kt:280,ProviderCard,cond-insert,provider.fdroidUrl?.let,push-add-${provider.id}-fdroid,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/QrLoginSheet.kt:75,QrLoginSheet,overlay,ModalBottomSheet,qr-login-sheet,animated,do:open-sheet;ui:qr-scanner-close,ModalBottomSheet animates itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/QrLoginSheet.kt:110,QrLoginSheet,cond-insert,hasCameraPermission && cameraError == null,,todo,ev:error,camera preview and error text swap in the viewfinder box
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/QrLoginSheet.kt:112,QrLoginSheet,cond-insert,cameraError != null,qr-camera-error,todo,ev:error,camera error text pops in over the viewfinder
@@ -289,6 +318,10 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ReorderScreen.kt:11
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ReorderScreen.kt:133,ServerLine,cond-insert,!inFolder,server-up-${server.title},instant-on-purpose,do:drag-reorder,inFolder is where the ServerLine is drawn (top level or inside a folder); moving a server re-creates its line in the other place
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ReorderScreen.kt:136,ServerLine,cond-insert,else of !inFolder,server-out-${server.title},instant-on-purpose,do:drag-reorder,inFolder is where the ServerLine is drawn; Take out re-creates the line at the top level
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ReorderScreen.kt:142,ServerLine,overlay,DropdownMenu,folder-new,animated,do:open-menu,M3 DropdownMenu animates itself
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ReorderScreen.kt:144,ServerLine,list,for (folder in folders),folder-into-${folder.name},new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RichText.kt:63,richOf,list,lines.forEachIndexed {,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RichText.kt:81,richOf,list,for (run in line.runs),,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RichText.kt:83,richOf,cond-insert,emote != null,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RichText.kt:93,richOf,style-state,"fontWeight = if (run.bold || run.mention) FontWeight.Bold else null,",,todo,ev:edits,"an edit replaces the message's runs, so bold and mention weight of the text change instantly"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RichText.kt:97,richOf,style-state,background = if (run.code && line.kind != RichKind.CODE) codeBackground else androidx.compose.ui.graphics.Colo...,,todo,ev:edits,"an edit replaces the message's runs, so inline-code backgrounds appear or disappear instantly"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RichText.kt:98,richOf,style-state,color = when {,,todo,ev:edits,"an edit replaces the message's runs, so text colours (links, mentions) change instantly"
@@ -298,6 +331,7 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RichText.kt:167,Emo
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:93,RoomInfo,list,for (section in def.sections) when (section.id),info-lock,instant-on-purpose,do:open-page,sections come from the core's static screen definition for the room info page
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:98,RoomInfo,list,for (row in section.topDown()) when (row.id),info-lock,instant-on-purpose,do:open-page,rows come from the core's static screen definition for the room info page
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:151,RoomInfo,list,for (row in section.topDown()),,instant-on-purpose,do:open-page,notification choices come from the core's static screen definition
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:161,RoomInfo,cond-insert,list == null,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:162,RoomInfo,cond-insert,problem == null,,todo,ev:members.change,"skeleton rows hold the members slot until the member list loads, then are swapped with no animation"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:163,RoomInfo,cond-insert,else of list == null,member-role-${member.name},todo,ev:members.change,"member groups replace the skeleton rows when the list loads, and follow members joining and leaving (ev:members.change)"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:174,RoomInfo,list,"for ((at, section) in sections.withIndex().reversed())",member-role-${member.name},todo,ev:members.change,member groups appear/vanish with no animateItem
@@ -308,16 +342,25 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:280,Pro
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:289,ProfileSheet.copy,cond-insert,else of card == null,,todo,do:open-sheet,"card content replaces the skeleton when the profile arrives, with no animation"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:290,ProfileSheet.copy,cond-insert,card.isMe,,instant-on-purpose,do:open-sheet,"inside the card != null branch, so it appears with the card swap (the todo row above); card.isMe is fixed for the card"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:291,ProfileSheet.copy,cond-insert,!card.isMe,,instant-on-purpose,do:open-sheet,"inside the card != null branch, so it appears with the card swap (todo); card.isMe is fixed for the card"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:292,ProfileSheet.copy,cond-insert,card.role?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:293,ProfileSheet.copy,cond-insert,card.status?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:296,ProfileSheet.copy,cond-insert,!card.isMe,,instant-on-purpose,do:open-sheet,"inside the card != null branch, so it appears with the card swap (todo); card.isMe is fixed for the card"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:324,ProfileSheet.copy,cond-insert,!card.isMe && request.roomId != null,,instant-on-purpose,do:open-sheet,"inside the card != null branch, so it appears with the card swap (todo); card.isMe and roomId are fixed for the sheet"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:327,ProfileSheet.copy,cond-insert,!card.isMe && kept != null,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomInfo.kt:334,ProfileSheet.copy,cond-insert,problem?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:70,RoomPageHost,switch,page.kind,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:154,InvitePage.invite,cond-insert,pick == null,invite-skeleton,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:156,InvitePage.invite,cond-insert,pick.isNotEmpty(),invite-done-${friend.name},todo,do:search,"skeleton rows hold the people slot until the suggestions rank, then are swapped with no animation"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:158,InvitePage.invite,list,for (friend in pick),invite-done-${friend.name},todo,do:search,"people rows replace the skeleton when the suggestions are ready, and re-filter as the user types"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:164,InvitePage.invite,cond-insert,friend.userId in invited,invite-done-${friend.name},todo,do:invite,Invited label pops in on the row after inviting
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:177,InvitePage.invite,cond-insert,pick != null && pick.isEmpty() && typed.isBlank(),,todo,do:search,the no-friends note replaces the skeleton when the suggestions come back empty
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:180,InvitePage.invite,cond-insert,link.isNotEmpty(),,instant-on-purpose,do:open-page,link is read once with remember before the first frame
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:205,InvitePage.invite,cond-insert,typing,,animated,do:open-dialog,SettingsTextDialog is an M3 AlertDialog
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:249,CreatePage,cond-insert,editing?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:295,EditPage.save,style-state,"PageFrame(app, if (details?.isSpace == true) ""Server settings"" else ""Edit room"", ""page-edit"") {",,todo,do:open-page,the page title changes from Edit room to Server settings when roomDetails() returns
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:302,EditPage.save,cond-insert,d != null,,todo,do:open-page,"the avatar replaces the placeholder glyph when roomDetails() returns, with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:316,EditPage.save,cond-insert,editing?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:351,PrivacyPage,cond-insert,info?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:352,PrivacyPage,cond-insert,i.hasJoinAndHistory,,todo,do:open-page,join and history groups pop in when privacy info loads
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:360,PrivacyPage,cond-insert,i.hasEncryption,,todo,do:open-page,encryption group pops in when privacy info loads
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:362,PrivacyPage,switch,i.encrypted,,todo,do:press,encryption row variants swap after turning encryption on
@@ -327,7 +370,9 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:410,Re
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:447,PinnedPage,switch,(conditions),pinned-when,todo,ev:pins,"skeleton, empty state and list swap as the pins poll answers"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:456,PinnedPage,cond-insert,else of confirming && i.encrypted == false,pinned-when,todo,ev:pins,pins list replaces the empty state when pins arrive
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:465,PinnedPage,list,for (pin in list.asReversed()),pinned-when,todo,ev:pins,pin rows pop out when unpinned
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:473,PinnedPage,cond-insert,pin.`when`?.let,pinned-when,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:504,PinnedThumb,cond-insert,media == null,,instant-on-purpose,ev:pins,a PinnedItem is immutable: its image is either present or not for its life (the bitmap loading inside is a separate site)
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:526,FullMessagePage,cond-insert,message?.body?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:527,FullMessagePage,style-state,val color = if (it is MessageBody.Notice) MaterialTheme.colorScheme.onSurfaceVariant else androidx.compose.ui....,,instant-on-purpose,do:open-page,"the colour follows the message type of the page's snapshot message, fixed for the page"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:559,ReportPage,cond-insert,typing,,animated,do:open-dialog,SettingsTextDialog is an M3 AlertDialog
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:578,RenameFolderPage,cond-insert,typing,,animated,do:open-dialog,SettingsTextDialog is an M3 AlertDialog
@@ -337,8 +382,10 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:698,St
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:701,StatusPage.save,cond-insert,typing,,animated,do:open-dialog,SettingsTextDialog is an M3 AlertDialog
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:735,NicknamePage,cond-insert,typing,,animated,do:open-dialog,SettingsTextDialog is an M3 AlertDialog
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:756,FullProfilePage,cond-insert,profile != null,,todo,do:open-profile,profile groups pop in when the profile loads
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:765,FullProfilePage,cond-insert,profile.status?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:766,FullProfilePage,cond-insert,profile.isMe,,todo,do:open-profile,"the own-profile row appears when fullProfile() returns, with no animation"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:768,FullProfilePage,cond-insert,!profile.isMe,,todo,do:open-profile,"the mutual-servers group appears when fullProfile() returns, with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:770,FullProfilePage,list,"for (server in profile.servers) SettingsInfoRow(server, ""full-profile-server-row-$server"", headlineTag = ""full...",,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:807,ReportUserPage,cond-insert,typing,,animated,do:open-dialog,SettingsTextDialog is an M3 AlertDialog
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:848,ProfilePage,cond-insert,typing,,animated,do:open-dialog,SettingsTextDialog is an M3 AlertDialog
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:922,LockSetPage,cond-insert,!available,,todo,do:open-page,screen-lock note pops in/out as availability is checked
@@ -346,13 +393,16 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomPages.kt:938,Lo
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:233,RoomScreen,cond-insert,threadRoot == null && active,,not-ui,do:select-room,only attaches share hooks in a DisposableEffect; draws nothing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:291,RoomScreen,cond-insert,thread != null,thread-panel,todo,do:open-thread;ui:thread-chip;ev:threads,thread panel replaces the room content with no transition; the Thread chip under a message opens it; its count and latest line follow ev:threads
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:427,RoomScreen,cond-insert,typing != null,typing-line,todo,ev:typing,typing line fades in (fadeInOnce) but vanishes instantly
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:441,RoomScreen,cond-insert,replyingTo?.let,reply-bar-avatar,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:443,RoomScreen,cond-insert,!isDm,reply-bar-avatar,todo,do:select-room;do:reply;do:edit-message,"the reply/edit banner above the composer (replyingTo?.let in RoomScreen.kt, no scanner row) fades in (fadeInOnce) but vanishes instantly when the reply or edit ends; its avatar (!isDm) appears with it"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:451,RoomScreen,cond-insert,editing?.let,edit-banner,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:459,RoomScreen,list,for (item in unsent),send-failed,todo,ev:timeline.send-state;ui:send-discard;ui:send-failed-text;ui:send-retry,Not-sent rows pop in/out above the composer; no animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:474,RoomScreen,cond-insert,selection.active,,todo,do:select-text;ui:select-cancel;ui:select-copy-messages;ui:selection-count,selection bar pops in above the composer
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:485,RoomScreen,cond-insert,it.id == file.id,,not-ui,do:attach-file,data map over staged files; draws nothing itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:503,RoomScreen,cond-insert,threadRoot == null,,instant-on-purpose,do:select-room,"threadRoot is the parameter that makes this a chat or a thread screen, fixed for the screen"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:527,RoomScreen,cond-insert,searching,,todo,do:search,search panel appears over the chat; SwipeBack has no enter slide here
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:531,RoomScreen,cond-insert,info,,todo,do:open-page,room info appears over the chat; SwipeBack has no enter slide here
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:532,RoomScreen,cond-insert,viewing?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:729,Timeline,style-state,"androidx.compose.runtime.snapshotFlow { listOf(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset...",,not-ui,do:scroll,"scroll-position snapshotFlow logic, no UI emitted"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:751,Timeline,animation-api,animateScrollToItem,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:816,Timeline,cond-insert,rows.isEmpty(),,todo,ev:timeline.reset,"skeleton rows are replaced by messages when the timeline's first page arrives, with no animation"
@@ -361,9 +411,11 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:823,T
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:824,Timeline,switch,row,ignored-fold,todo,ev:timeline.append,"tapping an ignored message's fold replaces it with the message (revealed changes), instantly"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:825,Timeline,cond-insert,row.message.senderId in ignored && row.message.key !in revealed,ignored-fold,todo,do:press,ignored fold swaps to the message on tap with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:832,Timeline,cond-insert,else of row.message.senderId in ignored && row.message.key !in revealed,,todo,do:press,message replaces the ignored fold on tap with no easing
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:866,Timeline,cond-insert,sayHi,say-hi,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:894,Timeline,cond-insert,waitingForOlder || (!atStart && rows.isNotEmpty()),,instant-on-purpose,ev:timeline.prepend,older history never animates (AGENTS section 4: back-pagination keeps every visible message exactly where it was); the skeleton item reserves its height so nothing shifts
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:895,Timeline,style-state,Box(Modifier.padding(vertical = Space.md).graphicsLayer { alpha = if (waitingForOlder) 1f else 0f }.testTag(if...,,todo,ev:timeline.prepend,older-skeleton alpha snaps 0 to 1 with no animate*AsState
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:913,Timeline,animation-api,AnimatedVisibility,,animated,ui:jump-present;ui:jump-present-count,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:926,Timeline,cond-insert,fresh > 0,jump-present-count,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:951,jumpToPresent,animation-api,animateScrollToItem,,animated,do:jump-to-latest,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1022,MessageRow,animation-api,animateFloatAsState,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1022,MessageRow,style-state,val tintAlpha by androidx.compose.animation.core.animateFloatAsState(if (lit) 0.6f else if (message.mentionsMe...,,animated,do:select-room,tintAlpha eased by animateFloatAsState
@@ -371,9 +423,13 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1024,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1032,MessageRow,style-state,val bubbleFill = if (own) BubbleColours.fillOwn(scheme) else BubbleColours.fillOther(scheme),,instant-on-purpose,ev:timeline.append,"own is message.isOwn, the sender, which never changes for an event"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1050,MessageRow,cond-insert,message.showHeader && !compact && !isCall,msg-time,instant-on-purpose,ev:timeline.append,"showHeader is kept once drawn (#924), so grouping never changes under the user's eyes"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1051,MessageRow,cond-insert,bubble && own,msg-time,instant-on-purpose,ev:timeline.append,own is the sender and showHeader is kept once drawn (#924)
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1060,MessageRow,cond-insert,message.shield?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1062,MessageRow,cond-insert,else of bubble && own,msg-sender,instant-on-purpose,ev:timeline.append,bubble and own are fixed per message and showHeader is kept once drawn (#924)
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1069,MessageRow,style-state,"color = readable(colourOf(message.senderId, scheme), if (bubble) bubbleFill else scheme.background),",msg-sender,instant-on-purpose,ev:timeline.append,"colourOf(senderId, scheme) is fixed per sender; a theme change is the ev:theme-change decision (one frame)"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1078,MessageRow,style-state,"color = if (bubble) bubbleMuted else scheme.onSurfaceVariant.copy(alpha = 0.75f),",msg-time,instant-on-purpose,ev:timeline.append,"bubble is the bubbles setting, changed only on the Settings layer that covers the chat; colours follow theme (ev:theme-change)"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1083,MessageRow,cond-insert,bubble,,instant-on-purpose,do:change-setting,the bubbles setting is changed only on the Settings layer that covers the chat
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1083,MessageRow,cond-insert,message.shield?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1089,MessageRow,cond-insert,message.replyTo?.let,msg-reply,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1123,MessageRow,cond-insert,!isDm,msg-reply-avatar,instant-on-purpose,ev:timeline.append,isDm is a property of the room and does not change while the room is open
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1148,MessageRow,switch,val shown = message.body,show-more,todo,ev:edits,"an edit or redaction replaces the message body, so its kind (text, notice, redacted) can change in place"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1152,MessageRow,style-state,"LinkedText(shown, message.edited, message.sending, message.sendState, maxLines = lines?.toInt() ?: Int.MAX_VAL...",,todo,ev:edits,an edit changes the text and its styling in place with no animation
@@ -387,7 +443,10 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1196,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1250,MessageRow,cond-insert,else of isCall,msg-avatar,instant-on-purpose,ev:timeline.append,"isCall is the event's kind, fixed per event"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1256,MessageRow,cond-insert,file.kind == FileKind.VIDEO,msg-file,instant-on-purpose,ev:timeline.append,"the file's kind (video or not) comes from the event's mimetype, which an event does not change"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1281,MessageRow,cond-insert,url != null && eventId != null && model.previewsAllowed && eventId !in dismissed,,instant-on-purpose,ev:link-preview,"a preview card is drawn only if it was ready when the row first drew (allowedLate), so late previews never move rows: the AGENTS section 4 no-jump rule"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1288,MessageRow,cond-insert,message.thread?.let,thread-chip,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1307,MessageRow,cond-insert,pills.isNotEmpty(),reaction-${reaction.key},todo,ev:reactions;do:react,reaction pill row pops in under the message
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1308,MessageRow,cond-insert,reactionSheet?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1311,MessageRow,list,pills.map {,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1321,MessageRow,list,for (reaction in pills),reaction-${reaction.key},todo,ev:reactions;do:react,reaction pills pop in/out with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1332,MessageRow,animation-api,animateColorAsState,reaction-${reaction.key},animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1332,MessageRow,style-state,color = androidx.compose.animation.animateColorAsState(if (reaction.mine) MaterialTheme.colorScheme.primary.co...,reaction-${reaction.key},animated,do:react,pill fill via animateColorAsState
@@ -399,25 +458,32 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1400,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1401,MessageRow,cond-insert,!bubble || !own,msg-avatar,instant-on-purpose,do:change-setting,the bubbles setting is changed only on the Settings layer that covers the chat
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1402,MessageRow,cond-insert,message.showHeader,msg-avatar,instant-on-purpose,ev:timeline.append,showHeader is kept once drawn (#924)
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1404,MessageRow,cond-insert,else of message.showHeader,msg-avatar,instant-on-purpose,ev:timeline.append,showHeader is kept once drawn (#924)
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1409,MessageRow,cond-insert,bubble,,instant-on-purpose,do:change-setting,the bubbles setting is changed only on the Settings layer that covers the chat
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1409,MessageRow,cond-insert,bubble,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1435,MessageRow,cond-insert,receiptsBelow && receiptsBelowAllowed,,todo,ev:receipts,faces line below the bubble pops in
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1437,MessageRow,cond-insert,message.readBy.isNotEmpty() && !receiptsBelow,,todo,ev:receipts,read faces pop in at the bubble edge
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1444,MessageRow,cond-insert,else of bubble,,instant-on-purpose,do:change-setting,the bubbles setting is changed only on the Settings layer that covers the chat
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1456,MessageRow,cond-insert,receiptsBelow && receiptsBelowAllowed,,todo,ev:receipts,faces line below the message pops in
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1458,MessageRow,cond-insert,message.readBy.isNotEmpty() && !receiptsBelow,,todo,ev:receipts,read faces pop in at the row edge
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1461,MessageRow,cond-insert,selecting,,todo,do:select-text,selection check mark pops in
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1464,MessageRow,cond-insert,!bubble,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1464,MessageRow,cond-insert,message.shield?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1480,GalleryBodyView,list,for (tile in layout.tiles),gallery,instant-on-purpose,ev:timeline.append,tiles come from the gallery event's w/h and an event does not change them
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1486,GalleryBodyView,cond-insert,gallery.caption.isNotEmpty(),gallery-caption,instant-on-purpose,ev:timeline.append,the caption is part of the gallery event
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1505,GalleryTileView,style-state,"offset(tile.x.dp, tile.y.dp)",,instant-on-purpose,ev:timeline.append,"tile positions come from galleryLayout over the event's sizes (and the window width), fixed per message"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1514,GalleryTileView,switch,item.kind,gallery-name,instant-on-purpose,ev:timeline.append,"each tile's kind comes from its item's mimetype, fixed for the event"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1517,GalleryTileView,cond-insert,else of message.readBy.isNotEmpty() && !receiptsBelow,gallery-name,instant-on-purpose,ev:timeline.append,"each tile's kind comes from its item's mimetype, fixed for the event"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1533,GalleryTileView,cond-insert,tile.more?.let,gallery-more,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1556,GalleryTilePicture,cond-insert,loaded != null,gallery-image,todo,ev:media-arrival,the picture replaces its same-size blurhash placeholder when the image loads
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1558,GalleryTilePicture,cond-insert,else of loaded != null,gallery-loading,todo,ev:media-arrival,the placeholder is removed when the picture loads
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1563,GalleryTilePicture,cond-insert,blur?.let,gallery-loading,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1577,GalleryTileVideo,cond-insert,bitmap?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1600,PictureBody,cond-insert,loaded != null && (!isSpoiler || revealed),msg-image,todo,ev:media-arrival,"the picture replaces its same-size placeholder when it loads, and appears when a spoiler is revealed"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1610,PictureBody,cond-insert,body.animated,msg-image,instant-on-purpose,ev:timeline.append,"body.animated is a property of the image event, fixed per event"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1611,PictureBody,cond-insert,isSpoiler,hide-spoiler,todo,ev:timeline.append,the Hide button appears together with the picture when a spoiler is revealed by a tap
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1626,PictureBody,cond-insert,isSpoiler && !revealed,msg-image-spoiler,todo,do:press,spoiler overlay swaps with the picture on tap with no easing
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1636,PictureBody,cond-insert,blur?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1652,PictureBody,cond-insert,else of isSpoiler && !revealed,msg-image-loading,todo,ev:media-arrival,the placeholder or spoiler cover is swapped for the picture when it loads or the user reveals it
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1657,PictureBody,cond-insert,blur?.let,msg-image-loading,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1703,Composer.setText,style-state,val panelHeight = with(density) { (if (KeyboardHeight.px > 0) KeyboardHeight.px.toDp() else 300.dp) },,instant-on-purpose,do:emoji-picker,the panel height equals the keyboard's own height (#484) so the composer does not move when the keyboard and the panel swap
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1806,Composer.setText,animation-api,AnimatedVisibility,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:1819,Composer.setText,cond-insert,panel,,todo,do:emoji-picker;ui:emoji-button;ui:emoji-*,"the emoji panel appears and disappears when the emoji button is tapped, swapping with the keyboard instantly"
@@ -440,12 +506,14 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:2177,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:2200,ReadReceiptsBelow,list,shown.forEach {,read-face-$id,todo,ev:receipts,read faces below the message pop in/out as readers change
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:2203,ReadReceiptsBelow,cond-insert,readers.size > shown.size,read-face-$id,todo,ev:receipts,+N count pops in as readers grow
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomScreen.kt:2205,ReadReceiptsBelow,cond-insert,open,,animated,do:open-sheet;ui:read-by,PeopleSheet is a ModalBottomSheet
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:31,PermissionsSection,cond-insert,shown.note?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:32,PermissionsSection,list,for (row in shown.rows),,todo,do:open-page,permission groups pop in when the info loads
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:34,PermissionsSection,list,for (choice in row.choices),,instant-on-purpose,do:open-page,the permission levels are a constant list from the core
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:70,EmojiSection.run,cond-insert,!shown.editable,,todo,do:open-page,read-only note pops in when the pack loads
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:71,EmojiSection.run,list,for (emoji in shown.emotes),,todo,do:press,emoji groups pop in/out on add/remove; no animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:77,EmojiSection.run,cond-insert,shown.editable,,todo,do:open-page,"edit rows depend on shown.editable, known only when the emoji pack loads, so they appear with the load"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:83,EmojiSection.run,cond-insert,shown.editable,,todo,do:open-page,Add emoji group pops in when the pack loads
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:89,EmojiSection.run,cond-insert,renaming?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/RoomSettingsSections.kt:97,EmojiSection.run,cond-insert,"typing == ""___""",,animated,do:open-dialog,SettingsTextDialog is an M3 AlertDialog
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:103,RootContent,cond-insert,sharing != null && shareTarget == null && screen is Screen.SignedIn,share-waiting,todo,do:open-page,share screen replaces the lists with no transition
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:105,RootContent,cond-insert,sharing != null && shareTarget == null && screen !is Screen.SignedOut,share-waiting,todo,do:open-page,share spinner pops in while the session restores
@@ -471,30 +539,42 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:274,RootCon
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:284,RootContent,cond-insert,adding && screen is Screen.SignedIn,,todo,do:switch-account,add-account sign-in surface pops over the signed-in screen
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:288,RootContent,cond-insert,screen is Screen.SignedIn,,not-ui,do:sign-in,gate for a host that draws its own overlays
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:289,RootContent,cond-insert,screen is Screen.SignedIn,,not-ui,do:sign-in,gate for a host that draws its own dialog
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:290,RootContent,cond-insert,screen is Screen.SignedIn,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:291,RootContent,cond-insert,screen is Screen.SignedIn,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:293,RootContent,cond-insert,profile?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:295,RootContent,cond-insert,}?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Root.kt:300,RootContent,cond-insert,screen is Screen.SignedIn && onboarding != null,,todo,do:sign-in,onboarding screen appears over everything with no transition
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SearchPanel.kt:70,SearchPanel,switch,(conditions),,todo,do:search,results/skeleton/empty/hint swap with no easing as the query changes
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SearchPanel.kt:82,SearchPanel,cond-insert,else of ?,,todo,do:search,results list pops in when hits arrive
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SearchPanel.kt:83,SearchPanel,list,items(found,,todo,do:search;ev:timeline.insert,hit rows appear with no animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SearchPanel.kt:90,SearchPanel,cond-insert,query.isBlank(),,todo,do:type-in-composer,hint text pops out when typing starts
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:60,SecurityScreen,cond-insert,flow != null,verify-starting,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:61,SecurityScreen,cond-insert,panel?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:63,SecurityScreen,cond-insert,newKey != null,new-recovery-key,todo,do:press;ui:key-saved,recovery key block pops in after creating key
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:67,SecurityScreen,cond-insert,current == null,new-recovery-key,todo,do:open-page,Loading text swaps for the status card
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:69,SecurityScreen,cond-insert,else of current == null,security-state,todo,do:open-page;ui:recover;ui:security-error,"status card appears instead of the loading text; recover() swaps the state rows; a failure shows security-error (SecurityScreen.kt:105 ?.let, no scanner row)"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:84,SecurityScreen,cond-insert,current.recovery == RecoveryKind.NEEDS_KEY,recovery-key,todo,do:press,recovery-key field pops in/out with status change
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:96,SecurityScreen,cond-insert,current.otherDevices > 0u && !current.deviceVerified,verify-device,todo,ev:verification,verify-device prompt pops in/out with status
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:100,SecurityScreen,cond-insert,current.recovery == RecoveryKind.DISABLED,set-up-recovery,todo,do:press,set-up-recovery prompt pops in/out with status
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:105,SecurityScreen,cond-insert,error?.let,security-error,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:117,Panel,style-state,color = when (panel.tone) {,verify-text,todo,ev:verification;ui:verify-;ui:verify-starting;do:verify,panel text colour flips to error without animateColorAsState
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:123,Panel,cond-insert,panel.emojis.isNotEmpty(),verify-emoji,todo,ev:verification,emoji row pops in when emojis arrive
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:124,Panel,list,FlowRow(,verify-qr,todo,ev:verification,emoji flow row appears with its parent branch
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:125,Panel,list,for (emoji in panel.emojis),verify-emoji,todo,ev:verification,emoji items pop in
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:143,Panel,list,for (button in panel.buttons),verify-,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:145,Panel,switch,button.kind,verify-,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecurityScreen.kt:147,Panel,cond-insert,else of code.modules[i],,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:119,SecurityPage.applyCustom,cond-insert,asking != Asking.NONE,,animated,do:open-dialog,"ConfirmDialog is an AlertDialog, animates itself"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:120,SecurityPage.applyCustom,cond-insert,asking == Asking.CHANGE,,animated,do:open-dialog,ConfirmDialog (AlertDialog) animates itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:129,SecurityPage.applyCustom,cond-insert,else of asking == Asking.CHANGE,,animated,do:open-dialog,ConfirmDialog (AlertDialog) animates itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:162,SecurityPage.applyCustom,list,for (section in def.topDown()) when (section.id),lock-timeouts,instant-on-purpose,do:open-page,sections come from the core's static page definition
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:178,SecurityPage.applyCustom,overlay,DropdownMenu,lock-timeout-menu,animated,do:open-menu,Material DropdownMenu animates itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:183,SecurityPage.applyCustom,list,for (choice in choices),lock-timeout-${choice.key},animated,do:open-menu,items live inside the animated DropdownMenu
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:200,SecurityPage.applyCustom,cond-insert,choice.selected,lock-timeout-${choice.key},new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:219,SecurityPage.applyCustom,cond-insert,list == null,device-list,todo,do:open-page,"skeleton rows are replaced by device rows when the device list loads, with no animation"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:221,SecurityPage.applyCustom,cond-insert,else of list == null,device-this,todo,do:open-page,"device rows replace the skeleton when the list loads, with no animation"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:222,SecurityPage.applyCustom,list,for (device in shown),device-this,todo,do:open-page,each device row arrives with the load and rows disappear when a device is signed out
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:227,SecurityPage.applyCustom,cond-insert,device.isCurrent,device-this,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:233,SecurityPage.applyCustom,cond-insert,hasMore,,todo,do:open-page,Show all devices button pops in once the list loads
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:242,SecurityPage.applyCustom,cond-insert,current == null,,todo,do:open-page,the Loading row is replaced by the status row when the status is known
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SecuritySettings.kt:244,SecurityPage.applyCustom,cond-insert,else of current == null,,todo,do:open-page,the status row replaces the Loading row when the status is known
@@ -514,6 +594,8 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SelectText.kt:101,S
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:57,SettingsButton,cond-insert,icon != null,,instant-on-purpose,do:open-page,icon is a parameter per SettingsButton call site
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:60,SettingsButton,cond-insert,else of icon != null,,instant-on-purpose,do:open-page,icon is a parameter per SettingsButton call site
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:77,SettingsNote,style-state,"color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,",,todo,ev:error,note text colour flips to error without animation
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:121,SettingsTextField,cond-insert,placeholder?.let,,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:122,SettingsTextField,cond-insert,supporting?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:212,SettingsInfoRow,cond-insert,supporting != null,,instant-on-purpose,do:open-page,supporting is a parameter per SettingsInfoRow call site
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:239,SettingsTileGrid,list,for (line in tiles.chunked(columns)),,instant-on-purpose,do:open-page,tiles is the call site's constant list
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:270,SettingsTile,style-state,"border = androidx.compose.foundation.BorderStroke(2.dp, if (chosen) MaterialTheme.colorScheme.primary else and...",,todo,do:change-setting,chosen tile border flips colour with no animation
@@ -521,6 +603,7 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsBlocks.kt:2
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsScreen.kt:71,SettingsScreen,animation-api,Animatable,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsScreen.kt:72,SettingsScreen,animation-api,animateTo,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsScreen.kt:85,SettingsContent,cond-insert,page == null,,animated,do:navigate-back,"SwipeBack settings list layer, Motion.release/slide Animatable"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsScreen.kt:93,SettingsContent,cond-insert,remembered?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsScreen.kt:97,SettingsContent,cond-insert,searching,,todo,do:search,"settings search layer pops in over the list, SwipeBack has no enter"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsScreen.kt:99,SettingsContent,cond-insert,else of page == null,,animated,do:open-page,page layer slides in via SwipeBack enter=slides (Motion.release)
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SettingsScreen.kt:146,SettingsLayer.attempt,cond-insert,page == null,,instant-on-purpose,do:open-page,page is the parameter of the settings layer; the layer itself slides in and out
@@ -548,21 +631,29 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShareScreen.kt:110,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShareScreen.kt:111,ShareCompose,list,LazyColumn(,,todo,ev:timeline.send-state,progress list appears with its branch
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShareScreen.kt:112,ShareCompose,list,items(rows,share-summary,todo,ev:timeline.send-state,"each chat's status word (Waiting, Sending, Sent, Failed) swaps in place as it sends"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShareScreen.kt:126,ShareCompose,cond-insert,else of rows.isNotEmpty(),,not-ui,,"empty weighted spacer, structural"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShareScreen.kt:129,ShareCompose,cond-insert,summary?.let,share-summary,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShareScreen.kt:138,ShareCompose,cond-insert,summary != null,share-done,todo,ev:timeline.send-state,summary text pops in and Send swaps for Done
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShareScreen.kt:140,ShareCompose,cond-insert,sender == null,share-send,todo,do:send-message,Send button disappears when sending starts
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShieldSheet.kt:34,ShieldSheet,overlay,ModalBottomSheet,shield-sheet,animated,do:open-sheet;ui:shield-sheet-close;ui:shield-sheet-learn;ui:shield-sheet-reason;ui:shield-sheet-title;ui:shield-sheet-who,Material ModalBottomSheet animates itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShieldSheet.kt:48,ShieldSheet,style-state,"tint = if (shield.red) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,",shield-sheet-icon,instant-on-purpose,do:open-sheet,"shield is the sheet's request, passed in before the sheet opens"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ShieldSheet.kt:72,ShieldSheet,cond-insert,device != null,shield-sheet-device,instant-on-purpose,do:open-sheet,"device is part of the shield request, passed in before the sheet opens"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:125,SignInScreen,list,FlowRow(,server-pill-$server,instant-on-purpose,do:open-page,the server pills are the core's constant list; the selected chip animates itself
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:126,SignInScreen,list,).forEachIndexed {,server-pill-$server,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:138,SignInScreen,cond-insert,shown.ssoButton,sign-in-sso,todo,do:switch-server,SSO button pops in/out when the server's sign-in options load
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:150,SignInScreen,cond-insert,shown.passwordToggle,password-toggle,todo,do:switch-server,password toggle pops in/out as server flows arrive
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:162,SignInScreen,cond-insert,shown.passwordFields,username,todo,do:press;ui:password-toggle-icon,username field pops in when the password section opens
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:171,SignInScreen,cond-insert,shown.passwordFields,password,todo,do:press,password field pops in when the password section opens
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:183,SignInScreen,cond-insert,error?.let,sign-in-error,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:186,SignInScreen,cond-insert,shown.passwordFields,sign-in-button,todo,do:press;ui:create-account;ui:create-account-icon;ui:sign-in-error,"sign-in button group pops in with the password fields; Create account runs the same sign-in flow; a failure shows the sign-in-error line (SignIn.kt:184 ?.let, no scanner row), instantly"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:190,SignInScreen,cond-insert,shown.ssoButton,sign-in-button,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:191,SignInScreen,cond-insert,else of shown.ssoButton,sign-in-button,todo,do:switch-server,button style swaps when SSO appears
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:218,QrSignInSection,switch,val s = state,qr-loading,todo,do:sign-in,"the card content swaps between loading, QR, unavailable and error as the QR login state arrives, with no animation"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:250,QrSignInSection,cond-insert,state !is uniffi.morpheus_ffi.QrSignInState.Unavailable,qr-caption,todo,do:switch-server,QR caption row pops out when QR is unavailable
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignIn.kt:260,ProviderPicture,cond-insert,picture == null,,todo,do:switch-server,"the provider picture replaces its glyph when it loads, with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignOutDialog.kt:54,SignOutDialog,cond-insert,ask.warning?.let,signout-warning,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignOutDialog.kt:55,SignOutDialog,cond-insert,ask.next?.let,signout-next,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignOutDialog.kt:56,SignOutDialog,cond-insert,ask.fix?.let,signout-fix,new,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:143,SignedInScreen,cond-insert,whatsNew?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:146,SignedInScreen,cond-insert,offer != null && !updateDismissed && whatsNew == null,update-release-page,animated,ev:toast,"ConfirmDialog is an AlertDialog, animates itself"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:187,WhatsNewSheet,overlay,ModalBottomSheet,whats-new-sheet,animated,ev:toast,Material ModalBottomSheet animates itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:222,WhatsNewSheet,list,bullets.forEach {,,instant-on-purpose,do:open-sheet,the bullets are the release notes handed to the sheet when it opens
@@ -580,6 +671,7 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:463,Ser
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:468,ServersPane,cond-insert,withBar,,instant-on-purpose,do:open-page,withBar is a parameter passed by the caller of the pane
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:489,ServersPane,cond-insert,scope == null,,todo,ev:roomlist.reset,empty state pops to channel list when a scope appears
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:491,ServersPane,cond-insert,else of scope == null,,todo,ev:roomlist.reset,channel list replaces empty state with no easing
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:504,ServersPane,cond-insert,withBar,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:505,ServersPane,cond-insert,scope == null,,todo,ev:roomlist.reset,search bar variant swaps when scope appears
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:506,ServersPane,cond-insert,else of scope == null,,todo,ev:roomlist.reset,search bar gains the server button with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:524,DmsPane,cond-insert,scope == null || (!isLoaded && scope.sections.all { it.rooms.isEmpty() }),,todo,ev:sync-state,"skeleton rows are replaced by the DM list when the first sync arrives, with no animation"
@@ -637,6 +729,7 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/SignedIn.kt:1138,Lo
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/StreamerSettings.kt:23,StreamerPage.flip,list,for (row in section.topDown()),,instant-on-purpose,do:toggle-setting,"rows come from the core's static page definition; only each switch changes, and the switch animates itself"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Swipes.kt:133,SwipeBack,animation-api,Animatable,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Swipes.kt:141,SwipeBack,animation-api,animateTo,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Swipes.kt:169,SwipeBack,cond-insert,dispatcher?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Swipes.kt:197,SwipeBack.finish,animation-api,animateTo,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Swipes.kt:261,SwipeBack.commit,animation-api,animateTo,,animated,,uses the animation API
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Swipes.kt:267,SwipeBack.commit,animation-api,animateTo,,animated,,uses the animation API
@@ -650,12 +743,14 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Switcher.kt:106,Qui
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Switcher.kt:109,QuickFind,list,itemsIndexed(hits,switcher-empty,todo,do:search,result rows appear/leave with no animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Switcher.kt:111,QuickFind,cond-insert,share && picked.isNotEmpty(),,todo,do:press;ui:share-next,rows swap to checkbox rows when picking starts
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Switcher.kt:117,QuickFind,cond-insert,else of share && picked.isNotEmpty(),,todo,do:press,plain rows replace checkbox rows when picking ends
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/Switcher.kt:125,QuickFind,cond-insert,hit.kind == SwitcherKind.DM || hit.kind == SwitcherKind.CHANNEL,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ThemeSettings.kt:63,ThemeSettings.use,list,entries.map {,theme-custom-palette,todo,do:change-setting,theme tiles (recent colours) appear/reorder with no animateItem
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ThemeSettings.kt:90,ThemeSettings.use,cond-insert,entry.sidebar != 0u || entry.chat != 0u,,instant-on-purpose,do:open-page,entry.sidebar/chat are the theme tile's constants
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ThemeSettings.kt:95,ThemeSettings.use,cond-insert,entry.kind == ThemeRowItemKind.CUSTOM,theme-custom-palette,instant-on-purpose,do:open-page,entry.kind is the theme tile's constant
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ThemeSettings.kt:103,ThemeSettings.use,cond-insert,else of entry.kind == ThemeRowItemKind.CUSTOM,,instant-on-purpose,do:open-page,entry.kind is the theme tile's constant
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ThemeSettings.kt:109,ThemeSettings.use,cond-insert,share,,instant-on-purpose,do:open-page,share is a parameter chosen by the caller of the page
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ThemeSettings.kt:116,ThemeSettings.use,cond-insert,customOpen,,animated,do:open-sheet,CustomThemeSheet is a Material ModalBottomSheet
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ThemeSettings.kt:131,CustomThemeSheet,cond-insert,colour.isBlank(),,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ThemeSettings.kt:134,CustomThemeSheet,overlay,ModalBottomSheet,custom-theme,animated,do:open-sheet,Material ModalBottomSheet animates itself
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:100,CameraCheck.begin,cond-insert,inCall,,todo,ev:call.state,camera test row swaps for the busy row when a call starts
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:103,CameraCheck.begin,cond-insert,else of inCall,,todo,ev:call.state,camera test row replaces the busy row when the call ends
@@ -666,6 +761,7 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:13
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:134,CameraCheck.begin,cond-insert,else of shown != null,camera-preview-picture,todo,do:press,the placeholder dots are removed when the first camera frame arrives
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:167,MicCheck.begin,cond-insert,inCall,,todo,ev:call.state,mic test rows swap for the busy row when a call starts
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:170,MicCheck.begin,cond-insert,else of inCall,,todo,ev:call.state,mic test rows replace the busy row when the call ends
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:183,MicCheck.begin,cond-insert,test.problem?.let,,new,,
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:196,KeptPeople,cond-insert,people.isEmpty(),,instant-on-purpose,do:open-page,"people = remember { keptPeople() } is read once when the page composes; volumes are changed only in a call card, which cannot be open over this page"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:201,KeptPeople,list,for (person in people),,instant-on-purpose,do:open-page,people = remember { keptPeople() } is read once when the page composes
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:222,NoiseSuppression,list,for (choice in choices),,instant-on-purpose,do:change-setting,"the noise-suppression choices are a constant list; only the selected radio changes, and that is the toggle's own state"
@@ -677,19 +773,23 @@ ios,apps/ios/Morpheus/BridgesPage.swift:20,BridgesPage.body,cond-insert,let bots
 ios,apps/ios/Morpheus/BridgesPage.swift:21,BridgesPage.body,cond-insert,bots.isEmpty,bridges-none,todo,do:open-page;ev:error,no-bridges note pops in once the search finishes
 ios,apps/ios/Morpheus/BridgesPage.swift:25,BridgesPage.body,cond-insert,else of let bots,bridges-looking,todo,do:open-page,Looking for bridges line pops out when results load
 ios,apps/ios/Morpheus/BridgesPage.swift:29,BridgesPage.body,list,ForEach(bots ?? [],bridge-bot-row,todo,do:open-page,bridge cards pop in when the bot search finishes
+ios,apps/ios/Morpheus/BridgesPage.swift:35,BridgesPage.body,cond-insert,let note,bridges-note,new,,
 ios,apps/ios/Morpheus/BridgesPage.swift:41,BridgesPage.body,overlay,sheet item: $answering,,animated,do:open-sheet,SwiftUI .sheet is animated by the system
 ios,apps/ios/Morpheus/BridgesPage.swift:45,BridgesPage.body,overlay,sheet isPresented: $botOpen,,animated,do:open-sheet,SwiftUI .sheet is animated by the system
 ios,apps/ios/Morpheus/BridgesPage.swift:100,TextEntrySheet.body,overlay,toolbar,dialog-cancel,not-ui,,static toolbar button inside an animated sheet
+ios,apps/ios/Morpheus/BridgesPage.swift:145,BridgeCard.body,cond-insert,connecting,bridge-steps-\(id),todo,do:press,Cancel button swaps in for Connect with no animation
 ios,apps/ios/Morpheus/BridgesPage.swift:146,BridgeCard.body,cond-insert,"snapshot.phase == .qr, let data = snapshot.qr, let picture = UIImage(data: data)",bridge-qr-\(id),todo,do:press,QR image pops in on the bridge card
 ios,apps/ios/Morpheus/BridgesPage.swift:150,BridgeCard.body,cond-insert,snapshot.phase == .prompt,bridge-question-\(id),todo,do:press,question and answer button pop in on the card
 ios,apps/ios/Morpheus/BridgesPage.swift:155,BridgeCard.body,cond-insert,"[.error, .needsLogin].contains(snapshot.phase), let detail = snapshot.detail",bridge-error-\(id),todo,ev:error,error text pops in on the bridge card
 ios,apps/ios/Morpheus/BridgesPage.swift:159,BridgeCard.body,cond-insert,snapshot.phase == .loggedIn,bridge-logout-\(id),todo,do:press,Log out button swaps in for Connect with no animation
-ios,apps/ios/Morpheus/BridgesPage.swift:161,BridgeCard.body,cond-insert,connecting,bridge-cancel-\(id),todo,do:press,Cancel button swaps in for Connect with no animation
+ios,apps/ios/Morpheus/BridgesPage.swift:161,BridgeCard.body,cond-insert,connecting,bridge-cancel-\(id),new,,
 ios,apps/ios/Morpheus/BridgesPage.swift:163,BridgeCard.body,cond-insert,else of connecting,bridge-connect-\(id),todo,do:press,Connect button swaps in for Cancel/Log out with no animation
+ios,apps/ios/Morpheus/BridgesPage.swift:167,BridgeCard.body,cond-insert,!connecting,bridge-check-\(id),new,,
 ios,apps/ios/Morpheus/CallView.swift:56,CallView.body,animation-api,TimelineView,___________,animated,,uses the animation API
 ios,apps/ios/Morpheus/CallView.swift:60,CallView.body,animation-api,transition,,animated,,uses the animation API
 ios,apps/ios/Morpheus/CallView.swift:60,CallView.body,list,ForEach(call.snapshot?.cards ?? [],,animated,ev:call.participants,.transition opacity+scale with .animation easeOut on the card keys
 ios,apps/ios/Morpheus/CallView.swift:62,CallView.body,animation-api,animation,,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:112,CallView.tile,cond-insert,let feed = card.feed,,new,,
 ios,apps/ios/Morpheus/CallView.swift:119,CallView.personTile,overlay,"overlay Circle().strokeBorder(Color.green, lineWidth: card.speaking ? 3 : 0).padding(-4)",call-card,animated,ev:call.speaking,.animation easeOut value: card.speaking
 ios,apps/ios/Morpheus/CallView.swift:120,CallView.personTile,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/CallView.swift:159,CallView.controls,overlay,overlay alignment: .top,,not-ui,,"static handle overlay, no runtime state"
@@ -704,10 +804,14 @@ ios,apps/ios/Morpheus/CallView.swift:215,CallView.control,animation-api,contentT
 ios,apps/ios/Morpheus/CallView.swift:217,CallView.control,style-state,foregroundStyle(on ? model.theme.onAccentSolid : model.theme.text),,animated,do:call-controls;ev:call.mute,.animation easeOut value: on
 ios,apps/ios/Morpheus/CallView.swift:218,CallView.control,style-state,"background(on ? model.theme.accentSolid : model.theme.raised, in: Circle())",,animated,do:call-controls;ev:call.mute,.animation easeOut value: on
 ios,apps/ios/Morpheus/CallView.swift:219,CallView.control,animation-api,animation,,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:242,VideoCardTile.body,cond-insert,let image,,new,,
 ios,apps/ios/Morpheus/CallView.swift:248,VideoCardTile.body,overlay,"overlay RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.green, lineWidth: speaking ?...",call-video,animated,ev:call.speaking,.animation easeOut value: speaking
 ios,apps/ios/Morpheus/CallView.swift:249,VideoCardTile.body,animation-api,animation,__________,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:308,SignalRow.body,cond-insert,"signal.quality != ""_______""",call-signal-detail,new,,
+ios,apps/ios/Morpheus/CoreScreens.swift:58,CoreToggle.body,cond-insert,let supporting = item.supporting,,new,,
 ios,apps/ios/Morpheus/CoreScreens.swift:81,CoreRow.body,style-state,foregroundStyle(item.kind == .destructive ? model.theme.danger : model.theme.accent),,instant-on-purpose,do:screen-item,item.kind comes from the core's row definition and a row never changes kind
 ios,apps/ios/Morpheus/CoreScreens.swift:83,CoreRow.body,style-state,foregroundStyle(item.kind == .destructive ? model.theme.danger : model.theme.text),,instant-on-purpose,do:screen-item,item.kind comes from the core's row definition and a row never changes kind
+ios,apps/ios/Morpheus/CoreScreens.swift:84,CoreRow.body,cond-insert,let supporting = supporting ?? item.supporting,,new,,
 ios,apps/ios/Morpheus/CoreScreens.swift:87,CoreRow.body,cond-insert,item.kind == .navigation,,instant-on-purpose,do:screen-item,item.kind comes from the core's row definition and a row never changes kind
 ios,apps/ios/Morpheus/HelpPage.swift:20,HelpPage.body,list,ForEach(def.topDown,help-diagnostics,instant-on-purpose,do:screen-item,"fixed sections of the core screen definition, drawn with the page"
 ios,apps/ios/Morpheus/HelpPage.swift:21,HelpPage.body,switch,section.id,help-diagnostics,instant-on-purpose,do:screen-item,picks the view per fixed section id
@@ -721,9 +825,14 @@ ios,apps/ios/Morpheus/InboxPage.swift:28,InboxPage.body,cond-insert,nothing && m
 ios,apps/ios/Morpheus/InboxPage.swift:30,InboxPage.body,list,ForEach(0..<5,,not-ui,do:screen-item,static skeleton placeholder rows
 ios,apps/ios/Morpheus/InboxPage.swift:34,InboxPage.body,cond-insert,nothing,,todo,ev:roomlist.unread;ev:invites,All caught up state pops in/out when the last unread clears
 ios,apps/ios/Morpheus/InboxPage.swift:36,InboxPage.body,cond-insert,else of nothing,mark-read,todo,ev:roomlist.unread;ev:invites,list and Mark read button pop in when news arrives
+ios,apps/ios/Morpheus/InboxPage.swift:39,InboxPage.body,cond-insert,!rooms.isEmpty,,new,,
 ios,apps/ios/Morpheus/InboxPage.swift:39,InboxPage.body,list,ForEach(Array(rooms.reversed()),,todo,ev:roomlist.unread;ev:unread-counts,unread room rows appear and vanish without easing
+ios,apps/ios/Morpheus/InboxPage.swift:40,InboxPage.body,cond-insert,!mentions.isEmpty,,new,,
 ios,apps/ios/Morpheus/InboxPage.swift:41,InboxPage.body,list,ForEach(Array(mentions.enumerated().reversed()),,todo,ev:unread-counts,mention rows appear and vanish without easing
+ios,apps/ios/Morpheus/InboxPage.swift:43,InboxPage.body,cond-insert,!model.invites.isEmpty,,new,,
 ios,apps/ios/Morpheus/InboxPage.swift:48,InboxPage.body,overlay,"overlay Capsule().strokeBorder(model.theme.muted.opacity(0.5), lineWidth: 1)",mark-read,not-ui,do:screen-item,"static capsule outline, no runtime state"
+ios,apps/ios/Morpheus/InboxPage.swift:70,InboxPage.mentionRow,cond-insert,mention.roomName != mention.sender,,new,,
+ios,apps/ios/Morpheus/InboxPage.swift:93,InboxRoomRow.body,cond-insert,room.isDm,,new,,
 ios,apps/ios/Morpheus/ListsView.swift:32,ListsView.body,cond-insert,let peek,,instant-on-purpose,do:scroll,"peek chat is the page under the finger during a swipe: its offset is set 1:1 by the drag (direct manipulation, easing would lag the finger); the release settles through row 55's withAnimation"
 ios,apps/ios/Morpheus/ListsView.swift:36,ListsView.body,style-state,offset(x: peekOffset),,animated,do:scroll,offset set inside withAnimation(Motion.follow/settle) and follows the drag
 ios,apps/ios/Morpheus/ListsView.swift:39,ListsView.body,cond-insert,palette,,animated,do:open-palette,withAnimation(Motion.slide) with swipePage transition
@@ -789,8 +898,11 @@ ios,apps/ios/Morpheus/Media.swift:52,PictureViewer.body,cond-insert,else of let 
 ios,apps/ios/Morpheus/Media.swift:56,PictureViewer.body,overlay,overlay alignment: .topLeading,viewer-close,not-ui,do:screen-item,"static close button, no runtime state"
 ios,apps/ios/Morpheus/Media.swift:65,PictureViewer.body,overlay,overlay alignment: .topTrailing,viewer-close,not-ui,do:screen-item,overlay container; the share button is the conditional inside it
 ios,apps/ios/Morpheus/Media.swift:66,PictureViewer.body,cond-insert,let image,,todo,ev:media-arrival,share button pops in when the picture has loaded
+ios,apps/ios/Morpheus/Media.swift:110,VideoTile.body,cond-insert,let thumb,,new,,
+ios,apps/ios/Morpheus/Media.swift:112,VideoTile.body,cond-insert,loading,,new,,
 ios,apps/ios/Morpheus/Media.swift:124,VideoTile.body,overlay,"fullScreenCover item: Binding(get: { playing.map(PlayURL.init) }, set: { if $0 == nil { playing = nil } })",video-message,animated,do:open-media,system fullScreenCover presentation
 ios,apps/ios/Morpheus/Media.swift:126,VideoTile.body,overlay,overlay alignment: .topLeading,,not-ui,do:screen-item,static close button inside the cover
+ios,apps/ios/Morpheus/Media.swift:160,FileRow.body,cond-insert,loading,,new,,
 ios,apps/ios/Morpheus/Media.swift:167,FileRow.body,cond-insert,let size = file.size,,instant-on-purpose,ev:timeline.append,"file size is part of the file event's body (file.size), and a file message body is never edited, so it cannot change while the row is on screen"
 ios,apps/ios/Morpheus/Media.swift:198,GalleryGrid.body,list,ForEach(Array(gallery.items.enumerated()),,instant-on-purpose,ev:timeline.append,"gallery items come from the one event's body and a gallery message cannot be edited; a redaction removes the whole GalleryGrid (row of MessageView.content), not its tiles"
 ios,apps/ios/Morpheus/Media.swift:199,GalleryGrid.body,cond-insert,item.kind == .video,,instant-on-purpose,ev:timeline.append,item.kind is part of that item in the event body and cannot change while drawn
@@ -811,6 +923,9 @@ ios,apps/ios/Morpheus/MenuSheet.swift:91,MenuSheet.header,style-state,"padding(.
 ios,apps/ios/Morpheus/MenuSheet.swift:98,MenuSheet.quick,list,ForEach(quickReactions,react-\(key),instant-on-purpose,do:open-sheet,"quickReactions is screenQuickReactions(), a constant list from the core passed in when the sheet is built; it never changes while open"
 ios,apps/ios/Morpheus/MenuSheet.swift:112,MenuSheet.grid,list,ForEach(shown,,todo,do:open-sheet,submenu grid cells pop on back without easing
 ios,apps/ios/Morpheus/MenuSheet.swift:130,MenuSheet.rowView,animation-api,withAnimation,,animated,,uses the animation API
+ios,apps/ios/Morpheus/MenuSheet.swift:137,MenuSheet.rowView,cond-insert,let name = row.avatar,,new,,
+ios,apps/ios/Morpheus/MenuSheet.swift:145,MenuSheet.rowView,cond-insert,row.checked,,new,,
+ios,apps/ios/Morpheus/MenuSheet.swift:146,MenuSheet.rowView,cond-insert,!row.children.isEmpty,,new,,
 ios,apps/ios/Morpheus/MenuSheet.swift:148,MenuSheet.rowView,style-state,foregroundStyle(row.danger ? model.theme.danger : model.theme.text),,instant-on-purpose,do:open-sheet,"row.danger is set by the core's menu definition (leave, delete...) when the row is built; a row never turns dangerous"
 ios,apps/ios/Morpheus/MicPump.swift:57,MicPump.playTone,list,0..<480).map {,,not-ui,do:screen-item,"builds audio samples, no view"
 ios,apps/ios/Morpheus/MorpheusApp.swift:28,RootView.body,switch,model.phase,launching,todo,do:sign-in;do:sign-out,launching/sign-in/app switch has no transition
@@ -833,10 +948,12 @@ ios,apps/ios/Morpheus/Nav.swift:308,BottomFirstList.body,style-state,"scaleEffec
 ios,apps/ios/Morpheus/Nav.swift:310,BottomFirstList.body,style-state,"scaleEffect(x: 1, y: -1)",,not-ui,do:screen-item,constant upside-down flip for bottom-first list
 ios,apps/ios/Morpheus/Nav.swift:331,PageSection.body,cond-insert,let title,,instant-on-purpose,do:screen-item,title comes from the page's constant core definition (screen id) and is drawn with the page
 ios,apps/ios/Morpheus/Nav.swift:337,PageSection.body,list,ForEach(rows.indices,,instant-on-purpose,do:screen-item,"rows are the page's constant core definition; pages whose definition changes with state (flags, async loads) have their own rows"
+ios,apps/ios/Morpheus/Nav.swift:342,PageSection.body,cond-insert,index < rows.count - 1,,new,,
 ios,apps/ios/Morpheus/Nav.swift:396,NativeBottomList.body,list,ForEach(sections.reversed(),,instant-on-purpose,do:screen-item,sections are the page's constant core definition; pages whose definition changes with state have their own rows
 ios,apps/ios/Morpheus/Nav.swift:427,NativeSection.body,cond-insert,let title,,instant-on-purpose,do:screen-item,title comes from the page's constant core definition (screen id) and is drawn with the page
 ios,apps/ios/Morpheus/Nav.swift:434,NativeSection.body,list,ForEach(rows.indices,,instant-on-purpose,do:screen-item,rows are the page's constant core definition; pages whose definition changes with state have their own rows
 ios,apps/ios/Morpheus/Nav.swift:470,SoftTopEdge.body,overlay,safeAreaInset edge: flipped ? .bottom : .top,,not-ui,do:screen-item,"iOS version check, decided once, not runtime state"
+ios,apps/ios/Morpheus/NewSheets.swift:23,NewPage.body,cond-insert,let failure,,new,,
 ios,apps/ios/Morpheus/NewSheets.swift:24,NewPage.body,cond-insert,kind == .dm,,instant-on-purpose,do:open-page,page kind chosen when the page is pushed
 ios,apps/ios/Morpheus/NewSheets.swift:25,NewPage.body,list,ForEach(Array(people.reversed()),,todo,do:open-page;ev:members.change,people rows pop in when the friends list loads
 ios,apps/ios/Morpheus/NewSheets.swift:37,NewPage.body,cond-insert,kind == .room,,instant-on-purpose,do:open-page,page kind chosen when the page is pushed
@@ -857,20 +974,26 @@ ios,apps/ios/Morpheus/OnboardingView.swift:76,OnboardingView.buttons,animation-a
 ios,apps/ios/Morpheus/OnboardingView.swift:88,OnboardingView.back,animation-api,withAnimation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/Palette.swift:18,Palette.body,cond-insert,hits.isEmpty && !query.trimmingCharacters(in: .whitespaces).isEmpty,switcher-empty,todo,do:search,Nothing matches pops in as the query changes
 ios,apps/ios/Morpheus/Palette.swift:23,Palette.body,list,ForEach(Array(hits.enumerated().reversed()),,todo,do:search,hit rows pop in and out as the query changes
+ios,apps/ios/Morpheus/Palette.swift:29,Palette.body,cond-insert,!hit.detail.isEmpty,,new,,
 ios,apps/ios/Morpheus/Palette.swift:36,Palette.body,style-state,"background(index == 0 ? model.theme.raised.opacity(0.6) : Color.clear, in: RoundedRectangle(cornerRadius: 16, ...",,todo,do:search,best match highlight jumps between rows as hits change
 ios,apps/ios/Morpheus/Palette.swift:97,AccountSwitcherSheet.body,list,ForEach(accounts,,todo,do:switch-account,"accounts is loaded by .task (savedAccounts()) after the sheet's first frame, so the account rows pop in when the load returns"
+ios,apps/ios/Morpheus/Palette.swift:137,AccountSwitcherSheet.accountRow,cond-insert,account.active,,new,,
+ios,apps/ios/Morpheus/PrivacyPage.swift:20,ChoiceRow.body,cond-insert,let supporting,,new,,
+ios,apps/ios/Morpheus/PrivacyPage.swift:23,ChoiceRow.body,cond-insert,chosen,,new,,
 ios,apps/ios/Morpheus/PrivacyPage.swift:48,PrivacyPage.body,cond-insert,let info,privacy-encryption,todo,do:open-page,privacy sections pop in when the info loads
 ios,apps/ios/Morpheus/PrivacyPage.swift:49,PrivacyPage.body,cond-insert,info.hasJoinAndHistory,,todo,do:open-page,"info loads async (the page starts with info == nil), so the Who can join and History sections pop in after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:51,PrivacyPage.body,list,ForEach(info.joinChoices,,todo,do:open-page,"join choices appear when the room info load returns after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:56,PrivacyPage.body,list,ForEach(info.historyChoices,privacy-encryption,todo,do:open-page,"history choices appear when the room info load returns after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:61,PrivacyPage.body,cond-insert,info.hasEncryption,privacy-encryption,todo,do:open-page,"encryption section appears when the room info load returns after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:65,PrivacyPage.body,cond-insert,info.encrypted == false,privacy-encrypt,todo,do:change-setting,Turn on encryption button vanishes once encrypted
+ios,apps/ios/Morpheus/PrivacyPage.swift:71,PrivacyPage.body,cond-insert,let note,,new,,
 ios,apps/ios/Morpheus/PrivacyPage.swift:71,PrivacyPage.body,style-state,foregroundStyle(failed ? model.theme.danger : model.theme.muted),,todo,do:change-setting,status note colour flips between muted and danger
 ios,apps/ios/Morpheus/PrivacyPage.swift:72,PrivacyPage.body,cond-insert,info.hasJoinAndHistory,privacy-save,todo,do:open-page,"Save button appears when the room info load returns after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:81,PrivacyPage.body,overlay,"alert ""Turn on encryption""",page-privacy,animated,do:open-dialog,system .alert presentation
 ios,apps/ios/Morpheus/QrSignInCard.swift:64,QrSignInCard.content,switch,model.qrState,qr-loading,todo,do:sign-in,"QR state swaps (loading, code, code entry) without easing"
 ios,apps/ios/Morpheus/Rail.swift:47,Rail.body,list,ForEach(Array(entries.reversed()),,todo,ev:roomlist.insert;ev:roomlist.remove,rail icons pop in and out when servers change
 ios,apps/ios/Morpheus/Rail.swift:48,Rail.body,switch,entry,,instant-on-purpose,ev:roomlist.insert,"the entry case (server or folder) is fixed per entry by the core; an entry never turns into the other kind, entries coming and going is row 47"
+ios,apps/ios/Morpheus/Rail.swift:53,Rail.body,cond-insert,open.contains(id),,new,,
 ios,apps/ios/Morpheus/Rail.swift:53,Rail.body,list,ForEach(Array(scopes.reversed()),,animated,do:expand-collapse,folder toggle inside withAnimation(.snappy)
 ios,apps/ios/Morpheus/Rail.swift:56,Rail.body,animation-api,withAnimation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/Rail.swift:99,FolderIcon.body,list,ForEach(Array(scopes.prefix(4)),,todo,ev:roomlist.insert,"the four mini pictures follow the folder's members (servers joining or leaving, avatars loading) after the first draw, no easing"
@@ -895,12 +1018,14 @@ ios,apps/ios/Morpheus/RoomSheets.swift:53,InfoList.body,switch,section.id,info-n
 ios,apps/ios/Morpheus/RoomSheets.swift:57,InfoList.body,list,ForEach(section.topDown,,instant-on-purpose,do:screen-item,notification choices are the constant info-notify section of the definition; the three choices do not depend on any flag or load
 ios,apps/ios/Morpheus/RoomSheets.swift:84,InfoList.body,list,ForEach(section.topDown,info-name,todo,do:screen-item,"header rows come from the flag-dependent definition (encrypted loads after first draw), so a row can appear, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:85,InfoList.body,cond-insert,"row.id == ""_______________""",info-name,todo,do:screen-item,"header row picked from the flag-dependent definition; the encrypted lock row can appear after the async load, no easing"
+ios,apps/ios/Morpheus/RoomSheets.swift:90,InfoList.body,cond-insert,"let topic = details?.topic, !topic.isEmpty",info-topic,new,,
 ios,apps/ios/Morpheus/RoomSheets.swift:95,InfoList.body,cond-insert,"row.id == ""___________________""",,todo,do:screen-item,"header row picked from the flag-dependent definition; can appear after the async encrypted load, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:116,InfoList.peopleSections,cond-insert,let members,member-role-\(member.name),todo,ev:members.change,"member list replaces its skeleton when loadPeople returns, and changes on ev:members.change, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:117,InfoList.peopleSections,list,ForEach(Array(memberSections(members).enumerated()),member-role-\(member.name),todo,ev:members.change,"member groups replace the skeleton once loaded and regroup on member changes, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:119,InfoList.peopleSections,list,ForEach(kind.members,member-role-\(member.name),todo,ev:members.change,"member rows replace the skeleton once loaded and come and go on member changes, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:131,InfoList.peopleSections,cond-insert,else of let members,,todo,ev:members.change,"skeleton disappears when members load, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:133,InfoList.peopleSections,list,ForEach(0..<3,,not-ui,do:screen-item,static skeleton placeholder rows
+ios,apps/ios/Morpheus/RoomSheets.swift:186,InvitePeopleSheet.body,cond-insert,let result,,new,,
 ios,apps/ios/Morpheus/RoomSheets.swift:188,InvitePeopleSheet.body,list,ForEach(Array(people.reversed()),,todo,do:invite;do:search,suggested people pop in and out
 ios,apps/ios/Morpheus/RoomSheets.swift:249,SearchList.body,cond-insert,searched && hits.isEmpty && !query.isEmpty,,todo,do:search,empty state pops in as the search settles
 ios,apps/ios/Morpheus/RoomSheets.swift:252,SearchList.body,cond-insert,else of searched && hits.isEmpty && !query.isEmpty,search-hit,todo,do:search,result list pops back in when hits arrive
@@ -910,16 +1035,22 @@ ios,apps/ios/Morpheus/RoomSheets.swift:307,PinsList.body,cond-insert,"let pins, 
 ios,apps/ios/Morpheus/RoomSheets.swift:311,PinsList.body,cond-insert,"else of let pins, pins.isEmpty",pinned-body,todo,ev:pins,pins list pops in when a pin arrives
 ios,apps/ios/Morpheus/RoomSheets.swift:313,PinsList.body,cond-insert,let pins,pinned-body,todo,ev:pins,"pin rows replace the skeleton when the pins load, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:315,PinsList.body,list,ForEach(Array(pins.enumerated().reversed()),pinned-body,todo,ev:pins;do:pin,pin rows pop in and out on unpin
+ios,apps/ios/Morpheus/RoomSheets.swift:320,PinsList.body,cond-insert,let sender = pin.sender,pinned-body,new,,
+ios,apps/ios/Morpheus/RoomSheets.swift:321,PinsList.body,cond-insert,let when = pin.when,pinned-body,new,,
 ios,apps/ios/Morpheus/RoomSheets.swift:333,PinsList.body,cond-insert,else of let pins,,todo,ev:pins,"skeleton disappears when the pins load, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:335,PinsList.body,list,ForEach(0..<3,,not-ui,do:screen-item,static skeleton placeholder rows
+ios,apps/ios/Morpheus/RoomSheets.swift:372,RoomEditPage.body,cond-insert,let failure,,new,,
 ios,apps/ios/Morpheus/RoomSheets.swift:456,ProfileCardSheet.body,cond-insert,else of let card,profile-skeleton,todo,do:open-profile,"spinner is replaced by the card when the profile loads, no easing"
+ios,apps/ios/Morpheus/RoomSheets.swift:459,ProfileCardSheet.body,cond-insert,let problem,profile-skeleton,new,,
 ios,apps/ios/Morpheus/RoomSheets.swift:467,ProfileCardSheet.body,overlay,sheet item: $moreOf,,animated,do:open-sheet,system .sheet presentation
+ios,apps/ios/Morpheus/RoomSheets.swift:488,ProfileCardSheet.header,cond-insert,let role = card?.role,,new,,
 ios,apps/ios/Morpheus/RoomSheets.swift:491,ProfileCardSheet.header,overlay,overlay alignment: .topTrailing,,not-ui,do:screen-item,overlay container; the More button is the conditional inside it
 ios,apps/ios/Morpheus/RoomSheets.swift:492,ProfileCardSheet.header,cond-insert,"card != nil, !mine",,todo,ev:profile-change,More button pops in when the card loads
 ios,apps/ios/Morpheus/RoomSheets.swift:514,ProfileCardSheet.own,cond-insert,"!ownName.isEmpty, ownName != card.name",,todo,do:change-setting,Save button pops in when the name is edited
 ios,apps/ios/Morpheus/RoomSheets.swift:538,ProfileCardSheet.about,cond-insert,"let status = card.status, !status.isEmpty",,todo,ev:profile-change,"status section pops in when the card load (or ev:profile-change) provides a status, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:576,ProfileCardSheet.actions,cond-insert,"noteLoaded, let noteItem = def.part(""_________"").items.first",,todo,ev:profile-change,note section pops in when the note has loaded
 ios,apps/ios/Morpheus/RoomView.swift:36,RoomModel.preview,cond-insert,let fixture = MorpheusTestBridge.previewFixture,,not-ui,do:screen-item,DEBUG-only e2e test fixture
+ios,apps/ios/Morpheus/RoomView.swift:264,RoomView.body,cond-insert,"room.rows.isEmpty, room.failed == nil",,new,,
 ios,apps/ios/Morpheus/RoomView.swift:264,RoomView.body,style-state,scaleEffect(y: -1),,not-ui,do:scroll,constant upside-down flip for bottom-first timeline
 ios,apps/ios/Morpheus/RoomView.swift:265,RoomView.body,list,ForEach(Array(room.rows.reversed().enumerated()),,todo,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions;do:send-message;do:delete-message,new messages pop in (prepend must stay instant)
 ios,apps/ios/Morpheus/RoomView.swift:267,RoomView.body,style-state,scaleEffect(y: -1),,not-ui,do:scroll,constant flip of each row back upright
@@ -958,6 +1089,7 @@ ios,apps/ios/Morpheus/RoomView.swift:572,RoomView.composer,cond-insert,canSend,s
 ios,apps/ios/Morpheus/RoomView.swift:585,RoomView.composer,animation-api,transition,send,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:588,RoomView.composer,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:589,RoomView.composer,animation-api,transition,,animated,,uses the animation API
+ios,apps/ios/Morpheus/RoomView.swift:589,RoomView.composer,cond-insert,showEmoji,,new,,
 ios,apps/ios/Morpheus/RoomView.swift:592,RoomView.composer,animation-api,transition,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:593,RoomView.composer,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:594,RoomView.composer,animation-api,animation,,animated,,uses the animation API
@@ -965,6 +1097,7 @@ ios,apps/ios/Morpheus/RoomView.swift:599,RoomView.composer,animation-api,animati
 ios,apps/ios/Morpheus/RoomView.swift:600,RoomView.composer,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:631,RoomView.jumpToPresent,animation-api,withAnimation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:772,MessageView.body,cond-insert,message.showHeader,msg-avatar,todo,ev:timeline.append,"showHeader is recomputed by the core; a drawn row can gain its header (and avatar) when the message above it is removed or history above changes (keepingHeader holds a header once drawn, so it never leaves), no easing"
+ios,apps/ios/Morpheus/RoomView.swift:794,MessageView.body,cond-insert,let flag = message.shield,,new,,
 ios,apps/ios/Morpheus/RoomView.swift:796,MessageView.body,style-state,"padding(.top, message.showHeader ? 10 : 0)",,todo,ev:timeline.append,"top padding follows showHeader, which can flip to true on a drawn row (see row 294), no easing"
 ios,apps/ios/Morpheus/RoomView.swift:806,MessageView.body,style-state,"background(message.mentionsMe ? model.theme.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRad...",,todo,ev:timeline.append,"mentionsMe is recomputed from the event content, so an edit (ev:edits) can add or remove the highlight on a drawn row, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:808,MessageView.body,overlay,overlay alignment: .bottomTrailing,,not-ui,do:screen-item,overlay container; read faces are the conditional inside it
@@ -992,11 +1125,15 @@ ios,apps/ios/Morpheus/RoomView.swift:930,MessageView.reactionChip,overlay,"overl
 ios,apps/ios/Morpheus/RoomView.swift:931,MessageView.reactionChip,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:940,MessageView.reactionChip,overlay,sheet isPresented: $seen,reaction,animated,ev:receipts,system .sheet presentation
 ios,apps/ios/Morpheus/RoomView.swift:941,MessageView.reactionChip,overlay,"sheet item: Binding(get: { who.flatMap { $0.key == reaction.key ? ReactionWho(reaction: $0) : nil } }, set: { ...",reaction,animated,do:react,system .sheet presentation
+ios,apps/ios/Morpheus/RoomView.swift:945,MessageView.reactionChip,list,reactions.map {,,new,,
 ios,apps/ios/Morpheus/RoomView.swift:1108,EmojiPanel.body,list,ForEach(Array(panel.sections.enumerated()),,todo,do:emoji-picker,"sections appear, disappear and regroup as the search text changes, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1111,EmojiPanel.body,list,ForEach(section.cells,emoji-panel,todo,do:emoji-picker,"cells change as the search text changes, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1124,EmojiPanel.body,overlay,overlay alignment: .topLeading,emoji-panel,not-ui,do:screen-item,static accessibility marker overlay
 ios,apps/ios/Morpheus/RoomView.swift:1190,MessageView.threadChip,cond-insert,let thread = message.thread,thread-chip,todo,ev:threads,thread chip pops in under the message
+ios,apps/ios/Morpheus/RoomView.swift:1196,MessageView.threadChip,cond-insert,let latest = thread.latest,,new,,
 ios,apps/ios/Morpheus/RoomView.swift:1210,MessageView.linkPreview,cond-insert,"let url = message.previewUrl, case .text = message.body",,todo,ev:link-preview,"previewUrl can arrive after the row is drawn (ev:link-preview) and the card's placeholder (redacted) swaps for the loaded title and picture when the fetch returns, no easing"
+ios,apps/ios/Morpheus/RoomView.swift:1229,LinkCard.body,cond-insert,let image = card?.image,,new,,
+ios,apps/ios/Morpheus/RoomView.swift:1270,MediaThumb.body,cond-insert,let image,,new,,
 ios,apps/ios/Morpheus/RoomView.swift:1287,RoomView.chips,list,ForEach(definition.sections[0].items,chat-actions,todo,do:screen-item,"definition is screenChatChips(encrypted: roomIsEncrypted): the lock on the Info chip changes when the room becomes encrypted or the flag loads, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1413,PeopleSheet.body,cond-insert,groups.count > 1,\(tab.id)-\(group.key),todo,do:open-sheet,"groups for the reactions sheet follow the live message.reactions (ev:reactions), so the tab bar can appear or vanish while the sheet is open, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1416,PeopleSheet.body,list,ForEach(Array(groups.enumerated()),\(tab.id)-\(group.key),todo,do:open-sheet,"tabs follow the live reaction groups while the sheet is open, no easing"
@@ -1008,10 +1145,12 @@ ios,apps/ios/Morpheus/SecurityPage.swift:29,SecurityPage.body,overlay,Menu {,,an
 ios,apps/ios/Morpheus/SecurityPage.swift:30,SecurityPage.body,list,ForEach(choices,,instant-on-purpose,do:change-setting,choices is a constant list of lock timeouts inside the system Menu
 ios,apps/ios/Morpheus/SecurityPage.swift:55,SecurityPage.body,cond-insert,let devices,device-this,todo,do:open-page,device rows pop in when the async device list loads
 ios,apps/ios/Morpheus/SecurityPage.swift:56,SecurityPage.body,list,ForEach(shownDevices(devices),,todo,do:expand-collapse,device rows pop in or out on Show all / Show fewer
+ios,apps/ios/Morpheus/SecurityPage.swift:64,SecurityPage.body,cond-insert,device.isCurrent,device-this,new,,
 ios,apps/ios/Morpheus/SecurityPage.swift:68,SecurityPage.body,cond-insert,devices.count > collapsed(devices).count,device-row-\(device.id),todo,do:expand-collapse,"the Show all button appears when the device list load returns and disappears once all are shown, no easing"
 ios,apps/ios/Morpheus/SecurityPage.swift:74,SecurityPage.body,cond-insert,else of let devices,,todo,do:open-page,"spinner is replaced by the device list when the async device load returns, no easing"
 ios,apps/ios/Morpheus/SecurityPage.swift:80,SecurityPage.body,cond-insert,let status,settings-security-state,todo,do:open-page,encryption status row pops in when the status loads
 ios,apps/ios/Morpheus/SecurityPage.swift:90,SecurityPage.body,cond-insert,else of let status,,todo,do:open-page,"Loading text is replaced by the encryption status when it loads, no easing"
+ios,apps/ios/Morpheus/SecurityPage.swift:99,SecurityPage.body,cond-insert,let failure,,new,,
 ios,apps/ios/Morpheus/SecurityPage.swift:110,SecurityPage.body,overlay,sheet isPresented: $entering,,animated,do:open-sheet,SwiftUI .sheet
 ios,apps/ios/Morpheus/SecurityPage.swift:111,SecurityPage.body,overlay,"alert ""New recovery key""",,animated,do:open-dialog,SwiftUI .alert
 ios,apps/ios/Morpheus/SecurityPage.swift:117,SecurityPage.body,overlay,"alert ""Identity reset""",,animated,do:open-dialog,SwiftUI .alert
@@ -1023,14 +1162,17 @@ ios,apps/ios/Morpheus/SecurityPage.swift:151,SecurityPage.actions,cond-insert,li
 ios,apps/ios/Morpheus/SecurityPage.swift:155,SecurityPage.actions,list,ForEach(Array(list.enumerated()),settings-security-explanation,todo,ev:verification,action rows appear/leave when device verification or recovery state changes
 ios,apps/ios/Morpheus/SecurityPage.swift:160,SecurityPage.actions,style-state,foregroundStyle(item.kind == .identityReset ? model.theme.danger : model.theme.accent),,not-ui,,"icon colour fixed by the row's kind, not a runtime flip"
 ios,apps/ios/Morpheus/SecurityPage.swift:162,SecurityPage.actions,style-state,foregroundStyle(item.kind == .identityReset ? model.theme.danger : model.theme.text),,not-ui,,"label colour fixed by the row's kind, not a runtime flip"
+ios,apps/ios/Morpheus/SecurityPage.swift:261,RecoveryKeySheet.body,cond-insert,let problem,settings-error,new,,
 ios,apps/ios/Morpheus/SecurityPage.swift:266,RecoveryKeySheet.body,overlay,toolbar,dialog-cancel,todo,do:open-sheet;ev:error,"toolbar is static; the sheet's wrong-key line (settings-error, SecurityPage.swift:261, a one-line if the scanner misses) pops in under the field when the unlock fails with no easing"
 ios,apps/ios/Morpheus/SettingsPages.swift:24,ProfileEditor.body,list,ForEach(section.topDown,,todo,do:change-setting,picture-remove row pops in/out when a picture is set or removed
 ios,apps/ios/Morpheus/SettingsPages.swift:25,ProfileEditor.body,switch,item.id,,instant-on-purpose,do:screen-item,"switch picks the view per core item, presence handled by the list"
+ios,apps/ios/Morpheus/SettingsPages.swift:48,ProfileEditor.body,cond-insert,let failure,,new,,
 ios,apps/ios/Morpheus/SettingsPages.swift:61,ProfileEditor.body,overlay,"alert editing == .name ? ""Display name"" : ""Set status""",,animated,do:open-dialog,SwiftUI .alert
 ios,apps/ios/Morpheus/SettingsPages.swift:95,VerifyPage.body,cond-insert,let panel,verify-text,todo,ev:verification,verification panel pops in when the flow produces it
 ios,apps/ios/Morpheus/SettingsPages.swift:97,VerifyPage.body,style-state,foregroundStyle(panel.tone == .error ? model.theme.danger : model.theme.text),,todo,ev:verification,"text colour flips with panel tone, no animation"
 ios,apps/ios/Morpheus/SettingsPages.swift:99,VerifyPage.body,cond-insert,!panel.emojis.isEmpty,verify-text,todo,ev:verification,emoji grid pops in when the flow reaches the compare step
 ios,apps/ios/Morpheus/SettingsPages.swift:101,VerifyPage.body,list,ForEach(Array(panel.emojis.enumerated()),,todo,ev:verification,emoji cells pop in with the grid
+ios,apps/ios/Morpheus/SettingsPages.swift:110,VerifyPage.body,cond-insert,let code = panel.qr,,new,,
 ios,apps/ios/Morpheus/SettingsPages.swift:111,VerifyPage.body,list,ForEach(Array(panel.buttons.enumerated()),,todo,ev:verification,panel buttons pop in/swap as the flow steps
 ios,apps/ios/Morpheus/SettingsPages.swift:118,VerifyPage.body,style-state,foregroundStyle(button.kind == .primary ? model.theme.onAccentSolid : button.kind == .danger ? model.theme.dan...,,not-ui,,button colours fixed by the button's kind
 ios,apps/ios/Morpheus/SettingsPages.swift:119,VerifyPage.body,style-state,"background(button.kind == .primary ? model.theme.accentSolid : model.theme.raised, in: Capsule())",,not-ui,,button background fixed by the button's kind
@@ -1046,6 +1188,7 @@ ios,apps/ios/Morpheus/SettingsView.swift:71,SettingsRoot.row,cond-insert,item.ki
 ios,apps/ios/Morpheus/SettingsView.swift:84,SettingsRoot.iconTile,style-state,foregroundStyle(destructive ? model.theme.onDanger : model.theme.onAccentSolid),,not-ui,,tile colour fixed by the row's kind
 ios,apps/ios/Morpheus/SettingsView.swift:86,SettingsRoot.iconTile,style-state,"background(destructive ? model.theme.danger : model.theme.accentSolid, in: RoundedRectangle(cornerRadius: 7, s...",,not-ui,,tile background fixed by the row's kind
 ios,apps/ios/Morpheus/SettingsView.swift:160,SettingsPageView.body,switch,key,,animated,do:open-page,page push uses withAnimation(Motion.slide) in Nav
+ios,apps/ios/Morpheus/SettingsView.swift:202,NotificationsPage.body,cond-insert,let heading,,new,,
 ios,apps/ios/Morpheus/SettingsView.swift:203,NotificationsPage.body,list,"ForEach(def.topDown.filter { !onboarding || $0.id == ""notify-content"" || $0.id == ""notifications"" }",,instant-on-purpose,do:screen-item,section filter decided once by onboarding flag
 ios,apps/ios/Morpheus/SettingsView.swift:204,NotificationsPage.body,switch,section.id,,instant-on-purpose,do:screen-item,switch picks the view per fixed core section
 ios,apps/ios/Morpheus/SettingsView.swift:208,NotificationsPage.body,cond-insert,let defaults,,todo,do:screen-item,"loaded choice rows replace the skeleton when the notification defaults load, no easing"
@@ -1055,6 +1198,7 @@ ios,apps/ios/Morpheus/SettingsView.swift:218,NotificationsPage.body,list,ForEach
 ios,apps/ios/Morpheus/SettingsView.swift:236,NotificationsPage.body,list,ForEach(model.morpheus.notifyContentChoices(),,instant-on-purpose,do:change-setting,fixed list of content choices
 ios,apps/ios/Morpheus/SettingsView.swift:252,NotificationsPage.body,cond-insert,asking,,todo,do:press,Allow notifications row pops in/out as permission state changes
 ios,apps/ios/Morpheus/SettingsView.swift:260,NotificationsPage.body,cond-insert,!onboarding,,instant-on-purpose,do:screen-item,decided once by onboarding parameter
+ios,apps/ios/Morpheus/SettingsView.swift:269,NotificationsPage.body,cond-insert,let words = limited.supporting,,new,,
 ios,apps/ios/Morpheus/SettingsView.swift:308,AccountPage.body,list,ForEach(def.topDown,settings-account,todo,do:screen-item,"definition is coreScreen(""settings:Account"", flags: manage == nil ? [] : [""manage-url""]) and manage loads async, so the Manage account row appears after the first draw, no easing"
 ios,apps/ios/Morpheus/SettingsView.swift:309,AccountPage.body,cond-insert,"section.id == ""_______""",,todo,do:screen-item,"follows the flag-dependent definition (manage-url loads async), no easing"
 ios,apps/ios/Morpheus/SettingsView.swift:311,AccountPage.body,cond-insert,"else of section.id == ""_______""",settings-account,todo,do:screen-item,"follows the flag-dependent definition (manage-url loads async), no easing"
@@ -1071,13 +1215,17 @@ ios,apps/ios/Morpheus/SignInView.swift:60,SignInView.body,cond-insert,shown.pass
 ios,apps/ios/Morpheus/SignInView.swift:70,SignInView.body,cond-insert,shown.passwordFields,sign-in-username,todo,do:expand-collapse,username/password fields pop in on toggle or server change
 ios,apps/ios/Morpheus/SignInView.swift:91,SignInView.body,cond-insert,let error = model.error,sign-in-error,todo,ev:error,sign-in error pops in above the submit button
 ios,apps/ios/Morpheus/SignInView.swift:95,SignInView.body,cond-insert,shown.passwordFields,sign-in-submit,todo,do:expand-collapse,submit and create-account buttons pop in with the fields
+ios,apps/ios/Morpheus/SignInView.swift:99,SignInView.body,cond-insert,model.signingIn,,new,,
 ios,apps/ios/Morpheus/SignInView.swift:122,SignInView.body,overlay,overlay alignment: .topTrailing,sign-in-cancel,instant-on-purpose,do:sign-in,decided by the onCancel parameter at presentation
+ios,apps/ios/Morpheus/SignInView.swift:123,SignInView.body,cond-insert,let onCancel,sign-in-cancel,new,,
 ios,apps/ios/Morpheus/SignInView.swift:158,SignInView.outlined,overlay,"overlay RoundedRectangle(cornerRadius: corner).stroke(model.theme.muted.opacity(0.55), lineWidth: 1)",,not-ui,,"static outline, no runtime state"
 ios,apps/ios/Morpheus/SignInView.swift:165,SignInView.pills,list,ForEach(Array(signInServers().enumerated()),,instant-on-purpose,do:sign-in,signInServers() is a constant list from the core; the pills are fixed for the life of the screen
 ios,apps/ios/Morpheus/SignInView.swift:176,SignInView.pills,style-state,foregroundStyle(picked == index ? model.theme.onAccentSolid : model.theme.text),,todo,do:press,pill text colour flips on selection with no easing
 ios,apps/ios/Morpheus/SignInView.swift:177,SignInView.pills,style-state,"background(picked == index ? model.theme.accentSolid : Color.clear, in: RoundedRectangle(cornerRadius: 8))",,todo,do:press,pill background flips on selection with no easing
 ios,apps/ios/Morpheus/SignInView.swift:178,SignInView.pills,overlay,"overlay RoundedRectangle(cornerRadius: 8).stroke(model.theme.muted.opacity(0.55), lineWidth: picked == index ?...",server-pill-\(server),todo,do:press,pill outline width flips on selection with no easing
+ios,apps/ios/Morpheus/SignInView.swift:242,ServerFavicon.body,cond-insert,let image,,new,,
 ios,apps/ios/Morpheus/SignInView.swift:267,FormButtonStyle.makeBody,style-state,opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4),,todo,do:press,pressed/disabled opacity change has no easing
+ios,apps/ios/Morpheus/ThemeSettings.swift:37,AppearancePage.body,cond-insert,let heading,,new,,
 ios,apps/ios/Morpheus/ThemeSettings.swift:38,AppearancePage.body,list,ForEach(def.topDown.filter { included($0.id) },,instant-on-purpose,do:screen-item,section filter decided once by page part
 ios,apps/ios/Morpheus/ThemeSettings.swift:39,AppearancePage.body,switch,section.id,zoom-out,instant-on-purpose,do:screen-item,switch picks the view per fixed section
 ios,apps/ios/Morpheus/ThemeSettings.swift:42,AppearancePage.body,list,ForEach(model.morpheus.languages(),,instant-on-purpose,do:change-setting,fixed language list
@@ -1089,6 +1237,8 @@ ios,apps/ios/Morpheus/ThemeSettings.swift:151,AppearancePage.tile,cond-insert,el
 ios,apps/ios/Morpheus/ThemeSettings.swift:158,AppearancePage.tile,overlay,"overlay RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(model.theme.accent, lineWidth: ent...",theme-\(entry.kind == .builtin ? entry.theme,todo,do:change-setting,selected outline pops on the tile with no easing
 ios,apps/ios/Morpheus/ThemeSettings.swift:159,AppearancePage.tile,overlay,overlay alignment: .topTrailing,theme-\(entry.kind == .builtin ? entry.theme : entry.kind == .custom ? ,not-ui,,overlay container; the checkmark condition is row 1091
 ios,apps/ios/Morpheus/ThemeSettings.swift:160,AppearancePage.tile,cond-insert,entry.selected,,todo,do:change-setting,selected checkmark pops in/out with no easing
+ios,apps/ios/Morpheus/ThemeSettings.swift:194,CustomThemeSheet,cond-insert,"!colour.isEmpty, parsed != nil",,new,,
+ios,apps/ios/Morpheus/ThemeSettings.swift:208,CustomThemeSheet.body,cond-insert,let preview = themePreview(text: seed),,new,,
 ios,apps/ios/Morpheus/ThemeSettings.swift:216,CustomThemeSheet.body,cond-insert,!recent.isEmpty,,todo,do:change-setting,Recent colours heading and chips pop in once a colour is recent
 ios,apps/ios/Morpheus/ThemeSettings.swift:249,CustomThemeSheet.body,style-state,opacity(pending == nil ? 0.35 : 1),,todo,do:change-setting,Apply button dims/undims with no easing
 ios,apps/ios/Morpheus/ThemeSettings.swift:249,CustomThemeSheet.body,style-state,"background(model.theme.accentSolid.opacity(pending == nil ? 0.35 : 1), in: Capsule())",,todo,do:change-setting,Apply capsule background fades with no easing
@@ -1113,6 +1263,7 @@ ios,apps/ios/Morpheus/VoicePage.swift:165,VoicePage.meter,style-state,tint(quiet
 ios,apps/ios/Morpheus/VoicePage.swift:166,VoicePage.meter,overlay,overlay alignment: .leading,,not-ui,,overlay container; the marker condition is row 1114
 ios,apps/ios/Morpheus/VoicePage.swift:167,VoicePage.meter,cond-insert,let marker,,todo,do:toggle-setting,threshold marker pops in/out when Auto is toggled
 ios,apps/ios/Morpheus/VoicePage.swift:170,VoicePage.meter,style-state,"offset(x: proxy.size.width * CGFloat(min(1, max(0, marker))) - 1)",,instant-on-purpose,do:change-setting,the marker tracks the sensitivity slider under the finger 1:1 (direct manipulation: easing would lag the finger); its appearing and disappearing with Auto is row 441
+ios,apps/ios/Morpheus/VoicePage.swift:174,VoicePage.meter,cond-insert,let supporting,,new,,
 desktop,apps/desktop/src/about.rs:58,render,list,".children(HEADLINERS.iter().map(|(name, what)| { div() .flex() .flex_col() .child(div().font_weight(FontWeight...",,instant-on-purpose,do:open-page,static headliner list drawn with the About page
 desktop,apps/desktop/src/about.rs:81,render,list,".children(list.into_iter().map(|(name, version)| { div() .flex() .gap(px(8.0)) .child(div().child(name)) .chil...",,instant-on-purpose,do:open-page,static crate list drawn with the About page
 desktop,apps/desktop/src/call_ui.rs:120,room_call,cond-insert,Option<AnyElement>,,todo,ev:call.participants,call participants list pops in under the room row when a call starts

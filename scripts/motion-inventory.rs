@@ -289,7 +289,20 @@ const SW_NOT_VIEWS: &[&str] = &[
     "UIScreen", "UIFont", "UIColor", "UIImage", "Swift", "Foundation", "AVAudioSession", "Dispatch",
 ];
 
+/// Whether `body` emits a view: a line that starts with one, or (a one-line body `{ Text(x).testID("t") }`, `{ A(); B() }`) a piece of one.
+/// The pieces matter: before #1037 the sweep missed every one-line conditional, so changes there had no row.
 fn emits(platform: &str, body: &str) -> bool {
+    if emits_lines(platform, body) {
+        return true;
+    }
+    if platform == "desktop" {
+        return false;
+    }
+    let pieces: String = body.lines().flat_map(|l| l.split(|c: char| c == '{' || c == ';' || c == '}').map(|p| format!("{}\n", p.trim()))).collect();
+    emits_lines(platform, &pieces)
+}
+
+fn emits_lines(platform: &str, body: &str) -> bool {
     for line in body.lines() {
         let t = line.trim_start();
         match platform {
@@ -608,6 +621,21 @@ fn scan_file(platform: &'static str, rel: &str, text: &str) -> Vec<Site> {
             }
         }
 
+        // ---- Kotlin `x?.let { Composable }`: the same conditional insert as `if (x != null)` (#1037: the sweep missed these).
+        if platform == "android" {
+            for pat in ["?.let {", "?.let{", "?.run {", "?.also {"] {
+                if let Some(at) = skel.find(pat) {
+                    let open = at + pat.len() - 1;
+                    let close = close_of(&w.text, open);
+                    let body = &w.text[open..close.min(w.text.len())];
+                    if emits(platform, body) {
+                        let recv = code[..at].trim_end().rsplit(|c: char| c == ' ' || c == '(' || c == '{').next().unwrap_or("").to_string();
+                        push("cond-insert", format!("{recv}{}", pat.trim_end_matches(['{', ' '])), open, close, "", &mut sites);
+                    }
+                }
+            }
+        }
+
         // ---- switches: when / switch / match
         let sw = match platform {
             "android" => find_word(skel, "when", 0).filter(|_| {
@@ -879,7 +907,7 @@ fn find_if(platform: &str, skel: &str) -> Option<usize> {
         // An `if` that opens an expression that continues in a modifier (`.alpha(if ...`) is a style site, not an insertion.
         let before = skel[..at].trim_end();
         let t = skel.trim_start();
-        let statement_start = t.starts_with("if") || t.starts_with("} else if") || t.starts_with("else if") || before.ends_with("else") || before.ends_with("->") || before.ends_with("=>") || before.ends_with("= ") || before.ends_with('=') || before.ends_with("return") || before.ends_with('(') || before.ends_with("{") || before.ends_with("try") || before.ends_with("in");
+        let statement_start = t.starts_with("if") || t.starts_with("} else if") || t.starts_with("else if") || before.ends_with("else") || before.ends_with("->") || before.ends_with("=>") || before.ends_with("= ") || before.ends_with('=') || before.ends_with("return") || before.ends_with('(') || before.ends_with("{") || before.ends_with("try") || before.ends_with("in") || before.ends_with(';');
         if statement_start {
             return Some(at);
         }
@@ -1550,5 +1578,38 @@ mod tests {
         let b = scan_file("android", "x.kt", "// moved\n\n\nfun A(b: Boolean) {\n    if (b) {\n        Text(\"x\")\n    }\n}\n");
         assert_eq!(a[0].key(), b[0].key());
         assert_ne!(a[0].line, b[0].line);
+    }
+}
+
+#[cfg(test)]
+mod blind_spot_tests {
+    use super::*;
+
+    /// A Kotlin `x?.let { Composable }` is a conditional insert just as an `if (x != null)` is.
+    #[test]
+    fn kotlin_safe_call_let_that_emits_is_a_site() {
+        let s = scan_file("android", "x.kt", "@Composable\nfun Banner(reply: Reply?) {\n    Column {\n        reply?.let { Text(it.text, Modifier.testTag(\"banner\")) }\n    }\n}\n");
+        assert_eq!(s.len(), 1, "{s:?}");
+        assert_eq!((s[0].kind, s[0].cond.as_str(), s[0].element.as_str()), ("cond-insert", "reply?.let", "banner"));
+    }
+
+    #[test]
+    fn kotlin_let_that_does_not_emit_is_not_a_site() {
+        let s = scan_file("android", "x.kt", "@Composable\nfun Banner(reply: Reply?) {\n    reply?.let { Log.d(\"x\", it.text) }\n}\n");
+        assert!(s.is_empty(), "{s:?}");
+    }
+
+    /// A one-line Swift `if cond { View }` inside a stack is a site (once, not twice).
+    #[test]
+    fn swift_one_line_if_in_a_stack_is_a_site() {
+        let s = scan_file("ios", "X.swift", "struct V: View {\n    var body: some View {\n        VStack {\n            Text(\"a\")\n            if let role = card?.role { Text(role).testID(\"card-role\") }\n        }\n    }\n}\n");
+        assert_eq!(s.len(), 1, "{s:?}");
+        assert_eq!(s[0].element, "card-role");
+    }
+
+    #[test]
+    fn swift_one_line_if_after_a_modifier_chain_is_a_site() {
+        let s = scan_file("ios", "X.swift", "struct V: View {\n    var body: some View {\n        HStack { Text(\"a\"); if ready { Image(systemName: \"x\") } }\n    }\n}\n");
+        assert_eq!(s.len(), 1, "{s:?}");
     }
 }
