@@ -203,7 +203,7 @@ final class MorpheusTestBridge {
         var out: [Any] = []
         var seen = Set<String>()
         func add(_ object: NSObject, _ frame: CGRect) {
-            guard let id = object.accessibilityIdentifier, !id.isEmpty, frame.width > 0, frame.height > 0 else { return }
+            guard let id = (object as? UIAccessibilityIdentification)?.accessibilityIdentifier, !id.isEmpty, frame.width > 0, frame.height > 0 else { return }
             let key = "\(id)@\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width)),\(Int(frame.height))"
             guard seen.insert(key).inserted else { return }
             out.append([id, object.accessibilityLabel ?? "", "", frame.minX, frame.minY, frame.width, frame.height] as [Any])
