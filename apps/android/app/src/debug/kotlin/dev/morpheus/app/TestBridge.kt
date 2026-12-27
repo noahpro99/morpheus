@@ -317,6 +317,8 @@ class TestBridge(private val app: Application) {
             val only = request.optJSONArray("only")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
             while (SystemClock.uptimeMillis() < until) {
                 val row = onMain { drawnNodes(only, request.optBoolean("all")) }
+                // The real time of this frame (a sample takes as long as the tree is big), for the motion guard.
+                if (request.optBoolean("all")) row.put(JSONArray().put("clock").put("").put("").put(SystemClock.uptimeMillis().toDouble()).put(0).put(0).put(0))
                 out.put(row)
                 // A long swipe at 10 ms is a lot of frames: enough is kept to see it move and settle, not the whole answer held forever.
                 bytes += row.toString().length

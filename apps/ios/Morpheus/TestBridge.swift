@@ -134,6 +134,8 @@ final class MorpheusTestBridge {
     private var only: Set<String>?
     /// Sample every view or accessibility element that has an identifier too (the motion guard, #1037), not just the marked ones.
     private var everything = false
+    /// Also walk the accessibility tree for identifiers the probes do not mark (the system's own, UIKit controls): slow, so only on request (`walk`).
+    private var walking = false
 
     /// A line the app leaves for the next sampled frame (a node tagged `note`): what a fix decided, for the person reading a failing run.
     nonisolated(unsafe) static var notes: [String] = []
@@ -189,7 +191,7 @@ final class MorpheusTestBridge {
         let id = request["id"]
         switch op {
         case "sample_start":
-            beginSampling(only: (request["only"] as? [String]).map(Set.init), everything: request["all"] as? Bool ?? false)
+            beginSampling(only: (request["only"] as? [String]).map(Set.init), everything: request["all"] as? Bool ?? false, walk: request["walk"] as? Bool ?? false)
             reply(connection, id: id, result: [String: Any]())
         case "sample_stop":
             reply(connection, id: id, result: endSampling())
@@ -226,10 +228,11 @@ final class MorpheusTestBridge {
         Task { @MainActor in Notifier.shared.open(room: room) }
     }
 
-    private func beginSampling(only: Set<String>?, everything: Bool = false) {
+    private func beginSampling(only: Set<String>?, everything: Bool = false, walk: Bool = false) {
         self.only = only
         self.everything = everything
-        if everything { Self.enableAccessibilityTree() }
+        walking = walk
+        if walk { Self.enableAccessibilityTree() }
         frames = []
         ticker.onTick = { MainActor.assumeIsolated { MorpheusTestBridge.shared.sample() } }
         let made = CADisplayLink(target: ticker, selector: #selector(FrameTicker.tick))
@@ -251,7 +254,12 @@ final class MorpheusTestBridge {
             .filter { only?.contains($0.tag) ?? true }
             .map { [$0.tag, $0.text, "", $0.rect.minX, $0.rect.minY, $0.rect.width, $0.rect.height] as [Any] }
         var withNotes = nodes
-        if everything { withNotes += identifiedViews() + identifiedElements() }
+        if everything {
+            withNotes += identifiedViews()
+            if walking { withNotes += identifiedElements() }
+            // The time of this frame, in ms, for the analyser (frames come as fast as the display link runs, which the simulator keeps low).
+            withNotes.append(["clock", "", "", Double(CACurrentMediaTime() * 1000), 0, 0, 0] as [Any])
+        }
         for text in Self.notes { withNotes.append(["note", text, "", 0, 0, 0, 0] as [Any]) }
         Self.notes = []
         frames.append(withNotes)
