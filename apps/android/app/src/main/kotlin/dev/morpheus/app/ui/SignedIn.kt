@@ -668,6 +668,7 @@ private fun Rail(
                     }
                     }
                 }
+                RailCallBadge(scope.callBadge, scope.inCall, scope.title, if (inFolder) 40.dp else 48.dp, Modifier.align(Alignment.Center))
                 Surface(
                     Modifier.align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd).width(uniffi.morpheus_ffi.screenTokens().railMarkWidth.dp)
                         .height(if (on) uniffi.morpheus_ffi.screenTokens().railMarkSelected.dp else if (scope.hasUnread) uniffi.morpheus_ffi.screenTokens().railMarkNews.dp else 0.dp)

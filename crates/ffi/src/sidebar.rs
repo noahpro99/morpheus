@@ -51,6 +51,16 @@ pub enum ScopeKind {
     Network,
 }
 
+/// The badge on a rail icon for the calls in its scope (`view_model::scopes::CallBadge`, #1067).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum RailCallBadge {
+    None,
+    /// Someone is in a voice channel there: a speaker.
+    Voice,
+    /// Someone there shares their screen: a screen instead.
+    Screen,
+}
+
 /// A group of rooms under an optional heading (a server's category).
 #[derive(uniffi::Record)]
 pub struct SectionItem {
@@ -85,6 +95,10 @@ pub struct ScopeItem {
     pub unjoined_loading: bool,
     /// How many skeleton rows stand in for the unjoined channels while their `/hierarchy` listing loads (#807).
     pub unjoined_placeholder: u32,
+    /// The call badge at the icon's top right (#1067): none, a speaker, or a screen.
+    pub call_badge: RailCallBadge,
+    /// You are in a call in this scope: the badge is green.
+    pub in_call: bool,
 }
 
 /// Everything the channel list shows, as of now.
@@ -175,6 +189,7 @@ fn scope_item(view: ScopeView, rooms: &[RoomSummary], session: &morpheus_core::S
     } else {
         0
     };
+    let (badge, in_call) = morpheus_view_model::scopes::scope_call_for(rooms, &view.scope, session.user_id().as_ref());
     ScopeItem {
         key: view.scope.key(),
         kind: match view.scope {
@@ -194,6 +209,12 @@ fn scope_item(view: ScopeView, rooms: &[RoomSummary], session: &morpheus_core::S
         unjoined,
         unjoined_loading,
         unjoined_placeholder,
+        call_badge: match badge {
+            morpheus_view_model::scopes::CallBadge::None => RailCallBadge::None,
+            morpheus_view_model::scopes::CallBadge::Voice => RailCallBadge::Voice,
+            morpheus_view_model::scopes::CallBadge::Screen => RailCallBadge::Screen,
+        },
+        in_call,
     }
 }
 

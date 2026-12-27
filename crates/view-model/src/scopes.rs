@@ -283,6 +283,16 @@ pub fn scope_call_badge(
     }
 }
 
+/// The call badge of a scope for the phones, which have no call state of their own to ask: a call
+/// is shown when anyone is in it, and you are "in" it when you are one of them (desktop's `in_call`
+/// is the connected call; the badge is green then).
+pub fn scope_call_for(rooms: &[RoomSummary], scope: &Scope, me: Option<&morpheus_core::OwnedUserId>) -> (CallBadge, bool) {
+    let live = |r: &RoomSummary| !r.call_participants.is_empty();
+    let badge = scope_call_badge(rooms, scope, live);
+    let mine = me.is_some_and(|me| rooms_with_calls(rooms, scope, live).iter().any(|r| r.call_participants.contains(me)));
+    (badge, mine)
+}
+
 /// Whether someone is in a call in a scope's voice channels (or DMs): the
 /// speaker badge on its rail icon. `has_call` says whether a room has one
 /// to show (`Shell::has_call_shown`: a call just hung up is gone at once).
@@ -793,6 +803,21 @@ mod call_badge_tests {
         let badge = scope_call_badge(&[space, channel], &scope, in_call);
         assert_eq!((badge, badge.icon()), (CallBadge::Screen, Some("screen-share")));
         assert_eq!(CallBadge::None.icon(), None);
+    }
+
+    #[test]
+    fn the_phones_badge_is_green_when_you_are_in_the_call() {
+        let (space, mut channel) = setup();
+        let id = |s: &str| morpheus_core::OwnedUserId::try_from(s).expect("id");
+        let (alice, bob) = (id("@alice:x"), id("@bob:x"));
+        let scope = Scope::Space(space.id.clone());
+        assert_eq!(scope_call_for(&[space.clone(), channel.clone()], &scope, Some(&alice)), (CallBadge::None, false));
+        channel.call_participants = vec![bob.clone()];
+        assert_eq!(scope_call_for(&[space.clone(), channel.clone()], &scope, Some(&alice)), (CallBadge::Voice, false));
+        channel.call_participants.push(alice.clone());
+        assert_eq!(scope_call_for(&[space.clone(), channel.clone()], &scope, Some(&alice)), (CallBadge::Voice, true));
+        channel.call_media = vec![(bob, morpheus_core::CallMedia { screen: true, ..Default::default() })];
+        assert_eq!(scope_call_for(&[space, channel], &scope, Some(&alice)), (CallBadge::Screen, true));
     }
 
     #[test]

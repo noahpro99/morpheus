@@ -89,7 +89,7 @@ pub use security::{
     SecurityStatus, VerificationAction, VerificationFlow, VerificationListener, VerificationPanel,
 };
 pub use sidebar::{
-    MuteChoice, mute_choices, RoomItem, ScopeItem, ScopeKind, SectionItem, Sidebar, SidebarListener,
+    MuteChoice, mute_choices, RailCallBadge, RoomItem, ScopeItem, ScopeKind, SectionItem, Sidebar, SidebarListener,
     UnjoinedChannel,
 };
 pub use timeline::{
