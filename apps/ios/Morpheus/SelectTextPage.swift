@@ -14,7 +14,7 @@ struct SelectTextPage: View {
             PageSection("Select text") {
                 SelectableText(text: text, selection: $selection, colour: UIColor(model.theme.text))
                     .frame(minHeight: 120)
-                    .accessibilityIdentifier("select-text-field")
+                    .testID("select-text-field")
             }
             Button {
                 let chosen = selection.length > 0 ? (text as NSString).substring(with: selection) : text
@@ -25,9 +25,9 @@ struct SelectTextPage: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(model.theme.accentSolid)
-            .accessibilityIdentifier("select-copy")
+            .testID("select-copy")
         }
-        .accessibilityIdentifier("page-select-text")
+        .testID("page-select-text")
     }
 }
 

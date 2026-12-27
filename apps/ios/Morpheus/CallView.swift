@@ -54,7 +54,7 @@ struct CallView: View {
                     Spacer(minLength: 0)
                     Text(title).font(.headline).foregroundStyle(model.theme.text)
                     TimelineView(.periodic(from: .now, by: 1)) { _ in Text(status + debugMic) }.font(.footnote).foregroundStyle(model.theme.muted)
-                        .accessibilityIdentifier("call-status")
+                        .testID("call-status")
                         .padding(.bottom, 16)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
                         ForEach(call.snapshot?.cards ?? [], id: \.key) { card in tile(card).transition(.opacity.combined(with: .scale(scale: 0.96))) }
@@ -84,7 +84,7 @@ struct CallView: View {
         .onChange(of: phase) { _, now in if now == .background { pip.start() } else if now == .active { pip.stop() } }
         .task { await call.join(model.morpheus, roomId: roomId) }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("call")
+        .testID("call")
     }
 
     /// The e2e driver reads the mic pump from the status line (#531): frames the model cleaned and sent, and frames the pump handed over.
@@ -123,7 +123,7 @@ struct CallView: View {
         .frame(maxWidth: .infinity, minHeight: 132)
         .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("call-card")
+        .testID("call-card")
     }
 
     private var controls: some View {
@@ -150,7 +150,7 @@ struct CallView: View {
                     .background(model.theme.danger, in: Circle())
             }
             .accessibilityLabel(hangUp.label)
-            .accessibilityIdentifier(hangUp.id)
+            .testID(hangUp.id)
         }
         .padding(10)
         .glass(in: Capsule())
@@ -166,7 +166,7 @@ struct CallView: View {
                 .accessibilityLabel("More call controls")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { more = true }
-                .accessibilityIdentifier("call-more-handle")
+                .testID("call-more-handle")
         }
         .sheet(isPresented: $more) { moreSheet }
         .sheet(isPresented: $settings) { VoicePage().environment(model).presentationDetents([.large]) }
@@ -181,13 +181,13 @@ struct CallView: View {
             ForEach(def.topDown, id: \.id) { item in
                 switch item.id {
                 case "call-vc-timer":
-                    TimelineView(.periodic(from: .now, by: 1)) { _ in Text(status) }.foregroundStyle(model.theme.text).accessibilityIdentifier(item.id)
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in Text(status) }.foregroundStyle(model.theme.text).testID(item.id)
                 case "call-settings":
-                    Button { more = false; settings = true } label: { Label(item.label, systemImage: CoreIcons.symbol(item.icon)) }.accessibilityIdentifier(item.id)
+                    Button { more = false; settings = true } label: { Label(item.label, systemImage: CoreIcons.symbol(item.icon)) }.testID(item.id)
                 case "call-invite-button":
-                    Button { more = false; inviting = true } label: { Label(item.label, systemImage: CoreIcons.symbol(item.icon)) }.accessibilityIdentifier(item.id)
+                    Button { more = false; inviting = true } label: { Label(item.label, systemImage: CoreIcons.symbol(item.icon)) }.testID(item.id)
                 case "call-camera-flip":
-                    Button { CameraFeed.shared.flip() } label: { Label(item.label, systemImage: "camera.rotate") }.accessibilityIdentifier(item.id)
+                    Button { CameraFeed.shared.flip() } label: { Label(item.label, systemImage: "camera.rotate") }.testID(item.id)
                 case "call-signal":
                     SignalRow(item: item, live: call.snapshot?.phase == .connected)
                 default: EmptyView()
@@ -219,7 +219,7 @@ struct CallView: View {
                 .animation(.easeOut(duration: 0.2), value: on)
         }
         .accessibilityLabel(item.label)
-        .accessibilityIdentifier(item.id)
+        .testID(item.id)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -249,7 +249,7 @@ struct VideoCardTile: View {
         .animation(.easeOut(duration: 0.2), value: speaking)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) video")
-        .accessibilityIdentifier("call-video")
+        .testID("call-video")
         .task {
             while !Task.isCancelled {
                 if let frame = call.frame(feed), frame.seq != seq, let picture = UIImage(data: frame.jpeg) {
@@ -275,7 +275,7 @@ private struct OutputPicker: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.label)
             .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier(item.id)
+            .testID(item.id)
     }
 }
 
@@ -305,10 +305,10 @@ private struct SignalRow: View {
             Image(systemName: "cellularbars", variableValue: Double(signal.bars) / 4).foregroundStyle(model.theme.accent).accessibilityHidden(true)
             Text(item.label)
             Spacer()
-            if signal.quality != "unknown" { Text(signal.tooltip).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("call-signal-detail") }
+            if signal.quality != "unknown" { Text(signal.tooltip).font(.footnote).foregroundStyle(model.theme.muted).testID("call-signal-detail") }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(item.id)
+        .testID(item.id)
         .task(id: live) {
             while live, !Task.isCancelled {
                 signal = callConnectionSignal()

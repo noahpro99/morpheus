@@ -17,7 +17,7 @@ struct Palette: View {
             BottomList {
                 if hits.isEmpty && !query.trimmingCharacters(in: .whitespaces).isEmpty {
                     Text("Nothing matches").foregroundStyle(model.theme.muted).padding(16)
-                        .accessibilityIdentifier("switcher-empty")
+                        .testID("switcher-empty")
                 }
                 // The best match is the lowest (the first hit); the core orders them best first.
                 ForEach(Array(hits.enumerated().reversed()), id: \.offset) { index, hit in
@@ -37,7 +37,7 @@ struct Palette: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityValue(index == 0 ? "Best match" : "")
-                    .accessibilityIdentifier("hit-\(hit.label)")
+                    .testID("hit-\(hit.label)")
                 }
             } empty: { "" }
             HStack(spacing: 8) {
@@ -49,7 +49,7 @@ struct Palette: View {
                     .submitLabel(.go)
                     .onSubmit { if let best = hits.first { choose(best) } }
                     .padding(.vertical, 16)
-                    .accessibilityIdentifier("switcher-input")
+                    .testID("switcher-input")
             }
             .glassBackground(in: Capsule())
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -57,7 +57,7 @@ struct Palette: View {
         .background(model.theme.background)
         // A container of its own: the page's id went onto the input (it was "switcher", not "switcher-input").
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("switcher")
+        .testID("switcher")
         .task { try? await Task.sleep(for: .milliseconds(50)); focused = true }
         .task(id: query) {
             hits = settings ? switcherSearchSettings(query: query) : model.morpheus.switcherSearch(query: query, recent: [], current: nil, light: model.themeIsLight)
@@ -109,7 +109,7 @@ struct AccountSwitcherSheet: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
-        .accessibilityIdentifier(list.row("account-list").id)
+        .testID(list.row("account-list").id)
         }
         .background(model.theme.surface)
         .accessibilityElement(children: .contain)
@@ -117,7 +117,7 @@ struct AccountSwitcherSheet: View {
         .presentationDragIndicator(.visible)
         .signOutAlert($asking)
         .task { accounts = (try? await model.morpheus.savedAccounts()) ?? [] }
-        .accessibilityIdentifier("account-sheet")
+        .testID("account-sheet")
     }
 
     /// An account: its picture, its name over its ID, a check on the current one; a tap switches to it.
@@ -129,10 +129,10 @@ struct AccountSwitcherSheet: View {
             Task { await model.switchTo(account: account.key) }
         } label: {
             HStack(spacing: 16) {
-                Avatar(name: account.userId, media: nil, size: 40).accessibilityIdentifier("account-avatar-\(account.userId)")
+                Avatar(name: account.userId, media: nil, size: 40).testID("account-avatar-\(account.userId)")
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.userId.dropFirst().split(separator: ":").first.map(String.init) ?? account.userId)
-                        .foregroundStyle(model.theme.text).accessibilityIdentifier("account-name-\(account.userId)")
+                        .foregroundStyle(model.theme.text).testID("account-name-\(account.userId)")
                     Text(account.userId).font(.footnote).foregroundStyle(model.theme.muted)
                 }
                 Spacer(minLength: 0)
@@ -140,7 +140,7 @@ struct AccountSwitcherSheet: View {
             }
             .contentShape(Rectangle())
         }
-        .accessibilityIdentifier("account-row-\(account.userId)")
+        .testID("account-row-\(account.userId)")
         .accessibilityAddTraits(account.active ? .isSelected : [])
     }
 

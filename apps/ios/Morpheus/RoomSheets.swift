@@ -26,7 +26,7 @@ struct RoomSheetView: View {
         }
         .scrollContentBackground(.hidden)
         .background(model.theme.surface)
-        .accessibilityIdentifier("sheet-\(sheet.rawValue)")
+        .testID("sheet-\(sheet.rawValue)")
     }
 }
 
@@ -69,7 +69,7 @@ struct InfoList: View {
                 case "info-files":
                     PageSection(section.title) {
                         let files = section.row("info-files-row")
-                        Text(files.label).foregroundStyle(model.theme.muted).accessibilityIdentifier(files.id)
+                        Text(files.label).foregroundStyle(model.theme.muted).testID(files.id)
                     }
                 case "info-leave":
                     PageSection {
@@ -77,7 +77,7 @@ struct InfoList: View {
                         Button(role: .destructive) { leave() } label: {
                             Label(sure ? (row.confirm ?? row.label) : row.label, systemImage: CoreIcons.symbol(row.icon))
                         }
-                        .accessibilityIdentifier(row.id)
+                        .testID(row.id)
                     }
                 case "info-header":
                     PageSection {
@@ -86,15 +86,15 @@ struct InfoList: View {
                                 HStack(spacing: 12) {
                                     Avatar(name: details?.name ?? "", media: details?.avatar, size: 56)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(details?.name ?? " ").font(.headline).accessibilityIdentifier("info-name")
-                                        if let topic = details?.topic, !topic.isEmpty { Text(topic).font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("info-topic") }
+                                        Text(details?.name ?? " ").font(.headline).testID("info-name")
+                                        if let topic = details?.topic, !topic.isEmpty { Text(topic).font(.footnote).foregroundStyle(model.theme.muted).testID("info-topic") }
                                     }
                                 }
                                 .frame(minHeight: 56)
-                                .accessibilityIdentifier(row.id)
+                                .testID(row.id)
                             } else if row.id == "info-encryption-row" {
                                 Label(row.label, systemImage: CoreIcons.symbol(row.icon))
-                                    .font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier(row.id)
+                                    .font(.footnote).foregroundStyle(model.theme.muted).testID(row.id)
                             }
                         }
                     }
@@ -122,7 +122,7 @@ struct InfoList: View {
                             Text(member.name).foregroundStyle(model.theme.text)
                             Spacer()
                             Text(member.role == "Moderator" ? "Mod" : member.role).font(.footnote).foregroundStyle(model.theme.muted)
-                                .accessibilityIdentifier("member-role-\(member.name)")
+                                .testID("member-role-\(member.name)")
                         }
                         .frame(minHeight: 48)
                     }
@@ -208,7 +208,7 @@ struct InvitePeopleSheet: View {
                         .submitLabel(.send)
                         .onSubmit { Task { await invite(typed) } }
                         .padding(.vertical, 12)
-                        .accessibilityIdentifier("invite-field")
+                        .testID("invite-field")
                 }
                 .glassBackground(in: Capsule())
                 .padding(.horizontal, 16).padding(.vertical, 8)
@@ -219,7 +219,7 @@ struct InvitePeopleSheet: View {
             try? await Task.sleep(for: .milliseconds(200))
             people = (try? await model.morpheus.peopleSuggestions(query: typed)) ?? []
         }
-        .accessibilityIdentifier("invite-sheet")
+        .testID("invite-sheet")
     }
 
     private func invite(_ who: String) async {
@@ -248,7 +248,7 @@ private struct SearchList: View {
         VStack(spacing: 0) {
             if searched && hits.isEmpty && !query.isEmpty {
                 EmptyState(symbol: CoreIcons.symbol(none.icon), title: none.label, message: none.supporting ?? "")
-                    .accessibilityIdentifier(none.id)
+                    .testID(none.id)
             } else {
                 BottomFirstList {
                     ForEach(Array(hits.enumerated().reversed()), id: \.offset) { _, hit in
@@ -259,7 +259,7 @@ private struct SearchList: View {
                                 Text(hit.body).lineLimit(3)
                             }
                         }
-                        .accessibilityIdentifier("search-hit")
+                        .testID("search-hit")
                     }
                 }
                 .listStyle(.insetGrouped)
@@ -268,7 +268,7 @@ private struct SearchList: View {
             if query.isEmpty {
                 Text(hint.label).font(.footnote).foregroundStyle(model.theme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 8)
-                    .accessibilityIdentifier(hint.id)
+                    .testID(hint.id)
             }
             HStack(spacing: 8) {
                 Image(systemName: CoreIcons.symbol(none.icon)).foregroundStyle(model.theme.muted).padding(.leading, 14).accessibilityHidden(true)
@@ -277,7 +277,7 @@ private struct SearchList: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .padding(.vertical, 12)
-                    .accessibilityIdentifier(input.id)
+                    .testID(input.id)
             }
             .glassBackground(in: Capsule())
             .padding(.horizontal, 16).padding(.vertical, 8)
@@ -306,7 +306,7 @@ private struct PinsList: View {
         let unpin = def.part("pinned-group").row("unpin")
         if let pins, pins.isEmpty {
             EmptyState(symbol: CoreIcons.symbol(empty.icon), title: empty.label, message: empty.supporting ?? "")
-                .accessibilityIdentifier(empty.id)
+                .testID(empty.id)
                 .task { await reload() }
         } else {
             BottomFirstList {
@@ -316,7 +316,7 @@ private struct PinsList: View {
                             HStack(spacing: 12) {
                                 Avatar(name: pin.sender ?? "", media: nil, size: 40)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(pin.body).lineLimit(4).accessibilityIdentifier("pinned-body")
+                                    Text(pin.body).lineLimit(4).testID("pinned-body")
                                     if let sender = pin.sender { Text(sender).font(.footnote).foregroundStyle(model.theme.muted) }
                                     if let when = pin.when { Text(when).font(.caption).foregroundStyle(model.theme.muted) }
                                 }
@@ -325,9 +325,9 @@ private struct PinsList: View {
                                     Haptics.tap()
                                     Task { try? await model.morpheus.unpinMessage(roomIdOf: roomId, eventId: pin.eventId); await reload() }
                                 } label: { Image(systemName: CoreIcons.symbol(unpin.icon)).frame(minWidth: 44, minHeight: 44) }
-                                    .buttonStyle(.borderless).accessibilityLabel(unpin.label).accessibilityIdentifier("unpin-\(pin.eventId)")
+                                    .buttonStyle(.borderless).accessibilityLabel(unpin.label).testID("unpin-\(pin.eventId)")
                             }
-                            .accessibilityIdentifier("pinned-item")
+                            .testID("pinned-item")
                         }
                     }
                 } else {
@@ -364,7 +364,7 @@ struct RoomEditPage: View {
                     PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Text("Change picture") }
                 }
                 .frame(minHeight: 56)
-                TextField("Name", text: $name).accessibilityIdentifier("room-name-field")
+                TextField("Name", text: $name).testID("room-name-field")
                 TextField("Topic", text: $topic, axis: .vertical)
                 Button { Task { await save() } } label: {
                     Label(saved ? "Saved" : "Save changes", systemImage: saved ? "checkmark" : "square.and.arrow.down")
@@ -390,7 +390,7 @@ struct RoomEditPage: View {
                 photos = []
             }
         }
-        .accessibilityIdentifier("room-edit")
+        .testID("room-edit")
     }
 
     private func save() async {
@@ -454,7 +454,7 @@ struct ProfileCardSheet: View {
                 about(def, card)
                 if !mine { actions(def) }
             } else {
-                Section { ProgressView().frame(maxWidth: .infinity).accessibilityIdentifier("profile-skeleton") }.listRowBackground(Color.clear)
+                Section { ProgressView().frame(maxWidth: .infinity).testID("profile-skeleton") }.listRowBackground(Color.clear)
             }
             if let problem { Section { Text(problem).font(.footnote).foregroundStyle(model.theme.danger) } }
         }
@@ -473,26 +473,26 @@ struct ProfileCardSheet: View {
         .onChange(of: photos) { _, items in setPicture(items) }
         .onDisappear { saveNote() }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(def.id)
+        .testID(def.id)
     }
 
     /// The picture over the name and the ID, centred as on a Contacts card; the role under them; More at the corner.
     private func header(_ def: ScreenDef, _ name: String) -> some View {
         Section {
             VStack(spacing: 4) {
-                Avatar(name: name, media: card?.avatar ?? target.avatar, size: 88).accessibilityIdentifier(def.row("card-avatar").id)
+                Avatar(name: name, media: card?.avatar ?? target.avatar, size: 88).testID(def.row("card-avatar").id)
                 Button { copy(name) } label: { Text(name).font(.title2.bold()).foregroundStyle(model.theme.text) }
-                    .buttonStyle(.plain).padding(.top, 8).accessibilityIdentifier(def.row("card-name").id)
+                    .buttonStyle(.plain).padding(.top, 8).testID(def.row("card-name").id)
                 Button { copy(target.userId) } label: { Text(target.userId).font(.subheadline).foregroundStyle(model.theme.muted) }
-                    .buttonStyle(.plain).accessibilityIdentifier(def.row("card-id").id)
-                if let role = card?.role { Text(role).font(.subheadline.weight(.medium)).foregroundStyle(model.theme.accent).accessibilityIdentifier(def.row("card-role").id) }
+                    .buttonStyle(.plain).testID(def.row("card-id").id)
+                if let role = card?.role { Text(role).font(.subheadline.weight(.medium)).foregroundStyle(model.theme.accent).testID(def.row("card-role").id) }
             }
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topTrailing) {
                 if card != nil, !mine {
                     let more = def.row("card-more")
                     Button { Haptics.tap(); moreOf = target } label: { Image(systemName: CoreIcons.symbol(more.icon)).font(.title3).frame(width: 44, height: 44).contentShape(Rectangle()) }
-                        .accessibilityLabel(more.label).accessibilityIdentifier(more.id)
+                        .accessibilityLabel(more.label).testID(more.id)
                 }
             }
         }
@@ -508,7 +508,7 @@ struct ProfileCardSheet: View {
         let manage = def.row("card-manage-account")
         Section {
             LabeledContent(nameItem.label) {
-                TextField(nameItem.label, text: $ownName).multilineTextAlignment(.trailing).accessibilityIdentifier(nameItem.id)
+                TextField(nameItem.label, text: $ownName).multilineTextAlignment(.trailing).testID(nameItem.id)
             }
             // Save comes with an edit, as in Contacts.
             if !ownName.isEmpty, ownName != card.name {
@@ -516,10 +516,10 @@ struct ProfileCardSheet: View {
                     Haptics.tap()
                     Task { await run { try await model.morpheus.setOwnName(name: ownName) } }
                 }
-                .bold().accessibilityIdentifier(save.id)
+                .bold().testID(save.id)
             }
             PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) { Label(picture.label, systemImage: "photo") }
-                .accessibilityIdentifier(picture.id)
+                .testID(picture.id)
             Button { Haptics.tap(); dismiss(); model.nav.push(.settingsPage("Account")) } label: {
                 HStack {
                     Label(manage.label, systemImage: "person.crop.circle")
@@ -527,7 +527,7 @@ struct ProfileCardSheet: View {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(model.theme.muted).accessibilityHidden(true)
                 }
             }
-            .accessibilityIdentifier(manage.id)
+            .testID(manage.id)
         }
         .listRowBackground(model.theme.raised)
     }
@@ -536,13 +536,13 @@ struct ProfileCardSheet: View {
     @ViewBuilder
     private func about(_ def: ScreenDef, _ card: ProfileCard) -> some View {
         if let status = card.status, !status.isEmpty {
-            Section { Text(status).foregroundStyle(model.theme.text).accessibilityIdentifier(def.row("card-status").id) }
+            Section { Text(status).foregroundStyle(model.theme.text).testID(def.row("card-status").id) }
                 .listRowBackground(model.theme.raised)
         }
         Section {
-            Text(card.mutualRooms.joined(separator: ", ")).foregroundStyle(model.theme.text).accessibilityIdentifier(def.row("card-mutual-rooms").id)
+            Text(card.mutualRooms.joined(separator: ", ")).foregroundStyle(model.theme.text).testID(def.row("card-mutual-rooms").id)
         } header: {
-            Text(card.mutualHeading).accessibilityIdentifier(def.row("card-mutual").id)
+            Text(card.mutualHeading).testID(def.row("card-mutual").id)
         }
         .listRowBackground(model.theme.raised)
     }
@@ -560,22 +560,22 @@ struct ProfileCardSheet: View {
                     if let id = try? await model.morpheus.startDm(typed: target.userId) { dismiss(); openRoom(id, target.name) }
                 }
             } label: { Label(message.label, systemImage: "bubble.left") }
-                .accessibilityIdentifier(message.id)
+                .testID(message.id)
             Button {
                 Haptics.tap()
                 Task { await run { try await model.morpheus.setFriend(userId: target.userId, friend: !friend); friend.toggle() } }
             } label: { Label(friendItem.label, systemImage: friend ? "person.badge.minus" : "person.badge.plus") }
-                .accessibilityIdentifier(friendItem.id)
+                .testID(friendItem.id)
             Button(role: ignored ? nil : .destructive) {
                 Haptics.tap()
                 Task { await run { try await model.morpheus.setIgnored(userId: target.userId, ignored: !ignored); ignored.toggle() } }
             } label: { Label(ignore.label, systemImage: "nosign") }
-                .accessibilityIdentifier(ignore.id)
+                .testID(ignore.id)
         }
         .listRowBackground(model.theme.raised)
         if noteLoaded, let noteItem = def.part("card-note").items.first {
             Section(noteItem.label) {
-                TextField(noteItem.label, text: $note, prompt: Text(noteItem.supporting ?? ""), axis: .vertical).accessibilityIdentifier(noteItem.id)
+                TextField(noteItem.label, text: $note, prompt: Text(noteItem.supporting ?? ""), axis: .vertical).testID(noteItem.id)
             }
             .listRowBackground(model.theme.raised)
         }

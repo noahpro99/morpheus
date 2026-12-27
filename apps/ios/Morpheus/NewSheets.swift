@@ -47,7 +47,7 @@ struct NewPage: View {
                         .submitLabel(.go)
                         .onSubmit { Task { await go(text, name: text) } }
                         .padding(.leading, 16).padding(.vertical, 12)
-                        .accessibilityIdentifier("new-field")
+                        .testID("new-field")
                     Button { Task { await go(text, name: text) } } label: {
                         Image(systemName: "arrow.up").font(.body.bold()).frame(width: 36, height: 36)
                             .foregroundStyle(model.theme.onAccentSolid)
@@ -56,7 +56,7 @@ struct NewPage: View {
                     }
                     .disabled(text.isEmpty || working)
                     .accessibilityLabel("Go")
-                    .accessibilityIdentifier("new-go")
+                    .testID("new-go")
                 }
                 .padding(.trailing, 4)
                 .glassBackground(in: Capsule())
@@ -69,7 +69,7 @@ struct NewPage: View {
             try? await Task.sleep(for: .milliseconds(200))
             people = (try? await model.morpheus.peopleSuggestions(query: text)) ?? []
         }
-        .accessibilityIdentifier("new-\(kind.rawValue)")
+        .testID("new-\(kind.rawValue)")
     }
 
     private var prompt: String {

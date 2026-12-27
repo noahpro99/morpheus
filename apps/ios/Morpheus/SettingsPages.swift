@@ -27,7 +27,7 @@ struct ProfileEditor: View {
                     PhotosPicker(selection: $photos, maxSelectionCount: 1, matching: .images) {
                         Label(item.label, systemImage: CoreIcons.symbol(item.icon))
                     }
-                    .accessibilityIdentifier(item.id)
+                    .testID(item.id)
                 case "own-picture-remove":
                     CoreRow(item: item) {
                         Task { try? await model.morpheus.removeOwnPicture(); await load() }
@@ -59,8 +59,8 @@ struct ProfileEditor: View {
             }
         }
         .alert(editing == .name ? "Display name" : "Set status", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
-            TextField(editing == .name ? "Display name" : "Status", text: $text).accessibilityIdentifier(editing == .name ? "own-name" : "profile-status")
-            Button("Save") { Task { await save() } }.accessibilityIdentifier(editing == .name ? "own-name-save" : "profile-save")
+            TextField(editing == .name ? "Display name" : "Status", text: $text).testID(editing == .name ? "own-name" : "profile-status")
+            Button("Save") { Task { await save() } }.testID(editing == .name ? "own-name-save" : "profile-save")
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -95,7 +95,7 @@ struct VerifyPage: View {
                     if let panel {
                         Text(panel.text).font(.headline).multilineTextAlignment(.center)
                             .foregroundStyle(panel.tone == .error ? model.theme.danger : model.theme.text)
-                            .accessibilityIdentifier("verify-text")
+                            .testID("verify-text")
                         if !panel.emojis.isEmpty {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 16) {
                                 ForEach(Array(panel.emojis.enumerated()), id: \.offset) { _, emoji in
@@ -137,7 +137,7 @@ struct VerifyPage: View {
                 watch = started.watch(listener: VerifyBridge { panel in Task { @MainActor in self.panel = panel } })
             } catch { failure = "\(error)" }
         }
-        .accessibilityIdentifier("verify-sheet")
+        .testID("verify-sheet")
     }
 }
 

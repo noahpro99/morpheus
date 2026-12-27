@@ -570,7 +570,7 @@ impl Shell {
         let friends = self.friends.clone();
         let dialog =
             cx.new(|cx| RoomDialog::new(kind, session, rooms, scope, &nicknames, friends, cx));
-        cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_close(cx))
+        cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_leave(cx))
             .detach();
         cx.subscribe(&dialog, |this, _, done: &Done, cx| {
             this.room_dialog_done(done, cx)
@@ -681,7 +681,7 @@ impl Shell {
         };
         let shown = shown.unwrap_or_else(|| user.localpart().to_owned());
         let view = cx.new(|cx| crate::mod_view::ModView::new(session, user, shown, cx));
-        cx.subscribe(&view, |this, _, _: &Closed, cx| this.dialog_close(cx))
+        cx.subscribe(&view, |this, _, _: &Closed, cx| this.dialog_leave(cx))
             .detach();
         cx.subscribe(&view, |this, _, _: &crate::mod_view::Moderated, cx| {
             this.refresh_members(cx)

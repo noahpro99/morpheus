@@ -68,7 +68,7 @@ struct Rail: View {
         .frame(width: Rail.width)
         // The rail's corners where it meets the channel list, top and bottom, 16 pt (Android's `railShape`, #862, #884).
         .background(model.theme.background, in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, style: .continuous))
-        .accessibilityIdentifier("rail")
+        .testID("rail")
         .task(id: model.railScopes.map(\.key)) { rows = (try? await model.morpheus.railRows()) ?? [] }
     }
 
@@ -114,7 +114,7 @@ private struct FolderIcon: View {
         .buttonStyle(.plain)
         .accessibilityLabel(name.isEmpty ? "Folder" : name)
         .accessibilityValue(open ? "open" : "closed")
-        .accessibilityIdentifier("folder-\(name)")
+        .testID("folder-\(name)")
     }
 }
 
@@ -150,7 +150,7 @@ private struct RailIcon: View {
         .accessibilityLabel(scope.title)
         .accessibilityValue(markLabel)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("server-\(scope.title)")
+        .testID("server-\(scope.title)")
     }
 
     @ViewBuilder private var tile: some View {

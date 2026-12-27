@@ -24,7 +24,7 @@ struct VoicePage: View {
             if people.isEmpty {
                 NativeSection("People") {
                     Text("Open a person's volume in a call and it is kept here.").foregroundStyle(model.theme.muted)
-                        .accessibilityIdentifier("kept-people-none")
+                        .testID("kept-people-none")
                 }
             }
             ForEach(people, id: \.userId) { person in keptPerson(person) }
@@ -52,14 +52,14 @@ struct VoicePage: View {
                     model.morpheus.setInputSensitivity(automatic: on, thresholdDb: threshold)
                     sensitivity = model.morpheus.inputSensitivity()
                 }))
-                .accessibilityIdentifier("gate-auto")
+                .testID("gate-auto")
                 if !sensitivity.auto {
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
                             Text("Sensitivity")
                             Spacer()
                             Text(threshold <= -99.5 ? "Off" : "\(Int(threshold.rounded())) dB").foregroundStyle(model.theme.muted)
-                                .accessibilityIdentifier("gate-threshold-value")
+                                .testID("gate-threshold-value")
                         }
                         Slider(value: $threshold, in: -100...0) { editing in
                             if !editing {
@@ -67,7 +67,7 @@ struct VoicePage: View {
                                 sensitivity = model.morpheus.inputSensitivity()
                             }
                         }
-                        .accessibilityLabel("Sensitivity").accessibilityIdentifier("gate-threshold").swipeExempt()
+                        .accessibilityLabel("Sensitivity").testID("gate-threshold").swipeExempt()
                     }
                     .padding(.vertical, 4)
                 }
@@ -93,12 +93,12 @@ struct VoicePage: View {
                 }
                 if inCall {
                     Label(section.row("mic-test-busy").label, systemImage: CoreIcons.symbol(section.row("mic-test-busy").icon)).foregroundStyle(model.theme.muted)
-                        .accessibilityIdentifier("mic-test-busy")
+                        .testID("mic-test-busy")
                 } else {
                     Button { test.running ? test.stop() : test.start(volume: volume) } label: {
                         Label(test.running ? "Stop testing" : section.row("mic-test").label, systemImage: CoreIcons.symbol(section.row("mic-test").icon))
                     }
-                    .accessibilityIdentifier("mic-test")
+                    .testID("mic-test")
                     meter(section.row("mic-test-meter").label, level: (test.levelDb + 100) / 100, value: "\(Int(((test.levelDb + 100)).rounded()))%", marker: nil, quiet: false,
                           supporting: section.row("mic-test-meter").supporting, identifier: "mic-test-meter")
                 }
@@ -130,7 +130,7 @@ struct VoicePage: View {
                 model.morpheus.keepPersonVolume(userId: person.userId, volume: person.volume, muted: on)
                 people = model.morpheus.keptPeople()
             }))
-            .accessibilityIdentifier("kept-mute-\(local)")
+            .testID("kept-mute-\(local)")
         }
     }
 
@@ -141,12 +141,12 @@ struct VoicePage: View {
             Text(title).font(.subheadline).foregroundStyle(model.theme.muted)
             HStack(spacing: 4) {
                 Button { set(steps(value - 0.1)) } label: { Image(systemName: "minus").frame(minWidth: 44, minHeight: 44) }
-                    .accessibilityLabel("Less").accessibilityIdentifier("\(identifier)-less")
-                Text("\(Int((value * 100).rounded()))%").frame(minWidth: 52).accessibilityIdentifier("\(identifier)-label")
+                    .accessibilityLabel("Less").testID("\(identifier)-less")
+                Text("\(Int((value * 100).rounded()))%").frame(minWidth: 52).testID("\(identifier)-label")
                 Button { set(steps(value + 0.1)) } label: { Image(systemName: "plus").frame(minWidth: 44, minHeight: 44) }
-                    .accessibilityLabel("More").accessibilityIdentifier("\(identifier)-more")
+                    .accessibilityLabel("More").testID("\(identifier)-more")
                 Slider(value: Binding(get: { value }, set: { set(steps($0)) }), in: 0...2)
-                    .accessibilityLabel(title).accessibilityIdentifier("\(identifier)-slider").swipeExempt()
+                    .accessibilityLabel(title).testID("\(identifier)-slider").swipeExempt()
             }
             .buttonStyle(.borderless)
         }
@@ -159,7 +159,7 @@ struct VoicePage: View {
             HStack {
                 Text(title)
                 Spacer()
-                Text(value).font(.subheadline).foregroundStyle(model.theme.muted).accessibilityIdentifier("\(identifier)-value")
+                Text(value).font(.subheadline).foregroundStyle(model.theme.muted).testID("\(identifier)-value")
             }
             ProgressView(value: Double(min(1, max(0, level))))
                 .tint(quiet ? model.theme.muted : model.theme.accent)
@@ -174,7 +174,7 @@ struct VoicePage: View {
             if let supporting { Text(supporting).font(.footnote).foregroundStyle(model.theme.muted) }
         }
         .padding(.vertical, 4)
-        .accessibilityIdentifier(identifier)
+        .testID(identifier)
     }
 }
 

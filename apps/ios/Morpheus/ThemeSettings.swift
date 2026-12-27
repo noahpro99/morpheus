@@ -60,17 +60,17 @@ struct AppearancePage: View {
                     NativeSection(section.title) {
                         let value = section.row("zoom-value")
                         HStack(spacing: 12) {
-                            Label(zoom.label, systemImage: CoreIcons.symbol(value.icon)).accessibilityIdentifier(value.id)
+                            Label(zoom.label, systemImage: CoreIcons.symbol(value.icon)).testID(value.id)
                             Spacer()
                             Button { zoom = model.morpheus.stepUiZoom(direction: -1) } label: { Image(systemName: "minus").frame(minWidth: 44, minHeight: 44) }
-                                .accessibilityLabel("Zoom out").accessibilityIdentifier("zoom-out")
+                                .accessibilityLabel("Zoom out").testID("zoom-out")
                             Button { zoom = model.morpheus.stepUiZoom(direction: 1) } label: { Image(systemName: "plus").frame(minWidth: 44, minHeight: 44) }
-                                .accessibilityLabel("Zoom in").accessibilityIdentifier("zoom-in")
+                                .accessibilityLabel("Zoom in").testID("zoom-in")
                         }
                         .buttonStyle(.borderless)
                         let reset = section.row("zoom-reset")
                         Button { zoom = model.morpheus.stepUiZoom(direction: 0) } label: { Label(reset.label, systemImage: "arrow.counterclockwise") }
-                            .accessibilityIdentifier(reset.id)
+                            .testID(reset.id)
                     }
                 case "layout":
                     NativeSection(part == .layout ? nil : section.title) {
@@ -83,11 +83,11 @@ struct AppearancePage: View {
                             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in tile(entry) }
                         }
                         .padding(.vertical, 8)
-                        .accessibilityIdentifier("setting-theme")
+                        .testID("setting-theme")
                         if part == .all {
                             let share = section.row("theme-share")
                             ShareLink(item: model.morpheus.themeCode()) { Label(share.label, systemImage: CoreIcons.symbol(share.icon)) }
-                                .accessibilityIdentifier(share.id)
+                                .testID(share.id)
                         }
                     }
                     .id(version)
@@ -167,7 +167,7 @@ struct AppearancePage: View {
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityAddTraits(entry.selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("theme-\(entry.kind == .builtin ? entry.theme : entry.kind == .custom ? "custom" : "recent")")
+        .testID("theme-\(entry.kind == .builtin ? entry.theme : entry.kind == .custom ? "custom" : "recent")")
     }
 }
 
@@ -200,7 +200,7 @@ struct CustomThemeSheet: View {
             HStack {
                 Text("Custom theme").font(.title2.bold())
                 Spacer()
-                Button("Close") { dismiss() }.frame(minHeight: 44).accessibilityIdentifier("dialog-cancel")
+                Button("Close") { dismiss() }.frame(minHeight: 44).testID("dialog-cancel")
             }
             .padding(.horizontal, 16).padding(.top, 20)
             ScrollView {
@@ -228,12 +228,12 @@ struct CustomThemeSheet: View {
                         }
                         .frame(minHeight: 56).contentShape(Rectangle())
                     }
-                    .accessibilityIdentifier("colour-hex-row")
+                    .testID("colour-hex-row")
                     HStack(spacing: 8) {
                         TextField("Paste a theme code", text: $code).textInputAutocapitalization(.never).autocorrectionDisabled()
                             .padding(.horizontal, 14).frame(minHeight: 44)
                             .background(model.theme.raised, in: Capsule())
-                            .accessibilityIdentifier("code-input")
+                            .testID("code-input")
                         Button("Preview") {
                             if let look = try? model.morpheus.themeLookOfCode(text: code) { fromCode = look; colour = "" }
                         }
@@ -250,7 +250,7 @@ struct CustomThemeSheet: View {
             }
             .disabled(pending == nil)
             .padding(.horizontal, 16).padding(.vertical, 12)
-            .accessibilityIdentifier("colour-apply")
+            .testID("colour-apply")
         }
         .background(model.theme.surface)
         .presentationDetents([.large])
@@ -260,7 +260,7 @@ struct CustomThemeSheet: View {
             Button("Close", role: .cancel) {}
             Button("Use") { if colourHsv(text: hex) != nil { colour = hex; fromCode = nil; seen += 1 } }
         }
-        .accessibilityIdentifier("custom-theme")
+        .testID("custom-theme")
     }
 
     private func chips(_ colours: [String]) -> some View {
@@ -330,7 +330,7 @@ struct ColourWheel: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Colour wheel")
         .accessibilityValue("Hue \(Int(h)), saturation \(Int(s * 100)) percent")
-        .accessibilityIdentifier("colour-wheel")
+        .testID("colour-wheel")
     }
 }
 
@@ -371,6 +371,6 @@ private struct ThemePreviewCard: View {
                 }
             }
         }
-        .accessibilityIdentifier("theme-preview")
+        .testID("theme-preview")
     }
 }

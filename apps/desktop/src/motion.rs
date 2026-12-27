@@ -142,7 +142,7 @@ pub fn slide_in<E: Styled + IntoElement + 'static>(
 /// Something that leaves: shorter than it took to arrive, so closing never feels slow.
 pub const EXIT: Duration = Duration::from_millis(120);
 
-static LEAVING: Mutex<Option<HashMap<&'static str, Instant>>> = Mutex::new(None);
+static LEAVING: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
 
 /// Lets `key` fade out for [`EXIT`], then runs `then` (which unmounts it). The thing stays drawn
 /// and in place meanwhile (so the state it was drawn from is still there) and reads
@@ -151,10 +151,11 @@ static LEAVING: Mutex<Option<HashMap<&'static str, Instant>>> = Mutex::new(None)
 pub fn leave(
     window: &mut gpui::Window,
     cx: &mut gpui::App,
-    key: &'static str,
+    key: &str,
     then: impl FnOnce(&mut gpui::Window, &mut gpui::App) + 'static,
 ) {
     let started = Instant::now();
+    let owned = key.to_owned();
     if reduced() {
         then(window, cx);
         return;
@@ -168,7 +169,7 @@ pub fn leave(
         if all.contains_key(key) {
             return;
         }
-        all.insert(key, started);
+        all.insert(key.to_owned(), started);
     }
     window.refresh();
     window
@@ -179,7 +180,7 @@ pub fn leave(
                 cx.update(|window, _| window.refresh()).ok();
             }
             cx.update(|window, cx| {
-                if finish(key, started) {
+                if finish(&owned, started) {
                     then(window, cx);
                 }
             })
@@ -189,8 +190,9 @@ pub fn leave(
 }
 
 /// [`leave`] for a place that has no window at hand (an event handler): `then` gets the app.
-pub fn leave_app(cx: &mut gpui::App, key: &'static str, then: impl FnOnce(&mut gpui::App) + 'static) {
+pub fn leave_app(cx: &mut gpui::App, key: &str, then: impl FnOnce(&mut gpui::App) + 'static) {
     let started = Instant::now();
+    let owned = key.to_owned();
     if reduced() {
         then(cx);
         return;
@@ -204,7 +206,7 @@ pub fn leave_app(cx: &mut gpui::App, key: &'static str, then: impl FnOnce(&mut g
         if all.contains_key(key) {
             return;
         }
-        all.insert(key, started);
+        all.insert(key.to_owned(), started);
     }
     cx.refresh_windows();
     cx.spawn(async move |cx| {
@@ -214,7 +216,7 @@ pub fn leave_app(cx: &mut gpui::App, key: &'static str, then: impl FnOnce(&mut g
             cx.update(|cx| cx.refresh_windows()).ok();
         }
         cx.update(|cx| {
-            if finish(key, started) {
+            if finish(&owned, started) {
                 then(cx);
             }
         })
@@ -225,7 +227,7 @@ pub fn leave_app(cx: &mut gpui::App, key: &'static str, then: impl FnOnce(&mut g
 
 /// The fade of `key` that began at `started` is over: forgets it, and says whether it was still wanted (a
 /// [`cancel`] in between, say a new menu opened, means the thing that left is not to be closed now).
-fn finish(key: &'static str, started: Instant) -> bool {
+fn finish(key: &str, started: Instant) -> bool {
     let wanted = LEAVING
         .lock()
         .ok()
@@ -236,7 +238,7 @@ fn finish(key: &'static str, started: Instant) -> bool {
 }
 
 /// Stops `key` leaving (a new one of it opened): it is drawn in full again and is not closed.
-pub fn cancel(key: &'static str) {
+pub fn cancel(key: &str) {
     if let Ok(mut all) = LEAVING.lock()
         && let Some(all) = all.as_mut()
     {
@@ -245,7 +247,7 @@ pub fn cancel(key: &'static str) {
 }
 
 /// How far `key` has faded out (0 just started, 1 gone), None when it is not leaving.
-pub fn leaving(key: &'static str) -> Option<f32> {
+pub fn leaving(key: &str) -> Option<f32> {
     let since = *LEAVING.lock().ok()?.as_ref()?.get(key)?;
     let t = ease_out((since.elapsed().as_secs_f32() / EXIT.as_secs_f32()).min(1.0));
     note(&format!("{key}-out"), t);
@@ -345,7 +347,7 @@ pub fn note_progress(on: bool) {
     }
 }
 
-fn note(key: &str, t: f32) {
+pub fn note(key: &str, t: f32) {
     if NOTING.load(std::sync::atomic::Ordering::Relaxed)
         && let Ok(mut n) = NOTES.lock()
         && let Some(n) = n.as_mut()
@@ -473,4 +475,31 @@ mod tests {
         // An ease out is most of the way there by halfway.
         assert!(ease_out(0.5) > 0.8);
     }
+}
+
+static ENTERING: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
+
+/// `key` (a message row that has just arrived at the newest end) starts to come in: [`entering`] runs from 0 to 1 over [`ENTER`].
+pub fn enter(key: &str) {
+    if reduced() {
+        return;
+    }
+    if let Ok(mut all) = ENTERING.lock() {
+        let all = all.get_or_insert_with(HashMap::new);
+        all.retain(|_, since| since.elapsed() < ENTER * 2);
+        all.insert(key.to_owned(), Instant::now());
+    }
+}
+
+/// How far `key` has come in (eased, 0 to 1) while it enters; None when it never did, or is in.
+pub fn entering(key: &str) -> Option<f32> {
+    let since = *ENTERING.lock().ok()?.as_ref()?.get(key)?;
+    let t = since.elapsed().as_secs_f32() / ENTER.as_secs_f32();
+    if t >= 1.0 {
+        return None;
+    }
+    keep_drawing();
+    let t = ease_out(t);
+    note("message-in", t);
+    Some(t)
 }

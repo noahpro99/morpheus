@@ -41,7 +41,7 @@ struct Avatar: View {
         }
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: corner ?? size / 2))
-        .accessibilityIdentifier("avatar")
+        .testID("avatar")
         .accessibilityHidden(true)
         .task(id: media?.key()) { await load() }
     }

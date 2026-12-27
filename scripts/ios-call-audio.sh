@@ -12,6 +12,8 @@ export IOS_SIM_INNER=1 PATH=$HOME/morpheus-agent-scratch/simbox/bin:$PATH SSL_CE
 export MORPHEUS_REPO=$repo MORPHEUS_E2E_BIN=${MORPHEUS_E2E_BIN:-$(ls $repo/target/debug/morpheus-desktop-e2e $HOME/repos/morpheus/target/debug/morpheus-desktop-e2e 2>/dev/null | head -1)}
 export IOS_CALL_DIR=$(mktemp -d)
 export MORPHEUS_TEST_HOMESERVER=${MORPHEUS_TEST_HOMESERVER:-http://localhost:8008}
+# #1040: refuse an app built from other code than this tree's (the one installed below, or the one NO_INSTALL leaves in place).
+if [ -n "${NO_INSTALL:-}" ]; then scripts/ios-sim.sh fresh installed; else scripts/ios-sim.sh fresh built; fi
 (cd "$e2e" && cargo test --test ios_call_audio -- --nocapture 2>&1 | sed 's/^/[bob] /') &
 bob=$!
 for _ in $(seq 1 240); do [ -e "$IOS_CALL_DIR/bob-ready" ] && break; sleep 1; done

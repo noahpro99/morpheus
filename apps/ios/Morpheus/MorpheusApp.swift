@@ -27,7 +27,7 @@ struct RootView: View {
         Group {
             switch model.phase {
             case .launching:
-                ProgressView().accessibilityIdentifier("launching")
+                ProgressView().testID("launching")
             case .signedOut:
                 SignInView()
             case .signedIn:

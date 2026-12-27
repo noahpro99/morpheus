@@ -60,7 +60,7 @@ struct PictureViewer: View {
             .glass(in: Circle(), interactive: true)
             .padding(16)
             .accessibilityLabel("Close")
-            .accessibilityIdentifier("viewer-close")
+            .testID("viewer-close")
         }
         .overlay(alignment: .topTrailing) {
             if let image {
@@ -76,7 +76,7 @@ struct PictureViewer: View {
         .task {
             if let data = await media.file() { image = UIImage(data: data) }
         }
-        .accessibilityIdentifier("picture-viewer")
+        .testID("picture-viewer")
     }
 }
 
@@ -120,7 +120,7 @@ struct VideoTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Play video \(name)")
-        .accessibilityIdentifier("video-message")
+        .testID("video-message")
         .fullScreenCover(item: Binding(get: { playing.map(PlayURL.init) }, set: { if $0 == nil { playing = nil } })) { item in
             VideoPlayer(player: AVPlayer(url: item.url)).ignoresSafeArea()
                 .overlay(alignment: .topLeading) {
@@ -177,7 +177,7 @@ struct FileRow: View {
         .buttonStyle(.plain)
         .quickLookPreview($preview)
         .accessibilityLabel("File \(file.name)")
-        .accessibilityIdentifier("file-message")
+        .testID("file-message")
     }
 
     private var symbol: String {

@@ -192,7 +192,7 @@ impl crate::shell::Shell {
         let dm_contacts = crate::view_model::friends::dm_contacts_from_rooms(&self.rooms, &nicknames);
         let dialog =
             cx.new(|cx| CallInvite::new(session, room, name, direct, friends, dm_contacts, nicknames, cx));
-        cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_close(cx))
+        cx.subscribe(&dialog, |this, _, _: &Closed, cx| this.dialog_leave(cx))
             .detach();
         self.dialog_open(crate::dialogs::Dialog::CallInvite(dialog), cx);
     }

@@ -29,7 +29,7 @@ struct SettingsRoot: View {
         .signOutAlert($asking)
         // A container of its own: an id set on the page itself went onto the search bar and the rows that had set theirs (the bar was "settings").
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("settings")
+        .testID("settings")
     }
 
     /// Settings home from the core's definition (#963, `screen_settings_home`): a native inset-grouped list, flipped like Android's reversed layout so the
@@ -77,7 +77,7 @@ struct SettingsRoot: View {
             .contentShape(Rectangle())
         }
         .listRowBackground(model.theme.raised)
-        .accessibilityIdentifier(item.id)
+        .testID(item.id)
     }
 
     /// An icon in the system Settings' rounded-square tile.
@@ -114,7 +114,7 @@ struct SettingsRoot: View {
             .padding(.leading, 16).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("settings-search")
+        .testID("settings-search")
         .glass(in: Capsule(), interactive: true)
         .padding(.horizontal, 12).padding(.vertical, 8)
     }
@@ -273,7 +273,7 @@ struct NotificationsPage: View {
                                 Spacer(minLength: 0)
                             }
                             .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier(limited.id)
+                            .testID(limited.id)
                             CoreRow(item: section.row("notify-donate")) {
                                 if let url = URL(string: "https://github.com/sponsors/noahpro99") { openURL(url) }
                             }
@@ -316,12 +316,12 @@ private struct AccountPage: View {
                             switch item.id {
                             case "settings-account-row":
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Label(account?.userId ?? "", systemImage: CoreIcons.symbol(item.icon)).accessibilityIdentifier("settings-account")
+                                    Label(account?.userId ?? "", systemImage: CoreIcons.symbol(item.icon)).testID("settings-account")
                                     if let device = account?.deviceId, !device.isEmpty {
-                                        Text("This device: \(device)").font(.footnote).foregroundStyle(model.theme.muted).accessibilityIdentifier("settings-device")
+                                        Text("This device: \(device)").font(.footnote).foregroundStyle(model.theme.muted).testID("settings-device")
                                     }
                                 }
-                                .accessibilityIdentifier(item.id)
+                                .testID(item.id)
                             case "manage-account":
                                 CoreRow(item: item) { if let manage, let url = URL(string: manage) { openURL(url) } }
                             default: EmptyView()
@@ -351,10 +351,10 @@ private struct ProfileRowContent: View {
                 Text(id).font(.footnote).foregroundStyle(model.theme.muted)
                 HStack(spacing: 8) {
                     Circle().fill(Color(rgb: 0x23A559FF)).frame(width: 12, height: 12).accessibilityHidden(true)
-                    Text("Online").accessibilityIdentifier("profile-online")
+                    Text("Online").testID("profile-online")
                     if !status.isEmpty {
                         Text("·")
-                        Text(status).lineLimit(1).accessibilityIdentifier("profile-status-message")
+                        Text(status).lineLimit(1).testID("profile-status-message")
                     }
                 }
                 .font(.footnote).foregroundStyle(model.theme.muted)

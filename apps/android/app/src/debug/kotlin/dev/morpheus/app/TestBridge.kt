@@ -280,6 +280,22 @@ class TestBridge(private val app: Application) {
         "sample_all" -> {
             // Every drawn node of a pane each 10 ms for `ms` (with an optional `swipe` under it), as `drawnNodes`: a whole pane can
             // then be compared with how it rests, frame by frame (#852).
+            // #1037 (the motion guard): `actions` are taps or backs made while the frames are sampled, each `at` ms in: [{at, tag|text|x,y, back}].
+            request.optJSONArray("actions")?.let { acts ->
+                Thread {
+                    val t0 = SystemClock.uptimeMillis()
+                    for (i in 0 until acts.length()) {
+                        val a = acts.getJSONObject(i)
+                        val wait = t0 + a.getLong("at") - SystemClock.uptimeMillis()
+                        if (wait > 0) Thread.sleep(wait)
+                        if (a.optBoolean("back")) onMain { pressBack() }
+                        else {
+                            val p = if (a.has("x")) a.getDouble("x").toFloat() to a.getDouble("y").toFloat() else runCatching { onMain { boxOf(find(a)).center.let { it.x to it.y } } }.getOrNull()
+                            if (p != null) tap(p.first, p.second)
+                        }
+                    }
+                }.start()
+            }
             request.optJSONObject("swipe")?.let { s ->
                 Thread {
                     val via = s.optJSONArray("via")
@@ -300,7 +316,9 @@ class TestBridge(private val app: Application) {
             // `only`: just the nodes with these tags, so a long run fits the answer's size.
             val only = request.optJSONArray("only")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
             while (SystemClock.uptimeMillis() < until) {
-                val row = onMain { drawnNodes(only) }
+                val row = onMain { drawnNodes(only, request.optBoolean("all")) }
+                // The real time of this frame (a sample takes as long as the tree is big), for the motion guard.
+                if (request.optBoolean("all")) row.put(JSONArray().put("clock").put("").put("").put(SystemClock.uptimeMillis().toDouble()).put(0).put(0).put(0))
                 out.put(row)
                 // A long swipe at 10 ms is a lot of frames: enough is kept to see it move and settle, not the whole answer held forever.
                 bytes += row.toString().length
@@ -760,10 +778,11 @@ class TestBridge(private val app: Application) {
      * offsets, #852) and the pane it is in: `[[tag, text, pane, x, y, width, height], ...]`. Compact, because a swipe is sampled
      * every 10 ms and the whole answer has to be held on both sides.
      */
-    private fun drawnNodes(only: Set<String>? = null): JSONArray {
+    private fun drawnNodes(only: Set<String>? = null, all: Boolean = false): JSONArray {
         val row = JSONArray()
         for (node in nodes()) {
-            val pane = paneOf[node] ?: continue
+            // `all` (the motion guard, #1037): the nodes outside the lists and the chat too (pages, sheets, dialogs, menus), in the pane `page`.
+            val pane = paneOf[node] ?: (if (all) "page" else continue)
             if (only != null && node.config.getOrNull(SemanticsProperties.TestTag) !in only) continue
             val size = node.size
             if (size.width <= 0 || size.height <= 0) continue
@@ -773,9 +792,51 @@ class TestBridge(private val app: Application) {
                 .put(textOf(node))
                 .put(pane)
                 .put(node.positionInWindow.x.toDouble() + at[0]).put(node.positionInWindow.y.toDouble() + at[1])
-                .put(size.width.toDouble()).put(size.height.toDouble()))
+                .put(size.width.toDouble()).put(size.height.toDouble())
+                // How opaque it is drawn (#1037): a fade changes no box, so alpha is the only way to see one.
+                .put(effectiveAlpha(node).toDouble()))
         }
         return row
+    }
+
+    /**
+     * The opacity a node is drawn with: its own `graphicsLayer` alpha (`Modifier.alpha`, `graphicsLayer { alpha = .. }`, `AnimatedVisibility`'s fades,
+     * `Crossfade`) times every layout ancestor's, as the layout nodes carry them (#1037). The layer modifiers are read by reflection: Compose has no public
+     * getter; a lambda form is run against a recording `GraphicsLayerScope`. Anything unreadable counts as opaque.
+     */
+    private fun effectiveAlpha(node: SemanticsNode): Float {
+        var alpha = 1f
+        var layout: androidx.compose.ui.layout.LayoutInfo? = node.layoutInfo
+        while (layout != null) {
+            for (info in runCatching { layout!!.getModifierInfo() }.getOrDefault(emptyList())) alpha *= layerAlphaOf(info.modifier)
+            layout = layout.parentInfo
+        }
+        return alpha
+    }
+
+    private fun layerAlphaOf(modifier: Any): Float {
+        val name = modifier.javaClass.name
+        if (!name.endsWith("GraphicsLayerElement")) return 1f
+        return runCatching {
+            val fields = modifier.javaClass.declaredFields.onEach { it.isAccessible = true }
+            val block = fields.firstOrNull { it.name == "block" }?.get(modifier)
+            if (block == null) return fields.firstOrNull { it.name == "alpha" }?.getFloat(modifier) ?: 1f
+            var alpha = 1f
+            val scope = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(androidx.compose.ui.graphics.GraphicsLayerScope::class.java)) { _, method, args ->
+                when {
+                    method.name == "setAlpha" -> { alpha = (args[0] as Float); null }
+                    method.name == "getDensity" || method.name == "getFontScale" || method.name == "getScaleX" || method.name == "getScaleY" || method.name == "getAlpha" -> 1f
+                    method.returnType == java.lang.Float.TYPE -> 0f
+                    method.returnType == java.lang.Boolean.TYPE -> false
+                    method.returnType == java.lang.Long.TYPE -> 0L
+                    method.returnType == java.lang.Integer.TYPE -> 0
+                    else -> null
+                }
+            } as androidx.compose.ui.graphics.GraphicsLayerScope
+            ("UNCHECKED_CAST")
+            (block as (androidx.compose.ui.graphics.GraphicsLayerScope) -> Unit)(scope)
+            alpha
+        }.getOrDefault(1f).coerceIn(0f, 1f)
     }
 
     /** The node's box on the screen. */
