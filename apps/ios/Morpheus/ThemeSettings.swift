@@ -243,6 +243,7 @@ struct CustomThemeSheet: View {
                 .padding(16)
             }
             .scrollBounceBehavior(.always)
+            .testID("custom-theme")
             Button { apply() } label: {
                 Text("Apply").font(.body.bold()).frame(maxWidth: .infinity, minHeight: 50)
                     .foregroundStyle(model.theme.onAccentSolid)
@@ -260,7 +261,6 @@ struct CustomThemeSheet: View {
             Button("Close", role: .cancel) {}
             Button("Use") { if colourHsv(text: hex) != nil { colour = hex; fromCode = nil; seen += 1 } }
         }
-        .testID("custom-theme")
     }
 
     private func chips(_ colours: [String]) -> some View {

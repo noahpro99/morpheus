@@ -1241,9 +1241,9 @@ ios,apps/ios/Morpheus/ThemeSettings.swift:160,AppearancePage.tile,cond-insert,en
 ios,apps/ios/Morpheus/ThemeSettings.swift:194,CustomThemeSheet,cond-insert,"!colour.isEmpty, parsed != nil",,not-ui,,"inside the computed property pending, which returns a ThemeLook and emits no view"
 ios,apps/ios/Morpheus/ThemeSettings.swift:208,CustomThemeSheet.body,cond-insert,let preview = themePreview(text: seed),,instant-on-purpose,do:change-setting,"seed falls back to seedDefault, a valid colour, so themePreview is never nil and the card is drawn with the sheet (its contents follow the finger-tracked wheel)"
 ios,apps/ios/Morpheus/ThemeSettings.swift:216,CustomThemeSheet.body,cond-insert,!recent.isEmpty,,todo,do:change-setting,Recent colours heading and chips pop in once a colour is recent
-ios,apps/ios/Morpheus/ThemeSettings.swift:249,CustomThemeSheet.body,style-state,opacity(pending == nil ? 0.35 : 1),,todo,do:change-setting,Apply button dims/undims with no easing
-ios,apps/ios/Morpheus/ThemeSettings.swift:249,CustomThemeSheet.body,style-state,"background(model.theme.accentSolid.opacity(pending == nil ? 0.35 : 1), in: Capsule())",,todo,do:change-setting,Apply capsule background fades with no easing
-ios,apps/ios/Morpheus/ThemeSettings.swift:258,CustomThemeSheet.body,overlay,"alert ""Enter hex""",custom-theme,animated,do:open-dialog,SwiftUI .alert
+ios,apps/ios/Morpheus/ThemeSettings.swift:250,CustomThemeSheet.body,style-state,opacity(pending == nil ? 0.35 : 1),,todo,do:change-setting,Apply button dims/undims with no easing
+ios,apps/ios/Morpheus/ThemeSettings.swift:250,CustomThemeSheet.body,style-state,"background(model.theme.accentSolid.opacity(pending == nil ? 0.35 : 1), in: Capsule())",,todo,do:change-setting,Apply capsule background fades with no easing
+ios,apps/ios/Morpheus/ThemeSettings.swift:259,CustomThemeSheet.body,overlay,"alert ""Enter hex""",,animated,do:open-dialog,SwiftUI .alert
 ios,apps/ios/Morpheus/ThemeSettings.swift:268,CustomThemeSheet.chips,list,ForEach(colours,,instant-on-purpose,do:change-setting,fixed colour chips
 ios,apps/ios/Morpheus/ThemeSettings.swift:281,CustomThemeSheet.chips,overlay,"overlay Capsule().strokeBorder(model.theme.accent, lineWidth: hexColour.lowercased() == seed ? 2 : 0)",,todo,do:change-setting,chip selection ring pops on with no easing
 ios,apps/ios/Morpheus/ThemeSettings.swift:346,ThemePreviewCard.body,overlay,overlay alignment: .topLeading,,not-ui,,static preview card layout

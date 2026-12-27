@@ -74,11 +74,17 @@ final class NotificationTests: MorpheusTestCase {
         try? FileManager.default.createDirectory(atPath: "/tmp/morpheus-shots", withIntermediateDirectories: true)
         try? shot.pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/morpheus-shots/notification-banner.png"))
         if !app.textFields["composer"].waitForExistence(timeout: 8) {
+            print("TREE after the banner tap: app state \(app.state.rawValue) (4 is running in the foreground)")
+            app.printTree()
             // The banner was gone before the tap landed: the notification is on the cover sheet.
             XCUIDevice.shared.press(.home)
             springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.0)).press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
             let cell = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
             if cell.waitForExistence(timeout: 10) { cell.tap() }
+        }
+        if !app.textFields["composer"].waitForExistence(timeout: 30) {
+            print("TREE after the cover sheet: app state \(app.state.rawValue)")
+            app.printTree()
         }
         XCTAssertTrue(app.textFields["composer"].waitForExistence(timeout: 30), "the tap opened the chat")
         XCTAssertTrue(app.staticTexts[words].waitForExistence(timeout: 30), "with the message in it")

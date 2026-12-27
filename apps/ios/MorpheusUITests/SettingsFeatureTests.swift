@@ -25,14 +25,17 @@ final class SettingsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.buttons["own-status-row"].exists)
         XCTAssertTrue(app.buttons["own-picture"].exists || app.otherElements["own-picture"].exists)
         app.buttons["own-name-row"].tap()
-        XCTAssertTrue(app.textFields["own-name"].waitForExistence(timeout: 20), "the name asked for")
-        XCTAssertTrue(app.buttons["own-name-save"].exists)
+        // An alert field (the system gives it no identifier of ours): the alert holds the current name, and its Save is the core's own-name-save.
+        let name = app.alerts.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "the name asked for")
+        XCTAssertEqual(name.value as? String, "alice", "holding the current name")
+        XCTAssertTrue(app.alerts.buttons["own-name-save"].exists, "Save")
     }
 
     func testDraggingTheMicrophoneSliderMovesItAndDoesNotCloseThePage() throws {
         openYou()
         app.buttons["settings-group-voicevideo"].tap()
-        let slider = app.sliders["Microphone"]
+        let slider = app.sliders["input-volume-slider"]
         XCTAssertTrue(slider.waitForExistence(timeout: 20), "the microphone slider")
         let before = slider.normalizedSliderPosition
         slider.adjust(toNormalizedSliderPosition: 0.9)
@@ -40,7 +43,7 @@ final class SettingsFeatureTests: MorpheusTestCase {
         let from = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 1.0, dy: 0.5)))
         XCTAssertNotEqual(slider.normalizedSliderPosition, before, "the slider moved")
-        XCTAssertTrue(app.sliders["Microphone"].exists, "the page stayed open")
+        XCTAssertTrue(app.sliders["input-volume-slider"].exists, "the page stayed open")
     }
 
     func testAppearanceHasThemeTilesAndTheCustomSheet() throws {
@@ -72,7 +75,9 @@ final class SettingsFeatureTests: MorpheusTestCase {
     func testSecurityPageShowsTheDeviceStatus() throws {
         openYou()
         app.buttons["settings-group-security"].tap()
-        XCTAssertTrue(app.staticTexts["This device"].waitForExistence(timeout: 30), "the device status")
+        let device = app.staticTexts["settings-account-row"]
+        XCTAssertTrue(device.waitForExistence(timeout: 30), "the device status")
+        XCTAssertTrue(device.label.hasPrefix("This device"), "it names this device: \(device.label)")
     }
 
     func testVoiceAndHelpPagesOpen() throws {
@@ -81,6 +86,8 @@ final class SettingsFeatureTests: MorpheusTestCase {
         XCTAssertTrue(app.staticTexts["Microphone"].waitForExistence(timeout: 20), "the volume rows")
         goBack()
         app.buttons["settings-group-help"].tap()
-        XCTAssertTrue(app.staticTexts["Version"].waitForExistence(timeout: 20), "the help page")
+        let version = app.staticTexts["help-version"]
+        XCTAssertTrue(version.waitForExistence(timeout: 20), "the help page")
+        XCTAssertTrue(version.label.hasPrefix("Morpheus "), "it names the version: \(version.label)")
     }
 }
