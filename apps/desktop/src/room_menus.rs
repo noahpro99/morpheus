@@ -465,10 +465,10 @@ impl Shell {
                 }
             }
             MenuAction::CallMute(user, muted) => self.set_user_muted(&user, muted, cx),
-            MenuAction::CallMuteStream(user, muted) => self.set_stream_muted(&user, muted, cx),
+            MenuAction::CallMuteStream(user, identity, muted) => self.set_stream_muted(&user, &identity, muted, cx),
             MenuAction::CallFocus(key) => self.toggle_focus(&key, cx),
             MenuAction::CallHideVideo(user) => self.toggle_hide_video(user, cx),
-            MenuAction::CallStopWatching(user) => self.watch_share(&user, false, cx),
+            MenuAction::CallStopWatching(identity) => self.watch_share(&identity, false, cx),
             MenuAction::CallShareScreen(on) => {
                 let at = self.menu_at;
                 self.press_screen(on, at, cx)

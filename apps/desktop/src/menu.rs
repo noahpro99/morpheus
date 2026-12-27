@@ -846,8 +846,8 @@ fn menu_slider_el(
                                 crate::view_model::menu::MenuSlider::UserVolume(user, _) => {
                                     this.set_user_volume(user, vol, cx);
                                 }
-                                crate::view_model::menu::MenuSlider::StreamVolume(user, _) => {
-                                    this.set_screen_volume(user, vol, cx);
+                                crate::view_model::menu::MenuSlider::StreamVolume(user, identity, _) => {
+                                    this.set_screen_volume(user, identity, vol, cx);
                                 }
                             }
                         }
@@ -868,8 +868,8 @@ fn menu_slider_el(
                                 crate::view_model::menu::MenuSlider::UserVolume(user, _) => {
                                     this.set_user_volume(user, vol, cx);
                                 }
-                                crate::view_model::menu::MenuSlider::StreamVolume(user, _) => {
-                                    this.set_screen_volume(user, vol, cx);
+                                crate::view_model::menu::MenuSlider::StreamVolume(user, identity, _) => {
+                                    this.set_screen_volume(user, identity, vol, cx);
                                 }
                             }
                         }

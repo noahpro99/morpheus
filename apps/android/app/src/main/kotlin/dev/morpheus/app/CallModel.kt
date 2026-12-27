@@ -377,7 +377,8 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
     val canFlipCamera: Boolean get() = (context.applicationContext as MorpheusApp).camera.canSwitch()
 
     fun flipCamera() = (context.applicationContext as MorpheusApp).camera.flip()
-    fun watch(userId: String, on: Boolean) = handle?.watch(userId, on)
+    /** Watch or stop watching a shared screen: a card's key (one device's share) or a user ID (all of that person's). */
+    fun watch(share: String, on: Boolean) = handle?.watch(share, on)
 
     /** People to ask into the call (#438, #803): friends first, then DM contacts. */
     suspend fun peopleSuggestions() = morpheus.peopleSuggestions("")

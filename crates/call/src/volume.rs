@@ -104,8 +104,36 @@ pub fn voice_owner(identity: &str) -> Option<String> {
         .and_then(|all| all.as_ref()?.get(identity).cloned())
 }
 
-/// What a track (of a LiveKit identity) plays at, by its source.
+static IDENTITY_VOLUMES: Mutex<Option<HashMap<(String, TrackSource), f32>>> = Mutex::new(None);
+
+/// How loud one participant's track plays for you: one device of an account, on top of what
+/// the account was given ([`set_user_track_volume`]); one account on two devices is two
+/// participants (1 as sent, 0 while muted).
+pub fn set_identity_track_volume(identity: &str, source: TrackSource, volume: f32) {
+    let volume = volume.clamp(0.0, MAX_VOLUME);
+    if let Ok(mut all) = IDENTITY_VOLUMES.lock() {
+        all.get_or_insert_with(HashMap::new)
+            .insert((identity.to_owned(), source), volume);
+    }
+}
+
+/// What was given to this one participant's `source` track, if anything.
+pub fn identity_track_volume(identity: &str, source: TrackSource) -> Option<f32> {
+    IDENTITY_VOLUMES
+        .lock()
+        .ok()
+        .and_then(|all| all.as_ref()?.get(&(identity.to_owned(), source)).copied())
+}
+
+/// What a track (of a LiveKit identity) plays at, by its source: what was given to this
+/// participant, else what was given to the person it belongs to.
 pub fn track_gain(identity: &str, source: TrackSource) -> f32 {
+    if let Some(own) = identity_track_volume(identity, source) {
+        return match source {
+            TrackSource::Microphone => output_volume() * own,
+            TrackSource::ScreenShare => own,
+        };
+    }
     match voice_owner(identity) {
         Some(user) => user_track_gain(&user, source),
         None => match source {
@@ -157,6 +185,17 @@ mod tests {
             "@vol-test:localhost:DEV",
             "@vol-test:localhost"
         ));
+    }
+
+    #[test]
+    fn one_devices_volume_does_not_touch_the_same_accounts_other_device() {
+        let who = "@two-devices:localhost";
+        note_voice_identity("two-devices-LAPTOP", who);
+        note_voice_identity("two-devices-DESKTOP", who);
+        set_user_track_volume(who, TrackSource::Microphone, 1.0);
+        set_identity_track_volume("two-devices-LAPTOP", TrackSource::Microphone, 0.0);
+        assert_eq!(track_gain("two-devices-LAPTOP", TrackSource::Microphone), 0.0);
+        assert!(track_gain("two-devices-DESKTOP", TrackSource::Microphone) > 0.0);
     }
 
     #[test]

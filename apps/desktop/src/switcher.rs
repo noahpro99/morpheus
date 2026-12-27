@@ -887,12 +887,13 @@ impl crate::shell::Shell {
                 let user = &feed.user;
                 let items = call_card_items(
                     user,
+                    "",
                     false,
                     false,
                     self.calls.user_volumes.get(user).copied().unwrap_or(1.0),
                     self.calls.muted_for_me.contains(user),
                     self.calls.hidden_video.contains(user),
-                    call.watching.contains(user),
+                    false,
                 );
                 found.extend(contextual_call(&items, &crate::call_ui::shown(self, user)));
             }

@@ -10,9 +10,23 @@ use morpheus_core::{CallMedia, CallMembership, IncomingCall, OwnedRoomId, OwnedU
 /// ring and the membership arrive in either order).
 pub const RING_GRACE_MS: u64 = 5_000;
 
-/// The key of the card standing for `user`'s share until it is watched.
-pub fn unwatched_key(user: &OwnedUserId) -> String {
-    format!("unwatched:{user}")
+/// The key of the card standing for the share of the participant `identity` (a
+/// LiveKit identity: one account on two devices is two) until it is watched.
+pub fn unwatched_key(identity: &str) -> String {
+    format!("unwatched:{identity}")
+}
+
+/// The participant (LiveKit identity) whose share or camera `feed` is: the one a
+/// Watch stand-in is for, or the one a received track's key (`<identity>/<track>`)
+/// names. `None` for this device's own feeds (their keys have no track).
+pub fn feed_identity(feed: &VideoFeed) -> Option<&str> {
+    if let Some(identity) = feed.key.strip_prefix("unwatched:") {
+        return Some(identity);
+    }
+    if feed.key == "local/camera" || feed.key == "local/screen" {
+        return None;
+    }
+    feed.key.rsplit_once('/').map(|(identity, _)| identity)
 }
 
 /// Whether `feed` is that stand-in (a Watch button), not a picture.
@@ -51,15 +65,26 @@ pub struct CallState {
     pub screen: bool,
     /// The desktop is asking which screen to share.
     pub choosing_screen: bool,
-    /// Others sharing their screen: nothing of it arrives until watched.
-    pub shares: Vec<OwnedUserId>,
-    /// The shares watched (asked for).
-    pub watching: Vec<OwnedUserId>,
+    /// Others sharing their screen, each device of an account on its own: nothing of
+    /// it arrives until watched.
+    pub shares: Vec<Share>,
+    /// The shares watched (asked for), by the sharing participant's LiveKit identity.
+    pub watching: Vec<String>,
     /// How many people watch this device's shared screen.
     pub watchers: usize,
     /// What each other member publishes, from the call's own publications:
     /// the one source of the camera, LIVE and muted marks while in the call.
     pub members: Vec<(OwnedUserId, MemberMedia)>,
+    /// What each participant (device) publishes, by LiveKit identity: `members` is
+    /// these added up per account.
+    pub devices: Vec<DeviceMedia>,
+    /// How to tell one account's devices apart in a card's name ("Noah (Laptop)"), by
+    /// LiveKit identity and by session key; only for accounts in the call twice.
+    pub device_labels: Vec<(String, String)>,
+    /// This device's LiveKit identity, and the session key of its person card (the account's
+    /// other devices have theirs): which of an account's cards is this device.
+    pub own_identity: Option<String>,
+    pub own_session: Option<String>,
     /// Members LiveKit said left, each with the number of that report: they
     /// are dropped for good once it has stood for [`LEFT_GRACE_MS`].
     pub leaving: Vec<(OwnedUserId, u32)>,
@@ -72,6 +97,22 @@ pub struct CallState {
 /// How long a member LiveKit reports gone may take to come back (a network
 /// blip, a reconnect) before they are dropped from the call.
 pub const LEFT_GRACE_MS: u64 = 6_000;
+
+/// A screen someone shares: the account, and the participant (LiveKit identity) sharing it.
+/// One account on two devices is two of these.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Share {
+    pub user: OwnedUserId,
+    pub identity: String,
+}
+
+/// What one participant (a device in the call) publishes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeviceMedia {
+    pub identity: String,
+    pub user: OwnedUserId,
+    pub media: MemberMedia,
+}
 
 /// What a member of the call you are in publishes: camera, screen, muted
 /// microphone (deafened is not a publication; it comes with the membership).
@@ -100,6 +141,10 @@ impl CallState {
             watching: Vec::new(),
             watchers: 0,
             members: Vec::new(),
+            devices: Vec::new(),
+            device_labels: Vec::new(),
+            own_identity: None,
+            own_session: None,
             leaving: Vec::new(),
             gone: Vec::new(),
             left_reports: 0,
@@ -128,6 +173,7 @@ impl CallState {
             return false;
         }
         self.leaving.retain(|(u, _)| u != user);
+        self.devices.retain(|d| d.user != *user);
         self.members.retain(|(u, _)| u != user);
         if !self.gone.contains(user) {
             self.gone.push(user.clone());
@@ -143,11 +189,59 @@ impl CallState {
     /// `user`'s publications changed (a camera or share started or stopped,
     /// the microphone muted): kept whether or not their share is watched or
     /// their video shown. Nothing published drops the entry.
-    pub fn publications_event(&mut self, user: OwnedUserId, media: MemberMedia) {
-        self.members.retain(|(u, _)| *u != user);
+    pub fn publications_event(&mut self, identity: &str, user: OwnedUserId, media: MemberMedia) {
+        self.devices.retain(|d| d.identity != identity);
         if media != MemberMedia::default() {
-            self.members.push((user, media));
+            self.devices.push(DeviceMedia { identity: identity.to_owned(), user, media });
         }
+        self.members = Self::added_up(&self.devices);
+    }
+
+    /// Each account's devices' publications as one: any device's camera or share, muted
+    /// only when every device is.
+    fn added_up(devices: &[DeviceMedia]) -> Vec<(OwnedUserId, MemberMedia)> {
+        let mut members: Vec<(OwnedUserId, MemberMedia)> = Vec::new();
+        for device in devices {
+            match members.iter_mut().find(|(u, _)| *u == device.user) {
+                Some((_, seen)) => {
+                    seen.camera |= device.media.camera;
+                    seen.screen |= device.media.screen;
+                    seen.muted &= device.media.muted;
+                }
+                None => members.push((device.user.clone(), device.media)),
+            }
+        }
+        members
+    }
+
+    /// The participant `identity` left the call but its account is still in it (another device):
+    /// what it shared and published goes, the account's other devices' stays.
+    pub fn device_left(&mut self, identity: &str) {
+        self.shares.retain(|s| s.identity != identity);
+        self.watching.retain(|i| i != identity);
+        self.devices.retain(|d| d.identity != identity);
+        self.members = Self::added_up(&self.devices);
+    }
+
+    /// Whether the card with `key` (a person's session key, or a feed's key) is this device's own.
+    pub fn is_own_card(&self, user_is_me: bool, key: &str) -> bool {
+        if key == "local/camera" || key == "local/screen" {
+            return true;
+        }
+        match (&self.own_session, user_is_me) {
+            (Some(own), true) => own == key,
+            (None, true) => true,
+            _ => false,
+        }
+    }
+
+    /// What the participant `identity` (one device) publishes.
+    pub fn device_media(&self, identity: &str) -> MemberMedia {
+        self.devices
+            .iter()
+            .find(|d| d.identity == identity)
+            .map(|d| d.media)
+            .unwrap_or_default()
     }
 
     /// What `user` publishes now (nothing, if they have not said).
@@ -159,23 +253,63 @@ impl CallState {
             .unwrap_or_default()
     }
 
-    /// Someone started or stopped sharing their screen. A share that ended
-    /// is no longer watched (the next one must be asked for).
-    pub fn share_event(&mut self, user: OwnedUserId, on: bool) {
-        self.shares.retain(|u| *u != user);
+    /// A participant (`identity`, a device of `user`) started or stopped sharing their
+    /// screen. A share that ended is no longer watched (the next one must be asked for);
+    /// the account's other device's share goes on.
+    pub fn share_event(&mut self, user: OwnedUserId, identity: &str, on: bool) {
+        self.shares.retain(|s| s.identity != identity);
         if on {
-            self.shares.push(user);
+            self.shares.push(Share { user, identity: identity.to_owned() });
         } else {
-            self.watching.retain(|u| *u != user);
+            self.watching.retain(|i| i != identity);
         }
     }
 
-    /// Watch (`on`) or stop watching `user`'s share.
-    pub fn set_watching(&mut self, user: OwnedUserId, on: bool) {
-        self.watching.retain(|u| *u != user);
+    /// Watch (`on`) or stop watching the share of the participant `identity`.
+    pub fn set_watching(&mut self, identity: &str, on: bool) {
+        self.watching.retain(|i| i != identity);
         if on {
-            self.watching.push(user);
+            self.watching.push(identity.to_owned());
         }
+    }
+
+    /// Whether the share of the participant `identity` is watched.
+    pub fn is_watching(&self, identity: &str) -> bool {
+        self.watching.iter().any(|i| i == identity)
+    }
+
+    /// The shares a press on `share` means: a card's key (a Watch stand-in's, or a received
+    /// feed's), a participant's LiveKit identity, or an account (every device of it that shares;
+    /// when stopping, the ones watched).
+    pub fn share_targets(&self, share: &str, on: bool) -> Vec<String> {
+        if let Some(identity) = share.strip_prefix("unwatched:") {
+            return vec![identity.to_owned()];
+        }
+        if self.shares.iter().any(|s| s.identity == share) {
+            return vec![share.to_owned()];
+        }
+        if let Some((identity, _)) = share.rsplit_once('/')
+            && self.shares.iter().any(|s| s.identity == identity)
+        {
+            return vec![identity.to_owned()];
+        }
+        self.shares
+            .iter()
+            .filter(|s| s.user.as_str() == share)
+            .filter(|s| on || self.is_watching(&s.identity))
+            .map(|s| s.identity.clone())
+            .collect()
+    }
+
+    /// Whether `user` shares a screen from any device.
+    pub fn shares_of(&self, user: &OwnedUserId) -> bool {
+        self.shares.iter().any(|s| s.user == *user)
+    }
+
+    /// The name of one of an account's devices in the call ("Noah (Laptop)"), when the
+    /// account is in the call more than once: by LiveKit identity or session key.
+    pub fn device_label(&self, key: &str) -> Option<&str> {
+        self.device_labels.iter().find(|(k, _)| k == key).map(|(_, l)| l.as_str())
     }
 
     /// Video from someone started (`on`) or stopped arriving under `key`.
@@ -566,20 +700,21 @@ pub fn tiles(
         .cloned()
         .map(Card::Video)
         .collect();
-    // Shares not received (yet): a card each, to press Watch on.
+    // Shares not received (yet): a card each, to press Watch on. Each device of an
+    // account that shares is its own share, received or not on its own (#1068).
     cards.extend(
         call.shares
             .iter()
-            .filter(|user| {
+            .filter(|share| {
                 !call
                     .video
                     .iter()
-                    .any(|feed| feed.screen && &feed.user == *user)
+                    .any(|feed| feed.screen && feed_identity(feed) == Some(share.identity.as_str()))
             })
-            .map(|user| {
+            .map(|share| {
                 Card::Video(VideoFeed {
-                    user: user.clone(),
-                    key: unwatched_key(user),
+                    user: share.user.clone(),
+                    key: unwatched_key(&share.identity),
                     screen: true,
                 })
             }),
@@ -616,6 +751,53 @@ pub fn tiles(
             .map(Card::Video),
     );
     cards
+}
+
+/// Whether this device is the only one in the call: every card is this account's and it has
+/// one session (a person card, or its camera) at most. Its other device in the call, or a share
+/// from it, is somebody to be with (#1068).
+pub fn alone_in_call(cards: &[Card], me: &OwnedUserId) -> bool {
+    let mine = cards.iter().all(|card| match card {
+        Card::Video(feed) => &feed.user == me,
+        Card::Person { user, .. } => user == me,
+    });
+    let sessions = cards
+        .iter()
+        .filter(|card| match card {
+            Card::Video(feed) => !feed.screen,
+            Card::Person { .. } => true,
+        })
+        .count();
+    let others_share = cards.iter().any(|card| match card {
+        Card::Video(feed) => feed.screen && feed_identity(feed).is_some(),
+        Card::Person { .. } => false,
+    });
+    mine && sessions <= 1 && !others_share
+}
+
+/// How each of an account's devices in the call is named beside it ("Noah (Laptop)"): the
+/// device's own name, or its ID when it has none or another device of the account has the
+/// same. Nothing for an account in the call once. `devices` are (account, device ID, device
+/// name); the result is the label (the part in brackets) for each, in the same order.
+pub fn device_suffixes(devices: &[(OwnedUserId, String, Option<String>)]) -> Vec<Option<String>> {
+    devices
+        .iter()
+        .map(|(user, device, name)| {
+            let same_account = || devices.iter().filter(|(u, _, _)| u == user);
+            if same_account().count() < 2 {
+                return None;
+            }
+            let name = name.as_deref().map(str::trim).filter(|n| !n.is_empty());
+            let shared = name.is_some_and(|n| {
+                same_account().filter(|(_, d, other)| d != device && other.as_deref().map(str::trim) == Some(n)).count() > 0
+            });
+            Some(match name {
+                Some(name) if !shared => name.to_owned(),
+                Some(name) => format!("{name} · {device}"),
+                None => device.clone(),
+            })
+        })
+        .collect()
 }
 
 /// Whether one of `cards` is focused (a focus on a card gone is no focus).
@@ -1531,14 +1713,14 @@ mod tests {
     fn a_share_is_a_card_to_watch_until_it_is_received() {
         let mut call = call();
         let bob = user("bob");
-        call.share_event(bob.clone(), true);
+        call.share_event(bob.clone(), "bob", true);
         let cards = tiles(&call, &[bob.clone()], None);
         // The share first (a Watch card), then bob's own card.
         assert_eq!(cards.len(), 2);
         let Card::Video(feed) = &cards[0] else { panic!("{cards:?}") };
         assert!(feed.screen && is_unwatched(feed) && feed.user == bob);
         // Watched and received: the real feed replaces the stand-in.
-        call.set_watching(bob.clone(), true);
+        call.set_watching("bob", true);
         call.video_event(Some(bob.clone()), "bob/TR_1".into(), true, true);
         let cards = tiles(&call, &[bob.clone()], None);
         assert_eq!(cards.len(), 2);
@@ -1547,12 +1729,116 @@ mod tests {
         // Stopped watching: the stand-in is back; the share ending drops it
         // and the choice.
         call.video_event(None, "bob/TR_1".into(), true, false);
-        call.set_watching(bob.clone(), false);
+        call.set_watching("bob", false);
         assert_eq!(tiles(&call, &[bob.clone()], None).len(), 2);
-        call.set_watching(bob.clone(), true);
-        call.share_event(bob.clone(), false);
+        call.set_watching("bob", true);
+        call.share_event(bob.clone(), "bob", false);
         assert!(call.watching.is_empty());
         assert_eq!(tiles(&call, &[bob], None).len(), 1);
+    }
+
+    #[test]
+    fn one_account_on_two_devices_shares_two_screens_and_stopping_one_leaves_the_other() {
+        // #1068: laptop and desktop of one account (`alice`), seen by bob.
+        let mut call = call();
+        let alice = user("alice");
+        call.share_event(alice.clone(), "alice:LAPTOP", true);
+        call.share_event(alice.clone(), "alice:DESKTOP", true);
+        let both = [alice.clone(), alice.clone()];
+        let screens = |call: &CallState| {
+            tiles(call, &both, None)
+                .into_iter()
+                .filter_map(|c| match c {
+                    Card::Video(f) if f.screen => Some(f.key),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        // Two devices sharing are two Watch cards, not one.
+        assert_eq!(screens(&call), ["unwatched:alice:LAPTOP", "unwatched:alice:DESKTOP"]);
+        // Watching one receives that one only; the other stays a Watch card.
+        call.set_watching("alice:LAPTOP", true);
+        call.video_event(Some(alice.clone()), "alice:LAPTOP/TR_1".into(), true, true);
+        assert_eq!(screens(&call), ["alice:LAPTOP/TR_1", "unwatched:alice:DESKTOP"]);
+        assert!(call.is_watching("alice:LAPTOP") && !call.is_watching("alice:DESKTOP"));
+        // One device stopping leaves the other's share, and its watching.
+        call.set_watching("alice:DESKTOP", true);
+        call.share_event(alice.clone(), "alice:LAPTOP", false);
+        call.video_event(None, "alice:LAPTOP/TR_1".into(), true, false);
+        assert_eq!(call.shares.len(), 1);
+        assert!(call.shares_of(&alice));
+        assert!(call.is_watching("alice:DESKTOP") && !call.is_watching("alice:LAPTOP"));
+        assert_eq!(screens(&call), ["unwatched:alice:DESKTOP"]);
+    }
+
+    #[test]
+    fn a_press_on_a_share_means_that_devices_share_only() {
+        let mut call = call();
+        let alice = user("alice");
+        call.share_event(alice.clone(), "alice:LAPTOP", true);
+        call.share_event(alice.clone(), "alice:DESKTOP", true);
+        assert_eq!(call.share_targets("unwatched:alice:DESKTOP", true), ["alice:DESKTOP"]);
+        assert_eq!(call.share_targets("alice:LAPTOP/TR_9", false), ["alice:LAPTOP"]);
+        assert_eq!(call.share_targets("alice:LAPTOP", true), ["alice:LAPTOP"]);
+        // An account: every device that shares, or the ones watched when stopping.
+        assert_eq!(call.share_targets("@alice:x", true).len(), 2);
+        call.set_watching("alice:LAPTOP", true);
+        assert_eq!(call.share_targets("@alice:x", false), ["alice:LAPTOP"]);
+    }
+
+    #[test]
+    fn your_other_device_sharing_shows_beside_your_own_share_and_you_are_not_alone() {
+        let mut call = call();
+        let me = user("alice");
+        // This device shares; the account's other device shares too.
+        call.local_video(Some(me.clone()), "local/screen", true, true);
+        call.share_event(me.clone(), "alice:DESKTOP", true);
+        let both = [me.clone(), me.clone()];
+        let cards = tiles(&call, &both, Some(me.clone()));
+        let screens = cards.iter().filter(|c| matches!(c, Card::Video(f) if f.screen)).count();
+        assert_eq!(screens, 2, "own share and the other device's: {cards:?}");
+        let people = cards.iter().filter(|c| matches!(c, Card::Person { .. })).count();
+        assert_eq!(people, 2, "the other device is a participant of its own: {cards:?}");
+        assert!(!alone_in_call(&cards, &me));
+        // Only this device: alone, with or without sharing.
+        let mut only_me = CallState::joining(call.room_id.clone(), "x".into());
+        only_me.local_video(Some(me.clone()), "local/screen", true, true);
+        let solo = tiles(&only_me, &[me.clone()], Some(me.clone()));
+        assert!(alone_in_call(&solo, &me));
+        // One more session of the account, nothing shared: not alone.
+        let two = tiles(&CallState::joining(call.room_id.clone(), "x".into()), &both, Some(me.clone()));
+        assert!(!alone_in_call(&two, &me));
+    }
+
+    #[test]
+    fn one_devices_publications_do_not_replace_the_others() {
+        let mut call = call();
+        let alice = user("alice");
+        call.publications_event("alice:LAPTOP", alice.clone(), MemberMedia { screen: true, ..Default::default() });
+        call.publications_event("alice:DESKTOP", alice.clone(), MemberMedia { camera: true, muted: true, ..Default::default() });
+        assert!(call.device_media("alice:LAPTOP").screen);
+        assert!(call.device_media("alice:DESKTOP").camera);
+        let both = call.member_media(&alice);
+        assert!(both.screen && both.camera && !both.muted, "any device's video; muted only if all are");
+        // The laptop publishing nothing leaves the desktop's.
+        call.publications_event("alice:LAPTOP", alice.clone(), MemberMedia::default());
+        let rest = call.member_media(&alice);
+        assert!(!rest.screen && rest.camera && rest.muted);
+    }
+
+    #[test]
+    fn devices_of_one_account_are_told_apart_by_name_then_by_id() {
+        let (a, b) = (user("alice"), user("bob"));
+        let dev = |u: &OwnedUserId, d: &str, n: Option<&str>| (u.clone(), d.to_owned(), n.map(str::to_owned));
+        let labels = device_suffixes(&[
+            dev(&a, "L1", Some("Laptop")),
+            dev(&b, "B1", Some("Phone")),
+            dev(&a, "D1", Some("Desktop")),
+        ]);
+        assert_eq!(labels, [Some("Laptop".into()), None, Some("Desktop".into())]);
+        // Same name twice (or none): the ID tells them apart.
+        let labels = device_suffixes(&[dev(&a, "L1", Some("morpheus")), dev(&a, "D1", Some("morpheus")), dev(&a, "X1", None)]);
+        assert_eq!(labels, [Some("morpheus · L1".into()), Some("morpheus · D1".into()), Some("X1".into())]);
     }
 
     #[test]
@@ -1622,14 +1908,14 @@ mod tests {
         state.connected = true;
         let media = |s: &CallState| media_of(&room, &bob, Some(&me), Some(s), VoiceFlags::default(), &[]);
         assert_eq!(media(&state), CallMedia::default());
-        state.publications_event(bob.clone(), MemberMedia { camera: true, ..Default::default() });
+        state.publications_event("bob", bob.clone(), MemberMedia { camera: true, ..Default::default() });
         assert!(media(&state).camera);
         // A share on, watched or not, and the microphone muted.
-        state.publications_event(bob.clone(), MemberMedia { camera: true, screen: true, muted: true });
+        state.publications_event("bob", bob.clone(), MemberMedia { camera: true, screen: true, muted: true });
         let on = media(&state);
         assert!(on.camera && on.screen && on.muted);
         // Off again, with nothing published: no stale mark.
-        state.publications_event(bob.clone(), MemberMedia::default());
+        state.publications_event("bob", bob.clone(), MemberMedia::default());
         assert_eq!(media(&state), CallMedia::default());
         assert!(state.members.is_empty());
     }
@@ -2160,9 +2446,12 @@ mod tests {
 /// What a right-click on someone's card in a call adds to their user menu:
 /// their volume for you and mute for you (not on your own card), and focus.
 /// On their shared screen (`stream`) the volume and mute are for its sound
-/// alone: "Stream volume" and "Mute stream".
+/// alone: "Stream volume" and "Mute stream"; `identity` is the LiveKit identity of the participant
+/// whose share it is (one account on two devices is two).
+#[allow(clippy::too_many_arguments)]
 pub fn call_card_items(
     user: &morpheus_core::OwnedUserId,
+    identity: &str,
     own: bool,
     stream: bool,
     volume: f32,
@@ -2175,16 +2464,16 @@ pub fn call_card_items(
     // Stopping is the likeliest thing to want from a share being watched: first.
     if stream && watching && !own {
         items.push(
-            MenuItem::new("Stop watching", MenuAction::CallStopWatching(user.clone()))
+            MenuItem::new("Stop watching", MenuAction::CallStopWatching(identity.to_owned()))
                 .icon("eye-off"),
         );
     }
     if !own && stream {
-        items.push(MenuItem::slider("Stream volume", MenuSlider::StreamVolume(user.clone(), volume)));
+        items.push(MenuItem::slider("Stream volume", MenuSlider::StreamVolume(user.clone(), identity.to_owned(), volume)));
         items.push(
             MenuItem::new(
                 if muted { "Unmute stream" } else { "Mute stream" },
-                MenuAction::CallMuteStream(user.clone(), !muted),
+                MenuAction::CallMuteStream(user.clone(), identity.to_owned(), !muted),
             )
             .icon(if muted { "volume-2" } else { "volume-x" }),
         );
@@ -2519,12 +2808,12 @@ mod card_menu_order_tests {
     #[test]
     fn stop_watching_is_the_first_item_of_a_watched_screen_share() {
         let user: morpheus_core::OwnedUserId = "@bob:example.org".try_into().expect("id");
-        let items = call_card_items(&user, false, true, 1.0, false, false, true);
+        let items = call_card_items(&user, "bob:DEV", false, true, 1.0, false, false, true);
         let labels: Vec<&str> = items.iter().map(|i| i.label.as_str()).collect();
         assert_eq!(labels.first(), Some(&"Stop watching"), "{labels:?}");
         assert!(labels.contains(&"Stream volume") && labels.contains(&"Mute stream"), "{labels:?}");
         // Not watched: no such item.
-        let items = call_card_items(&user, false, true, 1.0, false, false, false);
+        let items = call_card_items(&user, "bob:DEV", false, true, 1.0, false, false, false);
         assert!(items.iter().all(|i| i.label != "Stop watching"));
     }
 }
