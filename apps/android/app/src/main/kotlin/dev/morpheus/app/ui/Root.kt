@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -222,10 +223,10 @@ private fun RootContent(model: AppModel) {
                                         }
                                         if (bridgesOpen) SwipeBack(Modifier.fillMaxSize()) { BridgesScreen(model) }
                                     }
-                                    else if (reorderOpen) SwipeBack(Modifier.fillMaxSize()) { ReorderScreen(model) }
-                                    else if (newOpen) SwipeBack(Modifier.fillMaxSize()) { NewScreen(model) }
-                                    else if (inboxOpen) SwipeBack(Modifier.fillMaxSize()) { InboxScreen(model) }
-                                    else if (securityOpen && shown != null) SwipeBack(Modifier.fillMaxSize()) { SecurityScreen(model, shown) }
+                                    else if (reorderOpen) SwipeBack(Modifier.fillMaxSize()) { PushedIn { ReorderScreen(model) } }
+                                    else if (newOpen) SwipeBack(Modifier.fillMaxSize()) { PushedIn { NewScreen(model) } }
+                                    else if (inboxOpen) SwipeBack(Modifier.fillMaxSize()) { PushedIn { InboxScreen(model) } }
+                                    else if (securityOpen && shown != null) SwipeBack(Modifier.fillMaxSize()) { PushedIn { SecurityScreen(model, shown) } }
                                 }
                             }
                             val shownRoom = lastRoom
@@ -306,3 +307,13 @@ private fun RootContent(model: AppModel) {
 /** Whether the key presses the focused row: the keys a clickable row takes as a click (Compose's clickable keys). */
 private val Key.pressesARow: Boolean
     get() = this == Key.Enter || this == Key.NumPadEnter || this == Key.DirectionCenter || this == Key.Spacebar
+
+/** A pushed page (reorder, new, inbox, security) comes in: it fades and slides a little from the side over 220 ms instead of being there at once (#1029). Only drawn, never laid out: nothing under it moves. */
+@androidx.compose.runtime.Composable
+private fun PushedIn(content: @androidx.compose.runtime.Composable () -> Unit) {
+    val at = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { at.animateTo(1f, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    androidx.compose.foundation.layout.Box(
+        androidx.compose.ui.Modifier.fillMaxSize().graphicsLayer { alpha = at.value; translationX = (1f - at.value) * 32.dp.toPx() },
+    ) { content() }
+}

@@ -173,6 +173,7 @@ fun PreviewCardView(model: RoomModel, url: String, eventId: String, show: Boolea
     val shown = card ?: return
     // The picture is drawn at once too when this run has drawn it before, not grown in under the finger (#852).
     val image = shown.image
+    val imageCached = remember(image?.key()) { image?.let { Images.memory(it.key(), 600, 400) } != null }
     val bitmap by produceState<ImageBitmap?>(image?.let { Images.memory(it.key(), 600, 400) }, image?.key()) {
         if (image != null && value == null) value = Images.load(image, 600, 400)
     }
@@ -199,7 +200,7 @@ fun PreviewCardView(model: RoomModel, url: String, eventId: String, show: Boolea
         shown.title?.let { Text(it, Modifier.testTag("preview-title"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge) }
         shown.description?.let { Text(it, Modifier.testTag("preview-description"), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
         bitmap?.let {
-            androidx.compose.foundation.Image(it, null, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("preview-image"), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+            androidx.compose.foundation.Image(it, null, Modifier.fillMaxWidth().padding(top = 4.dp).fadeInOnArrival(imageCached).testTag("preview-image"), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
         }
     }
     }
