@@ -1,0 +1,54 @@
+# Does the frosted-glass window blur on GitHub's Macs (#1054)? Builds the desktop app and runs
+# scripts/glass-check.sh: a stripe backdrop behind the glass window, screenshots as artifacts.
+name: Glass check
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["wip/1054"]
+
+jobs:
+  glass:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust
+        run: scripts/ci-rust.sh aarch64-apple-darwin
+      - name: Metal compiler
+        run: |
+          if ! xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+            xcodebuild -downloadComponent MetalToolchain || true
+          fi
+          if xcrun -sdk macosx metal --version >/dev/null 2>&1; then
+            echo "FEATURES=" >> "$GITHUB_ENV"
+          else
+            echo "FEATURES=--features runtime-shaders" >> "$GITHUB_ENV"
+          fi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: macos-aarch64-apple-darwin
+          save-if: false
+          cache-workspace-crates: true
+          cache-directories: .warm
+      - name: Cache file times
+        run: |
+          scripts/ci-cache.sh restore-vendor
+          scripts/ci-cache.sh restore-mtimes
+      - name: Build
+        run: cargo build --release -p morpheus-desktop --locked --target aarch64-apple-darwin $FEATURES
+      - name: Package
+        run: |
+          zip=$(scripts/package-macos.sh aarch64-apple-darwin arm64 | tail -1)
+          rm -rf smoke && mkdir smoke && ditto -x -k "$zip" smoke
+      - name: Glass blurs
+        run: scripts/glass-check.sh smoke/Morpheus.app glass-out "" plain cgs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glass-${{ matrix.os }}
+          path: glass-out

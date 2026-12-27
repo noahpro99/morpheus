@@ -19,6 +19,10 @@ pub fn run(seconds: u64) -> ! {
         .with_assets(crate::Assets)
         .run(move |cx: &mut App| {
             crate::load_fonts(cx);
+            // MORPHEUS_TITLEBAR_SHOT_GLASS=<percent opaque>: frosted glass on (#1054), for scripts/glass-check.sh.
+            if let Some(p) = std::env::var("MORPHEUS_TITLEBAR_SHOT_GLASS").ok().and_then(|v| v.parse::<u8>().ok()) {
+                crate::theme::set_glass(crate::view_model::glass::Glass { on: true, opacity: p });
+            }
             let options = crate::window_options(cx);
             if let Err(e) = cx.open_window(options, |_, cx| cx.new(|_| Shell::bare(None))) {
                 eprintln!("morpheus-desktop: titlebar shot: opening the window failed: {e}");
