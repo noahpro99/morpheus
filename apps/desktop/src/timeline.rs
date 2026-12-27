@@ -1167,6 +1167,7 @@ impl TimelineView {
             }
         }
         let scroll_hold = matches!(hold, Some(Hold::Scroll(_)));
+
         match hold {
             Some(Hold::Scroll(top)) => {
                 self.list.scroll_to(top);
