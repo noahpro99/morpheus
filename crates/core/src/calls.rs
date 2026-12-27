@@ -1945,6 +1945,32 @@ impl Session {
     }
 }
 
+impl Session {
+    /// The name a device of `user_id` goes by (what its owner called it), as the crypto store
+    /// knows it: to tell one account's devices in a call apart (#1068). `None` when it is
+    /// unknown or empty.
+    pub fn device_display_name(
+        &self,
+        user_id: OwnedUserId,
+        device_id: String,
+    ) -> CoreFuture<Option<String>> {
+        let client = self.client.clone();
+        self.core.run(async move {
+            let Ok(Some(device)) = client
+                .encryption()
+                .get_device(&user_id, device_id.as_str().into())
+                .await
+            else {
+                return Ok(None);
+            };
+            Ok(device
+                .display_name()
+                .map(ToOwned::to_owned)
+                .filter(|name| !name.trim().is_empty()))
+        })
+    }
+}
+
 /// Whether an event of this type is a ring.
 pub(crate) fn is_ring(event_type: &str) -> bool {
     RING_EVENTS.contains(&event_type)

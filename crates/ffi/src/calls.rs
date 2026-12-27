@@ -225,7 +225,8 @@ enum Command {
     Voice(VoiceFlags),
     Camera(bool),
     Screen(bool),
-    Watch(OwnedUserId, bool),
+    /// A card's key, a participant's LiveKit identity or a user ID ([`CallState::share_targets`]).
+    Watch(String, bool),
     PersonVolume(String, f32),
     HideVideo(String, bool),
     OutputVolume(f32),
@@ -263,10 +264,11 @@ impl CallHandle {
 
     /// Watch (or stop watching) someone's shared screen: nothing of it is
     /// received until asked for, and the sharer sends nothing while nobody asks.
-    pub fn watch(&self, user_id: String, on: bool) {
-        if let Ok(user) = OwnedUserId::try_from(user_id) {
-            let _ = self.commands.send(Command::Watch(user, on));
-        }
+    ///
+    /// `share` is the card's `key` (only that device's share, when one account shares from two), or
+    /// a user ID (every share of that person).
+    pub fn watch(&self, share: String, on: bool) {
+        let _ = self.commands.send(Command::Watch(share, on));
     }
 
     /// Play a person's voice at this volume (0 to 2; 0 mutes them for you alone), live.
@@ -373,6 +375,10 @@ struct People {
     by_identity: HashMap<String, OwnedUserId>,
     /// LiveKit identity -> the card key of its session (#764: only the device that sends audio rings).
     sessions: HashMap<String, String>,
+    /// What devices of one account in the call are called (their owner's names).
+    device_names: HashMap<(OwnedUserId, String), Option<String>>,
+    /// How each of an account's devices in the call is told apart, by LiveKit name and session key.
+    labels: Vec<(String, String)>,
     profiles: HashMap<OwnedUserId, (String, Option<morpheus_core::MediaRef>)>,
     asked: HashSet<OwnedUserId>,
 }
@@ -386,8 +392,6 @@ struct Said {
     heard: HashMap<String, bool>,
     /// Feeds whose sender is not known yet: key -> (identity, screen).
     unplaced: HashMap<String, (String, bool)>,
-    /// A person -> their LiveKit name, for watching their screen.
-    share_identity: HashMap<OwnedUserId, String>,
 }
 
 /// Match LiveKit names to people from the room's call memberships.
@@ -399,6 +403,35 @@ async fn refresh_people(session: &Session, room: &OwnedRoomId, people: &mut Peop
         for (member, n) in members.iter().zip(numbers) {
             for identity in &member.livekit_identities {
                 people.sessions.insert(identity.clone(), calls::session_key(&member.user_id, n));
+            }
+        }
+        // One account in the call on two devices: each card says which device it is.
+        let mut named: Vec<(OwnedUserId, String, Option<String>)> = Vec::new();
+        for member in &members {
+            let twice = members.iter().filter(|m| m.user_id == member.user_id).count() > 1;
+            let key = (member.user_id.clone(), member.device_id.clone());
+            let name = if !twice {
+                None
+            } else if let Some(known) = people.device_names.get(&key) {
+                known.clone()
+            } else {
+                let found = session
+                    .device_display_name(member.user_id.clone(), member.device_id.clone())
+                    .await
+                    .ok()
+                    .flatten();
+                people.device_names.insert(key, found.clone());
+                found
+            };
+            named.push((member.user_id.clone(), member.device_id.clone(), name));
+        }
+        let suffixes = calls::device_suffixes(&named);
+        people.labels.clear();
+        for ((member, n), suffix) in members.iter().zip(calls::session_numbers(&devices)).zip(suffixes) {
+            let Some(suffix) = suffix else { continue };
+            people.labels.push((calls::session_key(&member.user_id, n), suffix.clone()));
+            for identity in &member.livekit_identities {
+                people.labels.push((identity.clone(), suffix.clone()));
             }
         }
         for member in members {
@@ -452,7 +485,7 @@ impl Model {
     fn want_profiles(&mut self, wake: &mpsc::UnboundedSender<()>) {
         let mut wanted: Vec<OwnedUserId> = self.room().map(|r| r.call_participants.clone()).unwrap_or_default();
         wanted.extend(self.state.video.iter().map(|f| f.user.clone()));
-        wanted.extend(self.state.shares.iter().cloned());
+        wanted.extend(self.state.shares.iter().map(|s| s.user.clone()));
         wanted.extend(self.me());
         for user in wanted {
             if !self.people.asked.insert(user.clone()) {
@@ -485,6 +518,14 @@ impl Model {
             .get(user)
             .map(|(name, _)| name.clone())
             .unwrap_or_else(|| user.localpart().to_owned())
+    }
+
+    /// `name`, with which of the account's devices in the call it is, when it is in on more than one.
+    fn device_named(&self, name: String, key: &str) -> String {
+        match self.state.device_label(key) {
+            Some(device) => format!("{name} ({device})"),
+            None => name,
+        }
     }
 
     fn avatar_of(&self, user: &OwnedUserId) -> Option<Arc<MediaHandle>> {
@@ -529,7 +570,7 @@ impl Model {
                     CallCard {
                         key: key.clone(),
                         kind: CardKind::Person,
-                        name: self.name_of(&user),
+                        name: self.device_named(self.name_of(&user), &key),
                         avatar: self.avatar_of(&user),
                         speaking: calls::card_speaks(&self.state, &user, &key),
                         alert: marks.iter().any(|m| m.alert),
@@ -549,7 +590,7 @@ impl Model {
                             (false, true) => CardKind::Screen,
                             (false, false) => CardKind::Camera,
                         },
-                        name: self.name_of(&feed.user),
+                        name: self.device_named(self.name_of(&feed.user), calls::feed_identity(&feed).or(self.state.own_identity.as_deref()).unwrap_or_default()),
                         avatar: self.avatar_of(&feed.user),
                         speaking: calls::card_speaks(&self.state, &feed.user, &key),
                         alert: marks.iter().any(|m| m.alert),
@@ -630,6 +671,8 @@ impl Model {
         if learned.is_empty() {
             return;
         }
+        self.state.device_labels = self.people.labels.clone();
+        self.state.own_session = self.state.own_identity.as_ref().and_then(|own| self.people.sessions.get(own).cloned());
         for identity in learned {
             if let Some(user) = self.people.by_identity.get(identity) {
                 morpheus_call::note_voice_identity(identity, user.as_str());
@@ -758,6 +801,7 @@ async fn run_call(
     }
     model.phase = CallPhase::Connected;
     model.state.connected = true;
+    model.state.own_identity = Some(own_identity.clone());
     model.sync_published();
     model.tell();
 
@@ -950,10 +994,12 @@ async fn run_call(
                     }
                 }
             }
-            Next::Command(Some(Command::Watch(user, on))) => {
-                model.state.set_watching(user.clone(), on);
-                if let (Some(call), Some(identity)) = (&call, model.said.share_identity.get(&user)) {
-                    call.watch(identity, on);
+            Next::Command(Some(Command::Watch(share, on))) => {
+                for identity in model.state.share_targets(&share, on) {
+                    model.state.set_watching(&identity, on);
+                    if let Some(call) = &call {
+                        call.watch(&identity, on);
+                    }
                 }
             }
             Next::Command(Some(Command::PersonVolume(user, gain))) => {
@@ -1080,18 +1126,14 @@ where
         CallEvent::Screen { identity, on } => {
             known!(&identity);
             if let Some(user) = model.people.by_identity.get(&identity).cloned() {
-                if on {
-                    model.said.share_identity.insert(user.clone(), identity);
-                } else {
-                    model.said.share_identity.remove(&user);
-                }
-                model.state.share_event(user, on);
+                model.state.share_event(user, &identity, on);
             }
         }
         CallEvent::Publications { identity, camera, screen, muted } => {
             known!(&identity);
             if let Some(user) = model.people.by_identity.get(&identity).cloned() {
                 model.state.publications_event(
+                    &identity,
                     user,
                     morpheus_view_model::calls::MemberMedia { camera, screen, muted },
                 );
@@ -1203,7 +1245,7 @@ pub fn call_card_menu(user_id: String, kind: CardKind, own: bool, volume: f32, m
     use morpheus_view_model::menu::MenuAction;
     let Ok(user) = OwnedUserId::try_from(user_id) else { return Vec::new() };
     let stream = matches!(kind, CardKind::Screen | CardKind::UnwatchedScreen);
-    calls::call_card_items(&user, own, stream, volume, muted, hidden, watching)
+    calls::call_card_items(&user, "", own, stream, volume, muted, hidden, watching)
         .into_iter()
         .filter_map(|item| {
             let action = match (&item.action, &item.slider) {

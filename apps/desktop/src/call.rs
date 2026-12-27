@@ -57,10 +57,9 @@ pub struct Calls {
     pub focus: Option<String>,
     /// The strip of the other cards under the focused one is hidden (kept for the session).
     pub strip_hidden: bool,
-    /// The LiveKit identity of each user sharing their screen (to watch it by).
-    pub share_identity: HashMap<OwnedUserId, String>,
-    /// The latest small picture of each unwatched share: the image, its JPEG size and mean colour.
-    pub share_thumbs: HashMap<OwnedUserId, (std::sync::Arc<gpui::Image>, usize, (u8, u8, u8))>,
+    /// The latest small picture of each unwatched share, by the sharing participant's LiveKit
+    /// identity (one account on two devices shares twice): the image, its JPEG size and mean colour.
+    pub share_thumbs: HashMap<String, (std::sync::Arc<gpui::Image>, usize, (u8, u8, u8))>,
     /// People's names and pictures, as profiles say.
     pub people: HashMap<OwnedUserId, Person>,
     asked: HashSet<OwnedUserId>,
@@ -100,8 +99,11 @@ pub struct Calls {
     pub devices: crate::view_model::calls::DevicePrefs,
     /// How the screen is shared, as last chosen (kept in the data directory).
     pub screen_quality: morpheus_call::ScreenQuality,
-    /// Whose shared screen has sound now, and their name in the call.
-    pub screen_audio: HashMap<OwnedUserId, String>,
+    /// Whose shared screen has sound now: the sharing participants' LiveKit identities.
+    pub screen_audio: HashSet<String>,
+    /// The volume and mute given to one participant's shared screen (by LiveKit identity), over
+    /// what the person was given: one account on two devices is two streams.
+    pub stream_chosen: HashMap<String, (f32, bool)>,
     /// The volume given to each person's screen sound (1 as sent; up to
     /// [`morpheus_call::MAX_SCREEN_VOLUME`]), for as long as the app runs.
     pub screen_volumes: HashMap<OwnedUserId, f32>,
@@ -795,16 +797,26 @@ impl Shell {
 
     /// How loud `user`'s shared screen plays here (1 as sent), now and the
     /// next time they share with sound.
-    pub fn set_screen_volume(&mut self, user: &OwnedUserId, volume: f32, cx: &mut Context<Self>) {
+    pub fn set_screen_volume(
+        &mut self,
+        user: &OwnedUserId,
+        identity: &str,
+        volume: f32,
+        cx: &mut Context<Self>,
+    ) {
         let volume = volume.clamp(0.0, morpheus_call::MAX_SCREEN_VOLUME);
+        let muted = self.stream_state(user, identity).1;
+        self.calls.stream_chosen.insert(identity.to_owned(), (volume, muted));
+        // The person's own setting follows (kept; what their next share starts at).
         self.calls.screen_volumes.insert(user.clone(), volume);
-        self.apply_stream_volume(user);
+        self.apply_stream_volume(identity);
         self.save_person_volume(user);
         if let Some(menu) = &mut self.menu {
             for item in &mut menu.items {
-                if let Some(crate::view_model::menu::MenuSlider::StreamVolume(who, v)) =
+                if let Some(crate::view_model::menu::MenuSlider::StreamVolume(who, id, v)) =
                     &mut item.slider
                     && who == user
+                    && id == identity
                 {
                     *v = volume;
                 }
@@ -813,16 +825,14 @@ impl Shell {
         cx.notify();
     }
 
-    /// Start or stop watching `user`'s shared screen: nothing of it is
+    /// Start or stop watching the shared screen of the participant `identity` (a device: one account on two devices shares twice): nothing of it is
     /// received until asked for, and its sender sends nothing while nobody asks.
-    pub fn watch_share(&mut self, user: &OwnedUserId, on: bool, cx: &mut Context<Self>) {
+    pub fn watch_share(&mut self, identity: &str, on: bool, cx: &mut Context<Self>) {
         let Some(state) = self.calls.state.as_mut() else {
             return;
         };
-        state.set_watching(user.clone(), on);
-        if let (Some(call), Some(identity)) =
-            (&self.calls.media, self.calls.share_identity.get(user))
-        {
+        state.set_watching(identity, on);
+        if let Some(call) = &self.calls.media {
             call.watch(identity, on);
         }
         cx.notify();
@@ -830,13 +840,21 @@ impl Shell {
 
     /// Silences the sound of `user`'s shared screen for you alone, or brings
     /// it back at its volume. Their voice is not touched.
-    pub fn set_stream_muted(&mut self, user: &OwnedUserId, muted: bool, cx: &mut Context<Self>) {
+    pub fn set_stream_muted(
+        &mut self,
+        user: &OwnedUserId,
+        identity: &str,
+        muted: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let volume = self.stream_state(user, identity).0;
+        self.calls.stream_chosen.insert(identity.to_owned(), (volume, muted));
         if muted {
             self.calls.stream_muted.insert(user.clone());
         } else {
             self.calls.stream_muted.remove(user);
         }
-        self.apply_stream_volume(user);
+        self.apply_stream_volume(identity);
         self.save_person_volume(user);
         cx.notify();
     }
@@ -862,7 +880,9 @@ impl Shell {
                 self.calls.stream_muted.insert(user.clone());
             }
             self.apply_user_volume(&user);
-            self.apply_stream_volume(&user);
+            // Their streams to come play at it (those playing already keep their own).
+            let eff = if v.stream_muted { 0.0 } else { v.stream };
+            morpheus_call::set_user_track_volume(user.as_str(), morpheus_call::TrackSource::ScreenShare, eff);
         }
     }
 
@@ -887,19 +907,28 @@ impl Shell {
         }
     }
 
-    pub(crate) fn apply_stream_volume(&self, user: &OwnedUserId) {
-        let volume = if self.calls.stream_muted.contains(user) {
-            0.0
-        } else {
-            self.calls.screen_volumes.get(user).copied().unwrap_or(1.0)
+    /// How loud, and whether muted, the shared screen of `identity` (a device of `user`) is for
+    /// you: what was chosen for that stream, else what the person was given.
+    pub(crate) fn stream_state(&self, user: &OwnedUserId, identity: &str) -> (f32, bool) {
+        self.calls.stream_chosen.get(identity).copied().unwrap_or_else(|| {
+            (
+                self.calls.screen_volumes.get(user).copied().unwrap_or(1.0),
+                self.calls.stream_muted.contains(user),
+            )
+        })
+    }
+
+    /// Plays the sound of `identity`'s shared screen at what is chosen for it, now and
+    /// whenever it comes again: this stream only, not the account's other device's.
+    pub(crate) fn apply_stream_volume(&self, identity: &str) {
+        let user = morpheus_call::voice_owner(identity).and_then(|u| OwnedUserId::try_from(u).ok());
+        let (volume, muted) = match &user {
+            Some(user) => self.stream_state(user, identity),
+            None => self.calls.stream_chosen.get(identity).copied().unwrap_or((1.0, false)),
         };
-        morpheus_call::set_user_track_volume(
-            user.as_str(),
-            morpheus_call::TrackSource::ScreenShare,
-            volume,
-        );
-        if let (Some(call), Some(identity)) = (&self.calls.media, self.calls.screen_audio.get(user))
-        {
+        let volume = if muted { 0.0 } else { volume };
+        morpheus_call::set_identity_track_volume(identity, morpheus_call::TrackSource::ScreenShare, volume);
+        if let Some(call) = &self.calls.media {
             call.set_screen_volume(identity, volume);
         }
     }
@@ -1128,10 +1157,11 @@ async fn refresh_people(
     session: &Session,
     room_id: &OwnedRoomId,
     people: &mut HashMap<String, OwnedUserId>,
-    sessions: &mut HashMap<String, String>,
+    said: &mut ByIdentity,
 ) -> Vec<String> {
     let mut learned = Vec::new();
     if let Ok(members) = session.call_members(room_id.clone()).await {
+        let sessions = &mut said.sessions;
         // Which session of its account each device is, as the cards key them (#764).
         let devices: Vec<_> = members
             .iter()
@@ -1146,6 +1176,35 @@ async fn refresh_people(
                 );
             }
         }
+        // One account in the call on two devices: each card says which device it is.
+        let mut named: Vec<(OwnedUserId, String, Option<String>)> = Vec::new();
+        for member in &members {
+            let twice = members.iter().filter(|m| m.user_id == member.user_id).count() > 1;
+            let key = (member.user_id.clone(), member.device_id.clone());
+            let name = if !twice {
+                None
+            } else if let Some(known) = said.device_names.get(&key) {
+                known.clone()
+            } else {
+                let found = session
+                    .device_display_name(member.user_id.clone(), member.device_id.clone())
+                    .await
+                    .ok()
+                    .flatten();
+                said.device_names.insert(key, found.clone());
+                found
+            };
+            named.push((member.user_id.clone(), member.device_id.clone(), name));
+        }
+        let suffixes = crate::view_model::calls::device_suffixes(&named);
+        said.labels.clear();
+        for ((member, n), suffix) in members.iter().zip(numbers_again(&members)).zip(suffixes) {
+            let Some(suffix) = suffix else { continue };
+            said.labels.push((crate::view_model::calls::session_key(&member.user_id, n), suffix.clone()));
+            for identity in &member.livekit_identities {
+                said.labels.push((identity.clone(), suffix.clone()));
+            }
+        }
         for member in members {
             for identity in member.livekit_identities {
                 if people.get(&identity) != Some(&member.user_id) {
@@ -1158,6 +1217,15 @@ async fn refresh_people(
     learned
 }
 
+/// The session number of each of `members` ([`crate::view_model::calls::session_numbers`]).
+fn numbers_again(members: &[morpheus_core::CallMember]) -> Vec<usize> {
+    let devices: Vec<_> = members
+        .iter()
+        .map(|m| (m.user_id.clone(), m.device_id.clone()))
+        .collect();
+    crate::view_model::calls::session_numbers(&devices)
+}
+
 /// What the call said under each LiveKit name, kept as it said it. A name
 /// is not always known when its voice or picture arrives: when the token
 /// service's names cannot be worked out from user and device (matrix.org),
@@ -1167,6 +1235,12 @@ async fn refresh_people(
 struct ByIdentity {
     /// Each LiveKit name's session, as the cards key it.
     sessions: HashMap<String, String>,
+    /// This device's LiveKit name.
+    own_identity: String,
+    /// What devices of one account in the call are called (the user's device names).
+    device_names: HashMap<(OwnedUserId, String), Option<String>>,
+    /// How each of an account's devices in the call is told apart, by LiveKit name and session key.
+    labels: Vec<(String, String)>,
     /// Who is speaking, the last the call said.
     speaking: Vec<String>,
     /// Whose test tone is heard (true) or quiet.
@@ -1196,13 +1270,18 @@ fn show_learned(
             }
         }
     }
+    let learned_now: Vec<String> = learned.to_vec();
     this.update(cx, |this, _| {
         for user in &owners {
             this.apply_user_volume(user);
-            this.apply_stream_volume(user);
+        }
+        for identity in &learned_now {
+            this.apply_stream_volume(identity);
         }
     })
     .ok();
+    let labels = said.labels.clone();
+    let own_session = said.sessions.get(&said.own_identity).cloned();
     let speaking: Vec<OwnedUserId> = said
         .speaking
         .iter()
@@ -1243,6 +1322,8 @@ fn show_learned(
         if let Some(state) = this.calls.state.as_mut() {
             state.speaking = speaking;
             state.speaking_sessions = speaking_sessions;
+            state.device_labels = labels;
+            state.own_session = own_session;
             for (user, heard) in heard {
                 state.heard_event(user, heard);
             }
@@ -1365,7 +1446,7 @@ async fn run_call(
     // so the others learn it from us.
     let own_identity = call.identity();
     let mut people: HashMap<String, OwnedUserId> = HashMap::new();
-    let mut said = ByIdentity::default();
+    let mut said = ByIdentity { own_identity: own_identity.clone(), ..Default::default() };
     if let Some(me) = session.user_id() {
         people.insert(own_identity.clone(), me);
     }
@@ -1376,6 +1457,7 @@ async fn run_call(
         this.sync_mic();
         if let Some(state) = this.calls.state.as_mut() {
             state.connected = true;
+            state.own_identity = Some(own_identity.clone());
         }
         this.chime(Sound::Join);
         this.sync_published(cx);
@@ -1409,7 +1491,7 @@ async fn run_call(
         _ => share_key().await,
     }
 
-    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
+    let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
     show_learned(&this, cx, &people, &mut said, &learned);
 
     // The devices in the call our key went to. Element Call takes keys only
@@ -1624,13 +1706,13 @@ async fn run_call(
                 }
                 this.update(cx, |this, _| this.chime(Sound::Join)).ok();
                 cx.background_executor().spawn(share_key()).detach();
-                let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
+                let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
                 show_learned(&this, cx, &people, &mut said, &learned);
             }
             CallEvent::Speaking(identities) => {
                 said.speaking = identities.clone();
                 if identities.iter().any(|id| !people.contains_key(id)) {
-                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let speaking: Vec<OwnedUserId> = identities
@@ -1659,7 +1741,7 @@ async fn run_call(
                 let heard = matches!(event, CallEvent::Heard(_));
                 said.heard.insert(identity.clone(), heard);
                 if !people.contains_key(identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 if let Some(user) = people.get(identity).cloned() {
@@ -1679,7 +1761,7 @@ async fn run_call(
                 on,
             } => {
                 if !people.contains_key(&identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let user = people.get(&identity).cloned();
@@ -1716,6 +1798,27 @@ async fn run_call(
                 // They are dropped from the call's list unless they are back within
                 // a short grace (#281): whatever their client did or did not send.
                 if let Some(user) = people.get(&identity).cloned() {
+                    // One device of an account leaving does not take the account's other
+                    // device out of the call, nor its share (#1068).
+                    let others_stay = this
+                        .read_with(cx, |this, _| {
+                            this.calls.media.as_ref().is_some_and(|call| {
+                                call.participants().iter().any(|other| {
+                                    *other != identity && people.get(other) == Some(&user)
+                                })
+                            })
+                        })
+                        .unwrap_or(false);
+                    if others_stay {
+                        this.update(cx, |this, cx| {
+                            if let Some(state) = this.calls.state.as_mut() {
+                                state.device_left(&identity);
+                            }
+                            cx.notify();
+                        })
+                        .ok();
+                        continue;
+                    }
                     let ticket = this
                         .update(cx, |this, _| {
                             this.calls
@@ -1750,7 +1853,7 @@ async fn run_call(
 
             CallEvent::Screen { identity, on } => {
                 if !people.contains_key(&identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let Some(user) = people.get(&identity).cloned() else {
@@ -1763,23 +1866,21 @@ async fn run_call(
                             .calls
                             .state
                             .as_ref()
-                            .is_some_and(|c| !c.shares.contains(&user))
+                            .is_some_and(|c| !c.shares.iter().any(|s| s.identity == identity))
                     {
                         this.chime(Sound::ScreenOn);
                     }
-                    if on {
-                        this.calls.share_identity.insert(user.clone(), identity);
-                    } else {
-                        this.calls.share_identity.remove(&user);
-                        this.calls.share_thumbs.remove(&user);
+                    if !on {
+                        this.calls.share_thumbs.remove(&identity);
                     }
+                    // By participant: the same account on its other device may share too.
                     if let Some(state) = this.calls.state.as_mut() {
-                        state.share_event(user.clone(), on);
+                        state.share_event(user.clone(), &identity, on);
                     }
                     // The test runs watch every share as it appears (they check the
                     // pictures); MORPHEUS_WATCH_ASK=1 gives the Watch buttons.
                     if on && auto_watch() {
-                        this.watch_share(&user, true, cx);
+                        this.watch_share(&identity, true, cx);
                     }
                     cx.notify();
                 })
@@ -1792,7 +1893,7 @@ async fn run_call(
                 muted,
             } => {
                 if !people.contains_key(&identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let Some(user) = people.get(&identity).cloned() else {
@@ -1801,6 +1902,7 @@ async fn run_call(
                 this.update(cx, |this, cx| {
                     if let Some(state) = this.calls.state.as_mut() {
                         state.publications_event(
+                            &identity,
                             user,
                             crate::view_model::calls::MemberMedia {
                                 camera,
@@ -1816,13 +1918,12 @@ async fn run_call(
             CallEvent::Thumbnail { identity } => {
                 if let Some(thumb) = morpheus_call::share_thumbnail(&identity) {
                     this.update(cx, |this, cx| {
-                        let user = this
+                        let shared = this
                             .calls
-                            .share_identity
-                            .iter()
-                            .find(|(_, id)| **id == identity)
-                            .map(|(user, _)| user.clone());
-                        if let Some(user) = user {
+                            .state
+                            .as_ref()
+                            .is_some_and(|c| c.shares.iter().any(|s| s.identity == identity));
+                        if shared {
                             let bytes = thumb.jpeg.len();
                             let image = std::sync::Arc::new(gpui::Image::from_bytes(
                                 gpui::ImageFormat::Jpeg,
@@ -1830,7 +1931,7 @@ async fn run_call(
                             ));
                             this.calls
                                 .share_thumbs
-                                .insert(user, (image, bytes, thumb.mean));
+                                .insert(identity, (image, bytes, thumb.mean));
                             cx.notify();
                         }
                     })
@@ -1848,19 +1949,20 @@ async fn run_call(
             }
             CallEvent::ScreenAudio { identity, on } => {
                 if !people.contains_key(&identity) {
-                    let learned = refresh_people(&session, &room_id, &mut people, &mut said.sessions).await;
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
                     show_learned(&this, cx, &people, &mut said, &learned);
                 }
                 let Some(user) = people.get(&identity).cloned() else {
                     continue;
                 };
                 this.update(cx, |this, cx| {
+                    let _ = &user;
                     if on {
                         // At the volume you gave their screen before.
-                        this.calls.screen_audio.insert(user.clone(), identity);
-                        this.apply_stream_volume(&user);
+                        this.calls.screen_audio.insert(identity.clone());
+                        this.apply_stream_volume(&identity);
                     } else {
-                        this.calls.screen_audio.remove(&user);
+                        this.calls.screen_audio.remove(&identity);
                     }
                     cx.notify();
                 })

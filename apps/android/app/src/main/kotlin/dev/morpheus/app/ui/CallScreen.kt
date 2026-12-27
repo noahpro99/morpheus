@@ -431,7 +431,7 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
             CardKind.SCREEN -> VideoPicture(calls, card)
             CardKind.UNWATCHED_SCREEN -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(t("%{name}'s screen", "name" to card.name), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-                Button({ calls.watch(card.userId, true) }, Modifier.testTag("watch-${card.name}")) { Text(t("Watch")) }
+                Button({ calls.watch(card.key, true) }, Modifier.testTag("watch-${card.name}")) { Text(t("Watch")) }
             }
         }
         // My own share says how many watch it (#547): nothing is sent while it is nobody.
@@ -449,7 +449,7 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
             }
         }
         if (card.kind == CardKind.SCREEN) {
-            IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Stop watching"), "stop-watching-${card.name}", { calls.watch(card.userId, false) }, Modifier.align(Alignment.TopEnd), tint = onColour(cardColour))
+            IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Stop watching"), "stop-watching-${card.name}", { calls.watch(card.key, false) }, Modifier.align(Alignment.TopEnd), tint = onColour(cardColour))
             // The screen's own menu: its sound's volume and mute for me (#436).
             IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Stream volume"), "stream-menu-${card.name}", { openMenu() }, Modifier.align(Alignment.TopStart), tint = onColour(cardColour))
         }
@@ -1088,7 +1088,7 @@ private fun CardMenuSheet(
                     }
                     "stop-watching" -> TextButton(
                         {
-                            calls.watch(card.userId, false)
+                            calls.watch(card.key, false)
                             onClose()
                         },
                         Modifier.fillMaxWidth().testTag("card-stop-watching"),

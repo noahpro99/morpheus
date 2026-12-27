@@ -42,7 +42,7 @@ pub use noise::{
 mod volume;
 pub use volume::{
     MAX_VOLUME, TrackSource, input_volume, note_voice_identity, output_volume, set_input_volume,
-    set_output_volume, set_user_track_volume, set_user_volume, track_gain, user_track_gain,
+    identity_track_volume, set_identity_track_volume, set_output_volume, set_user_track_volume, set_user_volume, track_gain, user_track_gain,
     user_track_volume, user_volume, voice_belongs_to, voice_gain, voice_owner,
 };
 

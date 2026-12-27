@@ -116,10 +116,10 @@ pub enum MenuAction {
     // On a person's card in a call (`calls::call_card_items`).
     /// Silences (true) or restores their voice for you alone.
     CallMute(OwnedUserId, bool),
-    /// Silences (true) or restores the sound of their shared screen for you.
-    CallMuteStream(OwnedUserId, bool),
-    /// Stops watching their shared screen (it returns to a card to Watch).
-    CallStopWatching(OwnedUserId),
+    /// Silences (true) or restores the sound of one shared screen (the participant's LiveKit identity: one account on two devices has two) for you.
+    CallMuteStream(OwnedUserId, String, bool),
+    /// Stops watching one shared screen (the participant's LiveKit identity; it returns to a card to Watch).
+    CallStopWatching(String),
     /// Focuses the card with this key, or (when focused already) puts it back.
     CallFocus(String),
     /// Hides (or shows again) this person's camera on their card.
@@ -146,13 +146,13 @@ pub enum MenuSlider {
     /// How loud one person's voice plays for you.
     UserVolume(OwnedUserId, f32),
     /// How loud the sound of one person's shared screen plays for you.
-    StreamVolume(OwnedUserId, f32),
+    StreamVolume(OwnedUserId, String, f32),
 }
 
 impl MenuSlider {
     pub fn value(&self) -> f32 {
         match self {
-            Self::InputVolume(v) | Self::OutputVolume(v) | Self::UserVolume(_, v) | Self::StreamVolume(_, v) => *v,
+            Self::InputVolume(v) | Self::OutputVolume(v) | Self::UserVolume(_, v) | Self::StreamVolume(_, _, v) => *v,
         }
     }
 }

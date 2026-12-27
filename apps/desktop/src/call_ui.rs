@@ -26,7 +26,7 @@ use crate::{
         calls::{
             CARD_RATIO, CallState, Card, Mark, VideoFeed, call_list, card_speaks, marks_for_viewer, session_key, card_avatar_size,
             card_picture_bucket, card_width, default_stage_height, focus_layout, focused_card,
-            grid_card_size, grid_layout, is_unwatched, marks, media_of, tiles, toggled_focus,
+            feed_identity, grid_card_size, grid_layout, is_unwatched, marks, media_of, tiles, toggled_focus,
         },
         nicknames::shown_name,
     },
@@ -39,6 +39,15 @@ pub(crate) fn shown(shell: &Shell, user: &OwnedUserId) -> String {
         user.as_str(),
         &shell.calls.name_of(user),
     ))
+}
+
+/// `name`, with which of the account's devices in the call a card is when it is in the call on
+/// more than one ("Noah (Laptop)"): `key` is the card's session key or the device's LiveKit identity.
+pub(crate) fn device_named(shell: &Shell, name: String, key: &str) -> String {
+    match shell.calls.state.as_ref().and_then(|c| c.device_label(key)) {
+        Some(device) => format!("{name} ({device})"),
+        None => name,
+    }
 }
 
 fn picture_of(shell: &Shell, user: &OwnedUserId, size: u32) -> Option<Arc<gpui::Image>> {
@@ -69,6 +78,28 @@ fn media(shell: &Shell, room: &OwnedRoomId, user: &OwnedUserId) -> morpheus_core
         shell.calls.voice,
         &shell.rooms,
     )
+}
+
+/// What the card with `key` of `user` has on. Your account's other device in the call is not this
+/// device: its card shows what it publishes, not your own mute (#1068).
+fn card_media(shell: &Shell, room: &OwnedRoomId, user: &OwnedUserId, key: &str) -> morpheus_core::CallMedia {
+    let me = shell.session.as_ref().and_then(|s| s.user_id());
+    if me.as_ref() == Some(user)
+        && let Some(call) = shell
+            .calls
+            .state
+            .as_ref()
+            .filter(|c| &c.room_id == room && c.connected && !c.is_own_card(true, key))
+    {
+        let live = call.member_media(user);
+        return morpheus_core::CallMedia {
+            muted: live.muted,
+            deafened: false,
+            camera: live.camera,
+            screen: live.screen,
+        };
+    }
+    media(shell, room, user)
 }
 
 /// A mark's icon colour: red for deafened and for the other voice states (muted by someone
@@ -1157,9 +1188,10 @@ fn person_card(
 ) -> AnyElement {
     // The card's own key (one per session of an account), which focusing it goes by.
     let key = key.to_owned();
-    let name = shown(shell, user);
+    // One account in the call on two devices: the card says which device it is.
+    let name = device_named(shell, shown(shell, user), &key);
     let group = format!("card-{key}");
-    let flags = media(shell, room, user);
+    let flags = card_media(shell, room, user, &key);
     let click_key = key.clone();
     let size = card_avatar_size(match fit {
         Fit::Grid(w) => w,
@@ -1250,10 +1282,17 @@ fn video_card(
     fit: Fit,
 ) -> AnyElement {
     let key = feed.key.clone();
-    let name = shown(shell, &feed.user);
-    let label = name;
+    // The participant (device) whose feed this is; this device's own feeds are under its own name.
+    let identity: Option<String> = feed_identity(feed)
+        .map(str::to_owned)
+        .or_else(|| shell.calls.state.as_ref().and_then(|c| c.own_identity.clone()));
+    let label = device_named(
+        shell,
+        shown(shell, &feed.user),
+        identity.as_deref().unwrap_or_default(),
+    );
     let group = format!("card-{key}");
-    let flags = media(shell, room, &feed.user);
+    let flags = card_media(shell, room, &feed.user, &key);
     let click_key = key.clone();
     let own = key == morpheus_call::LOCAL_CAMERA || key == morpheus_call::LOCAL_SCREEN;
     // Someone's share not received yet: a card with a Watch button, no picture.
@@ -1362,8 +1401,8 @@ fn video_card(
         }
         // Someone's share not watched yet: a click anywhere on the card watches it.
         _ if unwatched => {
-            let user = feed.user.clone();
-            tile.on_click(cx.listener(move |this, _, _, cx| this.watch_share(&user, true, cx)))
+            let identity = identity.clone().unwrap_or_default();
+            tile.on_click(cx.listener(move |this, _, _, cx| this.watch_share(&identity, true, cx)))
         }
         _ => tile.on_click(cx.listener(move |this, _, _, cx| this.toggle_focus(&click_key, cx))),
     };
@@ -1379,7 +1418,7 @@ fn video_card(
     if unwatched {
         // One recent small picture of the share, dimmed, instead of black (the
         // video itself is not sent until it is watched).
-        if let Some((image, bytes, mean)) = shell.calls.share_thumbs.get(&feed.user) {
+        if let Some((image, bytes, mean)) = identity.as_ref().and_then(|i| shell.calls.share_thumbs.get(i)) {
             tile = tile.child(
                 crate::motion::fade_in(
                     card_cover().child(
@@ -1396,7 +1435,7 @@ fn video_card(
                     .attr("data-mean", format!("{},{},{}", mean.0, mean.1, mean.2)),
             );
         }
-        tile = tile.child(watch_overlay(shell, cx, &feed.user));
+        tile = tile.child(watch_overlay(shell, cx, identity.as_deref().unwrap_or_default()));
     }
     if own && feed.screen && in_background() {
         tile = tile.child(
@@ -1446,7 +1485,7 @@ fn video_card(
         );
     }
     tile = tile.child(name_label(
-        &feed.user.to_string(),
+        &key,
         label,
         feed.screen,
         if feed.screen { None } else { mic_mark(flags, shell.calls.muted_for_me.contains(&feed.user)) },
@@ -1454,10 +1493,11 @@ fn video_card(
     ));
     // Someone else's screen with sound: how it sounds here, and its volume.
     let heard = (feed.screen && !own)
-        .then(|| shell.calls.screen_audio.get(&feed.user))
+        .then(|| identity.as_ref().filter(|i| shell.calls.screen_audio.contains(*i)))
         .flatten()
         .map(|identity| morpheus_call::screen_audio(identity));
-    let stream_muted = heard.is_some() && shell.calls.stream_muted.contains(&feed.user);
+    let stream_muted = heard.is_some()
+        && identity.as_ref().is_some_and(|i| shell.stream_state(&feed.user, i).1);
     if stream_muted {
         // A small muted speaker while the stream is muted for you.
         tile = tile.child(
@@ -1492,7 +1532,7 @@ fn video_card(
         );
     }
     if !feed.screen
-        && let Some(marks) = card_marks(&format!("{}", feed.user), flags, false)
+        && let Some(marks) = card_marks(&key, flags, false)
     {
         tile = tile.child(marks);
     }
@@ -1523,10 +1563,13 @@ fn video_card(
             if heard.is_some() {
                 format!(
                     "{:.3}",
-                    morpheus_call::user_track_gain(
-                        feed.user.as_str(),
-                        morpheus_call::TrackSource::ScreenShare
-                    )
+                    match &identity {
+                        Some(identity) => morpheus_call::track_gain(identity, morpheus_call::TrackSource::ScreenShare),
+                        None => morpheus_call::user_track_gain(
+                            feed.user.as_str(),
+                            morpheus_call::TrackSource::ScreenShare
+                        ),
+                    }
                 )
             } else {
                 String::new()
@@ -1595,16 +1638,18 @@ fn video_card(
         )
         .attr("data-feed", key)
         .attr("data-user", feed.user.to_string())
+        .attr("data-identity", identity.clone().unwrap_or_default())
         .into_any_element()
 }
 
 /// A share not received: its Watch button, or (asked for) that it is starting.
-fn watch_overlay(shell: &Shell, cx: &mut Context<Shell>, user: &OwnedUserId) -> AnyElement {
+fn watch_overlay(shell: &Shell, cx: &mut Context<Shell>, identity: &str) -> AnyElement {
+    let user = identity;
     let asked = shell
         .calls
         .state
         .as_ref()
-        .is_some_and(|c| c.watching.contains(user));
+        .is_some_and(|c| c.is_watching(identity));
     let inner = if asked {
         crate::motion::fade_in(
             div()
@@ -1616,7 +1661,7 @@ fn watch_overlay(shell: &Shell, cx: &mut Context<Shell>, user: &OwnedUserId) -> 
             .text(t("Starting the stream..."))
             .into_any_element()
     } else {
-        let user = user.clone();
+        let user = user.to_owned();
         let in_key = gpui::SharedString::from(format!("watch-button-in-{user}"));
         crate::motion::fade_in(
             div()
@@ -2018,12 +2063,10 @@ fn stage_body(
     }
     let count = all.len();
     // Alone in the call: one more card, to invite someone with.
-    let alone = me.as_ref().is_some_and(|me| {
-        all.iter().all(|card| match card {
-            Card::Video(feed) => &feed.user == me,
-            Card::Person { user, .. } => user == me,
-        })
-    });
+    // (Your account's other device in the call is somebody to be with, #1068.)
+    let alone = me
+        .as_ref()
+        .is_some_and(|me| crate::view_model::calls::alone_in_call(&all, me));
     let direct = shell.rooms.iter().any(|r| r.id == call.room_id && r.is_dm);
     let invite = alone.then_some((&call.room_id, direct));
     // The stage's inner size as last painted: cards are as big as lets all fit.
@@ -3312,12 +3355,24 @@ impl Shell {
         at: gpui::Point<gpui::Pixels>,
         cx: &mut Context<Self>,
     ) {
-        let own = self.session.as_ref().and_then(|s| s.user_id()).as_ref() == Some(&user);
+        let is_me = self.session.as_ref().and_then(|s| s.user_id()).as_ref() == Some(&user);
+        // The participant (device) the card is: your account's other device is not you here.
+        let identity = if let Some(id) = key.strip_prefix("unwatched:") {
+            id.to_owned()
+        } else if key.starts_with("local/") {
+            self.calls.state.as_ref().and_then(|c| c.own_identity.clone()).unwrap_or_default()
+        } else {
+            key.rsplit_once('/').map_or_else(String::new, |(id, _)| id.to_owned())
+        };
+        let own = is_me
+            && self
+                .calls
+                .state
+                .as_ref()
+                .is_none_or(|c| c.is_own_card(true, &key))
+            && (key.starts_with("local/") || !key.contains('/'));
         let (volume, muted) = if screen {
-            (
-                self.calls.screen_volumes.get(&user).copied().unwrap_or(1.0),
-                self.calls.stream_muted.contains(&user),
-            )
+            self.stream_state(&user, &identity)
         } else {
             (
                 self.calls.user_volumes.get(&user).copied().unwrap_or(1.0),
@@ -3328,10 +3383,10 @@ impl Shell {
             .calls
             .state
             .as_ref()
-            .is_some_and(|c| c.watching.contains(&user));
+            .is_some_and(|c| c.is_watching(&identity));
         let hidden = self.calls.hidden_video.contains(&user);
         let extra = crate::view_model::calls::call_card_items(
-            &user, own, screen, volume, muted, hidden, watching,
+            &user, &identity, own, screen, volume, muted, hidden, watching,
         );
         let name = shown(self, &user);
         self.open_user_menu_extra(room, user, name, extra, at, cx);

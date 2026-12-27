@@ -47,14 +47,19 @@ pub(crate) fn forget_heard(identity: &str) {
 
 /// The volume `identity`'s screen sound is played at (1 unless changed).
 pub fn screen_volume(identity: &str) -> f32 {
-    if let Some(user) = crate::voice_owner(identity) {
-        return crate::user_track_gain(&user, crate::TrackSource::ScreenShare);
-    }
-    VOLUMES
+    // What was chosen for this participant's share (one account on two devices has two); else
+    // what was chosen for the person.
+    if let Some(chosen) = VOLUMES
         .lock()
         .ok()
         .and_then(|all| all.as_ref()?.get(identity).copied())
-        .unwrap_or(1.0)
+    {
+        return chosen;
+    }
+    match crate::voice_owner(identity) {
+        Some(user) => crate::user_track_gain(&user, crate::TrackSource::ScreenShare),
+        None => 1.0,
+    }
 }
 
 /// Most a screen's sound can be turned up: twice as loud as sent.
