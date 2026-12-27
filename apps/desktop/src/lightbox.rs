@@ -371,7 +371,7 @@ impl Lightbox {
             )
             .e2e("div", "context-item");
 
-        let panel = div()
+        let panel = crate::motion::rise_in(div()
             .id("lightbox-menu")
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
@@ -388,13 +388,13 @@ impl Lightbox {
             .shadow_lg()
             .text_size(px(0.9 * theme::REM))
             .child(copy_item)
-            .child(download_item)
+            .child(download_item), "lightbox-menu-in")
             .e2e("div", "context-menu");
         Some(
             gpui::anchored()
                 .position(at)
                 .snap_to_window_with_margin(px(8.0))
-                .child(crate::motion::rise_in(div().child(panel), "lightbox-menu-in"))
+                .child(panel)
                 .into_any_element(),
         )
     }
