@@ -219,6 +219,12 @@ pub struct TimelineView {
     /// Rows kept as they were drawn because an update (an edit, a first reaction) would have changed their height under the
     /// reader: let in when they are off screen or at the newest end (#904).
     held: HashSet<String>,
+    /// Rows kept with the date/NEW divider space they were drawn with (#1038): whether a divider sits right above.
+    held_divider: HashMap<String, bool>,
+    /// The height of the placeholder above the oldest message that stays as blank space once the start of the room has
+    /// loaded in its place, while it is in view: what replaces it above (the beginning of the room, a few lines) is
+    /// shorter, so the rows on screen would drop by the difference (#1038). Let go of when it is scrolled out of view.
+    top_gap: Option<f32>,
     /// Whether the view sat at the newest end when last drawn (read outside the list's layout, where its state is borrowed).
     following: bool,
 }
@@ -351,6 +357,8 @@ impl TimelineView {
             reserve: Default::default(),
             preview_urls: HashMap::new(),
             held: HashSet::new(),
+            held_divider: HashMap::new(),
+            top_gap: None,
             following: true,
         };
         // "5 min ago" and "Today" keep up with the clock: draw again now and then.
@@ -820,6 +828,15 @@ impl TimelineView {
                 .collect();
             &visible
         };
+        // The placeholder above the oldest message is in view and the start of the room arrives in its place.
+        let (gap_now, gap) = {
+            let top = self.list.logical_scroll_top();
+            let height = self.list.item_height(0);
+            let in_view = matches!(self.rows.first(), Some(Row::Skeleton { older: true }))
+                && (top.offset_in_item < px(0.0)
+                    || (top.item_ix == 0 && height.is_some_and(|h| top.offset_in_item < h)));
+            (in_view, height.filter(|_| in_view).map(f32::from))
+        };
         let mut rows = group_rows(entries, self.new_marker.as_deref(), &known);
         self.seen = read_receipts(entries);
         // An update that could change the height of a row on screen (an edit, a first reaction, another line of them)
@@ -848,12 +865,59 @@ impl TimelineView {
             held_now.insert(new.message.unique_id.clone());
             *new = old.clone();
         }
+        // What a row's height depends on besides itself, in rows around it: its header (name, avatar, time) and the
+        // space a date or NEW divider right above it takes over (#1038). Older messages arriving above the oldest
+        // one drawn make it the continuation of a group (the header goes) and take the date divider from above it
+        // (its top space comes), which would pull every row under it. A row on screen keeps what it was drawn with
+        // until it is off screen.
+        let placed = |rows: &[Row], ix: usize| {
+            ix > 0 && matches!(rows.get(ix - 1), Some(Row::Date(..) | Row::New))
+        };
+        let drawn: HashMap<&str, (bool, bool)> = self
+            .rows
+            .iter()
+            .enumerate()
+            .filter_map(|(ix, row)| match row {
+                Row::Message { row, show_header } => Some((
+                    row.message.unique_id.as_str(),
+                    (*show_header, self.held_divider.get(&row.message.unique_id).copied().unwrap_or_else(|| placed(&self.rows, ix))),
+                )),
+                _ => None,
+            })
+            .collect();
+        let mut held_divider = HashMap::new();
+        for ix in 0..rows.len() {
+            let now_divider = placed(&rows, ix);
+            let Row::Message { row: message, show_header } = &mut rows[ix] else {
+                continue;
+            };
+            let id = message.message.unique_id.clone();
+            let Some(&(was_header, was_divider)) = drawn.get(id.as_str()) else {
+                continue;
+            };
+            if (was_header == *show_header && was_divider == now_divider)
+                || (following && Some(ix) == last_message)
+                || !self.on_screen(&id)
+            {
+                continue;
+            }
+            *show_header = was_header;
+            if was_divider != now_divider {
+                held_divider.insert(id.clone(), was_divider);
+            }
+            held_now.insert(id);
+        }
+        self.held_divider = held_divider;
         self.held = held_now;
         if self.entries.is_empty() {
             if self.load_error.is_none() {
                 rows = vec![Row::Skeleton { older: false }];
             }
         } else if !self.at_start() && self.handle.is_some() {
+            self.top_gap = None;
+            rows.insert(0, Row::Skeleton { older: true });
+        } else if self.top_gap.is_some() || gap_now {
+            self.top_gap = self.top_gap.or(gap);
             rows.insert(0, Row::Skeleton { older: true });
         } else if self.at_start()
             && !rows.iter().any(|r| matches!(r, Row::Message { .. }))
@@ -1235,6 +1299,9 @@ impl TimelineView {
         let Some(row) = self.rows.get(ix).cloned() else {
             return div().into_any_element();
         };
+        if let (0, Some(height), Row::Skeleton { older: true }) = (ix, self.top_gap, &row) {
+            return div().w_full().h(px(height)).into_any_element();
+        }
         let Row::Message { row, show_header } = row else {
             if matches!(row, Row::Start)
                 && crate::view_model::say_hi::offered(
@@ -1318,7 +1385,9 @@ impl TimelineView {
             menu_open: self.menu_message.as_deref() == Some(row.message.unique_id.as_str()),
             selected: self.vim_selected.as_deref() == Some(row.message.unique_id.as_str()),
             avatar_pressed: self.pressed_avatar.as_deref() == Some(row.message.unique_id.as_str()),
-            after_divider: ix > 0 && (matches!(self.rows.get(ix - 1), Some(Row::Date(..))) || matches!(self.rows.get(ix - 1), Some(Row::New))),
+            after_divider: self.held_divider.get(&row.message.unique_id).copied().unwrap_or_else(|| {
+                ix > 0 && matches!(self.rows.get(ix - 1), Some(Row::Date(..) | Row::New))
+            }),
             ..Pictures::default()
         };
         *pictures.editor.borrow_mut() = self.edit_el(&row.message.unique_id);
@@ -3045,6 +3114,14 @@ impl TimelineView {
     /// What was held back while it was on screen and now may come in: cards and receipt lines for rows off
     /// screen, and rows kept as drawn (an edit, a first reaction) once they are off screen or at the newest end.
     fn let_in_held(&mut self) {
+        if let Some(height) = self.top_gap {
+            let top = self.list.logical_scroll_top();
+            let scrolled_past = top.offset_in_item >= px(0.0) && (top.item_ix > 0 || top.offset_in_item >= px(height));
+            if scrolled_past {
+                self.top_gap = None;
+                self.rebuild();
+            }
+        }
         let mut reserve = std::mem::take(&mut self.reserve);
         let released = reserve.release(
             |id, late| match late {
