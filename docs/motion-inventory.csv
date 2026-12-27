@@ -773,7 +773,7 @@ ios,apps/ios/Morpheus/BridgesPage.swift:20,BridgesPage.body,cond-insert,let bots
 ios,apps/ios/Morpheus/BridgesPage.swift:21,BridgesPage.body,cond-insert,bots.isEmpty,bridges-none,todo,do:open-page;ev:error,no-bridges note pops in once the search finishes
 ios,apps/ios/Morpheus/BridgesPage.swift:25,BridgesPage.body,cond-insert,else of let bots,bridges-looking,todo,do:open-page,Looking for bridges line pops out when results load
 ios,apps/ios/Morpheus/BridgesPage.swift:29,BridgesPage.body,list,ForEach(bots ?? [],bridge-bot-row,todo,do:open-page,bridge cards pop in when the bot search finishes
-ios,apps/ios/Morpheus/BridgesPage.swift:35,BridgesPage.body,cond-insert,let note,bridges-note,new,,
+ios,apps/ios/Morpheus/BridgesPage.swift:35,BridgesPage.body,cond-insert,let note,bridges-note,todo,do:open-page;ev:error,bridges note line (adding a bridge bot or the search failing) pops in under the list with no easing
 ios,apps/ios/Morpheus/BridgesPage.swift:41,BridgesPage.body,overlay,sheet item: $answering,,animated,do:open-sheet,SwiftUI .sheet is animated by the system
 ios,apps/ios/Morpheus/BridgesPage.swift:45,BridgesPage.body,overlay,sheet isPresented: $botOpen,,animated,do:open-sheet,SwiftUI .sheet is animated by the system
 ios,apps/ios/Morpheus/BridgesPage.swift:100,TextEntrySheet.body,overlay,toolbar,dialog-cancel,not-ui,,static toolbar button inside an animated sheet
@@ -782,14 +782,14 @@ ios,apps/ios/Morpheus/BridgesPage.swift:146,BridgeCard.body,cond-insert,"snapsho
 ios,apps/ios/Morpheus/BridgesPage.swift:150,BridgeCard.body,cond-insert,snapshot.phase == .prompt,bridge-question-\(id),todo,do:press,question and answer button pop in on the card
 ios,apps/ios/Morpheus/BridgesPage.swift:155,BridgeCard.body,cond-insert,"[.error, .needsLogin].contains(snapshot.phase), let detail = snapshot.detail",bridge-error-\(id),todo,ev:error,error text pops in on the bridge card
 ios,apps/ios/Morpheus/BridgesPage.swift:159,BridgeCard.body,cond-insert,snapshot.phase == .loggedIn,bridge-logout-\(id),todo,do:press,Log out button swaps in for Connect with no animation
-ios,apps/ios/Morpheus/BridgesPage.swift:161,BridgeCard.body,cond-insert,connecting,bridge-cancel-\(id),new,,
+ios,apps/ios/Morpheus/BridgesPage.swift:161,BridgeCard.body,cond-insert,connecting,bridge-cancel-\(id),todo,do:press,"Cancel button swaps in for Connect/Log out while a connection runs and back when it ends, no easing"
 ios,apps/ios/Morpheus/BridgesPage.swift:163,BridgeCard.body,cond-insert,else of connecting,bridge-connect-\(id),todo,do:press,Connect button swaps in for Cancel/Log out with no animation
-ios,apps/ios/Morpheus/BridgesPage.swift:167,BridgeCard.body,cond-insert,!connecting,bridge-check-\(id),new,,
+ios,apps/ios/Morpheus/BridgesPage.swift:167,BridgeCard.body,cond-insert,!connecting,bridge-check-\(id),todo,do:press,"Check status button vanishes when Connect is pressed (connecting) and returns when it ends, no easing"
 ios,apps/ios/Morpheus/CallView.swift:56,CallView.body,animation-api,TimelineView,___________,animated,,uses the animation API
 ios,apps/ios/Morpheus/CallView.swift:60,CallView.body,animation-api,transition,,animated,,uses the animation API
 ios,apps/ios/Morpheus/CallView.swift:60,CallView.body,list,ForEach(call.snapshot?.cards ?? [],,animated,ev:call.participants,.transition opacity+scale with .animation easeOut on the card keys
 ios,apps/ios/Morpheus/CallView.swift:62,CallView.body,animation-api,animation,,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:112,CallView.tile,cond-insert,let feed = card.feed,,new,,
+ios,apps/ios/Morpheus/CallView.swift:112,CallView.tile,cond-insert,let feed = card.feed,,todo,ev:call.participants,a participant turning their camera or screen share on or off swaps the avatar tile for the video tile (and back) with no easing
 ios,apps/ios/Morpheus/CallView.swift:119,CallView.personTile,overlay,"overlay Circle().strokeBorder(Color.green, lineWidth: card.speaking ? 3 : 0).padding(-4)",call-card,animated,ev:call.speaking,.animation easeOut value: card.speaking
 ios,apps/ios/Morpheus/CallView.swift:120,CallView.personTile,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/CallView.swift:159,CallView.controls,overlay,overlay alignment: .top,,not-ui,,"static handle overlay, no runtime state"
@@ -804,14 +804,14 @@ ios,apps/ios/Morpheus/CallView.swift:215,CallView.control,animation-api,contentT
 ios,apps/ios/Morpheus/CallView.swift:217,CallView.control,style-state,foregroundStyle(on ? model.theme.onAccentSolid : model.theme.text),,animated,do:call-controls;ev:call.mute,.animation easeOut value: on
 ios,apps/ios/Morpheus/CallView.swift:218,CallView.control,style-state,"background(on ? model.theme.accentSolid : model.theme.raised, in: Circle())",,animated,do:call-controls;ev:call.mute,.animation easeOut value: on
 ios,apps/ios/Morpheus/CallView.swift:219,CallView.control,animation-api,animation,,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:242,VideoCardTile.body,cond-insert,let image,,new,,
+ios,apps/ios/Morpheus/CallView.swift:242,VideoCardTile.body,cond-insert,let image,,todo,ev:call.participants,"spinner is replaced by the first video frame when it arrives (the tile keeps its fixed 16:9 size), no easing"
 ios,apps/ios/Morpheus/CallView.swift:248,VideoCardTile.body,overlay,"overlay RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.green, lineWidth: speaking ?...",call-video,animated,ev:call.speaking,.animation easeOut value: speaking
 ios,apps/ios/Morpheus/CallView.swift:249,VideoCardTile.body,animation-api,animation,__________,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:308,SignalRow.body,cond-insert,"signal.quality != ""_______""",call-signal-detail,new,,
-ios,apps/ios/Morpheus/CoreScreens.swift:58,CoreToggle.body,cond-insert,let supporting = item.supporting,,new,,
+ios,apps/ios/Morpheus/CallView.swift:308,SignalRow.body,cond-insert,"signal.quality != ""_______""",call-signal-detail,todo,do:open-sheet;ev:connection-state,"the signal detail text appears when the call quality turns from unknown to known (polled every second while the sheet is open), no easing"
+ios,apps/ios/Morpheus/CoreScreens.swift:58,CoreToggle.body,cond-insert,let supporting = item.supporting,,instant-on-purpose,do:screen-item,item.supporting is fixed text in the core screen definition (screens.rs .supporting(...)); a toggle row never gains or loses it while on screen
 ios,apps/ios/Morpheus/CoreScreens.swift:81,CoreRow.body,style-state,foregroundStyle(item.kind == .destructive ? model.theme.danger : model.theme.accent),,instant-on-purpose,do:screen-item,item.kind comes from the core's row definition and a row never changes kind
 ios,apps/ios/Morpheus/CoreScreens.swift:83,CoreRow.body,style-state,foregroundStyle(item.kind == .destructive ? model.theme.danger : model.theme.text),,instant-on-purpose,do:screen-item,item.kind comes from the core's row definition and a row never changes kind
-ios,apps/ios/Morpheus/CoreScreens.swift:84,CoreRow.body,cond-insert,let supporting = supporting ?? item.supporting,,new,,
+ios,apps/ios/Morpheus/CoreScreens.swift:84,CoreRow.body,cond-insert,let supporting = supporting ?? item.supporting,,todo,do:screen-item;ev:profile-change,"supporting text passed in by the caller arrives after the first draw: the profile name under the Settings profile row (profile loads async) and the update offer detail on Help, no easing"
 ios,apps/ios/Morpheus/CoreScreens.swift:87,CoreRow.body,cond-insert,item.kind == .navigation,,instant-on-purpose,do:screen-item,item.kind comes from the core's row definition and a row never changes kind
 ios,apps/ios/Morpheus/HelpPage.swift:20,HelpPage.body,list,ForEach(def.topDown,help-diagnostics,instant-on-purpose,do:screen-item,"fixed sections of the core screen definition, drawn with the page"
 ios,apps/ios/Morpheus/HelpPage.swift:21,HelpPage.body,switch,section.id,help-diagnostics,instant-on-purpose,do:screen-item,picks the view per fixed section id
@@ -825,14 +825,14 @@ ios,apps/ios/Morpheus/InboxPage.swift:28,InboxPage.body,cond-insert,nothing && m
 ios,apps/ios/Morpheus/InboxPage.swift:30,InboxPage.body,list,ForEach(0..<5,,not-ui,do:screen-item,static skeleton placeholder rows
 ios,apps/ios/Morpheus/InboxPage.swift:34,InboxPage.body,cond-insert,nothing,,todo,ev:roomlist.unread;ev:invites,All caught up state pops in/out when the last unread clears
 ios,apps/ios/Morpheus/InboxPage.swift:36,InboxPage.body,cond-insert,else of nothing,mark-read,todo,ev:roomlist.unread;ev:invites,list and Mark read button pop in when news arrives
-ios,apps/ios/Morpheus/InboxPage.swift:39,InboxPage.body,cond-insert,!rooms.isEmpty,,new,,
+ios,apps/ios/Morpheus/InboxPage.swift:39,InboxPage.body,cond-insert,!rooms.isEmpty,,todo,ev:roomlist.unread;ev:unread-counts,"Unread group appears when a room gets news and goes when the last unread clears, no easing"
 ios,apps/ios/Morpheus/InboxPage.swift:39,InboxPage.body,list,ForEach(Array(rooms.reversed()),,todo,ev:roomlist.unread;ev:unread-counts,unread room rows appear and vanish without easing
-ios,apps/ios/Morpheus/InboxPage.swift:40,InboxPage.body,cond-insert,!mentions.isEmpty,,new,,
+ios,apps/ios/Morpheus/InboxPage.swift:40,InboxPage.body,cond-insert,!mentions.isEmpty,,todo,ev:roomlist.unread;ev:unread-counts,"Mentions group appears when a mention arrives and goes when it is read, no easing"
 ios,apps/ios/Morpheus/InboxPage.swift:41,InboxPage.body,list,ForEach(Array(mentions.enumerated().reversed()),,todo,ev:unread-counts,mention rows appear and vanish without easing
-ios,apps/ios/Morpheus/InboxPage.swift:43,InboxPage.body,cond-insert,!model.invites.isEmpty,,new,,
+ios,apps/ios/Morpheus/InboxPage.swift:43,InboxPage.body,cond-insert,!model.invites.isEmpty,,todo,ev:invites,"Invitations group appears when an invite arrives and goes when it is accepted or declined, no easing"
 ios,apps/ios/Morpheus/InboxPage.swift:48,InboxPage.body,overlay,"overlay Capsule().strokeBorder(model.theme.muted.opacity(0.5), lineWidth: 1)",mark-read,not-ui,do:screen-item,"static capsule outline, no runtime state"
-ios,apps/ios/Morpheus/InboxPage.swift:70,InboxPage.mentionRow,cond-insert,mention.roomName != mention.sender,,new,,
-ios,apps/ios/Morpheus/InboxPage.swift:93,InboxRoomRow.body,cond-insert,room.isDm,,new,,
+ios,apps/ios/Morpheus/InboxPage.swift:70,InboxPage.mentionRow,cond-insert,mention.roomName != mention.sender,,instant-on-purpose,,"mention.roomName and sender are fixed facts of a mention, which is keyed by its event id; the row is drawn whole and never gains or loses the room line"
+ios,apps/ios/Morpheus/InboxPage.swift:93,InboxRoomRow.body,cond-insert,room.isDm,,instant-on-purpose,,"room.isDm is a fixed fact of the room, which is keyed by its id; the leading avatar or # icon is decided with the row"
 ios,apps/ios/Morpheus/ListsView.swift:32,ListsView.body,cond-insert,let peek,,instant-on-purpose,do:scroll,"peek chat is the page under the finger during a swipe: its offset is set 1:1 by the drag (direct manipulation, easing would lag the finger); the release settles through row 55's withAnimation"
 ios,apps/ios/Morpheus/ListsView.swift:36,ListsView.body,style-state,offset(x: peekOffset),,animated,do:scroll,offset set inside withAnimation(Motion.follow/settle) and follows the drag
 ios,apps/ios/Morpheus/ListsView.swift:39,ListsView.body,cond-insert,palette,,animated,do:open-palette,withAnimation(Motion.slide) with swipePage transition
@@ -898,11 +898,11 @@ ios,apps/ios/Morpheus/Media.swift:52,PictureViewer.body,cond-insert,else of let 
 ios,apps/ios/Morpheus/Media.swift:56,PictureViewer.body,overlay,overlay alignment: .topLeading,viewer-close,not-ui,do:screen-item,"static close button, no runtime state"
 ios,apps/ios/Morpheus/Media.swift:65,PictureViewer.body,overlay,overlay alignment: .topTrailing,viewer-close,not-ui,do:screen-item,overlay container; the share button is the conditional inside it
 ios,apps/ios/Morpheus/Media.swift:66,PictureViewer.body,cond-insert,let image,,todo,ev:media-arrival,share button pops in when the picture has loaded
-ios,apps/ios/Morpheus/Media.swift:110,VideoTile.body,cond-insert,let thumb,,new,,
-ios,apps/ios/Morpheus/Media.swift:112,VideoTile.body,cond-insert,loading,,new,,
+ios,apps/ios/Morpheus/Media.swift:110,VideoTile.body,cond-insert,let thumb,,todo,ev:media-arrival,poster picture arrives after the first draw (.task thumbnail fetch) and replaces the plain raised fill with no fade (the tile keeps its event shape)
+ios,apps/ios/Morpheus/Media.swift:112,VideoTile.body,cond-insert,loading,,todo,do:open-media,"spinner replaces the play icon when the video is tapped and is swapped back when the file is fetched, no easing"
 ios,apps/ios/Morpheus/Media.swift:124,VideoTile.body,overlay,"fullScreenCover item: Binding(get: { playing.map(PlayURL.init) }, set: { if $0 == nil { playing = nil } })",video-message,animated,do:open-media,system fullScreenCover presentation
 ios,apps/ios/Morpheus/Media.swift:126,VideoTile.body,overlay,overlay alignment: .topLeading,,not-ui,do:screen-item,static close button inside the cover
-ios,apps/ios/Morpheus/Media.swift:160,FileRow.body,cond-insert,loading,,new,,
+ios,apps/ios/Morpheus/Media.swift:160,FileRow.body,cond-insert,loading,,todo,do:open-media,"spinner replaces the file icon when the row is tapped and swaps back when the file is fetched, no easing"
 ios,apps/ios/Morpheus/Media.swift:167,FileRow.body,cond-insert,let size = file.size,,instant-on-purpose,ev:timeline.append,"file size is part of the file event's body (file.size), and a file message body is never edited, so it cannot change while the row is on screen"
 ios,apps/ios/Morpheus/Media.swift:198,GalleryGrid.body,list,ForEach(Array(gallery.items.enumerated()),,instant-on-purpose,ev:timeline.append,"gallery items come from the one event's body and a gallery message cannot be edited; a redaction removes the whole GalleryGrid (row of MessageView.content), not its tiles"
 ios,apps/ios/Morpheus/Media.swift:199,GalleryGrid.body,cond-insert,item.kind == .video,,instant-on-purpose,ev:timeline.append,item.kind is part of that item in the event body and cannot change while drawn
@@ -923,9 +923,9 @@ ios,apps/ios/Morpheus/MenuSheet.swift:91,MenuSheet.header,style-state,"padding(.
 ios,apps/ios/Morpheus/MenuSheet.swift:98,MenuSheet.quick,list,ForEach(quickReactions,react-\(key),instant-on-purpose,do:open-sheet,"quickReactions is screenQuickReactions(), a constant list from the core passed in when the sheet is built; it never changes while open"
 ios,apps/ios/Morpheus/MenuSheet.swift:112,MenuSheet.grid,list,ForEach(shown,,todo,do:open-sheet,submenu grid cells pop on back without easing
 ios,apps/ios/Morpheus/MenuSheet.swift:130,MenuSheet.rowView,animation-api,withAnimation,,animated,,uses the animation API
-ios,apps/ios/Morpheus/MenuSheet.swift:137,MenuSheet.rowView,cond-insert,let name = row.avatar,,new,,
-ios,apps/ios/Morpheus/MenuSheet.swift:145,MenuSheet.rowView,cond-insert,row.checked,,new,,
-ios,apps/ios/Morpheus/MenuSheet.swift:146,MenuSheet.rowView,cond-insert,!row.children.isEmpty,,new,,
+ios,apps/ios/Morpheus/MenuSheet.swift:137,MenuSheet.rowView,cond-insert,let name = row.avatar,,instant-on-purpose,do:open-sheet,row.avatar and row.icon are fields of a menu row built once by the core when the menu loads; a row never changes its leading image while shown
+ios,apps/ios/Morpheus/MenuSheet.swift:145,MenuSheet.rowView,cond-insert,row.checked,,instant-on-purpose,do:open-sheet,"row.checked is part of the menu row built once when the menu loads; choosing a row runs it and dismisses the sheet, so a drawn row never flips"
+ios,apps/ios/Morpheus/MenuSheet.swift:146,MenuSheet.rowView,cond-insert,!row.children.isEmpty,,instant-on-purpose,do:open-sheet,"the chevron follows row.children, fixed in the row the core built when the menu loaded"
 ios,apps/ios/Morpheus/MenuSheet.swift:148,MenuSheet.rowView,style-state,foregroundStyle(row.danger ? model.theme.danger : model.theme.text),,instant-on-purpose,do:open-sheet,"row.danger is set by the core's menu definition (leave, delete...) when the row is built; a row never turns dangerous"
 ios,apps/ios/Morpheus/MicPump.swift:57,MicPump.playTone,list,0..<480).map {,,not-ui,do:screen-item,"builds audio samples, no view"
 ios,apps/ios/Morpheus/MorpheusApp.swift:28,RootView.body,switch,model.phase,launching,todo,do:sign-in;do:sign-out,launching/sign-in/app switch has no transition
@@ -948,12 +948,12 @@ ios,apps/ios/Morpheus/Nav.swift:308,BottomFirstList.body,style-state,"scaleEffec
 ios,apps/ios/Morpheus/Nav.swift:310,BottomFirstList.body,style-state,"scaleEffect(x: 1, y: -1)",,not-ui,do:screen-item,constant upside-down flip for bottom-first list
 ios,apps/ios/Morpheus/Nav.swift:331,PageSection.body,cond-insert,let title,,instant-on-purpose,do:screen-item,title comes from the page's constant core definition (screen id) and is drawn with the page
 ios,apps/ios/Morpheus/Nav.swift:337,PageSection.body,list,ForEach(rows.indices,,instant-on-purpose,do:screen-item,"rows are the page's constant core definition; pages whose definition changes with state (flags, async loads) have their own rows"
-ios,apps/ios/Morpheus/Nav.swift:342,PageSection.body,cond-insert,index < rows.count - 1,,new,,
+ios,apps/ios/Morpheus/Nav.swift:342,PageSection.body,cond-insert,index < rows.count - 1,,todo,do:screen-item,"hairline between rows appears and goes with the row count when a conditional row (an update notice, a loaded section) appears after the first draw, no easing"
 ios,apps/ios/Morpheus/Nav.swift:396,NativeBottomList.body,list,ForEach(sections.reversed(),,instant-on-purpose,do:screen-item,sections are the page's constant core definition; pages whose definition changes with state have their own rows
 ios,apps/ios/Morpheus/Nav.swift:427,NativeSection.body,cond-insert,let title,,instant-on-purpose,do:screen-item,title comes from the page's constant core definition (screen id) and is drawn with the page
 ios,apps/ios/Morpheus/Nav.swift:434,NativeSection.body,list,ForEach(rows.indices,,instant-on-purpose,do:screen-item,rows are the page's constant core definition; pages whose definition changes with state have their own rows
 ios,apps/ios/Morpheus/Nav.swift:470,SoftTopEdge.body,overlay,safeAreaInset edge: flipped ? .bottom : .top,,not-ui,do:screen-item,"iOS version check, decided once, not runtime state"
-ios,apps/ios/Morpheus/NewSheets.swift:23,NewPage.body,cond-insert,let failure,,new,,
+ios,apps/ios/Morpheus/NewSheets.swift:23,NewPage.body,cond-insert,let failure,,todo,do:create-room;ev:error,"failure line pops in at the top of the list when starting the chat or room fails, no easing"
 ios,apps/ios/Morpheus/NewSheets.swift:24,NewPage.body,cond-insert,kind == .dm,,instant-on-purpose,do:open-page,page kind chosen when the page is pushed
 ios,apps/ios/Morpheus/NewSheets.swift:25,NewPage.body,list,ForEach(Array(people.reversed()),,todo,do:open-page;ev:members.change,people rows pop in when the friends list loads
 ios,apps/ios/Morpheus/NewSheets.swift:37,NewPage.body,cond-insert,kind == .room,,instant-on-purpose,do:open-page,page kind chosen when the page is pushed
@@ -974,26 +974,26 @@ ios,apps/ios/Morpheus/OnboardingView.swift:76,OnboardingView.buttons,animation-a
 ios,apps/ios/Morpheus/OnboardingView.swift:88,OnboardingView.back,animation-api,withAnimation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/Palette.swift:18,Palette.body,cond-insert,hits.isEmpty && !query.trimmingCharacters(in: .whitespaces).isEmpty,switcher-empty,todo,do:search,Nothing matches pops in as the query changes
 ios,apps/ios/Morpheus/Palette.swift:23,Palette.body,list,ForEach(Array(hits.enumerated().reversed()),,todo,do:search,hit rows pop in and out as the query changes
-ios,apps/ios/Morpheus/Palette.swift:29,Palette.body,cond-insert,!hit.detail.isEmpty,,new,,
+ios,apps/ios/Morpheus/Palette.swift:29,Palette.body,cond-insert,!hit.detail.isEmpty,,todo,do:search,"hit rows are keyed by offset, so as the query changes a row in the same slot gains or loses its detail line in place, no easing"
 ios,apps/ios/Morpheus/Palette.swift:36,Palette.body,style-state,"background(index == 0 ? model.theme.raised.opacity(0.6) : Color.clear, in: RoundedRectangle(cornerRadius: 16, ...",,todo,do:search,best match highlight jumps between rows as hits change
 ios,apps/ios/Morpheus/Palette.swift:97,AccountSwitcherSheet.body,list,ForEach(accounts,,todo,do:switch-account,"accounts is loaded by .task (savedAccounts()) after the sheet's first frame, so the account rows pop in when the load returns"
-ios,apps/ios/Morpheus/Palette.swift:137,AccountSwitcherSheet.accountRow,cond-insert,account.active,,new,,
-ios,apps/ios/Morpheus/PrivacyPage.swift:20,ChoiceRow.body,cond-insert,let supporting,,new,,
-ios,apps/ios/Morpheus/PrivacyPage.swift:23,ChoiceRow.body,cond-insert,chosen,,new,,
+ios,apps/ios/Morpheus/Palette.swift:137,AccountSwitcherSheet.accountRow,cond-insert,account.active,,instant-on-purpose,do:switch-account,"account.active is a field of the saved-accounts snapshot loaded once by .task; picking the active account dismisses the sheet and switching reloads the app, so a drawn row never flips"
+ios,apps/ios/Morpheus/PrivacyPage.swift:20,ChoiceRow.body,cond-insert,let supporting,,instant-on-purpose,do:change-setting,the choice description is fixed text of the core choice definition (choice.about / label)
+ios,apps/ios/Morpheus/PrivacyPage.swift:23,ChoiceRow.body,cond-insert,chosen,,todo,do:change-setting,"checkmark moves to the tapped choice (join rule, history visibility) with no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:48,PrivacyPage.body,cond-insert,let info,privacy-encryption,todo,do:open-page,privacy sections pop in when the info loads
 ios,apps/ios/Morpheus/PrivacyPage.swift:49,PrivacyPage.body,cond-insert,info.hasJoinAndHistory,,todo,do:open-page,"info loads async (the page starts with info == nil), so the Who can join and History sections pop in after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:51,PrivacyPage.body,list,ForEach(info.joinChoices,,todo,do:open-page,"join choices appear when the room info load returns after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:56,PrivacyPage.body,list,ForEach(info.historyChoices,privacy-encryption,todo,do:open-page,"history choices appear when the room info load returns after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:61,PrivacyPage.body,cond-insert,info.hasEncryption,privacy-encryption,todo,do:open-page,"encryption section appears when the room info load returns after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:65,PrivacyPage.body,cond-insert,info.encrypted == false,privacy-encrypt,todo,do:change-setting,Turn on encryption button vanishes once encrypted
-ios,apps/ios/Morpheus/PrivacyPage.swift:71,PrivacyPage.body,cond-insert,let note,,new,,
+ios,apps/ios/Morpheus/PrivacyPage.swift:71,PrivacyPage.body,cond-insert,let note,,todo,do:change-setting;ev:error,"status note (Saved. or the failure) pops in under the sections after Save or turning on encryption, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:71,PrivacyPage.body,style-state,foregroundStyle(failed ? model.theme.danger : model.theme.muted),,todo,do:change-setting,status note colour flips between muted and danger
 ios,apps/ios/Morpheus/PrivacyPage.swift:72,PrivacyPage.body,cond-insert,info.hasJoinAndHistory,privacy-save,todo,do:open-page,"Save button appears when the room info load returns after the first draw, no easing"
 ios,apps/ios/Morpheus/PrivacyPage.swift:81,PrivacyPage.body,overlay,"alert ""Turn on encryption""",page-privacy,animated,do:open-dialog,system .alert presentation
 ios,apps/ios/Morpheus/QrSignInCard.swift:64,QrSignInCard.content,switch,model.qrState,qr-loading,todo,do:sign-in,"QR state swaps (loading, code, code entry) without easing"
 ios,apps/ios/Morpheus/Rail.swift:47,Rail.body,list,ForEach(Array(entries.reversed()),,todo,ev:roomlist.insert;ev:roomlist.remove,rail icons pop in and out when servers change
 ios,apps/ios/Morpheus/Rail.swift:48,Rail.body,switch,entry,,instant-on-purpose,ev:roomlist.insert,"the entry case (server or folder) is fixed per entry by the core; an entry never turns into the other kind, entries coming and going is row 47"
-ios,apps/ios/Morpheus/Rail.swift:53,Rail.body,cond-insert,open.contains(id),,new,,
+ios,apps/ios/Morpheus/Rail.swift:53,Rail.body,cond-insert,open.contains(id),,animated,do:expand-collapse,opening a folder inside withAnimation(.snappy) inserts its servers above the folder button with the default transition
 ios,apps/ios/Morpheus/Rail.swift:53,Rail.body,list,ForEach(Array(scopes.reversed()),,animated,do:expand-collapse,folder toggle inside withAnimation(.snappy)
 ios,apps/ios/Morpheus/Rail.swift:56,Rail.body,animation-api,withAnimation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/Rail.swift:99,FolderIcon.body,list,ForEach(Array(scopes.prefix(4)),,todo,ev:roomlist.insert,"the four mini pictures follow the folder's members (servers joining or leaving, avatars loading) after the first draw, no easing"
@@ -1018,14 +1018,14 @@ ios,apps/ios/Morpheus/RoomSheets.swift:53,InfoList.body,switch,section.id,info-n
 ios,apps/ios/Morpheus/RoomSheets.swift:57,InfoList.body,list,ForEach(section.topDown,,instant-on-purpose,do:screen-item,notification choices are the constant info-notify section of the definition; the three choices do not depend on any flag or load
 ios,apps/ios/Morpheus/RoomSheets.swift:84,InfoList.body,list,ForEach(section.topDown,info-name,todo,do:screen-item,"header rows come from the flag-dependent definition (encrypted loads after first draw), so a row can appear, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:85,InfoList.body,cond-insert,"row.id == ""_______________""",info-name,todo,do:screen-item,"header row picked from the flag-dependent definition; the encrypted lock row can appear after the async load, no easing"
-ios,apps/ios/Morpheus/RoomSheets.swift:90,InfoList.body,cond-insert,"let topic = details?.topic, !topic.isEmpty",info-topic,new,,
+ios,apps/ios/Morpheus/RoomSheets.swift:90,InfoList.body,cond-insert,"let topic = details?.topic, !topic.isEmpty",info-topic,todo,do:open-sheet,"topic line appears when roomDetails returns after the sheet first draws (details is nil at first), no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:95,InfoList.body,cond-insert,"row.id == ""___________________""",,todo,do:screen-item,"header row picked from the flag-dependent definition; can appear after the async encrypted load, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:116,InfoList.peopleSections,cond-insert,let members,member-role-\(member.name),todo,ev:members.change,"member list replaces its skeleton when loadPeople returns, and changes on ev:members.change, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:117,InfoList.peopleSections,list,ForEach(Array(memberSections(members).enumerated()),member-role-\(member.name),todo,ev:members.change,"member groups replace the skeleton once loaded and regroup on member changes, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:119,InfoList.peopleSections,list,ForEach(kind.members,member-role-\(member.name),todo,ev:members.change,"member rows replace the skeleton once loaded and come and go on member changes, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:131,InfoList.peopleSections,cond-insert,else of let members,,todo,ev:members.change,"skeleton disappears when members load, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:133,InfoList.peopleSections,list,ForEach(0..<3,,not-ui,do:screen-item,static skeleton placeholder rows
-ios,apps/ios/Morpheus/RoomSheets.swift:186,InvitePeopleSheet.body,cond-insert,let result,,new,,
+ios,apps/ios/Morpheus/RoomSheets.swift:186,InvitePeopleSheet.body,cond-insert,let result,,todo,do:invite;ev:error,"result line (invited, or the failure) pops in at the top of the list after Invite, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:188,InvitePeopleSheet.body,list,ForEach(Array(people.reversed()),,todo,do:invite;do:search,suggested people pop in and out
 ios,apps/ios/Morpheus/RoomSheets.swift:249,SearchList.body,cond-insert,searched && hits.isEmpty && !query.isEmpty,,todo,do:search,empty state pops in as the search settles
 ios,apps/ios/Morpheus/RoomSheets.swift:252,SearchList.body,cond-insert,else of searched && hits.isEmpty && !query.isEmpty,search-hit,todo,do:search,result list pops back in when hits arrive
@@ -1035,22 +1035,22 @@ ios,apps/ios/Morpheus/RoomSheets.swift:307,PinsList.body,cond-insert,"let pins, 
 ios,apps/ios/Morpheus/RoomSheets.swift:311,PinsList.body,cond-insert,"else of let pins, pins.isEmpty",pinned-body,todo,ev:pins,pins list pops in when a pin arrives
 ios,apps/ios/Morpheus/RoomSheets.swift:313,PinsList.body,cond-insert,let pins,pinned-body,todo,ev:pins,"pin rows replace the skeleton when the pins load, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:315,PinsList.body,list,ForEach(Array(pins.enumerated().reversed()),pinned-body,todo,ev:pins;do:pin,pin rows pop in and out on unpin
-ios,apps/ios/Morpheus/RoomSheets.swift:320,PinsList.body,cond-insert,let sender = pin.sender,pinned-body,new,,
-ios,apps/ios/Morpheus/RoomSheets.swift:321,PinsList.body,cond-insert,let when = pin.when,pinned-body,new,,
+ios,apps/ios/Morpheus/RoomSheets.swift:320,PinsList.body,cond-insert,let sender = pin.sender,pinned-body,todo,ev:pins;do:pin,"pin rows are keyed by offset, so after an unpin reload a row in the same slot gains or loses its sender line in place, no easing"
+ios,apps/ios/Morpheus/RoomSheets.swift:321,PinsList.body,cond-insert,let when = pin.when,pinned-body,todo,ev:pins;do:pin,"pin rows are keyed by offset, so after an unpin reload a row in the same slot gains or loses its time line in place, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:333,PinsList.body,cond-insert,else of let pins,,todo,ev:pins,"skeleton disappears when the pins load, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:335,PinsList.body,list,ForEach(0..<3,,not-ui,do:screen-item,static skeleton placeholder rows
-ios,apps/ios/Morpheus/RoomSheets.swift:372,RoomEditPage.body,cond-insert,let failure,,new,,
+ios,apps/ios/Morpheus/RoomSheets.swift:372,RoomEditPage.body,cond-insert,let failure,,todo,do:change-setting;ev:error,failure text pops in under Save changes when saving the room name or topic fails; the Saved label (line 370) swaps in with no easing too
 ios,apps/ios/Morpheus/RoomSheets.swift:456,ProfileCardSheet.body,cond-insert,else of let card,profile-skeleton,todo,do:open-profile,"spinner is replaced by the card when the profile loads, no easing"
-ios,apps/ios/Morpheus/RoomSheets.swift:459,ProfileCardSheet.body,cond-insert,let problem,profile-skeleton,new,,
+ios,apps/ios/Morpheus/RoomSheets.swift:459,ProfileCardSheet.body,cond-insert,let problem,profile-skeleton,todo,do:open-profile;ev:error,"problem line pops in under the card when an action fails, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:467,ProfileCardSheet.body,overlay,sheet item: $moreOf,,animated,do:open-sheet,system .sheet presentation
-ios,apps/ios/Morpheus/RoomSheets.swift:488,ProfileCardSheet.header,cond-insert,let role = card?.role,,new,,
+ios,apps/ios/Morpheus/RoomSheets.swift:488,ProfileCardSheet.header,cond-insert,let role = card?.role,,todo,do:open-profile;ev:profile-change,"role line appears under the id when the card load returns (card is nil at first), no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:491,ProfileCardSheet.header,overlay,overlay alignment: .topTrailing,,not-ui,do:screen-item,overlay container; the More button is the conditional inside it
 ios,apps/ios/Morpheus/RoomSheets.swift:492,ProfileCardSheet.header,cond-insert,"card != nil, !mine",,todo,ev:profile-change,More button pops in when the card loads
 ios,apps/ios/Morpheus/RoomSheets.swift:514,ProfileCardSheet.own,cond-insert,"!ownName.isEmpty, ownName != card.name",,todo,do:change-setting,Save button pops in when the name is edited
 ios,apps/ios/Morpheus/RoomSheets.swift:538,ProfileCardSheet.about,cond-insert,"let status = card.status, !status.isEmpty",,todo,ev:profile-change,"status section pops in when the card load (or ev:profile-change) provides a status, no easing"
 ios,apps/ios/Morpheus/RoomSheets.swift:576,ProfileCardSheet.actions,cond-insert,"noteLoaded, let noteItem = def.part(""_________"").items.first",,todo,ev:profile-change,note section pops in when the note has loaded
 ios,apps/ios/Morpheus/RoomView.swift:36,RoomModel.preview,cond-insert,let fixture = MorpheusTestBridge.previewFixture,,not-ui,do:screen-item,DEBUG-only e2e test fixture
-ios,apps/ios/Morpheus/RoomView.swift:264,RoomView.body,cond-insert,"room.rows.isEmpty, room.failed == nil",,new,,
+ios,apps/ios/Morpheus/RoomView.swift:264,RoomView.body,cond-insert,"room.rows.isEmpty, room.failed == nil",,todo,ev:timeline.reset;ev:timeline.append,"timeline skeleton is replaced by the first rows when the room loads (rows empty at first), no easing"
 ios,apps/ios/Morpheus/RoomView.swift:264,RoomView.body,style-state,scaleEffect(y: -1),,not-ui,do:scroll,constant upside-down flip for bottom-first timeline
 ios,apps/ios/Morpheus/RoomView.swift:265,RoomView.body,list,ForEach(Array(room.rows.reversed().enumerated()),,todo,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions;do:send-message;do:delete-message,new messages pop in (prepend must stay instant)
 ios,apps/ios/Morpheus/RoomView.swift:267,RoomView.body,style-state,scaleEffect(y: -1),,not-ui,do:scroll,constant flip of each row back upright
@@ -1089,7 +1089,7 @@ ios,apps/ios/Morpheus/RoomView.swift:572,RoomView.composer,cond-insert,canSend,s
 ios,apps/ios/Morpheus/RoomView.swift:585,RoomView.composer,animation-api,transition,send,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:588,RoomView.composer,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:589,RoomView.composer,animation-api,transition,,animated,,uses the animation API
-ios,apps/ios/Morpheus/RoomView.swift:589,RoomView.composer,cond-insert,showEmoji,,new,,
+ios,apps/ios/Morpheus/RoomView.swift:589,RoomView.composer,cond-insert,showEmoji,,animated,do:emoji-picker,withAnimation(Motion.slide) toggles showEmoji and the panel has .transition(.move(edge: .bottom))
 ios,apps/ios/Morpheus/RoomView.swift:592,RoomView.composer,animation-api,transition,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:593,RoomView.composer,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:594,RoomView.composer,animation-api,animation,,animated,,uses the animation API
@@ -1097,7 +1097,7 @@ ios,apps/ios/Morpheus/RoomView.swift:599,RoomView.composer,animation-api,animati
 ios,apps/ios/Morpheus/RoomView.swift:600,RoomView.composer,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:631,RoomView.jumpToPresent,animation-api,withAnimation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:772,MessageView.body,cond-insert,message.showHeader,msg-avatar,todo,ev:timeline.append,"showHeader is recomputed by the core; a drawn row can gain its header (and avatar) when the message above it is removed or history above changes (keepingHeader holds a header once drawn, so it never leaves), no easing"
-ios,apps/ios/Morpheus/RoomView.swift:794,MessageView.body,cond-insert,let flag = message.shield,,new,,
+ios,apps/ios/Morpheus/RoomView.swift:794,MessageView.body,cond-insert,let flag = message.shield,,todo,ev:timeline.set;ev:verification,"shield column appears at the end of a drawn message when its encryption state is decided or changes, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:796,MessageView.body,style-state,"padding(.top, message.showHeader ? 10 : 0)",,todo,ev:timeline.append,"top padding follows showHeader, which can flip to true on a drawn row (see row 294), no easing"
 ios,apps/ios/Morpheus/RoomView.swift:806,MessageView.body,style-state,"background(message.mentionsMe ? model.theme.accent.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRad...",,todo,ev:timeline.append,"mentionsMe is recomputed from the event content, so an edit (ev:edits) can add or remove the highlight on a drawn row, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:808,MessageView.body,overlay,overlay alignment: .bottomTrailing,,not-ui,do:screen-item,overlay container; read faces are the conditional inside it
@@ -1125,15 +1125,15 @@ ios,apps/ios/Morpheus/RoomView.swift:930,MessageView.reactionChip,overlay,"overl
 ios,apps/ios/Morpheus/RoomView.swift:931,MessageView.reactionChip,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/RoomView.swift:940,MessageView.reactionChip,overlay,sheet isPresented: $seen,reaction,animated,ev:receipts,system .sheet presentation
 ios,apps/ios/Morpheus/RoomView.swift:941,MessageView.reactionChip,overlay,"sheet item: Binding(get: { who.flatMap { $0.key == reaction.key ? ReactionWho(reaction: $0) : nil } }, set: { ...",reaction,animated,do:react,system .sheet presentation
-ios,apps/ios/Morpheus/RoomView.swift:945,MessageView.reactionChip,list,reactions.map {,,new,,
+ios,apps/ios/Morpheus/RoomView.swift:945,MessageView.reactionChip,list,reactions.map {,,todo,do:open-sheet;ev:reactions,"the reactions sheet is built from message.reactions on every render, so its tabs appear, change and go as reactions arrive while it is open, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1108,EmojiPanel.body,list,ForEach(Array(panel.sections.enumerated()),,todo,do:emoji-picker,"sections appear, disappear and regroup as the search text changes, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1111,EmojiPanel.body,list,ForEach(section.cells,emoji-panel,todo,do:emoji-picker,"cells change as the search text changes, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1124,EmojiPanel.body,overlay,overlay alignment: .topLeading,emoji-panel,not-ui,do:screen-item,static accessibility marker overlay
 ios,apps/ios/Morpheus/RoomView.swift:1190,MessageView.threadChip,cond-insert,let thread = message.thread,thread-chip,todo,ev:threads,thread chip pops in under the message
-ios,apps/ios/Morpheus/RoomView.swift:1196,MessageView.threadChip,cond-insert,let latest = thread.latest,,new,,
+ios,apps/ios/Morpheus/RoomView.swift:1196,MessageView.threadChip,cond-insert,let latest = thread.latest,,todo,ev:threads,"latest reply text appears or changes in the thread chip when a thread reply arrives, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1210,MessageView.linkPreview,cond-insert,"let url = message.previewUrl, case .text = message.body",,todo,ev:link-preview,"previewUrl can arrive after the row is drawn (ev:link-preview) and the card's placeholder (redacted) swaps for the loaded title and picture when the fetch returns, no easing"
-ios,apps/ios/Morpheus/RoomView.swift:1229,LinkCard.body,cond-insert,let image = card?.image,,new,,
-ios,apps/ios/Morpheus/RoomView.swift:1270,MediaThumb.body,cond-insert,let image,,new,,
+ios,apps/ios/Morpheus/RoomView.swift:1229,LinkCard.body,cond-insert,let image = card?.image,,todo,ev:link-preview,"link icon is replaced by the preview picture when the preview card arrives or its thumbnail loads, no easing"
+ios,apps/ios/Morpheus/RoomView.swift:1270,MediaThumb.body,cond-insert,let image,,todo,ev:media-arrival,"thumbnail replaces the clear placeholder when .task finishes the fetch, no fade (MediaImage fades, this does not)"
 ios,apps/ios/Morpheus/RoomView.swift:1287,RoomView.chips,list,ForEach(definition.sections[0].items,chat-actions,todo,do:screen-item,"definition is screenChatChips(encrypted: roomIsEncrypted): the lock on the Info chip changes when the room becomes encrypted or the flag loads, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1413,PeopleSheet.body,cond-insert,groups.count > 1,\(tab.id)-\(group.key),todo,do:open-sheet,"groups for the reactions sheet follow the live message.reactions (ev:reactions), so the tab bar can appear or vanish while the sheet is open, no easing"
 ios,apps/ios/Morpheus/RoomView.swift:1416,PeopleSheet.body,list,ForEach(Array(groups.enumerated()),\(tab.id)-\(group.key),todo,do:open-sheet,"tabs follow the live reaction groups while the sheet is open, no easing"
@@ -1145,12 +1145,12 @@ ios,apps/ios/Morpheus/SecurityPage.swift:29,SecurityPage.body,overlay,Menu {,,an
 ios,apps/ios/Morpheus/SecurityPage.swift:30,SecurityPage.body,list,ForEach(choices,,instant-on-purpose,do:change-setting,choices is a constant list of lock timeouts inside the system Menu
 ios,apps/ios/Morpheus/SecurityPage.swift:55,SecurityPage.body,cond-insert,let devices,device-this,todo,do:open-page,device rows pop in when the async device list loads
 ios,apps/ios/Morpheus/SecurityPage.swift:56,SecurityPage.body,list,ForEach(shownDevices(devices),,todo,do:expand-collapse,device rows pop in or out on Show all / Show fewer
-ios,apps/ios/Morpheus/SecurityPage.swift:64,SecurityPage.body,cond-insert,device.isCurrent,device-this,new,,
+ios,apps/ios/Morpheus/SecurityPage.swift:64,SecurityPage.body,cond-insert,device.isCurrent,device-this,instant-on-purpose,do:screen-item,"device.isCurrent is a fixed fact of a device row (this session's device id), which the 4 s reload never changes"
 ios,apps/ios/Morpheus/SecurityPage.swift:68,SecurityPage.body,cond-insert,devices.count > collapsed(devices).count,device-row-\(device.id),todo,do:expand-collapse,"the Show all button appears when the device list load returns and disappears once all are shown, no easing"
 ios,apps/ios/Morpheus/SecurityPage.swift:74,SecurityPage.body,cond-insert,else of let devices,,todo,do:open-page,"spinner is replaced by the device list when the async device load returns, no easing"
 ios,apps/ios/Morpheus/SecurityPage.swift:80,SecurityPage.body,cond-insert,let status,settings-security-state,todo,do:open-page,encryption status row pops in when the status loads
 ios,apps/ios/Morpheus/SecurityPage.swift:90,SecurityPage.body,cond-insert,else of let status,,todo,do:open-page,"Loading text is replaced by the encryption status when it loads, no easing"
-ios,apps/ios/Morpheus/SecurityPage.swift:99,SecurityPage.body,cond-insert,let failure,,new,,
+ios,apps/ios/Morpheus/SecurityPage.swift:99,SecurityPage.body,cond-insert,let failure,,todo,do:change-setting;ev:error,"failure line pops in at the bottom of the page when a lock timeout or recovery action fails, no easing"
 ios,apps/ios/Morpheus/SecurityPage.swift:110,SecurityPage.body,overlay,sheet isPresented: $entering,,animated,do:open-sheet,SwiftUI .sheet
 ios,apps/ios/Morpheus/SecurityPage.swift:111,SecurityPage.body,overlay,"alert ""New recovery key""",,animated,do:open-dialog,SwiftUI .alert
 ios,apps/ios/Morpheus/SecurityPage.swift:117,SecurityPage.body,overlay,"alert ""Identity reset""",,animated,do:open-dialog,SwiftUI .alert
@@ -1162,17 +1162,17 @@ ios,apps/ios/Morpheus/SecurityPage.swift:151,SecurityPage.actions,cond-insert,li
 ios,apps/ios/Morpheus/SecurityPage.swift:155,SecurityPage.actions,list,ForEach(Array(list.enumerated()),settings-security-explanation,todo,ev:verification,action rows appear/leave when device verification or recovery state changes
 ios,apps/ios/Morpheus/SecurityPage.swift:160,SecurityPage.actions,style-state,foregroundStyle(item.kind == .identityReset ? model.theme.danger : model.theme.accent),,not-ui,,"icon colour fixed by the row's kind, not a runtime flip"
 ios,apps/ios/Morpheus/SecurityPage.swift:162,SecurityPage.actions,style-state,foregroundStyle(item.kind == .identityReset ? model.theme.danger : model.theme.text),,not-ui,,"label colour fixed by the row's kind, not a runtime flip"
-ios,apps/ios/Morpheus/SecurityPage.swift:261,RecoveryKeySheet.body,cond-insert,let problem,settings-error,new,,
+ios,apps/ios/Morpheus/SecurityPage.swift:261,RecoveryKeySheet.body,cond-insert,let problem,settings-error,todo,do:open-sheet;ev:error,"wrong-key line pops in under the field when the unlock fails, no easing"
 ios,apps/ios/Morpheus/SecurityPage.swift:266,RecoveryKeySheet.body,overlay,toolbar,dialog-cancel,todo,do:open-sheet;ev:error,"toolbar is static; the sheet's wrong-key line (settings-error, SecurityPage.swift:261, a one-line if the scanner misses) pops in under the field when the unlock fails with no easing"
 ios,apps/ios/Morpheus/SettingsPages.swift:24,ProfileEditor.body,list,ForEach(section.topDown,,todo,do:change-setting,picture-remove row pops in/out when a picture is set or removed
 ios,apps/ios/Morpheus/SettingsPages.swift:25,ProfileEditor.body,switch,item.id,,instant-on-purpose,do:screen-item,"switch picks the view per core item, presence handled by the list"
-ios,apps/ios/Morpheus/SettingsPages.swift:48,ProfileEditor.body,cond-insert,let failure,,new,,
+ios,apps/ios/Morpheus/SettingsPages.swift:48,ProfileEditor.body,cond-insert,let failure,,todo,ev:error;ev:profile-change,"failure line pops in under the rows when saving the profile or its picture fails, no easing"
 ios,apps/ios/Morpheus/SettingsPages.swift:61,ProfileEditor.body,overlay,"alert editing == .name ? ""Display name"" : ""Set status""",,animated,do:open-dialog,SwiftUI .alert
 ios,apps/ios/Morpheus/SettingsPages.swift:95,VerifyPage.body,cond-insert,let panel,verify-text,todo,ev:verification,verification panel pops in when the flow produces it
 ios,apps/ios/Morpheus/SettingsPages.swift:97,VerifyPage.body,style-state,foregroundStyle(panel.tone == .error ? model.theme.danger : model.theme.text),,todo,ev:verification,"text colour flips with panel tone, no animation"
 ios,apps/ios/Morpheus/SettingsPages.swift:99,VerifyPage.body,cond-insert,!panel.emojis.isEmpty,verify-text,todo,ev:verification,emoji grid pops in when the flow reaches the compare step
 ios,apps/ios/Morpheus/SettingsPages.swift:101,VerifyPage.body,list,ForEach(Array(panel.emojis.enumerated()),,todo,ev:verification,emoji cells pop in with the grid
-ios,apps/ios/Morpheus/SettingsPages.swift:110,VerifyPage.body,cond-insert,let code = panel.qr,,new,,
+ios,apps/ios/Morpheus/SettingsPages.swift:110,VerifyPage.body,cond-insert,let code = panel.qr,,todo,ev:verification,"QR code appears in the verification panel when the flow reaches the scan step, no easing"
 ios,apps/ios/Morpheus/SettingsPages.swift:111,VerifyPage.body,list,ForEach(Array(panel.buttons.enumerated()),,todo,ev:verification,panel buttons pop in/swap as the flow steps
 ios,apps/ios/Morpheus/SettingsPages.swift:118,VerifyPage.body,style-state,foregroundStyle(button.kind == .primary ? model.theme.onAccentSolid : button.kind == .danger ? model.theme.dan...,,not-ui,,button colours fixed by the button's kind
 ios,apps/ios/Morpheus/SettingsPages.swift:119,VerifyPage.body,style-state,"background(button.kind == .primary ? model.theme.accentSolid : model.theme.raised, in: Capsule())",,not-ui,,button background fixed by the button's kind
@@ -1188,7 +1188,7 @@ ios,apps/ios/Morpheus/SettingsView.swift:71,SettingsRoot.row,cond-insert,item.ki
 ios,apps/ios/Morpheus/SettingsView.swift:84,SettingsRoot.iconTile,style-state,foregroundStyle(destructive ? model.theme.onDanger : model.theme.onAccentSolid),,not-ui,,tile colour fixed by the row's kind
 ios,apps/ios/Morpheus/SettingsView.swift:86,SettingsRoot.iconTile,style-state,"background(destructive ? model.theme.danger : model.theme.accentSolid, in: RoundedRectangle(cornerRadius: 7, s...",,not-ui,,tile background fixed by the row's kind
 ios,apps/ios/Morpheus/SettingsView.swift:160,SettingsPageView.body,switch,key,,animated,do:open-page,page push uses withAnimation(Motion.slide) in Nav
-ios,apps/ios/Morpheus/SettingsView.swift:202,NotificationsPage.body,cond-insert,let heading,,new,,
+ios,apps/ios/Morpheus/SettingsView.swift:202,NotificationsPage.body,cond-insert,let heading,,instant-on-purpose,do:open-page,heading is the init argument the onboarding step gives the page; a drawn page never gains or loses it
 ios,apps/ios/Morpheus/SettingsView.swift:203,NotificationsPage.body,list,"ForEach(def.topDown.filter { !onboarding || $0.id == ""notify-content"" || $0.id == ""notifications"" }",,instant-on-purpose,do:screen-item,section filter decided once by onboarding flag
 ios,apps/ios/Morpheus/SettingsView.swift:204,NotificationsPage.body,switch,section.id,,instant-on-purpose,do:screen-item,switch picks the view per fixed core section
 ios,apps/ios/Morpheus/SettingsView.swift:208,NotificationsPage.body,cond-insert,let defaults,,todo,do:screen-item,"loaded choice rows replace the skeleton when the notification defaults load, no easing"
@@ -1198,7 +1198,7 @@ ios,apps/ios/Morpheus/SettingsView.swift:218,NotificationsPage.body,list,ForEach
 ios,apps/ios/Morpheus/SettingsView.swift:236,NotificationsPage.body,list,ForEach(model.morpheus.notifyContentChoices(),,instant-on-purpose,do:change-setting,fixed list of content choices
 ios,apps/ios/Morpheus/SettingsView.swift:252,NotificationsPage.body,cond-insert,asking,,todo,do:press,Allow notifications row pops in/out as permission state changes
 ios,apps/ios/Morpheus/SettingsView.swift:260,NotificationsPage.body,cond-insert,!onboarding,,instant-on-purpose,do:screen-item,decided once by onboarding parameter
-ios,apps/ios/Morpheus/SettingsView.swift:269,NotificationsPage.body,cond-insert,let words = limited.supporting,,new,,
+ios,apps/ios/Morpheus/SettingsView.swift:269,NotificationsPage.body,cond-insert,let words = limited.supporting,,instant-on-purpose,do:screen-item,limited.supporting is fixed text of the notify-limited item in the core screen definition
 ios,apps/ios/Morpheus/SettingsView.swift:308,AccountPage.body,list,ForEach(def.topDown,settings-account,todo,do:screen-item,"definition is coreScreen(""settings:Account"", flags: manage == nil ? [] : [""manage-url""]) and manage loads async, so the Manage account row appears after the first draw, no easing"
 ios,apps/ios/Morpheus/SettingsView.swift:309,AccountPage.body,cond-insert,"section.id == ""_______""",,todo,do:screen-item,"follows the flag-dependent definition (manage-url loads async), no easing"
 ios,apps/ios/Morpheus/SettingsView.swift:311,AccountPage.body,cond-insert,"else of section.id == ""_______""",settings-account,todo,do:screen-item,"follows the flag-dependent definition (manage-url loads async), no easing"
@@ -1215,17 +1215,17 @@ ios,apps/ios/Morpheus/SignInView.swift:60,SignInView.body,cond-insert,shown.pass
 ios,apps/ios/Morpheus/SignInView.swift:70,SignInView.body,cond-insert,shown.passwordFields,sign-in-username,todo,do:expand-collapse,username/password fields pop in on toggle or server change
 ios,apps/ios/Morpheus/SignInView.swift:91,SignInView.body,cond-insert,let error = model.error,sign-in-error,todo,ev:error,sign-in error pops in above the submit button
 ios,apps/ios/Morpheus/SignInView.swift:95,SignInView.body,cond-insert,shown.passwordFields,sign-in-submit,todo,do:expand-collapse,submit and create-account buttons pop in with the fields
-ios,apps/ios/Morpheus/SignInView.swift:99,SignInView.body,cond-insert,model.signingIn,,new,,
+ios,apps/ios/Morpheus/SignInView.swift:99,SignInView.body,cond-insert,model.signingIn,,todo,do:sign-in,"spinner replaces the Sign in label while signing in and swaps back on failure, no easing"
 ios,apps/ios/Morpheus/SignInView.swift:122,SignInView.body,overlay,overlay alignment: .topTrailing,sign-in-cancel,instant-on-purpose,do:sign-in,decided by the onCancel parameter at presentation
-ios,apps/ios/Morpheus/SignInView.swift:123,SignInView.body,cond-insert,let onCancel,sign-in-cancel,new,,
+ios,apps/ios/Morpheus/SignInView.swift:123,SignInView.body,cond-insert,let onCancel,sign-in-cancel,instant-on-purpose,do:sign-in,"onCancel is an init argument: MorpheusApp gives it only for Add account, so the button is decided when the view is made"
 ios,apps/ios/Morpheus/SignInView.swift:158,SignInView.outlined,overlay,"overlay RoundedRectangle(cornerRadius: corner).stroke(model.theme.muted.opacity(0.55), lineWidth: 1)",,not-ui,,"static outline, no runtime state"
 ios,apps/ios/Morpheus/SignInView.swift:165,SignInView.pills,list,ForEach(Array(signInServers().enumerated()),,instant-on-purpose,do:sign-in,signInServers() is a constant list from the core; the pills are fixed for the life of the screen
 ios,apps/ios/Morpheus/SignInView.swift:176,SignInView.pills,style-state,foregroundStyle(picked == index ? model.theme.onAccentSolid : model.theme.text),,todo,do:press,pill text colour flips on selection with no easing
 ios,apps/ios/Morpheus/SignInView.swift:177,SignInView.pills,style-state,"background(picked == index ? model.theme.accentSolid : Color.clear, in: RoundedRectangle(cornerRadius: 8))",,todo,do:press,pill background flips on selection with no easing
 ios,apps/ios/Morpheus/SignInView.swift:178,SignInView.pills,overlay,"overlay RoundedRectangle(cornerRadius: 8).stroke(model.theme.muted.opacity(0.55), lineWidth: picked == index ?...",server-pill-\(server),todo,do:press,pill outline width flips on selection with no easing
-ios,apps/ios/Morpheus/SignInView.swift:242,ServerFavicon.body,cond-insert,let image,,new,,
+ios,apps/ios/Morpheus/SignInView.swift:242,ServerFavicon.body,cond-insert,let image,,todo,ev:media-arrival,"globe icon is replaced by the server favicon when the fetch returns, no fade (18 pt slot is fixed)"
 ios,apps/ios/Morpheus/SignInView.swift:267,FormButtonStyle.makeBody,style-state,opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4),,todo,do:press,pressed/disabled opacity change has no easing
-ios,apps/ios/Morpheus/ThemeSettings.swift:37,AppearancePage.body,cond-insert,let heading,,new,,
+ios,apps/ios/Morpheus/ThemeSettings.swift:37,AppearancePage.body,cond-insert,let heading,,instant-on-purpose,do:open-page,heading is the init argument the onboarding step gives the page; a drawn page never gains or loses it
 ios,apps/ios/Morpheus/ThemeSettings.swift:38,AppearancePage.body,list,ForEach(def.topDown.filter { included($0.id) },,instant-on-purpose,do:screen-item,section filter decided once by page part
 ios,apps/ios/Morpheus/ThemeSettings.swift:39,AppearancePage.body,switch,section.id,zoom-out,instant-on-purpose,do:screen-item,switch picks the view per fixed section
 ios,apps/ios/Morpheus/ThemeSettings.swift:42,AppearancePage.body,list,ForEach(model.morpheus.languages(),,instant-on-purpose,do:change-setting,fixed language list
@@ -1237,8 +1237,8 @@ ios,apps/ios/Morpheus/ThemeSettings.swift:151,AppearancePage.tile,cond-insert,el
 ios,apps/ios/Morpheus/ThemeSettings.swift:158,AppearancePage.tile,overlay,"overlay RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(model.theme.accent, lineWidth: ent...",theme-\(entry.kind == .builtin ? entry.theme,todo,do:change-setting,selected outline pops on the tile with no easing
 ios,apps/ios/Morpheus/ThemeSettings.swift:159,AppearancePage.tile,overlay,overlay alignment: .topTrailing,theme-\(entry.kind == .builtin ? entry.theme : entry.kind == .custom ? ,not-ui,,overlay container; the checkmark condition is row 1091
 ios,apps/ios/Morpheus/ThemeSettings.swift:160,AppearancePage.tile,cond-insert,entry.selected,,todo,do:change-setting,selected checkmark pops in/out with no easing
-ios,apps/ios/Morpheus/ThemeSettings.swift:194,CustomThemeSheet,cond-insert,"!colour.isEmpty, parsed != nil",,new,,
-ios,apps/ios/Morpheus/ThemeSettings.swift:208,CustomThemeSheet.body,cond-insert,let preview = themePreview(text: seed),,new,,
+ios,apps/ios/Morpheus/ThemeSettings.swift:194,CustomThemeSheet,cond-insert,"!colour.isEmpty, parsed != nil",,not-ui,,"inside the computed property pending, which returns a ThemeLook and emits no view"
+ios,apps/ios/Morpheus/ThemeSettings.swift:208,CustomThemeSheet.body,cond-insert,let preview = themePreview(text: seed),,instant-on-purpose,do:change-setting,"seed falls back to seedDefault, a valid colour, so themePreview is never nil and the card is drawn with the sheet (its contents follow the finger-tracked wheel)"
 ios,apps/ios/Morpheus/ThemeSettings.swift:216,CustomThemeSheet.body,cond-insert,!recent.isEmpty,,todo,do:change-setting,Recent colours heading and chips pop in once a colour is recent
 ios,apps/ios/Morpheus/ThemeSettings.swift:249,CustomThemeSheet.body,style-state,opacity(pending == nil ? 0.35 : 1),,todo,do:change-setting,Apply button dims/undims with no easing
 ios,apps/ios/Morpheus/ThemeSettings.swift:249,CustomThemeSheet.body,style-state,"background(model.theme.accentSolid.opacity(pending == nil ? 0.35 : 1), in: Capsule())",,todo,do:change-setting,Apply capsule background fades with no easing
@@ -1263,7 +1263,7 @@ ios,apps/ios/Morpheus/VoicePage.swift:165,VoicePage.meter,style-state,tint(quiet
 ios,apps/ios/Morpheus/VoicePage.swift:166,VoicePage.meter,overlay,overlay alignment: .leading,,not-ui,,overlay container; the marker condition is row 1114
 ios,apps/ios/Morpheus/VoicePage.swift:167,VoicePage.meter,cond-insert,let marker,,todo,do:toggle-setting,threshold marker pops in/out when Auto is toggled
 ios,apps/ios/Morpheus/VoicePage.swift:170,VoicePage.meter,style-state,"offset(x: proxy.size.width * CGFloat(min(1, max(0, marker))) - 1)",,instant-on-purpose,do:change-setting,the marker tracks the sensitivity slider under the finger 1:1 (direct manipulation: easing would lag the finger); its appearing and disappearing with Auto is row 441
-ios,apps/ios/Morpheus/VoicePage.swift:174,VoicePage.meter,cond-insert,let supporting,,new,,
+ios,apps/ios/Morpheus/VoicePage.swift:174,VoicePage.meter,cond-insert,let supporting,,todo,do:press,"the input level hint line goes when the mic test starts and returns when it stops, no easing"
 desktop,apps/desktop/src/about.rs:58,render,list,".children(HEADLINERS.iter().map(|(name, what)| { div() .flex() .flex_col() .child(div().font_weight(FontWeight...",,instant-on-purpose,do:open-page,static headliner list drawn with the About page
 desktop,apps/desktop/src/about.rs:81,render,list,".children(list.into_iter().map(|(name, version)| { div() .flex() .gap(px(8.0)) .child(div().child(name)) .chil...",,instant-on-purpose,do:open-page,static crate list drawn with the About page
 desktop,apps/desktop/src/call_ui.rs:120,room_call,cond-insert,Option<AnyElement>,,todo,ev:call.participants,call participants list pops in under the room row when a call starts
