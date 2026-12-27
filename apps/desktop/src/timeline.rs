@@ -1,7 +1,4 @@
-        let oldest = |rows: &[Row]| rows.iter().find_map(Row::key);
-        if oldest(&self.rows).is_none() || oldest(&self.rows) != oldest(rows) {
-            return None;
-        }//! A room's messages (`crates/ui/src/components/timeline.rs`): the core's
+//! A room's messages (`crates/ui/src/components/timeline.rs`): the core's
 //! live timeline as a virtualised list that opens at the newest message,
 //! stays there while new ones arrive, loads older history when scrolled
 //! near the top, and offers "Jump to present" once scrolled away.
