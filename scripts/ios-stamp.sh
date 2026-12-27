@@ -9,7 +9,7 @@ list() {
     if git rev-parse --git-dir >/dev/null 2>&1; then
         git ls-files -z -- apps/ios crates Cargo.toml rust-toolchain.toml rust-toolchain
     else
-        find apps/ios crates Cargo.toml rust-toolchain.toml rust-toolchain -type f -not -path '*/xtool/*' -not -path '*/target/*' -not -path '*/.build/*' -print0 2>/dev/null | sort -z
+        find apps/ios crates Cargo.toml rust-toolchain.toml rust-toolchain -type f -not -path '*/xtool/*' -not -path '*/target/*' -not -path '*/.build/*' -print0 2>/dev/null | sort -z || true
     fi
 }
 list |
