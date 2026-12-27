@@ -185,9 +185,10 @@ pub fn render(shell: &Shell, window: &gpui::Window, cx: &mut Context<Shell>) -> 
                     .gap(px(6.0))
                     .h(px(SEARCH_H))
                     .pl(px(8.0))
-                    .when(text.is_empty(), |d| {
-                        d.pr(px(theme::inset_in(SEARCH_H, SEARCH_ICON)))
-                    })
+                    .pr(px(crate::motion::eased(
+                        "search-bar-pr",
+                        if text.is_empty() { theme::inset_in(SEARCH_H, SEARCH_ICON) } else { 0.0 },
+                    )))
                     .rounded(px(SEARCH_R))
                     .bg(theme::fill_input())
                     .text_size(px(0.85 * theme::REM))
@@ -470,11 +471,10 @@ pub fn members_toggle(shell: &Shell, cx: &mut Context<Shell>) -> gpui::AnyElemen
 /// The side column's frame (a channel's and a server overview's).
 pub fn side_pane(side: gpui::AnyElement, searching: bool) -> gpui::Div {
     div()
-        .w(px(if searching {
-            theme::SEARCH_W
-        } else {
-            theme::MEMBERS_W
-        }))
+        .w(px(crate::motion::eased(
+            "side-pane-w",
+            if searching { theme::SEARCH_W } else { theme::MEMBERS_W },
+        )))
         .flex_none()
         .flex()
         .flex_col()

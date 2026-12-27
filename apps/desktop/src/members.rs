@@ -384,6 +384,8 @@ fn member_row(
     let permissions_of = |this: &MembersView| this.permissions;
     // Right-panel rows open their menu to the left of the row (#1032).
     let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Left).outset(8.0);
+    let pic_in = crate::motion::arrives_late(&format!("member-pic-{}", member.user_id), !waiting);
+    let tag_in = crate::motion::arrives_late(&format!("member-tag-{}", member.user_id), member.is_ignored);
     let mut row = div()
         .id(gpui::SharedString::from(format!(
             "member-{}",
@@ -419,7 +421,11 @@ fn member_row(
         .child(if waiting {
             media::avatar_waiting(32.0, None).into_any_element()
         } else {
-            avatar(picture, &member.name, 32.0, None).into_any_element()
+            div()
+                .flex_none()
+                .opacity(pic_in)
+                .child(avatar(picture, &member.name, 32.0, None))
+                .into_any_element()
         })
         .child(
             div()
@@ -434,6 +440,7 @@ fn member_row(
             div()
                 .ml_auto()
                 .text_size(px(0.65 * theme::REM))
+                .opacity(tag_in)
                 .child(t("blocked"))
                 .e2e("span", "tag")
                 .attr("title", "You blocked this user")

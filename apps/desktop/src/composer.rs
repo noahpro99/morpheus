@@ -88,6 +88,8 @@ pub struct Composer {
     /// The width the box has for its row, when the host knows it (the voice chat panel),
     /// else the row's own layout decides (#363).
     row_width: Option<f32>,
+    /// The text box's own height as last drawn (what the lines need): the box eases from the height it had to this one (#1029).
+    input_h: std::rc::Rc<std::cell::Cell<f32>>,
     /// The text is kept as a draft in `drafts.json` (not for a thread's composer).
     keep_draft: bool,
     /// Enter was pressed while the timeline handle was still opening: send as soon as it opens (#650).
@@ -179,6 +181,7 @@ impl Composer {
             placeholder: None,
             may_send: true,
             row_width: None,
+            input_h: Default::default(),
             keep_draft: true,
             pending_send: false,
         };
@@ -308,20 +311,38 @@ impl Composer {
     /// `label` is the width of the vim mode label beside it (with its gap), which the
     /// buttons' share does not include (#366).
     fn input_box(&self, label: f32) -> AnyElement {
-        match self.row_width {
+        // The text box is as tall as its lines. It is held at the height it had and eases to the one the lines need, so a new
+        // line (or a sent message) grows and shrinks the composer, and the timeline above it, over a few frames (#1029).
+        let measured = self.input_h.clone();
+        let drawn = measured.get();
+        let key = format!("composer-input-h-{:p}", std::rc::Rc::as_ptr(&self.input_h));
+        let inner = div().relative().w_full().child(self.input.clone()).child(
+            gpui::canvas(
+                move |bounds, window, _| {
+                    let now = f32::from(bounds.size.height);
+                    if (measured.get() - now).abs() > 0.5 {
+                        measured.set(now);
+                        window.request_animation_frame();
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        );
+        let outer = match self.row_width {
             Some(row) => div()
                 .flex_shrink()
                 .min_w_0()
-                .w(px((row - tools_width() - label).max(40.0)))
-                .child(self.input.clone())
-                .into_any_element(),
-            None => div()
-                .flex_1()
-                .w_full()
-                .min_w_0()
-                .child(self.input.clone())
-                .into_any_element(),
-        }
+                .w(px((row - tools_width() - label).max(40.0))),
+            None => div().flex_1().w_full().min_w_0(),
+        };
+        let outer = if drawn > 0.0 {
+            outer.h(px(crate::motion::eased(&key, drawn))).overflow_hidden()
+        } else {
+            outer
+        };
+        outer.child(inner).into_any_element()
     }
 
     /// Whether the box has something open that Escape closes first: an edit
