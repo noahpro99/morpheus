@@ -40,6 +40,8 @@ struct Avatar: View {
             }
         }
         .frame(width: size, height: size)
+        .eases(image != nil)
+        .eases(name)
         .clipShape(RoundedRectangle(cornerRadius: corner ?? size / 2))
         .testID("avatar")
         .accessibilityHidden(true)

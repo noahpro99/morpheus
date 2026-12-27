@@ -111,6 +111,7 @@ struct CallView: View {
         Group {
             if let feed = card.feed { VideoCardTile(feed: feed, name: card.name, speaking: card.speaking, call: call, pip: pip) } else { personTile(card) }
         }
+        .eases(card.feed != nil)
     }
 
     private func personTile(_ card: CallCard) -> some View {
@@ -194,6 +195,7 @@ struct CallView: View {
                 }
             }
         }
+        .eases(def.topDown.map(\.id))
         .scrollContentBackground(.hidden)
         .background(model.theme.surface)
         .presentationDetents([.medium])
@@ -243,6 +245,7 @@ struct VideoCardTile: View {
             Text(name).font(.footnote.bold()).padding(.horizontal, 8).padding(.vertical, 4)
                 .glass(in: Capsule()).padding(8)
         }
+        .eases(image != nil)
         .aspectRatio(16 / 9, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.green, lineWidth: speaking ? 3 : 0))
@@ -307,6 +310,8 @@ private struct SignalRow: View {
             Spacer()
             if signal.quality != "unknown" { Text(signal.tooltip).font(.footnote).foregroundStyle(model.theme.muted).testID("call-signal-detail") }
         }
+        .eases(signal.quality)
+        .eases(signal.bars)
         .accessibilityElement(children: .combine)
         .testID(item.id)
         .task(id: live) {

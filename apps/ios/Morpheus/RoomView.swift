@@ -296,6 +296,10 @@ struct RoomView: View {
                     }
                     Color.clear.frame(height: topInset).accessibilityHidden(true)
                 }
+                // The loading rows fade out as the first load lands and the start marker takes the skeleton's place by fading. The rows above a message that arrives or is
+                // sent are not eased here yet: keying an animation on the newest row moved a room that was opening to its oldest end (the arrival check caught it, #1029).
+                .eases(room.rows.isEmpty)
+                .eases(room.atStart)
                 .padding(.horizontal)
             }
             .modifier(LoadsWhenNearTheEnd(scrolled: $scrolled, typing: composing, rowCount: room.rows.count) { Task { await room.loadOlder() } })
@@ -374,14 +378,16 @@ struct RoomView: View {
                             .testID("new-while-away")
                     }
                 }
+                .eases(arrivedWhileAway > 0)
                 .padding(.trailing, geometry.side).padding(.bottom, composerHeight + geometry.side)
                 .accessibilityLabel("Scroll to latest")
                 .testID("scroll-to-latest")
                 .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
             }
-            // The button fades and scales in and out (#1029); its transition was declared but nothing drove it.
-            .animation(.snappy(duration: 0.2), value: nearBottom)
+            // The button fades and scales in and out (#1029); its transition was declared but nothing drove it. A timed ease, not a spring: the spring's tail kept
+            // the view alive after it had faded, and it went in one more frame.
+            .eases(nearBottom)
         }
         .background(model.theme.surface)
         .overlay {
@@ -592,7 +598,7 @@ struct RoomView: View {
                     .transition(.scale.combined(with: .opacity))
                 }
             }
-            .animation(.snappy(duration: 0.2), value: canSend)
+            .eases(canSend)
             if showEmoji { EmojiPanel(pick: { draft += $0 }, backspace: { if !draft.isEmpty { draft.removeLast() } }).transition(.move(edge: .bottom)) }
             // They slide up and expand in (Medium2, emphasized decelerate), and out (Short4, emphasized accelerate), as Android's do.
             if !composing, thread == nil {
@@ -605,6 +611,7 @@ struct RoomView: View {
         .padding(.bottom, 6)
         .animation(.easeOut(duration: 0.2), value: modeBanner)
         .animation(.easeOut(duration: 0.2), value: suggestions.isEmpty)
+        .eases(suggestions.map(\.label))
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
         .testProbe("composer", "<composer>")
@@ -768,6 +775,21 @@ struct MessageView: View {
     @State private var entered: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var shown: CGFloat { entered ?? ((!arrives || reduceMotion) ? 1 : 0) }
+    /// Everything in the row that can change after it is drawn, as one value the row eases on.
+    private var look: String {
+        let kind = switch message.body {
+        case .text: "text"
+        case .notice: "notice"
+        case .emote: "emote"
+        case .image: "image"
+        case .gallery: "gallery"
+        case .file: "file"
+        case .other: "other"
+        }
+        let pills = shownReactions.map { "\($0.key) \($0.count) \($0.mine)" }.joined(separator: ",")
+        let flags = [message.showHeader, message.shield != nil, message.shield?.red ?? false, message.mentionsMe, message.replyTo != nil, message.sending, message.edited]
+        return [kind, message.plainText, "\(flags)", pills, message.readBy.joined(separator: ","), message.previewUrl ?? "", message.thread?.latest ?? "", message.thread?.count ?? ""].joined(separator: "|")
+    }
     /// The reactions this row was drawn with: another person's first reaction waits while the row is on screen (#1016, as Android's `reactionsWhileVisible`).
     @State private var drawnReactions: [ReactionItem]?
     @State private var who: ReactionItem?
@@ -844,6 +866,9 @@ struct MessageView: View {
                 .accessibilityElement(children: .contain)
             }
         }
+        // Whatever late news changes in a drawn row (a header, a shield, a reaction, a read mark, a thread chip, an edit, a card, the echo's dimming) fades or
+        // slides in instead of switching (#1029); the core already keeps it from changing the row under the reader (AGENTS.md section 4).
+        .eases(look)
         // A tap does nothing; a double tap starts a reply (as Android's message row does).
         .onTapGesture(count: 2) { if message.eventId != nil { Haptics.tap(); actions.reply(message) } } // lint-ok: the message row is not a button, Reply is its accessibility action
         // A long press opens the same sheet of actions Android has (the core's message menu), a bottom sheet, not a context menu.
@@ -1136,6 +1161,8 @@ struct EmojiPanel: View {
                 }
                 .padding(.horizontal, 16)
             }
+            // A search regroups the panel: sections and cells fade, the rest ease (#1029).
+            .eases(query)
         }
         .frame(height: 300)
         .overlay(alignment: .topLeading) {
@@ -1251,6 +1278,7 @@ struct LinkCard: View {
             .frame(width: Self.height - 16, height: Self.height - 16)
             .background(model.theme.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .eases(card?.image != nil)
             VStack(alignment: .leading, spacing: 2) {
                 Text(card?.site ?? URL(string: url)?.host ?? url).font(.caption).foregroundStyle(model.theme.muted).lineLimit(1).testID("preview-site")
                 Text(card?.title ?? (done ? url : " ")).font(.subheadline.bold()).foregroundStyle(model.theme.text).lineLimit(1).testID("preview-title")
@@ -1262,6 +1290,7 @@ struct LinkCard: View {
         .frame(maxWidth: 360, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
         .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .redacted(reason: done ? [] : .placeholder)
+        .eases(done)
         // The texts are their own elements (the e2e suite reads the title); the whole card is one tappable element over them.
         .accessibilityElement(children: .contain)
         .overlay {
@@ -1286,6 +1315,7 @@ struct MediaThumb: View {
         Group {
             if let image { Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true) } else { Color.clear }
         }
+        .eases(image != nil)
         .task(id: media.key()) {
             if let data = await media.thumbnail(width: 240, height: 240) { image = UIImage(data: data) }
         }
@@ -1304,6 +1334,7 @@ extension RoomView {
                 ForEach(definition.sections[0].items, id: \.id) { item in chip(item) }
             }
         }
+        .eases(roomIsEncrypted)
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsWidth = $0 }
@@ -1464,6 +1495,9 @@ struct PeopleSheet: View {
             .scrollContentBackground(.hidden)
             .testID(rows[0].id)
         }
+        // The tab chosen, the tabs and the people listed follow the reactions while the sheet is open: tints blend, rows fade (#1029).
+        .eases(selected)
+        .eases(groups.map(\.key))
         .background(model.theme.surface)
         .presentationDetents([.medium])
         .presentationDragIndicator(.visible)

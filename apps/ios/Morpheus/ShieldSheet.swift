@@ -11,6 +11,7 @@ struct MessageShield: View {
         Button { Haptics.tap(); open() } label: {
             Image(systemName: "shield").font(.footnote).foregroundStyle(shield.red ? model.theme.danger : model.theme.muted)
                 .frame(width: 16, height: 16).accessibilityHidden(true)
+                .eases(shield.red)
         }
         .buttonStyle(.plain)
         .padding(.top, 2)
@@ -36,6 +37,7 @@ struct ShieldSheet: View {
                 Image(systemName: "shield").foregroundStyle(shield.red ? model.theme.danger : model.theme.muted).accessibilityHidden(true)
                 Text("Why the shield?").font(.headline).testID("shield-sheet-title")
             }
+            .eases(shield.red)
             Button { dismiss(); profile() } label: {
                 HStack(spacing: 16) {
                     Avatar(name: message.senderName, media: message.senderAvatar, size: 40)

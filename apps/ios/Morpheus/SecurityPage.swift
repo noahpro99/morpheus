@@ -98,6 +98,14 @@ struct SecurityPage: View {
             }
             if let failure { Text(failure).font(.footnote).foregroundStyle(model.theme.danger).flipped.listRowBackground(Color.clear).listRowSeparator(.hidden) }
         }
+        // The devices, the status, the actions and a failure arrive as they load or change: they fade in and out, never switch (#1029).
+        .eases(devices?.map(\.id))
+        .eases(expanded)
+        .eases(status?.deviceVerified)
+        .eases(status != nil)
+        .eases(newKey != nil)
+        .eases(failure)
+        .eases(status.map { securityActions(deviceVerified: $0.deviceVerified, recovery: $0.recovery).map(\.label) })
         .task {
             choices = model.morpheus.lockTimeoutChoices()
             await reload()
@@ -261,6 +269,7 @@ private struct RecoveryKeySheet: View {
                     if let problem { Text(problem).foregroundStyle(model.theme.danger).testID("settings-error") }
                 }
             }
+            .eases(problem)
             .navigationTitle("Recovery key")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

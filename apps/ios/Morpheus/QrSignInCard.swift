@@ -52,6 +52,7 @@ struct QrSignInCard: View {
             // One size whatever it holds, so nothing moves when the server answers; at the accessibility text sizes it grows with its words (a fixed card let them run over the fields above).
             .frame(width: 220, height: textSize.isAccessibilitySize ? nil : 220)
             .frame(minHeight: 220)
+            .eases(stateKey)
             .accessibilityElement(children: .contain)
             .testID("qr-card")
             if case .unavailable? = model.qrState {} else {
@@ -60,6 +61,18 @@ struct QrSignInCard: View {
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// Which of the card's states it is in; the card cross-fades between them (#1029).
+    private var stateKey: String {
+        switch model.qrState {
+        case nil: "loading"
+        case .ready?: "ready"
+        case .unavailable?: "unavailable"
+        case .checkCodeNeeded?: "check"
+        case .connecting?: "connecting"
+        case .done?: "done"
+        }
     }
 
     @ViewBuilder

@@ -38,7 +38,7 @@ struct ListsView: View {
             }
             if palette {
                 Palette(close: { withAnimation(Motion.slide) { palette = false } }, choose: choose)
-                    .swipePage(back: { withAnimation(Motion.slide) { palette = false } })
+                    .swipePage(back: { palette = false })
                     .zIndex(1)
             }
         }
@@ -180,7 +180,7 @@ struct ListsView: View {
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressDim())
             .animation(.easeInOut(duration: 0.2), value: searchHint)
             .accessibilityLabel(searchHint)
             .testID("list-search")
@@ -190,9 +190,11 @@ struct ListsView: View {
                 meButton.opacity(1 - place).allowsHitTesting(place <= 0.5)
             }
             .frame(width: 48, height: 48)
+            .eases(currentServer?.key)
             .padding(.trailing, 4)
         }
-        .glass(in: Capsule(), interactive: true)
+        // Not interactive glass: its press bulge moved the bell and the buttons at the bar's end in one frame at each tap (#1029); a press dims the search label instead.
+        .glass(in: Capsule())
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
@@ -302,6 +304,7 @@ struct Bell: View {
                             .offset(x: -2, y: 4)
                     }
                 }
+                .eases(news)
                 .accessibilityHidden(true)
         }
         .accessibilityLabel(coreScreen("lists-bar").part("list-bar").row("bell").label)
@@ -355,7 +358,7 @@ struct ChannelsPane: View {
         } empty: {
             "No channels"
         }
-        .animation(Motion.rows, value: (scope?.sections ?? []).flatMap { $0.rooms.map(\.id) })
+        .animation(Motion.rows, value: (scope?.sections ?? []).flatMap { [($0.title ?? "")] + $0.rooms.map(\.id) })
         .testID("channels")
     }
 }
@@ -501,6 +504,8 @@ struct RoomRow: View {
                     .padding(.trailing, 4)
                 }
             }
+            .eases(room.isDm)
+            .eases(room.isVoice)
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                 guard !model.nav.swiping else { return }
                 Haptics.longPress()
@@ -567,6 +572,10 @@ struct RoomRowContent: View {
         .padding(.horizontal, 4)
         .frame(height: 56)
         .contentShape(Rectangle())
+        // What the row shows (the marks, the badges, the colours of an unread row) eases when it changes (#1029).
+        .eases([room.isDm, room.pinned, room.muted, unread, room.highlights > 0, room.unread > 0, model.morpheus.lockState(roomId: room.id).hasLock])
+        .eases(room.unread)
+        .eases(room.highlights)
     }
 
     private func count(_ n: UInt64) -> String { n > 99 ? "99+" : "\(n)" }
@@ -603,6 +612,7 @@ struct InviteRows: View {
             .accessibilityElement(children: .contain)
             .testID("invite-\(invite.name)")
         }
+        .eases(model.invites.map(\.id))
     }
 }
 

@@ -25,6 +25,7 @@ struct ChoiceRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
         }
+        .eases(chosen)
         .buttonStyle(.plain)
         .accessibilityAddTraits(chosen ? .isSelected : [])
         .testID(identifier)
@@ -77,6 +78,13 @@ struct PrivacyPage: View {
                 }
             }
         }
+        // The sections fade in when the room's facts arrive, the choice mark and the note ease (#1029).
+        .eases(info != nil)
+        .eases(info?.encrypted)
+        .eases(note)
+        .eases(failed)
+        .eases(join)
+        .eases(history)
         .testID("page-privacy")
         .alert("Turn on encryption", isPresented: $confirming) {
             Button("Turn on encryption", role: .destructive) {

@@ -51,6 +51,12 @@ struct InboxPage: View {
                 .testID("mark-read")
             }
         }
+        // Loading, All caught up and the groups swap by fading; rows that come and go ease (#1029).
+        .eases(nothing)
+        .eases(model.sidebar?.loaded == true)
+        .eases(rooms.map(\.id))
+        .eases(mentions.map(\.eventId))
+        .eases(model.invites.map(\.id))
         .accessibilityElement(children: .contain)
         .testID("inbox")
     }

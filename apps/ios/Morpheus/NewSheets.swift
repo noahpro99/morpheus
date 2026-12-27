@@ -40,6 +40,8 @@ struct NewPage: View {
                 }
                 .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
+                .eases(failure)
+                .eases(people.map(\.userId))
                 HStack(spacing: 8) {
                     TextField(prompt, text: $text)
                         .textInputAutocapitalization(kind == .dm || kind == .join ? .never : .words)
@@ -53,6 +55,7 @@ struct NewPage: View {
                             .foregroundStyle(model.theme.onAccentSolid)
                             .background(model.theme.accentSolid.opacity(text.isEmpty ? 0.35 : 1), in: Circle())
                             .frame(width: 44, height: 44).contentShape(Rectangle())
+                            .eases(text.isEmpty)
                     }
                     .disabled(text.isEmpty || working)
                     .accessibilityLabel("Go")
