@@ -114,9 +114,9 @@ struct SettingsRoot: View {
             .padding(.leading, 16).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .testID("settings-search")
         .glass(in: Capsule(), interactive: true)
         .padding(.horizontal, 12).padding(.vertical, 8)
+        .testID("settings-search")
     }
 
     private func askSignOut() async { asking = await model.signOutQuestion() }
