@@ -852,6 +852,8 @@ pub struct NotificationPreview {
     pub is_mention: bool,
     /// A ring: someone calling (MSC4075).
     pub is_call: bool,
+    /// The event has nothing to show (call membership, other state, reactions...): no notification at all (#1063).
+    pub hidden: bool,
     /// The sender's picture, for the notification's icon.
     pub sender_avatar: Option<crate::Media>,
     /// The photo, when the message is one.
@@ -860,6 +862,17 @@ pub struct NotificationPreview {
     pub server: Option<String>,
     /// Server (space) icon media if available.
     pub server_icon: Option<crate::Media>,
+}
+
+/// Whether a pushed event of this type is something to notify about: a message, a sticker, a poll, an undecryptable
+/// message (shown as "New message"), or a ring. Call membership (someone joining or leaving a voice channel), other state
+/// events, reactions and the like have no words, so they never notify (#1063).
+pub fn notice_event_shows(event_type: &str) -> bool {
+    crate::calls::is_ring(event_type)
+        || matches!(
+            event_type,
+            "m.room.message" | "m.room.encrypted" | "m.sticker" | "m.poll.start" | "org.matrix.msc3381.poll.start"
+        )
 }
 
 impl Core {
@@ -954,6 +967,10 @@ impl Core {
                 NotificationEvent::Timeline(event) => {
                     crate::calls::is_ring(&event.event_type().to_string())
                 }
+                NotificationEvent::Invite(_) => false,
+            };
+            let hidden = match &item.event {
+                NotificationEvent::Timeline(event) => !notice_event_shows(&event.event_type().to_string()),
                 NotificationEvent::Invite(_) => false,
             };
             let mut photo = None;
@@ -1068,6 +1085,7 @@ impl Core {
                 is_dm: item.is_direct_message_room || item.joined_members_count <= 2,
                 is_mention: item.has_mention.unwrap_or(false),
                 is_call,
+                hidden,
                 sender_avatar,
                 image,
                 server: server_name,
@@ -1397,5 +1415,20 @@ mod tests {
         let restored = restore_client(dir.path(), &stored).await.expect("restore fallback");
         assert_eq!(restored.user_id().map(|u| u.as_str()), Some("@bob:example.org"));
         assert_eq!(restored.device_id().map(|d| d.as_str()), Some("DEV2"));
+    }
+}
+
+#[cfg(test)]
+mod notice_event_tests {
+    use super::notice_event_shows;
+
+    #[test]
+    fn call_membership_and_other_state_never_notify_but_messages_and_rings_do() {
+        for hidden in ["m.call.member", "org.matrix.msc3401.call.member", "m.room.member", "m.reaction", "m.room.topic", "m.call.notify"] {
+            assert!(!notice_event_shows(hidden), "{hidden}");
+        }
+        for shown in ["m.room.message", "m.room.encrypted", "m.sticker", "m.rtc.notification", "org.matrix.msc4075.rtc.notification"] {
+            assert!(notice_event_shows(shown), "{shown}");
+        }
     }
 }
