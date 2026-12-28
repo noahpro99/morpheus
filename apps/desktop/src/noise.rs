@@ -378,14 +378,14 @@ pub fn controls<V: 'static>(
         .flex_1()
         .h(px(8.0))
         .rounded(px(4.0))
-        .bg(theme::fill_input())
+        .bg(rgb(theme::slider().unfilled))
         .overflow_hidden()
         .child(
             div()
                 .h_full()
                 .w(gpui::relative(fill))
                 .rounded(px(4.0))
-                .bg(rgb(theme::green())),
+                .bg(rgb(theme::slider().open)),
         )
         .e2e("div", "mic-meter")
         .attr("data-level", format!("{level:.3}"))
