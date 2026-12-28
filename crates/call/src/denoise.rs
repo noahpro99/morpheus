@@ -70,6 +70,72 @@ pub struct Denoiser {
     loud_run: usize,
     /// The quiet state: entered after [`QUIET_FRAMES`] non-speech frames, left after [`QUIET_EXIT`] speech ones.
     quiet_on: bool,
+    /// Onset guard (#1066): frames left in which a voiced rise over the quietest floor keeps what is above it.
+    guard: usize,
+    /// Noise level while the model is sure nothing is spoken (frames the guard let through do not count).
+    qref: f32,
+    gp: GuardParams,
+}
+
+/// Experiment parameters (env GUARD_*), to be fixed constants once measured.
+#[derive(Clone, Copy)]
+struct GuardParams {
+    on: bool,
+    ratio: f32,
+    over: f32,
+    hold: usize,
+    pitch: f32,
+    look: bool,
+    quiet_off: bool,
+    refc: u8,
+    need: usize,
+    crest: f32,
+    cap: f32,
+    armed: bool,
+    trace: bool,
+}
+
+impl GuardParams {
+    fn from_env() -> Self {
+        let f = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(d);
+        Self {
+            on: f("GUARD_ON", 0.0) > 0.0,
+            ratio: 10f32.powf(f("GUARD_RATIO_DB", 6.0) / 10.0),
+            over: 10f32.powf(f("GUARD_OVER_DB", 6.0) / 10.0),
+            hold: f("GUARD_HOLD", 25.0) as usize,
+            pitch: f("GUARD_PITCH", 0.5),
+            look: f("GUARD_LOOK", 1.0) > 0.0,
+            quiet_off: f("GUARD_QUIET_OFF", 1.0) > 0.0,
+            refc: f("GUARD_REF", 0.0) as u8,
+            need: f("GUARD_NEED", 1.0) as usize,
+            crest: f("GUARD_CREST", 0.0),
+            cap: 10f32.powf(f("GUARD_CAP_DB", 6.0) / 10.0),
+            armed: f("GUARD_ARMED", 0.0) > 0.0,
+            trace: f("GUARD_TRACE", 0.0) > 0.0,
+        }
+    }
+}
+
+/// Normalised autocorrelation peak (80-400 Hz) of `x` (48 kHz), on a 4x decimated copy.
+fn voicing(x: &[f32]) -> f32 {
+    let d: Vec<f32> = x.chunks_exact(4).map(|c| c.iter().sum::<f32>() * 0.25).collect();
+    let mut best = 0.0f32;
+    for lag in 30..=150usize {
+        if lag + 60 >= d.len() {
+            break;
+        }
+        let (mut xy, mut xx, mut yy) = (0.0f32, 0.0f32, 0.0f32);
+        for i in lag..d.len() {
+            xy += d[i] * d[i - lag];
+            xx += d[i] * d[i];
+            yy += d[i - lag] * d[i - lag];
+        }
+        let n = (xx * yy).sqrt();
+        if n > 1e-12 {
+            best = best.max(xy / n);
+        }
+    }
+    best
 }
 
 impl Denoiser {
@@ -120,6 +186,9 @@ impl Denoiser {
             quiet_run: 0,
             loud_run: 0,
             quiet_on: false,
+            guard: 0,
+            qref: 0.0,
+            gp: GuardParams::from_env(),
             tuning: *tuning,
         };
         denoiser.tune(tuning);
@@ -200,6 +269,47 @@ impl Denoiser {
             .for_each(|(i, s)| *i = *s);
         self.history.extend(frame.iter());
         let came: Vec<f32> = self.history.drain(..FRAME).collect();
+        let before = energy(&came);
+        if self.gp.on && !self.raw {
+            let w: Vec<f32> = self.history.iter().copied().collect();
+            let ahead: f32 = if self.gp.look { w.chunks_exact(FRAME).map(energy).fold(before, f32::max) } else { before };
+            if self.gp.refc == 2 && self.quiet_on && self.guard == 0 {
+                if self.qref == 0.0 {
+                    self.qref = self.floor();
+                } else if before < self.qref * self.gp.cap {
+                    self.qref = 0.95 * self.qref + 0.05 * before;
+                } else {
+                    self.qref *= 1.0023;
+                }
+            }
+            let refe = match self.gp.refc { 0 => self.noise, 1 => self.floor(), _ => self.qref };
+            let armed = !self.gp.armed || self.quiet_on || self.guard > 0;
+            let over = w.chunks_exact(FRAME).filter(|c| energy(c) > self.gp.ratio * refe).count();
+            let crest_ok = self.gp.crest <= 0.0 || {
+                let peak = w.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+                let rms = (energy(&w) / w.len() as f32).sqrt();
+                rms > 0.0 && peak / rms < self.gp.crest
+            };
+            if armed && refe > 0.0 && ahead > self.gp.ratio * refe && over >= self.gp.need && crest_ok && (self.gp.pitch <= 0.0 || voicing(&w) >= self.gp.pitch) {
+                self.guard = self.gp.hold;
+            }
+        }
+        if self.gp.trace && !self.raw {
+            let w: Vec<f32> = self.history.iter().copied().collect();
+            let db = |e: f32| 10.0 * (e / 480.0 + 1e-12).log10();
+            let peak = w.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+            let rms = (energy(&w) / w.len() as f32).sqrt();
+            let fr: Vec<f32> = w.chunks_exact(FRAME).map(energy).collect();
+            eprintln!("D {:.1} {:.1} {:.1} {:.1} {:.2} {:.1} {:.1} {:.1} {:.1}", db(before), db(fr[0]), db(fr[1]), db(fr[2]), voicing(&w), peak / rms.max(1e-9), db(self.qref), db(self.noise), db(self.confirmed));
+        }
+        let guarded = self.guard > 0;
+        if guarded {
+            self.guard -= 1;
+            if self.gp.quiet_off {
+                self.quiet_on = false;
+                self.quiet_run = 0;
+            }
+        }
         let quiet = !self.raw && self.tuning.smoothing() && self.quiet_on;
         if self.raw {
         } else if quiet {
@@ -211,6 +321,12 @@ impl Denoiser {
             Ok(l) => l,
             Err(_) => return,
         };
+        if self.gp.trace {
+            let db = |e: f32| 10.0 * (e / 480.0 + 1e-12).log10();
+            let w: Vec<f32> = self.history.iter().copied().collect();
+            eprintln!("V ahead {:.0} qref {:.0} voicing {:.2}", db(w.chunks_exact(FRAME).map(energy).fold(before, f32::max)), db(self.qref), voicing(&w));
+            eprintln!("T lsnr {lsnr:.1} in {:.0} out {:.0} noise {:.0} conf {:.0} quiet {} guard {}", db(before), db(energy(self.output.as_slice().unwrap_or_default())), db(self.noise), db(self.confirmed), self.quiet_on as u8, guarded as u8);
+        }
         self.quiet_run = if lsnr < QUIET_LSNR { self.quiet_run + 1 } else { 0 };
         self.loud_run = if lsnr < QUIET_EXIT_LSNR { 0 } else { self.loud_run + 1 };
         if self.quiet_run >= QUIET_FRAMES {
@@ -219,7 +335,6 @@ impl Denoiser {
             self.quiet_on = false;
         }
         self.run += 1;
-        let before = energy(&came);
         self.follow_noise(before);
         if self.run <= self.delay / FRAME {
             // The model's output is still of frames from before the gap.
@@ -242,10 +357,16 @@ impl Denoiser {
         } else {
             1.0
         };
-        let least = if self.quiet_on {
-            self.gain * 10f32.powf(-QUIET_FALL_DB / 20.0)
+        let guard_sp = if guarded && before > 1e-9 {
+            let refe = match self.gp.refc { 0 => self.noise, 1 => self.floor(), _ => self.qref };
+            (1.0 - self.gp.over * refe / before).max(0.0).sqrt() * self.keep()
         } else {
-            (self.gain * self.fall()).max(self.speech(before) * self.keep())
+            0.0
+        };
+        let least = if self.quiet_on {
+            (self.gain * 10f32.powf(-QUIET_FALL_DB / 20.0)).max(guard_sp)
+        } else {
+            (self.gain * self.fall()).max(self.speech(before) * self.keep()).max(guard_sp)
         };
         let mix = (least - gain).max(0.0);
         self.gain = gain.max(least);
