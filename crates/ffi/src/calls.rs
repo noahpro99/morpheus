@@ -85,6 +85,9 @@ pub struct CallCard {
     pub alert: bool,
     /// For a camera or screen: ask [`CallHandle::frame`] with this.
     pub feed: Option<String>,
+    /// A screen share with sound that this viewer muted for themselves (#1061): drawn as a red muted speaker on the share, in the alert
+    /// red of every mute by you (#763). Never set for a share without sound, for your own share or for a camera.
+    pub stream_muted: bool,
 }
 
 /// What the call screen shows now.
@@ -227,6 +230,7 @@ enum Command {
     Screen(bool),
     Watch(OwnedUserId, bool),
     PersonVolume(String, f32),
+    StreamVolume(String, f32),
     HideVideo(String, bool),
     OutputVolume(f32),
     Leave(oneshot::Sender<()>),
@@ -281,7 +285,8 @@ impl CallHandle {
 
     /// Play someone's shared screen's sound at this volume (0 to 2; 0 silences it for you alone), live (#436).
     pub fn set_stream_volume(&self, user_id: String, gain: f32) {
-        morpheus_call::set_user_track_volume(&user_id, morpheus_call::TrackSource::ScreenShare, gain);
+        // Through the call task, which tells the listener (the share's red mute mark follows it, #1061).
+        let _ = self.commands.send(Command::StreamVolume(user_id, gain));
     }
 
     /// Play the call at this volume (0 to 2), live.
@@ -535,6 +540,7 @@ impl Model {
                         alert: marks.iter().any(|m| m.alert),
                         user_id: user.to_string(),
                         feed: None,
+                        stream_muted: false,
                     }
                 }
                 Card::Video(feed) => {
@@ -555,6 +561,7 @@ impl Model {
                         alert: marks.iter().any(|m| m.alert),
                         user_id: feed.user.to_string(),
                         feed: (!unwatched).then(|| key),
+                        stream_muted: feed.screen && me.as_ref() != Some(&feed.user) && calls::stream_mark(morpheus_call::screen_audio_of_user(feed.user.as_str()).is_some(), stream_muted_by_me(&feed.user)).is_some(),
                     }
                 }
             })
@@ -598,7 +605,7 @@ impl Model {
             snapshot
                 .cards
                 .iter()
-                .map(|c| format!("{}{:?}{}{}", c.key, c.kind, c.speaking, c.alert))
+                .map(|c| format!("{}{:?}{}{}{}", c.key, c.kind, c.speaking, c.alert, c.stream_muted))
                 .collect::<Vec<_>>()
                 .join(","),
         );
@@ -962,6 +969,10 @@ async fn run_call(
                 } else {
                     morpheus_call::set_user_volume(&user, gain);
                 }
+            }
+            Next::Command(Some(Command::StreamVolume(user, gain))) => {
+                morpheus_call::set_user_track_volume(&user, morpheus_call::TrackSource::ScreenShare, gain);
+                model.tell();
             }
             Next::Command(Some(Command::HideVideo(user, on))) => {
                 if let Some(call) = &call {
@@ -1346,6 +1357,11 @@ pub fn call_set_screen_driver(driver: Arc<dyn ScreenDriver>) {
 #[uniffi::export]
 pub fn call_screen_frame(rgba: Vec<u8>, stride: u32, width: u32, height: u32) {
     morpheus_call::screen_frame(&rgba, stride as usize, width, height);
+}
+
+/// Whether the viewer muted this person's shared screen's sound for themselves (its volume plays at 0).
+fn stream_muted_by_me(user: &OwnedUserId) -> bool {
+    morpheus_call::user_track_volume(user.as_str(), morpheus_call::TrackSource::ScreenShare) <= 0.0
 }
 
 /// Whether the viewer has muted this person for themselves alone (their voice plays at volume 0, #763): the one mute that is

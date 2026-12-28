@@ -1457,11 +1457,20 @@ fn video_card(
         .then(|| shell.calls.screen_audio.get(&feed.user))
         .flatten()
         .map(|identity| morpheus_call::screen_audio(identity));
-    let stream_muted = heard.is_some() && shell.calls.stream_muted.contains(&feed.user);
-    if stream_muted {
-        // A small muted speaker while the stream is muted for you.
+    let stream_mark = crate::view_model::calls::stream_mark(
+        heard.is_some(),
+        shell.calls.stream_muted.contains(&feed.user),
+    )
+    .filter(|_| !own);
+    // A small red muted speaker while the stream is muted by you (#1061, #763); it fades in and out.
+    let mute_shown = if feed.screen && !own {
+        crate::motion::eased(&format!("stream-muted-{key}"), if stream_mark.is_some() { 1.0 } else { 0.0 })
+    } else {
+        0.0
+    };
+    if mute_shown > 0.001 {
+        let colour = crate::view_model::theme::readable_on(theme::danger(), theme::OVER_VIDEO);
         tile = tile.child(
-            crate::motion::fade_in(
             div()
                 .absolute()
                 .top(px(8.0))
@@ -1469,10 +1478,11 @@ fn video_card(
                 .p(px(5.0))
                 .rounded_full()
                 .bg(black(0.6))
-                .child(icon("volume-x", 14.0).text_color(rgb(theme::OVERLAY_TEXT))),
-                gpui::SharedString::from(format!("stream-muted-in-{key}")),
-            )
+                .opacity(mute_shown)
+                .child(icon("volume-x", 14.0).text_color(rgb(colour)))
                 .e2e("div", "stream-muted")
+                .attr("data-tone", format!("#{colour:06x}"))
+                .attr("data-shown", if stream_mark.is_some() { "true" } else { "false" })
                 .attr("title", "Stream muted"),
         );
     }
