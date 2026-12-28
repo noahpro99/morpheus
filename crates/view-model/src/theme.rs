@@ -184,7 +184,7 @@ pub fn contrast(a: u32, b: u32) -> f32 {
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
 }
 
-fn to_hsl(c: u32) -> (f32, f32, f32) {
+pub fn to_hsl(c: u32) -> (f32, f32, f32) {
     let [r, g, b] = channels(c).map(|v| v / 255.0);
     let (max, min) = (r.max(g).max(b), r.min(g).min(b));
     let l = (max + min) / 2.0;

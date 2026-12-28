@@ -877,16 +877,7 @@ fn menu_slider_el(
                         .inset_0(),
                 )
                 .child(
-                    slider_track(
-                        4.0,
-                        div().bg(rgba(theme::bg_selected())).child(
-                            div()
-                                .h_full()
-                                .w(gpui::relative((volume / max).clamp(0.0, 1.0)))
-                                .bg(rgb(theme::accent())),
-                        ),
-                    )
-                    .child(slider_handle(volume / max, 4.0))
+                    slider_bar(4.0, volume / max)
                     .e2e("div", "slider-track"),
                 )
                 .e2e("div", &format!("menu-slider {id_prefix}"))
@@ -896,20 +887,39 @@ fn menu_slider_el(
         .into_any_element()
 }
 
-/// The round knob on a volume slider's track, `fraction` of the way along;
-/// `top` lifts it so it is centred on the track.
-pub(crate) fn slider_handle(fraction: f32, top: f32) -> impl IntoElement {
+/// A whole slider bar, the one every slider uses (#1060): the track `h` px high, its
+/// unfilled part, the filled part up to `fraction` (0 to 1) and the thumb, all in the colours
+/// the theme derives with a 3:1 floor against any surface (`theme::slider`).
+pub(crate) fn slider_bar(h: f32, fraction: f32) -> gpui::Div {
+    let colours = theme::slider();
+    slider_track(
+        h,
+        div().bg(rgb(colours.unfilled)).child(
+            div()
+                .h_full()
+                .w(gpui::relative(fraction.clamp(0.0, 1.0)))
+                .bg(rgb(colours.filled)),
+        ),
+    )
+    .child(slider_handle(fraction, h))
+    .e2e("div", "slider-track")
+}
+
+/// The round knob on a slider's track, `fraction` of the way along, centred on a track `h`
+/// px high; a ring in the filled colour round a face that reads on it.
+pub(crate) fn slider_handle(fraction: f32, h: f32) -> impl IntoElement {
+    let colours = theme::slider();
     div()
         .absolute()
-        .top(px(-top - 2.0))
+        .top(px((h - 16.0) / 2.0))
         .left(gpui::relative(fraction.clamp(0.0, 1.0)))
         .ml(px(-8.0))
         .size(px(16.0))
         .rounded_full()
         .shadow_sm()
-        .bg(rgb(theme::on(theme::accent())))
+        .bg(rgb(colours.thumb))
         .border_2()
-        .border_color(rgb(theme::accent()))
+        .border_color(rgb(colours.filled))
         .e2e("div", "slider-handle")
 }
 

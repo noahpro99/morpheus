@@ -375,6 +375,12 @@ colours!(
     accent_tint,
 );
 
+/// The colours of every slider (#1060): derived from the palette with a 3:1 floor against any
+/// surface a slider can sit on, under the glass in use.
+pub fn slider() -> crate::view_model::slider::SliderColours {
+    palette().slider(glass_percent())
+}
+
 /// The foreground on each coloured fill (a primary button, a selected item, a danger
 /// or call button, a badge): black or white by contrast, whatever the theme or the
 /// custom colour. Anything drawn on a theme fill uses these, never a fixed white.

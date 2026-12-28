@@ -38,6 +38,7 @@ pub mod format;
 pub mod friends;
 pub mod diagnostics;
 pub mod glass;
+pub mod slider;
 pub mod gpu;
 pub mod history;
 pub mod hotkeys;
