@@ -469,6 +469,7 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                 if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
                 color = onColour(Identity.MediaBackdrop), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            if (card.kind == CardKind.SCREEN) StreamMutedMark(card, "stream-muted-${card.name}")
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
                 if (person?.deafened == true || person?.muted == true || card.alert) {
                     GlyphIcon(
@@ -483,6 +484,26 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
         }
         }
     }
+    }
+}
+
+/**
+ * The red muted speaker on a shared screen whose sound I muted for myself (#1061): the alert red of every mute by me (#763), so it reads as mine,
+ * not the sharer's. It fades in and out (#1029). The core says when (`CallCard.streamMuted`: a share with sound, not my own).
+ */
+@Composable
+private fun StreamMutedMark(card: CallCard, tag: String) {
+    androidx.compose.animation.AnimatedVisibility(
+        visible = card.streamMuted,
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.Standard)),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.Short3, easing = Motion.Standard)),
+    ) {
+        GlyphIcon(
+            dev.morpheus.app.R.drawable.ic_ms_volume_off,
+            Modifier.testTag(tag),
+            size = 16.dp,
+            tint = MaterialTheme.colorScheme.error,
+        )
     }
 }
 
@@ -997,10 +1018,13 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
             else -> Avatar(avatar, name, 160.dp)
         }
         IconAction(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, t("Back to the call"), "focus-close", close, Modifier.align(Alignment.TopStart), tint = Identity.MediaLight)
-        Text(
-            if (card.kind == CardKind.SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
-            Modifier.align(Alignment.BottomStart).padding(12.dp).testTag("focus-name"), color = Identity.MediaLight, style = MaterialTheme.typography.bodyMedium,
-        )
+        Row(Modifier.align(Alignment.BottomStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (card.kind == CardKind.SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
+                Modifier.testTag("focus-name"), color = Identity.MediaLight, style = MaterialTheme.typography.bodyMedium,
+            )
+            if (card.kind == CardKind.SCREEN) StreamMutedMark(card, "focus-stream-muted")
+        }
         if (zoomable) Box(Modifier.size(1.dp).semantics { stateDescription = "%.1f".format(java.util.Locale.ROOT, zoom) }.testTag("focus-zoom"))
     }
 }

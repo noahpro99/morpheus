@@ -109,7 +109,7 @@ struct CallView: View {
 
     private func tile(_ card: CallCard) -> some View {
         Group {
-            if let feed = card.feed { VideoCardTile(feed: feed, name: card.name, speaking: card.speaking, call: call, pip: pip) } else { personTile(card) }
+            if let feed = card.feed { VideoCardTile(feed: feed, name: card.name, speaking: card.speaking, streamMuted: card.streamMuted, call: call, pip: pip) } else { personTile(card) }
         }
     }
 
@@ -231,6 +231,8 @@ struct VideoCardTile: View {
     let feed: String
     let name: String
     let speaking: Bool
+    /// A share with sound that I muted for myself (#1061): a red muted speaker beside its name, the alert red of every mute by me (#763), fading in and out.
+    let streamMuted: Bool
     let call: CallModel
     let pip: CallPip
     @State private var image: UIImage?
@@ -240,8 +242,16 @@ struct VideoCardTile: View {
         ZStack(alignment: .bottomLeading) {
             model.theme.raised
             if let image { Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true) } else { ProgressView() }
-            Text(name).font(.footnote.bold()).padding(.horizontal, 8).padding(.vertical, 4)
-                .glass(in: Capsule()).padding(8)
+            HStack(spacing: 6) {
+                Text(name).font(.footnote.bold())
+                if streamMuted {
+                    Image(systemName: "speaker.slash.fill").font(.footnote).foregroundStyle(.red).accessibilityHidden(true)
+                        .transition(.opacity)
+                }
+            }
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .glass(in: Capsule()).padding(8)
+            .animation(.easeOut(duration: 0.2), value: streamMuted)
         }
         .aspectRatio(16 / 9, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -249,6 +259,7 @@ struct VideoCardTile: View {
         .animation(.easeOut(duration: 0.2), value: speaking)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) video")
+        .accessibilityValue(streamMuted ? "Stream muted" : "")
         .testID("call-video")
         .task {
             while !Task.isCancelled {

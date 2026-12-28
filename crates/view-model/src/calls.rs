@@ -386,6 +386,19 @@ pub fn marks_for_viewer(media: CallMedia, video: bool, muted_by_viewer: bool) ->
     marks
 }
 
+/// The mark on someone else's screen share when its sound is muted for the viewer alone (#1061): a
+/// muted speaker in the alert red, as for any mute by you (#763), so it is clear the viewer muted
+/// it, not the sharer. A share with no sound has nothing to mute and shows none; a share the
+/// sharer muted themselves is simply silent (the viewer has no mute of theirs on it).
+pub fn stream_mark(has_sound: bool, muted_by_viewer: bool) -> Option<Mark> {
+    (has_sound && muted_by_viewer).then_some(Mark {
+        class: "stream-muted",
+        title: "Stream muted",
+        glyph: Some("volume-x"),
+        alert: true,
+    })
+}
+
 /// Who a channel's call list shows, and who is still pending the server: the
 /// server's participants, and this account while it is in (or joining) the
 /// call. Only this account can be pending, and only until the server's list
@@ -1471,6 +1484,17 @@ pub fn voice_popup_menu(
 mod tests {
     use super::*;
     use crate::test_room::room;
+
+    #[test]
+    fn a_share_muted_by_me_shows_a_red_mute_mark_only_when_it_has_sound() {
+        let mark = stream_mark(true, true).expect("a muted share with sound is marked");
+        assert!(mark.alert, "muted by you is red (#763)");
+        assert_eq!(mark.glyph, Some("volume-x"));
+        assert_eq!(mark.class, "stream-muted");
+        assert_eq!(stream_mark(true, false), None, "not muted: no mark");
+        assert_eq!(stream_mark(false, true), None, "no sound: nothing to mute");
+        assert_eq!(stream_mark(false, false), None);
+    }
 
     #[test]
     fn a_focused_card_sits_at_the_top_and_the_strip_takes_the_height_left() {
