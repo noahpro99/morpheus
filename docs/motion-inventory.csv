@@ -1741,34 +1741,34 @@ desktop,apps/desktop/src/members.rs:423,member_row,cond-insert,else of waiting,,
 desktop,apps/desktop/src/members.rs:438,member_row,cond-insert,member.is_ignored,,animated,ev:members.change,fades in when it shows up on a drawn row (motion::arrives_late member-*)
 desktop,apps/desktop/src/menu.rs:104,impl Shell.open_menu,animation-api,motion::cancel,,animated,,uses the animation API
 desktop,apps/desktop/src/menu.rs:117,impl Shell.dismiss_menu,animation-api,motion::leave,,animated,,uses the animation API
-desktop,apps/desktop/src/menu.rs:284,render,cond-insert,Option<AnyElement>,,animated,do:context-menu,menu wrapped in motion::rise_in_leaving
-desktop,apps/desktop/src/menu.rs:328,render,animation-api,motion::leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/menu.rs:334,render,style-state,live,,not-ui,,"click-through handling while fading out, nothing drawn"
-desktop,apps/desktop/src/menu.rs:346,render,overlay,anchored(,,animated,do:context-menu,anchored panel wrapped in motion::rise_in_leaving
-desktop,apps/desktop/src/menu.rs:352,render,overlay,deferred(backdrop,,animated,do:context-menu,"backdrop layer fades with the panel, rise_in_leaving"
-desktop,apps/desktop/src/menu.rs:387,panel,cond-insert,menu.react,,instant-on-purpose,do:context-menu,menu.react is set when the menu is built and never mutated
-desktop,apps/desktop/src/menu.rs:398,panel,list,.children(QUICK_REACTIONS.into_iter().map(|key| { div() .id(gpui::ElementId::from(gpui::SharedString::from(for...,,instant-on-purpose,do:context-menu,QUICK_REACTIONS is a compile-time constant
-desktop,apps/desktop/src/menu.rs:418,panel,list,"for (row, item) in menu.items.iter().enumerate()",,instant-on-purpose,do:context-menu,menu.items is set when the menu is built and never mutated
-desktop,apps/desktop/src/menu.rs:441,panel,cond-insert,menu.anchor.is_some() && menu.panel_size.get().is_none(),,instant-on-purpose,do:context-menu,"invisible measuring frame before the entrance animation starts (opacity 0), not seen by the user"
-desktop,apps/desktop/src/menu.rs:444,panel,animation-api,motion::rise_in_leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/menu.rs:540,item_el,style-state,sub.is_none(),,instant-on-purpose,do:context-menu,sub.is_none() is a property of the item built with the menu
-desktop,apps/desktop/src/menu.rs:542,item_el,style-state,text_color(rgb(if lit { theme::on(highlight) } else { colour })),,animated,do:hover,text colour on item_base element with .id
-desktop,apps/desktop/src/menu.rs:542,item_el,style-state,.text_color(rgb(if lit { theme::on(highlight) } else { colour })),,animated,do:hover,text colour on item_base element with .id
-desktop,apps/desktop/src/menu.rs:543,item_el,style-state,lit,,animated,do:hover,highlight bg on item_base element with .id
-desktop,apps/desktop/src/menu.rs:545,item_el,style-state,!lit && item.fill.is_some(),,animated,do:hover,fill bg on item_base element with .id
-desktop,apps/desktop/src/menu.rs:571,item_el,cond-insert,let Some(name) = &item.avatar,,instant-on-purpose,do:context-menu,item.avatar is a property of the item built with the menu
-desktop,apps/desktop/src/menu.rs:577,item_el,switch,"menu_pic(menu, item)",,todo,ev:media-arrival,picture arrives after the menu item is drawn and replaces the placeholder
-desktop,apps/desktop/src/menu.rs:593,item_el,cond-insert,let Some(glyph) = glyph,,instant-on-purpose,do:context-menu,item glyph is a property of the item built with the menu
-desktop,apps/desktop/src/menu.rs:594,item_el,style-state,text_color(rgb(if lit || hovered { theme::on(highlight) } else { theme::text_faint() })),,todo,do:hover,icon colour snaps while the row bg eases (no .id on icon)
-desktop,apps/desktop/src/menu.rs:594,item_el,style-state,"el = el.child(icon(glyph, 16.0).text_color(rgb(if lit || hovered {",,todo,do:hover,icon colour snaps while the row bg eases (no .id on icon)
-desktop,apps/desktop/src/menu.rs:604,item_el,cond-insert,in_grid,,instant-on-purpose,do:context-menu,in_grid is fixed per menu item when the menu is built
-desktop,apps/desktop/src/menu.rs:606,item_el,cond-insert,else of in_grid,,instant-on-purpose,do:context-menu,in_grid is fixed per menu item when the menu is built
-desktop,apps/desktop/src/menu.rs:609,item_el,cond-insert,item.checked,,instant-on-purpose,do:context-menu,item.checked is a property of the item built with the menu; the menu closes on choice
-desktop,apps/desktop/src/menu.rs:613,item_el,cond-insert,item.has_submenu(),,instant-on-purpose,do:context-menu,has_submenu() is a property of the item built with the menu
-desktop,apps/desktop/src/menu.rs:614,item_el,style-state,text_color(r(rgb(if lit { theme::on(highlight) } else { theme::text_faint()),,todo,do:hover,chevron colour snaps while the row bg eases (no .id)
-desktop,apps/desktop/src/menu.rs:614,item_el,style-state,"el = el.child(div().ml(px(12.0)).child(""›"").text_color(rgb(if lit {",,todo,do:hover,chevron colour snaps while the row bg eases (no .id)
-desktop,apps/desktop/src/menu.rs:619,item_el,cond-insert,menu.open == Some(row),,todo,do:hover,submenu flyout pops in on hover with no easing
-desktop,apps/desktop/src/menu.rs:739,flyout,list,"for (sub, child) in item.children.iter().enumerate()",,todo,do:hover,submenu flyout items pop in with the flyout
+desktop,apps/desktop/src/menu.rs:285,render,cond-insert,Option<AnyElement>,,animated,do:context-menu,menu wrapped in motion::rise_in_leaving
+desktop,apps/desktop/src/menu.rs:329,render,animation-api,motion::leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/menu.rs:335,render,style-state,live,,not-ui,,"click-through handling while fading out, nothing drawn"
+desktop,apps/desktop/src/menu.rs:347,render,overlay,anchored(,,animated,do:context-menu,anchored panel wrapped in motion::rise_in_leaving
+desktop,apps/desktop/src/menu.rs:353,render,overlay,deferred(backdrop,,animated,do:context-menu,"backdrop layer fades with the panel, rise_in_leaving"
+desktop,apps/desktop/src/menu.rs:392,panel,cond-insert,menu.react,,instant-on-purpose,do:context-menu,menu.react is set when the menu is built and never mutated
+desktop,apps/desktop/src/menu.rs:403,panel,list,.children(QUICK_REACTIONS.into_iter().map(|key| { div() .id(gpui::ElementId::from(gpui::SharedString::from(for...,,instant-on-purpose,do:context-menu,QUICK_REACTIONS is a compile-time constant
+desktop,apps/desktop/src/menu.rs:423,panel,list,"for (row, item) in menu.items.iter().enumerate()",,instant-on-purpose,do:context-menu,menu.items is set when the menu is built and never mutated
+desktop,apps/desktop/src/menu.rs:446,panel,cond-insert,menu.anchor.is_some() && menu.panel_size.get().is_none(),,instant-on-purpose,do:context-menu,"invisible measuring frame before the entrance animation starts (opacity 0), not seen by the user"
+desktop,apps/desktop/src/menu.rs:449,panel,animation-api,motion::rise_in_leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/menu.rs:545,item_el,style-state,sub.is_none(),,instant-on-purpose,do:context-menu,sub.is_none() is a property of the item built with the menu
+desktop,apps/desktop/src/menu.rs:547,item_el,style-state,text_color(rgb(if lit { theme::on(highlight) } else { colour })),,animated,do:hover,text colour on item_base element with .id
+desktop,apps/desktop/src/menu.rs:547,item_el,style-state,.text_color(rgb(if lit { theme::on(highlight) } else { colour })),,animated,do:hover,text colour on item_base element with .id
+desktop,apps/desktop/src/menu.rs:548,item_el,style-state,lit,,animated,do:hover,highlight bg on item_base element with .id
+desktop,apps/desktop/src/menu.rs:550,item_el,style-state,!lit && item.fill.is_some(),,animated,do:hover,fill bg on item_base element with .id
+desktop,apps/desktop/src/menu.rs:576,item_el,cond-insert,let Some(name) = &item.avatar,,instant-on-purpose,do:context-menu,item.avatar is a property of the item built with the menu
+desktop,apps/desktop/src/menu.rs:582,item_el,switch,"menu_pic(menu, item)",,todo,ev:media-arrival,picture arrives after the menu item is drawn and replaces the placeholder
+desktop,apps/desktop/src/menu.rs:598,item_el,cond-insert,let Some(glyph) = glyph,,instant-on-purpose,do:context-menu,item glyph is a property of the item built with the menu
+desktop,apps/desktop/src/menu.rs:599,item_el,style-state,text_color(rgb(if lit || hovered { theme::on(highlight) } else { theme::text_faint() })),,todo,do:hover,icon colour snaps while the row bg eases (no .id on icon)
+desktop,apps/desktop/src/menu.rs:599,item_el,style-state,"el = el.child(icon(glyph, 16.0).text_color(rgb(if lit || hovered {",,todo,do:hover,icon colour snaps while the row bg eases (no .id on icon)
+desktop,apps/desktop/src/menu.rs:609,item_el,cond-insert,in_grid,,instant-on-purpose,do:context-menu,in_grid is fixed per menu item when the menu is built
+desktop,apps/desktop/src/menu.rs:611,item_el,cond-insert,else of in_grid,,instant-on-purpose,do:context-menu,in_grid is fixed per menu item when the menu is built
+desktop,apps/desktop/src/menu.rs:614,item_el,cond-insert,item.checked,,instant-on-purpose,do:context-menu,item.checked is a property of the item built with the menu; the menu closes on choice
+desktop,apps/desktop/src/menu.rs:618,item_el,cond-insert,item.has_submenu(),,instant-on-purpose,do:context-menu,has_submenu() is a property of the item built with the menu
+desktop,apps/desktop/src/menu.rs:619,item_el,style-state,text_color(r(rgb(if lit { theme::on(highlight) } else { theme::text_faint()),,todo,do:hover,chevron colour snaps while the row bg eases (no .id)
+desktop,apps/desktop/src/menu.rs:619,item_el,style-state,"el = el.child(div().ml(px(12.0)).child(""›"").text_color(rgb(if lit {",,todo,do:hover,chevron colour snaps while the row bg eases (no .id)
+desktop,apps/desktop/src/menu.rs:624,item_el,cond-insert,menu.open == Some(row),,todo,do:hover,submenu flyout pops in on hover with no easing
+desktop,apps/desktop/src/menu.rs:744,flyout,list,"for (sub, child) in item.children.iter().enumerate()",,todo,do:hover,submenu flyout items pop in with the flyout
 desktop,apps/desktop/src/message.rs:52,,cond-insert,Option<AnyElement>,,not-ui,,"struct field type, not a branch"
 desktop,apps/desktop/src/message.rs:218,para_el,cond-insert,has_edited,,todo,ev:edits,an edit (ev:edits) adds the (edited) label instantly
 desktop,apps/desktop/src/message.rs:241,para_el,switch,scope,,not-ui,,"picks selectable vs plain text widget, same look"
@@ -2127,81 +2127,81 @@ desktop,apps/desktop/src/room_dialogs.rs:2061,impl RoomDialog.body,cond-insert,l
 desktop,apps/desktop/src/room_dialogs.rs:2227,impl RoomDialog.render,list,.children(parts),,not-ui,,assembles the body parts; each part judged on its own row
 desktop,apps/desktop/src/room_list.rs:15,,animation-api,AnimationExt,,animated,,uses the animation API
 desktop,apps/desktop/src/room_list.rs:66,render,animation-api,motion::seen_already,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:120,render,cond-insert,let Scope::Space(space_id) = scope,,not-ui,,only attaches click and right-click handlers to the server name
-desktop,apps/desktop/src/room_list.rs:141,render,cond-insert,in_space,,todo,do:select-room;do:switch-server,chevron appears or disappears when the user switches between DMs and a server scope
-desktop,apps/desktop/src/room_list.rs:155,render,style-state,*scope == Scope::Dms,,todo,do:select-room;do:switch-server,header padding changes instantly when the user switches scope
-desktop,apps/desktop/src/room_list.rs:156,render,cond-insert,*scope == Scope::Dms,,todo,do:select-room;do:switch-server,header swaps instantly (DMs title vs server name) when the user switches scope
-desktop,apps/desktop/src/room_list.rs:158,render,cond-insert,else of *scope == Scope::Dms,,todo,do:select-room;do:switch-server,header swaps instantly (server name vs DMs title) when the user switches scope
-desktop,apps/desktop/src/room_list.rs:179,render,cond-insert,found.dms.is_empty() && found.channels.is_empty() && found.categories.iter().all(|c| c.2.is_empty()),,todo,ev:roomlist.insert;ev:roomlist.remove,empty-list message pops in or out when rooms arrive
-desktop,apps/desktop/src/room_list.rs:204,render,cond-insert,!pending.is_empty(),,todo,ev:invites,Invites header pops in at top of the DM list
-desktop,apps/desktop/src/room_list.rs:206,render,list,for room in &pending,,animated,ev:invites;do:accept-invite,invite rows glide and fade in (flip::Flip); one that goes is removed at once
-desktop,apps/desktop/src/room_list.rs:211,render,cond-insert,*scope == Scope::Dms,,todo,do:select-room,Friends row appears or disappears instantly when the user switches scope
-desktop,apps/desktop/src/room_list.rs:214,render,cond-insert,!found.dms.is_empty(),,todo,ev:roomlist.insert;ev:roomlist.remove,DM section pops in or out
-desktop,apps/desktop/src/room_list.rs:215,render,cond-insert,grouped,,todo,ev:roomlist.insert;ev:roomlist.remove,section heading pops in with the DM rows
-desktop,apps/desktop/src/room_list.rs:218,render,list,for room in &found.dms,,animated,ev:roomlist.insert;ev:roomlist.remove;ev:roomlist.reorder;do:create-room;ev:roomlist.reset,rows glide to their new place and a new row fades in (flip::Flip); a row that goes fades out where it was
-desktop,apps/desktop/src/room_list.rs:224,render,cond-insert,*scope != Scope::Dms,,todo,do:select-room,Rooms heading appears or disappears instantly when the user switches scope
-desktop,apps/desktop/src/room_list.rs:227,render,cond-insert,!found.channels.is_empty(),,todo,ev:roomlist.insert;ev:roomlist.remove,channel rows pop in and out
-desktop,apps/desktop/src/room_list.rs:228,render,list,"for (i, room) in found.channels.iter().enumerate()",,animated,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder;do:create-room;ev:roomlist.reset,rows glide to their new place and a new row fades in (flip::Flip); a row that goes fades out where it was
-desktop,apps/desktop/src/room_list.rs:239,render,list,"for (id, name, members) in &found.categories",,todo,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder,category headers pop in and out or jump
-desktop,apps/desktop/src/room_list.rs:262,render,list,"for (i, room) in members.iter().enumerate()",,animated,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder,rows glide to their new place and a new row fades in (flip::Flip); a row that goes fades out where it was
-desktop,apps/desktop/src/room_list.rs:267,render,cond-insert,!found.unjoined.is_empty(),,todo,ev:sync-state,More channels section pops in when the hierarchy lands
-desktop,apps/desktop/src/room_list.rs:269,render,list,for room in &found.unjoined,,animated,ev:sync-state,rows of More channels glide and fade in (flip::Flip); one that goes is removed at once
-desktop,apps/desktop/src/room_list.rs:274,render,cond-insert,"shell.directory_loading && matches!(scope, Scope::Space(_))",,todo,ev:sync-state,skeleton rows are replaced by the real rows when the server's room directory loads
-desktop,apps/desktop/src/room_list.rs:279,render,cond-insert,placeholders > 0,,todo,ev:sync-state,skeleton rows are replaced by the real rows when the server's room directory loads
-desktop,apps/desktop/src/room_list.rs:293,render,animation-api,motion::EXIT,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:300,render,list,"for (key, y, h, at) in crate::flip::gone(&scope_key)",,animated,ev:roomlist.remove,a room row that goes fades out where it was (flip::gone
-desktop,apps/desktop/src/room_list.rs:301,render,cond-insert,"key.starts_with(""_____"")",,animated,ev:roomlist.remove,which kind of row fades out where it was (flip::gone)
-desktop,apps/desktop/src/room_list.rs:305,render,cond-insert,"else of key.starts_with(""_____"")",,animated,ev:roomlist.remove,which kind of row fades out where it was (flip::gone)
-desktop,apps/desktop/src/room_list.rs:308,render,cond-insert,"key.starts_with(""_______"")",,animated,ev:roomlist.remove,which kind of row fades out where it was (flip::gone)
-desktop,apps/desktop/src/room_list.rs:310,render,cond-insert,"else of key.starts_with(""_______"")",,animated,ev:roomlist.remove,which kind of row fades out where it was (flip::gone)
-desktop,apps/desktop/src/room_list.rs:314,render,animation-api,motion::fade_out,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:332,render,style-state,theme::glass_percent().is_none(),,todo,ev:theme-change,sidebar fill switches between glass and opaque when the user changes the transparency setting
-desktop,apps/desktop/src/room_list.rs:335,render,cond-insert,theme::glass_percent().is_some(),,todo,ev:theme-change,sidebar glass layer appears or disappears when the user changes the transparency setting
-desktop,apps/desktop/src/room_list.rs:511,friends_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:511,friends_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:516,friends_row,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:517,friends_row,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
-desktop,apps/desktop/src/room_list.rs:531,friends_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,todo,do:select-room,icon colour flips on a child without an id
-desktop,apps/desktop/src/room_list.rs:531,friends_row,style-state,".child(icon(""users"", 22.0).text_color(rgb(if selected {",,todo,do:select-room,icon colour flips on a child without an id
-desktop,apps/desktop/src/room_list.rs:631,row,list,.children(call),,todo,ev:call.participants;ev:call.state,call participant strip pops in under the room row
-desktop,apps/desktop/src/room_list.rs:632,row,cond-insert,aside == Some(rail_drag::Zone::Before),,animated,do:drag-reorder,open_gap with_animation eases the gap the line sits in
-desktop,apps/desktop/src/room_list.rs:635,row,cond-insert,aside == Some(rail_drag::Zone::After),,animated,do:drag-reorder,open_gap with_animation eases the gap the line sits in
-desktop,apps/desktop/src/room_list.rs:685,row,animation-api,motion::arrived,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:687,row,style-state,fade < 1.0,,animated,ev:roomlist.insert,motion::arrived fades a joined room in
-desktop,apps/desktop/src/room_list.rs:696,open_gap,switch,at,,animated,do:drag-reorder,open_gap uses with_animation to ease the gap open
-desktop,apps/desktop/src/room_list.rs:698,open_gap,animation-api,with_animation,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:700,open_gap,animation-api,Animation::new,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:804,category_header,style-state,here(rail_drag::Zone::Onto),,animated,do:drag-reorder,drop bg on header element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:812,category_header,cond-insert,here(rail_drag::Zone::Before),,todo,do:drag-reorder,drop line pops in at the category header
-desktop,apps/desktop/src/room_list.rs:815,category_header,cond-insert,here(rail_drag::Zone::After),,todo,do:drag-reorder,drop line pops in at the category header
-desktop,apps/desktop/src/room_list.rs:926,room_button,style-state,gap(px(if room.is_dm { 12.0 } else { 8.0 })),,not-ui,,"spacing fixed by room kind (DM or not), not runtime state"
-desktop,apps/desktop/src/room_list.rs:928,room_button,style-state,py(px(if room.is_dm { 5.0 } else { 6.0 })),,not-ui,,"spacing fixed by room kind (DM or not), not runtime state"
-desktop,apps/desktop/src/room_list.rs:929,room_button,style-state,room.is_dm,,not-ui,,"min height fixed by room kind (DM or not), not runtime state"
-desktop,apps/desktop/src/room_list.rs:932,room_button,style-state,text_color(rgb(if lit { theme::text() } else { theme::text_muted() })),,animated,do:select-room;ev:roomlist.unread,room text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:932,room_button,style-state,.text_color(rgb(if lit {,,animated,do:select-room;ev:roomlist.unread,room text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:937,room_button,style-state,unread,,todo,ev:roomlist.unread,room name font weight flips bold/regular when the room gains or loses unread messages
-desktop,apps/desktop/src/room_list.rs:938,room_button,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:939,room_button,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
-desktop,apps/desktop/src/room_list.rs:995,room_button,cond-insert,room.is_dm,,not-ui,,avatar vs channel glyph fixed by room kind
-desktop,apps/desktop/src/room_list.rs:997,room_button,cond-insert,crate::view_model::scopes::room_has_icon(room),,todo,ev:profile-change,room icon vs glyph swaps when the room's avatar is set or removed (ev:profile-change)
-desktop,apps/desktop/src/room_list.rs:1011,room_button,cond-insert,else of crate::view_model::scopes::room_has_icon(room),,todo,ev:profile-change,glyph is replaced by the avatar when the room's avatar is set
-desktop,apps/desktop/src/room_list.rs:1061,room_button,switch,"(timer, chat_button)",,todo,do:hover;ev:call.state,chat button replaces timer on hover and timer appears with call
-desktop,apps/desktop/src/room_list.rs:1104,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:1105,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:1106,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:1107,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:1109,room_button,cond-insert,pinned,,animated,do:pin,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
-desktop,apps/desktop/src/room_list.rs:1112,room_button,cond-insert,locked,,animated,do:context-menu,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
-desktop,apps/desktop/src/room_list.rs:1120,room_button,cond-insert,unread || room.highlight_count > 0,,animated,ev:roomlist.unread,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
-desktop,apps/desktop/src/room_list.rs:1131,room_button,cond-insert,room.highlight_count > 0,,animated,ev:roomlist.unread,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
-desktop,apps/desktop/src/room_list.rs:1167,unjoined_skeletons,list,"for (i, width) in (0..count).map(|i| (i, 92.0 + ((i * 31) % 48) as f32))",,todo,ev:sync-state,skeleton rows are replaced by the real unjoined rows when the hierarchy loads
-desktop,apps/desktop/src/room_list.rs:1223,unjoined_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:1223,unjoined_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:1228,unjoined_row,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
-desktop,apps/desktop/src/room_list.rs:1229,unjoined_row,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
-desktop,apps/desktop/src/room_list.rs:1306,impl DragGhost.render,list,.children(glyph),,not-ui,,drag ghost shows a fixed glyph built at drag start
-desktop,apps/desktop/src/room_list.rs:1644,channel_glyph_live,cond-insert,voice,,not-ui,,"glyph fixed by channel kind, not runtime state"
-desktop,apps/desktop/src/room_list.rs:1670,channel_glyph_live,cond-insert,else of voice,,not-ui,,"glyph fixed by channel kind, not runtime state"
+desktop,apps/desktop/src/room_list.rs:144,render,cond-insert,in_space,,todo,do:select-room;do:switch-server,chevron appears or disappears when the user switches between DMs and a server scope
+desktop,apps/desktop/src/room_list.rs:159,render,style-state,*scope == Scope::Dms,,todo,do:select-room;do:switch-server,header padding changes instantly when the user switches scope
+desktop,apps/desktop/src/room_list.rs:160,render,cond-insert,*scope == Scope::Dms,,todo,do:select-room;do:switch-server,header swaps instantly (DMs title vs server name) when the user switches scope
+desktop,apps/desktop/src/room_list.rs:162,render,cond-insert,else of *scope == Scope::Dms,,todo,do:select-room;do:switch-server,header swaps instantly (server name vs DMs title) when the user switches scope
+desktop,apps/desktop/src/room_list.rs:169,render,cond-insert,in_space,,not-ui,,only attaches the invisible anchor probe to the server header; nothing appears
+desktop,apps/desktop/src/room_list.rs:184,render,cond-insert,found.dms.is_empty() && found.channels.is_empty() && found.categories.iter().all(|c| c.2.is_empty()),,todo,ev:roomlist.insert;ev:roomlist.remove,empty-list message pops in or out when rooms arrive
+desktop,apps/desktop/src/room_list.rs:209,render,cond-insert,!pending.is_empty(),,todo,ev:invites,Invites header pops in at top of the DM list
+desktop,apps/desktop/src/room_list.rs:211,render,list,for room in &pending,,animated,ev:invites;do:accept-invite,invite rows glide and fade in (flip::Flip); one that goes is removed at once
+desktop,apps/desktop/src/room_list.rs:216,render,cond-insert,*scope == Scope::Dms,,todo,do:select-room,Friends row appears or disappears instantly when the user switches scope
+desktop,apps/desktop/src/room_list.rs:219,render,cond-insert,!found.dms.is_empty(),,todo,ev:roomlist.insert;ev:roomlist.remove,DM section pops in or out
+desktop,apps/desktop/src/room_list.rs:220,render,cond-insert,grouped,,todo,ev:roomlist.insert;ev:roomlist.remove,section heading pops in with the DM rows
+desktop,apps/desktop/src/room_list.rs:223,render,list,for room in &found.dms,,animated,ev:roomlist.insert;ev:roomlist.remove;ev:roomlist.reorder;do:create-room;ev:roomlist.reset,rows glide to their new place and a new row fades in (flip::Flip); a row that goes fades out where it was
+desktop,apps/desktop/src/room_list.rs:229,render,cond-insert,*scope != Scope::Dms,,todo,do:select-room,Rooms heading appears or disappears instantly when the user switches scope
+desktop,apps/desktop/src/room_list.rs:232,render,cond-insert,!found.channels.is_empty(),,todo,ev:roomlist.insert;ev:roomlist.remove,channel rows pop in and out
+desktop,apps/desktop/src/room_list.rs:233,render,list,"for (i, room) in found.channels.iter().enumerate()",,animated,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder;do:create-room;ev:roomlist.reset,rows glide to their new place and a new row fades in (flip::Flip); a row that goes fades out where it was
+desktop,apps/desktop/src/room_list.rs:244,render,list,"for (id, name, members) in &found.categories",,todo,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder,category headers pop in and out or jump
+desktop,apps/desktop/src/room_list.rs:267,render,list,"for (i, room) in members.iter().enumerate()",,animated,ev:roomlist.insert;ev:roomlist.remove;do:drag-reorder,rows glide to their new place and a new row fades in (flip::Flip); a row that goes fades out where it was
+desktop,apps/desktop/src/room_list.rs:272,render,cond-insert,!found.unjoined.is_empty(),,todo,ev:sync-state,More channels section pops in when the hierarchy lands
+desktop,apps/desktop/src/room_list.rs:274,render,list,for room in &found.unjoined,,animated,ev:sync-state,rows of More channels glide and fade in (flip::Flip); one that goes is removed at once
+desktop,apps/desktop/src/room_list.rs:279,render,cond-insert,"shell.directory_loading && matches!(scope, Scope::Space(_))",,todo,ev:sync-state,skeleton rows are replaced by the real rows when the server's room directory loads
+desktop,apps/desktop/src/room_list.rs:284,render,cond-insert,placeholders > 0,,todo,ev:sync-state,skeleton rows are replaced by the real rows when the server's room directory loads
+desktop,apps/desktop/src/room_list.rs:298,render,animation-api,motion::EXIT,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:305,render,list,"for (key, y, h, at) in crate::flip::gone(&scope_key)",,animated,ev:roomlist.remove,a room row that goes fades out where it was (flip::gone
+desktop,apps/desktop/src/room_list.rs:306,render,cond-insert,"key.starts_with(""_____"")",,animated,ev:roomlist.remove,which kind of row fades out where it was (flip::gone)
+desktop,apps/desktop/src/room_list.rs:310,render,cond-insert,"else of key.starts_with(""_____"")",,animated,ev:roomlist.remove,which kind of row fades out where it was (flip::gone)
+desktop,apps/desktop/src/room_list.rs:313,render,cond-insert,"key.starts_with(""_______"")",,animated,ev:roomlist.remove,which kind of row fades out where it was (flip::gone)
+desktop,apps/desktop/src/room_list.rs:315,render,cond-insert,"else of key.starts_with(""_______"")",,animated,ev:roomlist.remove,which kind of row fades out where it was (flip::gone)
+desktop,apps/desktop/src/room_list.rs:319,render,animation-api,motion::fade_out,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:337,render,style-state,theme::glass_percent().is_none(),,todo,ev:theme-change,sidebar fill switches between glass and opaque when the user changes the transparency setting
+desktop,apps/desktop/src/room_list.rs:340,render,cond-insert,theme::glass_percent().is_some(),,todo,ev:theme-change,sidebar glass layer appears or disappears when the user changes the transparency setting
+desktop,apps/desktop/src/room_list.rs:516,friends_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:516,friends_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:521,friends_row,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:522,friends_row,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
+desktop,apps/desktop/src/room_list.rs:536,friends_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,todo,do:select-room,icon colour flips on a child without an id
+desktop,apps/desktop/src/room_list.rs:536,friends_row,style-state,".child(icon(""users"", 22.0).text_color(rgb(if selected {",,todo,do:select-room,icon colour flips on a child without an id
+desktop,apps/desktop/src/room_list.rs:636,row,list,.children(call),,todo,ev:call.participants;ev:call.state,call participant strip pops in under the room row
+desktop,apps/desktop/src/room_list.rs:637,row,cond-insert,aside == Some(rail_drag::Zone::Before),,animated,do:drag-reorder,open_gap with_animation eases the gap the line sits in
+desktop,apps/desktop/src/room_list.rs:640,row,cond-insert,aside == Some(rail_drag::Zone::After),,animated,do:drag-reorder,open_gap with_animation eases the gap the line sits in
+desktop,apps/desktop/src/room_list.rs:690,row,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:692,row,style-state,fade < 1.0,,animated,ev:roomlist.insert,motion::arrived fades a joined room in
+desktop,apps/desktop/src/room_list.rs:701,open_gap,switch,at,,animated,do:drag-reorder,open_gap uses with_animation to ease the gap open
+desktop,apps/desktop/src/room_list.rs:703,open_gap,animation-api,with_animation,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:705,open_gap,animation-api,Animation::new,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:809,category_header,style-state,here(rail_drag::Zone::Onto),,animated,do:drag-reorder,drop bg on header element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:817,category_header,cond-insert,here(rail_drag::Zone::Before),,todo,do:drag-reorder,drop line pops in at the category header
+desktop,apps/desktop/src/room_list.rs:820,category_header,cond-insert,here(rail_drag::Zone::After),,todo,do:drag-reorder,drop line pops in at the category header
+desktop,apps/desktop/src/room_list.rs:931,room_button,style-state,gap(px(if room.is_dm { 12.0 } else { 8.0 })),,not-ui,,"spacing fixed by room kind (DM or not), not runtime state"
+desktop,apps/desktop/src/room_list.rs:933,room_button,style-state,py(px(if room.is_dm { 5.0 } else { 6.0 })),,not-ui,,"spacing fixed by room kind (DM or not), not runtime state"
+desktop,apps/desktop/src/room_list.rs:934,room_button,style-state,room.is_dm,,not-ui,,"min height fixed by room kind (DM or not), not runtime state"
+desktop,apps/desktop/src/room_list.rs:937,room_button,style-state,text_color(rgb(if lit { theme::text() } else { theme::text_muted() })),,animated,do:select-room;ev:roomlist.unread,room text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:937,room_button,style-state,.text_color(rgb(if lit {,,animated,do:select-room;ev:roomlist.unread,room text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:942,room_button,style-state,unread,,todo,ev:roomlist.unread,room name font weight flips bold/regular when the room gains or loses unread messages
+desktop,apps/desktop/src/room_list.rs:943,room_button,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:944,room_button,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
+desktop,apps/desktop/src/room_list.rs:1000,room_button,cond-insert,room.is_dm,,not-ui,,avatar vs channel glyph fixed by room kind
+desktop,apps/desktop/src/room_list.rs:1002,room_button,cond-insert,crate::view_model::scopes::room_has_icon(room),,todo,ev:profile-change,room icon vs glyph swaps when the room's avatar is set or removed (ev:profile-change)
+desktop,apps/desktop/src/room_list.rs:1016,room_button,cond-insert,else of crate::view_model::scopes::room_has_icon(room),,todo,ev:profile-change,glyph is replaced by the avatar when the room's avatar is set
+desktop,apps/desktop/src/room_list.rs:1066,room_button,switch,"(timer, chat_button)",,todo,do:hover;ev:call.state,chat button replaces timer on hover and timer appears with call
+desktop,apps/desktop/src/room_list.rs:1109,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:1110,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:1111,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:1112,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/room_list.rs:1114,room_button,cond-insert,pinned,,animated,do:pin,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
+desktop,apps/desktop/src/room_list.rs:1117,room_button,cond-insert,locked,,animated,do:context-menu,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
+desktop,apps/desktop/src/room_list.rs:1125,room_button,cond-insert,unread || room.highlight_count > 0,,animated,ev:roomlist.unread,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
+desktop,apps/desktop/src/room_list.rs:1136,room_button,cond-insert,room.highlight_count > 0,,animated,ev:roomlist.unread,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
+desktop,apps/desktop/src/room_list.rs:1172,unjoined_skeletons,list,"for (i, width) in (0..count).map(|i| (i, 92.0 + ((i * 31) % 48) as f32))",,todo,ev:sync-state,skeleton rows are replaced by the real unjoined rows when the hierarchy loads
+desktop,apps/desktop/src/room_list.rs:1228,unjoined_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:1228,unjoined_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:1233,unjoined_row,style-state,selected,,animated,do:select-room,selected bg on element with .id (GPUI eases colour)
+desktop,apps/desktop/src/room_list.rs:1234,unjoined_row,style-state,!selected,,animated,do:hover,hover bg and text colour on element with .id
+desktop,apps/desktop/src/room_list.rs:1311,impl DragGhost.render,list,.children(glyph),,not-ui,,drag ghost shows a fixed glyph built at drag start
+desktop,apps/desktop/src/room_list.rs:1649,channel_glyph_live,cond-insert,voice,,not-ui,,"glyph fixed by channel kind, not runtime state"
+desktop,apps/desktop/src/room_list.rs:1675,channel_glyph_live,cond-insert,else of voice,,not-ui,,"glyph fixed by channel kind, not runtime state"
 desktop,apps/desktop/src/room_preview.rs:145,impl RoomPreview.render,cond-insert,let Some(topic) = crate::view_model::links::preview_topic(&self.room),,instant-on-purpose,do:open-page,topic comes from the preview data fetched before the preview page opens (RoomPreview::new takes the resolved room)
 desktop,apps/desktop/src/room_preview.rs:153,impl RoomPreview.render,cond-insert,self.asked,,todo,do:press,Request sent note pops in above the buttons
 desktop,apps/desktop/src/room_preview.rs:162,impl RoomPreview.render,cond-insert,let Some(error) = &self.error,,todo,ev:error,error line pops in above the buttons
@@ -2480,33 +2480,33 @@ desktop,apps/desktop/src/timeline.rs:1481,impl TimelineView.render_row,cond-inse
 desktop,apps/desktop/src/timeline.rs:1508,impl TimelineView.render_row,cond-insert,self.ignored.contains(row.message.sender.as_str()) && !self.revealed.contains(&row.message.unique_id),,todo,do:expand-collapse,ignored message unfolds with no easing
 desktop,apps/desktop/src/timeline.rs:1673,impl TimelineView.render_row,animation-api,motion::arrives_late,,animated,,uses the animation API
 desktop,apps/desktop/src/timeline.rs:1674,impl TimelineView.render_row,cond-insert,let Some(readers) = seen_readers,,animated,ev:receipts,the faces fade in when they show up under a drawn row (motion::arrives_late read-by-faces)
-desktop,apps/desktop/src/timeline.rs:1708,impl TimelineView.render_row,list,"for (i, user) in visible_readers.into_iter().enumerate()",,animated,ev:receipts,the faces fade in when they show up under a drawn row (motion::arrives_late read-by-faces)
-desktop,apps/desktop/src/timeline.rs:1734,impl TimelineView.render_row,cond-insert,let Some(label) = overflow_label,,animated,ev:receipts,the faces fade in when they show up under a drawn row (motion::arrives_late read-by-faces)
-desktop,apps/desktop/src/timeline.rs:1775,impl TimelineView.render_row,cond-insert,let Some(centre) = single_column,,todo,ev:receipts,receipts placement flips between single column and gutter as the window is resized
-desktop,apps/desktop/src/timeline.rs:1785,impl TimelineView.render_row,cond-insert,fits,,todo,ev:receipts,receipt faces move into or out of the text line as the window is resized or text changes
-desktop,apps/desktop/src/timeline.rs:1795,impl TimelineView.render_row,cond-insert,else of fits,,todo,ev:receipts,receipt faces move to a separate line as the window is resized or text changes
-desktop,apps/desktop/src/timeline.rs:1799,impl TimelineView.render_row,cond-insert,"self.reserve.show( &row.message.unique_id, crate::view_model::no_jump::Late::ReceiptsBelow, true, newest, )",,instant-on-purpose,ev:receipts,"AGENTS.md section 4 no-jump rule: the receipts slot is reserved before the faces arrive, so it never moves a drawn row"
-desktop,apps/desktop/src/timeline.rs:1837,impl TimelineView.render_row,switch,receipts_overlay,,animated,ev:receipts,the faces fade in when they show up under a drawn row (motion::arrives_late read-by-faces)
-desktop,apps/desktop/src/timeline.rs:2331,impl TimelineView.scrollbar_el,cond-insert,Option<AnyElement>,,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2373,impl TimelineView.scrollbar_el,cond-insert,let thumb = (frame.opacity > 0.0).then(||,,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2381,impl TimelineView.scrollbar_el,style-state,bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() })),,todo,do:hover,thumb colour switches when it widens
-desktop,apps/desktop/src/timeline.rs:2427,impl TimelineView.scrollbar_el,list,.children(thumb),,animated,do:scroll,thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2471,impl TimelineView.render,list,list(self.list.clone(),,animated,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions;do:send-message;do:delete-message,a message arriving at the newest end rises 6 px and fades in over 200 ms (motion::enter in TimelineView::rebuild); prepend and first load stay instant (motion_1029)
-desktop,apps/desktop/src/timeline.rs:2499,impl TimelineView.render,list,.children(scrollbar),,animated,do:scroll,scrollbar thumb opacity eased by the scrollbar frame
-desktop,apps/desktop/src/timeline.rs:2503,impl TimelineView.render,cond-insert,dragging,,not-ui,do:scroll,invisible mouse listener canvas while dragging
-desktop,apps/desktop/src/timeline.rs:2542,impl TimelineView.render,cond-insert,let Some(error) = &self.load_error,,todo,ev:error,load error text pops in
-desktop,apps/desktop/src/timeline.rs:2561,impl TimelineView.render,cond-insert,away,jump-to-bottom,animated,do:scroll;do:jump-to-latest,jump pill uses motion::rise_in
-desktop,apps/desktop/src/timeline.rs:2591,impl TimelineView.render,list,".children(show_key.then(|| { crate::dialogs::key_cap_hover( ""Esc"", rest_fill, hover_fill, ""jump-pill"", ) }))",,instant-on-purpose,do:open-thread,show_key is fixed by the panel mode (thread vs side panel) when the view is built
-desktop,apps/desktop/src/timeline.rs:2600,impl TimelineView.render,animation-api,motion::rise_in,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:2647,impl TimelineView.render,cond-insert,banner,,todo,ev:verification;do:verify,key banner pops in above the timeline
-desktop,apps/desktop/src/timeline.rs:2669,key_banner,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2674,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2674,key_banner,style-state,.text_color(if primary {,,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:1713,impl TimelineView.render_row,list,"for (i, user) in visible_readers.into_iter().enumerate()",,animated,ev:receipts,the faces fade in when they show up under a drawn row (motion::arrives_late read-by-faces)
+desktop,apps/desktop/src/timeline.rs:1739,impl TimelineView.render_row,cond-insert,let Some(label) = overflow_label,,animated,ev:receipts,the faces fade in when they show up under a drawn row (motion::arrives_late read-by-faces)
+desktop,apps/desktop/src/timeline.rs:1780,impl TimelineView.render_row,cond-insert,let Some(centre) = single_column,,todo,ev:receipts,receipts placement flips between single column and gutter as the window is resized
+desktop,apps/desktop/src/timeline.rs:1790,impl TimelineView.render_row,cond-insert,fits,,todo,ev:receipts,receipt faces move into or out of the text line as the window is resized or text changes
+desktop,apps/desktop/src/timeline.rs:1800,impl TimelineView.render_row,cond-insert,else of fits,,todo,ev:receipts,receipt faces move to a separate line as the window is resized or text changes
+desktop,apps/desktop/src/timeline.rs:1804,impl TimelineView.render_row,cond-insert,"self.reserve.show( &row.message.unique_id, crate::view_model::no_jump::Late::ReceiptsBelow, true, newest, )",,instant-on-purpose,ev:receipts,"AGENTS.md section 4 no-jump rule: the receipts slot is reserved before the faces arrive, so it never moves a drawn row"
+desktop,apps/desktop/src/timeline.rs:1842,impl TimelineView.render_row,switch,receipts_overlay,,animated,ev:receipts,the faces fade in when they show up under a drawn row (motion::arrives_late read-by-faces)
+desktop,apps/desktop/src/timeline.rs:2336,impl TimelineView.scrollbar_el,cond-insert,Option<AnyElement>,,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2378,impl TimelineView.scrollbar_el,cond-insert,let thumb = (frame.opacity > 0.0).then(||,,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2386,impl TimelineView.scrollbar_el,style-state,bg(rgb(if frame.wide { theme::text_muted() } else { theme::text_faint() })),,todo,do:hover,thumb colour switches when it widens
+desktop,apps/desktop/src/timeline.rs:2432,impl TimelineView.scrollbar_el,list,.children(thumb),,animated,do:scroll,thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2476,impl TimelineView.render,list,list(self.list.clone(),,animated,ev:timeline.append;ev:timeline.prepend;ev:timeline.insert;ev:timeline.set;ev:timeline.remove;ev:timeline.reset;ev:timeline.local-echo;ev:timeline.send-state;ev:redactions;do:send-message;do:delete-message,a message arriving at the newest end rises 6 px and fades in over 200 ms (motion::enter in TimelineView::rebuild); prepend and first load stay instant (motion_1029)
+desktop,apps/desktop/src/timeline.rs:2504,impl TimelineView.render,list,.children(scrollbar),,animated,do:scroll,scrollbar thumb opacity eased by the scrollbar frame
+desktop,apps/desktop/src/timeline.rs:2508,impl TimelineView.render,cond-insert,dragging,,not-ui,do:scroll,invisible mouse listener canvas while dragging
+desktop,apps/desktop/src/timeline.rs:2547,impl TimelineView.render,cond-insert,let Some(error) = &self.load_error,,todo,ev:error,load error text pops in
+desktop,apps/desktop/src/timeline.rs:2566,impl TimelineView.render,cond-insert,away,jump-to-bottom,animated,do:scroll;do:jump-to-latest,jump pill uses motion::rise_in
+desktop,apps/desktop/src/timeline.rs:2596,impl TimelineView.render,list,".children(show_key.then(|| { crate::dialogs::key_cap_hover( ""Esc"", rest_fill, hover_fill, ""jump-pill"", ) }))",,instant-on-purpose,do:open-thread,show_key is fixed by the panel mode (thread vs side panel) when the view is built
+desktop,apps/desktop/src/timeline.rs:2605,impl TimelineView.render,animation-api,motion::rise_in,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:2652,impl TimelineView.render,cond-insert,banner,,todo,ev:verification;do:verify,key banner pops in above the timeline
+desktop,apps/desktop/src/timeline.rs:2674,key_banner,style-state,bg(if primary { rgb(theme::accent()) } else { gpui::rgba(theme::bg_hover()).into() }),,not-ui,ev:verification,primary flag constant per button
 desktop,apps/desktop/src/timeline.rs:2679,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:2679,key_banner,style-state,".child(icon(glyph, 16.0).text_color(if primary {",,not-ui,ev:verification,primary flag constant per button
-desktop,apps/desktop/src/timeline.rs:3243,impl TimelineView.edit_glide_begin,animation-api,motion::reduced,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:3255,impl TimelineView.edit_settle_begin,animation-api,motion::reduced,,animated,,uses the animation API
-desktop,apps/desktop/src/timeline.rs:3462,impl TimelineView.edit_el,cond-insert,Option<AnyElement>,,todo,do:edit-message,"the message text is replaced by the edit input when the user starts editing, and back when done"
+desktop,apps/desktop/src/timeline.rs:2679,key_banner,style-state,.text_color(if primary {,,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2684,key_banner,style-state,text_color(if primary { rgb(theme::on_accent()) } else { rgb(theme::text()) }),,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:2684,key_banner,style-state,".child(icon(glyph, 16.0).text_color(if primary {",,not-ui,ev:verification,primary flag constant per button
+desktop,apps/desktop/src/timeline.rs:3248,impl TimelineView.edit_glide_begin,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:3260,impl TimelineView.edit_settle_begin,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/timeline.rs:3467,impl TimelineView.edit_el,cond-insert,Option<AnyElement>,,todo,do:edit-message,"the message text is replaced by the edit input when the user starts editing, and back when done"
 desktop,apps/desktop/src/titlebar.rs:45,title_mark,switch,server,,todo,do:select-room,title mark swaps between logo and server icon
 desktop,apps/desktop/src/titlebar.rs:191,streamer_button,cond-insert,!on,,todo,do:toggle-setting,streamer button pops in and out
 desktop,apps/desktop/src/titlebar.rs:244,render,animation-api,motion::eased,,animated,,uses the animation API
