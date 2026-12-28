@@ -5,8 +5,10 @@
 //! gateway (Sunup and other Web Push servers).
 
 use matrix_sdk::ruma::{
-    api::client::push::{PusherIds, PusherInit, PusherKind, get_pushers},
-    push::{HttpPusherData, PushFormat},
+    api::client::push::{PusherIds, PusherInit, PusherKind, get_pushers, set_pushrule},
+    push::{
+        Action, EventMatchConditionData, HttpPusherData, NewConditionalPushRule, NewPushRule, PushCondition, PushFormat,
+    },
 };
 
 use crate::{CoreFuture, Error, Session};
@@ -30,6 +32,19 @@ pub struct PushRegistration {
     pub gateway: String,
 }
 
+/// The id of the account's override rule that stops call membership events (someone joining or leaving a voice channel)
+/// from being pushed at all (#1063).
+pub const CALL_MEMBER_RULE: &str = "dev.morpheus.rule.call_member_silent";
+
+/// Put the call membership override rule on the account: PUT is idempotent, so every sign-in and push registration
+/// just writes the same rule again. Rings (m.rtc.notification) are other events and keep notifying.
+async fn silence_call_membership(client: &matrix_sdk::Client) -> Result<(), matrix_sdk::Error> {
+    let conditions = vec![PushCondition::EventMatch(EventMatchConditionData::new("type".to_owned(), "*call.member".to_owned()))];
+    let rule = NewPushRule::Override(NewConditionalPushRule::new(CALL_MEMBER_RULE.to_owned(), conditions, Vec::<Action>::new()));
+    client.send(set_pushrule::v3::Request::new(rule)).await?;
+    Ok(())
+}
+
 impl Session {
     /// Have the homeserver send notifications to `endpoint`; returns the
     /// gateway it goes through. `device_name` labels it on the server.
@@ -49,6 +64,10 @@ impl Session {
                 lang: "en".to_owned(),
             };
             client.pusher().set(pusher.into(), false).await?;
+            // Best effort: the app also drops these pushes itself, so a server that refuses the rule loses nothing.
+            if let Err(err) = silence_call_membership(&client).await {
+                tracing::debug!(%err, "could not set the call membership push rule");
+            }
             Ok(gateway)
         })
     }

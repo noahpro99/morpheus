@@ -29,6 +29,15 @@ pub struct PushNotice {
     pub server_icon: Option<Vec<u8>>,
     /// Whether this is a group chat or server channel (not a 1:1 DM).
     pub is_group: bool,
+    /// The event has nothing to show (call membership and other state): show no notification at all.
+    pub hidden: bool,
+}
+
+impl PushNotice {
+    /// Nothing to show: the push was call membership or other state (#1063).
+    pub fn hidden() -> Self {
+        Self { title: String::new(), body: String::new(), sender: String::new(), call: false, icon: None, image: None, channel: None, server: None, server_icon: None, is_group: false, hidden: true }
+    }
 }
 
 #[uniffi::export]
@@ -52,6 +61,9 @@ impl Morpheus {
 pub async fn preview_push(data_dir: String, room_id: String, event_id: String) -> Option<PushNotice> {
     let core = Core::with_session_store(data_dir.clone(), SessionStoreKind::File).ok()?;
     let preview = core.preview_notification(room_id, event_id).await.ok()??;
+    if preview.hidden {
+        return Some(PushNotice::hidden());
+    }
     // What this device's settings allow: nothing at all when notifications are off here.
     let dir = std::path::Path::new(&data_dir);
     // A call rings whatever the content setting says; a message follows it, and nothing shows when notifications are off here.
@@ -76,6 +88,7 @@ pub async fn preview_push(data_dir: String, room_id: String, event_id: String) -
         server,
         server_icon,
         is_group,
+        hidden: false,
     })
 }
 
@@ -189,6 +202,12 @@ mod stack_tests {
     }
 
     #[test]
+    fn a_hidden_notice_shows_nothing() {
+        let n = PushNotice::hidden();
+        assert!(n.hidden && !n.call && n.title.is_empty() && n.body.is_empty());
+    }
+
+    #[test]
     fn push_notice_metadata_fields() {
         let notice = PushNotice {
             title: "alice in general".into(),
@@ -201,6 +220,7 @@ mod stack_tests {
             server: Some("Engineering".into()),
             server_icon: None,
             is_group: true,
+            hidden: false,
         };
         assert_eq!(notice.channel.as_deref(), Some("general"));
         assert_eq!(notice.server.as_deref(), Some("Engineering"));

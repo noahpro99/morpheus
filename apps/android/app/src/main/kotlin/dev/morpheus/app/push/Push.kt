@@ -97,6 +97,8 @@ object Push {
                 null
             }
         }
+        // Call membership (someone joining or leaving a voice channel) and other state: nothing to say (#1063).
+        if (notice?.hidden == true) return
         // A call rings as the phone's: the notification that fills the screen.
         if (notice?.call == true) {
             dev.morpheus.app.Ringer.show(context, payload.roomId, payload.eventId, notice.sender.ifEmpty { notice.title })
@@ -154,7 +156,7 @@ object Push {
             }
 
             history.forEachIndexed { i, line ->
-                val whoBuilder = android.app.Person.Builder().setName(line.sender.ifEmpty { dev.morpheus.app.ui.t("Someone") })
+                val whoBuilder = android.app.Person.Builder().setName(line.sender.ifEmpty { notice?.channel ?: notice?.title?.takeIf { it != "Morpheus" } ?: dev.morpheus.app.ui.t("New message") })
                 if (i == history.lastIndex && picture != null) {
                     whoBuilder.setIcon(android.graphics.drawable.Icon.createWithBitmap(picture))
                 }
