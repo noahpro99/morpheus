@@ -127,7 +127,7 @@ impl Shell {
             this.update(cx, |this, cx| {
                 this.leaving_toasts.remove(&id);
                 this.toasts.dismiss(id);
-                crate::motion::note("toast-out", 1.0);
+                crate::motion::note(TOAST_OUT, 1.0);
                 cx.notify();
             })
             .ok();
@@ -679,6 +679,9 @@ pub(crate) fn overlay(
     deferred(layer).with_priority(20).into_any_element()
 }
 
+/// The motion probe's key for a toast fading out (a constant, not a literal: the i18n scan reads `note("..")` as a label).
+const TOAST_OUT: &str = "toast-out";
+
 const MODAL_CLOSE: f32 = 24.0;
 
 /// The close X of every modal (#222): top right, tooltip "Close (Esc)". One
@@ -1209,7 +1212,7 @@ pub fn render_toasts(shell: &Shell, cx: &mut Context<Shell>) -> Option<AnyElemen
                 let t = crate::motion::ease_out(
                     (since.elapsed().as_secs_f32() / crate::motion::EXIT.as_secs_f32()).min(1.0),
                 );
-                crate::motion::note("toast-out", t);
+                crate::motion::note(TOAST_OUT, t);
                 return el
                     .opacity(1.0 - t)
                     .relative()

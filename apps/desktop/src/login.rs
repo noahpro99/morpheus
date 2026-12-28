@@ -500,13 +500,11 @@ fn qr_caption() -> impl IntoElement {
 
 /// A labelled field with its glyph (#812) before the box; `class` tags the row for tests.
 fn label(text: &str, glyph: &str, class: &str, field: Entity<TextInput>) -> impl IntoElement {
-    label_at(text, glyph, class, field, 1.0)
+    label_at(t(text), glyph, class, field, 1.0)
 }
 
 /// [`label`] drawn at `alpha` (fields that arrive late fade in, #1029).
-fn label_at(text: &str, glyph: &str, class: &str, field: Entity<TextInput>, alpha: f32) -> impl IntoElement {
-    let text = t(text);
-    let text = text.as_str();
+fn label_at(text: String, glyph: &str, class: &str, field: Entity<TextInput>, alpha: f32) -> impl IntoElement {
     div()
         .w_full()
         .flex()
@@ -603,8 +601,8 @@ impl Render for Login {
         let back_in = crate::motion::arrives_late("login-back-to-account", self.stored.is_some());
         if shown.password_fields {
             form = form
-                .child(label_at("Username or email", "user", "field-username", self.username.clone(), flows_in))
-                .child(label_at("Password", "lock", "field-password", self.password.clone(), flows_in));
+                .child(label_at(t("Username or email"), "user", "field-username", self.username.clone(), flows_in))
+                .child(label_at(t("Password"), "lock", "field-password", self.password.clone(), flows_in));
         }
         // The QR code (#745), always beside the form (below it when the window is narrow); a server without QR sign-in says so.
         let mut qr_card = div()
