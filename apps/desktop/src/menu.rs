@@ -899,7 +899,7 @@ pub(crate) fn slider_bar(h: f32, fraction: f32) -> gpui::Div {
     let colours = theme::slider();
     slider_track(
         h,
-        div().bg(rgb(colours.unfilled)).child(
+        div().size_full().bg(rgb(colours.unfilled)).child(
             div()
                 .h_full()
                 .w(gpui::relative(fraction.clamp(0.0, 1.0)))

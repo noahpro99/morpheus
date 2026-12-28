@@ -852,7 +852,7 @@ pub fn sensitivity(
         .child(
             crate::menu::slider_track(
                 8.0,
-                div().bg(rgb(theme::slider().unfilled)).child(
+                div().size_full().bg(rgb(theme::slider().unfilled)).child(
                     div()
                         .h_full()
                         .w(gpui::relative(at(level)))
