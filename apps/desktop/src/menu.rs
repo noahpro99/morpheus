@@ -907,7 +907,6 @@ pub(crate) fn slider_bar(h: f32, fraction: f32) -> gpui::Div {
         ),
     )
     .child(slider_handle(fraction, h))
-    .e2e("div", "slider-track")
 }
 
 /// The round knob on a slider's track, `fraction` of the way along, centred on a track `h`

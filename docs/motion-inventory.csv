@@ -1972,7 +1972,7 @@ desktop,apps/desktop/src/noise.rs:493,render,animation-api,motion::rise_in,,anim
 desktop,apps/desktop/src/noise.rs:496,render,overlay,deferred(backdrop,,animated,do:open-menu,the card rises and fades in (motion::rise_in); the backdrop is clear
 desktop,apps/desktop/src/noise.rs:763,advanced,list,.children(rows),,todo,do:expand-collapse,Advanced section's rows appear when the noise-advanced-toggle opens it (and the caret glyph swaps); scanner misses the early return `if !open`
 desktop,apps/desktop/src/noise.rs:823,sensitivity,style-state,!auto,,not-ui,,only sets the cursor
-desktop,apps/desktop/src/noise.rs:859,sensitivity,style-state,bg(if open { rgb(theme::green()) } else { rgb(theme::text_faint()) }),,todo,ev:call.speaking,meter dot colour flips between green and faint as the gate opens and closes with the live mic level
+desktop,apps/desktop/src/noise.rs:859,sensitivity,style-state,bg(if open { rgb(theme::slider().open) } else { rgb(theme::slider().closed) }),,todo,ev:call.speaking,meter dot colour flips between green and faint as the gate opens and closes with the live mic level
 desktop,apps/desktop/src/noise.rs:877,sensitivity,cond-insert,!auto,,todo,do:toggle-setting,threshold knob pops in when auto is turned off
 desktop,apps/desktop/src/noise_model.rs:220,picker,style-state,active,,animated,do:change-setting,bg on an element with an id (noise-model)
 desktop,apps/desktop/src/noise_model.rs:224,picker,style-state,!active,,animated,do:hover,hover colours on an element with an id
