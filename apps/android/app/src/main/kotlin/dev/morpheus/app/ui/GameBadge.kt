@@ -93,7 +93,7 @@ fun GameBadge(userId: String, size: Dp, tag: String, tint: Color, modifier: Modi
         if (picture != null) {
             Image(picture, game.tooltip, described.clip(RoundedCornerShape(size / 4)), contentScale = ContentScale.Crop)
         } else {
-            GlyphIcon(dev.morpheus.app.R.drawable.ic_lucide_gamepad_2, described, size = size, tint = tint)
+            GlyphIcon(dev.morpheus.app.R.drawable.ic_ms_sports_esports, described, size = size, tint = tint)
         }
     }
 }

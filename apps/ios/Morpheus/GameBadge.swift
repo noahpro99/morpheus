@@ -44,7 +44,7 @@ struct GameBadge: View {
                         Image(uiImage: picture).resizable().scaledToFill().frame(width: size, height: size)
                             .clipShape(RoundedRectangle(cornerRadius: size / 4, style: .continuous))
                     } else {
-                        Image(systemName: "gamecontroller.fill").font(.system(size: size * 0.8)).foregroundStyle(tint).frame(width: size, height: size)
+                        Image(systemName: "gamecontroller.fill").resizable().scaledToFit().foregroundStyle(tint).frame(width: size * 0.8, height: size)
                     }
                 }
                 .accessibilityElement(children: .ignore)
