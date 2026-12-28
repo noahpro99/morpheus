@@ -18,6 +18,7 @@ pub mod activity;
 pub mod read_receipts;
 pub mod mentions;
 pub mod spoilers;
+pub mod game;
 pub mod steam;
 pub mod presence;
 pub mod release_notes;

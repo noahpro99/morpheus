@@ -919,7 +919,7 @@ impl Render for ProfileCard {
                 .attr("title", "Copy Matrix ID")
                 .text(crate::streamer::id(self.user.as_str())),
             );
-        if let Some(status) = self.profile.as_ref().and_then(|p| p.status.clone()) {
+        if let Some(status) = self.profile.as_ref().and_then(|p| p.status.as_deref().map(|s| crate::view_model::game::plain(s).to_owned())) {
             body = body.child(
                 crate::motion::fade_in(
                     div().child(status.clone()),
@@ -1504,7 +1504,7 @@ impl ProfileCard {
                 .attr("title", "Copy Matrix ID")
                 .text(crate::streamer::id(self.user.as_str())),
             );
-        if let Some(status) = self.profile.as_ref().and_then(|p| p.status.clone()) {
+        if let Some(status) = self.profile.as_ref().and_then(|p| p.status.as_deref().map(|s| crate::view_model::game::plain(s).to_owned())) {
             body = body.child(
                 crate::motion::fade_in(
                     div().child(status.clone()),

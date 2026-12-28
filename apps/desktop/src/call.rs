@@ -31,11 +31,16 @@ use crate::{
 /// its number is the latest, so a call already left cannot end the next one.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// How often a person in a call has their profile read again (their game comes and goes).
+const PEOPLE_REFRESH: std::time::Duration = std::time::Duration::from_secs(20);
+
 /// A person in a call, as the lists show them.
 #[derive(Debug, Clone)]
 pub struct Person {
     pub name: String,
     pub avatar: Option<MediaRef>,
+    /// The game they are playing, when their status says so (#1057).
+    pub playing: Option<crate::view_model::game::Playing>,
 }
 
 /// Everything about calls the shell keeps.
@@ -62,7 +67,11 @@ pub struct Calls {
     pub share_thumbs: HashMap<String, (std::sync::Arc<gpui::Image>, usize, (u8, u8, u8))>,
     /// People's names and pictures, as profiles say.
     pub people: HashMap<OwnedUserId, Person>,
-    asked: HashSet<OwnedUserId>,
+    /// When each person's profile was last asked for: their status (a game) changes while they are in a call.
+    asked: HashMap<OwnedUserId, std::time::Instant>,
+    /// The icon of each Steam game seen in a call (None: it could not be fetched, the controller glyph is drawn).
+    pub game_icons: HashMap<u32, Option<std::sync::Arc<gpui::Image>>>,
+    game_icons_asked: HashSet<u32>,
     /// What this device last published in its call membership.
     published: Option<(OwnedRoomId, CallMedia)>,
     /// Calls ringing this account (newest last).
@@ -471,27 +480,65 @@ impl Shell {
         }
         wanted.extend(session.user_id());
         for user in wanted {
-            if !self.calls.asked.insert(user.clone()) {
+            let due = self
+                .calls
+                .asked
+                .get(&user)
+                .is_none_or(|at| at.elapsed() >= PEOPLE_REFRESH);
+            if !due {
                 continue;
             }
+            self.calls.asked.insert(user.clone(), std::time::Instant::now());
             let asking = session.profile(user.clone());
             cx.spawn(async move |this, cx| {
                 if let Ok(profile) = asking.await {
                     this.update(cx, |this, cx| {
+                        let playing = crate::view_model::game::playing(profile.status.as_deref());
+                        let changed = this.calls.people.get(&user).is_none_or(|p| {
+                            p.name != profile.name || p.avatar != profile.avatar || p.playing != playing
+                        });
+                        if let Some(id) = playing.as_ref().and_then(|p| p.app_id) {
+                            this.fetch_game_icon(id, cx);
+                        }
                         this.calls.people.insert(
                             user,
                             Person {
                                 name: profile.name,
                                 avatar: profile.avatar,
+                                playing,
                             },
                         );
-                        cx.notify();
+                        if changed {
+                            cx.notify();
+                        }
                     })
                     .ok();
                 }
             })
             .detach();
         }
+    }
+
+    /// Fetches (once per game) the icon of a Steam game someone in a call is playing (#1057).
+    fn fetch_game_icon(&mut self, app_id: u32, cx: &mut Context<Self>) {
+        let Some(session) = self.session.clone() else {
+            return;
+        };
+        if !self.calls.game_icons_asked.insert(app_id) {
+            return;
+        }
+        let asking = session.game_icon(app_id);
+        cx.spawn(async move |this, cx| {
+            let image = asking.await.ok().flatten().map(|bytes| {
+                std::sync::Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Jpeg, bytes))
+            });
+            this.update(cx, |this, cx| {
+                this.calls.game_icons.insert(app_id, image);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Join `room_id`'s call, leaving any other first.

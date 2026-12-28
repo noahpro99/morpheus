@@ -57,7 +57,7 @@ impl Morpheus {
             user_id: who.to_string(),
             name: nicknames::shown_name(&self.nicks.snapshot(), who.as_str(), &found.name),
             avatar: found.avatar.map(|a| MediaHandle::new(a, &session)),
-            status: found.status,
+            status: found.status.map(|s| morpheus_view_model::game::plain(&s).to_owned()),
             role,
             mutual_heading: morpheus_view_model::i18n::tf("Mutual rooms — %{count}", &[("count", &mutual.len().to_string())]),
             mutual_rooms: mutual,
@@ -100,7 +100,7 @@ impl Morpheus {
         Ok(FullProfile {
             name: nicknames::shown_name(&self.nicks.snapshot(), who.as_str(), &found.name),
             avatar: found.avatar.map(|m| MediaHandle::new(m, &session)),
-            status: found.status.filter(|s| !s.trim().is_empty()),
+            status: found.status.map(|s| morpheus_view_model::game::plain(&s).to_owned()).filter(|s| !s.trim().is_empty()),
             is_me: own,
             mutual_heading: profile::mutual_heading(servers.len()),
             servers,

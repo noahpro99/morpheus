@@ -31,6 +31,7 @@ mod composer;
 mod crop;
 mod discover;
 mod error;
+mod game;
 mod help;
 mod links;
 mod locks;

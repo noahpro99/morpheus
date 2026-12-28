@@ -118,10 +118,16 @@ struct CallView: View {
             Avatar(name: card.name, media: card.avatar, size: 72)
                 .overlay(Circle().strokeBorder(Color.green, lineWidth: card.speaking ? 3 : 0).padding(-4))
                 .animation(.easeOut(duration: 0.2), value: card.speaking)
-            Text(card.name).font(.subheadline).foregroundStyle(model.theme.text).lineLimit(1)
+            HStack(spacing: 4) {
+                Text(card.name).font(.subheadline).foregroundStyle(model.theme.text).lineLimit(1)
+                // A small copy of the game icon right after the name.
+                GameBadge(userId: card.userId, size: 14, id: "card-game-name-\(card.name)", tint: model.theme.text)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: 132)
         .background(model.theme.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        // The game they play: the icon in the bottom right corner.
+        .overlay(alignment: .bottomTrailing) { GameBadge(userId: card.userId, size: 26, id: "card-game-\(card.name)", tint: model.theme.text).padding(8) }
         .accessibilityElement(children: .combine)
         .testID("call-card")
     }

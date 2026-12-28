@@ -158,6 +158,56 @@ fn mark_elements(
         .collect()
 }
 
+/// The icon of the game `user` is playing (#1057), or None when their status is not "Playing <game>".
+/// `place` tells the three spots apart: `in-row` (the channel list), `on-card` (a card's bottom right)
+/// and `by-name` (a copy after the name on the card). The game's own picture once fetched, else a
+/// controller glyph; it fades in.
+fn game_badge(
+    shell: &Shell,
+    user: &OwnedUserId,
+    size: f32,
+    place: &'static str,
+    scope: &str,
+    glyph_tone: u32,
+) -> Option<AnyElement> {
+    let playing = shell.calls.people.get(user)?.playing.as_ref()?;
+    let picture = playing
+        .app_id
+        .and_then(|id| shell.calls.game_icons.get(&id).cloned().flatten());
+    let source = if picture.is_some() { "steam" } else { "glyph" };
+    let tip = playing.tooltip();
+    let inner = match picture {
+        Some(image) => avatar(Some(image), &playing.name, size, Some(size * 0.25)).into_any_element(),
+        None => div()
+            .size(px(size))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            // On a card the glyph sits on a dark disc, as the camera mark beside it does.
+            .when(place == "on-card", |d| d.rounded_full().bg(black(0.6)))
+            .child(icon("gamepad-2", if place == "on-card" { size * 0.6 } else { size }).text_color(rgb(glyph_tone)))
+            .into_any_element(),
+    };
+    Some(
+        crate::motion::fade_in(
+            div()
+                .id(gpui::SharedString::from(format!("game-{place}-{scope}")))
+                .flex_none()
+                .flex()
+                .items_center()
+                .child(inner)
+                .tip(tip.clone()),
+            gpui::SharedString::from(format!("game-in-{place}-{scope}-{source}")),
+        )
+        .e2e("span", &format!("game-icon {place}"))
+        .attr("title", tip)
+        .attr("data-game", playing.name.clone())
+        .attr("data-source", source)
+        .into_any_element(),
+    )
+}
+
 /// The people in a room's call, under its row in the sidebar. Clicking
 /// joins, like a Discord voice channel.
 pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> Option<AnyElement> {
@@ -240,6 +290,10 @@ pub fn room_call(shell: &Shell, cx: &mut Context<Shell>, room: &RoomSummary) -> 
                 );
             for mark in mark_elements(&format!("{}-{user}", room.id), flags, shell.calls.muted_for_me.contains(&user), true, 14.0) {
                 row = row.child(mark);
+            }
+            // The game, in the icons area after the marks.
+            if let Some(game) = game_badge(shell, &user, 16.0, "in-row", &format!("{}-{user}", room.id), theme::text_muted()) {
+                row = row.child(game);
             }
             // Beside the row: the card opens to the right of the sidebar.
             let sidebar_shown = shell.sidebar_shown;
@@ -1065,7 +1119,14 @@ fn zoom_control(shell: &Shell, key: &str, zoom: f32) -> AnyElement {
 
 /// The name label at a card's bottom left: the person's one mic-state icon (when
 /// muted or deafened) before the name, then the name, which is what truncates (#387).
-fn name_label(key: &str, text: String, screen: bool, mic: Option<Mark>, corner: bool) -> AnyElement {
+fn name_label(
+    key: &str,
+    text: String,
+    screen: bool,
+    mic: Option<Mark>,
+    corner: f32,
+    game: Option<AnyElement>,
+) -> AnyElement {
     // The bubble is dark whatever is behind it: the icon takes the colour that
     // reads on its fill.
     // Grey for a mute of their own, red for deafened or muted by you (#763): each in the tone that
@@ -1111,17 +1172,24 @@ fn name_label(key: &str, text: String, screen: bool, mic: Option<Mark>, corner: 
             d.child(icon("screen-share", 13.0).text_color(rgb(theme::OVERLAY_TEXT)))
         })
         .child(div().min_w_0().truncate().child(text.clone()))
+        // The game they play, a small copy right after the name.
+        .when_some(game, |d, game| d.child(game))
         .e2e("span", "video-name")
         .text(text);
     div()
         .absolute()
         .left(px(8.0))
         // Room kept at the right for the camera mark, which stays there.
-        .right(px(8.0 + 30.0 * crate::motion::eased(&format!("label-corner-{key}"), if corner { 1.0 } else { 0.0 })))
+        .right(px(8.0 + 30.0 * crate::motion::eased(&format!("label-corner-{key}"), corner)))
         .bottom(px(8.0))
         .flex()
         .child(bubble)
         .into_any_element()
+}
+
+/// How many discs sit in a card's bottom right corner (the camera's, the game's), which the name label keeps clear of.
+fn corner_slots(flags: morpheus_core::CallMedia, game: bool) -> f32 {
+    f32::from(u8::from(flags.camera) + u8::from(game))
 }
 
 /// The one mic-state mark a person's card shows (muted or deafened), if any.
@@ -1131,13 +1199,18 @@ fn mic_mark(media: morpheus_core::CallMedia, muted_by_me: bool) -> Option<Mark> 
         .find(|m| m.class.starts_with("voice-state"))
 }
 
-fn card_marks(scope: &str, media: morpheus_core::CallMedia, with_video: bool) -> Option<AnyElement> {
+fn card_marks(
+    scope: &str,
+    media: morpheus_core::CallMedia,
+    with_video: bool,
+    game: Option<AnyElement>,
+) -> Option<AnyElement> {
     // No LIVE badge on a card (the channel list keeps its own): only icons.
     let items: Vec<_> = marks(media, with_video)
         .into_iter()
         .filter(|m| m.class != "media-live" && !m.class.starts_with("voice-state"))
         .collect();
-    if items.is_empty() {
+    if items.is_empty() && game.is_none() {
         return None;
     }
     let discs = items.into_iter().map(|mark| {
@@ -1163,7 +1236,10 @@ fn card_marks(scope: &str, media: morpheus_core::CallMedia, with_video: bool) ->
             .bottom(px(8.0))
             .flex()
             .gap(px(4.0))
+            .items_center()
             .children(discs)
+            // The game's icon is the corner's last, the one nearest the corner.
+            .when_some(game, |d, game| d.child(game))
             .e2e("span", "card-marks")
             .into_any_element(),
     )
@@ -1204,6 +1280,7 @@ fn person_card(
         classes.push_str(" speaking");
     }
     let card_bg = person_card_bg(shell, user);
+    let game_here = shell.calls.people.get(user).is_some_and(|p| p.playing.is_some());
     let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Auto);
     let mut tile = sized(
         div().id(gpui::SharedString::from(format!("card-{key}"))),
@@ -1252,8 +1329,20 @@ fn person_card(
         size,
         None,
     ))
-    .child(name_label(&key, name, false, mic_mark(flags, shell.calls.muted_for_me.contains(user)), flags.camera));
-    if let Some(marks) = card_marks(&key, flags, true) {
+    .child(name_label(
+        &key,
+        name,
+        false,
+        mic_mark(flags, shell.calls.muted_for_me.contains(user)),
+        corner_slots(flags, game_here),
+        game_badge(shell, user, 14.0, "by-name", &key, theme::OVERLAY_TEXT),
+    ));
+    if let Some(marks) = card_marks(
+        &key,
+        flags,
+        true,
+        game_badge(shell, user, 26.0, "on-card", &key, theme::on(theme::OVER_VIDEO)),
+    ) {
         tile = tile.child(marks);
     }
     tile.e2e("div", &classes)
@@ -1296,6 +1385,7 @@ fn video_card(
     let flags = card_media(shell, room, &feed.user, &key);
     let click_key = key.clone();
     let own = key == morpheus_call::LOCAL_CAMERA || key == morpheus_call::LOCAL_SCREEN;
+    let game_here = shell.calls.people.get(&feed.user).is_some_and(|p| p.playing.is_some());
     // Someone's share not received yet: a card with a Watch button, no picture.
     let unwatched = is_unwatched(feed);
     let mut classes = String::from(if unwatched {
@@ -1490,7 +1580,12 @@ fn video_card(
         label,
         feed.screen,
         if feed.screen { None } else { mic_mark(flags, shell.calls.muted_for_me.contains(&feed.user)) },
-        false,
+        if feed.screen { 0.0 } else { corner_slots(flags, game_here) },
+        if feed.screen {
+            None
+        } else {
+            game_badge(shell, &feed.user, 14.0, "by-name", &key, theme::OVERLAY_TEXT)
+        },
     ));
     // Someone else's screen with sound: how it sounds here, and its volume.
     let heard = (feed.screen && !own)
@@ -1543,7 +1638,12 @@ fn video_card(
         );
     }
     if !feed.screen
-        && let Some(marks) = card_marks(&key, flags, false)
+        && let Some(marks) = card_marks(
+            &key,
+            flags,
+            false,
+            game_badge(shell, &feed.user, 26.0, "on-card", &key, theme::on(theme::OVER_VIDEO)),
+        )
     {
         tile = tile.child(marks);
     }
@@ -1917,7 +2017,7 @@ fn cards(
                                 .items_center()
                                 .justify_center()
                                 .child(icon("screen-share", 28.0).text_color(rgb(theme::on(bg))))
-                                .child(name_label(&feed.user.to_string(), name, true, None, false))
+                                .child(name_label(&feed.user.to_string(), name, true, None, 0.0, None))
                                 .e2e("div", "call-tile share-placeholder")
                                 .attr("data-bg", format!("{bg:06x}"))
                                 .attr("data-user", feed.user.to_string())

@@ -336,7 +336,7 @@ fn render_expanded_panel(shell: &Shell, window: &gpui::Window, cx: &mut Context<
         Some(profile) => (
             profile.name.clone(),
             profile.avatar.clone(),
-            profile.status.clone(),
+            profile.status.as_deref().map(|s| crate::view_model::game::plain(s).to_owned()),
         ),
         None => (user_id.trim_start_matches('@').to_owned(), None, None),
     };
