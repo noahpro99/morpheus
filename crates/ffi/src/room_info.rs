@@ -152,7 +152,7 @@ impl RoomTimeline {
             user_id: who.to_string(),
             name: morpheus_view_model::nicknames::shown_name(&self.nicks.snapshot(), who.as_str(), &profile.name),
             avatar: profile.avatar.map(|a| MediaHandle::new(a, session)),
-            status: profile.status,
+            status: profile.status.map(|s| morpheus_view_model::game::plain(&s).to_owned()),
             role,
             mutual_heading: morpheus_view_model::i18n::tf("Mutual rooms — %{count}", &[("count", &mutual.len().to_string())]),
             mutual_rooms: mutual,

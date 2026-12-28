@@ -170,7 +170,7 @@ fn poll_steam() {
                                     kind: Kind::Playing,
                                     name: game.name,
                                     details: None,
-                                    url: None,
+                                    url: Some(format!("{}{}", activity::STEAM_URL, game.id)),
                                 },
                                 None,
                                 now_ms(),

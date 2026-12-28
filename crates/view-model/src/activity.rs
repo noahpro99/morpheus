@@ -61,6 +61,9 @@ pub struct Activity {
 
 const MAX_TEXT: usize = 120;
 
+/// What a Steam game's `url` starts with.
+pub const STEAM_URL: &str = "steam://rungameid/";
+
 impl Activity {
     /// The status text: "Playing Hades", "Listening to Song - Artist".
     pub fn text(&self) -> String {
@@ -74,12 +77,25 @@ impl Activity {
             Some(details) => format!("{base} - {details}"),
             None => base,
         };
-        if full.chars().count() > MAX_TEXT {
+        let text = if full.chars().count() > MAX_TEXT {
             let cut: String = full.chars().take(MAX_TEXT - 1).collect();
             format!("{cut}\u{2026}")
         } else {
             full
+        };
+        // A Steam game carries its app id after the text, invisibly (#1057).
+        match self.steam_app() {
+            Some(id) => super::game::tag(&text, id),
+            None => text,
         }
+    }
+
+    /// The Steam app id of a game (its `url` is `steam://rungameid/<id>`).
+    pub fn steam_app(&self) -> Option<u32> {
+        if self.kind != Kind::Playing {
+            return None;
+        }
+        self.url.as_deref()?.strip_prefix(STEAM_URL)?.parse().ok()
     }
 }
 
@@ -517,6 +533,13 @@ mod tests {
     #[test]
     fn the_text_reads_by_kind() {
         assert_eq!(act("steam", Kind::Playing, "Hades").text(), "Playing Hades");
+        let mut hades = act("steam", Kind::Playing, "Hades");
+        hades.url = Some(format!("{STEAM_URL}1145360"));
+        assert_eq!(crate::game::plain(&hades.text()), "Playing Hades");
+        assert_eq!(crate::game::playing(Some(&hades.text())).unwrap().app_id, Some(1145360));
+        let mut song = act("ext:x", Kind::Listening, "S");
+        song.url = Some(format!("{STEAM_URL}5"));
+        assert_eq!(song.text(), "Listening to S", "only a game carries an app id");
         let mut song = act("ext:ym", Kind::Listening, "Song");
         song.details = Some("Artist".into());
         assert_eq!(song.text(), "Listening to Song - Artist");

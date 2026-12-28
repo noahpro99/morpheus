@@ -970,6 +970,8 @@ fun RoomRow(room: RoomItem, selected: Boolean, onOpen: () -> Unit, onMenu: () ->
                                     )
                                 }
                                 CallMemberMarks(room.id, room.name, name, member.userId, member)
+                                // The game they play, with the mute marks (#1057).
+                                GameBadge(member.userId, 16.dp, "in-call-game-${room.name}-$name", MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

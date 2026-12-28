@@ -456,6 +456,10 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
         if ((card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) && person != null && !person.me) {
             IconAction(dev.morpheus.app.R.drawable.ic_ms_volume_up, t("Volume"), "person-volume-${card.name}", { openMenu() }, Modifier.align(Alignment.TopEnd), tint = onColour(cardColour))
         }
+        // The game they play: the icon in the bottom right corner (#1057).
+        if (card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) {
+            GameBadge(card.userId, 26.dp, "card-game-${card.name}", onColour(Identity.MediaBackdrop), Modifier.align(Alignment.BottomEnd).padding(8.dp))
+        }
         Surface(
             Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(Radius.chip)),
             color = Identity.Scrim,
@@ -471,6 +475,8 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
             )
             if (card.kind == CardKind.SCREEN) StreamMutedMark(card, "stream-muted-${card.name}")
             if (card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN) {
+                // A small copy of the game icon right after the name.
+                GameBadge(card.userId, 14.dp, "card-game-name-${card.name}", onColour(Identity.MediaBackdrop))
                 if (person?.deafened == true || person?.muted == true || card.alert) {
                     GlyphIcon(
                         if (person?.deafened == true) dev.morpheus.app.R.drawable.ic_lucide_headphone_off else dev.morpheus.app.R.drawable.ic_ms_mic_off,

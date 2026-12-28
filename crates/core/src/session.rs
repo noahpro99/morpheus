@@ -802,7 +802,7 @@ pub(crate) fn http_client() -> matrix_sdk::reqwest::Client {
 const MAX_PUBLIC_PICTURE: usize = 512 * 1024;
 
 /// A picture from `url` with no account: None unless it answered with an image of a sensible size.
-async fn fetch_image(http: &matrix_sdk::reqwest::Client, url: &str) -> Option<Vec<u8>> {
+pub(crate) async fn fetch_image(http: &matrix_sdk::reqwest::Client, url: &str) -> Option<Vec<u8>> {
     let response = http.get(url).send().await.ok()?.error_for_status().ok()?;
     let is_image = response
         .headers()

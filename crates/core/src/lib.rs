@@ -31,6 +31,7 @@ mod notifications;
 mod people;
 mod previews;
 mod private_data;
+mod game_icon;
 mod profile;
 mod push;
 mod recovery;
@@ -73,6 +74,7 @@ pub use members::{
 pub use messages::PinnedMessage;
 pub use notifications::{Notification, NotificationUpdates};
 pub use people::marks;
+pub use game_icon::steam_icon_url;
 pub use profile::Profile;
 pub use private_data::PrivateDataState;
 pub use previews::{UrlPreview, parse_preview as parse_url_preview};

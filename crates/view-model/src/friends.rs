@@ -70,7 +70,7 @@ pub fn friend_row(
     };
     FriendRow {
         name: shown_name(nicknames, user_id, name),
-        subtitle: status.unwrap_or(user_id).to_owned(),
+        subtitle: status.map_or(user_id, crate::game::plain).to_owned(),
     }
 }
 
