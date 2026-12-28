@@ -217,12 +217,12 @@ private struct CallBadgeDot: View {
         ZStack {
             if badge != .none {
                 let screen = badge == .screen
-                let disc = inCall ? Color(rgb: 0x23A559) : Color.black
+                let disc = inCall ? model.theme.callGreen : model.theme.callIdle
                 ZStack {
                     Circle().fill(model.theme.background).frame(width: 22, height: 22)
-                    Circle().fill(disc).frame(width: 16, height: 16)
-                    Image(systemName: screen ? "rectangle.on.rectangle" : "speaker.wave.2.fill").font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(Color(rgb: onColour(rgb: inCall ? 0x23A559 : 0x000000)))
+                    Circle().fill(disc.fill).frame(width: 16, height: 16)
+                    Image(systemName: screen ? "rectangle.on.rectangle" : "speaker.wave.2.fill").resizable().scaledToFit().frame(width: 10, height: 10)
+                        .foregroundStyle(disc.ink)
                 }
                 .offset(x: 5, y: -5)
                 .accessibilityElement(children: .ignore)

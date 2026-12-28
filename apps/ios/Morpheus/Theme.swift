@@ -35,6 +35,9 @@ struct Theme {
     var onAccentSolid = Color(rgb: 0xFFFFFFFF)
     var danger = Color(rgb: 0xFF6B6BFF)
     var onDanger = Color(rgb: 0xFFFFFFFF)
+    /// The rail call badge disc (#1067): green when you are in the call (the core's call green), the desktop's fixed black otherwise, each with the ink that reads on it.
+    let callGreen: (fill: Color, ink: Color) = (Color(rgb: 0x23A559), Color(rgb: onColour(rgb: 0x23A559)))
+    let callIdle: (fill: Color, ink: Color) = (Color(rgb: 0x000000), Color(rgb: onColour(rgb: 0x000000)))
     /// The (fill, ink) pairs a name with no picture is drawn on: the six primary, secondary and tertiary pairs of the core's material scheme, as
     /// Android's `avatarColours` (Avatar.kt) picks them. One person, one colour, in every place and theme.
     var avatarPairs: [(fill: Color, ink: Color)] = [(Color(rgb: 0x4B5CE6FF), Color(rgb: 0xFFFFFFFF))]
