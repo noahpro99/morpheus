@@ -409,7 +409,9 @@ impl Root {
 }
 impl Root {
     fn splash(window: &mut Window, base: Div) -> Div {
-        base.child(chrome::window_bar(window)).child(
+        // The same surface (theme colour, saved see-through strength) as the loaded
+        // app's main area, not the transparent backdrop (#1071).
+        base.bg(theme::fill_chat()).child(chrome::window_bar(window)).child(
             div()
                 .flex_1()
                 .flex()
@@ -422,7 +424,9 @@ impl Root {
                         .text_color(rgb(theme::accent()))
                         .e2e("svg", "splash-logo"),
                 )
-                .e2e("div", "splash"),
+                .e2e("div", "splash")
+                .attr("data-bg", format!("{:06x}", theme::bg_chat()))
+                .attr("data-alpha", theme::alpha_of(theme::fill_chat()).to_string()),
         )
     }
 
@@ -496,6 +500,10 @@ impl Render for Root {
             .attr(
                 "data-alpha",
                 theme::alpha_of(theme::fill_backdrop()).to_string(),
+            )
+            .attr(
+                "data-surface-alpha",
+                theme::alpha_of(theme::fill_chat()).to_string(),
             )
             .attr("data-color", format!("{:06x}", theme::text()))
             .attr("data-lang", view_model::i18n::language())
