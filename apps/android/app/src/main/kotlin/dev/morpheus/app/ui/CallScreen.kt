@@ -1018,7 +1018,7 @@ private fun ColumnScope.FocusedCard(calls: CallModel, snapshot: CallSnapshot, ca
             else -> Avatar(avatar, name, 160.dp)
         }
         IconAction(dev.morpheus.app.R.drawable.ic_ms_keyboard_arrow_down, t("Back to the call"), "focus-close", close, Modifier.align(Alignment.TopStart), tint = Identity.MediaLight)
-        Row(Modifier.align(Alignment.BottomStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.BottomStart).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 if (card.kind == CardKind.SCREEN) t("%{name}'s screen", "name" to dev.morpheus.app.Streamer.name(card.name)) else dev.morpheus.app.Streamer.name(name),
                 Modifier.testTag("focus-name"), color = Identity.MediaLight, style = MaterialTheme.typography.bodyMedium,

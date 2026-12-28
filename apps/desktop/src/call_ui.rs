@@ -1469,7 +1469,7 @@ fn video_card(
         0.0
     };
     if mute_shown > 0.001 {
-        let colour = crate::view_model::theme::readable_on(theme::danger(), theme::OVER_VIDEO);
+        let colour = theme::danger();
         tile = tile.child(
             div()
                 .absolute()
@@ -1481,7 +1481,7 @@ fn video_card(
                 .opacity(mute_shown)
                 .child(icon("volume-x", 14.0).text_color(rgb(colour)))
                 .e2e("div", "stream-muted")
-                .attr("data-tone", format!("#{colour:06x}"))
+                .attr("data-alert", if stream_mark.is_some_and(|m| m.alert) { "true" } else { "false" })
                 .attr("data-shown", if stream_mark.is_some() { "true" } else { "false" })
                 .attr("title", "Stream muted"),
         );
