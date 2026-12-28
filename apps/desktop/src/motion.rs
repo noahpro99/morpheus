@@ -186,7 +186,12 @@ pub fn leave(
 ) {
     let started = Instant::now();
     let owned = key.to_owned();
-    if reduced() || just_left(key) {
+    if just_left(key) {
+        // Run after the caller's own update (it is inside its owner's event handler).
+        window.defer(cx, move |window, cx| then(window, cx));
+        return;
+    }
+    if reduced() {
         then(window, cx);
         return;
     }
@@ -223,7 +228,11 @@ pub fn leave(
 pub fn leave_app(cx: &mut gpui::App, key: &str, then: impl FnOnce(&mut gpui::App) + 'static) {
     let started = Instant::now();
     let owned = key.to_owned();
-    if reduced() || just_left(key) {
+    if just_left(key) {
+        cx.defer(move |cx| then(cx));
+        return;
+    }
+    if reduced() {
         then(cx);
         return;
     }

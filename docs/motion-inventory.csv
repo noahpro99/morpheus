@@ -957,8 +957,8 @@ ios,apps/ios/Morpheus/MenuSheet.swift:145,MenuSheet.rowView,cond-insert,row.chec
 ios,apps/ios/Morpheus/MenuSheet.swift:146,MenuSheet.rowView,cond-insert,!row.children.isEmpty,,instant-on-purpose,do:open-sheet,"the chevron follows row.children, fixed in the row the core built when the menu loaded"
 ios,apps/ios/Morpheus/MenuSheet.swift:148,MenuSheet.rowView,style-state,foregroundStyle(row.danger ? model.theme.danger : model.theme.text),,instant-on-purpose,do:open-sheet,"row.danger is set by the core's menu definition (leave, delete...) when the row is built; a row never turns dangerous"
 ios,apps/ios/Morpheus/MicPump.swift:57,MicPump.playTone,list,0..<480).map {,,not-ui,do:screen-item,"builds audio samples, no view"
-ios,apps/ios/Morpheus/MorpheusApp.swift:28,RootView.body,switch,model.phase,launching,todo,do:sign-in;do:sign-out,launching/sign-in/app switch has no transition
-ios,apps/ios/Morpheus/MorpheusApp.swift:35,RootView.body,overlay,fullScreenCover isPresented: Bindable(model).addingAccount,,animated,do:switch-account,system fullScreenCover presentation
+ios,apps/ios/Morpheus/MorpheusApp.swift:30,RootView.body,switch,model.phase,launching,todo,do:sign-in;do:sign-out,launching/sign-in/app switch has no transition
+ios,apps/ios/Morpheus/MorpheusApp.swift:37,RootView.body,overlay,fullScreenCover isPresented: Bindable(model).addingAccount,,animated,do:switch-account,system fullScreenCover presentation
 ios,apps/ios/Morpheus/Nav.swift:55,Navigator.push,animation-api,withAnimation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/Nav.swift:62,Navigator.pushInPlace,animation-api,withTransaction,,animated,,uses the animation API
 ios,apps/ios/Morpheus/Nav.swift:74,Navigator.finish,animation-api,withTransaction,,animated,,uses the animation API
@@ -1462,7 +1462,7 @@ desktop,apps/desktop/src/chat.rs:345,render,list,.children(ghost),,animated,,the
 desktop,apps/desktop/src/chat.rs:445,members_toggle,style-state,disabled,,animated,do:hover,opacity change on a button with an id (vendored GPUI ease)
 desktop,apps/desktop/src/chat.rs:446,members_toggle,style-state,!disabled,,not-ui,,only sets the cursor
 desktop,apps/desktop/src/chat.rs:474,side_pane,animation-api,motion::eased,,animated,,uses the animation API
-desktop,apps/desktop/src/chat.rs:474,side_pane,style-state,"w(px(crate::motion::eased( ""side-pane-w"", if searching { theme::SEARCH_W } else { theme::MEMBERS_W }, )))",,animated,do:search,"eased with motion::eased side-pane-w; the search e2e waits for the settled width"
+desktop,apps/desktop/src/chat.rs:474,side_pane,style-state,"w(px(crate::motion::eased( ""side-pane-w"", if searching { theme::SEARCH_W } else { theme::MEMBERS_W }, )))",,animated,do:search,eased with motion::eased side-pane-w; the search e2e waits for the settled width
 desktop,apps/desktop/src/chat.rs:515,impl LeavingRoom.active,animation-api,motion::EXIT,,animated,,uses the animation API
 desktop,apps/desktop/src/chat.rs:528,impl LeavingRoom.element,switch,&self.typing,,animated,,part of the kept picture of the room just left; it fades out with the rest
 desktop,apps/desktop/src/chat.rs:532,impl LeavingRoom.element,cond-insert,let Some(composer) = &self.composer,,animated,,part of the kept picture of the room just left; it fades out with the rest
@@ -1736,9 +1736,9 @@ desktop,apps/desktop/src/members.rs:331,impl MembersView.render,list,"uniform_li
 desktop,apps/desktop/src/members.rs:387,member_row,animation-api,motion::arrives_late,,animated,,uses the animation API
 desktop,apps/desktop/src/members.rs:388,member_row,animation-api,motion::arrives_late,,animated,,uses the animation API
 desktop,apps/desktop/src/members.rs:405,member_row,style-state,member.is_ignored,,animated,ev:members.change,opacity on member row element with .id
-desktop,apps/desktop/src/members.rs:421,member_row,cond-insert,waiting,,animated,ev:media-arrival,"fades in when it shows up on a drawn row (motion::arrives_late member-*)"
-desktop,apps/desktop/src/members.rs:423,member_row,cond-insert,else of waiting,,animated,ev:media-arrival,"fades in when it shows up on a drawn row (motion::arrives_late member-*)"
-desktop,apps/desktop/src/members.rs:438,member_row,cond-insert,member.is_ignored,,animated,ev:members.change,"fades in when it shows up on a drawn row (motion::arrives_late member-*)"
+desktop,apps/desktop/src/members.rs:421,member_row,cond-insert,waiting,,animated,ev:media-arrival,fades in when it shows up on a drawn row (motion::arrives_late member-*)
+desktop,apps/desktop/src/members.rs:423,member_row,cond-insert,else of waiting,,animated,ev:media-arrival,fades in when it shows up on a drawn row (motion::arrives_late member-*)
+desktop,apps/desktop/src/members.rs:438,member_row,cond-insert,member.is_ignored,,animated,ev:members.change,fades in when it shows up on a drawn row (motion::arrives_late member-*)
 desktop,apps/desktop/src/menu.rs:104,impl Shell.open_menu,animation-api,motion::cancel,,animated,,uses the animation API
 desktop,apps/desktop/src/menu.rs:117,impl Shell.dismiss_menu,animation-api,motion::leave,,animated,,uses the animation API
 desktop,apps/desktop/src/menu.rs:284,render,cond-insert,Option<AnyElement>,,animated,do:context-menu,menu wrapped in motion::rise_in_leaving
@@ -2190,10 +2190,10 @@ desktop,apps/desktop/src/room_list.rs:1104,room_button,animation-api,motion::arr
 desktop,apps/desktop/src/room_list.rs:1105,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
 desktop,apps/desktop/src/room_list.rs:1106,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
 desktop,apps/desktop/src/room_list.rs:1107,room_button,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/room_list.rs:1109,room_button,cond-insert,pinned,,animated,do:pin,"fades in when it shows up on a drawn row (motion::arrives_late rl-*)"
-desktop,apps/desktop/src/room_list.rs:1112,room_button,cond-insert,locked,,animated,do:context-menu,"fades in when it shows up on a drawn row (motion::arrives_late rl-*)"
-desktop,apps/desktop/src/room_list.rs:1120,room_button,cond-insert,unread || room.highlight_count > 0,,animated,ev:roomlist.unread,"fades in when it shows up on a drawn row (motion::arrives_late rl-*)"
-desktop,apps/desktop/src/room_list.rs:1131,room_button,cond-insert,room.highlight_count > 0,,animated,ev:roomlist.unread,"fades in when it shows up on a drawn row (motion::arrives_late rl-*)"
+desktop,apps/desktop/src/room_list.rs:1109,room_button,cond-insert,pinned,,animated,do:pin,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
+desktop,apps/desktop/src/room_list.rs:1112,room_button,cond-insert,locked,,animated,do:context-menu,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
+desktop,apps/desktop/src/room_list.rs:1120,room_button,cond-insert,unread || room.highlight_count > 0,,animated,ev:roomlist.unread,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
+desktop,apps/desktop/src/room_list.rs:1131,room_button,cond-insert,room.highlight_count > 0,,animated,ev:roomlist.unread,fades in when it shows up on a drawn row (motion::arrives_late rl-*)
 desktop,apps/desktop/src/room_list.rs:1167,unjoined_skeletons,list,"for (i, width) in (0..count).map(|i| (i, 92.0 + ((i * 31) % 48) as f32))",,todo,ev:sync-state,skeleton rows are replaced by the real unjoined rows when the hierarchy loads
 desktop,apps/desktop/src/room_list.rs:1223,unjoined_row,style-state,text_color(rgb(if selected { theme::text() } else { theme::text_muted() })),,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
 desktop,apps/desktop/src/room_list.rs:1223,unjoined_row,style-state,.text_color(rgb(if selected {,,animated,do:select-room,row text colour on element with .id (GPUI eases colour)
