@@ -110,24 +110,28 @@ internal fun RailCallBadge(badge: uniffi.morpheus_ffi.RailCallBadge, inCall: Boo
     val last = remember { androidx.compose.runtime.mutableStateOf(badge) }
     if (badge != uniffi.morpheus_ffi.RailCallBadge.NONE) last.value = badge
     val screen = last.value == uniffi.morpheus_ffi.RailCallBadge.SCREEN
-    val disc = if (inCall) Identity.Green else androidx.compose.ui.graphics.Color.Black
+    val disc = if (inCall) Identity.Green else Identity.CallIdle
     androidx.compose.animation.AnimatedVisibility(
         visible = badge != uniffi.morpheus_ffi.RailCallBadge.NONE,
         modifier = modifier.size(size).wrapContentSize(Alignment.TopEnd, unbounded = true),
         enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(Motion.Short4, easing = Motion.StandardDecelerate)),
         exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(Motion.Short3)),
     ) {
-        Box(
-            Modifier.offset(5.dp, (-5).dp).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.background)
+        Surface(
+            Modifier.offset(Size.railCallOut, -Size.railCallOut).size(Size.railCallRing)
                 .semantics { stateDescription = (if (screen) "screen" else "voice") + (if (inCall) "-in-call" else ""); contentDescription = if (inCall) "In this call" else "In a call" }
                 .testTag("rail-call-$name"),
-            contentAlignment = Alignment.Center,
+            shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.background,
         ) {
-            Box(Modifier.size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(disc), contentAlignment = Alignment.Center) {
-                GlyphIcon(
-                    if (screen) dev.morpheus.app.R.drawable.ic_ms_screen_share else dev.morpheus.app.R.drawable.ic_ms_volume_up,
-                    size = 10.dp, tint = onColour(disc),
-                )
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Surface(Modifier.size(Size.railCallDisc), shape = androidx.compose.foundation.shape.CircleShape, color = disc) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        GlyphIcon(
+                            if (screen) dev.morpheus.app.R.drawable.ic_ms_screen_share else dev.morpheus.app.R.drawable.ic_ms_volume_up,
+                            size = Size.railCallGlyph, tint = onColour(disc),
+                        )
+                    }
+                }
             }
         }
     }

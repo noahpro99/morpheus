@@ -200,6 +200,8 @@ object Space {
 object Identity {
     /** The call colour (the core's `green`, the same in every theme): a voice channel's speaker while people are in its call (#513). */
     val Green: Color = Color(0xFF23A559)
+    /** The rail call badge when you are not in the call (the desktop's fixed black, #1067). */
+    val CallIdle: Color = Color(0xFF000000)
 
     /** The fair colour of the connection bars (#440). */
     val Warn: Color = Color(0xFFF0B232)
@@ -258,6 +260,11 @@ object Size {
     val rail = 80.dp
     /** A server on the rail: its 48 dp icon, with 16 dp between them (the rail starts level with the channel panel). */
     val railItem = 48.dp
+    /** The rail call badge (#1067, the desktop's): a ring in the rail colour, a disc in it, a glyph on it, and how far the ring sticks out past the icon's corner. */
+    val railCallRing = 22.dp
+    val railCallDisc = 16.dp
+    val railCallGlyph = 10.dp
+    val railCallOut = 5.dp
     val avatarSm = 24.dp
     val avatar = 40.dp
     val avatarLg = 36.dp
