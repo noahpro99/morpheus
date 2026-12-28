@@ -208,16 +208,7 @@ pub(crate) fn crop_view<T: 'static>(
                 .inset_0(),
         )
         .child(
-            crate::menu::slider_track(
-                4.0,
-                div().bg(rgba(theme::bg_selected())).child(
-                    div()
-                        .h_full()
-                        .w(gpui::relative(fraction))
-                        .bg(rgb(theme::accent())),
-                ),
-            )
-            .child(crate::menu::slider_handle(fraction, 4.0)),
+            crate::menu::slider_bar(4.0, fraction),
         )
         .e2e("div", "crop-zoom")
         .attr("data-value", format!("{:.2}", crop.zoom()));

@@ -987,18 +987,7 @@ impl SettingsView {
                             .inset_0(),
                     )
                     .child(
-                        crate::menu::slider_track(
-                            6.0,
-                            div()
-                                .bg(rgba(theme::bg_selected()))
-                                .child(
-                                    div()
-                                        .h_full()
-                                        .w(gpui::relative((volume / max).clamp(0.0, 1.0)))
-                                        .bg(rgb(theme::accent())),
-                                ),
-                        )
-                        .child(crate::menu::slider_handle(volume / max, 3.0))
+                        crate::menu::slider_bar(6.0, volume / max)
                         .e2e("div", "slider-track"),
                     )
                     .e2e("div", &format!("volume-slider {class}"))
@@ -2300,7 +2289,7 @@ impl SettingsView {
                     )
                     .child(
                         crate::menu::slider_track(6.0, track)
-                            .child(crate::menu::slider_handle(fraction, 3.0))
+                            .child(crate::menu::slider_handle(fraction, 6.0))
                             .e2e("div", "slider-track"),
                     )
                     .e2e("div", &format!("hsv-slider {name}"))
@@ -2952,21 +2941,7 @@ impl SettingsView {
                             .inset_0(),
                     )
                     .child(
-                        crate::menu::slider_track(
-                            6.0,
-                            div()
-                                .bg(rgba(theme::bg_selected()))
-                                .child(
-                                    div()
-                                        .h_full()
-                                        .w(gpui::relative(Glass::fraction_of(drawn, floor)))
-                                        .bg(rgb(theme::accent())),
-                                ),
-                        )
-                        .child(crate::menu::slider_handle(
-                            Glass::fraction_of(drawn, floor),
-                            3.0,
-                        ))
+                        crate::menu::slider_bar(6.0, Glass::fraction_of(drawn, floor))
                         .e2e("div", "slider-track"),
                     )
                     .e2e("div", "glass-slider")

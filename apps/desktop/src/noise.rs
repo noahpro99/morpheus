@@ -852,14 +852,14 @@ pub fn sensitivity(
         .child(
             crate::menu::slider_track(
                 8.0,
-                div().bg(theme::fill_input()).child(
+                div().bg(rgb(theme::slider().unfilled)).child(
                     div()
                         .h_full()
                         .w(gpui::relative(at(level)))
                         .bg(if open {
-                            rgb(theme::green())
+                            rgb(theme::slider().open)
                         } else {
-                            rgb(theme::text_faint())
+                            rgb(theme::slider().closed)
                         }),
                 ),
             )
@@ -872,10 +872,10 @@ pub fn sensitivity(
                     .ml(px(-1.0))
                     .w(px(2.0))
                     .h(px(16.0))
-                    .bg(rgb(theme::accent_solid())),
+                    .bg(rgb(theme::slider().filled)),
             )
             .when(!auto, |d| {
-                d.child(crate::menu::slider_handle(at(shown_threshold), 2.0))
+                d.child(crate::menu::slider_handle(at(shown_threshold), 8.0))
             }),
         )
         .e2e("div", "input-sensitivity")
