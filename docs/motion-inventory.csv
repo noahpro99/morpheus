@@ -91,44 +91,45 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:401,C
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:401,Card,style-state,val ringColour by androidx.compose.animation.animateColorAsState(if (card.speaking) speakingGreen else Color.T...,,animated,ev:call.speaking,speaking ring colour eased by animateColorAsState
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:428,Card,switch,card.kind,watch-${card.name},todo,ev:call.participants;ui:card-stop-watching,"card body swaps avatar, video, watch button with no easing; Stop watching turns the screen card back into an unwatched card"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:430,Card,cond-insert,videoHidden,,todo,do:press,hiding video swaps picture for avatar instantly
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:438,Card,cond-insert,card.kind == CardKind.SCREEN && person?.me == true,watchers-note,todo,ev:call.participants,watchers note pops in over own screen share
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:451,Card,cond-insert,card.kind == CardKind.SCREEN,,todo,ev:call.participants,stop-watching and stream-volume icons pop in on a screen card
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:456,Card,cond-insert,(card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) && person != null && !person.me,,todo,ev:call.participants,"card.kind and person are call state: a person's card turns between PERSON and CAMERA as their camera toggles, so the volume button appears and disappears instantly"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:472,Card,cond-insert,card.kind == CardKind.SCREEN,,animated,ev:call.mute,red mute icon on a muted share fades in and out (#1061)
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:473,Card,cond-insert,card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN,${if (person?.deafened == true) ,todo,ev:call.mute,mute or deafen icon pops in beside the name
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:474,Card,cond-insert,person?.deafened == true || person?.muted == true || card.alert,${if (person?.deafened == true) ,todo,ev:call.mute,mute or deafen icon pops in beside the name
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:480,Card,style-state,tint = if (card.alert) MaterialTheme.colorScheme.error else onColour(Identity.MediaBackdrop).copy(alpha = 0.72...,,todo,ev:call.mute,mute icon tint flips to error with no easing
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:496,StreamMutedMark,animation-api,AnimatedVisibility,,animated,,uses the animation API
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:530,VideoPicture,cond-insert,shown != null,,todo,ev:media-arrival,video frames replace the placeholder dots when the first frame arrives
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:531,VideoPicture,style-state,"Image(shown, card.name, Modifier.fillMaxSize().then(modifier).testTag(if (card.kind == CardKind.SCREEN) ""video...",,todo,ev:media-arrival,"the frame image appears when the first frame arrives, replacing the placeholder, with no animation"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:532,VideoPicture,cond-insert,else of shown != null,,todo,ev:media-arrival,the placeholder dots are removed when the first video frame arrives
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:603,CallControls.segments,cond-insert,dockCamera,,todo,ev:resize,"dockCamera follows the window width class, which changes on rotation or split-screen, moving the camera control between rows with no animation"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:604,CallControls.segments,cond-insert,dockShare,,todo,ev:resize,"dockShare follows the window width class (rotation, split-screen), moving the share control between rows with no animation"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:617,CallControls.segments,cond-insert,open,,todo,do:scroll,"the timer line text appears when the control sheet is opened and goes when it closes (open flips), instantly"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:637,CallControls.segments,cond-insert,snapshot.canSendVideo || snapshot.canShareScreen,,todo,ev:call.state,"canSendVideo/canShareScreen come from the live call snapshot (permissions and join state), so the camera/share row can appear after the call starts"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:644,CallControls.segments,cond-insert,snapshot.canSendVideo && !dockCamera,,todo,ev:resize,"control row membership follows dockCamera and the call capability, both of which can change while the call is on screen"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:645,CallControls.segments,cond-insert,snapshot.canShareScreen && !dockShare,,todo,ev:resize,"control row membership follows dockShare and the call capability, both of which can change while the call is on screen"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:648,CallControls.segments,cond-insert,snapshot.camera && calls.canFlipCamera,,todo,do:call-controls,flip-camera button pops in when the camera turns on
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:657,CallControls.segments,cond-insert,"showPing && signal.quality != ""_______""",call-signal-detail,todo,do:press,signal detail text pops in on tap
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:665,CallControls.segments,cond-insert,outputOpen,,animated,do:open-sheet,OutputSheet is a ModalBottomSheet
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:695,ControlSegment,animation-api,animateDpAsState,,animated,,uses the animation API
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:792,CardMenuPanel,list,for (row in rows),person-volume-mute,todo,do:open-page,"rows are rebuilt from callCardMenu(kind, hidden, watching), which follow live call state (camera toggled, watching a screen) while the panel is open"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:793,CardMenuPanel,switch,row.action,person-volume-mute,todo,do:open-page,"row kind (volume, stream-volume, hide video, watch) follows live call state while the panel is open"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:800,CardMenuPanel,cond-insert,row.checked,card-hide-video,todo,do:press;ui:stream-volume-mute,hide-video check pops in when toggled
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:837,OutputSheet,overlay,ModalBottomSheet,output-panel,animated,do:open-sheet,ModalBottomSheet animates itself
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:846,OutputSheet,list,for (route in calls.routes()),route-icon-${route.key},todo,ev:call.state,audio output rows pop in and out as devices change
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:888,InvitePanel,cond-insert,list == null,call-invite-none,todo,do:open-page,"friends == null shows an ellipsis and is replaced by the none text when peopleSuggestions() returns, with no animation"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:889,InvitePanel,cond-insert,list.isEmpty(),call-invite-none,todo,do:open-page,"none text replaces the ellipsis when the suggestions load, with no animation"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:891,InvitePanel,list,LazyColumn(,call-invite-none,todo,do:open-page,"friend rows arrive after the load (friends starts null) and each invite changes its row state, all instantly"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1026,FocusedCard,cond-insert,card.kind == CardKind.SCREEN,focus-name,animated,ev:call.mute,red mute icon on a muted share fades in and out (#1061)
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1028,FocusedCard,cond-insert,zoomable,focus-zoom,not-ui,,1dp semantics marker for tests
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1053,CardMenuSheet,overlay,ModalBottomSheet,person-volume-panel,animated,do:open-sheet;ui:person-volume-close,ModalBottomSheet animates itself
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1080,CardMenuSheet,list,for (row in rows),person-volume-mute,todo,do:open-sheet,"rows are rebuilt from callCardMenu(kind, hidden, watching), which follow live call state while the sheet is open"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1081,CardMenuSheet,switch,row.action,person-volume-mute,todo,do:open-sheet,row kind follows live call state while the sheet is open
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1110,CardMenuSheet,cond-insert,row.checked,,todo,do:press;ui:stream-volume-mute,hide-video check pops in when toggled
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1143,PipCall,cond-insert,video != null,pip-view,todo,ev:call.participants,PiP swaps avatar for video with no easing
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1203,SignalBars,list,for (i in 0 until 3),,instant-on-purpose,,"SignalBars always draws exactly three bars; only their colour follows the signal, which is a colour row"
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1204,SignalBars,style-state,"Surface(Modifier.width(4.dp).height((8 + 4 * i).dp).clip(RoundedCornerShape(Radius.hairline)), color = if (i <...",,todo,ev:connection-state,signal bar colours flip with no easing
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:439,Card,cond-insert,card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN,,animated,,
+
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:443,Card,cond-insert,card.kind == CardKind.SCREEN,,todo,ev:call.participants,stop-watching and stream-volume icons pop in on a screen card
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:448,Card,cond-insert,(card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) && person != null && !person.me,,todo,ev:call.participants,"card.kind and person are call state: a person's card turns between PERSON and CAMERA as their camera toggles, so the volume button appears and disappears instantly"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:464,Card,cond-insert,card.kind == CardKind.SCREEN,,animated,ev:call.mute,red mute icon on a muted share fades in and out (#1061)
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:465,Card,cond-insert,card.kind != CardKind.SCREEN && card.kind != CardKind.UNWATCHED_SCREEN,${if (person?.deafened == true) ,todo,ev:call.mute,mute or deafen icon pops in beside the name
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:466,Card,cond-insert,person?.deafened == true || person?.muted == true || card.alert,${if (person?.deafened == true) ,todo,ev:call.mute,mute or deafen icon pops in beside the name
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:472,Card,style-state,tint = if (card.alert) MaterialTheme.colorScheme.error else onColour(Identity.MediaBackdrop).copy(alpha = 0.72...,,todo,ev:call.mute,mute icon tint flips to error with no easing
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:488,StreamMutedMark,animation-api,AnimatedVisibility,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:522,VideoPicture,cond-insert,shown != null,,todo,ev:media-arrival,video frames replace the placeholder dots when the first frame arrives
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:523,VideoPicture,style-state,"Image(shown, card.name, Modifier.fillMaxSize().then(modifier).testTag(if (card.kind == CardKind.SCREEN) ""video...",,todo,ev:media-arrival,"the frame image appears when the first frame arrives, replacing the placeholder, with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:524,VideoPicture,cond-insert,else of shown != null,,todo,ev:media-arrival,the placeholder dots are removed when the first video frame arrives
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:595,CallControls.segments,cond-insert,dockCamera,,todo,ev:resize,"dockCamera follows the window width class, which changes on rotation or split-screen, moving the camera control between rows with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:596,CallControls.segments,cond-insert,dockShare,,todo,ev:resize,"dockShare follows the window width class (rotation, split-screen), moving the share control between rows with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:609,CallControls.segments,cond-insert,open,,todo,do:scroll,"the timer line text appears when the control sheet is opened and goes when it closes (open flips), instantly"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:629,CallControls.segments,cond-insert,snapshot.canSendVideo || snapshot.canShareScreen,,todo,ev:call.state,"canSendVideo/canShareScreen come from the live call snapshot (permissions and join state), so the camera/share row can appear after the call starts"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:636,CallControls.segments,cond-insert,snapshot.canSendVideo && !dockCamera,,todo,ev:resize,"control row membership follows dockCamera and the call capability, both of which can change while the call is on screen"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:637,CallControls.segments,cond-insert,snapshot.canShareScreen && !dockShare,,todo,ev:resize,"control row membership follows dockShare and the call capability, both of which can change while the call is on screen"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:640,CallControls.segments,cond-insert,snapshot.camera && calls.canFlipCamera,,todo,do:call-controls,flip-camera button pops in when the camera turns on
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:649,CallControls.segments,cond-insert,"showPing && signal.quality != ""_______""",call-signal-detail,todo,do:press,signal detail text pops in on tap
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:657,CallControls.segments,cond-insert,outputOpen,,animated,do:open-sheet,OutputSheet is a ModalBottomSheet
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:687,ControlSegment,animation-api,animateDpAsState,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:784,CardMenuPanel,list,for (row in rows),person-volume-mute,todo,do:open-page,"rows are rebuilt from callCardMenu(kind, hidden, watching), which follow live call state (camera toggled, watching a screen) while the panel is open"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:785,CardMenuPanel,switch,row.action,person-volume-mute,todo,do:open-page,"row kind (volume, stream-volume, hide video, watch) follows live call state while the panel is open"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:792,CardMenuPanel,cond-insert,row.checked,card-hide-video,todo,do:press;ui:stream-volume-mute,hide-video check pops in when toggled
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:829,OutputSheet,overlay,ModalBottomSheet,output-panel,animated,do:open-sheet,ModalBottomSheet animates itself
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:838,OutputSheet,list,for (route in calls.routes()),route-icon-${route.key},todo,ev:call.state,audio output rows pop in and out as devices change
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:880,InvitePanel,cond-insert,list == null,call-invite-none,todo,do:open-page,"friends == null shows an ellipsis and is replaced by the none text when peopleSuggestions() returns, with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:881,InvitePanel,cond-insert,list.isEmpty(),call-invite-none,todo,do:open-page,"none text replaces the ellipsis when the suggestions load, with no animation"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:883,InvitePanel,list,LazyColumn(,call-invite-none,todo,do:open-page,"friend rows arrive after the load (friends starts null) and each invite changes its row state, all instantly"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1018,FocusedCard,cond-insert,card.kind == CardKind.SCREEN,focus-name,animated,ev:call.mute,red mute icon on a muted share fades in and out (#1061)
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1020,FocusedCard,cond-insert,zoomable,focus-zoom,not-ui,,1dp semantics marker for tests
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1045,CardMenuSheet,overlay,ModalBottomSheet,person-volume-panel,animated,do:open-sheet;ui:person-volume-close,ModalBottomSheet animates itself
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1072,CardMenuSheet,list,for (row in rows),person-volume-mute,todo,do:open-sheet,"rows are rebuilt from callCardMenu(kind, hidden, watching), which follow live call state while the sheet is open"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1073,CardMenuSheet,switch,row.action,person-volume-mute,todo,do:open-sheet,row kind follows live call state while the sheet is open
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1102,CardMenuSheet,cond-insert,row.checked,,todo,do:press;ui:stream-volume-mute,hide-video check pops in when toggled
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1135,PipCall,cond-insert,video != null,pip-view,todo,ev:call.participants,PiP swaps avatar for video with no easing
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1195,SignalBars,list,for (i in 0 until 3),,instant-on-purpose,,"SignalBars always draws exactly three bars; only their colour follows the signal, which is a colour row"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:1196,SignalBars,style-state,"Surface(Modifier.width(4.dp).height((8 + 4 * i).dp).clip(RoundedCornerShape(Radius.hairline)), color = if (i <...",,todo,ev:connection-state,signal bar colours flip with no easing
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ChannelOrderPage.kt:60,ChannelOrderPage.change,cond-insert,shown != null && !shown.canEdit,,todo,do:open-page,"layout is null until moveChannel/channelLayout returns, then the note appears when permissions are known, and again after each change() reload"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ChannelOrderPage.kt:63,ChannelOrderPage.change,list,for (place in shown?.places.orEmpty()),channel-into-item-${choice.name},todo,do:drag-reorder,channel rows jump to their new place after a move
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/ChannelOrderPage.kt:70,ChannelOrderPage.change,cond-insert,shown?.canEdit == true,channel-into-item-${choice.name},todo,do:open-page,"shown?.canEdit is known only after the channel layout loads, so the up/down/move controls pop in then"
@@ -795,6 +796,17 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:20
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:222,NoiseSuppression,list,for (choice in choices),,instant-on-purpose,do:change-setting,"the noise-suppression choices are a constant list; only the selected radio changes, and that is the toggle's own state"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:231,NoiseSuppression,cond-insert,applied != null && applied != choices.firstOrNull { it.selected }?.key,,todo,ev:call.state,call-keeps-setting note pops in
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/VoiceSettings.kt:270,InputSensitivity,cond-insert,!kept.auto,,todo,do:toggle-setting,threshold slider pops in/out when auto is toggled
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:51,WatcherFaces,overlay,TooltipBox,watchers-names-${card.name},instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:53,WatcherFaces,cond-insert,line.isNotEmpty(),watchers-names-${card.name},instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:62,WatcherFaces,list,kept.forEach {,watcher-face-${card.name}-${w.userId},animated,,
+
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:64,WatcherFaces,animation-api,Animatable,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:67,WatcherFaces,animation-api,animateTo,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:69,WatcherFaces,animation-api,animateTo,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:81,WatcherFaces,cond-insert,card.watchersMore?.let,watchers-more-${card.name},instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+
 ios,apps/ios/Morpheus/Avatar.swift:33,Avatar.body,cond-insert,let image,,todo,ev:profile-change,"picture arriving or changing after the first draw (profile fetch, ev:profile-change) swaps the initials for the picture in place with no easing"
 ios,apps/ios/Morpheus/Avatar.swift:35,Avatar.body,cond-insert,else of let image,,todo,ev:profile-change,"initials swap to the picture (or change with the name) when the profile arrives or changes after the first draw, no easing"
 ios,apps/ios/Morpheus/BridgesPage.swift:20,BridgesPage.body,cond-insert,let bots,bridges-none,todo,do:open-page,"loading line is replaced by the loaded note when bridgeBots() returns (async task), plain swap with no easing"
@@ -818,27 +830,31 @@ ios,apps/ios/Morpheus/CallView.swift:60,CallView.body,animation-api,transition,,
 ios,apps/ios/Morpheus/CallView.swift:60,CallView.body,list,ForEach(call.snapshot?.cards ?? [],,animated,ev:call.participants,.transition opacity+scale with .animation easeOut on the card keys
 ios,apps/ios/Morpheus/CallView.swift:62,CallView.body,animation-api,animation,,animated,,uses the animation API
 ios,apps/ios/Morpheus/CallView.swift:112,CallView.tile,cond-insert,let feed = card.feed,,todo,ev:call.participants,a participant turning their camera or screen share on or off swaps the avatar tile for the video tile (and back) with no easing
-ios,apps/ios/Morpheus/CallView.swift:119,CallView.personTile,overlay,"overlay Circle().strokeBorder(Color.green, lineWidth: card.speaking ? 3 : 0).padding(-4)",call-card,animated,ev:call.speaking,.animation easeOut value: card.speaking
-ios,apps/ios/Morpheus/CallView.swift:120,CallView.personTile,animation-api,animation,,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:159,CallView.controls,overlay,overlay alignment: .top,,not-ui,,"static handle overlay, no runtime state"
-ios,apps/ios/Morpheus/CallView.swift:162,CallView.controls,style-state,offset(y: -34),,not-ui,,"constant offset, not state-driven"
-ios,apps/ios/Morpheus/CallView.swift:171,CallView.controls,overlay,sheet isPresented: $more,call-more-handle,animated,do:open-sheet,SwiftUI .sheet is animated by the system
-ios,apps/ios/Morpheus/CallView.swift:172,CallView.controls,overlay,sheet isPresented: $settings,,animated,do:open-sheet,SwiftUI .sheet is animated by the system
-ios,apps/ios/Morpheus/CallView.swift:173,CallView.controls,overlay,sheet isPresented: $inviting,,animated,do:open-sheet,SwiftUI .sheet is animated by the system
-ios,apps/ios/Morpheus/CallView.swift:181,CallView.moreSheet,list,ForEach(def.topDown,,todo,do:open-sheet,"rows follow moreFlags (camera on) and the live call while the sheet is open: Flip camera appears and disappears, no easing"
-ios,apps/ios/Morpheus/CallView.swift:182,CallView.moreSheet,switch,item.id,,todo,do:open-sheet;ev:connection-state,"SignalRow bars and words (CallView.swift:296, one-line if the scanner misses) update every second as the connection quality changes, and the Flip camera row comes and goes with the camera; no easing"
-ios,apps/ios/Morpheus/CallView.swift:184,CallView.moreSheet,animation-api,TimelineView,,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:215,CallView.control,animation-api,contentTransition,,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:217,CallView.control,style-state,foregroundStyle(on ? model.theme.onAccentSolid : model.theme.text),,animated,do:call-controls;ev:call.mute,.animation easeOut value: on
-ios,apps/ios/Morpheus/CallView.swift:218,CallView.control,style-state,"background(on ? model.theme.accentSolid : model.theme.raised, in: Circle())",,animated,do:call-controls;ev:call.mute,.animation easeOut value: on
-ios,apps/ios/Morpheus/CallView.swift:219,CallView.control,animation-api,animation,,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:244,VideoCardTile.body,cond-insert,let image,,todo,ev:call.participants,"spinner is replaced by the first video frame when it arrives (the tile keeps its fixed 16:9 size), no easing"
-ios,apps/ios/Morpheus/CallView.swift:247,VideoCardTile.body,cond-insert,streamMuted,,animated,ev:call.mute,red mute icon on a muted share fades in and out (#1061)
-ios,apps/ios/Morpheus/CallView.swift:249,VideoCardTile.body,animation-api,transition,,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:254,VideoCardTile.body,animation-api,animation,,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:258,VideoCardTile.body,overlay,"overlay RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.green, lineWidth: speaking ?...",call-video,animated,ev:call.speaking,.animation easeOut value: speaking
-ios,apps/ios/Morpheus/CallView.swift:259,VideoCardTile.body,animation-api,animation,__________,animated,,uses the animation API
-ios,apps/ios/Morpheus/CallView.swift:319,SignalRow.body,cond-insert,"signal.quality != ""_______""",call-signal-detail,todo,do:open-sheet;ev:connection-state,"the signal detail text appears when the call quality turns from unknown to known (polled every second while the sheet is open), no easing"
+ios,apps/ios/Morpheus/CallView.swift:115,CallView.tile,overlay,overlay alignment: .topTrailing,,animated,,
+
+ios,apps/ios/Morpheus/CallView.swift:116,CallView.tile,cond-insert,card.kind == .screen || card.kind == .unwatchedScreen,,animated,,
+
+ios,apps/ios/Morpheus/CallView.swift:123,CallView.personTile,overlay,"overlay Circle().strokeBorder(Color.green, lineWidth: card.speaking ? 3 : 0).padding(-4)",call-card,animated,ev:call.speaking,.animation easeOut value: card.speaking
+ios,apps/ios/Morpheus/CallView.swift:124,CallView.personTile,animation-api,animation,,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:163,CallView.controls,overlay,overlay alignment: .top,,not-ui,,"static handle overlay, no runtime state"
+ios,apps/ios/Morpheus/CallView.swift:166,CallView.controls,style-state,offset(y: -34),,not-ui,,"constant offset, not state-driven"
+ios,apps/ios/Morpheus/CallView.swift:175,CallView.controls,overlay,sheet isPresented: $more,call-more-handle,animated,do:open-sheet,SwiftUI .sheet is animated by the system
+ios,apps/ios/Morpheus/CallView.swift:176,CallView.controls,overlay,sheet isPresented: $settings,,animated,do:open-sheet,SwiftUI .sheet is animated by the system
+ios,apps/ios/Morpheus/CallView.swift:177,CallView.controls,overlay,sheet isPresented: $inviting,,animated,do:open-sheet,SwiftUI .sheet is animated by the system
+ios,apps/ios/Morpheus/CallView.swift:185,CallView.moreSheet,list,ForEach(def.topDown,,todo,do:open-sheet,"rows follow moreFlags (camera on) and the live call while the sheet is open: Flip camera appears and disappears, no easing"
+ios,apps/ios/Morpheus/CallView.swift:186,CallView.moreSheet,switch,item.id,,todo,do:open-sheet;ev:connection-state,"SignalRow bars and words (CallView.swift:296, one-line if the scanner misses) update every second as the connection quality changes, and the Flip camera row comes and goes with the camera; no easing"
+ios,apps/ios/Morpheus/CallView.swift:188,CallView.moreSheet,animation-api,TimelineView,,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:219,CallView.control,animation-api,contentTransition,,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:221,CallView.control,style-state,foregroundStyle(on ? model.theme.onAccentSolid : model.theme.text),,animated,do:call-controls;ev:call.mute,.animation easeOut value: on
+ios,apps/ios/Morpheus/CallView.swift:222,CallView.control,style-state,"background(on ? model.theme.accentSolid : model.theme.raised, in: Circle())",,animated,do:call-controls;ev:call.mute,.animation easeOut value: on
+ios,apps/ios/Morpheus/CallView.swift:223,CallView.control,animation-api,animation,,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:248,VideoCardTile.body,cond-insert,let image,,todo,ev:call.participants,"spinner is replaced by the first video frame when it arrives (the tile keeps its fixed 16:9 size), no easing"
+ios,apps/ios/Morpheus/CallView.swift:251,VideoCardTile.body,cond-insert,streamMuted,,animated,ev:call.mute,red mute icon on a muted share fades in and out (#1061)
+ios,apps/ios/Morpheus/CallView.swift:253,VideoCardTile.body,animation-api,transition,,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:258,VideoCardTile.body,animation-api,animation,,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:262,VideoCardTile.body,overlay,"overlay RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.green, lineWidth: speaking ?...",call-video,animated,ev:call.speaking,.animation easeOut value: speaking
+ios,apps/ios/Morpheus/CallView.swift:263,VideoCardTile.body,animation-api,animation,__________,animated,,uses the animation API
+ios,apps/ios/Morpheus/CallView.swift:323,SignalRow.body,cond-insert,"signal.quality != ""_______""",call-signal-detail,todo,do:open-sheet;ev:connection-state,"the signal detail text appears when the call quality turns from unknown to known (polled every second while the sheet is open), no easing"
 ios,apps/ios/Morpheus/CoreScreens.swift:58,CoreToggle.body,cond-insert,let supporting = item.supporting,,instant-on-purpose,do:screen-item,item.supporting is fixed text in the core screen definition (screens.rs .supporting(...)); a toggle row never gains or loses it while on screen
 ios,apps/ios/Morpheus/CoreScreens.swift:81,CoreRow.body,style-state,foregroundStyle(item.kind == .destructive ? model.theme.danger : model.theme.accent),,instant-on-purpose,do:screen-item,item.kind comes from the core's row definition and a row never changes kind
 ios,apps/ios/Morpheus/CoreScreens.swift:83,CoreRow.body,style-state,foregroundStyle(item.kind == .destructive ? model.theme.danger : model.theme.text),,instant-on-purpose,do:screen-item,item.kind comes from the core's row definition and a row never changes kind
@@ -1304,6 +1320,16 @@ ios,apps/ios/Morpheus/VoicePage.swift:166,VoicePage.meter,overlay,overlay alignm
 ios,apps/ios/Morpheus/VoicePage.swift:167,VoicePage.meter,cond-insert,let marker,,todo,do:toggle-setting,threshold marker pops in/out when Auto is toggled
 ios,apps/ios/Morpheus/VoicePage.swift:170,VoicePage.meter,style-state,"offset(x: proxy.size.width * CGFloat(min(1, max(0, marker))) - 1)",,instant-on-purpose,do:change-setting,the marker tracks the sensitivity slider under the finger 1:1 (direct manipulation: easing would lag the finger); its appearing and disappearing with Auto is row 441
 ios,apps/ios/Morpheus/VoicePage.swift:174,VoicePage.meter,cond-insert,let supporting,,todo,do:press,"the input level hint line goes when the mic test starts and returns when it stops, no easing"
+ios,apps/ios/Morpheus/WatcherFaces.swift:14,WatcherFaces.body,list,ForEach(card.watchers,watcher-face-\(card.name)-\(watcher.userId),animated,,
+
+ios,apps/ios/Morpheus/WatcherFaces.swift:16,WatcherFaces.body,overlay,"overlay Circle().strokeBorder(model.theme.surface, lineWidth: 1)",watcher-face-\(card.name)-\(watcher.userId),animated,,
+
+ios,apps/ios/Morpheus/WatcherFaces.swift:20,WatcherFaces.body,animation-api,transition,watcher-face-\(card.name)-\(watcher.userId),animated,,uses the animation API
+ios,apps/ios/Morpheus/WatcherFaces.swift:22,WatcherFaces.body,cond-insert,let more = card.watchersMore,watchers-more-\(card.name),instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+
+ios,apps/ios/Morpheus/WatcherFaces.swift:27,WatcherFaces.body,animation-api,animation,,animated,,uses the animation API
+ios,apps/ios/Morpheus/WatcherFaces.swift:32,WatcherFaces.body,overlay,popover isPresented: $named,watchers-names-\(card.name),instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+
 desktop,apps/desktop/src/about.rs:58,render,list,".children(HEADLINERS.iter().map(|(name, what)| { div() .flex() .flex_col() .child(div().font_weight(FontWeight...",,instant-on-purpose,do:open-page,static headliner list drawn with the About page
 desktop,apps/desktop/src/about.rs:81,render,list,".children(list.into_iter().map(|(name, version)| { div() .flex() .gap(px(8.0)) .child(div().child(name)) .chil...",,instant-on-purpose,do:open-page,static crate list drawn with the About page
 desktop,apps/desktop/src/call_ui.rs:123,mark_elements,animation-api,motion::fade_in,,animated,,uses the animation API
@@ -1371,68 +1397,68 @@ desktop,apps/desktop/src/call_ui.rs:1422,video_card,cond-insert,"let Some((image
 desktop,apps/desktop/src/call_ui.rs:1424,video_card,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/call_ui.rs:1441,video_card,cond-insert,own && feed.screen && in_background(),,animated,ev:call.state,the paused cover fades in
 desktop,apps/desktop/src/call_ui.rs:1443,video_card,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:1459,video_card,cond-insert,own && feed.screen,,animated,ev:call.participants,the watchers badge fades in
-desktop,apps/desktop/src/call_ui.rs:1469,video_card,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:1507,video_card,animation-api,motion::eased,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:1511,video_card,cond-insert,mute_shown > 0.001,,animated,do:mute-toggle,the red mute badge fades in and out (#1061)
-desktop,apps/desktop/src/call_ui.rs:1532,video_card,animation-api,motion::eased,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:1533,video_card,cond-insert,ring > 0.001,,animated,,the speaking ring's alpha eases with the voice (eased)
-desktop,apps/desktop/src/call_ui.rs:1545,video_card,cond-insert,"!feed.screen && let Some(marks) = card_marks(&key, flags, false)",,animated,,each mark disc fades in
-desktop,apps/desktop/src/call_ui.rs:1664,watch_overlay,cond-insert,asked,,animated,ev:call.state,the Starting text fades in
-desktop,apps/desktop/src/call_ui.rs:1665,watch_overlay,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:1674,watch_overlay,cond-insert,else of asked,,animated,ev:call.state,the Watch button fades in
-desktop,apps/desktop/src/call_ui.rs:1677,watch_overlay,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:1698,watch_overlay,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:1740,invite_card,cond-insert,card_w >= needed,call-invite-button,instant-on-purpose,ev:resize,the form follows the card's width while the window or the stage handle is dragged; an eased switch would trail the pointer by a frame per step
-desktop,apps/desktop/src/call_ui.rs:1760,invite_card,cond-insert,else of card_w >= needed,,instant-on-purpose,ev:resize,the form follows the card's width while the window or the stage handle is dragged; an eased switch would trail the pointer by a frame per step
-desktop,apps/desktop/src/call_ui.rs:1814,cards,cond-insert,else of card_w >= needed,,instant-on-purpose,,the form follows the card's width while the window or the stage handle is dragged; an eased switch would trail the pointer
-desktop,apps/desktop/src/call_ui.rs:1816,cards,cond-insert,"let Some((room, direct)) = invite",,animated,,the invite card fades in and glides (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:1874,cards,list,".children(main.into_iter() .map(|c| draw(c, Fit::Main(main_room.0, main_room.1), cx)))",,animated,do:press,the focused card glides from its old place (shift::Shifted keyed by card)
-desktop,apps/desktop/src/call_ui.rs:1881,cards,cond-insert,others > 0,strip-focused-mark,animated,ev:call.participants,the greyed strip card fades in under its own key and the others glide (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:1891,cards,list,.children(all_in_order.iter().map(|c| { if c.key() == focused { let user = match c { Card::Video(feed) => feed...,strip-focused-mark,animated,ev:call.participants,the greyed strip card fades in under its own key and the others glide (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:1892,cards,cond-insert,c.key() == focused,strip-focused-mark,animated,do:press,the greyed strip card fades in under its own key and the others glide (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:1899,cards,switch,c,,animated,ev:call.participants,a card that becomes a video card or an avatar card fades in under its own key (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:1952,cards,cond-insert,!is_share,,instant-on-purpose,ev:call.participants,"is_share = Card::Video with feed.screen: a share is its own feed and card, fixed for a drawn card"
-desktop,apps/desktop/src/call_ui.rs:1966,cards,list,".children(invite.map(|(room, direct)| { crate::shift::Shifted::new(""call-card-invite"", invite_card(cx, room, d...",,animated,,the invite card fades in and glides (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:1973,cards,cond-insert,has_others,call-strip-toggle,animated,ev:call.participants,the strip toggle glides to its place and fades in (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:2024,cards,list,.children(col),,animated,do:expand-collapse,"the cards keep their keys across the column rebuild, so they glide instead of jumping (shift::Shifted)"
-desktop,apps/desktop/src/call_ui.rs:2126,stage_body,style-state,px(px(if voice_page { 16.0 } else { 16.0 })),,not-ui,,both branches are the same 16 px value
-desktop,apps/desktop/src/call_ui.rs:2138,stage_body,cond-insert,focused,,animated,do:press,"cards keep their keys between the grid and the focused layout, so they glide (shift::Shifted)"
-desktop,apps/desktop/src/call_ui.rs:2150,stage_body,list,.children(children),,animated,ev:call.participants,"cards keep their keys between the grid and the focused layout, so they glide (shift::Shifted)"
-desktop,apps/desktop/src/call_ui.rs:2152,stage_body,cond-insert,else of focused,,animated,do:press,"cards keep their keys between the grid and the focused layout, so they glide (shift::Shifted)"
-desktop,apps/desktop/src/call_ui.rs:2175,stage_body,list,for row in rows,,animated,ev:call.participants,cards glide as the grid reflows (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:2183,stage_body,list,.children(row),,animated,ev:call.participants,cards fade in and glide (shift::Shifted)
-desktop,apps/desktop/src/call_ui.rs:2223,call_stage,cond-insert,Option<AnyElement>,,animated,ev:call.state,the stage grows from nothing (eased height) and the chat below it follows
-desktop,apps/desktop/src/call_ui.rs:2249,call_stage,animation-api,motion::eased_from,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2256,call_stage,style-state,open_t < 1.0,,animated,,the stage grows from nothing (eased height)
-desktop,apps/desktop/src/call_ui.rs:2287,voice_page,switch,shell.calls.state.as_ref().filter(|c| c.room_id == room.id),join-voice,animated,ev:call.state,the join page and the stage swap with a fade (arrives_late)
-desktop,apps/desktop/src/call_ui.rs:2364,voice_channel,cond-insert,Option<AnyElement>,voice-chat-toggle,animated,do:press,the chat button fades in
-desktop,apps/desktop/src/call_ui.rs:2380,voice_channel,cond-insert,unread && !open,,animated,ev:unread-counts,the unread dot fades in
-desktop,apps/desktop/src/call_ui.rs:2382,voice_channel,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2407,voice_channel,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2427,voice_channel,animation-api,motion::eased,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2448,voice_channel,animation-api,motion::eased_fill,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2450,voice_channel,list,.children((!open).then_some(toggle)),,animated,do:press,the chat button fades in
-desktop,apps/desktop/src/call_ui.rs:2461,voice_channel,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2462,voice_channel,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2473,voice_channel,animation-api,motion::eased_fill,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2475,voice_channel,cond-insert,open && let Some(chat) = chat,voice-chat-close,animated,do:press,the chat panel widens from nothing when it opens (eased width)
-desktop,apps/desktop/src/call_ui.rs:2519,voice_channel,style-state,open_t < 1.0,,animated,,the chat panel widens from nothing when it opens (eased width)
-desktop,apps/desktop/src/call_ui.rs:2581,incoming_calls,cond-insert,Option<AnyElement>,,animated,ev:call.state,the card rises in
-desktop,apps/desktop/src/call_ui.rs:2602,incoming_calls,animation-api,motion::rise_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2613,incoming_calls,cond-insert,locked,,animated,ev:call.state,the lock fades in when the room locks
-desktop,apps/desktop/src/call_ui.rs:2614,incoming_calls,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2627,incoming_calls,cond-insert,else of locked,,animated,ev:call.state,the avatar fades in when the room unlocks
-desktop,apps/desktop/src/call_ui.rs:2628,incoming_calls,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2711,incoming_calls,list,.children(cards),,animated,ev:call.state,each ringing card rises in (rise_in keyed by notification)
-desktop,apps/desktop/src/call_ui.rs:2734,header_call_button,animation-api,motion::eased_colour,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2748,header_call_button,animation-api,motion::eased_fill,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:2750,header_call_button,style-state,".child(icon(if in_this { ""phone-off"" } else { ""phone"" }, 16.0).text_color(tint))",,instant-on-purpose,,"two different glyphs share one slot, so there is no one shape to ease between; the tint and the highlight behind them ease around the swap"
-desktop,apps/desktop/src/call_ui.rs:3089,impl VideoFrame.render,switch,self.pictures.to_paint(),,not-ui,ev:media-arrival,"canvas painting the live video stream's pixels, not a view change; the card's skeleton-to-picture swap is the video_card waiting row"
-desktop,apps/desktop/src/call_ui.rs:3092,impl VideoFrame.render,animation-api,motion::arrived,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:3450,signal_icon,list,for i in 0..3usize,,instant-on-purpose,ev:call.state,always exactly three bars; which bars are lit is the style-state row below
-desktop,apps/desktop/src/call_ui.rs:3457,signal_icon,animation-api,motion::eased_colour,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:3465,signal_icon,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:1459,video_card,cond-insert,feed.screen,,animated,,
+
+desktop,apps/desktop/src/call_ui.rs:1483,video_card,animation-api,motion::eased,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:1487,video_card,cond-insert,mute_shown > 0.001,,animated,do:mute-toggle,the red mute badge fades in and out (#1061)
+desktop,apps/desktop/src/call_ui.rs:1508,video_card,animation-api,motion::eased,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:1509,video_card,cond-insert,ring > 0.001,,animated,,the speaking ring's alpha eases with the voice (eased)
+desktop,apps/desktop/src/call_ui.rs:1521,video_card,cond-insert,"!feed.screen && let Some(marks) = card_marks(&key, flags, false)",,animated,,each mark disc fades in
+desktop,apps/desktop/src/call_ui.rs:1640,watch_overlay,cond-insert,asked,,animated,ev:call.state,the Starting text fades in
+desktop,apps/desktop/src/call_ui.rs:1641,watch_overlay,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:1650,watch_overlay,cond-insert,else of asked,,animated,ev:call.state,the Watch button fades in
+desktop,apps/desktop/src/call_ui.rs:1653,watch_overlay,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:1674,watch_overlay,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:1716,invite_card,cond-insert,card_w >= needed,call-invite-button,instant-on-purpose,ev:resize,the form follows the card's width while the window or the stage handle is dragged; an eased switch would trail the pointer by a frame per step
+desktop,apps/desktop/src/call_ui.rs:1736,invite_card,cond-insert,else of card_w >= needed,,instant-on-purpose,ev:resize,the form follows the card's width while the window or the stage handle is dragged; an eased switch would trail the pointer by a frame per step
+desktop,apps/desktop/src/call_ui.rs:1790,cards,cond-insert,else of card_w >= needed,,instant-on-purpose,,the form follows the card's width while the window or the stage handle is dragged; an eased switch would trail the pointer
+desktop,apps/desktop/src/call_ui.rs:1792,cards,cond-insert,"let Some((room, direct)) = invite",,animated,,the invite card fades in and glides (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:1850,cards,list,".children(main.into_iter() .map(|c| draw(c, Fit::Main(main_room.0, main_room.1), cx)))",,animated,do:press,the focused card glides from its old place (shift::Shifted keyed by card)
+desktop,apps/desktop/src/call_ui.rs:1857,cards,cond-insert,others > 0,strip-focused-mark,animated,ev:call.participants,the greyed strip card fades in under its own key and the others glide (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:1867,cards,list,.children(all_in_order.iter().map(|c| { if c.key() == focused { let user = match c { Card::Video(feed) => feed...,strip-focused-mark,animated,ev:call.participants,the greyed strip card fades in under its own key and the others glide (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:1868,cards,cond-insert,c.key() == focused,strip-focused-mark,animated,do:press,the greyed strip card fades in under its own key and the others glide (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:1875,cards,switch,c,,animated,ev:call.participants,a card that becomes a video card or an avatar card fades in under its own key (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:1928,cards,cond-insert,!is_share,,instant-on-purpose,ev:call.participants,"is_share = Card::Video with feed.screen: a share is its own feed and card, fixed for a drawn card"
+desktop,apps/desktop/src/call_ui.rs:1942,cards,list,".children(invite.map(|(room, direct)| { crate::shift::Shifted::new(""call-card-invite"", invite_card(cx, room, d...",,animated,,the invite card fades in and glides (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:1949,cards,cond-insert,has_others,call-strip-toggle,animated,ev:call.participants,the strip toggle glides to its place and fades in (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:2000,cards,list,.children(col),,animated,do:expand-collapse,"the cards keep their keys across the column rebuild, so they glide instead of jumping (shift::Shifted)"
+desktop,apps/desktop/src/call_ui.rs:2102,stage_body,style-state,px(px(if voice_page { 16.0 } else { 16.0 })),,not-ui,,both branches are the same 16 px value
+desktop,apps/desktop/src/call_ui.rs:2114,stage_body,cond-insert,focused,,animated,do:press,"cards keep their keys between the grid and the focused layout, so they glide (shift::Shifted)"
+desktop,apps/desktop/src/call_ui.rs:2126,stage_body,list,.children(children),,animated,ev:call.participants,"cards keep their keys between the grid and the focused layout, so they glide (shift::Shifted)"
+desktop,apps/desktop/src/call_ui.rs:2128,stage_body,cond-insert,else of focused,,animated,do:press,"cards keep their keys between the grid and the focused layout, so they glide (shift::Shifted)"
+desktop,apps/desktop/src/call_ui.rs:2151,stage_body,list,for row in rows,,animated,ev:call.participants,cards glide as the grid reflows (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:2159,stage_body,list,.children(row),,animated,ev:call.participants,cards fade in and glide (shift::Shifted)
+desktop,apps/desktop/src/call_ui.rs:2199,call_stage,cond-insert,Option<AnyElement>,,animated,ev:call.state,the stage grows from nothing (eased height) and the chat below it follows
+desktop,apps/desktop/src/call_ui.rs:2225,call_stage,animation-api,motion::eased_from,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2232,call_stage,style-state,open_t < 1.0,,animated,,the stage grows from nothing (eased height)
+desktop,apps/desktop/src/call_ui.rs:2263,voice_page,switch,shell.calls.state.as_ref().filter(|c| c.room_id == room.id),join-voice,animated,ev:call.state,the join page and the stage swap with a fade (arrives_late)
+desktop,apps/desktop/src/call_ui.rs:2340,voice_channel,cond-insert,Option<AnyElement>,voice-chat-toggle,animated,do:press,the chat button fades in
+desktop,apps/desktop/src/call_ui.rs:2356,voice_channel,cond-insert,unread && !open,,animated,ev:unread-counts,the unread dot fades in
+desktop,apps/desktop/src/call_ui.rs:2358,voice_channel,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2383,voice_channel,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2403,voice_channel,animation-api,motion::eased,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2424,voice_channel,animation-api,motion::eased_fill,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2426,voice_channel,list,.children((!open).then_some(toggle)),,animated,do:press,the chat button fades in
+desktop,apps/desktop/src/call_ui.rs:2437,voice_channel,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2438,voice_channel,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2449,voice_channel,animation-api,motion::eased_fill,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2451,voice_channel,cond-insert,open && let Some(chat) = chat,voice-chat-close,animated,do:press,the chat panel widens from nothing when it opens (eased width)
+desktop,apps/desktop/src/call_ui.rs:2495,voice_channel,style-state,open_t < 1.0,,animated,,the chat panel widens from nothing when it opens (eased width)
+desktop,apps/desktop/src/call_ui.rs:2557,incoming_calls,cond-insert,Option<AnyElement>,,animated,ev:call.state,the card rises in
+desktop,apps/desktop/src/call_ui.rs:2578,incoming_calls,animation-api,motion::rise_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2589,incoming_calls,cond-insert,locked,,animated,ev:call.state,the lock fades in when the room locks
+desktop,apps/desktop/src/call_ui.rs:2590,incoming_calls,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2603,incoming_calls,cond-insert,else of locked,,animated,ev:call.state,the avatar fades in when the room unlocks
+desktop,apps/desktop/src/call_ui.rs:2604,incoming_calls,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2687,incoming_calls,list,.children(cards),,animated,ev:call.state,each ringing card rises in (rise_in keyed by notification)
+desktop,apps/desktop/src/call_ui.rs:2710,header_call_button,animation-api,motion::eased_colour,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2724,header_call_button,animation-api,motion::eased_fill,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:2726,header_call_button,style-state,".child(icon(if in_this { ""phone-off"" } else { ""phone"" }, 16.0).text_color(tint))",,instant-on-purpose,,"two different glyphs share one slot, so there is no one shape to ease between; the tint and the highlight behind them ease around the swap"
+desktop,apps/desktop/src/call_ui.rs:3065,impl VideoFrame.render,switch,self.pictures.to_paint(),,not-ui,ev:media-arrival,"canvas painting the live video stream's pixels, not a view change; the card's skeleton-to-picture swap is the video_card waiting row"
+desktop,apps/desktop/src/call_ui.rs:3068,impl VideoFrame.render,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:3426,signal_icon,list,for i in 0..3usize,,instant-on-purpose,ev:call.state,always exactly three bars; which bars are lit is the style-state row below
+desktop,apps/desktop/src/call_ui.rs:3433,signal_icon,animation-api,motion::eased_colour,,animated,,uses the animation API
+desktop,apps/desktop/src/call_ui.rs:3441,signal_icon,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/chat.rs:23,render,switch,shell.current().filter(|_| friends.is_none()),pin-toggle,animated,do:select-room;do:open-page;do:navigate-back,room to room crossfades (the old content fades out under the new); the friends page
 desktop,apps/desktop/src/chat.rs:31,render,cond-insert,"shell.members_shown() && let Some((id, members)) = &shell.welcome_members && id == &space.id",,todo,do:expand-collapse,welcome member pane pops in beside the page
 desktop,apps/desktop/src/chat.rs:67,render,switch,&shell.preview,,instant-on-purpose,do:select-room,inner match on shell.preview inside a guard that already proved it Some; the None arm is unreachable
@@ -1729,10 +1755,10 @@ desktop,apps/desktop/src/login.rs:939,impl Login.render,cond-insert,probing,,ani
 desktop,apps/desktop/src/login.rs:941,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/login.rs:951,impl Login.render,cond-insert,!probing && !flows.password && !flows.sso && !server.trim().is_empty(),,animated,do:sign-in,the line fades in (motion::fade_in)
 desktop,apps/desktop/src/login.rs:954,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/main.rs:475,impl Root.render,switch,&self.screen,,todo,do:sign-in,"splash, login and rooms screens swap with no easing"
-desktop,apps/desktop/src/main.rs:484,impl Root.render,cond-insert,else of !rooms.read(cx).ready,,todo,ev:sync-state,splash swaps to rooms with no easing when ready
-desktop,apps/desktop/src/main.rs:862,run_window,animation-api,motion::bind,,animated,,uses the animation API
-desktop,apps/desktop/src/main.rs:957,main,animation-api,motion::init,,animated,,uses the animation API
+desktop,apps/desktop/src/main.rs:476,impl Root.render,switch,&self.screen,,todo,do:sign-in,"splash, login and rooms screens swap with no easing"
+desktop,apps/desktop/src/main.rs:485,impl Root.render,cond-insert,else of !rooms.read(cx).ready,,todo,ev:sync-state,splash swaps to rooms with no easing when ready
+desktop,apps/desktop/src/main.rs:863,run_window,animation-api,motion::bind,,animated,,uses the animation API
+desktop,apps/desktop/src/main.rs:958,main,animation-api,motion::init,,animated,,uses the animation API
 desktop,apps/desktop/src/media.rs:171,fetch_picture,switch,person,,not-ui,,"picks which core call fetches a picture, no UI"
 desktop,apps/desktop/src/media.rs:372,fetched,cond-insert,avatar,,not-ui,,"picture fetch helper, nothing drawn"
 desktop,apps/desktop/src/media.rs:528,avatar,switch,picture,,todo,ev:media-arrival,picture arrives after the avatar is drawn and replaces the initials
@@ -2570,6 +2596,17 @@ desktop,apps/desktop/src/video.rs:1087,impl VideoPlayer.render,cond-insert,else 
 desktop,apps/desktop/src/video.rs:1088,impl VideoPlayer.render,switch,self.thumbnail.clone(),,todo,ev:media-arrival,placeholder is replaced by the thumbnail when it loads
 desktop,apps/desktop/src/video.rs:1202,impl VideoViewer.render,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/video.rs:1205,impl VideoViewer.render,overlay,deferred(layer,,animated,do:open-media,the dim and player fade in (motion::fade_in); closing is at once
+desktop,apps/desktop/src/watcher_faces.rs:79,faces,animation-api,motion::reduced,,animated,,uses the animation API
+desktop,apps/desktop/src/watcher_faces.rs:88,faces,list,"for (i, face) in list.iter().take(SHOWN).enumerate()",,animated,,
+
+desktop,apps/desktop/src/watcher_faces.rs:93,faces,animation-api,motion::left_since,,animated,,uses the animation API
+desktop,apps/desktop/src/watcher_faces.rs:94,faces,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/watcher_faces.rs:104,faces,style-state,i > 0,,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+
+desktop,apps/desktop/src/watcher_faces.rs:110,faces,cond-insert,let Some(more) = overflow,,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+
+desktop,apps/desktop/src/watcher_faces.rs:129,faces,style-state,!line.is_empty(),,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+
 desktop,apps/desktop/src/welcome.rs:130,row,cond-insert,let Some(topic) = topic.filter(|t| !t.is_empty()),,instant-on-purpose,do:open-page,"topic is part of the space's data, fixed for the page"
 desktop,apps/desktop/src/welcome.rs:136,row,style-state,!open,,todo,do:expand-collapse,topic expands with no easing and the row height jumps
 desktop,apps/desktop/src/welcome.rs:143,row,cond-insert,let Some(error) = error,,animated,ev:error,the error fades in

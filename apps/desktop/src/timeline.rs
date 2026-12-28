@@ -52,9 +52,9 @@ use crate::{
 /// How often the relative times (and the date dividers) are drawn again.
 const CLOCK_REFRESH: Duration = Duration::from_secs(15);
 /// A "Seen by" face: its outer size and the ring (border) round the picture, which fits inside the ring.
-const READ_FACE: f32 = crate::view_model::theme::STATE_ROW_HEIGHT;
-const READ_RING: f32 = READ_FACE / 14.0;
-const READ_FACE_OVERLAP: f32 = READ_FACE * 0.2;
+pub(crate) const READ_FACE: f32 = crate::view_model::theme::STATE_ROW_HEIGHT;
+pub(crate) const READ_RING: f32 = READ_FACE / 14.0;
+pub(crate) const READ_FACE_OVERLAP: f32 = READ_FACE * 0.2;
 
 /// Start loading older history when the first row in view is this close to the top.
 /// The most pages a background fill asks for (a room flooded with hidden events).

@@ -838,7 +838,7 @@ ui-id,ui:video-message,ios,covered,,
 ui-id,ui:video-viewer,desktop,covered,do:open-media,video viewer (video.rs)
 ui-id,ui:viewer-close,ios,covered,,
 ui-id,ui:watch-*,android,covered,,
-ui-id,ui:watchers-note,android,covered,,
+ui-id,ui:watchers-names-*,ios,covered,,
 ui-id,ui:whats-new-close,android,covered,,
 ui-id,ui:whats-new-dismiss,ios,covered,do:open-sheet,
 ui-id,ui:whats-new-page,android,covered,,

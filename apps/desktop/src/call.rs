@@ -1247,6 +1247,20 @@ struct ByIdentity {
     heard: HashMap<String, bool>,
     /// Feeds whose sender is not known yet: feed key -> (name, screen).
     unplaced: HashMap<String, (String, bool)>,
+    /// Who watches each share, the last the call said (sharer, watchers).
+    watchers: Vec<(String, Vec<String>)>,
+}
+
+/// Who watches each share, as people: the call says it by LiveKit names (those not yet matched to a person are left out until they are).
+fn watchers_as_people(
+    people: &HashMap<String, OwnedUserId>,
+    said: &[(String, Vec<String>)],
+) -> Vec<(String, OwnedUserId, Vec<OwnedUserId>)> {
+    said.iter()
+        .filter_map(|(sharer, who)| {
+            Some((sharer.clone(), people.get(sharer)?.clone(), who.iter().filter_map(|id| people.get(id).cloned()).collect()))
+        })
+        .collect()
 }
 
 /// Names just matched to people: what the call said under them shows now.
@@ -1292,6 +1306,7 @@ fn show_learned(
         .iter()
         .filter_map(|id| said.sessions.get(id).cloned())
         .collect();
+    let watchers = watchers_as_people(people, &said.watchers);
     let heard: Vec<(OwnedUserId, bool)> = learned
         .iter()
         .filter_map(|id| Some((people.get(id)?.clone(), *said.heard.get(id)?)))
@@ -1324,6 +1339,7 @@ fn show_learned(
             state.speaking_sessions = speaking_sessions;
             state.device_labels = labels;
             state.own_session = own_session;
+            state.set_watchers(watchers);
             for (user, heard) in heard {
                 state.heard_event(user, heard);
             }
@@ -1938,10 +1954,19 @@ async fn run_call(
                     .ok();
                 }
             }
-            CallEvent::Watchers(n) => {
+            CallEvent::Watchers(all) => {
+                let unknown = all
+                    .iter()
+                    .any(|(sharer, who)| std::iter::once(sharer).chain(who).any(|id| !people.contains_key(id)));
+                said.watchers = all;
+                if unknown {
+                    let learned = refresh_people(&session, &room_id, &mut people, &mut said).await;
+                    show_learned(&this, cx, &people, &mut said, &learned);
+                }
+                let all = watchers_as_people(&people, &said.watchers);
                 this.update(cx, |this, cx| {
                     if let Some(state) = this.calls.state.as_mut() {
-                        state.watchers = n;
+                        state.set_watchers(all);
                         cx.notify();
                     }
                 })

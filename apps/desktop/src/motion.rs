@@ -296,6 +296,20 @@ pub fn leaving(key: &str) -> Option<f32> {
     Some(t)
 }
 
+/// How far something that left at `since` has faded out (0 just left, 1 gone; 1 at once with reduced motion), drawing again until
+/// it is: for a part that is kept drawn while it fades (the faces of those who stopped watching a share, #1069).
+pub fn left_since(key: &str, since: Instant) -> f32 {
+    if reduced() {
+        return 1.0;
+    }
+    let t = (since.elapsed().as_secs_f32() / EXIT.as_secs_f32()).min(1.0);
+    note(&format!("{key}-out"), t);
+    if t < 1.0 {
+        keep_drawing();
+    }
+    t
+}
+
 static HANDOFF: Mutex<Option<Instant>> = Mutex::new(None);
 
 /// A layer that is about to be replaced by another one (the palette, then the dialog it opened):

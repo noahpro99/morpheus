@@ -88,6 +88,21 @@ pub struct CallCard {
     /// A screen share with sound that this viewer muted for themselves (#1061): drawn as a red muted speaker on the share, in the alert
     /// red of every mute by you (#763). Never set for a share without sound, for your own share or for a camera.
     pub stream_muted: bool,
+    /// A shared screen only: the faces of who watches it (the first to begin first), on the
+    /// sharer's own preview too (#1069).
+    pub watchers: Vec<CallWatcher>,
+    /// "+N" for the watchers past those in `watchers`, when there are more.
+    pub watchers_more: Option<String>,
+    /// What the faces say on hover or long-press: every watcher by name ("Watched by ...").
+    pub watched_by: String,
+}
+
+/// One person watching a shared screen: a face on its card.
+#[derive(uniffi::Record)]
+pub struct CallWatcher {
+    pub user_id: String,
+    pub name: String,
+    pub avatar: Option<Arc<MediaHandle>>,
 }
 
 /// What the call screen shows now.
@@ -397,6 +412,8 @@ struct Said {
     heard: HashMap<String, bool>,
     /// Feeds whose sender is not known yet: key -> (identity, screen).
     unplaced: HashMap<String, (String, bool)>,
+    /// Who watches each share, by LiveKit names (sharer, watchers).
+    watchers: Vec<(String, Vec<String>)>,
 }
 
 /// Match LiveKit names to people from the room's call memberships.
@@ -582,10 +599,14 @@ impl Model {
                         user_id: user.to_string(),
                         feed: None,
                         stream_muted: false,
+                        watchers: Vec::new(),
+                        watchers_more: None,
+                        watched_by: String::new(),
                     }
                 }
                 Card::Video(feed) => {
                     let unwatched = calls::is_unwatched(&feed);
+                    let (watchers, watchers_more, watched_by) = self.watcher_faces(&feed);
                     let key = feed.key.clone();
                     let media = media_of(&feed.user);
                     let marks = calls::marks_for_viewer(media, false, me.as_ref() != Some(&feed.user) && muted_for_me(&feed.user));
@@ -603,6 +624,9 @@ impl Model {
                         user_id: feed.user.to_string(),
                         feed: (!unwatched).then(|| key),
                         stream_muted: feed.screen && me.as_ref() != Some(&feed.user) && calls::stream_mark(morpheus_call::screen_audio_of_user(feed.user.as_str()).is_some(), stream_muted_by_me(&feed.user)).is_some(),
+                        watchers,
+                        watchers_more,
+                        watched_by,
                     }
                 }
             })
@@ -619,7 +643,7 @@ impl Model {
             can_share_screen: morpheus_call::can_share_screen(),
             people,
             cards,
-            watchers: u32::try_from(self.state.watchers).unwrap_or(u32::MAX),
+            watchers: self.state.own_identity.as_deref().map_or(0, |own| u32::try_from(self.state.watchers_of(own).len()).unwrap_or(u32::MAX)),
             started_ms: self.room().and_then(|r| calls::call_start(now_ms(), &r.call_memberships)),
         }
     }
@@ -646,7 +670,10 @@ impl Model {
             snapshot
                 .cards
                 .iter()
-                .map(|c| format!("{}{:?}{}{}{}", c.key, c.kind, c.speaking, c.alert, c.stream_muted))
+                .map(|c| {
+                    let faces: Vec<&str> = c.watchers.iter().map(|w| w.user_id.as_str()).collect();
+                    format!("{}{:?}{}{}{}{}{}", c.key, c.kind, c.speaking, c.alert, c.stream_muted, c.watched_by, faces.join("+"))
+                })
                 .collect::<Vec<_>>()
                 .join(","),
         );
@@ -673,6 +700,35 @@ impl Model {
         });
     }
 
+    /// Who the call said watches each share, as people (those whose names are known).
+    fn place_watchers(&mut self) {
+        let by = &self.people.by_identity;
+        self.state.set_watchers(
+            self.said
+                .watchers
+                .iter()
+                .filter_map(|(sharer, who)| Some((sharer.clone(), by.get(sharer)?.clone(), who.iter().filter_map(|id| by.get(id).cloned()).collect())))
+                .collect(),
+        );
+    }
+
+    /// The faces on a shared screen's card: who watches it (#1069).
+    fn watcher_faces(&self, feed: &calls::VideoFeed) -> (Vec<CallWatcher>, Option<String>, String) {
+        if !feed.screen {
+            return (Vec::new(), None, String::new());
+        }
+        let who = self.state.watchers_of_feed(feed);
+        let faces = calls::watcher_faces(who);
+        let watchers = faces
+            .visible
+            .iter()
+            .map(|user| CallWatcher { user_id: user.to_string(), name: self.name_of(user), avatar: self.avatar_of(user) })
+            .collect();
+        let names: Vec<String> = who.iter().map(|user| self.name_of(user)).collect();
+        let line = if names.is_empty() { String::new() } else { calls::watched_by_line(&names) };
+        (watchers, faces.overflow, line)
+    }
+
     /// Names just matched: what the call said under them shows now.
     fn show_learned(&mut self, learned: &[String]) {
         if learned.is_empty() {
@@ -685,6 +741,7 @@ impl Model {
                 morpheus_call::note_voice_identity(identity, user.as_str());
             }
         }
+        self.place_watchers();
         let by = &self.people.by_identity;
         self.state.speaking = self.said.speaking.iter().filter_map(|id| by.get(id).cloned()).collect();
         self.state.speaking_sessions = self.said.speaking.iter().filter_map(|id| self.people.sessions.get(id).cloned()).collect();
@@ -1150,7 +1207,14 @@ where
                 );
             }
         }
-        CallEvent::Watchers(n) => model.state.watchers = n,
+        CallEvent::Watchers(all) => {
+            if all.iter().any(|(sharer, who)| std::iter::once(sharer).chain(who).any(|id| !model.people.by_identity.contains_key(id))) {
+                let learned = refresh_people(session, room_id, &mut model.people).await;
+                model.show_learned(&learned);
+            }
+            model.said.watchers = all;
+            model.place_watchers();
+        }
 
         CallEvent::ScreenAudio { .. } | CallEvent::Thumbnail { .. } => {}
     }

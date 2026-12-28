@@ -128,7 +128,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         val ownName = own?.name ?: ownUserId.trimStart('@').substringBefore(':')
         val ownAvatar = own?.avatar
         val initialCards = if (ownUserId.isNotEmpty()) {
-            listOf(uniffi.morpheus_ffi.CallCard(ownUserId, uniffi.morpheus_ffi.CardKind.PERSON, ownUserId, ownName, ownAvatar, false, false, null, false))
+            listOf(uniffi.morpheus_ffi.CallCard(ownUserId, uniffi.morpheus_ffi.CardKind.PERSON, ownUserId, ownName, ownAvatar, false, false, null, false, emptyList(), null, ""))
         } else emptyList()
         val initialPeople = if (ownUserId.isNotEmpty()) {
             listOf(uniffi.morpheus_ffi.CallPerson(ownUserId, ownName, ownAvatar, true, false, false, false, false, false, false, true))
@@ -185,7 +185,7 @@ class CallModel(private val morpheus: Morpheus, private val context: Context) {
         val enriched = if (snapshot.phase == CallPhase.JOINING && own != null) {
             val cards = snapshot.cards.map { card ->
                 if (card.userId == own.userId && card.avatar == null && own.avatar != null) {
-                    uniffi.morpheus_ffi.CallCard(card.key, card.kind, card.userId, if (card.name == card.userId.trimStart('@').substringBefore(':')) own.name else card.name, own.avatar, card.speaking, card.alert, card.feed, card.streamMuted)
+                    uniffi.morpheus_ffi.CallCard(card.key, card.kind, card.userId, if (card.name == card.userId.trimStart('@').substringBefore(':')) own.name else card.name, own.avatar, card.speaking, card.alert, card.feed, card.streamMuted, card.watchers, card.watchersMore, card.watchedBy)
                 } else card
             }
             val people = snapshot.people.map { person ->

@@ -434,19 +434,11 @@ private fun Card(calls: CallModel, snapshot: CallSnapshot, card: CallCard, video
                 Button({ calls.watch(card.key, true) }, Modifier.testTag("watch-${card.name}")) { Text(t("Watch")) }
             }
         }
-        // My own share says how many watch it (#547): nothing is sent while it is nobody.
-        if (card.kind == CardKind.SCREEN && person?.me == true) {
-            Surface(
-                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).testTag("watchers-note"),
-                color = Identity.Scrim,
-                shape = RoundedCornerShape(Radius.chip),
-            ) {
-                Text(
-                    if (snapshot.watchers == 0u) t("Nobody is watching") else t("%{n} watching", "n" to snapshot.watchers.toString()),
-                    Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    color = onColour(Identity.MediaBackdrop), style = MaterialTheme.typography.bodySmall,
-                )
-            }
+        // Who watches a share, as faces in the corner (#1069), on my own preview too (nothing is sent while nobody watches), beside the close button
+        // and centred on it.
+        if (card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN) {
+            val closeBeside = if (card.kind == CardKind.SCREEN) Size.target else 8.dp
+            WatcherFaces(card, Modifier.align(Alignment.TopEnd).padding(top = (Size.target - uniffi.morpheus_ffi.stateRowHeight().dp) / 2, end = closeBeside))
         }
         if (card.kind == CardKind.SCREEN) {
             IconAction(dev.morpheus.app.R.drawable.ic_ms_close, t("Stop watching"), "stop-watching-${card.name}", { calls.watch(card.key, false) }, Modifier.align(Alignment.TopEnd), tint = onColour(cardColour))
