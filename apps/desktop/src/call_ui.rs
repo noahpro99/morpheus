@@ -74,7 +74,7 @@ fn media(shell: &Shell, room: &OwnedRoomId, user: &OwnedUserId) -> morpheus_core
 /// A mark's icon colour: red for deafened and for the other voice states (muted by someone
 /// else), the muted grey for a self-mute and everything else.
 fn mark_colour(mark: Mark) -> u32 {
-    if mark.alert { theme::danger() } else { theme::text_muted() }
+    if mark.alert { theme::danger_mark() } else { theme::text_muted() }
 }
 
 /// Marks for someone in a call (muted, deafened, camera, LIVE), as elements
@@ -98,7 +98,7 @@ fn mark_elements(
                         &format!("mark-tint-{scope}-{}", mark.class),
                         mark.alert,
                         rgb(theme::text_muted()),
-                        rgb(theme::danger()),
+                        rgb(theme::danger_mark()),
                     ))),
                 gpui::SharedString::from(format!("mark-in-{scope}-{}", mark.class)),
             )
@@ -1040,10 +1040,11 @@ fn name_label(key: &str, text: String, screen: bool, mic: Option<Mark>, corner: 
     // Grey for a mute of their own, red for deafened or muted by you (#763): each in the tone that
     // reads on the bubble.
     let mic_tone = |mark: Mark| {
-        crate::view_model::theme::readable_on(
-            if mark.alert { theme::danger() } else { 0xb5bac1 },
-            theme::OVER_VIDEO,
-        )
+        if mark.alert {
+            theme::danger_mark()
+        } else {
+            crate::view_model::theme::readable_on(0xb5bac1, theme::OVER_VIDEO)
+        }
     };
     let bubble = div()
         .min_w_0()
@@ -1469,7 +1470,7 @@ fn video_card(
         0.0
     };
     if mute_shown > 0.001 {
-        let colour = theme::danger();
+        let colour = theme::danger_mark();
         tile = tile.child(
             div()
                 .absolute()
@@ -1481,6 +1482,7 @@ fn video_card(
                 .opacity(mute_shown)
                 .child(icon("volume-x", 14.0).text_color(rgb(colour)))
                 .e2e("div", "stream-muted")
+                .attr("data-tone", format!("#{colour:06x}"))
                 .attr("data-alert", if stream_mark.is_some_and(|m| m.alert) { "true" } else { "false" })
                 .attr("data-shown", if stream_mark.is_some() { "true" } else { "false" })
                 .attr("title", "Stream muted"),

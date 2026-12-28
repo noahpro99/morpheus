@@ -27,6 +27,11 @@ pub struct Palette {
     /// A chosen option's fill, dark enough for white text (a contrast of 4.5 or more).
     pub accent_solid: u32,
     pub danger: u32,
+    /// The status colours as a graphic (a mute, deafen or alert icon): the same hue, lightness moved either way until it reads 3:1 on
+    /// every surface (WCAG 1.4.11), never white or black; the text colours above keep their 4.5:1 (1.4.3). Set by [`with_marks`].
+    pub danger_mark: u32,
+    pub ok_mark: u32,
+    pub warn_mark: u32,
     /// `--own`: the colour of your own name.
     pub own: u32,
     /// `--moon`: the logo's lockup.
@@ -61,6 +66,9 @@ pub const DARK: Palette = Palette {
     accent_strong: 0x5f72ff,
     accent_solid: 0x4b5ce6,
     danger: 0xff6b6b,
+    danger_mark: 0xff6b6b,
+    ok_mark: 0x4dd1a4,
+    warn_mark: 0xffb01f,
     own: 0xb8c0ff,
     moon: 0xb8c0ff,
     link: 0x8fa0ff,
@@ -112,11 +120,40 @@ pub const LIGHT: Palette = Palette {
 impl Palette {
     pub fn of(theme: Theme) -> Palette {
         match theme {
-            Theme::Dark => DARK,
-            Theme::Midnight => MIDNIGHT,
-            Theme::Light => LIGHT,
+            Theme::Dark => with_marks(DARK, [DARK.danger, DARK.ok, DARK.warn]),
+            Theme::Midnight => with_marks(MIDNIGHT, [MIDNIGHT.danger, MIDNIGHT.ok, MIDNIGHT.warn]),
+            Theme::Light => with_marks(LIGHT, [LIGHT.danger, LIGHT.ok, LIGHT.warn]),
         }
     }
+}
+
+/// `p` with its mark colours (danger, ok, warn as graphics) made from `bases` (their hue and saturation): the lightness nearest the
+/// base's own that reads 3:1 on every surface, darker or lighter; when none does, the one that reads best. Never white or black.
+pub fn with_marks(mut p: Palette, bases: [u32; 3]) -> Palette {
+    let surfaces = [p.bg_rail, p.bg_sidebar, p.bg_chat, p.bg_input, p.bg_elevated, p.bg_elevated];
+    let mark = |base: u32| {
+        let (h, s, l0) = to_hsl(base);
+        let min_contrast = |c: u32| surfaces.iter().map(|s| contrast(c, *s)).fold(f32::MAX, f32::min);
+        let mut best: Option<(u32, f32, f32)> = None; // (colour, min contrast, distance in lightness)
+        for step in 12..=88 {
+            let l = step as f32 / 100.0;
+            let c = from_hsl(h, s, l);
+            let m = min_contrast(c);
+            let d = (l - l0).abs();
+            let better = match best {
+                None => true,
+                Some((_, bm, bd)) => if m >= 3.0 && bm >= 3.0 { d < bd } else if m >= 3.0 { true } else if bm >= 3.0 { false } else { m > bm },
+            };
+            if better {
+                best = Some((c, m, d));
+            }
+        }
+        best.map_or(base, |b| b.0)
+    };
+    p.danger_mark = mark(bases[0]);
+    p.ok_mark = mark(bases[1]);
+    p.warn_mark = mark(bases[2]);
+    p
 }
 
 /// The swatch a theme's option shows in Settings: (sidebar, chat), as the
@@ -674,7 +711,7 @@ pub fn derive(base: u32) -> Palette {
     let accent_strong = nudge(accent, !white_text, |c| reads(fg, c));
     // A chosen option's fill: white text on it must pass too.
     let accent_solid = nudge(from_hsl(hue, sat, 0.45), false, |c| reads(WHITE, c));
-    Palette {
+    with_marks(Palette {
         bg_rail,
         bg_sidebar,
         bg_chat: base,
@@ -698,12 +735,36 @@ pub fn derive(base: u32) -> Palette {
         edge,
         accent_tint: (accent << 8) | alpha,
         ..DARK
-    }
+    }, [DARK.danger, DARK.ok, DARK.warn])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_mark_colours_stay_red_green_and_amber_and_read_3_to_1_on_every_surface() {
+        let hue_of = |c: u32| to_hsl(c).0;
+        let near = |a: f32, b: f32| {
+            let d = (a - b).abs();
+            d.min(360.0 - d) < 25.0
+        };
+        let mut palettes: Vec<(String, Palette)> = Theme::ALL.iter().map(|t| (format!("{t:?}"), Palette::of(*t))).collect();
+        for base in [0x876543, 0x808080, 0x7c8cff, 0x00a0a0, 0xffff00, 0x333333, 0xeeeeee, 0xff0000] {
+            palettes.push((format!("custom {base:06x}"), derive(base)));
+        }
+        for (name, p) in palettes {
+            let surfaces = [p.bg_rail, p.bg_sidebar, p.bg_chat, p.bg_input, p.bg_elevated];
+            let own = !name.starts_with("custom");
+            for (what, mark, base) in [("danger", p.danger_mark, if own { p.danger } else { DARK.danger }), ("ok", p.ok_mark, if own { p.ok } else { DARK.ok }), ("warn", p.warn_mark, if own { p.warn } else { DARK.warn })] {
+                assert!(mark != 0xffffff && mark != 0x000000, "{name}: {what} mark is {mark:06x}");
+                assert!(near(hue_of(mark), hue_of(base)), "{name}: {what} mark {mark:06x} keeps its hue");
+                for s in surfaces {
+                    assert!(contrast(mark, s) >= 3.0, "{name}: {what} mark {mark:06x} on {s:06x} is {}", contrast(mark, s));
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_wheel_picks_hue_and_saturation_and_puts_the_thumb_back() {
