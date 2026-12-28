@@ -105,6 +105,7 @@ mod update_self_test;
 mod user_bar;
 mod video;
 mod vim;
+mod watcher_faces;
 mod welcome;
 #[cfg(target_os = "windows")]
 mod win_badge;

@@ -34,6 +34,26 @@ pub fn is_unwatched(feed: &VideoFeed) -> bool {
     feed.key.starts_with("unwatched:")
 }
 
+/// The faces on a shared screen of the people watching it (#1069), as the read receipts show
+/// readers: the first few, then "+N". One rule for every front end.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatcherFaces<'a> {
+    /// The faces drawn, the first to begin first.
+    pub visible: &'a [OwnedUserId],
+    /// "+N" for the rest, when there are more.
+    pub overflow: Option<String>,
+}
+
+pub fn watcher_faces(watchers: &[OwnedUserId]) -> WatcherFaces<'_> {
+    let group = crate::read_receipts::group(watchers);
+    WatcherFaces { visible: group.visible, overflow: crate::read_receipts::overflow_label(group.overflow) }
+}
+
+/// What the faces say on hover or long-press: every watcher by name, not only the faces drawn.
+pub fn watched_by_line(names: &[String]) -> String {
+    crate::i18n::tf("Watched by %{names}", &[("names", &names.join(", "))])
+}
+
 /// Someone's video, and where its pictures are (`morpheus_call::latest_frame`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VideoFeed {
@@ -70,8 +90,9 @@ pub struct CallState {
     pub shares: Vec<Share>,
     /// The shares watched (asked for), by the sharing participant's LiveKit identity.
     pub watching: Vec<String>,
-    /// How many people watch this device's shared screen.
-    pub watchers: usize,
+    /// Who watches each share, by the sharing participant's LiveKit identity: the accounts (a person on two devices
+    /// once), the first to begin first, never the sharer's own account. Set with [`Self::set_watchers`].
+    pub watchers: Vec<(String, Vec<OwnedUserId>)>,
     /// What each other member publishes, from the call's own publications:
     /// the one source of the camera, LIVE and muted marks while in the call.
     pub members: Vec<(OwnedUserId, MemberMedia)>,
@@ -139,7 +160,7 @@ impl CallState {
             choosing_screen: false,
             shares: Vec::new(),
             watching: Vec::new(),
-            watchers: 0,
+            watchers: Vec::new(),
             members: Vec::new(),
             devices: Vec::new(),
             device_labels: Vec::new(),
@@ -262,6 +283,38 @@ impl CallState {
             self.shares.push(Share { user, identity: identity.to_owned() });
         } else {
             self.watching.retain(|i| i != identity);
+        }
+    }
+
+    /// Who watches which shares now: each sharing participant (LiveKit identity), the account sharing, and the
+    /// accounts watching, the first to begin first. A person on two devices counts once, and nobody is listed as
+    /// watching their own account's share.
+    pub fn set_watchers(&mut self, all: Vec<(String, OwnedUserId, Vec<OwnedUserId>)>) {
+        self.watchers = all
+            .into_iter()
+            .map(|(identity, sharer, who)| {
+                let mut seen: Vec<OwnedUserId> = Vec::new();
+                for user in who {
+                    if user != sharer && !seen.contains(&user) {
+                        seen.push(user);
+                    }
+                }
+                (identity, seen)
+            })
+            .filter(|(_, who)| !who.is_empty())
+            .collect();
+    }
+
+    /// The people watching the share of the participant `identity`, the first to begin first.
+    pub fn watchers_of(&self, identity: &str) -> &[OwnedUserId] {
+        self.watchers.iter().find(|(i, _)| i == identity).map_or(&[], |(_, who)| who.as_slice())
+    }
+
+    /// The people watching the shared screen `feed` is (this device's own included).
+    pub fn watchers_of_feed(&self, feed: &VideoFeed) -> &[OwnedUserId] {
+        match feed_identity(feed).or(self.own_identity.as_deref()) {
+            Some(identity) if feed.screen => self.watchers_of(identity),
+            _ => &[],
         }
     }
 
@@ -1872,6 +1925,41 @@ mod tests {
 
     fn call() -> CallState {
         CallState::joining(OwnedRoomId::try_from("!a:x").expect("id"), "hangout".into())
+    }
+
+    #[test]
+    fn who_watches_a_share_is_kept_per_sharing_device_once_per_person_and_never_the_sharers_account() {
+        let (alice, bob, carol) = (user("alice"), user("bob"), user("carol"));
+        let mut state = call();
+        state.set_watchers(vec![
+            ("a1".into(), alice.clone(), vec![bob.clone(), carol.clone(), bob.clone(), alice.clone()]),
+            ("a2".into(), alice.clone(), vec![carol.clone()]),
+            ("b1".into(), bob.clone(), vec![bob.clone()]),
+            ("c1".into(), carol.clone(), vec![]),
+        ]);
+        // Bob on two devices is one face; the sharer's account is no watcher of its own share; a share nobody
+        // watches is not listed; two devices of one account share separately.
+        assert_eq!(state.watchers_of("a1"), [bob.clone(), carol.clone()]);
+        assert_eq!(state.watchers_of("a2"), [carol.clone()]);
+        assert!(state.watchers_of("b1").is_empty());
+        assert_eq!(state.watchers.len(), 2);
+        // One stops watching: their face goes.
+        state.set_watchers(vec![("a1".into(), alice.clone(), vec![carol.clone()])]);
+        assert_eq!(state.watchers_of("a1"), [carol]);
+        state.set_watchers(vec![]);
+        assert!(state.watchers_of("a1").is_empty());
+    }
+
+    #[test]
+    fn the_watcher_faces_are_the_first_five_then_a_count_and_the_line_names_everyone() {
+        let who: Vec<OwnedUserId> = (1..=7).map(|n| user(&format!("u{n}"))).collect();
+        let faces = watcher_faces(&who);
+        assert_eq!(faces.visible, &who[..5]);
+        assert_eq!(faces.overflow.as_deref(), Some("+2"));
+        assert_eq!(watcher_faces(&who[..2]).overflow, None);
+        let names: Vec<String> = who.iter().map(|u| u.localpart().to_owned()).collect();
+        let line = watched_by_line(&names);
+        assert!(line.starts_with("Watched by ") && names.iter().all(|n| line.contains(n.as_str())), "{line}");
     }
 
     #[test]

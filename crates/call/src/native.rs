@@ -261,8 +261,9 @@ pub enum CallEvent {
         screen: bool,
         muted: bool,
     },
-    /// How many people watch this device's shared screen now.
-    Watchers(usize),
+    /// Who watches each share now, by LiveKit identities (this device counts as a watcher; a share
+    /// nobody watches is not listed), the first to begin first. Sent when it changes.
+    Watchers(Vec<(String, Vec<String>)>),
     /// A new thumbnail of `identity`'s shared screen arrived ([`share_thumbnail`]).
     Thumbnail {
         identity: String,
@@ -2084,17 +2085,23 @@ async fn watch_watchers(
     tx: UnboundedSender<CallEvent>,
     screen: Arc<tokio::sync::Mutex<Option<Outgoing>>>,
 ) {
-    let mut shown = 0;
+    let mut shown: Vec<(String, Vec<String>)> = Vec::new();
     let mut said_something = false;
     let mut paused = false;
     let mut since_said = crate::watch::EVERY;
     let mut clock = crate::watch::ThumbClock::default();
     loop {
         tokio::time::sleep(Duration::from_secs(1)).await;
-        let count = TALLY.lock().map_or(0, |t| t.watching(&me, Instant::now()));
-        if count != shown {
-            shown = count;
-            if tx.send(CallEvent::Watchers(count)).is_err() {
+        // This device is a watcher too (its own message never comes back to it), so its face shows.
+        let (everyone, count) = TALLY.lock().map_or((Vec::new(), 0), |mut t| {
+            let now = Instant::now();
+            let mine = WATCHING.lock().map(|w| w.clone()).unwrap_or_default();
+            t.hear(&me, mine, now);
+            (t.everyone(now), t.watching(&me, now))
+        });
+        if everyone != shown {
+            shown.clone_from(&everyone);
+            if tx.send(CallEvent::Watchers(everyone)).is_err() {
                 return;
             }
         }

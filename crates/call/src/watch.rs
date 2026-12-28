@@ -35,28 +35,63 @@ pub(crate) fn decode(payload: &[u8]) -> HashSet<String> {
 #[derive(Default)]
 pub(crate) struct Tally {
     heard: HashMap<String, (HashSet<String>, Instant)>,
+    /// When each watcher began watching each sharer (the order faces show in: who began first).
+    since: HashMap<String, HashMap<String, Instant>>,
 }
 
 impl Tally {
     pub(crate) fn hear(&mut self, watcher: &str, watching: HashSet<String>, now: Instant) {
+        let began = self.since.entry(watcher.to_owned()).or_default();
+        began.retain(|sharer, _| watching.contains(sharer));
+        for sharer in &watching {
+            began.entry(sharer.clone()).or_insert(now);
+        }
         self.heard.insert(watcher.to_owned(), (watching, now));
     }
 
     pub(crate) fn forget(&mut self, watcher: &str) {
         self.heard.remove(watcher);
+        self.since.remove(watcher);
     }
 
-    /// How many people watch `sharer`'s screen (the sharer's own preview is
+    /// Who watches `sharer`'s screen, the one who began first first (the sharer's own preview is
     /// not counted: it says nothing).
-    pub(crate) fn watching(&self, sharer: &str, now: Instant) -> usize {
-        self.heard
+    pub(crate) fn watchers_of(&self, sharer: &str, now: Instant) -> Vec<String> {
+        let mut who: Vec<(Instant, &String)> = self
+            .heard
             .iter()
             .filter(|(watcher, (set, at))| {
                 watcher.as_str() != sharer
                     && set.contains(sharer)
                     && now.duration_since(*at) < STALE
             })
-            .count()
+            .map(|(watcher, _)| {
+                let began = self.since.get(watcher).and_then(|s| s.get(sharer)).copied();
+                (began.unwrap_or(now), watcher)
+            })
+            .collect();
+        who.sort();
+        who.into_iter().map(|(_, watcher)| watcher.clone()).collect()
+    }
+
+    /// How many people watch `sharer`'s screen.
+    pub(crate) fn watching(&self, sharer: &str, now: Instant) -> usize {
+        self.watchers_of(sharer, now).len()
+    }
+
+    /// Every share somebody watches, with who: what the call screens draw as faces.
+    pub(crate) fn everyone(&self, now: Instant) -> Vec<(String, Vec<String>)> {
+        let sharers: std::collections::BTreeSet<&String> = self
+            .heard
+            .values()
+            .filter(|(_, at)| now.duration_since(*at) < STALE)
+            .flat_map(|(set, _)| set.iter())
+            .collect();
+        sharers
+            .into_iter()
+            .map(|sharer| (sharer.clone(), self.watchers_of(sharer, now)))
+            .filter(|(_, who)| !who.is_empty())
+            .collect()
     }
 }
 
@@ -202,6 +237,42 @@ mod tests {
         assert_eq!(tally.watching("a", t0 + STALE), 0);
         tally.forget("c");
         assert_eq!(tally.watching("d", t0), 0);
+    }
+
+    #[test]
+    fn the_watchers_are_named_in_the_order_they_began() {
+        let t0 = Instant::now();
+        let sec = Duration::from_secs(1);
+        let mut tally = Tally::default();
+        tally.hear("zed", set(&["a"]), t0);
+        tally.hear("amy", set(&["a"]), t0 + sec);
+        tally.hear("zed", set(&["a"]), t0 + 2 * sec);
+        assert_eq!(tally.watchers_of("a", t0 + 2 * sec), ["zed", "amy"]);
+        // Saying the same again moves nobody; stopping and starting again goes last.
+        tally.hear("zed", set(&[]), t0 + 3 * sec);
+        tally.hear("zed", set(&["a"]), t0 + 4 * sec);
+        assert_eq!(tally.watchers_of("a", t0 + 4 * sec), ["amy", "zed"]);
+    }
+
+    #[test]
+    fn everyone_lists_each_watched_share_with_its_watchers_and_not_the_sharer_itself() {
+        let t0 = Instant::now();
+        let mut tally = Tally::default();
+        tally.hear("b", set(&["a", "c"]), t0);
+        tally.hear("d", set(&["a"]), t0 + Duration::from_secs(1));
+        // The sharer's own message ("I watch a") says nothing about its own share.
+        tally.hear("a", set(&["a"]), t0);
+        let now = t0 + Duration::from_secs(1);
+        assert_eq!(
+            tally.everyone(now),
+            vec![
+                ("a".to_owned(), vec!["b".to_owned(), "d".to_owned()]),
+                ("c".to_owned(), vec!["b".to_owned()])
+            ]
+        );
+        // One who went silent drops out of the list.
+        assert_eq!(tally.everyone(t0 + STALE), vec![("a".to_owned(), vec!["d".to_owned()])]);
+        assert!(tally.everyone(t0 + STALE + Duration::from_secs(2)).is_empty());
     }
 }
 

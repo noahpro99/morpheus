@@ -50,7 +50,7 @@ pub(crate) fn device_named(shell: &Shell, name: String, key: &str) -> String {
     }
 }
 
-fn picture_of(shell: &Shell, user: &OwnedUserId, size: u32) -> Option<Arc<gpui::Image>> {
+pub(crate) fn picture_of(shell: &Shell, user: &OwnedUserId, size: u32) -> Option<Arc<gpui::Image>> {
     shell
         .calls
         .people
@@ -1546,34 +1546,10 @@ fn video_card(
                 .text(t("Preview paused while Morpheus is in the background")),
         );
     }
-    if own && feed.screen {
-        // How many people watch this share (this device's own preview does not
-        // count): nothing is sent while it is nobody.
-        let n = shell.calls.state.as_ref().map_or(0, |c| c.watchers);
-        let text = if n == 0 {
-            ts("Nobody is watching").to_owned()
-        } else {
-            crate::view_model::i18n::tf("%{n} watching", &[("n", &n.to_string())])
-        };
-        tile = tile.child(
-            crate::motion::fade_in(
-            div()
-                .absolute()
-                .top(px(8.0))
-                .right(px(8.0))
-                .px(px(8.0))
-                .py(px(2.0))
-                .rounded_full()
-                .bg(black(0.55))
-                .text_color(rgb(theme::OVERLAY_TEXT))
-                .text_size(px(0.8 * theme::REM))
-                .child(text.clone()),
-                gpui::SharedString::from(format!("watchers-in-{key}")),
-            )
-                .e2e("span", "watchers")
-                .attr("data-count", n.to_string())
-                .text(text),
-        );
+    if feed.screen {
+        // Who watches this share, as faces in the corner (#1069), on this device's own preview too (it
+        // is not counted: nothing is sent while nobody watches).
+        tile = tile.child(crate::watcher_faces::faces(shell, &key, feed));
     }
     tile = tile.child(name_label(
         &key,

@@ -55,6 +55,14 @@ impl CallListener for Calls {
         // What the call screen would draw: a kind and a user for each card, `+` for a card with a feed (a picture to receive).
         let cards: Vec<String> = snapshot.cards.iter().map(|c| format!("{:?}:{}{}", c.kind, c.user_id, if c.feed.is_some() { "+" } else { "" })).collect();
         println!("cards {}", cards.join(" "));
+        // Who watches each shared screen (the faces on its card, #1069): `<sharer>=<watcher>,<watcher>`.
+        let faces: Vec<String> = snapshot
+            .cards
+            .iter()
+            .filter(|c| !c.watchers.is_empty())
+            .map(|c| format!("{}={}", c.user_id, c.watchers.iter().map(|w| w.user_id.as_str()).collect::<Vec<_>>().join(",")))
+            .collect();
+        println!("faces {}", faces.join(" "));
     }
 }
 

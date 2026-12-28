@@ -111,6 +111,10 @@ struct CallView: View {
         Group {
             if let feed = card.feed { VideoCardTile(feed: feed, name: card.name, speaking: card.speaking, streamMuted: card.streamMuted, call: call, pip: pip) } else { personTile(card) }
         }
+        // Who watches a shared screen, as faces in its top-right corner (#1069), the read receipts' faces; there when the share is.
+        .overlay(alignment: .topTrailing) {
+            if card.kind == .screen || card.kind == .unwatchedScreen { WatcherFaces(card: card).padding(8) }
+        }
     }
 
     private func personTile(_ card: CallCard) -> some View {
