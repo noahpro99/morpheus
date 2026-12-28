@@ -875,6 +875,13 @@ pub fn notice_event_shows(event_type: &str) -> bool {
         )
 }
 
+impl NotificationPreview {
+    /// A push with nothing to show.
+    pub fn hidden() -> Self {
+        Self { sender: String::new(), room: String::new(), body: String::new(), is_dm: false, is_mention: false, is_call: false, hidden: true, sender_avatar: None, image: None, server: None, server_icon: None }
+    }
+}
+
 impl Core {
     /// Decline the ring `event_id` in `room_id` with the app closed (the
     /// phone's Decline, the process started only by the ring's push): the
@@ -960,9 +967,15 @@ impl Core {
                 .get_notification(&room_id, &event_id)
                 .await
                 .map_err(|err| Error::Other(format!("fetching the notification: {err}")))?;
-            let NotificationStatus::Event(item) = status else {
-                return Ok(None);
-            };
+            let item = match status {
+                NotificationStatus::Event(item) => item,
+                // The push rules say this event does not notify (call membership among it), or it is redacted: nothing to show,
+                // and not a failure, so no generic "New message" stands in for it (#1063).
+                NotificationStatus::EventFilteredOut | NotificationStatus::EventRedacted => {
+                    return Ok(Some(NotificationPreview::hidden()));
+                }
+                NotificationStatus::EventNotFound => return Ok(None),
+            };;
             let is_call = match &item.event {
                 NotificationEvent::Timeline(event) => {
                     crate::calls::is_ring(&event.event_type().to_string())
