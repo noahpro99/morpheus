@@ -6,6 +6,8 @@
 #include <third_party/libyuv/include/libyuv/convert.h>
 
 #include "NvDecoder/NvDecoder.h"
+#include "cuda_context.h"
+#include "nvdec_guard.h"
 #include "Utils/NvCodecUtils.h"
 #include "rtc_base/checks.h"
 #include "rtc_base/logging.h"
@@ -29,10 +31,32 @@ NvidiaH264DecoderImpl::NvidiaH264DecoderImpl(CUcontext context)
       decoder_(nullptr),
       is_configured_decoder_(false),
       decoded_complete_callback_(nullptr),
-      buffer_pool_(false) {}
+      buffer_pool_(false) {
+  // A reference of its own keeps the shared CUDA context alive for as long as
+  // this decoder, whatever happens to the factory (#1056).
+  if (cu_context_) {
+    holds_context_ = livekit_ffi::CudaContext::GetInstance()->Initialize();
+  }
+}
 
 NvidiaH264DecoderImpl::~NvidiaH264DecoderImpl() {
   Release();
+  {
+    nvdec_guard::ScopedContext scoped(cu_context_);
+    decoder_.reset();
+  }
+  if (holds_context_) {
+    livekit_ffi::CudaContext::GetInstance()->Shutdown();
+  }
+}
+
+int32_t NvidiaH264DecoderImpl::Fail(const char* what, const std::string& why) {
+  if (!failed_) {
+    failed_ = true;
+    RTC_LOG(LS_ERROR) << "NVDEC failed: " << what << ": " << why
+                      << ", decoding in software";
+  }
+  return WEBRTC_VIDEO_CODEC_FALLBACK_SOFTWARE;
 }
 
 VideoDecoder::DecoderInfo NvidiaH264DecoderImpl::GetDecoderInfo() const {
@@ -56,12 +80,20 @@ bool NvidiaH264DecoderImpl::Configure(const Settings& settings) {
 
   settings_ = settings;
 
-  const CUresult result = cuCtxSetCurrent(cu_context_);
-  if (!ck(result)) {
-    RTC_LOG(LS_ERROR) << "initialization failed on cuCtxSetCurrent result"
-                      << result;
+  if (nvdec_guard::TestFailIs("configure")) {
+    Fail("test knob LK_NVDEC_TEST_FAIL=configure",
+         "CUDA_ERROR_INVALID_CONTEXT");
     return false;
   }
+  if (nvdec_guard::TestFailIs("decode")) {
+    return true;  // opens; Decode() fails (the test knob)
+  }
+  try {
+    nvdec_guard::ScopedContext scoped(cu_context_);
+    if (!scoped.ok()) {
+      Fail("cuCtxPushCurrent", nvdec_guard::ErrorName(scoped.result()));
+      return false;
+    }
 
   // todo(kazuki): Max resolution is differred each architecture.
   // Refer to the table in Video Decoder Capabilities.
@@ -70,9 +102,16 @@ bool NvidiaH264DecoderImpl::Configure(const Settings& settings) {
   int maxHeight = 4096;
 
   // bUseDeviceFrame: allocate in memory or cuda device memory
-  decoder_ = std::make_unique<NvDecoder>(
+    decoder_ = std::make_unique<NvDecoder>(
       cu_context_, false, cudaVideoCodec_H264, true, false, nullptr, nullptr,
       false, maxWidth, maxHeight);
+  } catch (const std::exception& e) {
+    Fail("opening the decoder", e.what());
+    return false;
+  } catch (...) {
+    Fail("opening the decoder", "unknown exception");
+    return false;
+  }
   return true;
 }
 
@@ -88,18 +127,34 @@ int32_t NvidiaH264DecoderImpl::Release() {
 }
 
 int32_t NvidiaH264DecoderImpl::Decode(const EncodedImage& input_image,
-                                      bool missing_frames,
-                                      int64_t render_time_ms) {
-  CUcontext current;
-  if (!ck(cuCtxGetCurrent(&current))) {
-    RTC_LOG(LS_ERROR) << "decode failed on cuCtxGetCurrent is failed";
-    return WEBRTC_VIDEO_CODEC_UNINITIALIZED;
+                                      bool /*missing_frames*/,
+                                      int64_t /*render_time_ms*/) {
+  if (failed_) {
+    return WEBRTC_VIDEO_CODEC_FALLBACK_SOFTWARE;
   }
-  if (current != cu_context_) {
-    RTC_LOG(LS_ERROR)
-        << "decode failed on not match current context and hold context";
-    return WEBRTC_VIDEO_CODEC_UNINITIALIZED;
+  if (nvdec_guard::TestFailIs("decode")) {
+    return Fail("test knob LK_NVDEC_TEST_FAIL=decode",
+                "CUDA_ERROR_INVALID_CONTEXT");
   }
+  if (!decoder_) {
+    return Fail("decoding", "the decoder was never opened");
+  }
+  // Any thread may call Decode, so the context is made current here, around
+  // every driver call (the parser callbacks run inside it), and popped again.
+  try {
+    nvdec_guard::ScopedContext scoped(cu_context_);
+    if (!scoped.ok()) {
+      return Fail("cuCtxPushCurrent", nvdec_guard::ErrorName(scoped.result()));
+    }
+    return DecodeImpl(input_image);
+  } catch (const std::exception& e) {
+    return Fail("decoding", e.what());
+  } catch (...) {
+    return Fail("decoding", "unknown exception");
+  }
+}
+
+int32_t NvidiaH264DecoderImpl::DecodeImpl(const EncodedImage& input_image) {
   if (decoded_complete_callback_ == nullptr) {
     RTC_LOG(LS_ERROR) << "decode failed on not set m_decodedCompleteCallback";
     return WEBRTC_VIDEO_CODEC_UNINITIALIZED;

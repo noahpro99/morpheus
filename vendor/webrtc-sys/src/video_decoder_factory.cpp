@@ -99,6 +99,8 @@ VideoDecoderFactory::VideoDecoderFactory()
 
 #if defined(USE_NVIDIA_VIDEO_CODEC)
   if (webrtc::NvidiaVideoDecoderFactory::IsSupported()) {
+    webrtc::NvidiaVideoDecoderFactory::SetSoftwareH264Available(
+        internal_h264_decoder_works_);
     factories_.push_back(std::make_unique<webrtc::NvidiaVideoDecoderFactory>());
   }
 #endif
@@ -175,8 +177,13 @@ std::unique_ptr<webrtc::VideoDecoder> VideoDecoderFactory::Create(
 
   for (const auto& factory : factories_) {
     for (const auto& supported_format : factory->GetSupportedFormats()) {
-      if (supported_format.IsSameCodec(format))
-        return factory->Create(env, format);
+      if (supported_format.IsSameCodec(format)) {
+        // Morpheus patch (#1056): a GPU decoder that cannot start is null,
+        // and the software decoders below take the track.
+        if (auto decoder = factory->Create(env, format))
+          return decoder;
+        break;
+      }
     }
   }
 
@@ -195,8 +202,11 @@ std::unique_ptr<webrtc::VideoDecoder> VideoDecoderFactory::Create(
           adjusted.parameters["packetization-mode"] = it->second;
         else
           adjusted.parameters.erase("packetization-mode");
-        if (sf.IsSameCodec(adjusted))
-          return factory->Create(env, adjusted);
+        if (sf.IsSameCodec(adjusted)) {
+          if (auto decoder = factory->Create(env, adjusted))
+            return decoder;
+          break;
+        }
       }
     }
   }

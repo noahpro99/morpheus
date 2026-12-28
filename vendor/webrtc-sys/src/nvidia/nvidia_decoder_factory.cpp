@@ -3,6 +3,7 @@
 
 #include <modules/video_coding/codecs/h264/include/h264.h>
 
+#include <atomic>
 #include <cstdlib>
 #include <dlfcn.h>
 #include <memory>
@@ -11,6 +12,8 @@
 #include "cuda_context.h"
 #include "h264_decoder_impl.h"
 #include "h265_decoder_impl.h"
+#include "nvdec_guard.h"
+#include <api/video_codecs/video_decoder_software_fallback_wrapper.h>
 #include "rtc_base/logging.h"
 
 namespace webrtc {
@@ -52,6 +55,27 @@ bool IsNvdecRuntimeAvailable() {
 }
 
 }  // namespace
+
+namespace {
+std::atomic<bool> g_software_h264{false};
+}  // namespace
+
+void NvidiaVideoDecoderFactory::SetSoftwareH264Available(bool available) {
+  g_software_h264.store(available);
+}
+
+// H.264 goes through the software fallback wrapper: a GPU decoder that does not
+// open or stops working (a lost CUDA context, #1056) is replaced by FFmpeg for
+// that track, and the call carries on.
+std::unique_ptr<VideoDecoder> NvidiaVideoDecoderFactory::WithSoftwareFallback(
+    const Environment& env,
+    std::unique_ptr<VideoDecoder> hardware) {
+  if (!g_software_h264.load()) {
+    return hardware;
+  }
+  return CreateVideoDecoderSoftwareFallbackWrapper(
+      env, H264Decoder::Create(), std::move(hardware));
+}
 
 std::vector<SdpVideoFormat> SupportedNvDecoderCodecsForGeneration(int major) {
   std::vector<SdpVideoFormat> supportedFormats;
@@ -109,6 +133,12 @@ void NvidiaVideoDecoderFactory::EnsureFormats() const {
     LogNvdecDisabledByEnv();
     return;
   }
+  if (nvdec_guard::TestFailMode()) {
+    RTC_LOG(LS_WARNING) << "LK_NVDEC_TEST_FAIL is set: pretending a GPU, every "
+                           "NVDEC decoder will fail";
+    supported_formats_ = SupportedNvDecoderCodecsForGeneration(8);
+    return;
+  }
   if (!livekit_ffi::CudaContext::IsAvailable() || !IsNvdecRuntimeAvailable()) {
     RTC_LOG(LS_INFO) << "NvidiaVideoDecoderFactory: no NVDEC support.";
     return;
@@ -157,7 +187,7 @@ std::unique_ptr<VideoDecoder> NvidiaVideoDecoderFactory::Create(
   for (const auto& supported_format : supported_formats_) {
     if (format.IsSameCodec(supported_format)) {
       // If the format is supported, create and return the decoder.
-      if (!cu_context_) {
+      if (!cu_context_ && !nvdec_guard::TestFailMode()) {
         auto* ctx = livekit_ffi::CudaContext::GetInstance();
         if (!ctx->Initialize()) {
           RTC_LOG(LS_ERROR) << "Failed to initialize CUDA context.";
@@ -165,13 +195,23 @@ std::unique_ptr<VideoDecoder> NvidiaVideoDecoderFactory::Create(
         }
         cu_context_ = ctx;
       }
+      CUcontext context = nullptr;
+      if (cu_context_) {
+        context = cu_context_->GetContext();
+        if (!context) {
+          // The driver would not make the context current: software.
+          RTC_LOG(LS_ERROR) << "NVDEC unavailable: no CUDA context, decoding "
+                            << format.name << " in software";
+          return nullptr;
+        }
+      }
       if (format.name == "H264") {
         RTC_LOG(LS_INFO) << "Using NVIDIA HW decoder (NVDEC) for H264";
-        return std::make_unique<NvidiaH264DecoderImpl>(cu_context_->GetContext());
+        return WithSoftwareFallback(env, std::make_unique<NvidiaH264DecoderImpl>(context));
       }
       if (format.name == "H265" || format.name == "HEVC") {
         RTC_LOG(LS_INFO) << "Using NVIDIA HW decoder (NVDEC) for H265/HEVC";
-        return std::make_unique<NvidiaH265DecoderImpl>(cu_context_->GetContext());
+        return std::make_unique<NvidiaH265DecoderImpl>(context);
       }
     }
   }

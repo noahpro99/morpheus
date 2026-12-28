@@ -249,30 +249,46 @@ private:
     int decoderSessionID; // Decoder session identifier. Used to gather session level stats.
     static std::map<int, int64_t> sessionOverHead; // Records session overhead of initialization+deinitialization time. Format is (thread id, duration)
 
+    // Morpheus patch (#1056): the parser calls the callbacks below from inside libnvcuvid, so an exception must never
+    // leave one (it would unwind through C frames: undefined behaviour, in practice a segfault). The first error is
+    // kept, 0 ("fail") goes back to the parser, and Decode() rethrows the kept error on its own side.
+    template <typename F>
+    int GuardCallback(F f) {
+        try {
+            return f();
+        } catch (const std::exception &e) {
+            if (m_callbackError.empty()) m_callbackError = e.what();
+        } catch (...) {
+            if (m_callbackError.empty()) m_callbackError = "unknown exception in a parser callback";
+        }
+        return 0;
+    }
+    std::string m_callbackError;
+
     /**
     *   @brief  Callback function to be registered for getting a callback when decoding of sequence starts
     */
-    static int CUDAAPI HandleVideoSequenceProc(void *pUserData, CUVIDEOFORMAT *pVideoFormat) { return ((NvDecoder *)pUserData)->HandleVideoSequence(pVideoFormat); }
+    static int CUDAAPI HandleVideoSequenceProc(void *pUserData, CUVIDEOFORMAT *pVideoFormat) { return ((NvDecoder *)pUserData)->GuardCallback([&] { return ((NvDecoder *)pUserData)->HandleVideoSequence(pVideoFormat); }); }
 
     /**
     *   @brief  Callback function to be registered for getting a callback when a decoded frame is ready to be decoded
     */
-    static int CUDAAPI HandlePictureDecodeProc(void *pUserData, CUVIDPICPARAMS *pPicParams) { return ((NvDecoder *)pUserData)->HandlePictureDecode(pPicParams); }
+    static int CUDAAPI HandlePictureDecodeProc(void *pUserData, CUVIDPICPARAMS *pPicParams) { return ((NvDecoder *)pUserData)->GuardCallback([&] { return ((NvDecoder *)pUserData)->HandlePictureDecode(pPicParams); }); }
 
     /**
     *   @brief  Callback function to be registered for getting a callback when a decoded frame is available for display
     */
-    static int CUDAAPI HandlePictureDisplayProc(void *pUserData, CUVIDPARSERDISPINFO *pDispInfo) { return ((NvDecoder *)pUserData)->HandlePictureDisplay(pDispInfo); }
+    static int CUDAAPI HandlePictureDisplayProc(void *pUserData, CUVIDPARSERDISPINFO *pDispInfo) { return ((NvDecoder *)pUserData)->GuardCallback([&] { return ((NvDecoder *)pUserData)->HandlePictureDisplay(pDispInfo); }); }
 
     /**
     *   @brief  Callback function to be registered for getting a callback to get operating point when AV1 SVC sequence header start.
     */
-    static int CUDAAPI HandleOperatingPointProc(void *pUserData, CUVIDOPERATINGPOINTINFO *pOPInfo) { return ((NvDecoder *)pUserData)->GetOperatingPoint(pOPInfo); }
+    static int CUDAAPI HandleOperatingPointProc(void *pUserData, CUVIDOPERATINGPOINTINFO *pOPInfo) { return ((NvDecoder *)pUserData)->GuardCallback([&] { return ((NvDecoder *)pUserData)->GetOperatingPoint(pOPInfo); }); }
 
     /**
     *   @brief  Callback function to be registered for getting a callback when all the unregistered user SEI Messages are parsed for a frame.
     */
-    static int CUDAAPI HandleSEIMessagesProc(void *pUserData, CUVIDSEIMESSAGEINFO *pSEIMessageInfo) { return ((NvDecoder *)pUserData)->GetSEIMessage(pSEIMessageInfo); } 
+    static int CUDAAPI HandleSEIMessagesProc(void *pUserData, CUVIDSEIMESSAGEINFO *pSEIMessageInfo) { return ((NvDecoder *)pUserData)->GuardCallback([&] { return ((NvDecoder *)pUserData)->GetSEIMessage(pSEIMessageInfo); }); } 
 
     /**
     *   @brief  This function gets called when a sequence is ready to be decoded. The function also gets called

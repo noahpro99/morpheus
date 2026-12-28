@@ -41,6 +41,12 @@ class NvidiaH264DecoderImpl : public VideoDecoder {
   DecoderInfo GetDecoderInfo() const override;
 
  private:
+  int32_t DecodeImpl(const EncodedImage& input_image);
+  // Morpheus patch (#1056): once failed, every call asks for the software
+  // decoder (the fallback wrapper switches), after one log line.
+  int32_t Fail(const char* what, const std::string& why);
+  bool failed_ = false;
+  bool holds_context_ = false;
   CUcontext cu_context_;
   std::unique_ptr<NvDecoder> decoder_;
   bool is_configured_decoder_;

@@ -3,6 +3,7 @@
 #ifndef NVIDIA_VIDEO_DECODER_FACTORY_H_
 #define NVIDIA_VIDEO_DECODER_FACTORY_H_
 
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -20,6 +21,10 @@ class NvidiaVideoDecoderFactory : public VideoDecoderFactory {
 
   static bool IsSupported();
 
+  // Whether a software H.264 decoder works, so a failing NVDEC decoder can fall
+  // back to it (set by the main decoder factory).
+  static void SetSoftwareH264Available(bool available);
+
   std::vector<webrtc::SdpVideoFormat> GetSupportedFormats() const override;
   std::unique_ptr<VideoDecoder> Create(
       const Environment& env,
@@ -27,6 +32,9 @@ class NvidiaVideoDecoderFactory : public VideoDecoderFactory {
 
  private:
   void EnsureFormats() const;
+  static std::unique_ptr<VideoDecoder> WithSoftwareFallback(
+      const Environment& env,
+      std::unique_ptr<VideoDecoder> hardware);
 
   mutable std::mutex mutex_;
   mutable bool formats_ready_ = false;

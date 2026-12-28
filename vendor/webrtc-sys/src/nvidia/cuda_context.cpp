@@ -11,6 +11,7 @@
 #include <unistd.h>
 #endif
 
+#include <cstdlib>
 #include <iostream>
 #include <mutex>
 
@@ -109,6 +110,9 @@ CudaContext* CudaContext::GetInstance() {
 }
 
 bool CudaContext::DriverPresent() {
+  if (std::getenv("LK_NVDEC_TEST_FAIL")) {
+    return true;  // the test knob pretends (#1056)
+  }
 #if defined(__linux__)
   return access("/dev/nvidiactl", F_OK) == 0 || access("/proc/driver/nvidia/version", F_OK) == 0;
 #else
@@ -205,13 +209,13 @@ CUcontext CudaContext::GetContext() const {
   // Ensure the context is current
   CUcontext current;
   if (cuCtxGetCurrent(&current) != CUDA_SUCCESS) {
-    throw;
+    return nullptr;  // Morpheus patch (#1056): a bare `throw;` here was std::terminate
   }
   if (cu_context_ == current) {
     return cu_context_;
   }
   if (cuCtxSetCurrent(cu_context_) != CUDA_SUCCESS) {
-    throw;
+    return nullptr;
   }
   return cu_context_;
 }

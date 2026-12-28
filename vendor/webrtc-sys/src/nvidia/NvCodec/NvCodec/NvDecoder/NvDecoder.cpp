@@ -718,7 +718,9 @@ NvDecoder::NvDecoder(CUcontext cuContext, bool bUseDeviceFrame, cudaVideoCodec e
 
     NVDEC_API_CALL(cuvidCtxLockCreate(&m_ctxLock, cuContext));
 
-    ck(cuStreamCreate(&m_cuvidStream, CU_STREAM_DEFAULT));
+    // Morpheus patch (#1056): ck() was LOG(FATAL) + exit(), so a lost context killed the whole app. This throws, and
+    // Configure() turns it into a software fallback.
+    CUDA_DRVAPI_CALL(cuStreamCreate(&m_cuvidStream, CU_STREAM_DEFAULT));
 
     decoderSessionID = 0;
 
@@ -798,7 +800,12 @@ int NvDecoder::Decode(const uint8_t *pData, int nSize, int nFlags, int64_t nTime
     if (!pData || nSize == 0) {
         packet.flags |= CUVID_PKT_ENDOFSTREAM;
     }
+    m_callbackError.clear();
     NVDEC_API_CALL(cuvidParseVideoData(m_hParser, &packet));
+    if (!m_callbackError.empty())
+    {
+        NVDEC_THROW_ERROR(m_callbackError, CUDA_ERROR_UNKNOWN);
+    }
 
     return m_nDecodedFrame;
 }

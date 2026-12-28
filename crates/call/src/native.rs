@@ -1197,6 +1197,11 @@ enum Feed {
 /// acceleration" turned off, or `MORPHEUS_HW_VIDEO=0`, keeps to VP8 in
 /// software; read at each publish, so a change applies to the next one.
 fn video_codec() -> VideoCodec {
+    // Test knob (#1056): send H.264 even with no hardware encoder (libwebrtc then encodes it in software), so a
+    // machine without a GPU can send the stream a GPU decoder receives.
+    if std::env::var_os("MORPHEUS_TEST_FORCE_H264").is_some() {
+        return VideoCodec::H264;
+    }
     let desktop = cfg!(any(target_os = "linux", target_os = "windows", target_os = "macos"));
     if desktop && crate::hardware_video() && hardware_encoder().is_some() {
         VideoCodec::H264
