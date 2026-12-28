@@ -1532,43 +1532,43 @@ desktop,apps/desktop/src/dialogs.rs:668,overlay,animation-api,motion::handed_off
 desktop,apps/desktop/src/dialogs.rs:669,overlay,animation-api,motion::appear,,animated,,uses the animation API
 desktop,apps/desktop/src/dialogs.rs:670,overlay,animation-api,motion::leaving,,animated,,uses the animation API
 desktop,apps/desktop/src/dialogs.rs:679,overlay,overlay,deferred(layer,,animated,do:open-dialog,motion::appear fade and rise plus leave fade
-desktop,apps/desktop/src/dialogs.rs:787,dialog_button,style-state,danger,,instant-on-purpose,do:open-dialog,"danger is a literal per dialog button call site, fixed when the dialog is built"
-desktop,apps/desktop/src/dialogs.rs:793,dialog_button,style-state,!danger,,instant-on-purpose,do:open-dialog,"danger is a literal per dialog button call site, fixed when the dialog is built"
-desktop,apps/desktop/src/dialogs.rs:803,actions,list,.children(buttons),,instant-on-purpose,do:open-dialog,button set is fixed by the dialog kind when it opens
-desktop,apps/desktop/src/dialogs.rs:812,render_dialog,cond-insert,Option<AnyElement>,,animated,do:open-dialog,dialog wrapped by overlay motion::appear
-desktop,apps/desktop/src/dialogs.rs:833,render_dialog,switch,dialog,confirm-dialog,animated,do:open-dialog,dialog wrapped by overlay motion::appear
-desktop,apps/desktop/src/dialogs.rs:873,render_dialog,style-state,opens_room,,instant-on-purpose,do:open-dialog,"opens_room is derived from the dialog's action, fixed when the dialog is built"
-desktop,apps/desktop/src/dialogs.rs:956,render_dialog,cond-insert,message.reactions.is_empty(),,instant-on-purpose,ev:reactions,Dialog::Reactions holds the cloned Message captured when it opened; it is never updated while open
-desktop,apps/desktop/src/dialogs.rs:959,render_dialog,list,.children(message.reactions.iter().map(|reaction| { div() .flex() .items_baseline() .gap(px(12.0)) .child( div...,,instant-on-purpose,ev:reactions,Dialog::Reactions holds the cloned Message captured when it opened; it is never updated while open
-desktop,apps/desktop/src/dialogs.rs:976,render_dialog,list,".children(reaction.senders.iter().enumerate().map(|(i, sender)| { let name = crate::streamer::name(sender.loca...",,instant-on-purpose,ev:reactions,Dialog::Reactions holds the cloned Message captured when it opened; it is never updated while open
-desktop,apps/desktop/src/dialogs.rs:1067,render_dialog,list,".children(crate::view_model::hotkeys::GROUPS .iter() .map(|(group, rows)| help_group(group, rows)))",,instant-on-purpose,do:open-dialog,GROUPS is a compile-time constant table
-desktop,apps/desktop/src/dialogs.rs:1077,render_dialog,style-state,!on,,instant-on-purpose,do:toggle-setting,"vim setting can only be changed from Settings, which sits behind this modal while it is open"
-desktop,apps/desktop/src/dialogs.rs:1078,render_dialog,list,".children(crate::view_model::hotkeys::VIM_GROUPS .iter() .map(|(group, rows)| help_group(group, rows)))",,instant-on-purpose,do:open-dialog,VIM_GROUPS is a compile-time constant table
-desktop,apps/desktop/src/dialogs.rs:1147,render_toasts,cond-insert,Option<AnyElement>,,todo,ev:toast;do:dismiss,toast stack pops out when the last toast is dismissed
-desktop,apps/desktop/src/dialogs.rs:1159,render_toasts,list,.children(shell.toasts.items.iter().map(|toast| { let id = toast.id; let el = div() .id(ElementId::from(Shared...,,todo,ev:toast;do:dismiss,slide_in on arrival but dismissed toast pops out and siblings jump
-desktop,apps/desktop/src/dialogs.rs:1185,render_toasts,cond-insert,toast.undo,,instant-on-purpose,ev:toast,toast.undo is set when the toast is created and never mutated
-desktop,apps/desktop/src/dialogs.rs:1208,render_toasts,cond-insert,let Some(since) = shell.leaving_toasts.get(&id),,animated,,toast exit: fades and slides away over 120 ms (motion_1029)
-desktop,apps/desktop/src/dialogs.rs:1209,render_toasts,animation-api,motion::ease_out,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:1210,render_toasts,animation-api,motion::EXIT.as_secs_f32,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:1212,render_toasts,animation-api,motion::note,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:1221,render_toasts,animation-api,motion::slide_in,,animated,,uses the animation API
-desktop,apps/desktop/src/dialogs.rs:1228,render_toasts,overlay,deferred(stack,,animated,ev:toast,each toast wrapped in motion::slide_in
-desktop,apps/desktop/src/dialogs.rs:1302,impl ReportDialog.render,cond-insert,!reported,,todo,do:press,Report button vanishes and Close shifts after success
-desktop,apps/desktop/src/dialogs.rs:1305,impl ReportDialog.render,style-state,self.busy,,animated,do:press,opacity change on element with .id report-send
-desktop,apps/desktop/src/dialogs.rs:1347,impl ReportDialog.render,switch,&self.result,,todo,do:press,result line pops in under the reason box
-desktop,apps/desktop/src/dialogs.rs:1347,impl ReportDialog.render,list,.children(match &self.result { Some(Ok(text)) => Some( div() .text_color(rgb(theme::ok())) .child(*text) .e2e(...,,todo,do:press,result line pops in under the reason box
-desktop,apps/desktop/src/dialogs.rs:1482,impl PinnedDialog.render,switch,&self.list,,todo,do:open-dialog;ev:pins,pinned list pops in after loading
-desktop,apps/desktop/src/dialogs.rs:1500,impl PinnedDialog.render,list,for item in list.iter().rev(),,todo,do:open-dialog;ev:pins,pinned rows pop in after loading
-desktop,apps/desktop/src/dialogs.rs:1515,impl PinnedDialog.render,list,.children(item.sender.as_ref().map(|sender| { div() .font_weight(FontWeight::SEMIBOLD) .child(sender.localpart...,,instant-on-purpose,do:open-dialog,sender line is part of a pinned row built with the row; the list itself swaps in when loaded (list: Option<Result> row)
-desktop,apps/desktop/src/dialogs.rs:1578,help_group,list,".children(rows.iter().map(|(keys, what)| { div() .flex() .gap(px(12.0)) .child( div() .w(px(200.0)) .flex_none...",,instant-on-purpose,do:open-dialog,GROUPS rows are a compile-time constant table
-desktop,apps/desktop/src/dialogs.rs:1609,keys_el,list,".children(variants.into_iter().enumerate().map(|(i, v)| { let mut el = div().flex().items_center().gap(px(2.0)...",,instant-on-purpose,do:open-dialog,key variants are a compile-time constant table
-desktop,apps/desktop/src/dialogs.rs:1611,keys_el,cond-insert,i > 0,,instant-on-purpose,do:open-dialog,separator between constant key variants
-desktop,apps/desktop/src/dialogs.rs:1615,keys_el,list,".children(alternatives.into_iter().enumerate().map(move |(j, alt)| { let mut ael = div().flex().items_center()...",,instant-on-purpose,do:open-dialog,key alternatives are a compile-time constant table
-desktop,apps/desktop/src/dialogs.rs:1617,keys_el,cond-insert,j > 0,,instant-on-purpose,do:open-dialog,separator between constant key alternatives
-desktop,apps/desktop/src/dialogs.rs:1631,keys_el,list,".children(keys.into_iter().map(|k| key_cap(SharedString::from(k), None)))",,instant-on-purpose,do:open-dialog,keys are a compile-time constant table
-desktop,apps/desktop/src/dialogs.rs:1701,open_prompt,cond-insert,Option<AnyElement>,,animated,do:open-dialog,prompt returned through overlay motion::appear
-desktop,apps/desktop/src/dialogs.rs:1702,open_prompt,switch,action,,instant-on-purpose,do:open-dialog,prompt action is fixed when the prompt opens
-desktop,apps/desktop/src/dialogs.rs:1705,open_prompt,cond-insert,room.is_dm,,instant-on-purpose,do:open-dialog,room.is_dm is a property of the room that never changes
+desktop,apps/desktop/src/dialogs.rs:790,dialog_button,style-state,danger,,instant-on-purpose,do:open-dialog,"danger is a literal per dialog button call site, fixed when the dialog is built"
+desktop,apps/desktop/src/dialogs.rs:796,dialog_button,style-state,!danger,,instant-on-purpose,do:open-dialog,"danger is a literal per dialog button call site, fixed when the dialog is built"
+desktop,apps/desktop/src/dialogs.rs:806,actions,list,.children(buttons),,instant-on-purpose,do:open-dialog,button set is fixed by the dialog kind when it opens
+desktop,apps/desktop/src/dialogs.rs:815,render_dialog,cond-insert,Option<AnyElement>,,animated,do:open-dialog,dialog wrapped by overlay motion::appear
+desktop,apps/desktop/src/dialogs.rs:836,render_dialog,switch,dialog,confirm-dialog,animated,do:open-dialog,dialog wrapped by overlay motion::appear
+desktop,apps/desktop/src/dialogs.rs:876,render_dialog,style-state,opens_room,,instant-on-purpose,do:open-dialog,"opens_room is derived from the dialog's action, fixed when the dialog is built"
+desktop,apps/desktop/src/dialogs.rs:959,render_dialog,cond-insert,message.reactions.is_empty(),,instant-on-purpose,ev:reactions,Dialog::Reactions holds the cloned Message captured when it opened; it is never updated while open
+desktop,apps/desktop/src/dialogs.rs:962,render_dialog,list,.children(message.reactions.iter().map(|reaction| { div() .flex() .items_baseline() .gap(px(12.0)) .child( div...,,instant-on-purpose,ev:reactions,Dialog::Reactions holds the cloned Message captured when it opened; it is never updated while open
+desktop,apps/desktop/src/dialogs.rs:979,render_dialog,list,".children(reaction.senders.iter().enumerate().map(|(i, sender)| { let name = crate::streamer::name(sender.loca...",,instant-on-purpose,ev:reactions,Dialog::Reactions holds the cloned Message captured when it opened; it is never updated while open
+desktop,apps/desktop/src/dialogs.rs:1070,render_dialog,list,".children(crate::view_model::hotkeys::GROUPS .iter() .map(|(group, rows)| help_group(group, rows)))",,instant-on-purpose,do:open-dialog,GROUPS is a compile-time constant table
+desktop,apps/desktop/src/dialogs.rs:1080,render_dialog,style-state,!on,,instant-on-purpose,do:toggle-setting,"vim setting can only be changed from Settings, which sits behind this modal while it is open"
+desktop,apps/desktop/src/dialogs.rs:1081,render_dialog,list,".children(crate::view_model::hotkeys::VIM_GROUPS .iter() .map(|(group, rows)| help_group(group, rows)))",,instant-on-purpose,do:open-dialog,VIM_GROUPS is a compile-time constant table
+desktop,apps/desktop/src/dialogs.rs:1150,render_toasts,cond-insert,Option<AnyElement>,,todo,ev:toast;do:dismiss,toast stack pops out when the last toast is dismissed
+desktop,apps/desktop/src/dialogs.rs:1162,render_toasts,list,.children(shell.toasts.items.iter().map(|toast| { let id = toast.id; let el = div() .id(ElementId::from(Shared...,,todo,ev:toast;do:dismiss,slide_in on arrival but dismissed toast pops out and siblings jump
+desktop,apps/desktop/src/dialogs.rs:1188,render_toasts,cond-insert,toast.undo,,instant-on-purpose,ev:toast,toast.undo is set when the toast is created and never mutated
+desktop,apps/desktop/src/dialogs.rs:1211,render_toasts,cond-insert,let Some(since) = shell.leaving_toasts.get(&id),,animated,,toast exit: fades and slides away over 120 ms (motion_1029)
+desktop,apps/desktop/src/dialogs.rs:1212,render_toasts,animation-api,motion::ease_out,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:1213,render_toasts,animation-api,motion::EXIT.as_secs_f32,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:1215,render_toasts,animation-api,motion::note,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:1224,render_toasts,animation-api,motion::slide_in,,animated,,uses the animation API
+desktop,apps/desktop/src/dialogs.rs:1231,render_toasts,overlay,deferred(stack,,animated,ev:toast,each toast wrapped in motion::slide_in
+desktop,apps/desktop/src/dialogs.rs:1305,impl ReportDialog.render,cond-insert,!reported,,todo,do:press,Report button vanishes and Close shifts after success
+desktop,apps/desktop/src/dialogs.rs:1308,impl ReportDialog.render,style-state,self.busy,,animated,do:press,opacity change on element with .id report-send
+desktop,apps/desktop/src/dialogs.rs:1350,impl ReportDialog.render,switch,&self.result,,todo,do:press,result line pops in under the reason box
+desktop,apps/desktop/src/dialogs.rs:1350,impl ReportDialog.render,list,.children(match &self.result { Some(Ok(text)) => Some( div() .text_color(rgb(theme::ok())) .child(*text) .e2e(...,,todo,do:press,result line pops in under the reason box
+desktop,apps/desktop/src/dialogs.rs:1485,impl PinnedDialog.render,switch,&self.list,,todo,do:open-dialog;ev:pins,pinned list pops in after loading
+desktop,apps/desktop/src/dialogs.rs:1503,impl PinnedDialog.render,list,for item in list.iter().rev(),,todo,do:open-dialog;ev:pins,pinned rows pop in after loading
+desktop,apps/desktop/src/dialogs.rs:1518,impl PinnedDialog.render,list,.children(item.sender.as_ref().map(|sender| { div() .font_weight(FontWeight::SEMIBOLD) .child(sender.localpart...,,instant-on-purpose,do:open-dialog,sender line is part of a pinned row built with the row; the list itself swaps in when loaded (list: Option<Result> row)
+desktop,apps/desktop/src/dialogs.rs:1581,help_group,list,".children(rows.iter().map(|(keys, what)| { div() .flex() .gap(px(12.0)) .child( div() .w(px(200.0)) .flex_none...",,instant-on-purpose,do:open-dialog,GROUPS rows are a compile-time constant table
+desktop,apps/desktop/src/dialogs.rs:1612,keys_el,list,".children(variants.into_iter().enumerate().map(|(i, v)| { let mut el = div().flex().items_center().gap(px(2.0)...",,instant-on-purpose,do:open-dialog,key variants are a compile-time constant table
+desktop,apps/desktop/src/dialogs.rs:1614,keys_el,cond-insert,i > 0,,instant-on-purpose,do:open-dialog,separator between constant key variants
+desktop,apps/desktop/src/dialogs.rs:1618,keys_el,list,".children(alternatives.into_iter().enumerate().map(move |(j, alt)| { let mut ael = div().flex().items_center()...",,instant-on-purpose,do:open-dialog,key alternatives are a compile-time constant table
+desktop,apps/desktop/src/dialogs.rs:1620,keys_el,cond-insert,j > 0,,instant-on-purpose,do:open-dialog,separator between constant key alternatives
+desktop,apps/desktop/src/dialogs.rs:1634,keys_el,list,".children(keys.into_iter().map(|k| key_cap(SharedString::from(k), None)))",,instant-on-purpose,do:open-dialog,keys are a compile-time constant table
+desktop,apps/desktop/src/dialogs.rs:1704,open_prompt,cond-insert,Option<AnyElement>,,animated,do:open-dialog,prompt returned through overlay motion::appear
+desktop,apps/desktop/src/dialogs.rs:1705,open_prompt,switch,action,,instant-on-purpose,do:open-dialog,prompt action is fixed when the prompt opens
+desktop,apps/desktop/src/dialogs.rs:1708,open_prompt,cond-insert,room.is_dm,,instant-on-purpose,do:open-dialog,room.is_dm is a property of the room that never changes
 desktop,apps/desktop/src/discover.rs:339,impl Discover.row,cond-insert,let Some(topic) = vm::topic(room),,instant-on-purpose,do:search,topic is part of the directory listing entry (fixed data); rows are replaced as the search changes
 desktop,apps/desktop/src/discover.rs:372,impl Discover.row,style-state,joining,,animated,do:press,opacity change on element with .id discover-join
 desktop,apps/desktop/src/discover.rs:408,impl Discover.chip,style-state,failed,,todo,ev:error,chip padding jumps when its server fails
@@ -1702,27 +1702,27 @@ desktop,apps/desktop/src/login.rs:468,server_pills,style-state,text_color(rgb(if
 desktop,apps/desktop/src/login.rs:468,server_pills,style-state,.text_color(rgb(if chosen { theme::on_accent_solid() } else { theme::text_muted() })),,animated,do:press,chosen text colour on element with .id server-pill
 desktop,apps/desktop/src/login.rs:469,server_pills,switch,favicons.get(*server),,animated,ev:media-arrival,the favicon fades in when it has loaded (arrived)
 desktop,apps/desktop/src/login.rs:470,server_pills,animation-api,motion::arrived,,animated,,uses the animation API
+desktop,apps/desktop/src/login.rs:598,impl Login.render,animation-api,motion::arrives_late,,animated,,uses the animation API
+desktop,apps/desktop/src/login.rs:599,impl Login.render,animation-api,motion::arrives_late,,animated,,uses the animation API
 desktop,apps/desktop/src/login.rs:600,impl Login.render,animation-api,motion::arrives_late,,animated,,uses the animation API
 desktop,apps/desktop/src/login.rs:601,impl Login.render,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/login.rs:602,impl Login.render,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/login.rs:603,impl Login.render,animation-api,motion::arrives_late,,animated,,uses the animation API
-desktop,apps/desktop/src/login.rs:604,impl Login.render,cond-insert,shown.password_fields,,animated,do:sign-in,the password fields fade in once the server's flows are known (arrives_late)
-desktop,apps/desktop/src/login.rs:621,impl Login.render,switch,&self.qr_state,,animated,do:sign-in,each state of the QR section fades in (fade_in keyed by state)
-desktop,apps/desktop/src/login.rs:691,impl Login.render,cond-insert,!check_code.is_empty(),,animated,do:sign-in,the confirm-code line fades in
-desktop,apps/desktop/src/login.rs:693,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/login.rs:831,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/login.rs:837,impl Login.render,cond-insert,let Some(message) = message,,animated,do:sign-in,the line fades in (motion::fade_in)
-desktop,apps/desktop/src/login.rs:839,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/login.rs:850,impl Login.render,cond-insert,let Some(status) = self.busy,,animated,do:sign-in,the line fades in (motion::fade_in)
-desktop,apps/desktop/src/login.rs:853,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/login.rs:864,impl Login.render,cond-insert,shown.sso_button,,animated,do:sign-in,the SSO button fades in once the flows are known (arrives_late)
-desktop,apps/desktop/src/login.rs:882,impl Login.render,cond-insert,shown.password_toggle,password-toggle,animated,do:sign-in,the toggle fades in once the flows are known (arrives_late)
-desktop,apps/desktop/src/login.rs:909,impl Login.render,cond-insert,shown.password_fields,,animated,do:sign-in,the password fields fade in once the server's flows are known (arrives_late)
-desktop,apps/desktop/src/login.rs:930,impl Login.render,cond-insert,let Some(account) = self.stored.clone(),,animated,do:sign-in,the Back-to-account button fades in when the stored account loads (arrives_late)
-desktop,apps/desktop/src/login.rs:941,impl Login.render,cond-insert,probing,,animated,do:sign-in,the line fades in (motion::fade_in)
-desktop,apps/desktop/src/login.rs:943,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/login.rs:953,impl Login.render,cond-insert,!probing && !flows.password && !flows.sso && !server.trim().is_empty(),,animated,do:sign-in,the line fades in (motion::fade_in)
-desktop,apps/desktop/src/login.rs:956,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/login.rs:602,impl Login.render,cond-insert,shown.password_fields,,animated,do:sign-in,the password fields fade in once the server's flows are known (arrives_late)
+desktop,apps/desktop/src/login.rs:619,impl Login.render,switch,&self.qr_state,,animated,do:sign-in,each state of the QR section fades in (fade_in keyed by state)
+desktop,apps/desktop/src/login.rs:689,impl Login.render,cond-insert,!check_code.is_empty(),,animated,do:sign-in,the confirm-code line fades in
+desktop,apps/desktop/src/login.rs:691,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/login.rs:829,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/login.rs:835,impl Login.render,cond-insert,let Some(message) = message,,animated,do:sign-in,the line fades in (motion::fade_in)
+desktop,apps/desktop/src/login.rs:837,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/login.rs:848,impl Login.render,cond-insert,let Some(status) = self.busy,,animated,do:sign-in,the line fades in (motion::fade_in)
+desktop,apps/desktop/src/login.rs:851,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/login.rs:862,impl Login.render,cond-insert,shown.sso_button,,animated,do:sign-in,the SSO button fades in once the flows are known (arrives_late)
+desktop,apps/desktop/src/login.rs:880,impl Login.render,cond-insert,shown.password_toggle,password-toggle,animated,do:sign-in,the toggle fades in once the flows are known (arrives_late)
+desktop,apps/desktop/src/login.rs:907,impl Login.render,cond-insert,shown.password_fields,,animated,do:sign-in,the password fields fade in once the server's flows are known (arrives_late)
+desktop,apps/desktop/src/login.rs:928,impl Login.render,cond-insert,let Some(account) = self.stored.clone(),,animated,do:sign-in,the Back-to-account button fades in when the stored account loads (arrives_late)
+desktop,apps/desktop/src/login.rs:939,impl Login.render,cond-insert,probing,,animated,do:sign-in,the line fades in (motion::fade_in)
+desktop,apps/desktop/src/login.rs:941,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/login.rs:951,impl Login.render,cond-insert,!probing && !flows.password && !flows.sso && !server.trim().is_empty(),,animated,do:sign-in,the line fades in (motion::fade_in)
+desktop,apps/desktop/src/login.rs:954,impl Login.render,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/main.rs:475,impl Root.render,switch,&self.screen,,todo,do:sign-in,"splash, login and rooms screens swap with no easing"
 desktop,apps/desktop/src/main.rs:484,impl Root.render,cond-insert,else of !rooms.read(cx).ready,,todo,ev:sync-state,splash swaps to rooms with no easing when ready
 desktop,apps/desktop/src/main.rs:862,run_window,animation-api,motion::bind,,animated,,uses the animation API
