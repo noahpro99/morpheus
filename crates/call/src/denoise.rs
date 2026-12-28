@@ -35,6 +35,22 @@ const QUIET_EXIT_NOW: f32 = 0.0;
 const QUIET_ATTEN_DB: f32 = 90.0;
 const QUIET_FALL_DB: f32 = 40.0;
 
+/// The onset guard (#1066). In the quiet state the model sometimes keeps calling a quiet sentence start noise (local SNR at
+/// its -15 dB floor for the whole 300 ms) and the 90 dB limit then cuts it. Its look-ahead frames are known, so: when at
+/// least [`GUARD_FRAMES`] of the next 3 are [`GUARD_OVER_DB`] over the quiet-state noise level and the 30 ms has a voice's
+/// periodicity (80-400 Hz autocorrelation at [`GUARD_VOICING`]), the frames out for the next [`GUARD_HOLD`] keep what is
+/// above that noise level (as outside the quiet state, but over [`GUARD_KEEP_DB`]), without leaving the quiet state.
+/// The benchmark (mean of 32 mixes): missed word onsets 24 to 18 of 89 (v0.2.16: 8; Discord: 42), noise-only clips -49.3 dB
+/// unchanged, dropouts 4.26% to 3.85%, DNSMOS SIG/BAK/OVRL -0.02/-0.03/-0.04. Looser settings recovered more starts but
+/// leaked the keyboard and kitchen clips (noise-only -44 dB and worse).
+const GUARD_OVER_DB: f32 = 6.0;
+const GUARD_KEEP_DB: f32 = 6.0;
+const GUARD_FRAMES: usize = 2;
+const GUARD_VOICING: f32 = 0.6;
+const GUARD_HOLD: usize = 8;
+/// A frame is noise-level while quiet when it is under this many dB over [`Denoiser::qref`]; others lift it 1 dB/s.
+const GUARD_CAP_DB: f32 = 3.0;
+
 /// 10 ms at 48 kHz.
 pub const FRAME: usize = 480;
 
@@ -70,6 +86,33 @@ pub struct Denoiser {
     loud_run: usize,
     /// The quiet state: entered after [`QUIET_FRAMES`] non-speech frames, left after [`QUIET_EXIT`] speech ones.
     quiet_on: bool,
+    /// Frames left in which the onset guard keeps what is above the noise level (#1066).
+    guard: usize,
+    /// The noise energy per frame while the model is sure nothing is spoken (0 until there is one).
+    qref: f32,
+}
+
+/// Normalised autocorrelation peak (80-400 Hz) of `x` (48 kHz), on a 4x decimated copy: 1 for a clean voice, under 0.5
+/// for noise.
+fn voicing(x: &[f32]) -> f32 {
+    let d: Vec<f32> = x.chunks_exact(4).map(|c| c.iter().sum::<f32>() * 0.25).collect();
+    let mut best = 0.0f32;
+    for lag in 30..=150usize {
+        if lag + 60 >= d.len() {
+            break;
+        }
+        let (mut xy, mut xx, mut yy) = (0.0f32, 0.0f32, 0.0f32);
+        for i in lag..d.len() {
+            xy += d[i] * d[i - lag];
+            xx += d[i] * d[i];
+            yy += d[i - lag] * d[i - lag];
+        }
+        let n = (xx * yy).sqrt();
+        if n > 1e-12 {
+            best = best.max(xy / n);
+        }
+    }
+    best
 }
 
 impl Denoiser {
@@ -120,6 +163,8 @@ impl Denoiser {
             quiet_run: 0,
             loud_run: 0,
             quiet_on: false,
+            guard: 0,
+            qref: 0.0,
             tuning: *tuning,
         };
         denoiser.tune(tuning);
@@ -200,6 +245,8 @@ impl Denoiser {
             .for_each(|(i, s)| *i = *s);
         self.history.extend(frame.iter());
         let came: Vec<f32> = self.history.drain(..FRAME).collect();
+        let before = energy(&came);
+        let guarded = !self.raw && self.tuning.smoothing() && self.onset_guard(before);
         let quiet = !self.raw && self.tuning.smoothing() && self.quiet_on;
         if self.raw {
         } else if quiet {
@@ -219,7 +266,6 @@ impl Denoiser {
             self.quiet_on = false;
         }
         self.run += 1;
-        let before = energy(&came);
         self.follow_noise(before);
         if self.run <= self.delay / FRAME {
             // The model's output is still of frames from before the gap.
@@ -242,10 +288,16 @@ impl Denoiser {
         } else {
             1.0
         };
-        let least = if self.quiet_on {
-            self.gain * 10f32.powf(-QUIET_FALL_DB / 20.0)
+        let guard_keep = if guarded && before > 1e-9 && self.qref > 0.0 {
+            let over = 10f32.powf(GUARD_KEEP_DB / 10.0);
+            (1.0 - over * self.qref / before).max(0.0).sqrt() * self.keep()
         } else {
-            (self.gain * self.fall()).max(self.speech(before) * self.keep())
+            0.0
+        };
+        let least = if self.quiet_on {
+            (self.gain * 10f32.powf(-QUIET_FALL_DB / 20.0)).max(guard_keep)
+        } else {
+            (self.gain * self.fall()).max(self.speech(before) * self.keep()).max(guard_keep)
         };
         let mix = (least - gain).max(0.0);
         self.gain = gain.max(least);
@@ -273,6 +325,7 @@ impl Denoiser {
         self.quiet_run = 0;
         self.loud_run = 0;
         self.quiet_on = false;
+        self.guard = 0;
         self.hold(frame, &came, before);
     }
 
@@ -286,6 +339,33 @@ impl Denoiser {
             .iter_mut()
             .zip(came)
             .for_each(|(s, c)| *s = (c * self.gain).clamp(-1.0, 1.0));
+    }
+
+    /// Follows the quiet-state noise level and says whether the onset guard is on for this frame (see [`GUARD_OVER_DB`]).
+    fn onset_guard(&mut self, before: f32) -> bool {
+        if self.quiet_on && self.guard == 0 {
+            let cap = 10f32.powf(GUARD_CAP_DB / 10.0);
+            if self.qref == 0.0 {
+                self.qref = self.floor();
+            } else if before < self.qref * cap {
+                self.qref = 0.95 * self.qref + 0.05 * before;
+            } else {
+                self.qref *= 1.0023;
+            }
+        }
+        if (self.quiet_on || self.guard > 0) && self.qref > 0.0 {
+            let over = 10f32.powf(GUARD_OVER_DB / 10.0) * self.qref;
+            let ahead: Vec<f32> = self.history.iter().copied().collect();
+            if ahead.chunks_exact(FRAME).filter(|c| energy(c) > over).count() >= GUARD_FRAMES && voicing(&ahead) >= GUARD_VOICING {
+                self.guard = GUARD_HOLD;
+            }
+        }
+        if self.guard > 0 {
+            self.guard -= 1;
+            true
+        } else {
+            false
+        }
     }
 
     /// The noise floor follows the quietest frame lately.
