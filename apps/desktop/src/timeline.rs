@@ -1685,7 +1685,12 @@ impl TimelineView {
             // #869/#893: the faces sit in the shield's column when the text leaves their whole stack clear (#821): the
             // rightmost face exactly where a single face sits, the rest to its left. With several, the stack keeps its
             // right edge (#821) only when it would cover text.
-            let single_column = message::shield_centre_x(&row, show_header, pictures.nickname.as_deref(), window)
+            let single_column =
+                // A membership or call line draws no shield: its faces have no shield column to sit in (#1065), they take the right
+                // gutter like any other row.
+                (!matches!(row.message.kind, MessageKind::State(_)))
+                    .then(|| message::shield_centre_x(&row, show_header, pictures.nickname.as_deref(), window))
+                    .flatten()
                 .filter(|centre| {
                     let content_left = theme::MESSAGE_PAD_X + theme::AVATAR_SIZE + theme::AVATAR_GAP;
                     // The leftmost face of the stack, in the body's coordinates.
