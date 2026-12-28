@@ -717,7 +717,27 @@ pub enum Side {
     Left,
     /// Toward the middle of the window: the right in its left half, the left otherwise.
     Auto,
+/// Per frame, how tall the stage is from its top to the handle under it (a stage that grows in or is held collapsed shows as a short
+/// one: its cards are clipped away although their own boxes are unchanged). Frames with no handle (a voice channel's page) are left out.
+fn stage_heights(frames: &[Frame]) -> Vec<(u64, f32)> {
+    let mut live: HashMap<String, Look> = HashMap::new();
+    let mut out = Vec::new();
+    for frame in frames {
+        for key in &frame.gone {
+            live.remove(key);
+        }
+        for (key, look) in &frame.changed {
+            live.insert(key.clone(), *look);
+        }
+        let top = live.iter().find(|(k, _)| k.contains("call-stage") && !k.contains("resize") && !k.contains('›')).map(|(_, l)| l[1]);
+        let handle = live.iter().find(|(k, _)| k.contains("call-stage-resize") && !k.contains('›')).map(|(_, l)| l[1]);
+        if let (Some(top), Some(handle)) = (top, handle) {
+            out.push((frame.t, handle - top));
+        }
+    }
+    out
 }
+
 
 /// Where a menu of `size` (w, h) goes beside the `anchor` element it was opened
 /// on (#1032), inside a window of `window` (w, h) kept `margin` from the edges.
@@ -735,6 +755,12 @@ pub fn place_beside(
 ) -> (f32, f32) {
     const GAP: f32 = 4.0;
     let (w, h) = size;
+    let mut bad = broken(&timeline);
+    let heights = stage_heights(&frames);
+    if let Some(settled) = heights.iter().map(|(_, h)| *h).reduce(f32::max) {
+        eprintln!("stage heights: {:?}", heights.iter().map(|(t, h)| (*t, h.round())).collect::<Vec<_>>());
+        bad.extend(heights.iter().filter(|(_, h)| *h < settled * 0.9).map(|(t, h)| format!("{t} ms: the stage is {h} high of {settled}")));
+    }
     let right = anchor.right() + GAP;
     let left = anchor.x - GAP - w;
     let right_fits = right + w + margin <= window.0;
@@ -1183,5 +1209,49 @@ mod tests {
         assert_eq!(place_beside(near_left, Side::Auto, size, WIN, 8.0).0, 144.0);
         let near_right = Frame { x: 600.0, y: 100.0, w: 40.0, h: 40.0 };
         assert_eq!(place_beside(near_right, Side::Auto, size, WIN, 8.0).0, 600.0 - 4.0 - 188.0);
+    }
+
+    #[test]
+    fn a_menu_for_a_large_anchor_opens_at_the_pointer() {
+        let size = (188.0, 200.0);
+        // A focused share: far wider and taller than the menu.
+        let share = Frame { x: 100.0, y: 50.0, w: 600.0, h: 500.0 };
+        assert!(is_large_anchor(share, size));
+        let at = (300.0, 250.0);
+        assert_eq!(place_anchored(share, Side::Auto, at, size, WIN, 8.0), at);
+        // Near the corner it flips and stays inside, as a pointer menu does.
+        let at = (690.0, 540.0);
+        assert_eq!(
+            place_anchored(share, Side::Auto, at, size, WIN, 8.0),
+            place_menu(at, size, WIN, 8.0)
+        );
+        // One direction large is enough: a tall strip.
+        assert!(is_large_anchor(Frame { x: 0.0, y: 0.0, w: 100.0, h: 450.0 }, size));
+    }
+
+    #[test]
+    fn a_menu_for_a_small_anchor_still_opens_beside_it() {
+        let size = (188.0, 200.0);
+        let avatar = Frame { x: 100.0, y: 120.0, w: 40.0, h: 40.0 };
+        let row = Frame { x: 8.0, y: 100.0, w: 240.0, h: 36.0 };
+        for a in [avatar, row] {
+            assert!(!is_large_anchor(a, size));
+            assert_eq!(
+                place_anchored(a, Side::Right, (a.x + 5.0, a.y + 5.0), size, WIN, 8.0),
+                place_beside(a, Side::Right, size, WIN, 8.0)
+            );
+        }
+    }
+
+    #[test]
+    fn a_menu_below_a_header_is_left_aligned_under_it() {
+        let header = Frame { x: 72.0, y: 0.0, w: 240.0, h: 48.0 };
+        let size = (240.0, 200.0);
+        assert_eq!(
+            place_anchored(header, Side::Below, (100.0, 20.0), size, WIN, 8.0),
+            (72.0, 52.0)
+        );
+        let low = Frame { x: 72.0, y: 500.0, w: 240.0, h: 48.0 };
+        assert_eq!(place_beside(low, Side::Below, size, WIN, 8.0), (72.0, 296.0));
     }
 }

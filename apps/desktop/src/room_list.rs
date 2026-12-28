@@ -102,6 +102,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     } else {
         dimmed(theme::text())
     };
+    let header_slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Below);
     let mut name = div()
         .id("sidebar-title")
         .flex()
@@ -124,12 +125,14 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
             .on_hover(crate::chat::bar_hover(cx, "server-name"))
             .on_click(cx.listener({
                 let space_id = space_id.clone();
+                let header_slot = header_slot.clone();
                 move |this, event: &gpui::ClickEvent, _, cx| {
+                    header_slot.note();
                     this.open_space_menu(&space_id, event.position(), cx)
                 }
             }));
-        let slot = crate::menu::AnchorSlot::new(crate::view_model::menu::Side::Right).outset(8.0);
-        name = name.child(slot.probe());
+        // The server's menu drops under the whole header, as wide as it (#1064).
+        let slot = header_slot.clone();
         name = name.on_mouse_down(
             MouseButton::Right,
             cx.listener(move |this, event: &gpui::MouseDownEvent, _, cx| {
@@ -143,6 +146,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     }
     let header = div()
         .w_full()
+        .relative()
         .h(px(48.0))
         .flex_none()
         .flex()
@@ -162,6 +166,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
                 .text(title)
                 .into_any_element()
         });
+    let header = if in_space { header.child(header_slot.probe()) } else { header };
     // The rows glide when another goes above them, and a new one fades in (see `flip`).
     let mut keys = std::collections::HashSet::new();
     let mut list = div()

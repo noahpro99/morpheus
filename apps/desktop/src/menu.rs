@@ -19,7 +19,7 @@ use crate::{
     shell::Shell,
     theme,
     view_model::menu::{
-        Frame, MenuAction, MenuItem, MenuTarget, QUICK_REACTIONS, Side, place_beside, place_flyout,
+        Frame, MenuAction, MenuItem, MenuTarget, QUICK_REACTIONS, Side, place_anchored, place_flyout,
     },
 };
 
@@ -272,7 +272,8 @@ fn anchored_origin(menu: &OpenMenu, frame: Frame, side: Side, width: f32, height
         ),
         |s| (f32::from(s.width), f32::from(s.height)),
     );
-    let (x, y) = place_beside(frame, side, size, (width, height), 8.0);
+    let at = (f32::from(menu.at.x), f32::from(menu.at.y));
+    let (x, y) = place_anchored(frame, side, at, size, (width, height), 8.0);
     gpui::point(px(x), px(y))
 }
 
@@ -375,7 +376,11 @@ fn panel(
         .flex()
         .flex_col()
         .gap(px(2.0))
-        .min_w(px(188.0))
+        .min_w(px(match menu.anchor {
+            // A server's menu is as wide as its header.
+            Some((frame, Side::Below)) => frame.w.max(188.0),
+            _ => 188.0,
+        }))
         .p(px(theme::MENU_PAD))
         .rounded(px(theme::RADIUS_LG))
         .bg(theme::solid_rail())
