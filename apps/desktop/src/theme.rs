@@ -131,6 +131,17 @@ pub fn custom() -> Option<u32> {
     CUSTOM.read().ok().and_then(|c| c.map(|(base, _)| base))
 }
 
+/// Reads from the palette in use without copying it (every colour a frame draws asks, thousands of times: #1073).
+pub fn with_palette<R>(read: impl FnOnce(&Palette) -> R) -> R {
+    ensure_loaded();
+    if let Ok(custom) = CUSTOM.read()
+        && let Some((_, palette)) = &*custom
+    {
+        return read(palette);
+    }
+    read(Palette::get(current()))
+}
+
 /// The palette in use.
 pub fn palette() -> Palette {
     ensure_loaded();
@@ -272,7 +283,7 @@ macro_rules! fills {
             /// The surface colour as a fill: translucent under a glass theme.
             #[inline]
             pub fn $name() -> gpui::Rgba {
-                surface(palette().$token, $raised)
+                surface(with_palette(|p| p.$token), $raised)
             }
         )*
     };
@@ -292,7 +303,7 @@ macro_rules! solids {
             /// stay solid whatever the window's transparency.
             #[inline]
             pub fn $name() -> gpui::Rgba {
-                gpui::rgba((palette().$token << 8) | 0xff)
+                gpui::rgba((with_palette(|p| p.$token) << 8) | 0xff)
             }
         )*
     };
@@ -345,7 +356,7 @@ macro_rules! colours {
         $(
             #[inline]
             pub fn $name() -> u32 {
-                palette().$name
+                with_palette(|p| p.$name)
             }
         )*
     };
@@ -381,7 +392,7 @@ colours!(
 /// The colours of every slider (#1060): derived from the palette with a 3:1 floor against any
 /// surface a slider can sit on, under the glass in use.
 pub fn slider() -> crate::view_model::slider::SliderColours {
-    palette().slider(glass_percent())
+    with_palette(|p| p.slider(glass_percent()))
 }
 
 /// The foreground on each coloured fill (a primary button, a selected item, a danger
@@ -392,7 +403,7 @@ macro_rules! on_fills {
         $(
             #[inline]
             pub fn $name() -> u32 {
-                palette().$name()
+                with_palette(|p| p.$name())
             }
         )*
     };

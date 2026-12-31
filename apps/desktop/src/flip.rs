@@ -4,7 +4,7 @@
 //! already drawn fades in. The list's own scroll is not a move (places are in content coordinates), and a list that changed
 //! whole (another server's rooms) starts afresh: nothing moves or fades for it.
 
-use std::{cell::RefCell, collections::HashMap, time::Instant};
+use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Instant};
 
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
@@ -49,8 +49,8 @@ fn drawn(slot: &mut Slot) -> f32 {
 
 /// A row of the list `list` with the stable key `key`, scrolled by `scroll`.
 pub struct Flip {
-    list: String,
-    key: String,
+    list: Rc<str>,
+    key: Rc<str>,
     scroll: ScrollHandle,
     child: AnyElement,
     alpha: f32,
@@ -58,14 +58,14 @@ pub struct Flip {
 
 impl Flip {
     pub fn new(
-        list: impl Into<String>,
-        key: impl Into<String>,
+        list: Rc<str>,
+        key: Rc<str>,
         scroll: &ScrollHandle,
         child: impl IntoElement,
     ) -> Self {
         Self {
-            list: list.into(),
-            key: key.into(),
+            list,
+            key,
             scroll: scroll.clone(),
             child: child.into_any_element(),
             alpha: 1.0,
@@ -153,18 +153,21 @@ impl Flip {
         let now = Instant::now();
         let (dy, alpha) = TABLE.with(|table| {
             let mut table = table.borrow_mut();
-            if table.list != self.list {
-                table.list = self.list.clone();
+            if *table.list != *self.list {
+                table.list = self.list.to_string();
                 table.rows.clear();
             }
             let warm = !table.rows.is_empty();
-            let slot = table.rows.entry(self.key.clone()).or_insert_with(|| Slot {
-                y,
-                h: f32::from(bounds.size.height),
-                from: 0.0,
-                began: None,
-                arrived: warm.then_some(now),
-            });
+            // No allocation for a row that is already known (every row of the list asks, every frame).
+            if !table.rows.contains_key(&*self.key) {
+                table.rows.insert(
+                    self.key.to_string(),
+                    Slot { y, h: f32::from(bounds.size.height), from: 0.0, began: None, arrived: warm.then_some(now) },
+                );
+            }
+            let Some(slot) = table.rows.get_mut(&*self.key) else {
+                return (0.0, 1.0);
+            };
             if (slot.y - y).abs() >= 1.0 {
                 // Moved: continue from wherever it is drawn now.
                 let here = drawn(slot);
@@ -204,7 +207,7 @@ thread_local! {
 
 /// A frame of the list is over: forgets the rows that were not drawn in it (a row that was removed comes back as a new one), and
 /// keeps a note of each for a moment, for [`gone`].
-pub fn forget_except(list: &str, keys: &std::collections::HashSet<String>) -> bool {
+pub fn forget_except(list: &str, keys: &std::collections::HashSet<Rc<str>>) -> bool {
     TABLE.with(|table| {
         let mut table = table.borrow_mut();
         if table.list != list {
@@ -214,10 +217,10 @@ pub fn forget_except(list: &str, keys: &std::collections::HashSet<String>) -> bo
         let gone: Vec<(String, Gone)> = table
             .rows
             .iter()
-            .filter(|(key, _)| !keys.contains(*key))
+            .filter(|(key, _)| !keys.contains(key.as_str()))
             .map(|(key, slot)| (list.to_owned(), (key.clone(), slot.y, slot.h, now)))
             .collect();
-        table.rows.retain(|key, _| keys.contains(key));
+        table.rows.retain(|key, _| keys.contains(key.as_str()));
         GONE.with(|all| {
             let mut all = all.borrow_mut();
             all.retain(|(l, (_, _, _, at))| l == list && at.elapsed() < crate::motion::EXIT * 2);

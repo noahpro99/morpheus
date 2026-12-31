@@ -428,7 +428,11 @@ impl Shell {
     /// One second of the rings' clock.
     fn ring_tick(&mut self, cx: &mut Context<Self>) {
         let me = self.session.as_ref().and_then(|s| s.user_id());
+        // Redraw only while something on screen depends on the clock (a ring card, a ringback that gives up, a card that expired): an
+        // idle window drew every second for nothing, a whole-shell rebuild each time (#1073).
+        let mut redraw = false;
         if ringing_out(self.calls.state.as_ref(), &self.rooms, me.as_ref()) {
+            redraw = true;
             let since = *self
                 .calls
                 .ringing_out_since
@@ -444,14 +448,20 @@ impl Shell {
         if ringing.is_empty() {
             if !self.calls.rings.is_empty() {
                 self.calls.rings.clear();
+                redraw = true;
             }
-        } else if self.calls.tick % 2 == 0 && self.calls.state.is_none() {
+        } else {
+            redraw = true;
+        }
+        if !ringing.is_empty() && self.calls.tick % 2 == 0 && self.calls.state.is_none() {
             // In a call already: the card shows, quietly, so the call you
             // are in is not drowned out by a ringtone.
             self.chime(Sound::Ring);
         }
         self.calls.tick += 1;
-        cx.notify();
+        if redraw {
+            cx.notify();
+        }
     }
 
     /// The rings still worth answering.

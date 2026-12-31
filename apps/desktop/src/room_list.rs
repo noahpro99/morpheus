@@ -168,7 +168,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         });
     let header = if in_space { header.child(header_slot.probe()) } else { header };
     // The rows glide when another goes above them, and a new one fades in (see `flip`).
-    let mut keys = std::collections::HashSet::new();
+    let mut keys = FlipKeys::new(shell_scope_key(shell));
     let mut list = div()
         .id("room-list")
         .relative()
@@ -273,7 +273,7 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
         list = list.child(section("More channels", "more-channels"));
         for room in &found.unjoined {
             let key = format!("more-{}", room.id);
-            shell.more_cache.borrow_mut().insert(key.clone(), room.clone());
+            remember(&mut shell.more_cache.borrow_mut(), &key, room);
             list = list.child(flipped_as(shell, &mut keys, &key, None, unjoined_row(shell, cx, room)));
         }
     } else if shell.directory_loading && matches!(scope, Scope::Space(_)) {
@@ -290,8 +290,8 @@ pub fn render(shell: &Shell, cx: &mut Context<Shell>) -> impl IntoElement {
     if !shell.directory_loading {
         morpheus_view_model::scopes::latched_placeholders(&mut shell.placeholder_latch.borrow_mut(), "", false, 0);
     }
-    let scope_key = shell_scope_key(shell);
-    if crate::flip::forget_except(&scope_key, &keys) {
+    let scope_key = keys.scope.clone();
+    if crate::flip::forget_except(&scope_key, &keys.set) {
         // A frame once the rows that went have faded, so their pictures are taken down.
         cx.spawn(async move |this, cx| {
             cx.background_executor()
@@ -1688,16 +1688,44 @@ fn shell_scope_key(shell: &Shell) -> String {
 }
 
 /// `row` of `room` as a gliding, fading-in row of the list (see `flip`).
-fn flipped(shell: &Shell, keys: &mut std::collections::HashSet<String>, room: &RoomSummary, row: impl IntoElement) -> crate::flip::Flip {
+fn flipped(shell: &Shell, keys: &mut FlipKeys, room: &RoomSummary, row: impl IntoElement) -> crate::flip::Flip {
     flipped_as(shell, keys, room.id.as_str(), Some(room), row)
 }
 
 /// [`flipped`] under `key` (what else is in the list: an invite, a room not joined yet).
-fn flipped_as(shell: &Shell, keys: &mut std::collections::HashSet<String>, key: &str, room: Option<&RoomSummary>, row: impl IntoElement) -> crate::flip::Flip {
-    let key = key.to_owned();
+fn flipped_as(shell: &Shell, keys: &mut FlipKeys, key: &str, room: Option<&RoomSummary>, row: impl IntoElement) -> crate::flip::Flip {
+    let key: std::rc::Rc<str> = key.into();
     if let Some(room) = room {
-        shell.row_cache.borrow_mut().insert(key.clone(), room.clone());
+        // What a row that goes leaves behind to fade out. Copied only when it changed: a clone of every room on every frame was most
+        // of what a frame cost (#1073).
+        remember(&mut shell.row_cache.borrow_mut(), &key, room);
     }
-    keys.insert(key.clone());
-    crate::flip::Flip::new(shell_scope_key(shell), key, &shell.room_scroll, row)
+    keys.set.insert(key.clone());
+    crate::flip::Flip::new(keys.scope.clone(), key, &shell.room_scroll, row)
+}
+
+/// `value` under `key` in `cache`, cloned only when it is new or differs from what is there.
+fn remember<V: Clone + PartialEq>(cache: &mut std::collections::HashMap<String, V>, key: &str, value: &V) {
+    match cache.get_mut(key) {
+        Some(old) => {
+            if old != value {
+                *old = value.clone();
+            }
+        }
+        None => {
+            cache.insert(key.to_owned(), value.clone());
+        }
+    }
+}
+
+/// The keys of the rows drawn in a frame of the room list, and the list they belong to (`flip` forgets the rest).
+struct FlipKeys {
+    scope: std::rc::Rc<str>,
+    set: std::collections::HashSet<std::rc::Rc<str>>,
+}
+
+impl FlipKeys {
+    fn new(scope: String) -> Self {
+        Self { scope: scope.into(), set: Default::default() }
+    }
 }

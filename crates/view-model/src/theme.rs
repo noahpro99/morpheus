@@ -118,11 +118,26 @@ pub const LIGHT: Palette = Palette {
 };
 
 impl Palette {
+    /// A theme's palette. Made once (the marks search lightness steps against every surface: about 27 thousand `powf`s), because
+    /// the desktop asks for it on every colour it draws, many times a frame (#1073).
     pub fn of(theme: Theme) -> Palette {
+        *Self::get(theme)
+    }
+
+    /// [`Palette::of`] without the copy (a palette is hundreds of bytes, and a frame asks for one colour thousands of times).
+    pub fn get(theme: Theme) -> &'static Palette {
+        static MADE: std::sync::OnceLock<[Palette; 3]> = std::sync::OnceLock::new();
+        let made = MADE.get_or_init(|| {
+            [
+                with_marks(DARK, [DARK.danger, DARK.ok, DARK.warn]),
+                with_marks(MIDNIGHT, [MIDNIGHT.danger, MIDNIGHT.ok, MIDNIGHT.warn]),
+                with_marks(LIGHT, [LIGHT.danger, LIGHT.ok, LIGHT.warn]),
+            ]
+        });
         match theme {
-            Theme::Dark => with_marks(DARK, [DARK.danger, DARK.ok, DARK.warn]),
-            Theme::Midnight => with_marks(MIDNIGHT, [MIDNIGHT.danger, MIDNIGHT.ok, MIDNIGHT.warn]),
-            Theme::Light => with_marks(LIGHT, [LIGHT.danger, LIGHT.ok, LIGHT.warn]),
+            Theme::Dark => &made[0],
+            Theme::Midnight => &made[1],
+            Theme::Light => &made[2],
         }
     }
 }
@@ -208,10 +223,15 @@ pub fn mix(a: u32, b: u32, t: f32) -> u32 {
 
 /// WCAG relative luminance.
 fn luminance(c: u32) -> f32 {
-    let [r, g, b] = channels(c).map(|v| {
-        let v = v / 255.0;
-        if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    // The sRGB curve of each 8-bit value, once: a table instead of three `powf`s per colour (#1073).
+    static LINEAR: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
+    let linear = LINEAR.get_or_init(|| {
+        std::array::from_fn(|i| {
+            let v = i as f32 / 255.0;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        })
     });
+    let [r, g, b] = [(c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff].map(|v| linear[v as usize]);
     0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
@@ -740,6 +760,26 @@ pub fn derive(base: u32) -> Palette {
 
 #[cfg(test)]
 mod tests {
+    /// #1073: a palette is asked for on every colour a frame draws, so a theme's is made once, and a colour's luminance is read off a table.
+    #[test]
+    fn a_themes_palette_is_made_once_and_the_luminance_table_is_the_formula() {
+        assert_eq!(Palette::of(Theme::Dark), with_marks(DARK, [DARK.danger, DARK.ok, DARK.warn]));
+        assert_eq!(Palette::of(Theme::Light), with_marks(LIGHT, [LIGHT.danger, LIGHT.ok, LIGHT.warn]));
+        let started = std::time::Instant::now();
+        for _ in 0..2000 {
+            std::hint::black_box(Palette::of(Theme::Midnight));
+        }
+        assert!(started.elapsed() < std::time::Duration::from_millis(50), "2000 palettes took {:?}", started.elapsed());
+        for c in [0x000000, 0xffffff, 0x1a1e29, 0x4857e0, 0xd32f2f, 0x0a0a0c] {
+            let formula = channels(c).map(|v| {
+                let v = v / 255.0;
+                if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+            });
+            let want = 0.2126 * formula[0] + 0.7152 * formula[1] + 0.0722 * formula[2];
+            assert!((luminance(c) - want).abs() < 1e-6, "{c:06x}");
+        }
+    }
+
     use super::*;
 
     #[test]

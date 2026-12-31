@@ -377,7 +377,8 @@ pub fn arrives_late(key: &str, present: bool) -> f32 {
     };
     let absent = absent.get_or_insert_with(std::collections::HashSet::new);
     if !present {
-        if absent.len() < 20_000 {
+        // Noted once: this runs for every part of every row on every frame, so it must not allocate when the key is already there.
+        if absent.len() < 20_000 && !absent.contains(key) {
             absent.insert(key.to_owned());
         }
         if let Ok(mut all) = ARRIVED.lock()
