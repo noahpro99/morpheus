@@ -91,7 +91,6 @@ android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:401,C
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:401,Card,style-state,val ringColour by androidx.compose.animation.animateColorAsState(if (card.speaking) speakingGreen else Color.T...,,animated,ev:call.speaking,speaking ring colour eased by animateColorAsState
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:428,Card,switch,card.kind,watch-${card.name},todo,ev:call.participants;ui:card-stop-watching,"card body swaps avatar, video, watch button with no easing; Stop watching turns the screen card back into an unwatched card"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:430,Card,cond-insert,videoHidden,,todo,do:press,hiding video swaps picture for avatar instantly
-android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:438,Card,cond-insert,card.kind == CardKind.SCREEN && person?.me == true,watchers-note,todo,ev:call.participants,watchers note pops in over own screen share
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:451,Card,cond-insert,card.kind == CardKind.SCREEN,,todo,ev:call.participants,stop-watching and stream-volume icons pop in on a screen card
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:456,Card,cond-insert,(card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA) && person != null && !person.me,,todo,ev:call.participants,"card.kind and person are call state: a person's card turns between PERSON and CAMERA as their camera toggles, so the volume button appears and disappears instantly"
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:460,Card,cond-insert,card.kind == CardKind.PERSON || card.kind == CardKind.CAMERA,,animated,,
@@ -1399,8 +1398,6 @@ desktop,apps/desktop/src/call_ui.rs:1512,video_card,cond-insert,"let Some((image
 desktop,apps/desktop/src/call_ui.rs:1514,video_card,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/call_ui.rs:1531,video_card,cond-insert,own && feed.screen && in_background(),,animated,ev:call.state,the paused cover fades in
 desktop,apps/desktop/src/call_ui.rs:1533,video_card,animation-api,motion::fade_in,,animated,,uses the animation API
-desktop,apps/desktop/src/call_ui.rs:1549,video_card,cond-insert,own && feed.screen,,animated,ev:call.participants,the watchers badge fades in
-desktop,apps/desktop/src/call_ui.rs:1559,video_card,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/call_ui.rs:1602,video_card,animation-api,motion::eased,,animated,,uses the animation API
 desktop,apps/desktop/src/call_ui.rs:1606,video_card,cond-insert,mute_shown > 0.001,,animated,do:mute-toggle,the red mute badge fades in and out (#1061)
 desktop,apps/desktop/src/call_ui.rs:1627,video_card,animation-api,motion::eased,,animated,,uses the animation API
