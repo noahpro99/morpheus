@@ -41,7 +41,10 @@ export "BINDGEN_EXTRA_CLANG_ARGS_$under=--target=$clang_target -isysroot $sysroo
 
 # A static library from the crate's rlib (the manifest's cdylib is for Android).
 cargo rustc -p morpheus-ffi --lib --release --target "$target" --crate-type staticlib -- --print native-static-libs
-lib=target/$target/release/libmorpheus_ffi.a
+# (CARGO_TARGET_DIR, which the e2e jobs on envy and several agent scripts set, moves cargo output out of ./target: #1072)
+tdir=${CARGO_TARGET_DIR:-target}; case $tdir in /*) ;; *) tdir=$PWD/$tdir ;; esac
+lib=$tdir/$target/release/libmorpheus_ffi.a
+[ -f "$lib" ] || { echo "ios-xtool: cargo left no $lib" >&2; exit 1; }
 
 CARGO_TARGET_DIR=target/uniffi-bindgen cargo build -q --manifest-path tools/uniffi-bindgen/Cargo.toml
 gen=$out/build/xtool/gen

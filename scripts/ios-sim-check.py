@@ -50,9 +50,9 @@ def swipe_pt(x1, y1, x2, y2, ms=300):
     sb("swipe", DEV, "--coords", *[str(int(v * PX)) for v in (x1, y1, x2, y2)], "--ms", str(ms))
 
 
-def type_into(ident, text):
+def type_into(ident, text, submit=False):
     wait(ident)
-    sb("type", DEV, text, "--into", f"id:{ident}", "--clear")
+    sb("type", DEV, text, "--into", f"id:{ident}", "--clear", *(["--submit"] if submit else []))
 
 
 def dismiss_save_password():
@@ -72,8 +72,11 @@ def sign_in():
         type_into("sign-in-homeserver", "http://localhost:8008")
         time.sleep(3)  # the form hides while the server is asked what it offers (the core's signInLayout), then the fields come back
         type_into("sign-in-username", "alice")
-        type_into("sign-in-password", "alice-password")
-        tap("sign-in-submit")
+        # (Return after the password: the soft keyboard that envy's simulator shows covers the Sign in button, a tap on it hit a key, #1072)
+        type_into("sign-in-password", "alice-password", submit=True)
+        time.sleep(1)
+        if find("sign-in-submit"):
+            tap("sign-in-submit")
     wait("list-search", 90)
     dismiss_save_password()
     time.sleep(2)
