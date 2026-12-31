@@ -776,7 +776,7 @@ mod tests {
                 if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
             });
             let want = 0.2126 * formula[0] + 0.7152 * formula[1] + 0.0722 * formula[2];
-            assert!((luminance(c) - want).abs() < 1e-6, "{c:06x}");
+            assert!((super::luminance(c) - want).abs() < 1e-6, "{c:06x}");
         }
     }
 
