@@ -2453,8 +2453,11 @@ desktop,apps/desktop/src/settings.rs:2846,impl SettingsView.render,cond-insert,s
 desktop,apps/desktop/src/settings.rs:2847,impl SettingsView.render,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/settings.rs:2851,impl SettingsView.render,cond-insert,else of self.fading_page == Some(page),,instant-on-purpose,do:open-page,"else branch: the page is already shown (fading_page != page), nothing is fading in"
 desktop,apps/desktop/src/settings.rs:2860,impl SettingsView.render,list,.children(ghost),,animated,,the page just left fades out under the new page (settings leaving_page)
-desktop,apps/desktop/src/settings.rs:2896,impl SettingsView.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
-desktop,apps/desktop/src/settings.rs:2924,fade_any,animation-api,motion::fade_in,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2884,impl SettingsView.render,animation-api,motion::leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2901,impl SettingsView.render,animation-api,motion::fade_in_leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2912,impl SettingsView.render,animation-api,motion::leaving,,animated,,uses the animation API
+desktop,apps/desktop/src/settings.rs:2912,impl SettingsView.render,style-state,"crate::motion::leaving(""settings"").is_none()",,animated,,the fading settings layer lets clicks through (no occlude while it leaves)
+desktop,apps/desktop/src/settings.rs:2930,fade_any,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/shell.rs:896,impl Shell.open_thread,animation-api,motion::cancel,,animated,,uses the animation API
 desktop,apps/desktop/src/shell.rs:928,impl Shell.open_thread,animation-api,motion::leave_app,,animated,do:navigate-back,uses the animation API
 desktop,apps/desktop/src/shell.rs:1705,impl Shell.keep_leaving_room,animation-api,motion::reduced,,animated,,uses the animation API

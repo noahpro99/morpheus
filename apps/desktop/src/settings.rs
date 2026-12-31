@@ -2879,7 +2879,12 @@ impl Render for SettingsView {
                     }
                 }
             }))
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            // While it fades out the panel lets clicks through to what is under it (#1029, #1031).
+            .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                if crate::motion::leaving("settings").is_none() {
+                    cx.stop_propagation();
+                }
+            })
             .flex()
             .w_full()
             .h_full()
@@ -2904,11 +2909,12 @@ impl Render for SettingsView {
             .items_center()
             .justify_center()
             .bg(rgba(0x0000008c))
-            .occlude()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, _, _, cx| this.close(cx)),
-            )
+            .when(crate::motion::leaving("settings").is_none(), |d| {
+                d.occlude().on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| this.close(cx)),
+                )
+            })
             .child(panel)
             ,
             "settings-in",

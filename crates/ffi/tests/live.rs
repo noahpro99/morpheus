@@ -1471,6 +1471,14 @@ async fn opening_a_room_marked_unread_clears_the_flag_and_an_unflagged_one_sends
     let (_d, alice) = signed_in(&homeserver, "alice").await;
     let other = matrix_sdk::Client::builder().homeserver_url(&homeserver).build().await.expect("client");
     other.matrix_auth().login_username("alice", "alice-password").send().await.expect("alice's other device");
+    // Earlier runs that failed left their rooms flagged unread, which crowds the desktop inbox (#1031): leave them first.
+    other.sync_once(matrix_sdk::config::SyncSettings::default().timeout(Duration::from_secs(3))).await.expect("sync");
+    for old in other.joined_rooms() {
+        if old.name().is_some_and(|n| n.starts_with("ffi flagged ")) {
+            let _ = old.leave().await;
+            let _ = old.forget().await;
+        }
+    }
     let mut request = create_room::v3::Request::new();
     request.name = Some(format!("ffi flagged {}", std::process::id()));
     let room = other.create_room(request).await.expect("create");
@@ -1504,6 +1512,9 @@ async fn opening_a_room_marked_unread_clears_the_flag_and_an_unflagged_one_sends
         assert!(std::time::Instant::now() < deadline, "the open cleared the flag");
         other.sync_once(matrix_sdk::config::SyncSettings::default().timeout(Duration::from_secs(3))).await.expect("sync");
     }
+    // Leave the room again: a flagged room left behind crowds the desktop inbox (#1031).
+    let _ = room.leave().await;
+    let _ = room.forget().await;
 }
 
 /// #929: a channel whose newest event is the person's own (sent from another device) may still have someone else's
