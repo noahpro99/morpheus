@@ -453,7 +453,7 @@ impl Shell {
         } else {
             redraw = true;
         }
-        if !ringing.is_empty() && self.calls.tick % 2 == 0 && self.calls.state.is_none() {
+        if !ringing.is_empty() && self.calls.tick.is_multiple_of(2) && self.calls.state.is_none() {
             // In a call already: the card shows, quietly, so the call you
             // are in is not drowned out by a ringtone.
             self.chime(Sound::Ring);
