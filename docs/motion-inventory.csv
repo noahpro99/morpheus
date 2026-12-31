@@ -2618,3 +2618,17 @@ desktop,apps/desktop/src/welcome.rs:409,joining_mark,animation-api,with_animatio
 desktop,apps/desktop/src/welcome.rs:411,joining_mark,animation-api,Animation::new,,animated,,uses the animation API
 desktop,apps/desktop/src/welcome.rs:423,fade_status,animation-api,motion::fade_in,,animated,,uses the animation API
 desktop,apps/desktop/src/win_badge.rs:87,set_overlay,switch,rgba,,not-ui,ev:unread-counts,"Windows taskbar overlay icon, native not drawn UI"
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/CallScreen.kt:439,Card,cond-insert,card.kind == CardKind.SCREEN || card.kind == CardKind.UNWATCHED_SCREEN,,animated,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:55,WatcherFaces,list,kept.forEach {,watcher-face-${card.name}-${w.userId},animated,,
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:74,WatcherFaces,cond-insert,card.watchersMore?.let,watchers-more-${card.name},instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+ios,apps/ios/Morpheus/CallView.swift:115,CallView.tile,overlay,overlay alignment: .topTrailing,,animated,,
+ios,apps/ios/Morpheus/CallView.swift:116,CallView.tile,cond-insert,card.kind == .screen || card.kind == .unwatchedScreen,,animated,,
+ios,apps/ios/Morpheus/WatcherFaces.swift:14,WatcherFaces.body,list,ForEach(card.watchers,watcher-face-\(card.name)-\(watcher.userId),animated,,
+ios,apps/ios/Morpheus/WatcherFaces.swift:16,WatcherFaces.body,overlay,"overlay Circle().strokeBorder(model.theme.surface, lineWidth: 1)",watcher-face-\(card.name)-\(watcher.userId),animated,,
+ios,apps/ios/Morpheus/WatcherFaces.swift:22,WatcherFaces.body,cond-insert,let more = card.watchersMore,watchers-more-\(card.name),instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+ios,apps/ios/Morpheus/WatcherFaces.swift:32,WatcherFaces.body,overlay,popover isPresented: $named,watchers-names-\(card.name),instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+desktop,apps/desktop/src/call_ui.rs:1549,video_card,cond-insert,feed.screen,,animated,,
+desktop,apps/desktop/src/watcher_faces.rs:88,faces,list,"for (i, face) in list.iter().take(SHOWN).enumerate()",,animated,,
+desktop,apps/desktop/src/watcher_faces.rs:104,faces,style-state,i > 0,,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+desktop,apps/desktop/src/watcher_faces.rs:110,faces,cond-insert,let Some(more) = overflow,,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+desktop,apps/desktop/src/watcher_faces.rs:129,faces,style-state,!line.is_empty(),,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
