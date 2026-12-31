@@ -2629,3 +2629,6 @@ desktop,apps/desktop/src/watcher_faces.rs:88,faces,list,"for (i, face) in list.i
 desktop,apps/desktop/src/watcher_faces.rs:104,faces,style-state,i > 0,,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
 desktop,apps/desktop/src/watcher_faces.rs:110,faces,cond-insert,let Some(more) = overflow,,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
 desktop,apps/desktop/src/watcher_faces.rs:129,faces,style-state,!line.is_empty(),,instant-on-purpose,,"the +N count, a hover name or a conditional style of the faces: the faces themselves fade"
+desktop,apps/desktop/src/watcher_faces.rs:79,faces,animation-api,motion::reduced,,animated,,uses the animation API
+ios,apps/ios/Morpheus/WatcherFaces.swift:27,WatcherFaces.body,animation-api,animation,,animated,,uses the animation API
+ios,apps/ios/Morpheus/WatcherFaces.swift:20,WatcherFaces.body,animation-api,transition,,animated,,uses the animation API
