@@ -2635,3 +2635,5 @@ ios,apps/ios/Morpheus/WatcherFaces.swift:20,WatcherFaces.body,animation-api,tran
 android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:60,WatcherFaces,animation-api,animateTo,,animated,,uses the animation API
 desktop,apps/desktop/src/watcher_faces.rs:94,faces,animation-api,motion::arrived,,animated,,uses the animation API
 desktop,apps/desktop/src/watcher_faces.rs:93,faces,animation-api,motion::left_since,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:57,WatcherFaces,animation-api,Animatable,,animated,,uses the animation API
+android,apps/android/app/src/main/kotlin/dev/morpheus/app/ui/WatcherFaces.kt:62,WatcherFaces,animation-api,animateTo,,animated,,uses the animation API
