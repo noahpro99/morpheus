@@ -1074,7 +1074,17 @@ async fn run_call(
                 }
             }
             Next::Command(Some(Command::StreamVolume(user, gain))) => {
-                morpheus_call::set_user_track_volume(&user, morpheus_call::TrackSource::ScreenShare, gain);
+                // `user` is a user ID (every share of that person) or a share's device identity: the setting goes to each
+                // share's identity, which is what its track plays by (#1085).
+                if user.starts_with('@') {
+                    morpheus_call::set_user_track_volume(&user, morpheus_call::TrackSource::ScreenShare, gain);
+                }
+                for identity in model.state.share_targets(&user, true) {
+                    morpheus_call::set_identity_track_volume(&identity, morpheus_call::TrackSource::ScreenShare, gain);
+                    if let Some(call) = &call {
+                        call.set_screen_volume(&identity, gain);
+                    }
+                }
                 model.tell();
             }
             Next::Command(Some(Command::HideVideo(user, on))) => {

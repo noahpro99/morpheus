@@ -129,6 +129,16 @@ pub fn screen_audio_of_user(user: &str) -> Option<ScreenAudio> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_muted_person_key_silences_the_shares_identity() {
+        // Android mutes by user ID (#1085): the share plays by its identity, which finds the person.
+        crate::note_voice_identity("1085-dev", "@1085:x");
+        crate::set_user_track_volume("@1085:x", crate::TrackSource::ScreenShare, 0.0);
+        assert_eq!(screen_volume("1085-dev"), 0.0);
+        let _ = note_volume("1085-dev", 0.5);
+        assert_eq!(screen_volume("1085-dev"), 0.5);
+    }
     use super::*;
 
     #[test]
