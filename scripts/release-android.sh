@@ -27,7 +27,7 @@ workspace=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 # a library older than the newest tracked Rust source (the .so is packed into the APK, so it must postdate them).
 so=apps/android/app/build/rust/jniLibs/arm64-v8a/libmorpheus_ffi.so
 [ -f "$so" ] || { echo "$so is missing (the Rust build did not run)" >&2; exit 1; }
-newest=$(git ls-files -z -- '*.rs' '*.toml' Cargo.lock | xargs -0 stat -c '%Y %n' | sort -rn | head -1)
+newest=$(git ls-files -z -- '*.rs' '*.toml' Cargo.lock | xargs -0 stat -c '%Y %n' | sort -rn | sed -n 1p)
 if [ "$(stat -c %Y "$so")" -lt "${newest%% *}" ]; then
     echo "stale $so: older than ${newest#* } (delete apps/android/app/build/rust and rebuild)" >&2
     exit 1
